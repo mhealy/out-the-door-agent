@@ -35,6 +35,7 @@ def _settings(
     application_database = tmp_path / "out_the_door.db"
     return Settings(
         environment=environment,
+        demo_mode="live",
         database_url=(
             database_url
             if database_url is not None

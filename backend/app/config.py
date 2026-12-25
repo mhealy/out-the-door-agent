@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,6 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "OutTheDoor API"
     environment: str = "development"
+    demo_mode: Literal["sample", "live"] = "sample"
     database_url: str = "sqlite:///./out_the_door.db"
     langgraph_checkpoint_path: Path = Path("./out_the_door_checkpoints.db")
     cors_origins: list[str] = ["http://localhost:5173"]
@@ -25,6 +27,10 @@ class Settings(BaseSettings):
     followup_drafting_model: str = "gpt-5.6"
     research_synthesis_model: str = "gpt-5.6"
     openai_api_key: SecretStr | None = None
+
+    @property
+    def ai_available(self) -> bool:
+        return bool(self.openai_api_key and self.openai_api_key.get_secret_value().strip())
 
 
 @lru_cache

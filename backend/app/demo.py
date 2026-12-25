@@ -550,12 +550,15 @@ def preflight_demo(
         ),
     )
 
-    model_key = (
-        settings.openai_api_key.get_secret_value().strip()
-        if settings.openai_api_key is not None
-        else ""
-    )
-    if model_key:
+    if settings.demo_mode == "sample":
+        checks.append(
+            PreflightCheck(
+                "sample mode",
+                "PASS",
+                "Bundled responses and reviewed labels, no live model calls",
+            )
+        )
+    elif settings.ai_available:
         checks.append(
             PreflightCheck(
                 "model credential configured",

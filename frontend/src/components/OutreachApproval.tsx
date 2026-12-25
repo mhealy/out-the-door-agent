@@ -156,6 +156,8 @@ async function inspectProposal(apiBaseUrl: string, actionId: string): Promise<Ou
   return response.json() as Promise<OutreachProposal>;
 }
 
+class MissingDemoResponse extends Error {}
+
 async function releaseDemoResponse(
   apiBaseUrl: string,
   actionId: string,
@@ -166,7 +168,13 @@ async function releaseDemoResponse(
     body: "{}",
   });
   if (!response.ok) {
-    throw new Error(await errorMessage(response, "The dealer response could not be released."));
+    const failure = await readApiError(response, "The dealer response could not be released.");
+    // This lookup fails before a message can be reserved. Other failures may have
+    // persisted the response, so those still require an interaction read.
+    if (response.status === 422 && failure.code === "demo_response_fixture_not_found") {
+      throw new MissingDemoResponse(failure.message);
+    }
+    throw new Error(failure.message);
   }
   return response.json() as Promise<OutreachInteraction>;
 }
@@ -816,6 +824,11 @@ export function OutreachApproval({
       setInteraction(await releaseDemoResponse(apiBaseUrl, initialProposal.id));
       authoritativeResponsePersisted = true;
     } catch (caught) {
+      if (caught instanceof MissingDemoResponse) {
+        setError(caught.message);
+        setReleaseInFlight(false);
+        return;
+      }
       const releaseError = caught instanceof Error
         ? caught.message
         : "The dealer response could not be released.";

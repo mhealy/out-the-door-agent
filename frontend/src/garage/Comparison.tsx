@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printer } from "lucide-react";
 
@@ -10,10 +10,25 @@ import { exportRows } from "./worksheet";
 
 type Row = { label: string; value: (e: Entry) => string | null; style?: string };
 
-const narrow = window.matchMedia?.("(max-width: 700px)");
-function subscribe(change: () => void) {
-  narrow?.addEventListener("change", change);
-  return () => narrow?.removeEventListener("change", change);
+function useNarrowScreen() {
+  const query = "(max-width: 700px)";
+  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const width = window.matchMedia?.(query);
+    const print = window.matchMedia?.("print");
+    const refresh = () => {
+      // Paper width can differ from the screen. Keep the buyer's selected
+      // phone pair or desktop columns for the entire print operation.
+      if (width && !print?.matches) setNarrow(width.matches);
+    };
+    width?.addEventListener("change", refresh);
+    print?.addEventListener("change", refresh);
+    return () => {
+      width?.removeEventListener("change", refresh);
+      print?.removeEventListener("change", refresh);
+    };
+  }, []);
+  return narrow;
 }
 
 const prices: Row[] = [
@@ -91,7 +106,7 @@ function ComparisonTable({ entries }: { entries: Entry[] }) {
 export default function Comparison() {
   const { entries, plan, report, sample, link, show } = useGarage();
   const [hide, setHide] = useState<string[]>([]);
-  const mobile = useSyncExternalStore(subscribe, () => narrow?.matches ?? false);
+  const mobile = useNarrowScreen();
   const [pair, setPair] = useState<string[]>([]);
   const ranked = sortedEntries(entries);
   const selected = ranked.filter((e) => !hide.includes(e.offer.id));
@@ -115,7 +130,10 @@ export default function Comparison() {
       </div>}
     </div>
     {entries.length ? <>
-      <div className="compare-intro">
+      {visible.length < entries.length && <p className="print-only kicker">
+        Selected offers · {dateText(report.as_of)}
+      </p>}
+      <div className={visible.length < entries.length ? "compare-intro screen-only" : "compare-intro"}>
         <div>
           <p className="kicker">All {entries.length} offers · {dateText(report.as_of)}</p>
           <h2>{!best.length ? "No comparable cash quotes yet" : best.length > 1 ?

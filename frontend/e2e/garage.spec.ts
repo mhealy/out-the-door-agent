@@ -16,6 +16,22 @@ const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true }).or(page.getByRole("combobox", { name, exact: true }));
 const dialog = (page: Page) => page.getByRole("dialog");
 
+async function printedText(page: Page) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({ data: new Uint8Array(await page.pdf({ format: "Letter" })) });
+  try {
+    const document = await task.promise;
+    const lines: string[] = [];
+    for (let i = 1; i <= document.numPages; i++) {
+      const content = await (await document.getPage(i)).getTextContent();
+      lines.push(content.items.map((item) => "str" in item ? item.str : "").join(" "));
+    }
+    return lines.join("\n").replace(/\s+/g, " ");
+  } finally {
+    await task.destroy();
+  }
+}
+
 async function expectAccessible(page: Page) {
   const report = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(report.violations.map(({ id, nodes }) => ({
@@ -311,7 +327,11 @@ test("a visit sheet catches last-minute changes and keeps the buyer's ceiling pr
   await page.emulateMedia({ media: "print" });
   await expect(content).toContainText("Sunnyvale Honda");
   await expect(field(page, "Buyer’s order total")).not.toBeVisible();
-  await page.emulateMedia({ media: "screen" });
+  await page.emulateMedia({ media: null });
+  const pdf = await printedText(page);
+  expect(pdf).toContain("Sunnyvale Honda");
+  expect(pdf).toContain("$27,125.00");
+  expect(pdf).not.toMatch(/Do not share|Confidential email|30,000|Buyer’s order total/);
   expect(writes.join("\n")).not.toMatch(/OTHER-123|27125\.01|Do not share/);
   await page.goto(visitUrl.replace(/offer=[^&]+/, "offer=unknown"));
   await expect(page.getByText("No current visit sheet")).toBeVisible();
@@ -421,4 +441,24 @@ test("saved quotes stay readable during an API outage without showing outdated r
   await page.unroute("**/api/buyer/compare");
   await button(page, "Try again").click();
   await expect(page.getByRole("heading", { name: "Dealer visit" })).toBeVisible();
+});
+
+
+test("filtered print and CSV never disclose a hidden dealer or its price in the summary", async ({ page, isMobile }) => {
+  await page.goto("/compare");
+  if (isMobile) await field(page, "Offer 1").selectOption("katy-blue");
+  else await page.getByRole("checkbox", { name: "Baytown Hyundai" }).uncheck();
+  await expect(page.getByRole("table")).not.toContainText("Baytown");
+  await expect(page.getByRole("table")).toContainText("Houston Hyundai");
+  await expect(page.getByRole("table")).toContainText("Katy Hyundai");
+  const download = page.waitForEvent("download");
+  await button(page, "Export CSV").click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  expect(csv).toContain("Houston Hyundai");
+  expect(csv).not.toMatch(/Baytown|40315|1465/);
+
+  const printed = await printedText(page);
+  expect(printed).toContain("Houston Hyundai");
+  expect(printed).toContain("Katy Hyundai");
+  expect(printed).not.toMatch(/Baytown|40,315|1,465/);
 });

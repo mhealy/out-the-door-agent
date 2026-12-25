@@ -1,0 +1,208 @@
+.page-heading { display: flex; gap: 14px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; margin: 2px 0 25px; }
+.page-heading > div { min-width: 0; }
+.crumb { display: inline-flex; align-items: center; gap: 7px; color: var(--green); font-size: 14px; font-weight: 610; margin-bottom: 10px; }
+.crumb svg { width: 16px; height: 16px; }
+.compare-intro {
+  display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;
+  background: linear-gradient(101deg, #e1f2e8, #ecf4dc); color: var(--deep);
+  padding: 25px 28px; border-radius: var(--radius); margin-bottom: 18px;
+}
+.compare-intro h2 { font-size: 25px; margin-block: 8px; }
+.compare-intro p:last-child { font-size: 14px; color: #38574c; }
+.selection { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 22px; padding-block: 5px 22px; font-size: 14px; }
+.selection label { display: inline-flex; gap: 8px; align-items: center; color: #314c46; cursor: pointer; font-weight: 540; }
+.selection label input { width: 16px; height: 16px; }
+.table-scroll { overflow: auto; max-width: 100%; overscroll-behavior-inline: contain; scrollbar-color: #bccfc6 #f0f5f3; }
+.price-table, .payment-table { border-spacing: 0; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+.price-table :is(th, td) {
+  padding: 14px 24px; min-width: 218px; border-right: 1px solid #e7ede9;
+  border-bottom: 1px solid #e7ede9; background: #fff; text-align: left; line-height: 1.45;
+}
+.price-table :is(th, td):last-child { border-right: 0; }
+.price-table tr :first-child:is(th, td) {
+  position: sticky; left: 0; min-width: 182px; width: 19%; z-index: 1; background: #fbfcfb;
+}
+.price-table thead th { vertical-align: top; padding-block: 22px; }
+.price-table thead th:first-child { color: #3a5650; font-weight: 640; }
+.price-table th button {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; font-weight: 470;
+  font-size: 13px; color: var(--subtle); margin-bottom: 13px; overflow-wrap: anywhere;
+}
+.price-table th button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.price-table th button strong { font-size: 18px; font-weight: 740; line-height: 1.25; letter-spacing: -.025em; color: var(--green); }
+.price-table tbody th { color: #425852; font-weight: 540; font-size: 14px; }
+.price-table td { font-weight: 580; }
+.price-table .low { background: #f3faf6; }
+.price-table .listed td { color: var(--subtle); }
+.price-table .calculated > * { border-top: 1px solid #cadbd2; font-weight: 700; }
+.price-table .written > * { font-size: 19px; font-weight: 740; letter-spacing: -.02em; background: #f7f9f8; }
+.price-table .written th { font-size: 15px; }
+.price-table .written .low { background: #dff4e7; color: #005b43; }
+.price-table .checks td { font-size: 13px; vertical-align: top; font-weight: 470; line-height: 1.5; color: #785021; }
+.price-table .checks ul { display: grid; gap: 5px; padding: 0; list-style: none; }
+.price-table .checks strong { color: var(--green); font-size: 14px; }
+.price-table tr:last-child > * { border-bottom: 0; }
+.comparison-foot { margin-top: 19px; color: var(--subtle); font-size: 14px; line-height: 1.6; max-width: 100ch; }
+.comparison-foot .text-btn { margin-top: 8px; }
+.finance-grid {
+  display: grid; grid-template-columns: 1.02fr 1fr; gap: 24px; align-items: start;
+  margin-bottom: 24px; scroll-margin-block-start: 20px;
+}
+.loan-inputs { padding: 27px; gap: 20px; }
+.loan-inputs h2, .terms-comparison h2 { font-size: 22px; }
+.term-picker .segment, .term-picker .field { margin-top: 4px; }
+.loan-output, .loan-inputs { min-width: 0; }
+.loan-result { overflow: hidden; }
+.payment-display { background: linear-gradient(114deg, #073d37, #155d50); color: white; padding: 27px 30px; }
+.payment-display .kicker { color: #d6efdf; }
+.payment-display h2 { font-size: clamp(36px, 4vw, 50px); margin-block: 7px; letter-spacing: -.05em; font-weight: 700; }
+.payment-display h2 span { font-size: 18px; color: #d9ebe4; font-weight: 550; letter-spacing: -.015em; }
+.payment-display p { font-size: 14px; color: #dbefe7; }
+.payment-display p.kicker { font-size: 12px; }
+.balance-plot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 7px; margin-top: 16px; color: #e8f6f1; font-weight: 510; font-size: 12.5px; }
+.balance-plot svg { width: 100%; height: 74px; border-bottom: 1px solid #ffffff3d; }
+.loan-figures { padding: 25px 30px; }
+.loan-figures .callout, .loan-figures .hint { margin-top: 18px; }
+.loan-figures .figure-list { font-size: 15px; }
+.loan-figures .figure-list > div { padding-block: 12px; }
+.loan-figures .figure-list .total { font-size: 19px; }
+.pause { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 286px; gap: 12px; padding: 28px; color: var(--subtle); }
+.pause .pending { min-height: 100px; }
+.terms-comparison { padding: 27px; }
+.terms-comparison > p { margin-top: 7px; }
+.options { margin-top: 22px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.options button {
+  border-radius: 12px; padding: 17px; border: 1px solid var(--line); display: flex; gap: 9px;
+  flex-direction: column; background: #fff; text-align: left; min-width: 0; overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.options button:hover { border-color: var(--green); }
+.options button[aria-pressed="true"] { background: #eef8f2; border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.options strong { font-size: 14px; font-weight: 660; color: var(--green); }
+.options span { font-size: 13px; color: var(--subtle); }
+.options .term-payment { font-size: 21px; color: var(--ink); font-weight: 710; letter-spacing: -.035em; }
+.term-payment span { font-weight: 500; letter-spacing: 0; }
+.options .meter { display: flex; width: 100%; border-radius: 6px; overflow: hidden; height: 6px; margin-top: 5px; background: #e8eeeb; }
+.options .meter span { height: 100%; background: #e6a961; border-radius: inherit; }
+.schedule { margin-top: 24px; border-radius: var(--radius); }
+.schedule summary { padding: 21px 26px; font-size: 18px; font-weight: 690; letter-spacing: -.025em; color: var(--ink); }
+.schedule summary span { display: inline-flex; align-items: center; gap: 10px; }
+.schedule > .stack { padding: 0 26px 26px; }
+.schedule .table-scroll { max-height: 480px; }
+.payment-table { min-width: 620px; font-size: 14px; }
+.payment-table :is(th, td) { padding: 11px 15px; border-bottom: 1px solid var(--line); text-align: right; }
+.payment-table th:first-child { text-align: left; }
+.payment-table thead th { background: var(--soft); position: sticky; top: 0; }
+.payment-table tbody th { color: var(--subtle); font-weight: 520; }
+
+@media (max-width: 1050px) {
+  .price-table :is(th, td) { padding: 13px 17px; min-width: 185px; }
+  .price-table tr :first-child:is(th, td) { min-width: 145px; }
+  .price-table thead th { padding-block: 18px; }
+  .options { gap: 9px; }
+  .options button { padding: 13px; }
+  .options .term-payment { font-size: 18px; }
+  .loan-inputs, .terms-comparison, .payment-display, .loan-figures { padding: 21px; }
+  .finance-grid { gap: 17px; }
+}
+@media (max-width: 870px) {
+  .finance-grid { grid-template-columns: minmax(0, 1fr); margin-bottom: 17px; }
+  .finance-page { max-width: 700px; margin-inline: auto; }
+  .loan-inputs { gap: 16px; }
+  .loan-inputs .fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .options { grid-template-columns: minmax(0, 1fr); }
+  .options button { display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: center; gap: 6px; }
+  .options .term-payment { grid-area: 1 / 2 / 3 / 3; }
+  .options .meter { grid-area: 2 / 3; margin-top: 0; }
+  .options strong { grid-area: 1 / 1 / 3 / 2; }
+  .options button > span:last-child { grid-area: 1 / 3; }
+  .schedule { margin-top: 17px; }
+}
+@media (max-width: 640px) {
+  .page-heading { margin-bottom: 19px; }
+  .page-heading .button-line { gap: 7px; }
+  .page-heading .button-line .btn { font-size: 13px; padding-inline: 11px; }
+  .page-heading .button-line svg { width: 16px; }
+  .compare-intro { padding: 19px; gap: 15px; }
+  .compare-intro h2 { font-size: 22px; }
+  .selection { font-size: 13px; gap: 10px 16px; }
+  .price-table :is(th, td) { font-size: 14px; min-width: 166px; padding: 12px 14px; }
+  .price-table tr :first-child:is(th, td) { min-width: 108px; font-size: 13px; padding-inline: 11px; }
+  .price-table th button strong { font-size: 16px; }
+  .price-table th button span { font-size: 12px; }
+  .price-table .written td { font-size: 17px; }
+  .loan-inputs, .terms-comparison, .payment-display, .loan-figures { padding: 18px; }
+  .loan-inputs .fields.two { gap: 10px; align-items: end; }
+  .loan-inputs .field { font-size: 13px; }
+  .options button { padding: 12px; grid-template-columns: 1fr 1fr; }
+  .options strong { grid-area: 1 / 1; }
+  .options .term-payment { grid-area: 2 / 1; }
+  .options button > span:last-child { grid-area: 1 / 2; font-size: 12px; text-align: right; }
+  .options .meter { grid-area: 2 / 2; }
+  .schedule summary { font-size: 16px; padding: 17px; }
+  .schedule > .stack { padding: 0 17px 17px; }
+}
+@media (max-width: 420px) {
+  .page-heading .button-line .btn { padding-inline: 10px; }
+  .compare-page .page-heading .button-line .btn svg { display: none; }
+  .loan-inputs .field :is(input, select) { padding-inline: 8px; }
+  .loan-inputs .money-field { padding-left: 9px; }
+}
+@media print {
+  @page { margin: 12mm; }
+  :root, body { background: #fff; color: #111e1b; }
+  .site-header, .skip, .screen-only, .toast, .modal, .balance-plot, .loan-inputs, .schedule:not([open]) { display: none !important; }
+  .print-only { display: block !important; }
+  .frame { width: 100%; max-width: none; }
+  .garage-main { padding: 0; font-size: 10pt; }
+  .garage-main::before { content: "OutTheDoor"; display: block; font-size: 14pt; font-weight: 800; letter-spacing: -.04em; }
+  .card, .hero { box-shadow: none; }
+  .card, .payment-display, .compare-intro, .brief { background: none; color: var(--ink); padding: 8pt; }
+  .page-heading { margin: 5pt 0 8pt; }
+  .page-heading h1 { font-size: 18pt; }
+  .page-heading .crumb { font-size: 10pt; margin-bottom: 3pt; }
+  .page-heading .crumb svg { display: none; }
+  .compare-intro { margin-bottom: 8pt; padding-left: 0; }
+  .compare-intro h2 { font-size: 14pt; }
+  .compare-intro p:last-child { font-size: 10pt; }
+  .print-group + .print-group { break-before: page; }
+  .price-table { table-layout: fixed; }
+  .price-table th, .price-table td, .price-table tr :first-child:is(th, td), .price-table tbody th,
+  .price-table .written > *, .price-table .checks :is(td, strong), .price-table th button strong {
+    padding: 5pt; font-size: 9pt; min-width: 0; position: static;
+  }
+  .price-table th button, .price-table th button strong, .status { font-size: 9pt; margin: 0; padding: 0; }
+  .price-table th button svg, .status svg { display: none; }
+  .price-table tr, .schedule tr, .terms-comparison { break-inside: avoid; }
+  .comparison-foot, .hint { font-size: 9pt; }
+  .finance-grid { grid-template-columns: 1fr; gap: 10pt; margin-bottom: 10pt; }
+  .payment-display p, .payment-display h2 span, .brief p, .brief p strong, .brief h3 em, .brief h2 { color: var(--ink); }
+  .payment-display h2 { font-size: 24pt; }
+  .loan-figures { padding: 10pt; }
+  .loan-figures .figure-list > div { padding: 4pt 0; font-size: 10pt; }
+  .options { grid-template-columns: repeat(5, 1fr); gap: 4pt; }
+  .options button { display: flex; padding: 5pt; }
+  .options button :is(span, strong), .options .term-payment { font-size: 9pt; }
+  .options .meter { display: none; }
+  .schedule .table-scroll { overflow: visible; max-height: none; }
+  .payment-table { min-width: 0; font-size: 10pt; }
+  .payment-table :is(th, td) { padding: 5pt; position: static; }
+}
+
+@media screen and (max-width: 700px) {
+  .pair-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .pair-picker .field select { padding-inline: 8px; font-size: 14px; text-overflow: ellipsis; }
+  .price-table { table-layout: fixed; }
+  .price-table :is(th, td) { min-width: 0; padding: 12px 9px; font-size: 13.5px; }
+  .price-table tr :first-child:is(th, td) { width: 28%; min-width: 0; padding-inline: 9px; font-size: 12px; }
+  .price-table .written td { font-size: 15px; }
+  .price-table th button strong { font-size: 14px; }
+  .price-table th button span { font-size: 11.5px; }
+  .price-table th button svg, .price-table .status svg, .price-table .text-btn svg { display: none; }
+  .price-table .status { font-size: 11px; padding: 4px 7px; white-space: normal; }
+  .price-table .text-btn, .price-table .checks td { font-size: 12px; }
+}
+@media screen and (max-width: 355px) {
+  .price-table :is(th, td), .price-table tr :first-child:is(th, td) { padding-inline: 6px; }
+  .price-table .status { padding-inline: 4px; }
+}

@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Check, FileUp, LoaderCircle, ScanText, Sparkles } from "lucide-react";
+
+import { getCapabilities, readQuote } from "./api";
+import { loadDocument } from "./document";
+import { chargeLabels, termsLabels, type Listing } from "./model";
+import { Alert, dateText, money } from "./ui";
+import { applyReading } from "./worksheet";
+
+type Reading = Awaited<ReturnType<typeof readQuote>>;
+type Activity = "file" | "local" | "openai";
+
+function Preview({ reading, listing, apply, cancel }: {
+  reading: Reading; listing: Listing; apply: () => void; cancel: () => void;
+}) {
+  const { quote, evidence, reference, notes } = reading;
+  const rows = [
+    { label: "Selling price", value: quote.selling_price, source: evidence.selling_price },
+    ...quote.charges.map((c, i) => ({
+      label: `${c.name} · ${chargeLabels[c.kind]}`, value: c.amount, source: evidence[`charges.${i}`],
+    })),
+    { label: "Written total", value: quote.claimed_otd, source: evidence.claimed_otd },
+  ].filter((row) => row.value !== null);
+  const differs = reference && listing.offer.reference && reference.toUpperCase() !== listing.offer.reference.trim().toUpperCase();
+  return <div className="reading-preview inset stack" role="region" aria-label="Suggested figures">
+    <h4>{rows.length ? "Suggested figures" : "No clear figures found"}</h4>
+    {rows.length > 0 && <>
+      <dl className="figure-list">{rows.map((row, i) => <div key={i}>
+        <dt>{row.label}{row.source && <span>“{row.source}”</span>}</dt>
+        <dd>{money(row.value)}</dd>
+      </div>)}</dl>
+      <p className="hint">{[termsLabels[quote.terms], reference, quote.expires_on && `Expires ${dateText(quote.expires_on)}`].filter(Boolean).join(" · ")}</p>
+    </>}
+    {differs && <Alert>The reference differs from your listing. Check the vehicle. Your original reference will stay in place.</Alert>}
+    {notes.length > 0 && <ul className="bullet-list">{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>}
+    {rows.length > 0 && <p className="hint">Using these figures replaces the worksheet below, including any edits. Check every amount and condition before marking it reviewed.</p>}
+    <div className="button-line">
+      {rows.length > 0 && <button type="button" className="btn primary" onClick={apply}><Check />Use these figures</button>}
+      <button type="button" className="btn ghost" onClick={cancel}>Dismiss</button>
+    </div>
+  </div>;
+}
+
+export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
+  listing: Listing; onText: (value: string) => void; onApply: (listing: Listing) => void;
+  busy: boolean; setBusy: (value: boolean) => void;
+}) {
+  const source = listing.offer.quote?.source ?? "";
+  const file = useRef<HTMLInputElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const [error, setError] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [reading, setReading] = useState<Reading | null>(null);
+  const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, retry: false, staleTime: 60_000 });
+  useEffect(() => () => request.current?.abort(), []);
+  function reset() {
+    setReading(null);
+    setConsent(false);
+    setError("");
+  }
+  async function run(action: Activity, selected?: File) {
+    if (request.current) return;
+    reset();
+    const current = new AbortController();
+    request.current = current;
+    setActivity(action);
+    setBusy(true);
+    const timeout = window.setTimeout(() => current.abort("timeout"), action === "file" ? 25_000 : 100_000);
+    try {
+      if (selected) {
+        const text = await loadDocument(selected, current.signal);
+        if (!current.signal.aborted) onText(text);
+      } else if (action !== "file") {
+        const result = await readQuote(source, action, current.signal);
+        if (!current.signal.aborted) setReading(result);
+      }
+    } catch (reason) {
+      if (current.signal.reason === "timeout") setError("This took too long. Enter the quote manually or try a shorter excerpt.");
+      else if (!current.signal.aborted) setError(reason instanceof Error && reason.name !== "ZodError"
+        ? reason.message : "Couldn’t read this quote. Try a shorter excerpt or enter it manually.");
+    } finally {
+      window.clearTimeout(timeout);
+      request.current = null;
+      setActivity(null);
+      setBusy(false);
+    }
+  }
+  return <section className="quote-source stack">
+    <div className="split">
+      <h3>Written quote</h3>
+      <input ref={file} type="file" hidden accept=".txt,.pdf,text/plain,application/pdf" onChange={(event) => {
+        const selected = event.target.files?.[0];
+        event.target.value = "";
+        if (selected && (!source || window.confirm("Replace the text below with this document?"))) void run("file", selected);
+      }}/>
+      <button type="button" className="text-btn" disabled={busy} onClick={() => file.current?.click()}><FileUp />Import PDF or TXT</button>
+    </div>
+    <label className="field">Dealer text (optional)
+      <textarea rows={5} placeholder="Paste one itemized quote here or enter the figures below." maxLength={20000}
+        value={source} readOnly={busy} onChange={(event) => { reset(); onText(event.target.value); }} />
+    </label>
+    <p className="hint">Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote.</p>
+    {activity ? <div className="button-line">
+      <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" : "Reading quote…"}</span>
+      <button type="button" className="text-btn" onClick={() => request.current?.abort()}>Stop</button>
+    </div> : <div className="button-line">
+      <button type="button" className="btn tinted" disabled={!source.trim() || busy} onClick={() => void run("local")}><ScanText/>Find figures</button>
+      {capabilities.data?.ai_available && <button type="button" disabled={!source.trim() || busy} className="btn ghost"
+        onClick={() => setConsent(true)}><Sparkles />Read with OpenAI</button>}
+    </div>}
+    {consent && <div className="stack inset">
+      <p>Send the displayed dealer text to OpenAI for a one-time reading? This uses the server’s paid API account. Suggestions need your review.</p>
+      <div className="button-line">
+        <button type="button" className="btn primary" onClick={() => void run("openai")}>Send text to OpenAI</button>
+        <button type="button" className="btn ghost" onClick={() => setConsent(false)}>Cancel</button>
+      </div>
+    </div>}
+    {error && <Alert>{error}</Alert>}
+    {reading && <Preview reading={reading} listing={listing} apply={() => {
+      onApply(applyReading(listing, reading));
+      reset();
+    }} cancel={reset} />}
+  </section>;
+}

@@ -1,0 +1,207 @@
+import { readFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const quote = [
+  "Selling price $24,500.",
+  "Doc fee $225.",
+  "Tax, title and registration $2,400.",
+  "No required add-ons.",
+  "No financing or trade-in required.",
+  "Your cash OTD is $27,125.",
+].join("\n");
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const field = (page: Page, name: string) =>
+  page.getByRole("textbox", { name, exact: true }).or(page.getByRole("combobox", { name, exact: true }));
+const dialog = (page: Page) => page.getByRole("dialog");
+
+async function expectAccessible(page: Page) {
+  const report = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(report.violations.map(({ id, nodes }) => ({
+    id, nodes: nodes.map((n) => n.target.join()).slice(0, 5),
+  }))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+async function start(page: Page) {
+  await page.goto("/");
+  await button(page, "Use my quotes").click();
+  await field(page, "Purchase name").fill("Honda Civic Sport");
+  await field(page, "Location (optional)").fill("New York");
+  await field(page, "Out-the-door budget (optional)").fill("30000");
+  await button(page, "Create purchase").click();
+  await field(page, "Dealer name").fill("Sunnyvale Honda");
+  await field(page, "Listed price (optional)").fill("$23,999");
+}
+
+async function useQuote(page: Page) {
+  await button(page, "Find figures").click();
+  await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("27,125");
+  await button(page, "Use these figures").click();
+  await expect(field(page, "Selling price")).toHaveValue("24500");
+  await expect(field(page, "Item 1 amount")).toHaveValue("225");
+  await expect(field(page, "Item 2 amount")).toHaveValue("2400");
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("Ready to compare");
+}
+
+test("sample ranking, dealer evidence, two-way comparison and safe export", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await expect(page.getByText("2 of 3 comparable")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Save.*1,465/ })).toBeVisible();
+  await expect(page.locator(".offer-list button").first()).toContainText("Baytown");
+  await field(page, "Sort offers").selectOption("listed");
+  await expect(page.locator(".offer-list button").first()).toContainText("Houston");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: /Review Katy/ }).click();
+  await expect(dialog(page)).toContainText("depends on a trade-in");
+  await expect(dialog(page).locator("mark")).toHaveText(["$36,900", "$40,250"]);
+  await expect(button(page, "Edit offer")).toHaveCount(0);
+  await button(page, "Draft message").click();
+  await expect(field(page, "Your draft")).toHaveValue(/without a trade-in/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Compare offers" }).click();
+  await expect(page.getByRole("table")).toContainText("$1,895");
+  if (isMobile) {
+    await field(page, "Offer 2").selectOption("katy-blue");
+    await expect(page.getByRole("table")).not.toContainText("Houston");
+  }
+  await expect(page.getByRole("table")).toContainText("Trade-in required");
+  const exporting = page.waitForEvent("download");
+  await button(page, "Export CSV").click();
+  const csv = await readFile(await (await exporting).path(), "utf8");
+  expect(csv).toContain("Katy Hyundai");
+  expect(csv).not.toContain("2015-or-newer");
+  expect(csv.includes("Houston Hyundai")).toBe(!isMobile);
+  await expectAccessible(page);
+});
+
+test("listing, dealer reply, review, revision, backup, deletion and restore", async ({ page }) => {
+  const transmitted: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") transmitted.push(request.postData() ?? "");
+  });
+  await start(page);
+  await page.locator("summary").filter({ hasText: "Color" }).click();
+  await field(page, "Private notes").fill("Private-only note");
+  await field(page, "Listing link").fill("https://listing.example.org/123");
+  await button(page, "Save listing").click();
+  await expect(page.getByText("Listing only")).toBeVisible();
+  const row = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await row.click();
+  await button(page, "Request quote").click();
+  await expect(field(page, "Your draft")).toHaveValue(/itemized out-the-door/i);
+  await button(page, "Offer").click();
+  await button(page, "Add quote").click();
+  await expect(button(page, "Read with OpenAI")).toHaveCount(0);
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await expectAccessible(page);
+  await button(page, "Save changes").click();
+  await expect(row).toContainText("Reviewed");
+  await page.reload();
+  await expect(row).toContainText("$27,125");
+  await row.click();
+  await expect(dialog(page)).toContainText("Private-only note");
+  await expect(dialog(page)).toContainText("$2,875");
+  await button(page, "Edit offer").click();
+  await field(page, "Written out-the-door total").fill("27000");
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("$125.00 difference");
+  await button(page, "Save changes").click();
+  await expect(row).toContainText("Check figures");
+  await row.click();
+  await expect(dialog(page)).toContainText("Previous quotes");
+  await expect(dialog(page).locator("summary")).toContainText("$27,125");
+  await button(page, "Close").click();
+  const url = page.url();
+  await button(page, "My garage").click();
+  const downloading = page.waitForEvent("download");
+  await button(page, "Download backup for Honda Civic Sport").click();
+  const file = await (await downloading).path();
+  await button(page, "Edit Honda Civic Sport").click();
+  await button(page, "Delete purchase").click();
+  await button(page, "Delete purchase").click();
+  await expect(page.getByRole("heading", { name: "Hyundai Tucson Hybrid" })).toBeVisible();
+  await button(page, "My garage").click();
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
+  await button(page, "Restore a copy").click();
+  await expect(row).toContainText("$27,000");
+  await expect(page).not.toHaveURL(url);
+  expect(transmitted.join("\n")).not.toMatch(/Private-only note|listing\.example|Sunnyvale|openai/i);
+});
+
+test("extracts selectable text from a PDF locally, with no silent model requests", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setContent('<pre>' + quote + '</pre>');
+  const pdf = await source.pdf();
+  await source.close();
+  const reads: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/buyer/read")) reads.push(req.postDataJSON().mode);
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  await dialog(page).locator('input[type="file"]').setInputFiles({ name: "dealer.pdf", mimeType: "application/pdf", buffer: pdf });
+  await expect(field(page, "Dealer text (optional)")).toHaveValue(/OTD is \$27,125/, { timeout: 15_000 });
+  expect(reads).toEqual([]);
+  await useQuote(page);
+  expect(reads).toEqual(["local"]);
+});
+
+test("makes AI an explicit, cancellable choice and preserves the worksheet on validation failure", async ({ page }) => {
+  // Never use an external service. Both the capability and the failure are synthetic.
+  await page.route("**/api/capabilities", (route) => route.fulfill({
+    json: { demo_mode: "sample", ai_available: true },
+  }));
+  const calls: string[] = [];
+  await page.route("**/api/buyer/read", (route) => {
+    calls.push(route.request().postDataJSON().mode);
+    return route.fulfill({ status: 502, json: { detail: { message: "Unable to verify evidence" } } });
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await field(page, "Selling price").fill("24500");
+  await button(page, "Read with OpenAI").click();
+  await expect(dialog(page)).toContainText("paid API account");
+  await dialog(page).locator(".quote-source").getByRole("button", { name: "Cancel" }).click();
+  expect(calls).toEqual([]);
+  await button(page, "Read with OpenAI").click();
+  await button(page, "Send text to OpenAI").click();
+  await expect(page.getByRole("alert")).toContainText("Unable to verify evidence");
+  await expect(field(page, "Selling price")).toHaveValue("24500");
+  expect(calls).toEqual(["openai"]);
+});
+
+test("uses only comparable quotes for financing and handles payments, payoff and invalid input", async ({ page }) => {
+  await page.goto("/financing");
+  await expect(page.getByRole("heading", { name: /788\.81/ })).toBeVisible();
+  await expect(field(page, "Start with a price")).not.toContainText("Katy Hyundai");
+  await expectAccessible(page);
+  await field(page, "Start with a price").selectOption("");
+  await field(page, "Out-the-door price").fill("24000");
+  await field(page, "APR (%)").fill("0");
+  await field(page, "Cash down").fill("1000");
+  await field(page, "Trade-in value").fill("5000");
+  await field(page, "Trade loan payoff").fill("6000");
+  await expect(page.getByRole("heading", { name: /400\.00/ })).toBeVisible();
+  await field(page, "Extra principal per month").fill("100");
+  await expect(page.getByRole("heading", { name: /500\.00/ })).toBeVisible();
+  await expect(page.getByText(/saves.*12 months/)).toBeVisible();
+  await page.getByText("Payment schedule", { exact: true }).click();
+  const exporting = page.waitForEvent("download");
+  await button(page, "Download CSV").click();
+  const csv = await readFile(await (await exporting).path(), "utf8");
+  expect(csv.trim().split("\r\n")).toHaveLength(49);
+  expect(csv.trim().split("\r\n").at(-1)).toMatch(/^"48".*"0\.00"$/);
+  await field(page, "Cash down").fill("26000");
+  await expect(page.getByRole("alert")).toContainText("exceed");
+  await expect(page.getByRole("heading", { name: /500\.00/ })).toHaveCount(0);
+  await button(page, "Reset").click();
+  await expect(page.getByRole("heading", { name: /788\.81/ })).toBeVisible();
+});

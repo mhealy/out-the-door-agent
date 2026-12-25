@@ -1,0 +1,207 @@
+.hero {
+  position: relative; overflow: hidden; border-radius: 21px; isolation: isolate;
+  background-color: #faecd6; min-height: clamp(248px, 21vw, 280px);
+  display: flex; align-items: center; box-shadow: inset 0 0 0 1px #5e452309;
+}
+.hero::before, .hero::after { content: ""; position: absolute; z-index: -1; inset: 0; }
+.hero::before {
+  background-position: right 54%; background-size: cover;
+  left: 22%; background-repeat: no-repeat;
+}
+.hero-example::before { background-image: url(../assets/tucson.webp); }
+.hero-road::before { background-image: url(../assets/road.webp); }
+.hero::after { background: linear-gradient(90deg, #fbedda 4%, #fbecd6 22%, #fbead2e0 30%, #fbead246 45%, transparent 55%); }
+.hero-content { width: 56%; padding: 32px clamp(24px, 3.2vw, 44px); }
+.hero-label button {
+  display: inline-flex; align-items: center; gap: 6px; color: #675335; border-radius: 30px;
+  background: #fff8eab5; font-size: 12px; font-weight: 680; padding: 5px 10px; border: 1px solid #ad854238;
+}
+.hero-label button:hover { background: #fff9ed; }
+.hero h1 { margin-block: 10px; font-size: clamp(34px, 3.35vw, 46px); color: #142e2b; line-height: 1.15; letter-spacing: -.052em; }
+.hero h1.long-title { font-size: clamp(26px, 3vw, 36px); }
+.hero-meta, .hero-meta span, .hero-cta { display: flex; align-items: center; flex-wrap: wrap; }
+.hero-meta { gap: 10px 19px; color: #394941; font-size: 15px; font-weight: 540; }
+.hero-meta span { gap: 7px; }
+.hero-meta span + span::before { content: ""; height: 14px; width: 1px; background: #ad9e836d; margin-right: 12px; }
+.hero-meta svg { width: 17px; height: 17px; }
+.hero-cta { gap: 12px; margin-top: 28px; }
+.hero-cta .btn { min-height: 44px; padding-inline: 18px; }
+.hero-cta .btn.primary svg { margin-left: 5px; }
+.overview-grid { display: grid; grid-template-columns: minmax(0, 2.08fr) minmax(318px, 1fr); align-items: start; gap: 24px; margin-top: 24px; }
+.overview-side { display: grid; gap: 20px; }
+.card-heading, .card-heading h2, .offer-footer, .sort {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+.card-heading { padding: 23px 26px 21px; }
+.card-heading h2 { font-size: 21px; }
+.count {
+  display: inline-grid; min-width: 26px; height: 26px; padding-inline: 5px; place-content: center;
+  background: #eff3f1; color: #4b605b; border-radius: 8px; font-size: 13px; letter-spacing: 0;
+}
+.sort { position: relative; gap: 6px; color: #425953; }
+.sort select {
+  color: inherit; border: 0; padding: 4px 21px 4px 23px; appearance: none; background: transparent;
+  font-weight: 620; font-size: 13px; border-radius: 6px; field-sizing: content;
+}
+.sort svg { position: absolute; pointer-events: none; left: 0; }
+.sort svg:last-child { right: 0; left: auto; }
+.sort:hover { color: var(--green); }
+.row-grid {
+  display: grid; align-items: center; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(76px, .34fr) minmax(106px, .41fr) 122px 17px;
+  padding: 0 24px;
+}
+.offer-columns {
+  background: #f7f9f8; color: var(--subtle); font-size: 12px; font-weight: 660; min-height: 40px;
+  border-block: 1px solid #e8edea;
+}
+.offer-list, .next-steps ul { padding: 0; list-style: none; }
+.offer-list li, .next-steps li { border-bottom: 1px solid #e8edea; }
+.offer-row { width: 100%; min-height: 88px; padding-block: 18px; text-align: left; transition: background .14s; }
+.offer-row:focus-visible, .next-action:focus-visible { outline-offset: -3px; }
+.offer-row:hover, .next-action:hover { background: #f7faf8; }
+.dealer-name { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.dealer-name > span { display: grid; gap: 4px; }
+.dealer-name strong { font-size: 16px; letter-spacing: -.022em; font-weight: 710; }
+.dealer-name span span { color: var(--subtle); font-size: 12.5px; font-weight: 470; letter-spacing: -.01em; }
+.dealer-mark, .step-icon {
+  display: inline-grid; place-items: center; height: 42px; width: 42px;
+  flex: 0 0 42px; font-size: 14px; font-weight: 730; border-radius: 13px;
+}
+.mark-0 { color: #2a5a81; background: #e2eefb; }
+.mark-1 { color: #00614f; background: #ddefe9; }
+.mark-2 { color: #645386; background: #eeebfa; }
+.mark-3 { color: #875525; background: #fbeddc; }
+.mark-4 { color: #934446; background: #fbe5e5; }
+.mark-5 { color: #314c89; background: #e4ebf9; }
+.listing-price, .otd-price { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 520; letter-spacing: -.02em; }
+.listing-price { color: #435753; }
+.otd-price { font-size: 17px; font-weight: 740; }
+.leader { color: var(--green); }
+.row-caret { color: #84918e; }
+.offer-state { display: flex; }
+.status {
+  width: fit-content; display: inline-flex; align-items: center; gap: 5px; border-radius: 40px;
+  padding: 5px 9px; line-height: 1.3; font-size: 12px; letter-spacing: -.012em;
+  font-weight: 680; white-space: nowrap; color: #465d58; background: #eff3f2;
+}
+.status-best { background: #dcf4e6; color: #006148; }
+.status-ready { color: #285980; background: #e7f1fa; }
+.status-conditional, .status-incomplete { color: #875117; background: #fff0d6; }
+.status-mismatch, .status-expired { color: var(--danger); background: #fce9e4; }
+.offer-footer { padding: 13px 25px; flex-wrap: wrap; font-size: 13px; color: var(--subtle); }
+.offer-footer .text-btn { font-size: 13px; font-weight: 600; }
+.empty-offers { display: grid; justify-items: center; text-align: center; gap: 15px; padding: clamp(28px, 4vw, 60px) 20px; }
+.empty-offers > svg { color: var(--green); }
+.empty-offers p { max-width: 40ch; margin-bottom: 6px; color: var(--subtle); }
+.brief {
+  overflow: hidden; position: relative; isolation: isolate; padding: 25px 27px;
+  color: #fff; background: linear-gradient(115deg, #073f3b, #0d5347); border-radius: var(--radius);
+}
+.contours { color: #9ad6aa; opacity: .13; position: absolute; width: 64%; right: -4%; bottom: -8%; z-index: -1; }
+.brief h2 { display: flex; align-items: center; gap: 9px; font-size: 16px; color: #f8fff9; letter-spacing: -.02em; font-weight: 650; }
+.brief h2 svg { color: #fdd089; }
+.brief h3 { margin-block: 19px 9px; font-size: 32px; letter-spacing: -.042em; font-weight: 680; }
+.brief h3 em { font-style: normal; color: #d4f0a1; }
+.brief p { line-height: 1.62; color: #ddede6; font-size: 14.5px; }
+.brief p strong { font-weight: 680; color: #fff; }
+.brief-link { display: inline-flex; align-items: center; gap: 9px; margin-top: 19px; font-size: 14px; color: white; font-weight: 680; min-height: 24px; }
+.brief-link svg { width: 17px; height: 17px; }
+.next-steps { overflow: hidden; }
+.next-steps .card-heading { padding-bottom: 7px; }
+.next-steps .card-heading h2 { font-size: 19px; }
+.next-steps li:last-child { border: 0; }
+.next-action {
+  display: flex; gap: 12px; align-items: center; text-align: left;
+  padding: 15px 24px; width: 100%; font-size: 14px; letter-spacing: -.01em;
+}
+.step-icon { background: #eef5f0; color: var(--green); height: 36px; width: 36px; flex-basis: 36px; border-radius: 10px; }
+.step-icon svg { width: 19px; }
+.next-action strong { font-size: 14.5px; font-weight: 670; }
+.next-action span > span { display: block; color: var(--subtle); font-size: 13px; }
+.next-action > svg { width: 16px; margin-left: auto; color: var(--subtle); }
+
+@media (max-width: 1120px) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; }
+  .row-grid { gap: 9px; padding-inline: 19px; grid-template-columns: minmax(0, 1fr) 76px 100px 110px 14px; }
+  .dealer-name { gap: 9px; }
+  .dealer-mark { height: 36px; width: 36px; flex-basis: 36px; border-radius: 10px; font-size: 13px; }
+  .card-heading, .next-action, .brief, .offer-footer { padding-inline: 20px; }
+  .hero-content { padding-block: 26px; }
+  .hero::before { left: 19%; }
+}
+@media (max-width: 1010px) {
+  .overview-grid { grid-template-columns: 1fr; }
+  .overview-side { grid-template-columns: 1fr 1fr; align-items: start; }
+  .row-grid { grid-template-columns: minmax(0, 1fr) minmax(76px, .34fr) minmax(104px, .41fr) 125px 18px; }
+  .dealer-mark { height: 42px; width: 42px; flex-basis: 42px; }
+  .dealer-name { gap: 13px; }
+  .hero { min-height: 226px; }
+  .hero::before { left: 12%; }
+  .hero::after { background: linear-gradient(90deg, #fbedda 8%, #fbecd6ed 25%, #fae9ce97 41%, transparent 55%); }
+  .hero-cta { margin-top: 22px; }
+  .hero-cta .btn { padding-inline: 14px; }
+}
+@media (max-width: 800px) {
+  .hero h1 { font-size: 30px; }
+  .hero-content { padding: 23px; width: 59%; }
+  .hero::before { left: 7%; background-position: 80% 50%; }
+  .hero-meta { font-size: 13px; gap: 8px; }
+  .hero-meta span + span::before { margin-right: 4px; }
+  .row-grid { grid-template-columns: minmax(0, 1fr) 74px 93px 110px 14px; }
+  .dealer-name { gap: 8px; }
+  .dealer-name span span { font-size: 12px; }
+  .dealer-mark { height: 35px; width: 35px; flex-basis: 35px; }
+  .brief { padding-block: 21px; }
+}
+@media (max-width: 700px) {
+  .overview-grid, .overview-side { grid-template-columns: 100%; gap: 16px; margin-top: 16px; }
+  .overview-side { margin-top: 0; }
+  .hero { border-radius: var(--radius); align-items: flex-start; padding-bottom: 38vw; background-color: #fbedda; }
+  .hero::before { inset: auto 0 0; height: 46vw; background-size: cover; background-position: right bottom; }
+  .hero::after { background: linear-gradient(180deg, #fbedda calc(100% - 46vw), #fbeddaed calc(100% - 41vw), transparent calc(100% - 31vw)); }
+  .hero-content { width: 100%; padding: 21px 21px 6px; }
+  .hero h1 { font-size: clamp(25px, 7.35vw, 35px); }
+  .hero-label button { font-size: 11.5px; padding: 4px 9px; }
+  .hero-cta { gap: 8px; margin-top: 18px; }
+  .hero-cta .btn { font-size: 13px; padding-inline: 12px; min-height: 42px; }
+  .hero-cta .btn.primary svg { margin-left: 0; }
+  .card-heading { padding: 18px; }
+  .card-heading h2 { font-size: 19px; gap: 6px; }
+  .count { min-width: 22px; height: 22px; font-size: 12px; }
+  .offer-columns { display: none; }
+  .offer-list { border-top: 1px solid #e8edea; }
+  .offer-row {
+    padding: 16px 17px; grid-template-columns: minmax(0, 1fr) auto 12px;
+    gap: 7px 8px; grid-template-areas: "dealer otd caret" "dealer listed caret" "dealer status caret";
+  }
+  .dealer-name { grid-area: dealer; align-items: flex-start; gap: 10px; }
+  .dealer-name strong { font-size: 15px; }
+  .otd-price { grid-area: otd; text-align: right; line-height: 1.1; }
+  .otd-price::before { content: "OTD "; color: var(--subtle); font-size: 10.5px; font-weight: 550; letter-spacing: 0; }
+  .listing-price { grid-area: listed; text-align: right; font-size: 12px; line-height: 1; }
+  .listing-price::before { content: "Listed "; }
+  .offer-state { grid-area: status; justify-content: flex-end; }
+  .offer-state .status { font-size: 11px; padding: 4px 8px; }
+  .row-caret { grid-area: caret; width: 15px; }
+  .offer-footer { padding: 10px 16px; font-size: 12px; gap: 4px; }
+  .offer-footer .text-btn { font-size: 12px; }
+  .next-action { padding-inline: 17px; }
+  .brief h3 { font-size: 28px; margin-top: 12px; }
+}
+@media (max-width: 450px) {
+  .dealer-name { display: grid; gap: 5px; }
+  .dealer-name span span { font-size: 11.5px; }
+  .dealer-name > span { gap: 2px; }
+  .dealer-mark { height: 28px; width: 31px; border-radius: 8px; font-size: 11.5px; }
+}
+@media (max-width: 379px) {
+  .hero-content { padding-inline: 14px; }
+  .hero-cta .btn { font-size: 12.5px; padding-inline: 9px; }
+  .hero-cta .btn svg { display: none; }
+  .hero h1 { font-size: 24px; }
+  .hero-meta { font-size: 12px; }
+  .offer-row, .card-heading { padding-inline: 12px; }
+  .card-heading h2 { font-size: 17px; }
+  .offer-footer { justify-content: center; }
+  .sort select { font-size: 12px; }
+}

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 
-const apiBaseUrl = "http://localhost:8000";
+const apiBaseUrl = "/api";
 const purchaseId = "purchase-1";
 const exampleGoal = "Find a new 2025 or 2026 Hyundai Tucson Hybrid Limited within 40 miles of Houston under $40,000. I prefer blue and require AWD.";
 const firstCreationId = "11111111-1111-4111-8111-111111111111";
@@ -169,6 +169,7 @@ function callsTo(
 }
 
 function renderApp() {
+  if (!window.location.search) window.history.replaceState({}, "", "/agent");
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },

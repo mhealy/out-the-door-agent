@@ -1,0 +1,171 @@
+import { useState, useSyncExternalStore } from "react";
+import { Link } from "react-router";
+import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printer } from "lucide-react";
+
+import { download } from "./library";
+import { termsLabels } from "./model";
+import { dateText, money, Status } from "./ui";
+import { sortedEntries, useGarage, type Entry } from "./workspace";
+import { exportRows } from "./worksheet";
+
+type Row = { label: string; value: (e: Entry) => string | null; style?: string };
+
+const narrow = window.matchMedia?.("(max-width: 700px)");
+function subscribe(change: () => void) {
+  narrow?.addEventListener("change", change);
+  return () => narrow?.removeEventListener("change", change);
+}
+
+const prices: Row[] = [
+  { label: "Listed price", value: ({ offer }) => offer.advertised_price, style: "listed" },
+  { label: "Selling price", value: ({ offer }) => offer.quote?.selling_price ?? null },
+  { label: "Dealer fees", value: ({ check }) => check.subtotals.dealer },
+  { label: "Required add-ons", value: ({ offer, check }) => check.subtotals.addon ?? (offer.quote?.addons === "none" ? "0" : null) },
+  { label: "Tax & registration", value: ({ check }) => check.subtotals.government },
+  { label: "Extra discounts", value: ({ check }) => check.subtotals.credit, style: "credits" },
+  { label: "Calculated total", value: ({ check }) => check.calculated_total, style: "calculated" },
+  { label: "Written total", value: ({ offer }) => offer.quote?.claimed_otd ?? null, style: "written" },
+  { label: "Change vs. listing", value: ({ check }) => check.delta_from_listing },
+  { label: "Budget left", value: ({ check }) => check.budget_remaining },
+  { label: "Optional · excluded", value: ({ check }) => check.subtotals.optional },
+];
+
+function csv(entries: Entry[]) {
+  return exportRows([
+    ["Dealer", "Vehicle", "Color", "VIN or stock", "Status", "Cash rank", ...prices.map((r) => r.label), "Terms", "Valid through", "Checks"],
+    ...entries.map((e) => [e.dealer, e.vehicle, e.color, e.offer.reference, e.check.status,
+      e.check.rank ? String(e.check.rank) : null, ...prices.map((r) => r.value(e)),
+      termsLabels[e.offer.quote?.terms ?? "unknown"], e.offer.quote?.expires_on ?? null,
+      e.check.issues.map((issue) => issue.detail).join(" ")]),
+  ]);
+}
+
+function ComparisonTable({ entries }: { entries: Entry[] }) {
+  const { show, plan, report } = useGarage();
+  const rows = prices.filter((r) => r.style === "written" || r.style === "calculated" || entries.some((entry) => r.value(entry) != null));
+  const best = (e: Entry) => e.check.rank === 1 && report.savings !== null;
+  return <table className="price-table">
+    <caption className="sr-only">Itemized dealer offers in US dollars</caption>
+    <thead><tr>
+      <th scope="col">Cost breakdown</th>
+      {entries.map((entry) => <th scope="col" key={entry.offer.id} className={best(entry) ? "low" : ""}>
+        <button onClick={() => show({ kind: "details", entry, original: plan })}>
+          <strong>{entry.dealer} <ChevronRight size={16}/></strong>
+          <span>{[entry.vehicle, entry.color].filter(Boolean).join(" · ")}</span>
+        </button>
+        <Status check={entry.check}/>
+      </th>)}
+    </tr></thead>
+    <tbody>
+      {rows.map(({ label, value, style }) => <tr key={label} className={style}>
+        <th scope="row">{label}</th>
+        {entries.map((entry) => <td key={entry.offer.id} className={best(entry) ? "low" : ""}>
+          {style === "credits" && value(entry) && "−"}{money(value(entry))}
+        </td>)}
+      </tr>)}
+      <tr><th scope="row">Conditions</th>
+        {entries.map((e) => <td key={e.offer.id}>{e.offer.quote ? termsLabels[e.offer.quote.terms] : "—"}</td>)}
+      </tr>
+      <tr><th scope="row">Valid through</th>
+        {entries.map((e) => <td key={e.offer.id}>{e.offer.quote?.expires_on ? dateText(e.offer.quote.expires_on) : "—"}</td>)}
+      </tr>
+      <tr className="checks"><th scope="row">Cash comparison</th>
+        {entries.map((e) => <td key={e.offer.id}>
+          {e.check.rank
+            ? <strong>{best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
+                report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
+            : <ul>{e.check.issues.map((item) => <li key={item.code}>{item.detail}</li>)}</ul>}
+        </td>)}
+      </tr>
+      <tr className="screen-only"><th scope="row">Offer details</th>
+        {entries.map((entry) => <td key={entry.offer.id}>
+          <button className="text-btn" onClick={() => show({ kind: "details", entry, original: plan })}>
+            {entry.offer.quote ? "Review quote" : "View listing"} <ArrowRight/>
+          </button>
+        </td>)}
+      </tr>
+    </tbody>
+  </table>;
+}
+
+export default function Comparison() {
+  const { entries, plan, report, sample, link, show } = useGarage();
+  const [hide, setHide] = useState<string[]>([]);
+  const mobile = useSyncExternalStore(subscribe, () => narrow?.matches ?? false);
+  const [pair, setPair] = useState<string[]>([]);
+  const ranked = sortedEntries(entries);
+  const selected = ranked.filter((e) => !hide.includes(e.offer.id));
+  const first = ranked.find((e) => e.offer.id === pair[0]) ?? ranked[0];
+  const second = ranked.find((e) => e !== first && e.offer.id === pair[1]) ?? ranked.find((e) => e !== first);
+  const visible = mobile && first && second ? [first, second] : mobile || !selected.length ? ranked : selected;
+  const best = ranked.filter((e) => e.check.rank === 1);
+  const comparable = ranked.filter((e) => e.check.rank);
+  const many = visible.length > 3;
+  return <div className="compare-page">
+    <div className="page-heading">
+      <div>
+        <Link className="crumb" to={link("/")}><ArrowLeft />{plan.name}{sample && " · Sample"}</Link>
+        <h1>Compare offers</h1>
+      </div>
+      {entries.length > 0 && <div className="button-line screen-only">
+        <button className="btn ghost" onClick={() => download(csv(visible), `outthedoor-${report.as_of}.csv`, "text/csv;charset=utf-8")}><Download />Export CSV</button>
+        <button className="btn ghost" onClick={() => window.print()}><Printer/>Print</button>
+        {!sample && <button className="btn primary" disabled={entries.length >= 25}
+          onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>}
+      </div>}
+    </div>
+    {entries.length ? <>
+      <div className="compare-intro">
+        <div>
+          <p className="kicker">All {entries.length} offers · {dateText(report.as_of)}</p>
+          <h2>{!best.length ? "No comparable cash quotes yet" : best.length > 1 ?
+            `${best.length} dealers tied at ${money(best[0].check.calculated_total)}` :
+            `${best[0].dealer} · ${money(best[0].check.calculated_total)} out the door`}</h2>
+          <p>{comparable.length === 1 ? "Only one quote qualifies. Get another itemized cash quote to compare." :
+            (Number(report.savings) > 0 ? `${money(report.savings)} less than the next comparable price. ` : "") +
+              `${comparable.length} of ${entries.length} quotes meet the cash comparison checks.`}</p>
+        </div>
+        <Link className="btn primary screen-only" to={link("/financing")}><Calculator/>Estimate payments</Link>
+      </div>
+      {entries.length > 2 && (mobile ? <div className="pair-picker screen-only">
+        {visible.map((item, index) => <label key={index} className="field">Offer {index + 1}
+          <select value={item.offer.id} onChange={(event) => setPair(visible.map((e, i) =>
+            i === index ? event.target.value : e.offer.id))}>
+            {ranked.map((e) => <option value={e.offer.id} key={e.offer.id} disabled={e === visible[1-index]}>
+              {e.dealer} · {e.vehicle}
+            </option>)}
+          </select>
+        </label>)}
+      </div> : <div className="selection screen-only">
+        <strong>Show</strong>
+        {ranked.map((e) => {
+          const id = e.offer.id;
+          const checked = visible.includes(e);
+          return <label key={id}>
+            <input type="checkbox" checked={checked} disabled={checked && visible.length === 1}
+              onChange={() => setHide(checked ? [...hide, id] : hide.filter((item) => item !== id))} />
+            {e.dealer}
+          </label>;
+        })}
+        {hide.length > 0 && <button className="text-btn" onClick={() => setHide([])}>Show all</button>}
+      </div>)}
+      <div className="card table-scroll screen-only" role="region" aria-label="Side-by-side costs" tabIndex={0}>
+        <ComparisonTable entries={visible}/>
+      </div>
+      <div className="print-only">
+        {Array.from({ length: Math.ceil(visible.length / 3) }, (_, i) =>
+          <section key={i} className="print-group"><ComparisonTable entries={visible.slice(i * 3, i * 3 + 3)}/></section>)}
+      </div>
+      <div className="comparison-foot">
+        <p>Amounts in USD. A dash means an amount is unavailable or doesn’t apply. Rankings use all reviewed, reconciled, current cash quotes in this purchase, including hidden columns. Check that trim, mileage and equipment match your needs.</p>
+        {visible.length < entries.length && <p className="screen-only">Print and CSV include only the offers shown.</p>}
+        {many && <p className="screen-only">Scroll across or hide offers to narrow the table.</p>}
+        <button className="text-btn screen-only" onClick={() => show({ kind: "help" })}>How prices are ranked <ArrowRight /></button>
+      </div>
+    </> : <div className="card empty-offers">
+      <h2>Start with an offer</h2>
+      <p>Add a listing or a written quote to compare costs here.</p>
+      <button className="btn primary" onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>
+    </div>}
+  </div>;
+}

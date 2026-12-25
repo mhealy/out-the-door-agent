@@ -1,328 +1,189 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-
-import type { OutreachCandidate } from "./components/OutreachApproval";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { BrowserRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
-  PurchaseWorkspace,
-  type PurchaseWorkspaceModel,
-} from "./components/PurchaseWorkspace";
-import { QuoteAnalysisWorkspace } from "./components/QuoteAnalysisWorkspace";
+  Calculator, CarFront, ChevronDown, CircleHelp, Columns3, LayoutDashboard,
+  Plus, Route,
+} from "lucide-react";
 
-type Criteria = {
-  make: string;
-  model: string;
-  hard_constraints: string[];
-  soft_preferences: string[];
-};
-type Interpretation = {
-  criteria: Criteria;
-  assumptions: string[];
-  unresolved_ambiguities: string[];
-};
-type Candidate = OutreachCandidate & {
-  advertised_price: string | null;
-  exterior_color: string | null;
-  distance_miles: number | null;
-  features: string[];
-};
-type SearchResult = { interpretation: Interpretation; candidates: Candidate[] };
-type ApiErrorPayload = { detail?: string | { message?: string } };
-type PurchaseCreationAttempt = {
-  creationId: string;
-  normalizedGoal: string;
-  vehicleIds: string[];
-};
+import { AgentDemo } from "./AgentDemo";
+import { compare, getExample } from "./garage/api";
+import { forget, loadPlans, remember, rememberedPlan, save } from "./garage/library";
+import { exampleId, type Plan } from "./garage/model";
+import { GarageContext, type Panel } from "./garage/workspace";
+import { Alert, Pending } from "./garage/ui";
+import { Overview } from "./garage/Overview";
+import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 
-const exampleGoal = "Find a new 2025 or 2026 Hyundai Tucson Hybrid Limited within 40 miles of Houston under $40,000. I prefer blue and require AWD.";
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const Comparison = lazy(() => import("./garage/Comparison"));
+const Financing = lazy(() => import("./garage/Financing"));
+const OfferEditor = lazy(() => import("./garage/OfferEditor"));
+const OfferDetails = lazy(() => import("./garage/OfferDetails"));
 
-async function responseError(response: Response, fallback: string): Promise<Error> {
-  const payload = (await response.json().catch(() => null)) as ApiErrorPayload | null;
-  const detail = payload?.detail;
-  const message = typeof detail === "string" ? detail : detail?.message;
-  return new Error(message ?? fallback);
-}
+const pages = [
+  { path: "/", name: "Overview", icon: LayoutDashboard },
+  { path: "/compare", name: "Compare", icon: Columns3 },
+  { path: "/financing", name: "Financing", icon: Calculator },
+  { path: "/agent", name: "Agent demo", icon: Route },
+];
+const libraryKey = ["my-purchases"] as const;
 
-async function search(goal: string): Promise<SearchResult> {
-  const response = await fetch(`${apiBaseUrl}/candidates/search`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ goal }),
+function Workspace() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const cache = useQueryClient();
+  const params = new URLSearchParams(search);
+  const isAgent = pathname === "/agent" || !!params.get("purchase");
+  const [panel, show] = useState<Panel | null>(null);
+  const [notice, notify] = useState("");
+  const [remembered, setRemembered] = useState(rememberedPlan);
+  const library = useQuery({
+    queryKey: libraryKey, queryFn: loadPlans, retry: false, staleTime: 0,
+    enabled: !isAgent || panel?.kind === "library",
   });
-  if (!response.ok) {
-    throw await responseError(response, "The inventory search could not be completed.");
-  }
-  return response.json() as Promise<SearchResult>;
-}
-
-async function createPurchase(
-  creationId: string,
-  goal: string,
-  vehicleIds: string[],
-): Promise<PurchaseWorkspaceModel> {
-  const response = await fetch(`${apiBaseUrl}/purchase-runs`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ creation_id: creationId, goal, vehicle_ids: vehicleIds }),
+  const plans = library.data ?? [];
+  const explicitId = params.get("plan");
+  const id = explicitId || remembered || plans[0]?.id || exampleId;
+  const personal = plans.find((item) => item.id === id);
+  const sample = !personal;
+  const example = useQuery({
+    queryKey: ["example"], queryFn: getExample, staleTime: Infinity, retry: false,
+    enabled: !isAgent && sample && !library.isPending,
   });
-  if (!response.ok) {
-    throw await responseError(response, "The purchase workspace could not be created.");
+  const plan = personal ?? example.data;
+  const report = useQuery({
+    queryKey: ["review", plan?.id, plan?.revision],
+    queryFn: ({ signal }) => compare(plan!, signal),
+    enabled: !!plan && !isAgent, retry: false,
+    staleTime: 60_000, gcTime: 0,
+  });
+  const link = (path: string) =>
+    path === "/agent" || !plan ? path : `${path}?plan=${plan.id}`;
+
+  useEffect(() => {
+    if (!isAgent && plan && !library.isPending) {
+      remember(plan.id);
+      setRemembered(plan.id);
+    }
+  }, [isAgent, plan, library.isPending]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.title = `${isAgent ? "Agent demo" : pages.find((item) => item.path === pathname)?.name ?? "Garage"} · OutTheDoor`;
+  }, [pathname, isAgent, search]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 3600);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const messages = new BroadcastChannel("otd:purchases");
+    messages.onmessage = () => void cache.invalidateQueries({ queryKey: libraryKey });
+    return () => messages.close();
+  }, [cache]);
+
+  function refresh() {
+    if (typeof BroadcastChannel !== "undefined") {
+      const messages = new BroadcastChannel("otd:purchases");
+      messages.postMessage("updated");
+      messages.close();
+    }
   }
-  return response.json() as Promise<PurchaseWorkspaceModel>;
-}
 
-function creationAttemptMatches(
-  attempt: PurchaseCreationAttempt | null,
-  normalizedGoal: string,
-  vehicleIds: string[],
-): attempt is PurchaseCreationAttempt {
-  return attempt !== null
-    && attempt.normalizedGoal === normalizedGoal
-    && attempt.vehicleIds.length === vehicleIds.length
-    && attempt.vehicleIds.every((vehicleId, index) => vehicleId === vehicleIds[index]);
-}
+  function choose(nextId: string) {
+    remember(nextId);
+    setRemembered(nextId);
+    show(null);
+    void navigate("/?plan=" + nextId);
+  }
 
-function purchaseIdFromLocation(): string | null {
-  const purchaseId = new URLSearchParams(window.location.search).get("purchase")?.trim();
-  return purchaseId || null;
-}
+  async function commit(input: Plan, message: string, addFirst = false) {
+    const next = await save(input);
+    cache.setQueryData<Plan[]>(libraryKey, (current = []) =>
+      [next, ...current.filter((p) => p.id !== next.id)]);
+    refresh();
+    if (next.id !== plan?.id || isAgent) choose(next.id);
+    show(addFirst ? { kind: "offer", original: next } : null);
+    notify(message);
+  }
 
-function showPurchaseInUrl(purchaseId: string) {
-  const url = new URL(window.location.href);
-  url.searchParams.set("purchase", purchaseId);
-  window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
-}
+  async function discard(original: Plan) {
+    await forget(original);
+    const others = plans.filter((item) => item.id !== original.id);
+    cache.setQueryData(libraryKey, others);
+    cache.removeQueries({ queryKey: ["review", original.id] });
+    refresh();
+    if (plan?.id === original.id || remembered === original.id) choose(others[0]?.id ?? exampleId);
+    else show(null);
+    notify("Purchase removed from this browser.");
+  }
 
-function PurchaseGoalForm({
-  goal,
-  isPending,
-  onGoalChange,
-  onSubmit,
-}: {
-  goal: string;
-  isPending: boolean;
-  onGoalChange: (goal: string) => void;
-  onSubmit: (event: FormEvent) => void;
-}) {
-  return <form onSubmit={onSubmit}>
-    <label htmlFor="goal">Purchase goal</label>
-    <textarea id="goal" value={goal} onChange={(event) => onGoalChange(event.target.value)} />
-    <button disabled={isPending || !goal.trim()}>
-      {isPending ? "Searching…" : "Search inventory"}
-    </button>
-  </form>;
-}
+  if (!pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
+  if (pathname !== "/agent" && params.get("purchase")) return <Navigate to={"/agent" + search} replace />;
 
-function InterpretedCriteria({ interpretation }: { interpretation: Interpretation }) {
-  const { criteria } = interpretation;
-  return <div className="criteria">
-    <p className="eyebrow">Interpreted criteria</p>
-    <h2>{criteria.make} {criteria.model}</h2>
-    <ul>{criteria.hard_constraints.map((item) => <li key={item}>{item}</li>)}</ul>
-    {!!criteria.soft_preferences.length && <p>
-      <strong>Preferences:</strong> {criteria.soft_preferences.join(", ")}
-    </p>}
-    {!!interpretation.assumptions.length && <p>
-      <strong>Assumptions:</strong> {interpretation.assumptions.join(" ")}
-    </p>}
-    {!!interpretation.unresolved_ambiguities.length && <p>
-      <strong>Needs clarification:</strong> {interpretation.unresolved_ambiguities.join(" ")}
-    </p>}
-  </div>;
-}
-
-function CandidateCard({
-  candidate,
-  disabled,
-  onSelectionChange,
-  selected,
-}: {
-  candidate: Candidate;
-  disabled: boolean;
-  onSelectionChange: (candidateId: string, selected: boolean) => void;
-  selected: boolean;
-}) {
-  return <article className={selected ? "candidate-selected" : undefined}>
-    <div className="candidate-selection-heading">
-      <p className="eyebrow">{candidate.dealer_name} · {candidate.distance_miles} mi</p>
-      <label className="candidate-selector">
-        <input
-          aria-label={`Select ${candidate.dealer_name}`}
-          checked={selected}
-          disabled={disabled}
-          onChange={(event) => onSelectionChange(candidate.id, event.target.checked)}
-          type="checkbox"
-        />
-        <span>{selected ? "Selected" : "Select"}</span>
-      </label>
-    </div>
-    <h3>{candidate.year} {candidate.make} {candidate.model} {candidate.trim}</h3>
-    <p className="price">
-      {candidate.advertised_price
-        ? `$${Number(candidate.advertised_price).toLocaleString()}`
-        : "Price unavailable"}
-    </p>
-    <p>{candidate.exterior_color} · {candidate.features.join(" · ")}</p>
-  </article>;
-}
-
-function CandidateGrid({
-  candidates,
-  creationError,
-  isCreating,
-  isRetry,
-  onCreate,
-  onSelectionChange,
-  selectedIds,
-}: {
-  candidates: Candidate[];
-  creationError: string | null;
-  isCreating: boolean;
-  isRetry: boolean;
-  onCreate: () => void;
-  onSelectionChange: (candidateId: string, selected: boolean) => void;
-  selectedIds: Set<string>;
-}) {
-  const selectionCount = selectedIds.size;
+  const failure = (sample && example.error) || report.error;
+  const ready = plan && report.data && !library.isPending;
+  const entries = ready ? plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })) : [];
   return <>
-    <div className="candidate-grid-heading">
-      <div>
-        <h2>{candidates.length} qualified candidates</h2>
-        <p>Select 2–5 dealers to coordinate in one durable buying workspace.</p>
+    <a className="skip" href="#main">Skip to content</a>
+    <header className="site-header">
+      <div className="navbar frame">
+        <Link to={link("/")} className="wordmark" aria-label="OutTheDoor home">
+          <img width="36" height="36" src="/mark.svg" alt="" />OutTheDoor
+        </Link>
+        <nav className="main-nav" aria-label="Main">
+          {pages.map(({ path, name, icon: Icon }) =>
+            <NavLink to={link(path)} end key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
+        </nav>
+        <div className="nav-tools">
+          <button className="icon-btn help-btn" aria-label="Help and privacy" onClick={() => show({ kind: "help" })}>
+            <CircleHelp />
+          </button>
+          <button className="btn ghost garage-btn" onClick={() => show({ kind: "library" })}>
+            <CarFront /><span>My garage</span><ChevronDown size={16} />
+          </button>
+          <button className="btn primary new-purchase" onClick={() => show({ kind: "create" })}>
+            <Plus /><span>New purchase</span>
+          </button>
+        </div>
       </div>
-      <span>{selectionCount} selected</span>
+    </header>
+    <div id="main" tabIndex={-1}>
+      {isAgent ? <div className="agent-root"><AgentDemo /></div> :
+        <main className="frame garage-main">
+          {library.error && <Alert>Browser storage is unavailable. You can explore the example, but saving needs access to site data.</Alert>}
+          {explicitId && explicitId !== exampleId && !library.isPending && !personal &&
+            <Alert>That purchase isn’t saved in this browser. This is the example garage.</Alert>}
+          {failure ? <section className="load-failure">
+            <Alert>{failure.message}</Alert>
+            <button className="btn primary" onClick={() => void (example.error && sample ? example : report).refetch()}>
+              Try again
+            </button>
+          </section> : ready ?
+            <GarageContext.Provider value={{ plan, report: report.data, entries, sample, show, link }}>
+              <Suspense fallback={<Pending />}>
+                {pathname === "/compare" ? <Comparison /> :
+                  pathname === "/financing" ? <Financing /> : <Overview />}
+              </Suspense>
+            </GarageContext.Provider>
+            : <Pending />}
+        </main>}
     </div>
-    <div className="candidate-grid">{candidates.map((candidate) => <CandidateCard
-      candidate={candidate}
-      disabled={!selectedIds.has(candidate.id) && selectionCount >= 5}
-      key={candidate.id}
-      onSelectionChange={onSelectionChange}
-      selected={selectedIds.has(candidate.id)}
-    />)}</div>
-    {!candidates.length && <p>No vehicles meet every hard constraint. No limits were relaxed.</p>}
-    {!!candidates.length && <div className="purchase-start">
-      <div>
-        <strong>{selectionCount} dealer{selectionCount === 1 ? "" : "s"} selected</strong>
-        <span>Each exact outbound message will still require individual approval.</span>
-      </div>
-      <button
-        disabled={isCreating || selectionCount < 2 || selectionCount > 5}
-        onClick={onCreate}
-        type="button"
-      >
-        {isCreating
-          ? "Starting buying agent…"
-          : isRetry ? "Retry buying agent" : "Start buying agent"}
-      </button>
-    </div>}
-    {creationError && <>
-      <p className="error" role="alert">{creationError}</p>
-      <p>Retry will reconcile this same purchase attempt rather than start another one.</p>
-    </>}
+    <Suspense fallback={<Pending>Opening…</Pending>}>
+      {panel && (panel.kind === "offer"
+        ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
+        : "entry" in panel
+          ? <OfferDetails panel={panel} show={show} commit={commit} />
+          : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
+              show={show} choose={choose} commit={commit} discard={discard} />)}
+    </Suspense>
+    {notice && <div className="toast" role="status">{notice}</div>}
   </>;
 }
 
 export function App() {
-  const [goal, setGoal] = useState(exampleGoal);
-  const [purchaseId, setPurchaseId] = useState<string | null>(purchaseIdFromLocation);
-  const [purchaseAttempt, setPurchaseAttempt] = useState<PurchaseCreationAttempt | null>(null);
-  const [selectedVehicleIds, setSelectedVehicleIds] = useState<Set<string>>(new Set());
-  const searchMutation = useMutation({ mutationFn: search });
-  const purchaseMutation = useMutation({
-    mutationFn: ({ creationId, purchaseGoal, vehicleIds }: {
-      creationId: string;
-      purchaseGoal: string;
-      vehicleIds: string[];
-    }) => createPurchase(creationId, purchaseGoal, vehicleIds),
-    onSuccess: (workspace) => {
-      setPurchaseAttempt(null);
-      showPurchaseInUrl(workspace.id);
-      setPurchaseId(workspace.id);
-    },
-    retry: false,
-  });
-
-  useEffect(() => {
-    const followLocation = () => setPurchaseId(purchaseIdFromLocation());
-    window.addEventListener("popstate", followLocation);
-    return () => window.removeEventListener("popstate", followLocation);
-  }, []);
-
-  const orderedSelectedVehicleIds = useMemo(() => (
-    searchMutation.data?.candidates
-      .filter((candidate) => selectedVehicleIds.has(candidate.id))
-      .map((candidate) => candidate.id.trim()) ?? []
-  ), [searchMutation.data, selectedVehicleIds]);
-  const normalizedGoal = goal.trim();
-  const isPurchaseRetry = purchaseMutation.isError && creationAttemptMatches(
-    purchaseAttempt,
-    normalizedGoal,
-    orderedSelectedVehicleIds,
-  );
-
-  if (purchaseId) {
-    return <PurchaseWorkspace apiBaseUrl={apiBaseUrl} purchaseId={purchaseId} />;
-  }
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setPurchaseAttempt(null);
-    setSelectedVehicleIds(new Set());
-    purchaseMutation.reset();
-    searchMutation.mutate(goal);
-  };
-  const changeSelection = (candidateId: string, selected: boolean) => {
-    setSelectedVehicleIds((current) => {
-      const next = new Set(current);
-      if (selected) next.add(candidateId);
-      else next.delete(candidateId);
-      return next;
-    });
-  };
-  const startPurchase = () => {
-    if (orderedSelectedVehicleIds.length < 2 || orderedSelectedVehicleIds.length > 5) return;
-    const creationId = creationAttemptMatches(
-      purchaseAttempt,
-      normalizedGoal,
-      orderedSelectedVehicleIds,
-    )
-      ? purchaseAttempt.creationId
-      : globalThis.crypto.randomUUID();
-    setPurchaseAttempt({
-      creationId,
-      normalizedGoal,
-      vehicleIds: [...orderedSelectedVehicleIds],
-    });
-    purchaseMutation.mutate({
-      creationId,
-      purchaseGoal: normalizedGoal,
-      vehicleIds: orderedSelectedVehicleIds,
-    });
-  };
-
-  return <main>
-    <p className="eyebrow">Vehicle offer intelligence</p>
-    <h1>OutTheDoor</h1>
-    <p className="summary">Describe the vehicle you want. We’ll preserve your hard limits and show the best matching fixture inventory.</p>
-    <PurchaseGoalForm
-      goal={goal}
-      isPending={searchMutation.isPending}
-      onGoalChange={setGoal}
-      onSubmit={submit}
-    />
-    {searchMutation.isError && <p className="error">{searchMutation.error.message}</p>}
-    {searchMutation.data && <section className="results">
-      <InterpretedCriteria interpretation={searchMutation.data.interpretation} />
-      <CandidateGrid
-        candidates={searchMutation.data.candidates}
-        creationError={isPurchaseRetry ? purchaseMutation.error.message : null}
-        isCreating={purchaseMutation.isPending}
-        isRetry={isPurchaseRetry}
-        onCreate={startPurchase}
-        onSelectionChange={changeSelection}
-        selectedIds={selectedVehicleIds}
-      />
-    </section>}
-    <QuoteAnalysisWorkspace apiBaseUrl={apiBaseUrl} />
-  </main>;
+  return <BrowserRouter><Workspace /></BrowserRouter>;
 }

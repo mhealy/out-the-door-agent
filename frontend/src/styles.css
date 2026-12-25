@@ -1,18 +1,4 @@
-:root {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  color: #17211b;
-  background: #f2f5ef;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-main {
+.agent-root main {
   box-sizing: border-box;
   max-width: 1120px;
   min-height: 100vh;
@@ -28,7 +14,7 @@ main {
   text-transform: uppercase;
 }
 
-h1 {
+.agent-root h1 {
   margin: 0;
   font-size: clamp(3rem, 10vw, 6rem);
   letter-spacing: -0.06em;
@@ -40,14 +26,14 @@ h1 {
   line-height: 1.5;
 }
 
-form, .criteria, article { padding: 1.25rem; border: 1px solid #b9cabb; border-radius: 1rem; background: #fff; }
-label { display: block; margin-bottom: 0.5rem; font-weight: 700; }
-textarea { box-sizing: border-box; width: 100%; min-height: 7rem; padding: 0.85rem; font: inherit; }
-button { margin-top: 0.75rem; padding: 0.75rem 1rem; border: 0; border-radius: 999px; color: white; background: #315b40; font-weight: 700; cursor: pointer; }
-button:disabled { opacity: 0.6; cursor: wait; }
+.agent-root form, .criteria, .agent-root article { padding: 1.25rem; border: 1px solid #b9cabb; border-radius: 1rem; background: #fff; }
+:where(.agent-root, .outreach-backdrop) label { display: block; margin-bottom: 0.5rem; font-weight: 700; }
+:where(.agent-root, .outreach-backdrop) textarea { box-sizing: border-box; width: 100%; min-height: 7rem; padding: 0.85rem; font: inherit; }
+:where(.agent-root, .outreach-backdrop) button { margin-top: 0.75rem; padding: 0.75rem 1rem; border: 0; border-radius: 999px; color: white; background: #315b40; font-weight: 700; cursor: pointer; }
+:where(.agent-root, .outreach-backdrop) button:disabled { opacity: 0.6; cursor: wait; }
 .results { margin-top: 2.5rem; }
 .candidate-grid { display: grid; gap: 1rem; }
-article h3 { margin: 0.25rem 0; }
+:where(.agent-root, .outreach-backdrop) article h3 { margin: 0.25rem 0; }
 .price { margin: 0.5rem 0; font-size: 1.6rem; font-weight: 750; }
 .error { color: #9b2c2c; }
 
@@ -440,7 +426,7 @@ button.evidence-trigger.research-source-trigger {
   flex: 1;
 }
 
-select {
+:where(.agent-root, .outreach-backdrop) select {
   box-sizing: border-box;
   width: 100%;
   min-height: 2.75rem;
@@ -1789,7 +1775,7 @@ label.candidate-selector {
 }
 
 @media (max-width: 719px) {
-  main { padding: 3rem 1rem; }
+  .agent-root main { padding: 3rem 1rem; }
   .quote-analysis-form { align-items: stretch; flex-direction: column; }
   .quote-analysis-form button { width: 100%; }
   .fact-grid, .evidence-meta, .assessment-grid, .policy-grid, .interaction-lifecycle { grid-template-columns: 1fr; }

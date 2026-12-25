@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Download, Printer, RotateCcw } from "lucide-react";
 
-import { estimate, type Loan, type PaymentPlan } from "./api";
+import { estimate, type PaymentPlan } from "./api";
 import { download } from "./library";
-import { amountSchema } from "./model";
+import { amountSchema, type Loan } from "./model";
+import { LoanOptions } from "./LoanOptions";
 import { Alert, money, MoneyField, Pending } from "./ui";
 import { sortedEntries, useGarage } from "./workspace";
 import { exportRows } from "./worksheet";
@@ -213,6 +214,12 @@ export default function Financing() {
           </div> : result ? <LoanResult result={result} input={input}/> : <div className="card pause"><Pending>Calculating…</Pending></div>}
       </div>
     </div>
+    <LoanOptions input={input} valid={!!result} load={(saved) => {
+      select("");
+      setLoan(saved);
+      setCustomTerm(!terms.includes(saved.months));
+      document.querySelector(".finance-grid")?.scrollIntoView({ block: "start" });
+    }}/>
     {result && <>
       <Alternatives input={input} result={result} select={(months) => {
         changeTerm(months);

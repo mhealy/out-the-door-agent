@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseExample, quoteSchema, type Plan } from "./model";
+import { parseExample, quoteSchema, type Loan, type Plan } from "./model";
 
 export const apiBase = (import.meta.env.VITE_PUBLIC_API_URL || "/api").replace(/\/$/, "");
 
@@ -72,15 +72,6 @@ export async function readQuote(text: string, mode: "local" | "openai", signal?:
   return suggestion.parse(await request("/buyer/read", { text, mode }, signal));
 }
 
-export type Loan = {
-  price: string;
-  down: string;
-  apr: string;
-  months: number;
-  trade_value: string;
-  trade_payoff: string;
-  extra: string;
-};
 export type PaymentPlan = {
   financed: string;
   trade_equity: string;
@@ -95,4 +86,15 @@ export type PaymentPlan = {
 
 export function estimate(input: Loan, signal?: AbortSignal) {
   return request<PaymentPlan>("/buyer/finance", input, signal);
+}
+
+export type LoanSummary = Pick<PaymentPlan, "trade_equity" | "interest" | "total_cost"> & {
+  first_payment: string;
+  payoff_months: number;
+  total_cash: string;
+  premium: string;
+};
+
+export function compareLoans(loans: Loan[], signal?: AbortSignal) {
+  return request<LoanSummary[]>("/buyer/finance/compare", { loans }, signal);
 }

@@ -2,7 +2,14 @@
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.domain.financing import Loan, LoanPlan, Payment, TermOption
+from app.domain.financing import (
+    Loan,
+    LoanComparison,
+    LoanPlan,
+    LoanSummary,
+    Payment,
+    TermOption,
+)
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -81,3 +88,22 @@ def plan_payments(loan: Loan) -> LoanPlan:
         schedule=schedule,
         alternatives=options,
     )
+
+
+def compare_loans(options: LoanComparison) -> list[LoanSummary]:
+    """Preserve input order and distinguish cash paid from vehicle cost."""
+    plans = [plan_payments(loan) for loan in options.loans]
+    lowest = min(plan.total_cost for plan in plans)
+    return [
+        LoanSummary(
+            first_payment=plan.schedule[0].payment if plan.schedule else ZERO,
+            payoff_months=len(plan.schedule),
+            trade_equity=_cents(plan.trade_equity),
+            interest=plan.interest,
+            # Trade equity replaces cash. Negative equity adds prior debt to it.
+            total_cash=plan.total_cost - plan.trade_equity,
+            total_cost=plan.total_cost,
+            premium=plan.total_cost - lowest,
+        )
+        for plan in plans
+    ]

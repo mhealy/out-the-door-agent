@@ -205,3 +205,48 @@ test("uses only comparable quotes for financing and handles payments, payoff and
   await button(page, "Reset").click();
   await expect(page.getByRole("heading", { name: /788\.81/ })).toBeVisible();
 });
+
+test("compares saved financing choices and reopens the original numbers after a reload", async ({ page }) => {
+  const data: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") data.push(request.postData() ?? "");
+  });
+  await start(page);
+  await button(page, "Save listing").click();
+  await expect(page.getByText("Listing only")).toBeVisible();
+  await page.getByRole("link", { name: "Financing" }).click();
+  await field(page, "Out-the-door price").fill("32000");
+  await field(page, "Cash down").fill("2000");
+  await field(page, "APR (%)").fill("0");
+  await button(page, "48").click();
+  await expect(page.getByRole("heading", { name: /625\.00/ })).toBeVisible();
+  await field(page, "Option name").fill("Dealer promo");
+  await button(page, "Save option").click();
+  const promo = page.getByRole("article", { name: "Dealer promo" });
+  await expect(promo).toContainText("$32,000.00");
+  await expect(field(page, "Cash down")).toHaveValue("2000");
+  await field(page, "Out-the-door price").fill("30000");
+  await field(page, "APR (%)").fill("7.25");
+  await button(page, "72").click();
+  await field(page, "Option name").fill("My credit union");
+  await button(page, "Save option").click();
+  const bank = page.getByRole("article", { name: "My credit union" });
+  await expect(bank).toContainText("more");
+  await expect(promo).toContainText("Lowest cost");
+  await page.reload();
+  await expect(bank).toContainText("7.25% APR");
+  await expectAccessible(page);
+  await button(page, "Use Dealer promo").click();
+  await expect(page.getByRole("heading", { name: /625\.00/ })).toBeVisible();
+  await expect(field(page, "Out-the-door price")).toHaveValue("32000");
+  await button(page, "Remove Dealer promo").click();
+  await button(page, "Keep option").click();
+  await button(page, "Remove Dealer promo").click();
+  await button(page, "Remove option").click();
+  await expect(promo).toHaveCount(0);
+  await expect(bank).toBeVisible();
+  await page.reload();
+  await expect(bank).toBeVisible();
+  await expect(promo).toHaveCount(0);
+  expect(data.join("\n")).not.toMatch(/My credit union|Dealer promo|Sunnyvale/i);
+});

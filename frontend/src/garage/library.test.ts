@@ -54,3 +54,26 @@ describe("local purchases", () => {
     expect(updated.offer.quote?.claimed_otd).toBe("27000");
   });
 });
+
+describe("saved financing options", () => {
+  const option = {
+    id: crypto.randomUUID(), name: "Bank", saved: new Date().toISOString(),
+    loan: { price: "25000.01", down: "0", apr: "4.99", months: 60, extra: "10", trade_value: "0", trade_payoff: "0" },
+  };
+  const plan = { ...blankPlan(), name: "Family SUV", scenarios: [option] };
+  it("restores options with the purchase and accepts backups made before options existed", async () => {
+    const original = await save(plan);
+    expect(readBackup(backup(original)).scenarios).toEqual([option]);
+    const old = JSON.parse(backup(original));
+    delete old.plan.scenarios;
+    expect(readBackup(JSON.stringify(old)).scenarios).toEqual([]);
+    await forget(original);
+  });
+
+  it("rejects invalid loan parameters and duplicate option ids instead of breaking comparisons", () => {
+    for (const loan of [{ months: 121 }, { apr: "-2" }, { down: "26000" }, { extra: "3.023" }]) {
+      expect(() => backup({ ...plan, scenarios: [{ ...option, loan: { ...option.loan, ...loan } }] })).toThrow();
+    }
+    expect(() => backup({ ...plan, scenarios: [option, { ...option, name: "Dealer" }] })).toThrow();
+  });
+});

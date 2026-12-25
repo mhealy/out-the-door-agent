@@ -26,7 +26,7 @@ def test_standard_amortization_reconciles_principal_interest_and_final_payment()
     assert sum(item.principal for item in result.schedule) == 30000
     assert sum(item.interest for item in result.schedule) == result.interest
     assert sum(item.payment for item in result.schedule) + 5000 == result.total_cost
-    assert result.total_cost == Decimal("35000") + result.interest
+    assert result.total_cost == Decimal(35000) + result.interest
     assert result.interest_saved == result.months_saved == 0
 
 
@@ -122,3 +122,60 @@ def test_api_formats_money_as_decimal_strings_for_the_browser():
     assert response.status_code == 200
     assert response.json()["minimum"] == "579.98"
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_saved_options_compare_actual_payouts_not_monthly_payments():
+    offers = [
+        loan(price="32000", apr="0", months=48, down="2000"),
+        loan(price="30000", apr="7.25", months=72, down="2000"),
+        loan(price="32000", apr="0", months=48, down="2000", extra="625"),
+        loan(price="32000", down="32000"),
+    ]
+    response = TestClient(app).post(
+        "/buyer/finance/compare",
+        json={"loans": [offer.model_dump(mode="json") for offer in offers]},
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    promo, rebate, extra, cash = response.json()
+    assert promo["first_payment"] == "625.00"
+    assert Decimal(rebate["first_payment"]) < Decimal(promo["first_payment"])
+    assert Decimal(rebate["premium"]) == plan_payments(offers[1]).total_cost - 32000 > 0
+    assert extra["first_payment"] == "1250.00" and extra["payoff_months"] == 24
+    assert cash["payoff_months"] == 0 and cash["first_payment"] == "0.00"
+    for row in [promo, extra, cash]:
+        assert row["premium"] == "0.00"
+        assert row["total_cost"] == row["total_cash"] == "32000.00"
+    assert all("schedule" not in row for row in response.json())
+
+
+def test_cash_outlay_accounts_for_trade_equity_without_counting_it_as_savings():
+    loans = [
+        loan(trade_value="12000", trade_payoff="9000", extra="125.05"),
+        loan(trade_value="12000", trade_payoff="13500"),
+    ]
+    response = TestClient(app).post(
+        "/buyer/finance/compare",
+        json={"loans": [item.model_dump(mode="json") for item in loans]},
+    )
+    assert response.status_code == 200
+    for item, row in zip(loans, response.json(), strict=True):
+        plan = plan_payments(item)
+        assert Decimal(row["total_cash"]) == item.down + sum(
+            p.payment for p in plan.schedule
+        )
+        assert Decimal(row["trade_equity"]) == plan.trade_equity
+        assert (
+            Decimal(row["total_cost"]) == Decimal(row["total_cash"]) + plan.trade_equity
+        )
+        assert Decimal(row["interest"]) == plan.interest
+        assert row["payoff_months"] == len(plan.schedule)
+
+
+@pytest.mark.parametrize("count", [0, 5])
+def test_scenario_comparison_is_bounded(count):
+    response = TestClient(app).post(
+        "/buyer/finance/compare",
+        json={"loans": [loan().model_dump(mode="json")] * count},
+    )
+    assert response.status_code == 422

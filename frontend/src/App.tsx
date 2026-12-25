@@ -102,6 +102,11 @@ function Workspace() {
 
   async function commit(input: Plan, message: string, addFirst = false) {
     const next = await save(input);
+    // Loan options and purchase labels do not affect quote checks. Preserve
+    // the current screen (and its inputs) until the next normal refresh.
+    if (report.data && plan?.id === input.id && input.listings === plan.listings && input.budget === plan.budget) {
+      cache.setQueryData(["review", next.id, next.revision], report.data, { updatedAt: report.dataUpdatedAt });
+    }
     cache.setQueryData<Plan[]>(libraryKey, (current = []) =>
       [next, ...current.filter((p) => p.id !== next.id)]);
     refresh();
@@ -163,7 +168,7 @@ function Workspace() {
               Try again
             </button>
           </section> : ready ?
-            <GarageContext.Provider value={{ plan, report: report.data, entries, sample, show, link }}>
+            <GarageContext.Provider key={plan.id} value={{ plan, report: report.data, entries, sample, show, link, commit }}>
               <Suspense fallback={<Pending />}>
                 {pathname === "/compare" ? <Comparison /> :
                   pathname === "/financing" ? <Financing /> : <Overview />}

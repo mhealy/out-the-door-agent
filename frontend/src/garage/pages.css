@@ -177,11 +177,12 @@
   .comparison-foot, .hint { font-size: 9pt; }
   .finance-grid { grid-template-columns: 1fr; gap: 10pt; margin-bottom: 10pt; }
   .payment-display p, .payment-display h2 span, .brief p, .brief p strong, .brief h3 em, .brief h2 { color: var(--ink); }
-  .payment-display h2 { font-size: 24pt; }
-  .loan-figures { padding: 10pt; }
+  .loan-result { display: grid; grid-template-columns: 2fr 3fr; align-items: center; }
+  .payment-display h2 { font-size: 21pt; }
+  .loan-figures { padding: 3pt 6pt; }
   .loan-figures .figure-list > div { padding: 4pt 0; font-size: 10pt; }
-  .options { grid-template-columns: repeat(5, 1fr); gap: 4pt; }
-  .options button { display: flex; padding: 5pt; }
+  .options { grid-template-columns: repeat(5, 1fr); gap: 4pt; margin-top: 7pt; }
+  .options button { display: flex; gap: 3pt; padding: 5pt; }
   .options button :is(span, strong), .options .term-payment { font-size: 9pt; }
   .options .meter { display: none; }
   .schedule .table-scroll { overflow: visible; max-height: none; }
@@ -205,4 +206,38 @@
 @media screen and (max-width: 355px) {
   .price-table :is(th, td), .price-table tr :first-child:is(th, td) { padding-inline: 6px; }
   .price-table .status { padding-inline: 4px; }
+}
+
+.scenarios { display: grid; gap: 19px; padding: 25px; margin-bottom: 22px; }
+.scenario-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.scenario-header p { max-width: 58ch; margin-top: 6px; }
+.scenario-header form { display: flex; align-items: flex-end; gap: 12px; flex: none; }
+.scenario-header form .btn { min-height: 45px; white-space: nowrap; }
+.scenario-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(256px, 100%), 1fr)); gap: 13px; }
+.scenario-cards article { padding: 17px; border-radius: 12px; border: 1px solid var(--line); }
+.scenario-cards .hint { font-size: 12px; margin-top: 4px; }
+.scenario-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; font-size: 22px; font-weight: 770; letter-spacing: -.04em; margin: 13px 0; }
+.scenario-price span { color: var(--subtle); font-weight: 540; font-size: 12px; letter-spacing: normal; }
+.scenario-cards .figure-list > div { padding-block: 6px; font-size: 13.5px; }
+.scenario-cards .figure-list dd { text-align: right; }
+.scenario-cards .premium { margin: 9px 0; padding: 7px 12px; color: var(--subtle); font-weight: 650; font-size: 14px; border-radius: 8px; background: var(--soft); }
+.scenario-cards .low { color: var(--green); background: var(--mint); }
+.scenario-cards .split { margin-top: 6px; align-items: center; min-height: 40px; }
+.scenario-cards .text-btn { min-height: 40px; padding-inline: 4px; }
+.scenario-cards .delete { color: var(--danger); }
+@media (max-width: 980px) {
+  .scenarios { padding: 19px; margin-bottom: 17px; }
+  .scenario-header { display: grid; gap: 14px; }
+  .scenario-header .field { min-width: 0; flex: 1; }
+}
+@media (max-width: 540px) {
+  .scenario-header form { display: grid; gap: 10px; }
+}
+@media print {
+  .scenarios { padding: 8pt; margin-bottom: 10pt; gap: 8pt; break-inside: avoid; }
+  .scenario-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8pt; }
+  .scenario-cards article { padding: 6pt; break-inside: avoid; }
+  .scenario-cards .figure-list > div, .scenario-cards .hint, .scenario-price span { font-size: 9pt; padding: 1pt 0; }
+  .scenario-cards .premium, .scenario-price { font-size: 10pt; margin: 3pt 0; padding: 0; }
+  .scenario-cards h3 { font-size: 11pt; }
 }

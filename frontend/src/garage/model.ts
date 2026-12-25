@@ -64,6 +64,25 @@ export const listingSchema = listingFields.extend({
   history: z.array(z.object({ at: z.iso.datetime(), quote: quoteSchema })).max(20),
 });
 
+function cents(amount: string) {
+  const [whole, fraction = ""] = amount.split(".");
+  return Number(whole + fraction.padEnd(2, "0"));
+}
+
+const loanSchema = z.object({
+  price, down: amountSchema, extra: amountSchema, trade_value: amountSchema, trade_payoff: amountSchema,
+  apr: z.string().regex(/^\d{1,2}(\.\d{1,3})?$/),
+  months: z.number().int().min(1).max(120),
+}).refine((value) => cents(value.down) + cents(value.trade_value) <= cents(value.price) + cents(value.trade_payoff));
+
+const scenario = z.object({
+  id: z.uuid(), name: z.string().trim().min(1).max(48), saved: z.iso.datetime(), loan: loanSchema,
+});
+
+export const maxScenarios = 4;
+export type Scenario = z.infer<typeof scenario>;
+export type Loan = z.infer<typeof loanSchema>;
+
 export const planSchema = z.object({
   id: z.uuid(),
   revision: z.number().int().nonnegative(),
@@ -72,6 +91,9 @@ export const planSchema = z.object({
   location: z.string().trim().max(100),
   budget: price.nullable(),
   listings: z.array(listingSchema).max(25),
+  scenarios: z.array(scenario).max(maxScenarios).refine((items) =>
+    new Set(items.map((v) => v.id)).size === items.length &&
+    new Set(items.map((v) => v.name.toLowerCase())).size === items.length).default([]),
 }).refine((value) => new Set(value.listings.map((v) => v.offer.id)).size === value.listings.length,
   "Duplicate offer IDs");
 
@@ -83,7 +105,7 @@ export type Charge = Quote["charges"][number];
 export function blankPlan(): Plan {
   return {
     id: crypto.randomUUID(), revision: 0, updated: new Date().toISOString(),
-    name: "", location: "", budget: null, listings: [],
+    name: "", location: "", budget: null, listings: [], scenarios: [],
   };
 }
 
@@ -121,7 +143,7 @@ export function parseExample(data: unknown): Plan {
     name: shortName, location: z.string(), budget: price, listings: z.array(listingFields),
   }).parse(data);
   return {
-    ...example, id: exampleId, updated: "", revision: 0,
+    ...example, id: exampleId, updated: "", revision: 0, scenarios: [],
     listings: example.listings.map((listing) => ({
       ...listing, updated: "", notes: "", url: "", history: [],
     })),

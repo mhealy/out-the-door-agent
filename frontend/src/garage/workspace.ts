@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
 import type { Check, Report } from "./api";
+import type { Commit } from "./actions";
 import type { Listing, Plan } from "./model";
 
 export type Entry = Listing & { check: Check };
@@ -15,6 +16,7 @@ export type Garage = {
   report: Report;
   entries: Entry[];
   sample: boolean;
+  commit: Commit;
   show: (panel: Panel | null) => void;
   link: (path: string) => string;
 };

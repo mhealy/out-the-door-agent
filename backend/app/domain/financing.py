@@ -47,3 +47,17 @@ class LoanPlan(BuyerModel):
     months_saved: int
     schedule: list[Payment]
     alternatives: list[TermOption]
+
+
+class LoanComparison(BuyerModel):
+    loans: list[Loan] = Field(min_length=1, max_length=4)
+
+
+class LoanSummary(BuyerModel):
+    first_payment: Decimal
+    payoff_months: int
+    trade_equity: Decimal
+    interest: Decimal
+    total_cash: Decimal
+    total_cost: Decimal
+    premium: Decimal

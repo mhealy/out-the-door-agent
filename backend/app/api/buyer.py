@@ -1,6 +1,6 @@
 """Stateless buyer tools. Personal seller messages never enter the demo database."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
@@ -20,7 +20,7 @@ from app.domain.buyer import (
     ReadRequest,
     SuggestedQuote,
 )
-from app.domain.financing import Loan, LoanPlan
+from app.domain.financing import Loan, LoanComparison, LoanPlan, LoanSummary
 from app.domain.message import DealerMessage
 from app.providers.dealer_messages import (
     DEMO_RESPONSE_FIXTURE_IDS,
@@ -35,7 +35,7 @@ from app.providers.quote_extraction import (
 from app.providers.sample import SampleQuoteExtractor
 from app.services.buyer import compare
 from app.services.evidence_validation import EvidenceValidationError
-from app.services.financing import plan_payments
+from app.services.financing import compare_loans, plan_payments
 from app.services.quote_reader import from_extraction
 from app.services.quote_text import read_local
 
@@ -70,12 +70,17 @@ router = APIRouter(prefix="/buyer", tags=["buyer"], route_class=BuyerRoute)
 
 @router.post("/compare")
 def compare_quotes(request: CompareRequest) -> Comparison:
-    return compare(request, today=datetime.now(timezone.utc).date())
+    return compare(request, today=datetime.now(UTC).date())
 
 
 @router.post("/finance")
 def estimate_payments(loan: Loan) -> LoanPlan:
     return plan_payments(loan)
+
+
+@router.post("/finance/compare")
+def compare_payments(options: LoanComparison) -> list[LoanSummary]:
+    return compare_loans(options)
 
 
 @router.post("/read")
@@ -90,7 +95,7 @@ async def read_quote(
         dealer_id="unspecified",
         source_provider="buyer",
         body=request.text,
-        received_at=datetime.now(timezone.utc),
+        received_at=datetime.now(UTC),
     )
     try:
         return from_extraction(message, await extractor.extract(message))
@@ -149,6 +154,6 @@ async def example() -> Example:
     return Example(
         name="Hyundai Tucson Hybrid",
         location="Houston, TX",
-        budget=Decimal("42000"),
+        budget=Decimal(42000),
         listings=listings,
     )

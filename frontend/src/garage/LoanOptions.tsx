@@ -1,0 +1,115 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { BookmarkPlus, Trash2 } from "lucide-react";
+
+import { useAction } from "./actions";
+import { compareLoans, type LoanSummary } from "./api";
+import { maxScenarios, type Loan, type Scenario } from "./model";
+import { Alert, dateText, money, Pending } from "./ui";
+import { useGarage } from "./workspace";
+
+function Figures({ row, loan, compare }: { row: LoanSummary; loan: Loan; compare: boolean }) {
+  return <>
+    <div className="scenario-price">
+      {money(row.first_payment, true)}
+      <span>{row.payoff_months ? `First payment · ${row.payoff_months} mo to payoff` : "No loan"}</span>
+    </div>
+    <dl className="figure-list">
+      <div><dt>Vehicle price</dt><dd>{money(loan.price)}</dd></div>
+      <div><dt>Cash down</dt><dd>{money(loan.down)}</dd></div>
+      <div><dt>Trade equity</dt><dd>{money(row.trade_equity)}</dd></div>
+      <div><dt>Extra / mo</dt><dd>{money(loan.extra)}</dd></div>
+      <div><dt>Interest</dt><dd>{money(row.interest, true)}</dd></div>
+      <div><dt>Total cash</dt><dd>{money(row.total_cash, true)}</dd></div>
+      <div className="total"><dt>Price + interest</dt><dd>{money(row.total_cost, true)}</dd></div>
+    </dl>
+    {compare && <p className={Number(row.premium) ? "premium" : "premium low"}>
+      {Number(row.premium) ? `${money(row.premium, true)} more` : "Lowest cost"}
+    </p>}
+  </>;
+}
+
+export function LoanOptions({ input, valid, load }: {
+  input: Loan; valid: boolean; load: (loan: Loan) => void;
+}) {
+  const { sample, plan, commit } = useGarage();
+  const [temporary, setTemporary] = useState<Scenario[]>([]);
+  const [name, setName] = useState("");
+  const [removing, remove] = useState("");
+  const options = sample ? temporary : plan.scenarios;
+  const { run, pending, error, setError } = useAction();
+  const loans = options.map((s) => s.loan);
+  const figures = useQuery({
+    queryKey: ["loan-comparison", plan.id, loans],
+    queryFn: ({ signal }) => compareLoans(loans, signal),
+    enabled: options.length > 0, gcTime: 0, staleTime: Infinity, retry: false,
+  });
+
+  async function change(scenarios: Scenario[], message: string) {
+    if (sample) setTemporary(scenarios);
+    else await commit({ ...plan, scenarios }, message);
+    remove("");
+  }
+
+  function add() {
+    const label = name.trim();
+    if (!valid || !label || options.length >= maxScenarios) return;
+    if (options.some((option) => option.name.toLowerCase() === label.toLowerCase())) {
+      setError("Choose a different name for each option.");
+      return;
+    }
+    void run(async () => {
+      const next = { id: crypto.randomUUID(), saved: new Date().toISOString(), name: label, loan: input };
+      await change([...options, next], "Financing option saved.");
+      setName("");
+    });
+  }
+
+  return <section className={`card scenarios${options.length ? "" : " screen-only"}`}>
+    <div className="scenario-header">
+      <div>
+        <h2>Compare financing options</h2>
+        <p className="hint screen-only">Try a rebate against a lower APR. {sample
+          ? "Sample options clear when you leave this page."
+          : "Save up to four estimates with this purchase. Prices stay as entered."}</p>
+      </div>
+      {options.length < maxScenarios ? <form className="screen-only" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <label className="field">Option name
+          <input maxLength={48} value={name} placeholder="e.g. Credit union"
+            onChange={(e) => { setError(""); setName(e.target.value); }}/>
+        </label>
+        <button className="btn primary" disabled={pending || !valid || !name.trim()}>
+          <BookmarkPlus/>{sample ? "Add option" : "Save option"}
+        </button>
+      </form> : <p className="hint screen-only">Remove an option to add a new one.</p>}
+    </div>
+    {error && <Alert>{error}</Alert>}
+    {options.length > 0 && <>
+      {figures.isPending && <Pending>Comparing options…</Pending>}
+      {figures.error && <div className="split">
+        <Alert>{figures.error.message}</Alert>
+        <button className="btn ghost" onClick={() => void figures.refetch()}>Retry comparison</button>
+      </div>}
+      <div className="scenario-cards">
+        {options.map(({ id, name, loan, saved }, i) => <article key={id} aria-label={name}>
+          <h3>{name}</h3>
+          <p className="hint">{loan.apr}% APR · {loan.months} mo · {dateText(saved)}</p>
+          {figures.data?.[i] && <Figures row={figures.data[i]} loan={loan} compare={options.length > 1}/>}
+          <div className="split screen-only">
+            {removing === id ? <>
+              <button className="text-btn" disabled={pending} onClick={() => remove("")}>Keep option</button>
+              <button className="text-btn delete" disabled={pending}
+                onClick={() => void run(() => change(options.filter((s) => s.id !== id), "Financing option removed."))}>
+                Remove option
+              </button>
+            </> : <>
+              <button className="text-btn" aria-label={`Use ${name}`} onClick={() => load(loan)}>Use</button>
+              <button className="icon-btn" aria-label={`Remove ${name}`} disabled={pending} onClick={() => remove(id)}><Trash2/></button>
+            </>}
+          </div>
+        </article>)}
+      </div>
+      <p className="hint">Cost compares vehicle price plus interest. Total cash is your down payment and loan payments, including any old debt rolled in. Trade equity reduces cash paid.</p>
+    </>}
+  </section>;
+}

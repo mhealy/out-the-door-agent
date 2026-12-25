@@ -5,6 +5,7 @@ calculate missing written totals, combine messages or treat a payment as OTD.
 """
 
 import re
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -14,7 +15,7 @@ from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote, Terms
 # excess precision or a percent. Keep exact spans for the review UI.
 AMOUNT = re.compile(
     r"(?<![\w$])(?<!\d[.,])(?:\$\s*)?"
-    r"(?P<number>(?:[0-9]{1,3}(?:,[0-9]{3}){1,2}|[0-9]{1,8})(?:\.[0-9]{1,2})?)"
+    r"(?P<number>(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?)"
     r"(?![\w%]|[.,]\d)"
 )
 VIN = re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b", re.IGNORECASE | re.ASCII)
@@ -26,8 +27,20 @@ _EXPIRY = re.compile(
     r"[^\d\n.]{0,32}?(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{4}|[a-z]+ \d{1,2},? \d{4})\b",
     re.I,
 )
-_NON_TOTAL = re.compile(
-    r"\s*(?:[/ ]?mo(?:nth)?\b|per month\b|monthly\b|plus\b|\+|down\b|excl(?:uding)?\b|before\b|%)",
+_INSTALLMENT = re.compile(
+    r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
+    r"down\b|%|[-/]\d)",
+    re.I,
+)
+_EXCLUSIONS = re.compile(
+    r"\s*[,;]?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+    r"not includ(?:ed|ing)\b|does (?:not|n't) include\b|without\s+(?:tax|fees?|ttl)\b)",
+    re.I,
+)
+_ESTIMATE = re.compile(
+    r"\b(?:approx(?:\.|imate|imately)?|est(?:\.|imate|imated)?|not (?:a|an)|"
+    r"projected|possible|target|monthly|hypothetical|starting at|proposed|around)"
+    r"(?: (?:cash|the|your|final))?\s*$",
     re.I,
 )
 _MARKERS = (
@@ -58,52 +71,112 @@ _MARKERS = (
 )
 # Match a short label immediately before a number. Deliberately skip amounts
 # embedded in names, installment terms and qualifiers such as "starting at".
+_QUALIFIERS = {
+    "selling_price": r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17})?",
+    "claimed_otd": (
+        r"(?: shown| (?:with|after) (?:that |the )?"
+        r"(?:military |college |financing )?(?:incentive|rebate))?"
+    ),
+}
 _LABELS = [
     (
         kind,
         re.compile(
             r"\b("
             + pattern
-            + r")\b(?: fee| fees| total)?(?: is| of| at| for| comes to)?\s*[:=]?\s*$",
+            + r")\b"
+            + _QUALIFIERS.get(kind, "")
+            + r"(?: fee| fees| total)?(?: is| of| at| for| comes to)?\s*[:=]?\s*$",
             re.I,
         ),
     )
     for kind, pattern in _MARKERS
 ]
-_CASH = re.compile(
-    r"\b(?:no |does not require |without |do not require )"
-    r"(?:dealer )?financing (?:or |and |, )(?:a )?trade(?:[ -]?in)?\b|"
-    r"\b(?:dealer )?financing (?:or |and )(?:a )?trade(?:[ -]?in)? (?:is |are )?not required\b",
-    re.I,
+_AFTER_AMOUNT = [
+    (kind, re.compile(r"\s+(" + pattern + r")\b(?!\s*(?::|=|is\b|\$|\d))", re.I))
+    for kind, pattern in _MARKERS
+    if kind in ("selling_price", "claimed_otd")
+]
+
+
+def _label(text: str, token: re.Match[str]) -> tuple[str, str, str] | None:
+    before = text[max(0, token.start() - 96) : token.start()]
+    after = text[token.end() : token.end() + 80]
+    for field, pattern in _LABELS:
+        match = pattern.search(before)
+        if not match:
+            continue
+        if _ESTIMATE.search(before[: match.start()]):
+            return None
+        if field == "claimed_otd" and _EXCLUSIONS.match(after):
+            return None
+        return field, match[1], before[match.start() :] + token[0]
+
+    if not token[0].startswith("$") or _ESTIMATE.search(before):
+        return None
+    for field, pattern in _AFTER_AMOUNT:
+        match = pattern.match(after)
+        if match and not (
+            field == "claimed_otd" and _EXCLUSIONS.match(after[match.end() :])
+        ):
+            return field, match[1], token[0] + match[0]
+    return None
+
+
+def _denial(requirement: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"\b(?:(?:no|without|does not require|do not require|don't require) {requirement}"
+        rf"(?: (?:is |are )?(?:required|needed))?|"
+        rf"{requirement} (?:is |are )?not (?:required|needed))\b",
+        re.I,
+    )
+
+
+_FINANCE = r"(?:dealer |in-house )?financing"
+_TRADE = r"(?:a )?trade(?:[ -]?in)?"
+_NEITHER = _denial(
+    r"(?:(?:dealer[ -]installed )?(?:add[ -]?ons|extras|fees), )?"
+    rf"(?:{_FINANCE},? (?:or|and) {_TRADE}|{_TRADE},? (?:or|and) {_FINANCE})"
 )
+_NO_TRADE = _denial(_TRADE)
+_NO_FINANCING = _denial(_FINANCE)
 
 
 def as_decimal(match: re.Match[str]) -> Decimal:
     return Decimal(match["number"].replace(",", ""))
 
 
-def _conditions(text: str) -> Terms:
-    cash = bool(_CASH.search(text))
-    text = _CASH.sub(" ", text)
+def purchase_terms(text: str) -> Terms:
+    # Remove only explicit denials before looking for positive requirements.
+    # Never allow a separate denial to cancel a conditional price elsewhere.
+    normalized = " ".join(text.split())
+    neither = bool(_NEITHER.search(normalized))
+    normalized = _NEITHER.sub(" ", normalized)
+    no_trade = bool(_NO_TRADE.search(normalized))
+    no_finance = bool(_NO_FINANCING.search(normalized))
+    remainder = _NO_FINANCING.sub(" ", _NO_TRADE.sub(" ", normalized))
     if re.search(
-        r"\b(?:assumes? (?:a |the )?(?:qualifying )?trade|with (?:a )?trade|trade assistance|requires? (?:a )?trade|trade(?:-in)? (?:is )?required)\b",
-        text,
+        r"\b(?:(?:assumes?|with|after|requires?) (?:a |the )?(?:qualifying )?trade|"
+        r"trade assistance|trade(?:[ -]?in)? (?:is )?(?:required|mandatory)|must trade)\b",
+        remainder,
         re.I,
     ):
         return "trade"
     if re.search(
-        r"\b(?:requires? (?:dealer )?financing|must finance|when (?:you )?financ\w+|with (?:approved credit|dealer financing)|financing (?:is )?required)\b",
-        text,
+        r"\b(?:requires? (?:dealer |in-house )?financing|must finance|"
+        r"(?:when|if) (?:you )?financ\w+|with (?:approved credit|dealer financing)|"
+        r"financing (?:is )?(?:required|mandatory)|finance through|financ(?:e|ing) with us)\b",
+        remainder,
         re.I,
     ):
         return "finance"
     if re.search(
-        r"\b(?:rebate|incentive|loyalty|military|college graduate|eligibility)\b",
-        text,
+        r"\b(?:rebates?|incentives?|loyalty|military|college graduate|eligibility)\b",
+        remainder,
         re.I,
     ):
         return "other"
-    return "cash" if cash else "unknown"
+    return "cash" if neither or (no_trade and no_finance) else "unknown"
 
 
 def _expiration(text: str) -> date | None:
@@ -117,23 +190,81 @@ def _expiration(text: str) -> date | None:
     return None
 
 
+@dataclass
+class SourceFacts:
+    """Source-only observations shared by the reader and comparison checks."""
+
+    terms: Terms
+    expires_on: date | None
+    vins: set[str]
+    stocks: set[str]
+    amounts: dict[Decimal, list[str]] = field(default_factory=dict)
+    prices: dict[str, dict[Decimal, str]] = field(
+        default_factory=lambda: {"selling_price": {}, "claimed_otd": {}}
+    )
+    charges: list[tuple[Charge, str]] = field(default_factory=list)
+    too_long: bool = False
+
+
+def _kind(group: str, name: str) -> ChargeKind:
+    if group == "addon":
+        if re.match(r"(?:mandatory|required)\b", name, re.I):
+            return "addon"
+        if re.match(r"(?:optional|removable)\b", name, re.I):
+            return "optional"
+        return "unknown"
+    return "government" if group == "government" else "dealer"
+
+
+def scan_source(text: str) -> SourceFacts:
+    facts = SourceFacts(
+        terms=purchase_terms(text),
+        expires_on=_expiration(text),
+        vins={vin.upper() for vin in VIN.findall(text)},
+        stocks={
+            stock.upper()
+            for stock in _STOCK.findall(text)
+            if any(c.isdigit() for c in stock)
+        },
+    )
+    for index, token in enumerate(AMOUNT.finditer(text)):
+        if index >= 500:
+            facts.too_long = True
+            break
+        if _INSTALLMENT.match(text[token.end() : token.end() + 40]):
+            continue
+        amount = as_decimal(token)
+        facts.amounts.setdefault(amount, []).append(token[0])
+        match = _label(text, token)
+        if not match:
+            continue
+        group, name, excerpt = match
+        if group in facts.prices:
+            if amount > 0:
+                facts.prices[group][amount] = excerpt
+        else:
+            charge = Charge(kind=_kind(group, name), name=name, amount=amount)
+            facts.charges.append((charge, excerpt))
+    return facts
+
+
 def read_local(text: str) -> SuggestedQuote:
     quote = Quote(source=text)
     draft = SuggestedQuote(quote=quote)
-    vins = {vin.upper() for vin in VIN.findall(text)}
-    stocks = {
-        stock.upper()
-        for stock in _STOCK.findall(text)
-        if any(c.isdigit() for c in stock)
-    }
-    if len(vins) > 1 or len(stocks) > 1:
+    facts = scan_source(text)
+    if len(facts.vins) > 1 or len(facts.stocks) > 1:
         draft.notes.append(
             "This text mentions several vehicles. Use one vehicle per offer."
         )
         return draft
-    draft.reference = next(iter(vins or stocks), "")
-    quote.terms = _conditions(text)
-    quote.expires_on = _expiration(text)
+    if facts.too_long or len(facts.charges) > 32:
+        draft.notes.append(
+            "Too many numbers or charges. Paste just one itemized offer."
+        )
+        return draft
+    draft.reference = next(iter(facts.vins or facts.stocks), "")
+    quote.terms = facts.terms
+    quote.expires_on = facts.expires_on
     if re.search(
         r"\b(?:rebates?|trade assistance|incentives?|discounts?)\b", text, re.I
     ):
@@ -141,48 +272,17 @@ def read_local(text: str) -> SuggestedQuote:
             "Check which discounts are included. They haven't been subtracted again."
         )
 
-    seen: dict[str, dict[Decimal, str]] = {"selling_price": {}, "claimed_otd": {}}
-    for token in AMOUNT.finditer(text):
-        before = text[max(0, token.start() - 96) : token.start()]
-        after = text[token.end() : token.end() + 40]
-        if _NON_TOTAL.match(after):
-            continue
-        for field, pattern in _LABELS:
-            label = pattern.search(before)
-            if not label:
-                continue
-            amount = as_decimal(token)
-            excerpt = before[label.start() :] + token[0]
-            if field in seen:
-                if amount > 0:
-                    seen[field][amount] = excerpt
-                break
-            kind: ChargeKind
-            if field == "addon":
-                if re.match(r"(?:mandatory|required)\b", label[1], re.I):
-                    kind = "addon"
-                elif re.match(r"(?:optional|removable)\b", label[1], re.I):
-                    kind = "optional"
-                else:
-                    kind = "unknown"
-            else:
-                kind = "government" if field == "government" else "dealer"
-            if len(quote.charges) == 32:
-                draft.notes.append(
-                    "Only 32 line items fit. Check the source for additional charges."
-                )
-                return draft
-            draft.evidence[f"charges.{len(quote.charges)}"] = excerpt
-            quote.charges.append(Charge(kind=kind, name=label[1], amount=amount))
-            break
-    for field, prices in seen.items():
+    for i, (charge, excerpt) in enumerate(facts.charges):
+        draft.evidence[f"charges.{i}"] = excerpt
+        quote.charges.append(charge)
+    for name, prices in facts.prices.items():
         if len(prices) == 1:
             amount, excerpt = next(iter(prices.items()))
-            setattr(quote, field, amount)
-            draft.evidence[field] = excerpt
+            setattr(quote, name, amount)
+            draft.evidence[name] = excerpt
         elif prices:
             description = (
-                "selling price" if field == "selling_price" else "out-the-door total"
+                "selling price" if name == "selling_price" else "out-the-door total"
             )
             draft.notes.append(
                 f"There is more than one {description}. Check the current offer."

@@ -158,3 +158,101 @@ def test_explicit_ai_errors_are_safe_and_recoverable(reader, failure, status):
     assert response.status_code == status
     assert "sensitive" not in response.text
     assert "manually" in response.text
+
+
+@pytest.mark.parametrize(
+    ("source", "terms"),
+    [
+        ("Requires financing through our bank. No trade-in required.", "finance"),
+        ("A trade-in is required, financing is not required.", "trade"),
+        ("Must finance here. No trade is required.", "finance"),
+        ("No trade-in required. Financing is not required.", "cash"),
+        ("Trade not required. Financing required.", "finance"),
+        ("Dealer financing and a trade-in are not required.", "cash"),
+        ("No financing or trade required. Includes a loyalty rebate.", "other"),
+        ("No trade-in is required.", "unknown"),
+        ("Dealer financing is not required.", "unknown"),
+        ("Financing available. No down payment required.", "unknown"),
+        ("Price only if you finance with us.", "finance"),
+        ("Price after a qualifying trade-in.", "trade"),
+        (
+            "No dealer financing or trade-in required. Must finance to qualify.",
+            "finance",
+        ),
+    ],
+)
+def test_cash_is_only_inferred_from_explicit_denials_of_both_conditions(source, terms):
+    assert read_local(source).quote.terms == terms
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "OTD $443 /mo.",
+        "OTD 410.50 a month.",
+        "OTD is $399 per mo.",
+        "OTD is $350 monthly payment.",
+        "Estimated OTD: $26,000.",
+        "Approximate OTD $26750.",
+        "OTD $27,500 + taxes and fees.",
+        "OTD $27,500 not including documentation.",
+        "OTD $27,500 excluding tax.",
+        "OTD $27,500 before TTL.",
+        "OTD $27,500, plus tax, title & license.",
+        "OTD 2026-11-15.",
+        "Not an OTD $30,000.",
+    ],
+)
+def test_reader_rejects_estimates_installments_and_exclusions(source):
+    assert read_local(source).quote.claimed_otd is None
+
+
+async def test_local_reader_distinguishes_a_selling_price_plus_ttl_from_a_claimed_total():
+    provider = FixtureDealerMessageProvider()
+    for case, expected in [("msg-plus-ttl", 37450), ("msg-prompt-injection", 37700)]:
+        source = (await provider.get_message(case)).body
+        reading = read_local(source)
+        assert reading.quote.selling_price == expected
+        assert reading.quote.claimed_otd is None
+        assert not reading.quote.reviewed
+
+
+async def test_conditional_fixture_replies_dont_mix_cash_and_qualifying_discounts():
+    provider = FixtureDealerMessageProvider()
+    for case, terms, price, total in [
+        ("msg-financing-rebate", "finance", 37250, 41960),
+        ("msg-trade-assistance", "trade", None, 40250),
+        ("msg-college-incentive", "other", 37400, 40430),
+        ("msg-military-incentive", "other", 37600, 40620),
+        ("msg-mandatory-addons", "cash", 37500, 41780),
+    ]:
+        original = await provider.get_message(case)
+        draft = read_local(original.body)
+        assert draft.quote.terms == terms
+        assert draft.quote.claimed_otd == total
+        assert draft.quote.selling_price == price
+        assert all(excerpt in original.body for excerpt in draft.evidence.values())
+        assert not draft.quote.reviewed
+
+
+def test_reader_preserves_original_evidence_for_amount_first_labels_and_grouped_fees():
+    draft = read_local(
+        "$32,999 selling price. Documentation fee: $0.\n"
+        "Tax, title & license = $1,001. $34,000 out the door.\n"
+        "No add-ons. No trade or financing required."
+    )
+    assert draft.quote.selling_price == 32999
+    assert draft.quote.claimed_otd == 34000
+    assert draft.quote.terms == "cash"
+    assert [(c.amount, c.kind) for c in draft.quote.charges] == [
+        (0, "dealer"),
+        (1001, "government"),
+    ]
+
+
+def test_oversized_amounts_are_never_suggested_or_split_into_smaller_amounts():
+    original = "Selling price $123,456,789. Doc fee: $123,456,789. OTD $123,456,789."
+    draft = read_local(original)
+    assert draft.quote.selling_price is None
+    assert draft.quote.claimed_otd is None
+    assert not draft.quote.charges

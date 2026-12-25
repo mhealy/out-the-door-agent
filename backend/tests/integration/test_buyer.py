@@ -176,3 +176,61 @@ def test_sample_reconciles_two_dealers_but_keeps_a_cheaper_trade_quote_visible()
     assert Decimal(by_id["houston-white"]["subtotals"]["addon"]) == 1895
     assert by_id["katy-blue"]["rank"] is None
     assert by_id["katy-blue"]["status"] == "conditional"
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        (" This price requires financing through us.", "conditional"),
+        (" The price assumes a qualifying trade-in.", "conditional"),
+        (" Valid through 08/30/2026.", "expired"),
+        (" Revised OTD $32,700.", "source"),
+        (" Mandatory protection package $900.", "addons"),
+    ],
+)
+def test_manual_confirmation_does_not_cancel_contradictions_in_the_written_offer(
+    extra, expected
+):
+    row = result(offer(source=WRITTEN["source"] + extra)).results[0]
+    assert row.rank is None
+    assert any(issue.code == expected for issue in row.issues)
+
+
+def test_source_amount_matching_requires_distinct_occurrences_and_respects_labels():
+    amount = WRITTEN["source"].replace("Doc $250.", "Doc amount unknown.") + " 250 mo."
+    wrong_field = WRITTEN["source"].replace(
+        "Your OTD: $30,200.50.", "Your OTD: $33,000. MSRP $30,200.50."
+    )
+    for body in [amount, wrong_field]:
+        row = result(offer(source=body)).results[0]
+        assert row.status == "mismatch"
+        assert row.rank is None
+        assert any(item.code == "source" for item in row.issues)
+
+    charges = [
+        {"kind": "dealer", "name": "Documentation", "amount": "250"},
+        {"kind": "dealer", "name": "Processing", "amount": "250"},
+        {"kind": "government", "name": "Tax", "amount": "1700"},
+    ]
+    text = "Selling price $28000.50. Doc $250. Tax $1700. OTD $30200.50."
+    row = result(offer(source=text, charges=charges)).results[0]
+    assert row.status == "mismatch" and row.rank is None
+    with_two_charges = result(offer(source=text + " Processing $250.", charges=charges))
+    assert with_two_charges.best_ids == ["one"]
+
+
+def test_source_conflicting_stock_reference_fails_closed_for_non_vin_listings():
+    item = offer(
+        source=WRITTEN["source"].replace("VIN KM8JCDD10SU000001", "stock #OTD-345")
+    )
+    item.reference = "OTD-654"
+    assert result(item).results[0].status == "mismatch"
+    item.reference = "otd-345"
+    assert result(item).results[0].status == "ready"
+
+
+def test_explicit_eligibility_requirement_fails_closed_even_after_manual_review():
+    row = result(
+        offer(source=WRITTEN["source"] + " Must qualify for the military rebate.")
+    ).results[0]
+    assert row.status == "conditional" and row.rank is None

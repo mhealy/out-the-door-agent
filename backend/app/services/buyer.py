@@ -4,6 +4,7 @@ No listing, partial total or estimated payment can become a ranked offer. This
 policy is intentionally stricter than the separate guided negotiation workflow.
 """
 
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 
@@ -17,21 +18,26 @@ from app.domain.buyer import (
     Quote,
     Subtotals,
 )
-from app.services.quote_text import AMOUNT, VIN, as_decimal
+from app.services.quote_text import VIN, SourceFacts, scan_source
 
 
-def amount_evidence(quote: Quote) -> dict[str, str]:
-    """Locate literal, whole amounts, without claiming semantic validation."""
-    if not quote.source:
-        return {}
-    matches = {}
-    for match in AMOUNT.finditer(quote.source):
-        matches.setdefault(as_decimal(match), match[0])
-    return {
-        name: matches[amount]
-        for name, amount in _amount_fields(quote).items()
-        if amount in matches
-    }
+def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, str]:
+    """Require one occurrence per amount and honor explicitly labeled prices."""
+    used: Counter[Decimal] = Counter()
+    evidence = {}
+    for name, amount in _amount_fields(quote).items():
+        prices = source.prices.get(name)
+        if prices:
+            # A conditional reply can give both the discounted price and
+            # the price without the incentive. Neither is eligible for ranking.
+            conditional = source.terms in ("trade", "finance", "other")
+            if amount not in prices or (len(prices) > 1 and not conditional):
+                continue
+        occurrences = source.amounts.get(amount, [])
+        if used[amount] < len(occurrences):
+            evidence[name] = occurrences[used[amount]]
+            used[amount] += 1
+    return evidence
 
 
 def _amount_fields(quote: Quote) -> dict[str, Decimal]:
@@ -70,24 +76,31 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
     def issue(code: str, detail: str, request: str | None = None) -> None:
         issues.append(Issue(code=code, detail=detail, request=request))
 
-    if quote.expires_on is not None and quote.expires_on < today:
+    source = scan_source(quote.source)
+    if any(
+        value is not None and value < today
+        for value in (quote.expires_on, source.expires_on)
+    ):
         issue(
             "expired",
             "The written quote has expired.",
             "Please confirm a current total and how long it is valid.",
         )
-    if quote.terms == "unknown":
+    terms = (
+        source.terms if source.terms in ("trade", "finance", "other") else quote.terms
+    )
+    if terms == "unknown":
         issue(
             "terms",
             "Cash purchase terms are unclear.",
             "Does this price require dealer financing, a trade or a special incentive?",
         )
-    elif quote.terms != "cash":
+    elif terms != "cash":
         condition = {
             "trade": "a trade-in",
             "finance": "dealer financing",
             "other": "special eligibility",
-        }[quote.terms]
+        }[terms]
         issue(
             "conditional",
             f"This price depends on {condition}.",
@@ -127,11 +140,14 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "Tax and registration costs are missing or incomplete.",
             "Please itemize sales tax, title, registration and other government charges.",
         )
+    required = Counter(c.amount for c, _ in source.charges if c.kind == "addon")
+    recorded = Counter(c.amount for c in quote.charges if c.kind == "addon")
     if (
         quote.addons == "unknown"
         or (quote.addons == "listed" and subtotals.addon is None)
         or (quote.addons == "none" and any(c.kind == "addon" for c in quote.charges))
         or any(c.kind == "unknown" for c in quote.charges)
+        or not required <= recorded
     ):
         issue(
             "addons",
@@ -145,22 +161,31 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "Please identify any discounts that are not already in the selling price.",
         )
 
-    evidence = amount_evidence(quote)
+    evidence = amount_evidence(quote, source)
     if quote.source:
         missing = _amount_fields(quote).keys() - evidence.keys()
-        if missing:
+        if missing or source.too_long:
             issue(
                 "source",
-                "Some amounts do not appear in the attached text.",
+                "Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",
                 "Please reconfirm all figures together in a single written quote.",
             )
-        vins = {vin.upper() for vin in VIN.findall(quote.source)}
         expected = VIN.search(offer.reference)
-        if len(vins) > 1 or (expected and vins and expected[0].upper() not in vins):
+        if (
+            len(source.vins) > 1
+            or len(source.stocks) > 1
+            or (expected and source.vins and expected[0].upper() not in source.vins)
+            or (
+                not expected
+                and offer.reference
+                and source.stocks
+                and offer.reference.upper() not in source.stocks
+            )
+        ):
             issue(
                 "identity",
-                "The quote references a different VIN or multiple vehicles.",
-                "Please confirm the price for just the requested VIN.",
+                "The quote references a different VIN, stock number or multiple vehicles.",
+                "Please confirm the price for just the requested vehicle.",
             )
 
     calculated = difference = None

@@ -3,12 +3,13 @@ import { createContext, useContext } from "react";
 import type { Check, Report } from "./api";
 import type { Commit } from "./actions";
 import type { Listing, Plan } from "./model";
+import { money } from "./ui";
 
 export type Entry = Listing & { check: Check };
 export type Panel =
   | { kind: "library" | "help" | "create" }
   | { kind: "settings" | "delete"; original: Plan }
-  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean }
+  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean }
   | { kind: "details" | "draft" | "remove"; original: Plan; entry: Entry };
 
 export type Garage = {
@@ -59,6 +60,9 @@ export function dealerMessage(entry: Entry, task: "clarify" | "negotiate" | "con
   const intro = `Hello ${entry.dealer},\n\nI’m interested in the ${vehicle}.`;
   const questions = entry.check.issues.flatMap((issue) =>
     issue.request && issue.code !== "review" ? [issue.request] : []);
+  const { check } = entry;
+  const price = check.rank && check.status === "ready" && check.calculated_total
+    ? money(check.calculated_total, true) : null;
   let lines: string[];
   if (!entry.offer.quote) {
     lines = [
@@ -67,16 +71,21 @@ export function dealerMessage(entry: Entry, task: "clarify" | "negotiate" | "con
       "Please list any rebates and their conditions, and confirm the total without dealer financing or a trade-in.",
     ];
   } else if (task === "negotiate") {
+    const addons = entry.offer.quote.charges.filter((line) => line.kind === "addon" && Number(line.amount) > 0);
+    const products = addons.length <= 3
+      ? addons.map((item) => item.name.replace(/\s+/g, " ").trim()).join(", ")
+      : "the required products";
     lines = [
-      "Is there room to lower the out-the-door price?",
-      ...(entry.check.subtotals.addon != null ? [
-        "Could you remove the required products or offset their cost in the selling price?",
-      ] : []),
+      price ? `Thank you for the written quote of ${price} out the door.` :
+        "Could you confirm your best unconditional out-the-door price?",
+      ...(price && addons.length && Number(check.subtotals.addon) > 0 ? [
+        `Could you remove ${products} or reduce the selling price to offset the ${money(check.subtotals.addon, true)} in required add-ons?`,
+      ] : price ? ["Do you have any room to reduce the selling price?"] : []),
       "Please send a revised, itemized cash quote with all fees included and no trade-in or financing requirement.",
     ];
   } else if (task === "confirm" || !questions.length) {
     lines = [
-      "Please confirm the written total is still available on this exact vehicle, with no additional products, fees or financing conditions at pickup.",
+      `Please confirm ${price ? `the ${price} written total` : "the written total"} is still available on this exact vehicle, with no additional products, fees or financing conditions at pickup.`,
       "Could you send the itemized buyer’s order for review?",
     ];
   } else {

@@ -86,10 +86,11 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         issues.append(Issue(code=code, detail=detail, request=request))
 
     source = scan_source(quote.source)
-    if any(
-        value is not None and value < today
-        for value in (quote.expires_on, source.expires_on)
-    ):
+    valid_through = min(
+        (value for value in (quote.expires_on, source.expires_on) if value is not None),
+        default=None,
+    )
+    if valid_through is not None and valid_through < today:
         issue(
             "expired",
             "The written quote has expired.",
@@ -235,6 +236,8 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
     result = CheckedOffer(
         id=offer.id,
         status="incomplete" if issues else "ready",
+        effective_terms=terms,
+        valid_through=valid_through,
         subtotals=subtotals,
         calculated_total=calculated,
         difference=difference,

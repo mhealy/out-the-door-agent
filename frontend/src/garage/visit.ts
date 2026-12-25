@@ -39,7 +39,7 @@ export function prepareSheet(entry: Entry, asOf: string, sample: boolean) {
   // leave out the budget, other offers, quote text, and the buyer's notes.
   return {
     dealer, vehicle, color, reference, sample, asOf, lines, excluded, total: quote.claimed_otd,
-    validity: quote.expires_on ? `Valid through ${dateText(quote.expires_on)}` : "Confirm when this price expires.",
+    validity: check.valid_through ? `Valid through ${dateText(check.valid_through)}` : "Confirm when this price expires.",
   };
 }
 

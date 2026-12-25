@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseExample, quoteSchema, type Loan, type Plan } from "./model";
+import { parseExample, quoteSchema, type Loan, type Plan, type Quote } from "./model";
 
 export const apiBase = (import.meta.env.VITE_PUBLIC_API_URL || "/api").replace(/\/$/, "");
 
@@ -38,6 +38,8 @@ export async function getExample() {
 export type Check = {
   id: string;
   status: "listing" | "incomplete" | "expired" | "conditional" | "mismatch" | "ready";
+  effective_terms: Quote["terms"];
+  valid_through: string | null;
   rank: number | null;
   calculated_total: string | null;
   difference: string | null;

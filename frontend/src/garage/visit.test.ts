@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { blankListing, blankQuote } from "./model";
 import { orderDifference, orderReference, prepareSheet, sheetText } from "./visit";
-import type { Entry } from "./workspace";
+import { dealerMessage, type Entry } from "./workspace";
 
 const current: Entry = {
   ...blankListing(),
@@ -22,7 +22,7 @@ const current: Entry = {
     },
   },
   check: {
-    id: "a", status: "ready", issues: [], evidence: {}, rank: 2,
+    id: "a", status: "ready", issues: [], evidence: {}, rank: 2, effective_terms: "cash", valid_through: null,
     calculated_total: "38400.05", difference: "0", budget_remaining: "5599.95", delta_from_listing: "-1549.95",
     subtotals: { dealer: "200", government: "1300.05", addon: null, credit: "100", optional: "750" },
   },
@@ -63,5 +63,28 @@ describe("taking a quote to the dealer", () => {
     expect(text).toMatch(/excluded/i);
     expect(text + JSON.stringify(sheet)).not.toMatch(/44,000|5599|budget|private|Internal email|39950/i);
     expect(sheetText(prepareSheet(current, "2026-10-01", true)!)).toMatch(/Sample/);
+  });
+});
+
+describe("negotiating a reviewed offer", () => {
+  it("can ask about specific required extras without sharing a ceiling or seller text", () => {
+    const offer = {
+      ...current,
+      offer: {
+        ...current.offer, quote: {
+          ...current.offer.quote!, addons: "listed" as const, claimed_otd: "38900.05",
+          charges: [...current.offer.quote!.charges, { name: "Glass protection", amount: "500", kind: "addon" as const }],
+        },
+      },
+      check: { ...current.check, calculated_total: "38900.05", subtotals: { ...current.check.subtotals, addon: "500" } },
+    };
+    const draft = dealerMessage(offer, "negotiate");
+    expect(draft).toContain("Glass protection");
+    expect(draft).toContain("$500.00");
+    expect(draft).toContain("$38,900.05");
+    expect(draft).not.toMatch(/44,000|5599|budget|private|Internal email|Warranty/i);
+    expect(dealerMessage(offer, "confirm")).toContain("$38,900.05");
+    const unresolved = { ...offer, check: { ...offer.check, status: "mismatch" as const, rank: null } };
+    expect(dealerMessage(unresolved, "negotiate")).not.toContain("$38,900.05");
   });
 });

@@ -15,6 +15,7 @@ export function ReviewIssues({ check }: { check: Check }) {
 }
 
 export function QuoteFigures({ quote, check }: { quote: Quote; check?: Check }) {
+  const valid = check?.valid_through ?? quote.expires_on;
   return <>
     <dl className="figure-list">
       <div><dt>Selling price</dt><dd>{money(quote.selling_price)}</dd></div>
@@ -27,7 +28,7 @@ export function QuoteFigures({ quote, check }: { quote: Quote; check?: Check }) 
       {check && <div className="sum"><dt>Calculated total</dt><dd>{money(check.calculated_total)}</dd></div>}
       <div className="total"><dt>Written out-the-door price</dt><dd>{money(quote.claimed_otd)}</dd></div>
     </dl>
-    <p className="hint">{termsLabels[quote.terms]} · {quote.expires_on ? `Expires ${dateText(quote.expires_on)}` : "No expiry recorded"}</p>
+    <p className="hint">{termsLabels[check?.effective_terms ?? quote.terms]} · {valid ? `Expires ${dateText(valid)}` : "No expiry recorded"}</p>
   </>;
 }
 

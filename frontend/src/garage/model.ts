@@ -61,7 +61,10 @@ export const listingSchema = listingFields.extend({
   url: link,
   notes: z.string().max(3000),
   updated: z.iso.datetime(),
-  history: z.array(z.object({ at: z.iso.datetime(), quote: quoteSchema })).max(20),
+  history: z.array(z.object({
+    at: z.iso.datetime(), quote: quoteSchema,
+    dealer: shortName.optional(), vehicle: shortName.optional(), reference: z.string().max(60).optional(),
+  })).max(20),
 });
 
 // Validated amounts have at most 8 whole and 2 fractional digits, well within
@@ -132,9 +135,14 @@ export function blankQuote(): Quote {
 
 export function updateListing(previous: Listing, next: Listing): Listing {
   const prior = previous.offer.quote;
-  const different = prior && JSON.stringify(quoteSchema.parse(prior)) !== JSON.stringify(quoteSchema.nullable().parse(next.offer.quote));
+  const different = prior && (previous.vehicle !== next.vehicle || previous.dealer !== next.dealer ||
+    previous.offer.reference !== next.offer.reference ||
+    JSON.stringify(quoteSchema.parse(prior)) !== JSON.stringify(quoteSchema.nullable().parse(next.offer.quote)));
   const history = different
-    ? [{ at: previous.updated, quote: prior }, ...previous.history].slice(0, 20)
+    ? [{
+      at: previous.updated, quote: prior, dealer: previous.dealer,
+      vehicle: previous.vehicle, reference: previous.offer.reference,
+    }, ...previous.history].slice(0, 20)
     : previous.history;
   return { ...next, updated: new Date().toISOString(), history };
 }

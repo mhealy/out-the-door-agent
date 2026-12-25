@@ -58,8 +58,12 @@ function ListingFields({ listing, update }: { listing: Listing; update: (patch: 
 }
 
 export default function OfferEditor({ panel, show, commit }: Props) {
-  const { original, listing } = panel;
-  const [initial] = useState(() => listing ?? { ...blankListing(), vehicle: original.name });
+  const { original, listing, revision } = panel;
+  const [initial] = useState(() => {
+    if (!listing) return { ...blankListing(), vehicle: original.name };
+    if (!revision) return listing;
+    return { ...listing, offer: { ...listing.offer, quote: null } };
+  });
   const [input, setInput] = useState(initial);
   const [withQuote, setWithQuote] = useState(!!listing?.offer.quote || !!panel.quote);
   const [busy, setBusy] = useState(false);
@@ -71,6 +75,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const quote = input.offer.quote ?? blankQuote();
   const worksheet = withQuote ? { ...input, offer: { ...input.offer, quote } } : input;
   const disabled = pending || busy || checking;
+  const untouchedRevision = revision && !input.offer.quote;
   useEffect(() => {
     if (!hasChanges) return;
     const guard = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -108,7 +113,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   }
 
   async function submit(reviewOnly: boolean) {
-    if (disabled) return;
+    if (disabled || untouchedRevision) return;
     const valid = validEntry();
     if (!valid) return;
     if (reviewOnly) {
@@ -122,18 +127,19 @@ export default function OfferEditor({ panel, show, commit }: Props) {
       } finally { setChecking(false); }
       return;
     }
-    const next = updateListing(initial, valid);
+    const next = updateListing(listing ?? initial, valid);
     const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
       : [...original.listings, next];
     await run(() => commit({ ...original, listings }, listing ? "Offer updated." : "Offer saved."));
   }
 
-  return <Modal eyebrow={original.name} title={listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} wide>
+  return <Modal eyebrow={original.name} title={revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} wide>
     <form onSubmit={(event) => {
       event.preventDefault();
       void submit(false);
     }}>
       <div className="modal-body stack editor">
+        {revision && <p className="example-note">Enter the new reply on a blank worksheet. Your previous quote stays in the offer history once you save.</p>}
         <fieldset className="stack" disabled={disabled}>
           <ListingFields listing={input} update={(patch) => replace(changed(input, patch))}/>
           {!listing?.offer.quote && <div className="segment" role="group" aria-label="Offer type">
@@ -163,11 +169,11 @@ export default function OfferEditor({ panel, show, commit }: Props) {
       </div>
       <footer className="modal-actions">
         <button className="btn ghost push-left" type="button" disabled={disabled} onClick={close}>Cancel</button>
-        {withQuote && <button className="btn tinted" type="button" disabled={disabled}
+        {withQuote && <button className="btn tinted" type="button" disabled={disabled || untouchedRevision}
           onClick={(e) => { if (e.currentTarget.form?.reportValidity()) void submit(true); }}>
           {checking ? <LoaderCircle className="spin" /> : <ClipboardCheck/>}Check figures</button>}
-        <button className="btn primary" type="submit" disabled={disabled}>
-          {listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
+        <button className="btn primary" type="submit" disabled={disabled || untouchedRevision}>
+          {revision ? "Save revision" : listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
         </button>
       </footer>
     </form>

@@ -56,6 +56,10 @@ test("sample ranking, dealer evidence, two-way comparison and safe export", asyn
   await field(page, "Sort offers").selectOption("listed");
   await expect(page.locator(".offer-list button").first()).toContainText("Houston");
   await expectAccessible(page);
+  await page.getByRole("button", { name: /Negotiate .* in add-ons/ }).click();
+  await expect(field(page, "Your draft")).toHaveValue(/Ceramic Shield.*SecureTrack.*1,895\.00/);
+  await expect(field(page, "Your draft")).not.toHaveValue(/42,000|Baytown|Katy/);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Review Katy/ }).click();
   await expect(dialog(page)).toContainText("depends on a trade-in");
   await expect(dialog(page).locator("mark")).toHaveText(["$36,900", "$40,250"]);
@@ -312,4 +316,38 @@ test("a visit sheet catches last-minute changes and keeps the buyer's ceiling pr
   await page.goto(visitUrl.replace(/offer=[^&]+/, "offer=unknown"));
   await expect(page.getByText("No current visit sheet")).toBeVisible();
   await expect(content).not.toContainText("SS-345");
+});
+
+test("a lower revised price cannot hide new conditions or inherit the first review", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  const offer = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await offer.click();
+  await button(page, "Enter revised quote").click();
+  await expect(field(page, "Dealer text (optional)")).toHaveValue("");
+  await expect(field(page, "Selling price")).toHaveValue("");
+  await expect(field(page, "Dealer name")).toHaveValue("Sunnyvale Honda");
+  await expect(button(page, "Save revision")).toBeDisabled();
+  const revised = quote.replace("24,500", "23,500").replace("27,125", "26,125")
+    .replace("No financing or trade-in required.", "Requires dealer financing.");
+  await field(page, "Dealer text (optional)").fill(revised);
+  await button(page, "Find figures").click();
+  await button(page, "Use these figures").click();
+  const confirmation = page.getByRole("checkbox", { name: /I reviewed/ });
+  await expect(confirmation).not.toBeChecked();
+  await confirmation.check();
+  await button(page, "Save revision").click();
+  await expect(offer).toContainText("Conditional");
+  await page.reload();
+  await offer.click();
+  await expect(dialog(page)).toContainText("Since the previous quote");
+  await expect(dialog(page)).toContainText("$1,000.00 lower");
+  await expect(dialog(page)).toContainText("Dealer financing required");
+  await expect(dialog(page).getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await dialog(page).locator("summary").filter({ hasText: "27,125" }).click();
+  await expect(dialog(page)).toContainText("No financing or trade-in required.");
+  await expectAccessible(page);
 });

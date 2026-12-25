@@ -98,6 +98,8 @@ class Subtotals(BuyerModel):
 class CheckedOffer(BuyerModel):
     id: str
     status: Status
+    effective_terms: Terms = "unknown"
+    valid_through: date | None = None
     rank: int | None = None
     calculated_total: Decimal | None = None
     difference: Decimal | None = None

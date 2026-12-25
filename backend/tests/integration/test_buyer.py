@@ -290,3 +290,16 @@ def test_expired_statement_is_not_hidden_by_a_later_expiration_on_another_line()
         + " Dealer price valid until December 1, 2026. Fees good thru Aug 21, 2026."
     )
     assert result(offer(source=source)).results[0].status == "expired"
+
+
+def test_comparison_displays_the_restrictive_terms_and_first_deadline_it_actually_applied():
+    body = WRITTEN["source"] + " Requires dealer financing. Price expires Sep 10, 2026."
+    row = result(offer(source=body, terms="cash", expires_on="2026-12-31")).results[0]
+    assert row.status == "conditional"
+    assert row.effective_terms == "finance"
+    assert row.valid_through == date(2026, 9, 10)
+    assert result(offer()).results[0].effective_terms == "cash"
+    assert result(offer(terms="unknown")).results[0].effective_terms == "unknown"
+    assert result(offer(expires_on="2026-09-02")).results[0].valid_through == date(
+        2026, 9, 2
+    )

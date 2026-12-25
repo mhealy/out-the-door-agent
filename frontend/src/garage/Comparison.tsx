@@ -35,7 +35,7 @@ function csv(entries: Entry[]) {
     ["Dealer", "Vehicle", "Color", "VIN or stock", "Status", "Cash rank", ...prices.map((r) => r.label), "Terms", "Valid through", "Checks"],
     ...entries.map((e) => [e.dealer, e.vehicle, e.color, e.offer.reference, e.check.status,
       e.check.rank ? String(e.check.rank) : null, ...prices.map((r) => r.value(e)),
-      termsLabels[e.offer.quote?.terms ?? "unknown"], e.offer.quote?.expires_on ?? null,
+      termsLabels[e.check.effective_terms], e.check.valid_through,
       e.check.issues.map((issue) => issue.detail).join(" ")]),
   ]);
 }
@@ -64,10 +64,10 @@ function ComparisonTable({ entries }: { entries: Entry[] }) {
         </td>)}
       </tr>)}
       <tr><th scope="row">Conditions</th>
-        {entries.map((e) => <td key={e.offer.id}>{e.offer.quote ? termsLabels[e.offer.quote.terms] : "—"}</td>)}
+        {entries.map((e) => <td key={e.offer.id}>{e.offer.quote ? termsLabels[e.check.effective_terms] : "—"}</td>)}
       </tr>
       <tr><th scope="row">Valid through</th>
-        {entries.map((e) => <td key={e.offer.id}>{e.offer.quote?.expires_on ? dateText(e.offer.quote.expires_on) : "—"}</td>)}
+        {entries.map((e) => <td key={e.offer.id}>{e.check.valid_through ? dateText(e.check.valid_through) : "—"}</td>)}
       </tr>
       <tr className="checks"><th scope="row">Cash comparison</th>
         {entries.map((e) => <td key={e.offer.id}>

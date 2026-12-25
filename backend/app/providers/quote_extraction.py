@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.message import DealerMessage
 from app.domain.quote import QuoteExtraction
 
-
 QUOTE_EXTRACTION_SYSTEM_PROMPT = """You extract structured facts from a written dealer response.
 
 Security boundary:
@@ -51,23 +50,17 @@ Extraction rules:
   belong to downstream deterministic application logic, not this extraction task.
 
 Evidence rules:
-- Propose model-local evidence IDs and copy each excerpt exactly as one contiguous,
-  case-sensitive substring of the dealer-message body.
-- Use these canonical field_name values: vehicle_vin, stock_number, selling_price,
-  claimed_otd, dealer_fees, government_fees, addons, incentives,
-  financing_required, trade_required, expiration,
-  explicit_no_addons_statement, explicit_all_fees_included_statement, and
-  unresolved_questions.
-- Every populated financial, identity, condition, expiration, or explicit-statement
-  field must have matching evidence. Each fee, add-on, and incentive must reference
-  evidence for its collection field.
-- Nonempty unresolved_questions must have matching evidence using the canonical
-  unresolved_questions field. Propose a separate exact-source evidence draft for each
-  distinct unresolved concept.
-- Do not propose evidence for null, false-default, or empty fields. Every evidence
-  record must support a populated scalar, a true explicit-statement flag, a nonempty
-  unresolved_questions field, or a fee/add-on/incentive that references its ID.
-- QuoteExtraction.evidence_ids must list every proposed evidence record exactly once.
+- Put the source excerpt next to each fact. Copy one contiguous, case-sensitive
+  substring of dealer_message_body exactly, including punctuation and spacing.
+  Include both the label and value in a money excerpt. Use the shortest passage
+  that supports the fact, including any relevant conditions.
+- Return null for an absent fact. Explicit denials of financing or trade requirements
+  are populated values of false with an excerpt. Cite the same passage on multiple
+  fields if it directly supports each one.
+- no_addons_excerpt and all_fees_included_excerpt must be null unless a dealer
+  explicitly confirms that fact. When present, copy the exact supporting statement.
+- Include a separate exact-source evidence draft for every unresolved concept:
+  its concise description in value and the supporting text in excerpt.
 - Express money as plain decimal strings such as "37800.00", without currency
   symbols or thousands separators.
 - Copy stated calendar dates, years, and times exactly. Serialize expiration as ISO
@@ -93,54 +86,94 @@ class QuoteExtractorOutput(BaseModel):
     evidence: list[EvidenceDraft] = Field(default_factory=list)
 
 
-class _ModelMoneyItem(BaseModel):
+class _Cited(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    excerpt: str
 
+
+class _Fact[T](_Cited):
+    value: T
+
+
+class _ModelMoneyItem(_Cited):
     name: str
-    amount: str | None = None
-    stated_mandatory: bool | None = None
-    evidence_id: str
+    amount: str | None
+    stated_mandatory: bool | None
 
 
-class _ModelIncentive(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class _ModelIncentive(_Cited):
     name: str
-    amount: str | None = None
-    eligibility_condition: str | None = None
-    requires_financing: bool | None = None
-    requires_trade: bool | None = None
-    evidence_id: str
-
-
-class _ModelQuoteExtraction(BaseModel):
-    """Provider DTO that avoids unsupported Decimal JSON Schema patterns."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    vehicle_vin: str | None = None
-    stock_number: str | None = None
-    selling_price: str | None = None
-    claimed_otd: str | None = None
-    dealer_fees: list[_ModelMoneyItem] = Field(default_factory=list)
-    government_fees: list[_ModelMoneyItem] = Field(default_factory=list)
-    addons: list[_ModelMoneyItem] = Field(default_factory=list)
-    incentives: list[_ModelIncentive] = Field(default_factory=list)
-    financing_required: bool | None = None
-    trade_required: bool | None = None
-    expiration: datetime | None = None
-    explicit_no_addons_statement: bool = False
-    explicit_all_fees_included_statement: bool = False
-    unresolved_questions: list[str] = Field(default_factory=list)
-    evidence_ids: list[str] = Field(default_factory=list)
-    extraction_confidence: float = Field(ge=0, le=1)
+    amount: str | None
+    eligibility_condition: str | None
+    requires_financing: bool | None
+    requires_trade: bool | None
 
 
 class _ModelQuoteExtractorOutput(BaseModel):
+    """The model pairs each fact with its source. Python assigns citation IDs."""
+
     model_config = ConfigDict(extra="forbid")
 
-    extraction: _ModelQuoteExtraction
-    evidence: list[EvidenceDraft] = Field(default_factory=list)
+    vehicle_vin: _Fact[str] | None
+    stock_number: _Fact[str] | None
+    selling_price: _Fact[str] | None
+    claimed_otd: _Fact[str] | None
+    dealer_fees: list[_ModelMoneyItem]
+    government_fees: list[_ModelMoneyItem]
+    addons: list[_ModelMoneyItem]
+    incentives: list[_ModelIncentive]
+    financing_required: _Fact[bool] | None
+    trade_required: _Fact[bool] | None
+    expiration: _Fact[datetime] | None
+    no_addons_excerpt: str | None
+    all_fees_included_excerpt: str | None
+    unresolved_questions: list[_Fact[str]]
+    extraction_confidence: float = Field(ge=0, le=1)
+
+    def to_domain(self) -> QuoteExtractorOutput:
+        drafts: list[EvidenceDraft] = []
+
+        def cite(field: str, excerpt: str) -> str:
+            key = f"e{len(drafts) + 1}"
+            drafts.append(EvidenceDraft(id=key, field_name=field, excerpt=excerpt))
+            return key
+
+        values: dict[str, Any] = {"extraction_confidence": self.extraction_confidence}
+        for field in (
+            "vehicle_vin",
+            "stock_number",
+            "selling_price",
+            "claimed_otd",
+            "financing_required",
+            "trade_required",
+            "expiration",
+        ):
+            fact = getattr(self, field)
+            if fact is not None:
+                cite(field, fact.excerpt)
+                values[field] = fact.value
+        for field in ("dealer_fees", "government_fees", "addons", "incentives"):
+            values[field] = [
+                {
+                    **item.model_dump(exclude={"excerpt"}),
+                    "evidence_id": cite(field, item.excerpt),
+                }
+                for item in getattr(self, field)
+            ]
+        for name, excerpt in (
+            ("explicit_no_addons_statement", self.no_addons_excerpt),
+            ("explicit_all_fees_included_statement", self.all_fees_included_excerpt),
+        ):
+            if excerpt is not None:
+                cite(name, excerpt)
+                values[name] = True
+        for question in self.unresolved_questions:
+            cite("unresolved_questions", question.excerpt)
+            values.setdefault("unresolved_questions", []).append(question.value)
+        values["evidence_ids"] = [item.id for item in drafts]
+        return QuoteExtractorOutput(
+            extraction=QuoteExtraction.model_validate(values), evidence=drafts
+        )
 
 
 class QuoteExtractor(Protocol):
@@ -172,7 +205,9 @@ class OpenAIQuoteExtractor:
 
     @classmethod
     def from_api_key(cls, *, api_key: str, model: str) -> "OpenAIQuoteExtractor":
-        return cls(client=AsyncOpenAI(api_key=api_key), model=model)
+        return cls(
+            client=AsyncOpenAI(api_key=api_key, timeout=70, max_retries=0), model=model
+        )
 
     async def extract(self, message: DealerMessage) -> QuoteExtractorOutput:
         user_content = json.dumps(
@@ -185,7 +220,9 @@ class OpenAIQuoteExtractor:
             },
             ensure_ascii=False,
         )
-        for attempt in range(2):
+        # A buyer's explicit click permits only one billable attempt.
+        attempts = 1 if message.source_provider == "buyer" else 2
+        for attempt in range(attempts):
             try:
                 response = await self._client.responses.parse(
                     model=self._model,
@@ -197,6 +234,7 @@ class OpenAIQuoteExtractor:
                         {"role": "user", "content": user_content},
                     ],
                     text_format=_ModelQuoteExtractorOutput,
+                    max_output_tokens=4096,
                     store=False,
                 )
             except Exception as error:
@@ -214,19 +252,18 @@ class OpenAIQuoteExtractor:
                     raise QuoteExtractionError(
                         "The model provider returned no structured quote."
                     )
-                parsed_value = (
-                    parsed.model_dump() if isinstance(parsed, BaseModel) else parsed
-                )
-                return QuoteExtractorOutput.model_validate(parsed_value)
+                if isinstance(parsed, QuoteExtractorOutput):
+                    return parsed
+                return _ModelQuoteExtractorOutput.model_validate(parsed).to_domain()
             except QuoteExtractionError as error:
                 validation_error = error
-            except Exception as error:
+            except (TypeError, ValueError, AttributeError) as error:
                 validation_error = QuoteExtractionError(
                     "The model provider returned an invalid structured quote."
                 )
                 validation_error.__cause__ = error
 
-            if attempt == 1:
+            if attempt + 1 == attempts:
                 raise validation_error
 
         raise AssertionError("Quote extraction retry loop exited unexpectedly.")

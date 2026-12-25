@@ -70,7 +70,7 @@ type PhasePresentation = {
 const phasePresentations: Record<RunPhase, PhasePresentation> = {
   STARTING: {
     title: "Starting agent workflow",
-    description: "Loading the selected candidate and choosing the next safe capability.",
+    description: "Checking the vehicle and preparing your request.",
     tone: "active",
     resumable: true,
   },
@@ -82,19 +82,19 @@ const phasePresentations: Record<RunPhase, PhasePresentation> = {
   },
   WAITING_FOR_EXTERNAL_RESPONSE: {
     title: "Waiting for dealer response",
-    description: "Confirmed outreach was sent. Resume after an application-owned response arrives.",
+    description: "Open the interaction to release the simulated reply.",
     tone: "active",
     resumable: true,
   },
   WAITING_FOR_ANALYSIS: {
     title: "Waiting for response analysis",
-    description: "The dealer response is preserved while its authoritative analysis finishes.",
+    description: "The reply is saved while the agent checks its figures.",
     tone: "active",
     resumable: true,
   },
   ANALYSIS_FAILED: {
     title: "Response analysis failed",
-    description: "The raw response remains preserved for a safe, explicit retry.",
+    description: "The original reply is saved. Open the interaction to try again.",
     tone: "failed",
     resumable: true,
   },
@@ -106,13 +106,13 @@ const phasePresentations: Record<RunPhase, PhasePresentation> = {
   },
   INTERACTION_COMPLETE: {
     title: "Offer is comparable",
-    description: "The dealer interaction is complete under deterministic comparison policy.",
+    description: "The written offer passed the comparison checks.",
     tone: "complete",
     resumable: false,
   },
   INTERACTION_INCOMPLETE_MAX_FOLLOWUPS: {
     title: "Interaction remains incomplete",
-    description: "The application-owned limit of two confirmed follow-ups has been reached.",
+    description: "The dealer received both permitted follow-ups.",
     tone: "warning",
     resumable: false,
   },
@@ -124,7 +124,7 @@ const phasePresentations: Record<RunPhase, PhasePresentation> = {
   },
   RUN_FAILED: {
     title: "Workflow failed",
-    description: "The workflow stopped without inventing a successful action.",
+    description: "This dealer’s workflow stopped. Review the activity for details.",
     tone: "failed",
     resumable: false,
   },
@@ -342,26 +342,26 @@ export function AgentWorkflow({
   const actionIdForReview = authorizationEnabled && authorizationRequired !== undefined
     ? authoritativeActionId ?? null
     : authoritativeActionId ?? phaseActionIdForReview;
+  const followupReady = authorizationEnabled && actionIdForReview && actionIdForReview !== run.initial_action_id;
 
   return <section className="agent-workflow" aria-labelledby={headingId}>
     <div className="agent-workflow-heading">
       <div>
-        <p className="eyebrow">Agent workflow</p>
         <h4 id={headingId}>{candidate.dealer_name}</h4>
       </div>
-      <code>{run.run_id}</code>
+      <code title={run.run_id}>{run.run_id}</code>
     </div>
 
-    {authorizationRequired !== undefined && <p className="agent-workflow-authority-note">
-      The purchase status above is authoritative. This phase is the orchestrator’s latest observation.
+    {authorizationRequired !== undefined && authorizationRequired !== (run.phase === "WAITING_FOR_APPROVAL") && <p className="agent-workflow-authority-note">
+      The purchase status has changed. Resume to refresh this dealer’s progress.
     </p>}
 
     <div className={`agent-workflow-state agent-workflow-state-${presentation.tone}`} role="status">
       <strong>{presentation.title}</strong>
-      <span>{presentation.description}</span>
+      <span>{followupReady
+        ? "Follow-up ready for review. This new message needs its own approval."
+        : presentation.description}</span>
     </div>
-
-    <AgentActivity events={run.events} />
 
     <div className="agent-workflow-actions">
       {actionIdForReview && <OutreachApproval
@@ -370,6 +370,7 @@ export function AgentWorkflow({
         candidate={candidate}
         controlledButtonLabel={reviewLabel}
         currentActionId={actionIdForReview}
+        workflowBusy={resumeMutation.isPending}
         initialActionId={run.initial_action_id}
         key={`${run.initial_action_id}:${actionIdForReview}`}
         onAuthoritativeEvent={resume}
@@ -383,7 +384,7 @@ export function AgentWorkflow({
         <button
           className="secondary-button"
           disabled={resumeMutation.isPending}
-          onClick={() => void resume()}
+          onClick={() => resumeMutation.mutate(run.run_id)}
           type="button"
         >
           {resumeMutation.isPending ? "Resuming…" : "Resume from latest state"}
@@ -392,5 +393,10 @@ export function AgentWorkflow({
     </div>
 
     {mutationError && <p className="error" role="alert">{mutationError.message}</p>}
+    {authorizationRequired === undefined ? <AgentActivity events={run.events} /> :
+      <details className="dealer-log">
+        <summary>Dealer activity · {run.events.length}</summary>
+        <AgentActivity events={run.events} />
+      </details>}
   </section>;
 }

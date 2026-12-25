@@ -1,0 +1,69 @@
+// A short-lived worker owns the decoder, OCR engine and image buffers.
+// The only network requests are for packaged, same-origin recognition assets.
+import { createOCREngine, supportsFastBuild } from "tesseract-wasm";
+import standard from "@ocr-core/tesseract-core.wasm?url";
+import fallback from "@ocr-core/tesseract-core-fallback.wasm?url";
+import english from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
+import type { ScanMessage } from "./scan";
+
+function report(message: ScanMessage) {
+  self.postMessage(message);
+}
+
+async function asset(path: string) {
+  const response = await fetch(path, { mode: "same-origin", redirect: "error" });
+  if (!response.ok) throw new Error("Unavailable scan asset");
+  return response;
+}
+
+async function englishData() {
+  // Vite serves .gz with Content-Encoding and the browser decodes it.
+  // Static servers can hand us the original compressed file instead.
+  const model = await (await asset(english)).arrayBuffer();
+  const bytes = new Uint8Array(model);
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return model;
+  const stream = new Blob([model]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+
+async function pixels(file: Blob) {
+  const photo = await createImageBitmap(file);
+  try {
+    // Limit working memory and normalize common phone and screenshot sizes.
+    if (photo.width * photo.height > 32_000_000) throw new RangeError("Image too large");
+    const side = Math.max(photo.width, photo.height);
+    const scale = Math.min(2400 / side, Math.max(1, Math.min(2, 1350 / side)));
+    const width = Math.max(1, Math.round(photo.width * scale));
+    const height = Math.max(1, Math.round(photo.height * scale));
+    const context = new OffscreenCanvas(width, height).getContext("2d", { alpha: false });
+    if (!context) throw new Error("Canvas unavailable");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, width, height);
+    context.drawImage(photo, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height);
+  } finally {
+    photo.close();
+  }
+}
+
+self.onmessage = async ({ data }: MessageEvent<Blob>) => {
+  try {
+    const image = await pixels(data);
+    report({ status: "loading" });
+    const [wasmBinary, model] = await Promise.all([
+      asset(supportsFastBuild() ? standard : fallback).then((res) => res.arrayBuffer()),
+      englishData(),
+    ]);
+    const engine = await createOCREngine({ wasmBinary });
+    try {
+      engine.loadModel(model);
+      engine.loadImage(image);
+      report({ status: "reading" });
+      report({ status: "done", text: engine.getText() });
+    } finally {
+      engine.destroy();
+    }
+  } catch (error) {
+    report({ status: "error", oversized: error instanceof RangeError });
+  }
+};

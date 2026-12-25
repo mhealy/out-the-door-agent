@@ -1,0 +1,12 @@
+# Optional build-time trust bundle for networks using a private package proxy.
+services:
+  backend:
+    build:
+      secrets: [package_ca]
+  frontend:
+    build:
+      secrets: [package_ca]
+
+secrets:
+  package_ca:
+    file: ${OTD_CA_BUNDLE:?Set OTD_CA_BUNDLE to a trusted PEM certificate bundle}

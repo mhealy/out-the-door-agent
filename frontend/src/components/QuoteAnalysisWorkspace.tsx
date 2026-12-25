@@ -642,10 +642,9 @@ export function QuoteAnalysisWorkspace({ apiBaseUrl }: { apiBaseUrl: string }) {
   };
 
   return <section className="quote-analysis" aria-labelledby="quote-analysis-heading">
-    <p className="eyebrow">Dealer response lab</p>
-    <h2 id="quote-analysis-heading">Extract the facts, then test what is usable</h2>
+    <h2 id="quote-analysis-heading">Inspect a dealer reply</h2>
     <p className="section-summary">
-      Choose a fixture response to preserve its source-backed facts, then deterministically assess identity, completeness, transparency, and arithmetic.
+      Choose a sample email. Check each extracted fact against the source and see whether the itemized figures add up.
     </p>
 
     <form className="quote-analysis-form" onSubmit={submit}>

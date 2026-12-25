@@ -1,0 +1,604 @@
+import { readFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const quote = [
+  "Selling price $24,500.",
+  "Doc fee $225.",
+  "Tax, title and registration $2,400.",
+  "No required add-ons.",
+  "No financing or trade-in required.",
+  "Your cash OTD is $27,125.",
+].join("\n");
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const field = (page: Page, name: string) =>
+  page.getByRole("textbox", { name, exact: true }).or(page.getByRole("combobox", { name, exact: true }));
+const dialog = (page: Page) => page.getByRole("dialog");
+
+async function printedText(page: Page) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({ data: new Uint8Array(await page.pdf({ format: "Letter" })) });
+  try {
+    const document = await task.promise;
+    const lines: string[] = [];
+    for (let i = 1; i <= document.numPages; i++) {
+      const content = await (await document.getPage(i)).getTextContent();
+      lines.push(content.items.map((item) => "str" in item ? item.str : "").join(" "));
+    }
+    return lines.join("\n").replace(/\s+/g, " ");
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function expectAccessible(page: Page) {
+  const report = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(report.violations.map(({ id, nodes }) => ({
+    id, nodes: nodes.map((n) => n.target.join()).slice(0, 5),
+  }))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+async function start(page: Page) {
+  await page.goto("/");
+  await button(page, "Use my quotes").click();
+  await field(page, "Purchase name").fill("Honda Civic Sport");
+  await field(page, "Location (optional)").fill("New York");
+  await field(page, "Out-the-door budget (optional)").fill("30000");
+  await button(page, "Create purchase").click();
+  await field(page, "Dealer name").fill("Sunnyvale Honda");
+  await field(page, "Listed price (optional)").fill("$23,999");
+}
+
+async function useQuote(page: Page) {
+  await button(page, "Find figures").click();
+  await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("27,125");
+  await button(page, "Use these figures").click();
+  await expect(field(page, "Selling price")).toHaveValue("24500");
+  await expect(field(page, "Item 1 amount")).toHaveValue("225");
+  await expect(field(page, "Item 2 amount")).toHaveValue("2400");
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("Ready to compare");
+}
+
+test("the help dialog explains data sharing before a buyer uses the garage or agent", async ({ page }) => {
+  const assets: string[] = [];
+  page.on("request", (r) => assets.push(r.url()));
+  await page.goto("/");
+  await expect(button(page, "Use my quotes")).toBeVisible();
+  await button(page, "Help and privacy").click();
+  await expect(dialog(page)).toContainText("Photos and PDFs");
+  await expect(dialog(page)).toContainText("plain text");
+  await expect(dialog(page)).toContainText("Send text to OpenAI");
+  expect(assets.filter((url) => /AgentDemo-|traineddata|tesseract-core|pdf\.worker/.test(url))).toEqual([]);
+  await expectAccessible(page);
+  await dialog(page).getByRole("link", { name: "agent demo" }).click();
+  await expect(button(page, "Search inventory")).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(button(page, "Use my quotes")).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("sample ranking, dealer evidence, two-way comparison and safe export", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await expect(page.getByText("2 of 3 comparable")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Save.*1,465/ })).toBeVisible();
+  await expect(page.locator(".offer-list button").first()).toContainText("Baytown");
+  await field(page, "Sort offers").selectOption("listed");
+  await expect(page.locator(".offer-list button").first()).toContainText("Houston");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: /Negotiate .* in add-ons/ }).click();
+  await expect(field(page, "Your draft")).toHaveValue(/Ceramic Shield.*SecureTrack.*1,895\.00/);
+  await expect(field(page, "Your draft")).not.toHaveValue(/42,000|Baytown|Katy/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Review Katy/ }).click();
+  await expect(dialog(page)).toContainText("depends on a trade-in");
+  await expect(dialog(page).locator("mark")).toHaveText(["$36,900", "$40,250"]);
+  await expect(button(page, "Edit offer")).toHaveCount(0);
+  await button(page, "Draft message").click();
+  await expect(field(page, "Your draft")).toHaveValue(/without a trade-in/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Compare offers" }).click();
+  await expect(page.getByRole("table")).toContainText("$1,895");
+  if (isMobile) {
+    await field(page, "Offer 2").selectOption("katy-blue");
+    await expect(page.getByRole("table")).not.toContainText("Houston");
+  }
+  await expect(page.getByRole("table")).toContainText("Trade-in required");
+  const exporting = page.waitForEvent("download");
+  await button(page, "Export CSV").click();
+  const csv = await readFile(await (await exporting).path(), "utf8");
+  expect(csv).toContain("Katy Hyundai");
+  expect(csv).not.toContain("2015-or-newer");
+  expect(csv.includes("Houston Hyundai")).toBe(!isMobile);
+  await expectAccessible(page);
+});
+
+test("listing, dealer reply, review, revision, backup, deletion and restore", async ({ page }) => {
+  const transmitted: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") transmitted.push(request.postData() ?? "");
+  });
+  await start(page);
+  await page.locator("summary").filter({ hasText: "Color" }).click();
+  await field(page, "Private notes").fill("Private-only note");
+  await field(page, "Listing link").fill("https://listing.example.org/123");
+  await button(page, "Save listing").click();
+  await expect(page.getByText("Listing only")).toBeVisible();
+  const row = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await row.click();
+  await button(page, "Request quote").click();
+  await expect(field(page, "Your draft")).toHaveValue(/itemized out-the-door/i);
+  await button(page, "Offer").click();
+  await button(page, "Add quote").click();
+  await expect(button(page, "Read with OpenAI")).toHaveCount(0);
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await expectAccessible(page);
+  await button(page, "Save changes").click();
+  await expect(row).toContainText("Reviewed");
+  await page.reload();
+  await expect(row).toContainText("$27,125");
+  await row.click();
+  await expect(dialog(page)).toContainText("Private-only note");
+  await expect(dialog(page)).toContainText("$2,875");
+  await button(page, "Edit offer").click();
+  await field(page, "Written out-the-door total").fill("27000");
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("$125.00 difference");
+  await button(page, "Save changes").click();
+  await expect(row).toContainText("Check figures");
+  await row.click();
+  await expect(dialog(page)).toContainText("Previous quotes");
+  await expect(dialog(page).locator("summary")).toContainText("$27,125");
+  await button(page, "Close").click();
+  const url = page.url();
+  await button(page, "My garage").click();
+  const downloading = page.waitForEvent("download");
+  await button(page, "Download backup for Honda Civic Sport").click();
+  const file = await (await downloading).path();
+  await button(page, "Edit Honda Civic Sport").click();
+  await button(page, "Delete purchase").click();
+  await button(page, "Delete purchase").click();
+  await expect(page.getByRole("heading", { name: "Hyundai Tucson Hybrid" })).toBeVisible();
+  await button(page, "My garage").click();
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
+  await button(page, "Restore a copy").click();
+  await expect(row).toContainText("$27,000");
+  await expect(page).not.toHaveURL(url);
+  expect(transmitted.join("\n")).not.toMatch(/Private-only note|listing\.example|Sunnyvale|openai/i);
+});
+
+test("extracts selectable text from a PDF locally, with no silent model requests", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setContent('<pre>' + quote + '</pre>');
+  const pdf = await source.pdf();
+  await source.close();
+  const reads: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/buyer/read")) reads.push(req.postDataJSON().mode);
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  await dialog(page).locator('input[accept*=".pdf"]').setInputFiles({ name: "dealer.pdf", mimeType: "application/pdf", buffer: pdf });
+  await expect(field(page, "Dealer text (optional)")).toHaveValue(/OTD is \$27,125/, { timeout: 15_000 });
+  expect(reads).toEqual([]);
+  await useQuote(page);
+  expect(reads).toEqual(["local"]);
+});
+
+test("makes AI an explicit, cancellable choice and preserves the worksheet on validation failure", async ({ page }) => {
+  // Never use an external service. Both the capability and the failure are synthetic.
+  await page.route("**/api/capabilities", (route) => route.fulfill({
+    json: { demo_mode: "sample", ai_available: true },
+  }));
+  const calls: string[] = [];
+  await page.route("**/api/buyer/read", (route) => {
+    calls.push(route.request().postDataJSON().mode);
+    return route.fulfill({ status: 502, json: { detail: { message: "Unable to verify evidence" } } });
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await field(page, "Selling price").fill("24500");
+  await button(page, "Read with OpenAI").click();
+  await expect(dialog(page)).toContainText("paid API account");
+  await dialog(page).locator(".quote-source").getByRole("button", { name: "Cancel" }).click();
+  expect(calls).toEqual([]);
+  await button(page, "Read with OpenAI").click();
+  await button(page, "Send text to OpenAI").click();
+  await expect(page.getByRole("alert")).toContainText("Unable to verify evidence");
+  await expect(field(page, "Selling price")).toHaveValue("24500");
+  expect(calls).toEqual(["openai"]);
+});
+
+test("uses only comparable quotes for financing and handles payments, payoff and invalid input", async ({ page }) => {
+  await page.goto("/financing");
+  await expect(page.getByRole("heading", { name: /788\.81/ })).toBeVisible();
+  await expect(field(page, "Start with a price")).not.toContainText("Katy Hyundai");
+  await expectAccessible(page);
+  await field(page, "Start with a price").selectOption("");
+  await field(page, "Out-the-door price").fill("24000");
+  await field(page, "APR (%)").fill("0");
+  await field(page, "Cash down").fill("1000");
+  await field(page, "Trade-in value").fill("5000");
+  await field(page, "Trade loan payoff").fill("6000");
+  await expect(page.getByRole("heading", { name: /400\.00/ })).toBeVisible();
+  await field(page, "Extra principal per month").fill("100");
+  await expect(page.getByRole("heading", { name: /500\.00/ })).toBeVisible();
+  await expect(page.getByText(/saves.*12 months/)).toBeVisible();
+  await page.getByText("Payment schedule", { exact: true }).click();
+  const exporting = page.waitForEvent("download");
+  await button(page, "Download CSV").click();
+  const csv = await readFile(await (await exporting).path(), "utf8");
+  expect(csv.trim().split("\r\n")).toHaveLength(49);
+  expect(csv.trim().split("\r\n").at(-1)).toMatch(/^"48".*"0\.00"$/);
+  await field(page, "Cash down").fill("26000");
+  await expect(page.getByRole("alert")).toContainText("exceed");
+  await expect(page.getByRole("heading", { name: /500\.00/ })).toHaveCount(0);
+  await button(page, "Reset").click();
+  await expect(page.getByRole("heading", { name: /788\.81/ })).toBeVisible();
+});
+
+test("compares saved financing choices and reopens the original numbers after a reload", async ({ page }) => {
+  const data: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") data.push(request.postData() ?? "");
+  });
+  await start(page);
+  await button(page, "Save listing").click();
+  await expect(page.getByText("Listing only")).toBeVisible();
+  await page.getByRole("link", { name: "Financing" }).click();
+  await field(page, "Out-the-door price").fill("32000");
+  await field(page, "Cash down").fill("2000");
+  await field(page, "APR (%)").fill("0");
+  await button(page, "48").click();
+  await expect(page.getByRole("heading", { name: /625\.00/ })).toBeVisible();
+  await field(page, "Option name").fill("Dealer promo");
+  await button(page, "Save option").click();
+  const promo = page.getByRole("article", { name: "Dealer promo" });
+  await expect(promo).toContainText("$32,000.00");
+  await expect(field(page, "Cash down")).toHaveValue("2000");
+  await field(page, "Out-the-door price").fill("30000");
+  await field(page, "APR (%)").fill("7.25");
+  await button(page, "72").click();
+  await field(page, "Option name").fill("My credit union");
+  await button(page, "Save option").click();
+  const bank = page.getByRole("article", { name: "My credit union" });
+  await expect(bank).toContainText("more");
+  await expect(promo).toContainText("Lowest cost");
+  await page.reload();
+  await expect(bank).toContainText("7.25% APR");
+  await expectAccessible(page);
+  await button(page, "Use Dealer promo").click();
+  await expect(page.getByRole("heading", { name: /625\.00/ })).toBeVisible();
+  await expect(field(page, "Out-the-door price")).toHaveValue("32000");
+  await button(page, "Remove Dealer promo").click();
+  await button(page, "Keep option").click();
+  await button(page, "Remove Dealer promo").click();
+  await button(page, "Remove option").click();
+  await expect(promo).toHaveCount(0);
+  await expect(bank).toBeVisible();
+  await page.reload();
+  await expect(bank).toBeVisible();
+  await expect(promo).toHaveCount(0);
+  expect(data.join("\n")).not.toMatch(/My credit union|Dealer promo|Sunnyvale/i);
+});
+
+test("oversized pasted text cannot silently drop the last conditions of a quote", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/buyer/read")) reads.push(req.url());
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  const source = field(page, "Dealer text (optional)");
+  await source.fill("First quote");
+  await source.fill(quote + "\n" + "z".repeat(20000) + "\nRequires dealer financing.");
+  await expect(page.getByRole("alert")).toContainText("20,000");
+  await expect(source).toHaveValue("First quote");
+  await expect(button(page, "Find figures")).toBeDisabled();
+  await source.fill(quote);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(reads).toEqual([]);
+  await useQuote(page);
+});
+
+
+test("a visit sheet catches last-minute changes and keeps the buyer's ceiling private", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", (req) => { if (req.method() === "POST") writes.push(req.postData() ?? ""); });
+  await start(page);
+  await field(page, "VIN or stock number (optional)").fill("SS-345");
+  await page.locator("summary").filter({ hasText: "Color" }).click();
+  await field(page, "Private notes").fill("Do not share my ceiling");
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill("Confidential email.\n" + quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await expect(page.getByRole("heading", { name: "Dealer visit" })).toBeVisible();
+  const visitUrl = page.url();
+  await page.reload();
+  const content = page.locator("main");
+  await expect(content).toContainText("SS-345");
+  await expect(content).not.toContainText("30,000");
+  await expect(content).not.toContainText("Confidential email");
+  await expect(content).not.toContainText("Do not share");
+  await expect(content).not.toContainText("2,875");
+  await field(page, "VIN or stock number on order").fill("OTHER-123");
+  await expect(content).toContainText("Vehicle ID differs");
+  await field(page, "Buyer’s order total").fill("27125.01");
+  await expect(content).toContainText("$0.01 above the quote");
+  await field(page, "Buyer’s order total").fill("27125");
+  await expect(content).toContainText("Totals match");
+  await expect(content).toContainText("Vehicle ID differs");
+  await field(page, "VIN or stock number on order").fill("ss-345");
+  await expect(content).toContainText("Vehicle ID matches");
+  await page.getByRole("checkbox", { name: /Selling price/ }).check();
+  await expect(content).toContainText("1 of 3 checked");
+  await expectAccessible(page);
+  await page.emulateMedia({ media: "print" });
+  await expect(content).toContainText("Sunnyvale Honda");
+  await expect(field(page, "Buyer’s order total")).not.toBeVisible();
+  await page.emulateMedia({ media: null });
+  const pdf = await printedText(page);
+  expect(pdf).toContain("Sunnyvale Honda");
+  expect(pdf).toContain("$27,125.00");
+  expect(pdf).not.toMatch(/Do not share|Confidential email|30,000|Buyer’s order total/);
+  expect(writes.join("\n")).not.toMatch(/OTHER-123|27125\.01|Do not share/);
+  await page.goto(visitUrl.replace(/offer=[^&]+/, "offer=unknown"));
+  await expect(page.getByText("No current visit sheet")).toBeVisible();
+  await expect(content).not.toContainText("SS-345");
+});
+
+test("a lower revised price cannot hide new conditions or inherit the first review", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  const offer = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await offer.click();
+  await button(page, "Enter revised quote").click();
+  await expect(field(page, "Dealer text (optional)")).toHaveValue("");
+  await expect(field(page, "Selling price")).toHaveValue("");
+  await expect(field(page, "Dealer name")).toHaveValue("Sunnyvale Honda");
+  await expect(button(page, "Save revision")).toBeDisabled();
+  const revised = quote.replace("24,500", "23,500").replace("27,125", "26,125")
+    .replace("No financing or trade-in required.", "Requires dealer financing.");
+  await field(page, "Dealer text (optional)").fill(revised);
+  await button(page, "Find figures").click();
+  await button(page, "Use these figures").click();
+  const confirmation = page.getByRole("checkbox", { name: /I reviewed/ });
+  await expect(confirmation).not.toBeChecked();
+  await confirmation.check();
+  await button(page, "Save revision").click();
+  await expect(offer).toContainText("Conditional");
+  await page.reload();
+  await offer.click();
+  await expect(dialog(page)).toContainText("Since the previous quote");
+  await expect(dialog(page)).toContainText("$1,000.00 lower");
+  await expect(dialog(page)).toContainText("Dealer financing required");
+  await expect(dialog(page).getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await dialog(page).locator("summary").filter({ hasText: "27,125" }).click();
+  await expect(dialog(page)).toContainText("No financing or trade-in required.");
+  await expectAccessible(page);
+});
+
+test("two tabs show current data and a stale edit can be rescued without overwriting", async ({ page, context }) => {
+  await start(page);
+  await button(page, "Save listing").click();
+  const row = (tab: Page) => tab.getByRole("button", { name: /Review Sunnyvale/ });
+  await expect(row(page)).toContainText("23,999");
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await row(other).click();
+
+  // The read-only view must follow this edit and keep the right identity.
+  await row(page).click();
+  await button(page, "Edit listing").click();
+  await field(page, "Listed price (optional)").fill("22100");
+  await button(page, "Save changes").click();
+  await expect(row(page)).toContainText("22,100");
+  await expect(dialog(other)).toContainText("22,100");
+
+  // Both editors start from the same version. Keep both people's work.
+  await button(other, "Edit listing").click();
+  await field(other, "Listed price (optional)").fill("20200");
+  await row(page).click();
+  await button(page, "Edit listing").click();
+  await field(page, "Listed price (optional)").fill("21100");
+  await button(page, "Save changes").click();
+  await expect(row(page)).toContainText("21,100");
+  await button(other, "Save changes").click();
+  await expect(other.getByRole("alert")).toContainText("newer version");
+  await expect(field(other, "Listed price (optional)")).toHaveValue("20200");
+  const saving = other.waitForEvent("download");
+  await button(other, "Download unsaved copy").click();
+  const file = await (await saving).path();
+  await page.reload();
+  await expect(row(page)).toContainText("21,100");
+  const original = page.url();
+  await button(page, "My garage").click();
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
+  await button(page, "Restore a copy").click();
+  await expect(row(page)).toContainText("20,200");
+  await expect(page).not.toHaveURL(original);
+  await page.goto(original);
+  await expect(row(page)).toContainText("21,100");
+});
+
+test("saved quotes stay readable during an API outage without showing outdated rankings", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const home = page.url();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await expect(page.getByRole("heading", { name: "Dealer visit" })).toBeVisible();
+  const visit = page.url();
+  await page.route("**/api/buyer/compare", (route) => route.abort("failed"));
+  await page.goto(home);
+  await expect(page.getByRole("heading", { name: "Saved offers" })).toBeVisible();
+  await expect(page.getByText(/cannot verify current prices/i)).toBeVisible();
+  await expect(page.getByText(/comparable|best price|lowest/i)).toHaveCount(0);
+  await page.getByText("Sunnyvale Honda", { exact: true }).click();
+  await expect(page.getByText(/Your cash OTD is/)).toBeVisible();
+  await expectAccessible(page);
+  await page.goto(visit);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("Sunnyvale Honda");
+  await expect(page.locator("main")).not.toContainText("Your cash OTD is");
+  await page.unroute("**/api/buyer/compare");
+  await button(page, "Try again").click();
+  await expect(page.getByRole("heading", { name: "Dealer visit" })).toBeVisible();
+});
+
+
+test("filtered print and CSV never disclose a hidden dealer or its price in the summary", async ({ page, isMobile }) => {
+  await page.goto("/compare");
+  if (isMobile) await field(page, "Offer 1").selectOption("katy-blue");
+  else await page.getByRole("checkbox", { name: "Baytown Hyundai" }).uncheck();
+  await expect(page.getByRole("table")).not.toContainText("Baytown");
+  await expect(page.getByRole("table")).toContainText("Houston Hyundai");
+  await expect(page.getByRole("table")).toContainText("Katy Hyundai");
+  const download = page.waitForEvent("download");
+  await button(page, "Export CSV").click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  expect(csv).toContain("Houston Hyundai");
+  expect(csv).not.toMatch(/Baytown|40315|1465/);
+
+  const printed = await printedText(page);
+  expect(printed).toContain("Houston Hyundai");
+  expect(printed).toContain("Katy Hyundai");
+  expect(printed).not.toMatch(/Baytown|40,315|1,465/);
+});
+
+
+test("scans a dealer photo on this device, with an editable transcription and no automatic upload", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setViewportSize({ width: 1220, height: 680 });
+  await source.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><pre style="font: 36px/1.65 Arial, sans-serif;padding:48px;background:white">' + quote + '</pre>');
+  const jpeg = await source.locator("pre").screenshot({ type: "jpeg", quality: 93 });
+  await source.close();
+  const files: string[] = [];
+  const writes: string[] = [];
+  const remote: string[] = [];
+  page.on("request", (req) => {
+    if (/traineddata|tesseract-core/.test(req.url())) files.push(req.url());
+    if (req.method() === "POST") writes.push(req.url());
+    if (/^https?:/.test(req.url()) && new URL(req.url()).hostname !== "127.0.0.1") remote.push(req.url());
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  await expect(button(page, "Scan photo")).toBeVisible();
+  await expect(field(page, "Dealer text (optional)")).toBeVisible();
+  expect(files).toHaveLength(0);
+  const before = writes.length;
+  const choose = page.waitForEvent("filechooser");
+  await button(page, "Scan photo").click();
+  await (await choose).setFiles({ name: "quote.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  const text = field(page, "Dealer text (optional)");
+  await expect(text).toHaveValue(/27,125/, { timeout: 25_000 });
+  await expect(text).toHaveValue(/24,500/);
+  await expect(dialog(page).getByRole("img", { name: /original quote photo/i })).toBeVisible();
+  expect(files.some((f) => f.includes("traineddata"))).toBe(true);
+  expect(files.some((f) => f.includes("tesseract-core"))).toBe(true);
+  expect(remote).toEqual([]);
+  expect(writes).toHaveLength(before);
+  await expect(field(page, "Selling price")).toBeEmpty();
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await expectAccessible(page);
+  await button(page, "Remove photo preview").click();
+  await expect(dialog(page).getByRole("img")).toHaveCount(0);
+  await expect(text).toHaveValue(/27,125/);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await button(page, "My garage").click();
+  await button(page, "Download backup for Honda Civic Sport").click();
+  const archive = await readFile(await (await download).path(), "utf8");
+  expect(archive).toContain("27,125");
+  expect(archive).not.toMatch(/data:image|blob:|quote\.jpg/);
+  expect(archive.length).toBeLessThan(8000);
+});
+
+test("an unreadable photo leaves the existing quote and figures untouched", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill("Original offer");
+  await field(page, "Selling price").fill("24500");
+  page.on("dialog", (d) => d.accept());
+  const choose = page.waitForEvent("filechooser");
+  await button(page, "Scan photo").click();
+  await (await choose).setFiles({
+    name: "quote.png", mimeType: "image/png", buffer: Buffer.from("Invalid image data"),
+  });
+  await expect(page.getByRole("alert")).toContainText(/photo|image/i);
+  await expect(field(page, "Dealer text (optional)")).toHaveValue("Original offer");
+  await expect(field(page, "Selling price")).toHaveValue("24500");
+  await expect(button(page, "Save offer")).toBeEnabled();
+});
+
+
+test("a scanned PDF page with financing terms cannot silently disappear from a cash quote", async ({ page }) => {
+  await checkScannedTerms(page, "");
+});
+
+test("a selectable page header cannot conceal scanned financing terms", async ({ page }) => {
+  await checkScannedTerms(page, "Offer terms - Page 2 of 2");
+});
+
+async function checkScannedTerms(page: Page, header: string) {
+  const source = await page.context().newPage();
+  await source.setViewportSize({ width: 1200, height: 650 });
+  await source.setContent('<div style="font:42px/1.5 Arial,sans-serif;padding:70px">This price requires dealer financing.</div>');
+  const pageTwo = (await source.locator("div").screenshot()).toString("base64");
+  await source.setContent(
+    '<pre style="break-after:page">' + quote + '</pre>' + (header ? '<p>' + header + '</p>' : '') +
+    '<img style="width:100%" alt="" src="data:image/png;base64,' + pageTwo + '">',
+  );
+  const pdf = await source.pdf({ format: "Letter" });
+  await source.close();
+  const writes: string[] = [];
+  const language: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") writes.push(req.url());
+    if (req.url().includes("traineddata")) language.push(req.url());
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  const text = field(page, "Dealer text (optional)");
+  await text.fill("My previous quote");
+  page.on("dialog", (d) => d.accept());
+  const before = writes.length;
+  await dialog(page).locator('input[accept*=".pdf"]').setInputFiles({
+    name: "quote.pdf", mimeType: "application/pdf", buffer: pdf,
+  });
+  await expect(page.getByRole("alert")).toContainText("Page 2", { timeout: 10_000 });
+  await expect(text).toHaveValue("My previous quote");
+  expect(language).toHaveLength(0);
+  await button(page, "Scan PDF on this device").click();
+  await expect(text).toHaveValue(/requires dealer financing/i, { timeout: 22_000 });
+  await expect(text).toHaveValue(/27,125/);
+  if (header) expect((await text.inputValue()).split(header)).toHaveLength(2);
+  await expect(page.getByRole("img", { name: "Scanned PDF page 2" })).toBeVisible();
+  expect(writes).toHaveLength(before);
+  await button(page, "Find figures").click();
+  await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("Dealer financing required");
+  await button(page, "Use these figures").click();
+  await field(page, "Purchase conditions").selectOption("cash");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save offer").click();
+  await expect(page.getByRole("button", { name: /Review Sunnyvale/ })).toContainText("Conditional");
+  await expect(page.getByText("Dealer visit sheet")).toHaveCount(0);
+}

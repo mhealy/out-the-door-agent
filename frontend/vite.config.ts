@@ -1,11 +1,33 @@
-import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
+import { defineConfig } from "vitest/config";
 
-export default defineConfig({
-  envDir: "..",
-  plugins: [react()],
-  test: {
-    environment: "jsdom",
-    setupFiles: "./src/test/setup.ts",
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, "..", ["VITE_", "OTD_API_TARGET"]);
+  const target = env.OTD_API_TARGET || env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+  const proxy = {
+    "/api": {
+      target: target.replace("://localhost:", "://127.0.0.1:"),
+      changeOrigin: true,
+      rewrite: (path: string) => path.replace(/^\/api(?=\/|$)/, ""),
+    },
+  };
+  return {
+    envDir: "..",
+    plugins: [react()],
+    // This package exports its JS entry only. Serve the two WASM assets
+    // locally for the scan worker, independent of the deployment origin.
+    resolve: { alias: {
+      "@ocr-core": fileURLToPath(new URL("./node_modules/tesseract-wasm/dist", import.meta.url)),
+    } },
+    build: { license: { fileName: "third-party-licenses.md" } },
+    server: { proxy, strictPort: true },
+    preview: { proxy },
+    test: {
+      environment: "jsdom",
+      setupFiles: "./src/test/setup.ts",
+      include: ["src/**/*.test.{ts,tsx}"],
+    },
+  };
 });

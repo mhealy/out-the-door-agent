@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
+from app.api.buyer import router as buyer_router
 from app.api.candidates import router as candidates_router
 from app.api.quotes import router as quotes_router
 from app.api.outreach import router as outreach_router
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     application.include_router(health_router)
+    application.include_router(buyer_router)
     application.include_router(candidates_router)
     application.include_router(quotes_router)
     application.include_router(outreach_router)

@@ -1,0 +1,41 @@
+import { ChevronDown, Download, RefreshCw } from "lucide-react";
+
+import { backup, download } from "./library";
+import type { Plan } from "./model";
+import { QuoteFigures, WrittenSource } from "./QuoteReview";
+import { Alert, dateText, money } from "./ui";
+
+export function SavedOffers({ plan, retry, loading }: { plan: Plan; retry: () => void; loading: boolean }) {
+  return <section className="saved-offers stack">
+    <div>
+      <p className="kicker">{plan.name} · Read only</p>
+      <h1>Saved offers</h1>
+    </div>
+    <Alert>We cannot verify current prices. Showing the figures saved in this browser without rankings or recommendations.</Alert>
+    <div className="button-line">
+      <button className="btn primary" disabled={loading} onClick={retry}>
+        <RefreshCw/>{loading ? "Rechecking…" : "Try again"}
+      </button>
+      <button className="btn ghost" onClick={() =>
+        download(backup(plan), "outthedoor-backup.json", "application/json")}>
+        <Download/>Download backup
+      </button>
+    </div>
+    {plan.listings.map(({ offer, dealer, vehicle, color, updated, notes }) =>
+      <details key={offer.id} className="card disclosure">
+        <summary><span>{dealer}</span><ChevronDown size={18} /></summary>
+        <div className="stack">
+          <div><h2>{vehicle}</h2>
+            <p className="hint">{[color, offer.reference, "Saved " + dateText(updated)].filter(Boolean).join(" · ")}</p>
+          </div>
+          <p>Listed price · {money(offer.advertised_price)}</p>
+          {offer.quote && <>
+            <QuoteFigures quote={offer.quote}/>
+            <WrittenSource text={offer.quote.source}/>
+          </>}
+          {notes && <div><h3>Private notes</h3><p className="notes">{notes}</p></div>}
+        </div>
+      </details>)}
+    {!plan.listings.length && <p>No offers are saved in this purchase.</p>}
+  </section>;
+}

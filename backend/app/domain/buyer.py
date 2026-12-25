@@ -1,0 +1,144 @@
+"""Inputs and read models for the buyer's private, browser-owned shopping file."""
+
+import re
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictBool,
+    model_validator,
+)
+
+
+class BuyerModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+def _check_money(value: object) -> Decimal:
+    # Wire amounts are decimal strings. Reject floating point, exponents, NaN and
+    # excess precision rather than rounding a dealer's written number.
+    if isinstance(value, Decimal) and value.is_finite():
+        return value
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{1,8}(?:\.[0-9]{1,2})?", value
+    ):
+        raise ValueError("Use a dollar amount with at most two decimal places.")
+    return Decimal(value)
+
+
+Money = Annotated[
+    Decimal,
+    Field(ge=0, lt=100_000_000, decimal_places=2),
+    BeforeValidator(_check_money, json_schema_input_type=str),
+]
+Price = Annotated[Money, Field(gt=0)]
+Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
+ChargeKind = Literal["dealer", "government", "addon", "optional", "credit", "unknown"]
+Status = Literal["listing", "incomplete", "conditional", "mismatch", "expired", "ready"]
+Terms = Literal["cash", "finance", "trade", "other", "unknown"]
+Addons = Literal["none", "listed", "unknown"]
+
+
+class Charge(BuyerModel):
+    kind: ChargeKind
+    name: str = Field(min_length=1, max_length=120)
+    amount: Money | None = None
+
+
+class Quote(BuyerModel):
+    """The price after included incentives. Only *additional* credits are subtracted."""
+
+    selling_price: Price | None = None
+    claimed_otd: Price | None = None
+    charges: list[Charge] = Field(default_factory=list, max_length=32)
+    addons: Addons = "unknown"
+    terms: Terms = "unknown"
+    expires_on: date | None = None
+    source: str = Field(default="", max_length=20_000)
+    reviewed: StrictBool = False
+
+
+class Offer(BuyerModel):
+    id: Identifier
+    reference: str = Field(default="", max_length=60)
+    advertised_price: Price | None = None
+    quote: Quote | None = None
+
+
+class CompareRequest(BuyerModel):
+    offers: list[Offer] = Field(max_length=25)
+    budget: Price | None = None
+
+    @model_validator(mode="after")
+    def distinct_offers(self) -> "CompareRequest":
+        if len({item.id for item in self.offers}) != len(self.offers):
+            raise ValueError("Offer identifiers must be unique.")
+        return self
+
+
+class Issue(BuyerModel):
+    code: str
+    detail: str
+    request: str | None = None
+
+
+class Subtotals(BuyerModel):
+    dealer: Decimal | None = None
+    government: Decimal | None = None
+    addon: Decimal | None = None
+    optional: Decimal | None = None
+    credit: Decimal | None = None
+
+
+class CheckedOffer(BuyerModel):
+    id: str
+    status: Status
+    effective_terms: Terms = "unknown"
+    valid_through: date | None = None
+    rank: int | None = None
+    calculated_total: Decimal | None = None
+    difference: Decimal | None = None
+    delta_from_listing: Decimal | None = None
+    budget_remaining: Decimal | None = None
+    subtotals: Subtotals = Field(default_factory=Subtotals)
+    issues: list[Issue] = Field(default_factory=list)
+    evidence: dict[str, str] = Field(default_factory=dict)
+
+
+class Comparison(BuyerModel):
+    results: list[CheckedOffer]
+    best_ids: list[str]
+    savings: Decimal | None
+    as_of: date
+
+
+class ExampleListing(BuyerModel):
+    dealer: str
+    vehicle: str
+    color: str
+    miles_away: float | None
+    offer: Offer
+
+
+class Example(BuyerModel):
+    name: str
+    location: str
+    budget: Decimal
+    listings: list[ExampleListing]
+
+
+class ReadRequest(BuyerModel):
+    text: str = Field(min_length=1, max_length=20_000)
+    mode: Literal["local", "openai"]
+
+
+class SuggestedQuote(BuyerModel):
+    quote: Quote
+    reference: str = ""
+    notes: list[str] = Field(default_factory=list)
+    evidence: dict[str, str] = Field(default_factory=dict)

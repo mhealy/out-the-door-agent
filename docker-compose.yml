@@ -6,16 +6,17 @@ services:
     environment:
       OTD_APP_NAME: ${OTD_APP_NAME:-OutTheDoor API}
       OTD_ENVIRONMENT: ${OTD_ENVIRONMENT:-development}
+      OTD_DEMO_MODE: ${OTD_DEMO_MODE:-sample}
       OTD_DATABASE_URL: sqlite:////data/out_the_door.db
       OTD_LANGGRAPH_CHECKPOINT_PATH: /data/out_the_door_checkpoints.db
       OTD_CORS_ORIGINS: '${OTD_CORS_ORIGINS:-["http://localhost:5173"]}'
-      OTD_QUOTE_EXTRACTION_MODEL: ${OTD_QUOTE_EXTRACTION_MODEL:-gpt-5.6}
+      OTD_QUOTE_EXTRACTION_MODEL: ${OTD_QUOTE_EXTRACTION_MODEL:-gpt-5.4-mini}
       OTD_FOLLOWUP_DRAFTING_MODEL: ${OTD_FOLLOWUP_DRAFTING_MODEL:-gpt-5.6}
       OTD_RESEARCH_SYNTHESIS_MODEL: ${OTD_RESEARCH_SYNTHESIS_MODEL:-gpt-5.6}
       OTD_OPENAI_API_KEY: ${OTD_OPENAI_API_KEY:-}
-      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+      VITE_API_BASE_URL: http://backend:8000
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${OTD_BACKEND_PORT:-8000}:8000"
     volumes:
       - backend-data:/data
     healthcheck:
@@ -24,8 +25,10 @@ services:
         - python
         - -c
         - >-
-          import urllib.request;
-          urllib.request.urlopen("http://localhost:8000/health", timeout=2)
+          import http.client;
+          conn = http.client.HTTPConnection('127.0.0.1', 8000, timeout=2);
+          conn.request('GET', '/health');
+          raise SystemExit(conn.getresponse().status != 200)
       interval: 5s
       timeout: 3s
       retries: 10
@@ -34,13 +37,21 @@ services:
   frontend:
     build:
       context: ./frontend
-      args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "5173:80"
+      - "127.0.0.1:${OTD_FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -Y off -qO /dev/null http://127.0.0.1/
+          && wget -Y off -qO /dev/null http://127.0.0.1/api/health
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 5s
 
 volumes:
   backend-data:

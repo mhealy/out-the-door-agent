@@ -1,0 +1,141 @@
+.agent-root { color: var(--ink); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.agent-root h1, .agent-root h2, .agent-root h3, .outreach-dialog h2, .outreach-dialog h3 { letter-spacing: -.035em; line-height: 1.22; font-weight: 730; }
+.agent-root h1 { letter-spacing: -.045em; }
+.agent-root h2 { scroll-margin-top: 22px; }
+.agent-root .eyebrow, .outreach-backdrop .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; margin-top: 0; }
+.agent-root .summary { max-width: 800px; font-size: 16px; color: var(--subtle); margin: 10px 0 26px; }
+.demo-bar, .demo-links, .demo-links a, .demo-mode, .demo-search, .demo-steps > div, .demo-steps a,
+.demo-goal button, .purchase-jumps { display: flex; align-items: center; gap: 10px; }
+.demo-bar { justify-content: space-between; padding-block: 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.demo-links { flex-wrap: wrap; gap: 8px; }
+.demo-links a, .demo-steps a, .purchase-jumps a {
+  color: var(--green); text-decoration: none; font-weight: 640; font-size: 14px; gap: 7px;
+}
+.demo-links a { padding: 8px 11px; border-radius: 9px; }
+.demo-links a:hover, .demo-links a[aria-current] { background: #deeee6; }
+.demo-links svg { width: 17px; height: 17px; }
+.demo-mode { font-size: 13px; color: var(--subtle); gap: 5px; flex-wrap: wrap; }
+.demo-mode strong, .demo-mode svg { color: var(--green); }
+.demo-mode span { margin-left: 8px; padding-left: 12px; border-left: 1px solid #cbd8d1; }
+.demo-search { gap: 22px; display: grid; grid-template-columns: 1.6fr 1fr; align-items: stretch; }
+.demo-goal, .demo-steps { min-width: 0; padding: 26px; border-radius: var(--radius); }
+.demo-goal { display: flex; flex-direction: column; align-items: flex-start; }
+.demo-goal label { font-size: 18px; letter-spacing: -.03em; }
+.demo-goal textarea { flex: 1; border: 1px solid #cdd9d3; border-radius: 10px; font-weight: 460; font-size: 16px; line-height: 1.55; resize: vertical; }
+.demo-goal p { margin: 12px 0 0; font-size: 14px; color: var(--subtle); }
+.demo-goal button { margin-top: 19px; align-self: flex-start; }
+.demo-steps { display: grid; gap: 16px; background: #e6f1e9; }
+.demo-steps h2 { margin: 0 0 4px; font-size: 20px; }
+.demo-steps > div { align-items: start; gap: 13px; }
+.demo-steps svg { width: 19px; color: var(--green); }
+.demo-steps p { margin: 0; font-size: 14px; color: #435952; }
+.demo-steps strong { display: block; color: var(--ink); font-size: 15px; }
+.demo-steps a { width: fit-content; }
+.demo-steps a:hover, .purchase-jumps a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.demo-home .results { margin-top: 26px; }
+.demo-home .criteria { font-size: 14px; }
+.demo-home .criteria h2 { margin: 0; font-size: 20px; }
+.demo-home .criteria ul { display: flex; flex-wrap: wrap; padding: 0; gap: 8px; list-style: none; }
+.demo-home .criteria li { border-radius: 8px; padding: 5px 9px; background: #f0f4f2; }
+.demo-home .criteria p { margin: 6px 0; }
+.demo-home .candidate-grid-heading { margin-top: 26px; }
+.demo-home .candidate-grid-heading h2, .agent-root .purchase-decision-summary h2,
+.agent-root .purchase-attention h2, .agent-root .purchase-dealer-workflows h2,
+.agent-root .purchase-activity h2, .agent-root .verified-offers h2, .demo-lab .quote-analysis h2 { font-size: 22px; }
+.demo-home .candidate-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.demo-home .candidate-grid article { padding: 21px; }
+.demo-home .candidate-grid article.candidate-selected { border-color: var(--green); background: #f6fcf8; }
+.demo-home .candidate-grid .eyebrow { margin: 0; font-size: 12px; }
+.demo-home .candidate-grid h3 { font-size: 17px; margin-top: 17px; }
+.demo-home .candidate-grid p:last-child { margin: 0; font-size: 14px; color: var(--subtle); }
+.demo-home .purchase-start { background: var(--deep); color: #fff; border: 0; }
+.demo-home .purchase-start span { color: #e1efe8; }
+.demo-home .purchase-start button { background: #daf3ae; color: var(--deep); }
+.demo-lab .quote-analysis { padding-top: 26px; margin-top: 0; border: none; }
+.demo-lab .quote-analysis h2 { margin-top: 0; }
+.demo-lab .section-summary { font-size: 15px; max-width: 85ch; }
+.demo-lab .quote-analysis-form { margin-top: 18px; }
+.demo-lab .quote-analysis select { max-width: 100%; }
+.demo-lab .analysis-grid:has(> :only-child) { display: block; max-width: 840px; }
+.purchase-header .purchase-goal { font-size: 15px; line-height: 1.45; margin-top: 8px; max-width: 95ch; }
+.agent-root .purchase-decision-summary { padding: 20px; margin-top: 20px; background: #fff; border: 1px solid var(--line); box-shadow: none; }
+.purchase-decision-summary .eyebrow { display: none; }
+.agent-root .purchase-decision-stats { gap: 10px; }
+.agent-root .purchase-decision-stats li { background: #f2f6f4; border: 0; }
+.agent-root .purchase-decision-callouts > div { border-color: #d5e9dd; background: #ecf7f2; }
+.agent-root .purchase-decision-callouts > .purchase-decision-callout-attention { background: #fff6e7; border-color: #f5e5ca; }
+.purchase-jumps { flex-wrap: wrap; padding-top: 16px; gap: 8px 23px; }
+.purchase-jumps a { min-height: 26px; }
+.agent-root .purchase-dealer-workflows, .agent-root .purchase-attention, .agent-root .purchase-activity, .agent-root .verified-offers {
+  padding-top: 26px; margin-top: 20px; border-top-color: #d4ded8;
+}
+.agent-root .purchase-dealer-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); align-items: start; margin-top: 16px; }
+.agent-root .purchase-dealer-grid > article { padding: 19px; }
+.purchase-dealer-grid article:target { outline: 3px solid #7fbba6; outline-offset: 2px; }
+.purchase-dealer-grid .agent-workflow-heading { flex-wrap: wrap; align-items: center; gap: 5px; }
+.purchase-dealer-grid .agent-workflow-heading h4 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.purchase-dealer-grid .agent-workflow-heading code { max-width: 9ch; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.purchase-dealer-grid .agent-workflow-state { gap: 4px; padding: 12px; margin-top: 12px; border-color: transparent; }
+.purchase-dealer-grid .agent-workflow-state span { font-size: 13px; }
+.purchase-dealer-grid .agent-workflow-actions { align-items: flex-start; gap: 10px; margin-top: 14px; }
+.purchase-dealer-grid .demo-control { background: transparent; padding: 0; border: none; }
+.purchase-dealer-grid .demo-control-label { display: none; }
+.purchase-dealer-grid .demo-control button { padding: 5px 2px; font-size: 13px; color: var(--green); }
+.dealer-log { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }
+.dealer-log summary { color: var(--subtle); font-weight: 600; }
+.dealer-log .agent-activity-list { max-height: 320px; overflow: auto; }
+.outreach-backdrop { backdrop-filter: blur(4px); background: #0c27255c; }
+.outreach-dialog { font-size: 15px; line-height: 1.5; border: 0; border-radius: var(--radius); overflow-wrap: anywhere; scroll-padding-block: 104px 82px; }
+.outreach-dialog .outreach-dialog-heading, .outreach-dialog .outreach-actions {
+  position: sticky; z-index: 2; flex-direction: row; align-items: center; padding: 14px 24px;
+  background: white; margin-inline: -24px; gap: 8px;
+}
+.outreach-dialog .outreach-dialog-heading { top: -24px; margin-top: -24px; border-bottom: 1px solid var(--line); }
+.outreach-dialog .outreach-dialog-heading p { margin: 0; }
+.outreach-dialog .outreach-dialog-heading h2 { font-size: 22px; }
+.outreach-dialog .outreach-actions { bottom: -24px; margin-bottom: -24px; border-top: 1px solid var(--line); }
+.outreach-dialog .outreach-actions button, .outreach-dialog .outreach-dialog-heading button { width: auto; margin: 0; }
+.outreach-approval-note { border-radius: 9px; font-weight: 500; font-size: 14px; }
+.outreach-interaction .analysis-grid > *, .agent-root .analysis-grid > * { min-width: 0; }
+.agent-root .error, .outreach-dialog .error { color: var(--danger); background: #fff0ed; border-radius: 10px; padding: 15px; }
+
+@media (max-width: 900px) {
+  .demo-search { grid-template-columns: 1fr; }
+  .demo-goal textarea { min-height: 132px; }
+  .demo-links a { font-size: 13px; padding: 7px; }
+  .agent-root .purchase-decision-summary-heading { align-items: flex-start; flex-direction: column; }
+  .agent-root .purchase-operation-progress { text-align: left; }
+}
+@media (max-width: 719px) {
+  .demo-mode { font-size: 12px; }
+  .demo-mode span { margin: 0; padding-left: 6px; }
+  .demo-links { gap: 5px; }
+  .demo-goal, .demo-steps, .demo-lab form, .demo-lab article { padding: 17px; }
+  .demo-goal textarea { min-height: 165px; }
+  .demo-goal button { width: 100%; justify-content: center; }
+  .demo-lab .quote-analysis-form .fixture-picker { min-width: 0; max-width: 100%; }
+  .agent-root .purchase-decision-summary { padding: 15px; }
+  .agent-root .purchase-decision-stats li { font-size: 13px; }
+  .agent-root .purchase-dealer-grid .demo-control { align-items: flex-start; }
+  .agent-root .purchase-jumps { gap: 6px 14px; }
+  .purchase-jumps a { font-size: 13px; }
+  .outreach-backdrop { padding: 0; align-items: end; }
+  .outreach-dialog { max-height: 96dvh; padding: 16px; border-radius: 18px 18px 0 0; }
+  .outreach-dialog .outreach-dialog-heading, .outreach-dialog .outreach-actions { margin-inline: -16px; padding: 12px 16px; }
+  .outreach-dialog .outreach-dialog-heading { top: -16px; margin-top: -16px; }
+  .outreach-dialog .outreach-dialog-heading h2 { font-size: 18px; }
+  .outreach-dialog .outreach-actions { bottom: -16px; margin-bottom: -16px; }
+  .outreach-dialog .outreach-actions button, .outreach-dialog .outreach-dialog-heading button { font-size: 13px; padding-inline: 12px; }
+}
+
+.agent-root main { min-height: auto; }
+@media (min-width: 950px) {
+  .agent-root .purchase-workspace { padding-top: 18px; }
+  .purchase-workspace .purchase-header h1 { font-size: 35px; }
+  .purchase-workspace .purchase-decision-summary { padding: 16px 18px; margin-top: 16px; }
+  .purchase-workspace .purchase-decision-stats, .purchase-workspace .purchase-decision-callouts { margin-top: 11px; }
+  .purchase-workspace .purchase-dealer-workflows { padding-top: 12px; margin-top: 12px; }
+  .purchase-dealer-grid article .agent-workflow { margin-top: 7px; padding-top: 8px; }
+  .purchase-dealer-grid .agent-workflow-state { margin-top: 8px; padding: 10px; }
+  .purchase-dealer-grid .agent-workflow-actions { margin-top: 10px; }
+}

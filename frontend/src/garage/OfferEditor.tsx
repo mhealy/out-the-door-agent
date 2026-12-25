@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ClipboardCheck, Download, FileText, LoaderCircle, Tag } from "lucide-react";
+
+import { type Commit, useAction } from "./actions";
+import { compare, type Check } from "./api";
+import { backup, download } from "./library";
+import { blankListing, blankQuote, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
+import { QuoteFields } from "./QuoteFields";
+import { QuoteSource } from "./QuoteSource";
+import { ReviewIssues } from "./QuoteReview";
+import { Alert, Modal, MoneyField } from "./ui";
+import type { Panel } from "./workspace";
+import { changed } from "./worksheet";
+
+type Props = {
+  panel: Extract<Panel, { kind: "offer" }>;
+  show: (panel: Panel | null) => void;
+  commit: Commit;
+};
+
+function ListingFields({ listing, update }: { listing: Listing; update: (patch: Partial<Listing>) => void }) {
+  const { offer } = listing;
+  return <>
+    <div className="fields two">
+      <label className="field">Dealer name
+        <input required autoFocus value={listing.dealer} placeholder="Dealership" maxLength={120} pattern=".*\S.*"
+          onChange={(event) => update({ dealer: event.target.value })}/>
+      </label>
+      <label className="field">Vehicle
+        <input required value={listing.vehicle} placeholder="Year, make, model and trim" maxLength={120} pattern=".*\S.*"
+          onChange={(event) => update({ vehicle: event.target.value })} />
+      </label>
+      <MoneyField positive label="Listed price (optional)" value={offer.advertised_price} placeholder="Advertised amount"
+        onChange={(value) => update({ offer: { ...offer, advertised_price: value || null } })}/>
+      <label className="field">VIN or stock number (optional)
+        <input value={offer.reference} placeholder="Vehicle ID" maxLength={60}
+          onChange={(event) => update({ offer: { ...offer, reference: event.target.value } })} />
+      </label>
+    </div>
+    <details className="disclosure">
+      <summary>Color, distance, listing link and notes <ChevronDown size={16}/></summary>
+      <div className="stack">
+        <div className="fields two">
+          <label className="field">Color<input value={listing.color} maxLength={60} onChange={(e) => update({ color: e.target.value })}/></label>
+          <label className="field">Distance (mi)
+            <input type="number" min={0} max={100000} step="any" value={listing.miles_away ?? ""} inputMode="decimal"
+              onChange={(e) => update({ miles_away: e.target.value === "" ? null : e.target.valueAsNumber })}/>
+          </label>
+        </div>
+        <label className="field">Listing link
+          <input type="url" value={listing.url} maxLength={2048} placeholder="https://…" onChange={(e) => update({ url: e.target.value.trim() })}/>
+        </label>
+        <label className="field">Private notes
+          <textarea rows={3} value={listing.notes} maxLength={3000} onChange={(e) => update({ notes: e.target.value })} />
+        </label>
+      </div>
+    </details>
+  </>;
+}
+
+export default function OfferEditor({ panel, show, commit }: Props) {
+  const { original, listing, revision } = panel;
+  const [initial] = useState(() => {
+    if (!listing) return { ...blankListing(), vehicle: original.name };
+    if (!revision) return listing;
+    return { ...listing, offer: { ...listing.offer, quote: null } };
+  });
+  const [input, setInput] = useState(initial);
+  const [withQuote, setWithQuote] = useState(!!listing?.offer.quote || !!panel.quote);
+  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<Check>();
+  const [unsaved, setUnsaved] = useState<Plan | null>(null);
+  const { run, pending, error, setError } = useAction();
+  const last = useRef<HTMLDivElement>(null);
+  const hasChanges = input !== initial;
+  const quote = input.offer.quote ?? blankQuote();
+  const worksheet = withQuote ? { ...input, offer: { ...input.offer, quote } } : input;
+  const disabled = pending || busy || checking;
+  const untouchedRevision = revision && !input.offer.quote;
+  useEffect(() => {
+    if (!hasChanges) return;
+    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [hasChanges]);
+
+  useEffect(() => {
+    if (check || error) last.current?.scrollIntoView({ block: "nearest" });
+  }, [check, error]);
+
+  function close() {
+    if (hasChanges && !window.confirm("Discard unsaved changes to this offer?")) return;
+    show(null);
+  }
+
+  function replace(next: Listing) {
+    setUnsaved(null);
+    setInput(next);
+    setError("");
+    setCheck(undefined);
+  }
+  function changeQuote(patch: Partial<Quote>) {
+    replace({ ...input, offer: { ...input.offer, quote: { ...quote, reviewed: false, ...patch } } });
+  }
+  function validEntry() {
+    const parsed = listingSchema.safeParse(worksheet);
+    if (!parsed.success) {
+      const path = parsed.error.issues[0].path;
+      setError(path.includes("url") ? "Use a web address starting with https:// or http:// without sign-in details." :
+        path.includes("charges") ? "Check that each item has a name and valid amount, or leave its amount blank." :
+          "Check the dealer, vehicle, dates and amounts before saving.");
+      return null;
+    }
+    return parsed.data;
+  }
+
+  async function submit(reviewOnly: boolean) {
+    if (disabled || untouchedRevision) return;
+    const valid = validEntry();
+    if (!valid) return;
+    if (reviewOnly) {
+      setChecking(true);
+      setError("");
+      try {
+        const result = await compare({ ...original, listings: [valid] });
+        setCheck(result.results[0]);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Couldn’t check this quote.");
+      } finally { setChecking(false); }
+      return;
+    }
+    const next = updateListing(listing ?? initial, valid);
+    const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
+      : [...original.listings, next];
+    const copy = { ...original, listings };
+    await run(async () => {
+      try {
+        await commit(copy, listing ? "Offer updated." : "Offer saved.");
+      } catch (reason) {
+        setUnsaved(copy);
+        throw reason;
+      }
+    });
+  }
+
+  return <Modal eyebrow={original.name} title={revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} wide>
+    <form onSubmit={(event) => {
+      event.preventDefault();
+      void submit(false);
+    }}>
+      <div className="modal-body stack editor">
+        {revision && <p className="example-note">Enter the new reply on a blank worksheet. Your previous quote stays in the offer history once you save.</p>}
+        <fieldset className="stack" disabled={disabled}>
+          <ListingFields listing={input} update={(patch) => replace(changed(input, patch))}/>
+          {!listing?.offer.quote && <div className="segment" role="group" aria-label="Offer type">
+            <button type="button" aria-pressed={!withQuote} onClick={() => {
+              if (input.offer.quote && !window.confirm("Remove the unsaved quote and keep just this listing?")) return;
+              setWithQuote(false);
+              if (input.offer.quote) replace({ ...input, offer: { ...input.offer, quote: null } });
+            }}><Tag/> Listing only</button>
+            <button type="button" aria-pressed={withQuote} onClick={() => setWithQuote(true)}>
+              <FileText/> Written quote
+            </button>
+          </div>}
+        </fieldset>
+        {!withQuote ? <p className="hint">Track the listing now. You can request an itemized price and add the reply later.</p> :
+          <>
+            <QuoteSource listing={worksheet} onText={(source) => changeQuote({ source })} onApply={replace}
+              busy={disabled} setBusy={setBusy} />
+            <fieldset className="stack" disabled={disabled}>
+              <QuoteFields quote={quote} change={changeQuote} />
+            </fieldset>
+            {listing?.offer.quote && <p className="hint">When figures change, we keep up to 20 earlier quotes with this offer.</p>}
+          </>}
+        <div ref={last} aria-live="polite">
+          {check && <ReviewIssues check={check}/>}
+          {error && <Alert>{error}</Alert>}
+          {error && unsaved && <div className="inset stack">
+            <p>Keep your edits in a backup. Restore it from My garage as a separate purchase.
+              This file includes the entire purchase, including private notes.</p>
+            <button type="button" className="btn ghost" onClick={() =>
+              download(backup(unsaved), "outthedoor-unsaved.json", "application/json")}>
+              <Download/>Download unsaved copy
+            </button>
+          </div>}
+        </div>
+      </div>
+      <footer className="modal-actions">
+        <button className="btn ghost push-left" type="button" disabled={disabled} onClick={close}>Cancel</button>
+        {withQuote && <button className="btn tinted" type="button" disabled={disabled || untouchedRevision}
+          onClick={(e) => { if (e.currentTarget.form?.reportValidity()) void submit(true); }}>
+          {checking ? <LoaderCircle className="spin" /> : <ClipboardCheck/>}Check figures</button>}
+        <button className="btn primary" type="submit" disabled={disabled || untouchedRevision}>
+          {revision ? "Save revision" : listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
+        </button>
+      </footer>
+    </form>
+  </Modal>;
+}

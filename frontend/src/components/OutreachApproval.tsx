@@ -156,6 +156,8 @@ async function inspectProposal(apiBaseUrl: string, actionId: string): Promise<Ou
   return response.json() as Promise<OutreachProposal>;
 }
 
+class MissingDemoResponse extends Error {}
+
 async function releaseDemoResponse(
   apiBaseUrl: string,
   actionId: string,
@@ -166,7 +168,13 @@ async function releaseDemoResponse(
     body: "{}",
   });
   if (!response.ok) {
-    throw new Error(await errorMessage(response, "The dealer response could not be released."));
+    const failure = await readApiError(response, "The dealer response could not be released.");
+    // This lookup fails before a message can be reserved. Other failures may have
+    // persisted the response, so those still require an interaction read.
+    if (response.status === 422 && failure.code === "demo_response_fixture_not_found") {
+      throw new MissingDemoResponse(failure.message);
+    }
+    throw new Error(failure.message);
   }
   return response.json() as Promise<OutreachInteraction>;
 }
@@ -396,6 +404,7 @@ function ProposalDialog({
   initialProposal,
   authorizationEnabled,
   approvalBlocked,
+  isBusy,
   decisionInFlight,
   interaction,
   manualFollowupPreparation,
@@ -412,6 +421,7 @@ function ProposalDialog({
   initialProposal: OutreachProposal;
   authorizationEnabled: boolean;
   approvalBlocked: boolean;
+  isBusy: boolean;
   decisionInFlight: "approve" | "reject" | null;
   interaction: OutreachInteraction | null;
   manualFollowupPreparation: boolean;
@@ -427,8 +437,6 @@ function ProposalDialog({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const identifiers = vehicleIdentifiers(proposal.vehicle);
-  const isDeciding = decisionInFlight !== null;
-  const isBusy = isDeciding || prepareFollowupInFlight || releaseInFlight;
   const latestMessage = interaction?.messages.at(-1) ?? null;
   const messageCount = interaction?.messages.length ?? 0;
   const isFollowup = proposal.action_type === "SEND_FOLLOWUP";
@@ -438,6 +446,7 @@ function ProposalDialog({
     const previouslyFocused = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
+    const dealerCard = previouslyFocused?.closest("article");
     const appRoot = document.getElementById("root");
     const rootWasInert = appRoot?.hasAttribute("inert") ?? false;
     const previousAriaHidden = appRoot?.getAttribute("aria-hidden") ?? null;
@@ -451,7 +460,8 @@ function ProposalDialog({
       } else {
         appRoot?.setAttribute("aria-hidden", previousAriaHidden);
       }
-      previouslyFocused?.focus();
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+      else dealerCard?.querySelector<HTMLButtonElement>(".agent-workflow-actions button")?.focus();
     };
   }, [proposal.id]);
 
@@ -504,6 +514,7 @@ function ProposalDialog({
       </div>
 
       <p className="outreach-approval-note">
+        <strong>Demo only. No real email will be sent. </strong>
         {authorizationEnabled
           ? "Sending requires your explicit approval."
           : "This workflow action is read-only in the current phase."}
@@ -552,18 +563,18 @@ function ProposalDialog({
         <div className="panel-heading">
           <div>
             <p className="eyebrow">Dealer interaction</p>
-            <h3 id="dealer-interaction-heading">Continue the fixture conversation</h3>
+            <h3 id="dealer-interaction-heading">Dealer conversation</h3>
           </div>
           <code>{interaction?.id ?? initialProposal.id}</code>
         </div>
 
         {!latestMessage && <>
           <p className="item-detail">
-            Delivery is confirmed. Release the application-owned fixture response when you are ready to continue this interaction.
+            Simulated delivery is confirmed. Release the dealer’s sample reply to check the quote.
           </p>
           <div aria-label="Demo control" className="demo-control" role="group">
             <span className="demo-control-label">DEMO CONTROL</span>
-            <button disabled={releaseInFlight} onClick={onRelease} type="button">
+            <button disabled={isBusy} onClick={onRelease} type="button">
               {releaseInFlight ? "Releasing…" : "Release dealer response"}
             </button>
           </div>
@@ -614,7 +625,7 @@ function ProposalDialog({
                 <RawDealerMessage message={latestMessage} />
               </div>
               {interaction?.analysis_status !== "ANALYSIS_IN_PROGRESS" && <button
-                disabled={releaseInFlight}
+                disabled={isBusy}
                 onClick={onRelease}
                 type="button"
               >
@@ -632,7 +643,7 @@ function ProposalDialog({
       {authorizationEnabled && proposal.status === "PENDING_APPROVAL" && <div className="outreach-actions">
         <button
           className="secondary-button outreach-reject-button"
-          disabled={isDeciding}
+          disabled={isBusy}
           onClick={onReject}
           type="button"
         >
@@ -641,7 +652,7 @@ function ProposalDialog({
             : isFollowup ? "Reject follow-up" : "Reject request"}
         </button>
         {!followupApprovalBlocked && <button
-          disabled={isDeciding}
+          disabled={isBusy}
           onClick={onApprove}
           type="button"
         >
@@ -658,6 +669,7 @@ export function OutreachApproval({
   candidate,
   controlledButtonLabel,
   currentActionId,
+  workflowBusy = false,
   initialActionId,
   onAuthoritativeEvent,
 }: {
@@ -666,6 +678,7 @@ export function OutreachApproval({
   candidate: OutreachCandidate;
   controlledButtonLabel?: string;
   currentActionId?: string | null;
+  workflowBusy?: boolean;
   initialActionId?: string;
   onAuthoritativeEvent?: () => Promise<void>;
 }) {
@@ -680,6 +693,10 @@ export function OutreachApproval({
   const [interaction, setInteraction] = useState<OutreachInteraction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  // A persisted action can appear before the workflow has consumed its event.
+  // Keep the next action locked until both updates have settled.
+  const isBusy = workflowBusy || isPreparing || decisionInFlight !== null
+    || prepareFollowupInFlight || releaseInFlight;
 
   const prepare = async () => {
     setIsPreparing(true);
@@ -732,9 +749,9 @@ export function OutreachApproval({
 
   const prepareInteractionFollowup = async () => {
     if (
-      workflowControlled
-      ||
-      !initialProposal
+      isBusy
+      || workflowControlled
+      || !initialProposal
       || !interaction
       || interaction.followup_limit_reached
       || interaction.latest_response_followup_status !== null
@@ -758,7 +775,7 @@ export function OutreachApproval({
   };
 
   const decide = async (decision: "approve" | "reject") => {
-    if (!authorizationEnabled || !initialProposal || !reviewProposal) return;
+    if (isBusy || !authorizationEnabled || !initialProposal || !reviewProposal) return;
     const proposalBeingReviewed = reviewProposal;
     setDecisionInFlight(decision);
     setError(null);
@@ -807,7 +824,7 @@ export function OutreachApproval({
   };
 
   const release = async () => {
-    if (!initialProposal || initialProposal.status !== "SENT" || !initialProposal.delivery) return;
+    if (isBusy || !initialProposal || initialProposal.status !== "SENT" || !initialProposal.delivery) return;
     setReleaseInFlight(true);
     setError(null);
     let authoritativeResponsePersisted = false;
@@ -816,6 +833,11 @@ export function OutreachApproval({
       setInteraction(await releaseDemoResponse(apiBaseUrl, initialProposal.id));
       authoritativeResponsePersisted = true;
     } catch (caught) {
+      if (caught instanceof MissingDemoResponse) {
+        setError(caught.message);
+        setReleaseInFlight(false);
+        return;
+      }
       const releaseError = caught instanceof Error
         ? caught.message
         : "The dealer response could not be released.";
@@ -860,7 +882,7 @@ export function OutreachApproval({
   };
 
   return <>
-    <button disabled={isPreparing} onClick={openOrPrepare} type="button">
+    <button disabled={isBusy} onClick={openOrPrepare} type="button">
       {isPreparing
         ? workflowControlled ? "Loading…" : "Preparing…"
         : workflowControlled
@@ -875,6 +897,7 @@ export function OutreachApproval({
     {initialProposal && reviewProposal && dialogOpen && <ProposalDialog
       authorizationEnabled={authorizationEnabled}
       approvalBlocked={blockedApprovalActionId === reviewProposal.id}
+      isBusy={isBusy}
       decisionInFlight={decisionInFlight}
       error={error}
       initialProposal={initialProposal}

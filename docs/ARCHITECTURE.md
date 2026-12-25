@@ -42,7 +42,9 @@ and cannot be edited into a personal purchase.
   If the check fails, the garage exposes the saved figures and a backup
   action without rankings. The dealer sheet needs a successful current report.
 - `document.ts` extracts text locally with PDF.js. A page with no selectable
-  text interrupts the import. On request, it renders the missing pages for OCR.
+  text interrupts the import. On pages with up to 120 non-space characters,
+  it also checks for embedded images of at least 64,000 pixels. On request,
+  it renders the image layer for OCR, skipping already extracted text.
   `scan.worker.ts` loads packaged WebAssembly and English data from the same
   origin and runs Tesseract off the UI thread. Terminating the worker frees the
   image and model buffers. Only editable text can enter the purchase. The

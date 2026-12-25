@@ -63,11 +63,12 @@ that a relative deadline starts when you paste or reopen a quote.
 
 ### Read a file
 
-**Import PDF or TXT** extracts text in the browser. If a page has no
-selectable text, choose **Scan PDF on this device** to scan the missing pages.
-If extraction fails, the previous text remains intact. Verify every page of
-mixed or multi-column documents. Even a page number or header can count as
-selectable text while the actual terms appear only in an image.
+**Import PDF or TXT** extracts text in the browser. For an image-only page or
+a large scan with little selectable text, choose **Scan PDF on this device**.
+The image preview omits the selectable text, which the reader keeps separately.
+If extraction fails, the previous text remains intact. Compare the result to
+every page. The reader can miss text in a small image, a complex layout or a
+scan embedded in a text-heavy page.
 
 Use **Scan photo** for an upright, well-lit shot of printed English or a
 screenshot. Enlarge the image to check decimals and small print. Edit or

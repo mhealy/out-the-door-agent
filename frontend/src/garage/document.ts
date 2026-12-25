@@ -5,7 +5,24 @@ import { validateDocument } from "./worksheet";
 
 export class NeedsScan extends Error {}
 
-async function renderPage(page: PDFPageProxy) {
+type Operators = typeof import("pdfjs-dist").OPS;
+
+async function needsScan(page: PDFPageProxy, text: string, ops: Operators) {
+  if (!text) return true;
+  // A scanner can add a selectable header and page numbers to a raster
+  // document. Inspect sparse pages for substantial images. Ignore small
+  // stamps and logos, and avoid decoding images on text-heavy pages.
+  if (text.replace(/\s/g, "").length > 120) return false;
+  const { fnArray, argsArray } = await page.getOperatorList();
+  return fnArray.some((fn, i) => {
+    const args = argsArray[i];
+    if (fn === ops.paintImageXObject) return args[1] * args[2] >= 64_000;
+    if (fn === ops.paintInlineImageXObject) return args[0].width * args[0].height >= 64_000;
+    return false;
+  });
+}
+
+async function renderPage(page: PDFPageProxy, ops: Operators) {
   const base = page.getViewport({ scale: 1 });
   const scale = Math.min(3, 2200 / Math.max(base.width, base.height));
   const viewport = page.getViewport({ scale });
@@ -13,7 +30,12 @@ async function renderPage(page: PDFPageProxy) {
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
   try {
-    await page.render({ canvas, viewport }).promise;
+    // Keep native text exactly once. Re-reading a printed fee via OCR can
+    // introduce a second, slightly different fee into an otherwise valid quote.
+    const textOps = new Set([ops.showText, ops.showSpacedText, ops.nextLineShowText, ops.nextLineSetSpacingShowText]);
+    await page.render({
+      canvas, viewport, operationsFilter: (index, list) => !textOps.has(list.fnArray[index]),
+    }).promise;
     return await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error()), "image/jpeg", 0.95);
     });
@@ -22,8 +44,7 @@ async function renderPage(page: PDFPageProxy) {
   }
 }
 
-// A second explicit action permits local OCR if a page has no selectable
-// text. Do not replace the buyer's worksheet with part of a document.
+// Require explicit approval for local OCR. Never apply just part of a document.
 export async function loadDocument(file: File, signal: AbortSignal, scan?: (message: string) => void) {
   if (file.size > 5 * 1024 * 1024) throw new Error("Choose a text file or PDF up to 5 MB.");
   const photos: ScanPreview[] = [];
@@ -38,7 +59,8 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
   pdf.GlobalWorkerOptions.workerSrc = worker.default;
   const task = pdf.getDocument({
     data, useSystemFonts: false, useWorkerFetch: false, enableXfa: false,
-    disableFontFace: true, maxImageSize: scan ? 32_000_000 : 0, stopAtErrors: true,
+    disableFontFace: true, maxImageSize: 32_000_000, canvasMaxAreaInBytes: 16 * 1024 * 1024,
+    stopAtErrors: true,
   });
   const cancel = () => { void task.destroy(); };
   signal.addEventListener("abort", cancel, { once: true });
@@ -61,14 +83,18 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
           if (item.hasEOL) lines.push("\n");
         }
         let text = lines.join("").trim();
-        if (!text) {
-          if (!scan) throw new NeedsScan(`Page ${i} has no selectable text. Nothing was imported. Scan the missing pages locally or enter the full quote manually.`);
+        if (await needsScan(page, text, pdf.OPS)) {
+          if (!scan) {
+            const reason = text ? "may contain text inside an image" : "has no selectable text";
+            throw new NeedsScan(`Page ${i} ${reason}. Nothing was imported. Scan the images locally or enter the full quote manually.`);
+          }
           if (photos.length >= 3) throw new RangeError("This document needs more than three page scans. Enter the full quote manually.");
           scan(`Scanning PDF page ${i} of ${doc.numPages}…`);
-          const file = await renderPage(page);
-          text = await scanPhoto(file, signal);
+          const file = await renderPage(page, pdf.OPS);
+          const recognized = await scanPhoto(file, signal);
+          text = [text, recognized].filter(Boolean).join("\n");
           photos.push({ file, page: i });
-          size += text.length;
+          size += recognized.length;
         }
         pages.push(text);
       } finally {

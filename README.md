@@ -69,7 +69,7 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   imports allow 5 MB, PDFs up to 12 pages, and quotes up to 20,000 characters.
   **Scan photo** accepts JPEG, PNG or WebP up to 10 MB and 32 megapixels.
   The English OCR worker loads about 5 MB of local assets on the first scan.
-  If a PDF page has no selectable text, you can scan up to three such pages.
+  You can scan up to three flagged PDF pages with little or no selectable text.
   Check every number, the reading order, and any small print against the original.
 - The reader recognizes common US dealer wording. A buyer confirms coverage,
   identity, fees and eligibility. Checks use USD and calendar days in UTC.

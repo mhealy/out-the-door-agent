@@ -15,7 +15,8 @@ export function PhotoProof({ file, page, dismiss }: ScanPreview & { dismiss: () 
       <h4>{page ? `Check PDF page ${page}` : "Check the scan"}</h4>
       <button type="button" className="text-btn" onClick={dismiss}><X/> Remove photo preview</button>
     </div>
-    <p className="hint">Photo stays on this device. Check every digit and condition against the original. Correct or redact the text below before using it.</p>
+    <p className="hint">{page ? "This preview shows the image layer. Selectable text is kept separately." :
+      "Photo stays on this device."} Check every digit and condition against the original. Correct or redact the text below before using it.</p>
     <div tabIndex={0} role="region" aria-label={page ? `PDF page ${page} preview` : "Photo preview"}
       className={zoom ? "photo-frame zoom" : "photo-frame"}>
       {source && <img src={source} alt={page ? `Scanned PDF page ${page}` : "Original quote photo"} />}

@@ -550,13 +550,21 @@ test("an unreadable photo leaves the existing quote and figures untouched", asyn
 });
 
 
-test("a scanned PDF page with financing terms cannot silently disappear from a cash quote", async ({ page, context }) => {
-  const source = await context.newPage();
+test("a scanned PDF page with financing terms cannot silently disappear from a cash quote", async ({ page }) => {
+  await checkScannedTerms(page, "");
+});
+
+test("a selectable page header cannot conceal scanned financing terms", async ({ page }) => {
+  await checkScannedTerms(page, "Offer terms - Page 2 of 2");
+});
+
+async function checkScannedTerms(page: Page, header: string) {
+  const source = await page.context().newPage();
   await source.setViewportSize({ width: 1200, height: 650 });
   await source.setContent('<div style="font:42px/1.5 Arial,sans-serif;padding:70px">This price requires dealer financing.</div>');
   const pageTwo = (await source.locator("div").screenshot()).toString("base64");
   await source.setContent(
-    '<pre style="break-after:page">' + quote + '</pre>' +
+    '<pre style="break-after:page">' + quote + '</pre>' + (header ? '<p>' + header + '</p>' : '') +
     '<img style="width:100%" alt="" src="data:image/png;base64,' + pageTwo + '">',
   );
   const pdf = await source.pdf({ format: "Letter" });
@@ -582,6 +590,7 @@ test("a scanned PDF page with financing terms cannot silently disappear from a c
   await button(page, "Scan PDF on this device").click();
   await expect(text).toHaveValue(/requires dealer financing/i, { timeout: 22_000 });
   await expect(text).toHaveValue(/27,125/);
+  if (header) expect((await text.inputValue()).split(header)).toHaveLength(2);
   await expect(page.getByRole("img", { name: "Scanned PDF page 2" })).toBeVisible();
   expect(writes).toHaveLength(before);
   await button(page, "Find figures").click();
@@ -592,4 +601,4 @@ test("a scanned PDF page with financing terms cannot silently disappear from a c
   await button(page, "Save offer").click();
   await expect(page.getByRole("button", { name: /Review Sunnyvale/ })).toContainText("Conditional");
   await expect(page.getByText("Dealer visit sheet")).toHaveCount(0);
-});
+}

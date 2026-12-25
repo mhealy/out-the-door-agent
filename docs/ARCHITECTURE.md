@@ -1,121 +1,148 @@
 # Architecture
 
-OutTheDoor is a bounded AI buyer advocate. It gathers transaction-specific dealer
-evidence until qualified vehicles can be compared on written out-the-door economics,
-while keeping every outbound dealer message under explicit buyer control.
-
-> **LangGraph coordinates capabilities. Application services own truth, policy,
-> authorization, and side effects.**
-
-## System shape
+OutTheDoor has two distinct uses. A buyer tracks real offers in a private garage.
+A guided simulation shows how a durable agent could gather dealer evidence under
+individual approvals. Both use one React app and one FastAPI service.
 
 ```text
-React buyer workspace
-  search · purchase status · approvals · activity · offers · evidence · research
-                              │
-                              │ REST and explicit actions/refetch
-                              ▼
-FastAPI application layer
-  inventory · purchases · outreach · interactions · comparison · research
-              │                                      │
-              ▼                                      ▼
-   application SQLite                         provider boundaries
-   business records and evidence              fixture or model-backed
-              │
-              └──────── child identity ───────────────┐
-                                                     ▼
-                                      single-dealer LangGraph workflow
-                                      separate checkpoint SQLite
+Browser                                 Application server
+  Personal garage  ── /api/buyer/* ───► stateless checks and loan estimates
+  IndexedDB           current inputs          └── explicit OpenAI reading
+  Local PDF / photo processing
+
+  Guided demo      ── /api/* ─────────► purchase, dealer and research services
+                                              ├── SQLAlchemy + application SQLite
+                                              ├── LangGraph + checkpoint SQLite
+                                              └── sample or live semantic providers
+                                                  simulated delivery and retrieval
 ```
 
-One durable `PurchaseRun` records the buyer goal and ordered selection of two to five
-vehicles. It coordinates one independent child `AgentRun` per dealer; it is a durable
-coordinator/read model, not another graph and not a multi-agent supervisor.
+Vite and Nginx strip `/api` at the proxy. Direct FastAPI paths below omit that prefix.
+The app assumes one trusted user and a private server. CORS and loopback bindings
+only limit exposure. There are no application-level accounts or per-user access rules.
 
-Each child graph reloads authoritative application records when explicitly resumed. It
-can prepare an action, pause for approval, observe confirmed delivery, wait for a dealer
-response, observe persisted analysis, prepare a bounded clarification, or finish. Its
-phase is only the orchestrator's last observation; it does not override newer business
-records.
+## Personal garage
 
-## Responsibility boundaries
+React Router handles `/`, `/compare`, `/financing` and `/visit`. A `plan` query
+parameter refers to a local IndexedDB record. A purchase URL alone cannot move
+data to a different browser. The special `sample` purchase comes from
+`GET /buyer/example`. It uses the same vehicle and dealer fixtures as the agent
+and cannot be edited into a personal purchase.
+
+- `frontend/src/garage/model.ts` defines the validated purchase format. Each
+  purchase owns independent listings, their current quotes, up to 20 earlier
+  versions per offer and up to four loan scenarios. The backend receives only
+  the data needed for the requested calculation.
+- `library.ts` validates stored records and JSON imports. An IndexedDB
+  transaction compares the saved revision before updating or deleting a
+  purchase. A broadcast invalidates other tabs. A stale offer editor can export
+  its edits for recovery. Import always assigns a new purchase identifier.
+- TanStack Query associates reports with the purchase ID and revision. The API
+  supplies the comparison date in UTC. Checks refresh across day boundaries.
+  If the check fails, the garage exposes the saved figures and a backup
+  action without rankings. The dealer sheet needs a successful current report.
+- `document.ts` extracts text locally with PDF.js. A page with no selectable
+  text interrupts the import. On request, it renders the missing pages for OCR.
+  `scan.worker.ts` loads packaged WebAssembly and English data from the same
+  origin and runs Tesseract off the UI thread. Terminating the worker frees the
+  image and model buffers. Only editable text can enter the purchase. The
+  original and preview images are transient.
+- `visit.ts` builds a separate view of a single reviewed offer. A buyer's
+  order total and reference check stay in component state. Only the selected
+  quote goes to the clipboard or visit printout. Comparison and finance
+  exports are for the buyer and can contain budget and loan information.
+
+### Quote review
+
+`POST /buyer/read` requires an explicit mode. The local reader recognizes common
+US price labels, terms, identifiers and dates. It leaves ambiguous prices unset.
+A personal OpenAI request sends only the supplied dealer text plus a synthetic
+message envelope. The quote adapter pairs each fact with an inline excerpt.
+The application assigns citation IDs and checks the source, including whether
+the quoted figures are present in their surrounding context.
+
+Both readers produce an unreviewed, editable worksheet. A buyer can also enter
+a quote manually without attaching the original. Manual entries rely on that
+buyer's confirmation. The application cannot prove that a dealer wrote or will
+honor an offer. OCR, source highlights, condition detection and name matching
+all need human review.
+
+`POST /buyer/compare` runs `services/buyer.py` on current offers. Money crosses
+the API as decimal strings. The calculation adds dealer charges, tax and
+registration, and required products to the selling price, then subtracts only
+separately stated additional discounts. Optional products stay outside the sum.
+
+An eligible quote needs buyer review, unconditional terms, an unexpired date
+if specified, a complete itemization and an exact match to the written total.
+When text is attached, checks include conflicting vehicle references, labeled
+amounts, distinct evidence for repeated figures, detected restrictions and
+the earliest recognized deadline. A detected trade or financing condition
+still applies if the worksheet says cash. Missing values remain distinct from
+zero. An offer can have multiple issues and specific suggested follow-ups.
+
+Rankings use all eligible prices in the purchase. Equal totals share a rank.
+Savings are the gap between the two lowest eligible totals. Ties give zero and
+one eligible total gives no savings claim. A buyer chooses which vehicles to
+group together and should compare equipment, condition and mileage.
+
+### Financing
+
+`POST /buyer/finance` computes principal as price minus cash down minus net
+trade equity. Negative equity increases principal. `services/financing.py` uses
+Decimal, fixed monthly interest, cent rounding and a final payoff adjustment.
+It calculates a payment schedule, extra principal savings and alternative terms.
+`POST /buyer/finance/compare` evaluates saved inputs without silently changing
+their prices when offers change. Vehicle cost is price plus interest. Cash paid
+is that cost minus net trade equity, including the cash down payment.
+
+## Guided agent
+
+`/agent` uses the original persisted purchase APIs. `/?purchase=…` remains valid.
+One `PurchaseRun` records the goal and an ordered selection of two to five
+vehicles. It coordinates independent dealer `AgentRun` records. Each dealer
+has a LangGraph workflow. The graph reloads authoritative business records
+when resumed and can pause for approval, wait for a response, observe analysis,
+prepare a bounded clarification, or finish.
 
 | Concern | Authority |
-|---|---|
-| Qualified inventory | Deterministic inventory filtering and shortlist services |
-| Workflow sequencing and durable waits | Single-dealer LangGraph child |
-| Current purchase/dealer state | Application persistence and services |
-| Exact external authorization | Immutable proposed action plus approval snapshot |
-| Messaging side effects | Application outreach service behind a provider boundary |
-| Raw dealer response | Persisted inbound interaction record |
-| Semantic quote facts | Task-scoped, tool-free structured extraction |
-| Evidence validity | Deterministic source/excerpt validation |
-| Completeness, transparency, and arithmetic | Deterministic quote assessment |
-| Ranking, recommendation, and savings | Deterministic offer comparison |
-| Add-on context | Bounded research capability; never transaction truth |
-| Purchase activity | Read-only history derived from child events |
+| --- | --- |
+| Inventory constraints and shortlist | Deterministic filtering of fixture inventory |
+| Workflow sequencing and durable waits | One LangGraph workflow per dealer |
+| Current purchase, approval and delivery state | Application services and SQLAlchemy records |
+| Authorization | Immutable proposed action and individual approval snapshot |
+| Message delivery | Outreach service and simulated messaging provider |
+| Dealer evidence | Persisted inbound message and exact cited excerpts |
+| Quote completeness, reconciliation and ranking | Deterministic assessment and comparison services |
+| Add-on context | Bounded research with target, freshness and source checks |
+| Activity timeline | Read-only projection of child events |
 
-## Persistence and recovery
+Application SQLite holds purchases, proposed actions, decisions, deliveries,
+responses, analyzed facts, evidence and research. A separate SQLite file
+holds LangGraph checkpoints. A graph phase records the last observation.
+A later explicit resume reconciles a stale checkpoint with application records.
+Creation retries use a stable intent ID and deterministic child IDs. A partial
+failure can recover the missing work. An approval with no confirmed delivery
+receipt never triggers an automatic resend.
 
-Application SQLite stores purchases, child identities, proposed actions, approvals,
-deliveries, inbound messages, analyzed quotes, evidence, and research findings. A
-logically separate SQLite database stores LangGraph checkpoints. Business records stay
-authoritative if a checkpoint write fails; a later explicit resume reconciles the graph
-with those records.
+In `sample` mode the extractor accepts only known fixture messages matching
+the source provider, dealer, vehicle and complete body. Inbound receipts can
+have new IDs. Local follow-ups choose from code-owned wording options and
+research surfaces fixture excerpts and limitations. The guided demo still
+runs through the approval, persistence, evidence, policy and comparison paths.
+The demo assessment and the stricter garage itemization policy have separate
+contracts.
 
-Purchase creation uses a caller-supplied stable creation identity and deterministic
-child IDs. An ambiguous retry reconciles the same intent, while a conflicting intent is
-rejected. Partial child setup remains visible and can recover only missing or unadvanced
-children. Delivery uncertainty fails closed: an approved action with no durable receipt
-is never sent again automatically.
+In `live` mode the same application services call tool-free structured model
+adapters. A model can propose facts, wording or bounded research. Code owns
+arithmetic, policy, state, recipients and side effects. Research targets come
+from the current mandatory add-ons. Findings can never change economics or
+approvals. Retrieval, inventory, contacts and delivery remain fixtures.
 
-## Evidence and provenance
+## Deployment boundary
 
-The UI deliberately separates three source classes:
-
-- **Inventory source** — advertised listing facts such as price, distance, and VIN.
-- **Dealer evidence** — the written message excerpt supporting OTD, add-ons, fees, and
-  conditions.
-- **Independent research** — external context about a current material add-on.
-
-Dealer and web content are untrusted data. Extraction and research synthesis receive no
-tools or side-effect authority. Material extracted facts must retain exact source-backed
-evidence, which deterministic code validates before quote policy or ranking can use
-them.
-
-## Deterministic and probabilistic work
-
-Models are used only for semantic interpretation: quote extraction, bounded follow-up
-wording, and research synthesis. Normal code owns exact constraint enforcement,
-arithmetic, completeness policy, evidence validation, freshness, retry limits,
-authorization, status transitions, ranking, recommendation, and savings.
-
-The deterministic canonical smoke uses committed labeled quote outputs at extraction
-and code-defined deterministic doubles for follow-up drafting and research synthesis.
-It still exercises the real APIs, services, persistence, checkpoints, approval path,
-fixture transport, inbound path, comparison, and research retrieval. Live model
-evaluations remain separate, explicit, credentialed checks.
-
-See [EVALS.md](EVALS.md) for the model-call inventory, proof boundaries, corpus
-dimensions, run history, and limitations.
-
-## Research boundary
-
-Research targets are reconstructed from the latest authoritative quote and limited to
-current material mandatory add-ons. Retrieval is fixture-backed in the current
-implementation; synthesis is structured and tool-free. Deterministic validation
-rechecks target identity, freshness, bounds, and source IDs before persisting a finding.
-
-Research cannot change claimed OTD, comparability, quote assessment, ranking,
-recommendation, savings, approval, or messaging. It remains visible in its own research
-surface instead of being manufactured as a graph-phase event.
-
-## Production evolution
-
-The current reference implementation intentionally uses one deployment, fixture
-providers, and two SQLite files. A production version could replace application and
-checkpoint persistence with logically separate PostgreSQL stores, add transport
-idempotency/reconciliation,
-authentication, managed secrets, object storage, and measured telemetry. Those are
-provider and infrastructure substitutions, not reasons to move policy into LangGraph or
-models.
+Use only trusted infrastructure for personal data. A shared deployment would
+need authentication, record isolation, limits on billable requests, secure
+secret management, a retention policy and operational monitoring. A real
+transport would also need delivery idempotency and reconciliation. The
+[testing guide](EVALS.md) distinguishes deterministic guarantees from live
+model observations.

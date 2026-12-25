@@ -1,157 +1,168 @@
-# Canonical product walkthrough
+# A buyer’s walkthrough
 
-This runbook exercises the canonical OutTheDoor product flow in approximately 5–7
-minutes. It uses the Baytown/Houston/Katy scenario and verifies every approval and
-uncertainty boundary.
+[Start the app](../README.md#start-with-docker) and open the overview. Both
+walkthroughs work with the default `OTD_DEMO_MODE=sample` and an empty API key.
+The garage example is read-only. The agent creates a separate, durable simulation.
 
-## Before the demo
+## Try the comparison
 
-Stop any running host or Compose services before resetting. For a host-based run, use
-the configured host stores from `backend/` with the virtual environment active:
+Open **Compare offers**. On a phone, use the two selectors to switch vehicles.
+On a wider screen, use the checkboxes to hide columns.
 
-```powershell
-python -m app.demo reset
-python -m app.demo preflight
+| Dealer | Advertised | Written total | What matters |
+| --- | ---: | ---: | --- |
+| Baytown Hyundai | $37,800 | $40,315 | Lowest comparable cash total |
+| Houston Hyundai | $37,250 | $41,780 | $1,299 Ceramic Shield and $596 SecureTrack required |
+| Katy Hyundai | $39,500 | $40,250 | Trade assistance applies and important details are missing |
+
+Open Houston to see the itemization and dealer text. From **Overview**, choose
+**Negotiate $1,895 in add-ons** and read the editable message. A buyer can
+copy it. The app sends nothing.
+
+Under **Financing**, try a shorter term or a higher down payment. Add options
+to compare interest, first payment and the cost of the car plus interest.
+A trade worth $12,000 with a $15,000 payoff adds $3,000 to principal. Total cash
+also includes that prior debt. Options in the sample clear on leaving the page.
+A personal purchase saves up to four options as snapshots.
+
+## Use your own numbers
+
+1. Choose **New purchase**. For a rehearsal, call it “Civic Sport” and set a
+   $30,000 budget.
+2. Enter “Sunnyvale Honda” and a listed price of $23,999. Try **Save listing**
+   and open it to copy a quote request. Choose **Add quote** when you have a
+   reply, or choose **Written quote** during entry.
+3. Paste this synthetic reply into **Dealer text**.
+
+```text
+Stock #SS-345
+Selling price $24,500.
+Doc fee $225.
+Tax, title and registration $2,400.
+No required add-ons.
+No financing or trade-in required.
+Your cash OTD is $27,125.
 ```
 
-Preflight makes no model call. Do not begin the live model-backed path unless it ends
-with `READY canonical demo`. A configured credential check proves presence only, not
-provider availability.
+4. Select **Find figures**, review the excerpts and choose **Use these figures**.
+   Compare each amount to the reply. Mark the worksheet reviewed and choose
+   **Check figures**. It should reconcile at $27,125 with $2,875 of budget left.
+5. Change the written total to $27,000 without adjusting the reply. The review
+   clears and the checks should flag the $125 discrepancy. Restore the original
+   total and mark the worksheet reviewed before saving.
+6. For a real counteroffer, open the offer and choose **Enter revised quote**. Enter
+   the entire new reply. This starts a blank worksheet and retains the previous
+   quote after saving. A change to “Requires dealer financing” keeps this
+   quote out of the cash ranking even if its written total is lower.
+7. Go to **My garage** and download a backup. Use **Import backup** and
+   **Restore a copy** to test recovery without overwriting the purchase.
 
-Start the host backend from `backend/`:
+### Read a file
 
-```powershell
-uvicorn app.main:app --reload
+**Import PDF or TXT** extracts text in the browser. If a page has no
+selectable text, choose **Scan PDF on this device** to scan the missing pages.
+If extraction fails, the previous text remains intact. Verify every page of
+mixed or multi-column documents. Even a page number or header can count as
+selectable text while the actual terms appear only in an image.
+
+Use **Scan photo** for an upright, well-lit shot of printed English or a
+screenshot. Enlarge the image to check decimals and small print. Edit or
+redact the transcription before using **Find figures**. The preview clears
+when you close the editor. The original file is never attached to a backup.
+The reviewed text is saved with the offer.
+
+## At the dealer
+
+From a reviewed cash offer, open **Dealer visit sheet**. Enter the buyer’s
+order total before trade-in, cash down or financing. A one-cent difference
+triggers a warning. Check the VIN or stock reference against the paperwork.
+Tick the charges as you compare them.
+
+![A sample dealer visit showing a matching VIN and a buyer’s order $899 above the quote](images/visit.jpg)
+
+The order inputs and checked boxes clear on reload. The sheet’s **Copy quote**
+and **Print sheet** include only the selected offer and leave out those inputs,
+your ceiling, notes, other dealers and the raw correspondence. A comparison
+printout or backup is intended for your own use.
+
+## Run the approval simulation
+
+**Agent demo** uses a fixed Houston inventory and a limited search vocabulary.
+The **Sample mode** badge means the agent uses reviewed extraction labels
+for the exact fixture replies and local drafting and research providers. In
+**Live AI** mode the three model tasks use the server's paid API account.
+Dealer delivery and research retrieval remain simulated in either mode.
+
+1. Leave the prefilled Tucson goal in place. Choose **Search inventory**.
+   Select Baytown Hyundai, Houston Hyundai and Katy Hyundai. Choose
+   **Start buying agent**. Each dealer has a separate workflow. No messages
+   have been sent.
+2. For each dealer, choose **Review approval**. Read the exact recipient,
+   subject, body and vehicle. Closing the dialog leaves the request pending.
+   **Approve & send** approves this one simulated delivery only.
+3. Wait for **Release dealer response** to become available, then release the
+   reply. The app records it before analysis. You can reload or close a dialog
+   and use **View dealer interaction** to return. If a workflow falls behind
+   the saved state, use its resume control.
+4. Check the two verified totals against the table above. Katy's reply leaves
+   vehicle and add-on details unresolved. Review the proposed clarification
+   and leave it pending. There is one simulated response per dealer.
+5. Open the evidence for the Baytown total and choose **Investigate Ceramic
+   Shield** for Houston. Research uses a small set of bundled sources. Only the
+   dealer can confirm which product is actually on this car. Research never
+   changes a price, rank, approval or message.
+6. Return through **Agent demo → Resume latest demo** or use a saved
+   `/agent?purchase=…` link. The older `/?purchase=…` format redirects there.
+   **Quote lab** lets you inspect any of the 15 bundled replies separately.
+
+## Troubleshooting
+
+- **Previous garage missing** — Check the browser profile and exact site URL
+  including port. If the backend check fails with the site open, use **Saved
+  offers** to read the stored figures or download a backup. Retry when the API
+  is available. The dealer sheet needs a current check.
+- **Two edits in different tabs** — A stale edit cannot overwrite a newer
+  save. Use **Download unsaved copy** and restore it as a separate purchase to
+  recover the draft. Compare the two before discarding either one.
+- **API not reachable** — Verify `/api/health` on the web origin. For host
+  development, check the proxy target and restart Vite after changing the
+  root `.env`. In Compose, check `docker compose ps` and the backend logs.
+- **Model error** — Keep the original correspondence. Use **Find figures**
+  or manual entry for a personal quote. For a demo, inspect the error and
+  retry deliberately. A configured key alone cannot establish billing, model
+  access, valid output, or source support. Switch back to sample mode and
+  restart the API for a free demonstration.
+- **Older Docker volume** — The API now runs as UID and GID `10001`. If a
+  volume created by an older, root-running image is read-only to this user,
+  stop the services and back up the volume. Give the service account write
+  access to `/data` and its SQLite files before restarting. Removing the
+  volume would erase saved simulations.
+- **Certificate errors during Docker builds** — If your network uses a
+  private certificate authority, set `OTD_CA_BUNDLE` to the path of a trusted
+  PEM CA bundle on the build host. Include public roots as needed. Use the
+  optional Compose file below. BuildKit mounts the bundle only while package
+  managers run. Keep certificate verification enabled.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.ca.yml up --build --wait
 ```
 
-Start the host frontend from `frontend/` in another terminal:
+### Demo storage
 
-```powershell
-npm run dev
+For a host setup, activate the backend virtual environment and run
+`python -m app.demo init` followed by `python -m app.demo preflight` from
+`backend/`. For a running Compose setup use
+
+```sh
+docker compose exec backend python -m app.demo init
+docker compose exec backend python -m app.demo preflight
 ```
 
-Open `http://localhost:5173`.
+These use the two stores configured for that deployment. The host and Compose
+stores are distinct. Personal garage data remains in the browser.
 
-For Docker Compose instead, run the following from the repository root so reset and
-preflight inspect the same named-volume stores that the demo containers will use:
-
-```powershell
-docker compose down
-docker compose build
-docker compose run --rm backend python -m app.demo reset
-docker compose run --rm backend python -m app.demo preflight
-docker compose up
-```
-
-## 5–7 minute sequence
-
-### 0:00–0:45 — Enter the buyer goal
-
-Paste this goal:
-
-> Find a new 2025 or 2026 Hyundai Tucson Hybrid Limited within 40 miles of
-> Houston under $40,000. I require AWD. I care most about true out-the-door
-> price.
-
-Search inventory. Expected behavior: hard constraints are interpreted, then enforced by
-deterministic code rather than relaxed by a model.
-
-### 0:45–1:15 — Select the three dealers
-
-Select exactly:
-
-- Houston Hyundai — `houston-white` — advertised $37,250
-- Baytown Hyundai — `baytown-blue` — advertised $37,800
-- Katy Hyundai — `katy-blue` — advertised $39,500
-
-Choose **Start buying agent**. Expected behavior: one durable purchase coordinates three
-independent single-dealer LangGraph runs.
-
-### 1:15–2:15 — Verify authorization
-
-Open each prepared quote request. Verify the exact recipient, subject, body, reason, and
-required-information checklist. Approve and send each request individually.
-
-Expected behavior:
-
-- purchase creation sent zero messages,
-- every send authorizes one immutable exact payload,
-- no action is silently approved or broadcast to every dealer.
-
-### 2:15–3:20 — Release the dealer evidence
-
-For Baytown, Houston, and Katy, use **DEMO CONTROL — Release dealer response**.
-The fixture replaces the unreliable external party, not the downstream application
-path: each raw response is persisted before extraction, evidence validation, assessment,
-and graph observation. If a child still shows an older phase, use **DEMO CONTROL —
-Resume from latest state** for that child only.
-
-Expected states:
-
-- Baytown — verified/comparable at $40,315 with no mandatory add-ons.
-- Houston — verified/comparable at $41,780 with Ceramic Shield ($1,299) and
-  SecureTrack theft recovery ($596) mandatory.
-- Katy — stated $40,250, but vehicle identity and add-on status remain incomplete; one
-  clarification is prepared and still awaits approval.
-
-Do not approve the Katy clarification during the canonical demo, and do not fabricate a
-second Katy response.
-
-### 3:20–4:25 — Inspect the decision and evidence
-
-In the comparison, open the dealer evidence supporting Baytown's written OTD and the
-Houston add-ons. Verify the provenance classes:
-
-- **INVENTORY SOURCE** supports advertised listing facts.
-- **DEALER EVIDENCE** supports transaction-specific quote facts.
-- **INDEPENDENT RESEARCH** supplies external context only.
-
-Inspect the purchase activity timeline as observational history. The current purchase,
-approval, interaction, assessment, and comparison records remain authoritative.
-
-### 4:25–5:20 — Investigate one add-on
-
-Choose **Investigate** for Houston's Ceramic Shield. Open an external source and verify
-that research is bounded to a current material term. It cannot change the dealer-stated
-amount, mandatory status, OTD, comparability, ranking, recommendation, or savings.
-
-### 5:20–6:15 — Verify the final economics
-
-Return to the comparison. Expected economics:
-
-- Houston looked **$550 cheaper online** than Baytown.
-- Baytown is actually **$1,465 cheaper** in verified written OTD.
-- Katy's lower stated total cannot win while its evidence remains incomplete.
-
-Expected conclusion:
-
-> **Best verified offer so far — Baytown Hyundai — $40,315.**
-
-## If a live model call fails
-
-Failures remain visible; the fallback never loads a prebuilt success database.
-
-1. For quote-extraction failure, verify that the raw dealer response remains persisted.
-   After restoring configuration or provider availability, choose **Retry response
-   analysis**, then resume that child if its phase still needs to observe the successful
-   analysis. Existing approvals and evidence are not discarded.
-2. For research synthesis failure, verify the truthful failed research state and
-   unchanged comparison, then use **Retry research** after recovery.
-3. Follow-up drafting failure is recorded as a failed child run and has no in-place demo
-   retry. It remains reported as failed.
-4. If a live boundary remains unavailable—or follow-up drafting failed—run the
-   deterministic canonical integration smoke from `backend/`:
-
-   ```powershell
-   python -m pytest tests/integration/test_canonical_demo_smoke.py -q
-   ```
-
-   The smoke injects committed labeled quote outputs at extraction and code-defined
-   deterministic test doubles for drafting and research synthesis. It still exercises
-   the real search, PurchaseRun, child graphs, exact approvals, fixture transport,
-   inbound persistence, assessment, evidence, comparison, activity, and fixture
-   research paths.
-
-The fallback proves application correctness reproducibly; it is not evidence of current
-live-model quality. Live model behavior is measured separately by the explicit eval
-commands and proof boundaries in [EVALS.md](EVALS.md).
+To intentionally erase **all demo runs** in the chosen stores, stop the
+services first. The local-only `python -m app.demo reset` command recreates
+known application and checkpoint tables. For Compose the equivalent is
+`docker compose run --rm backend python -m app.demo reset`.
+Use **New demo** for a fresh run without erasing history.

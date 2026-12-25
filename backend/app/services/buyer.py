@@ -23,9 +23,13 @@ from app.services.quote_text import VIN, SourceFacts, scan_source
 
 def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, str]:
     """Require one occurrence per amount and honor explicitly labeled prices."""
-    used: Counter[Decimal] = Counter()
+    used: Counter[tuple[str, Decimal]] = Counter()
     evidence = {}
-    for name, amount in _amount_fields(quote).items():
+    groups = {
+        f"charges.{i}": "addon" if item.kind in ("optional", "unknown") else item.kind
+        for i, item in enumerate(quote.charges)
+    }
+    for name, amount in amount_fields(quote).items():
         prices = source.prices.get(name)
         if prices:
             # A conditional reply can give both the discounted price and
@@ -33,14 +37,19 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, str]:
             conditional = source.terms in ("trade", "finance", "other")
             if amount not in prices or (len(prices) > 1 and not conditional):
                 continue
-        occurrences = source.amounts.get(amount, [])
-        if used[amount] < len(occurrences):
-            evidence[name] = occurrences[used[amount]]
-            used[amount] += 1
+        # Prefer an exact label. A manually identified line may have an
+        # unfamiliar label, but a known tax cannot support a doc fee.
+        for group in (groups.get(name, name), "unlabeled"):
+            key = (group, amount)
+            occurrences = source.amounts.get(key, [])
+            if used[key] < len(occurrences):
+                evidence[name] = occurrences[used[key]]
+                used[key] += 1
+                break
     return evidence
 
 
-def _amount_fields(quote: Quote) -> dict[str, Decimal]:
+def amount_fields(quote: Quote) -> dict[str, Decimal]:
     values = {
         "selling_price": quote.selling_price,
         "claimed_otd": quote.claimed_otd,
@@ -163,7 +172,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
 
     evidence = amount_evidence(quote, source)
     if quote.source:
-        missing = _amount_fields(quote).keys() - evidence.keys()
+        missing = amount_fields(quote).keys() - evidence.keys()
         if missing or source.too_long:
             issue(
                 "source",

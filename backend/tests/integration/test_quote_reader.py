@@ -136,7 +136,7 @@ async def test_model_review_validates_actual_amount_against_citation_before_use(
     assert result.json()["quote"]["reviewed"] is False
     assert result.json()["quote"]["claimed_otd"] == "40315"
     output.extraction.claimed_otd = Decimal(
-        "37950"
+        37950
     )  # Appears elsewhere, outside the citation
     rejected = client.post("/buyer/read", json=request)
     assert rejected.status_code == 502
@@ -256,3 +256,63 @@ def test_oversized_amounts_are_never_suggested_or_split_into_smaller_amounts():
     assert draft.quote.selling_price is None
     assert draft.quote.claimed_otd is None
     assert not draft.quote.charges
+
+
+@pytest.mark.parametrize(
+    ("language", "terms"),
+    [
+        ("No financing or trade-in required. No rebates or incentives.", "cash"),
+        ("No incentives are required. No trade or financing required.", "cash"),
+        ("No rebates. Price includes a loyalty incentive.", "other"),
+        ("No dealer financing or trade required. No military rebate included.", "cash"),
+        ("No rebate. $1,000 loyalty bonus for qualifying buyers only.", "other"),
+        ("Cash price. Must use dealership financing.", "finance"),
+        ("Price only with financing.", "finance"),
+        ("No financing requirement. Must have a qualifying trade.", "trade"),
+        (
+            "No financing or trade-in required. Cash buyers pay an extra $995.",
+            "finance",
+        ),
+    ],
+)
+def test_conditions_distinguish_ineligible_prices_from_explicit_denials(
+    language, terms
+):
+    assert read_local("OTD $32,500. " + language).quote.terms == terms
+
+
+@pytest.mark.parametrize(
+    "language",
+    [
+        "OTD $25,650, taxes extra.",
+        "OTD $25,650 after $2500 down.",
+        "OTD $25,650 after your down payment.",
+        "OTD $25,650 (estimated).",
+        "OTD $25,650 / month.",
+        "OTD $25,650 before tax and license.",
+        "OTD $25,650, not including DMV fees.",
+        "$25,650 OTD plus $399 doc fee.",
+        "Approx. cash OTD price is $25,650.",
+    ],
+)
+def test_dependent_estimates_are_never_suggested_as_a_full_price(language):
+    assert read_local(language).quote.claimed_otd is None
+
+
+def test_explicit_absence_of_dealer_fees_is_supported_by_words_rather_than_a_fake_zero():
+    source = "Selling price $31,250. No dealer fees. Sales tax $1000. OTD $32,250. No required add-ons. No trade or financing required."
+    draft = read_local(source)
+    assert [(c.kind, c.amount) for c in draft.quote.charges] == [
+        ("dealer", 0),
+        ("government", 1000),
+    ]
+    assert draft.evidence["charges.0"] == "No dealer fees"
+    payload = draft.quote.model_dump(mode="json") | {"reviewed": True}
+    body = (
+        TestClient(app)
+        .post("/buyer/compare", json={"offers": [{"id": "one", "quote": payload}]})
+        .json()
+    )
+    assert body["best_ids"] == ["one"]
+    assert body["results"][0]["evidence"]["charges.0"] == "No dealer fees"
+    assert read_local("No dealer fees waived.").quote.charges == []

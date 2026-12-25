@@ -1,13 +1,15 @@
 """Turn structured model suggestions into an editable, unreviewed worksheet."""
 
+import re
 from decimal import Decimal
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote, Terms
 from app.domain.message import DealerMessage
 from app.domain.quote import QuoteExtraction
 from app.providers.quote_extraction import QuoteExtractorOutput
+from app.services.buyer import amount_evidence, amount_fields
 from app.services.evidence_validation import EvidenceValidationError, validate_evidence
-from app.services.quote_text import AMOUNT, as_decimal
+from app.services.quote_text import scan_source
 
 
 def _terms(facts: QuoteExtraction) -> Terms:
@@ -28,8 +30,9 @@ def _terms(facts: QuoteExtraction) -> Terms:
     return "unknown"
 
 
-def _supports(excerpt: str, value: Decimal) -> bool:
-    return any(as_decimal(token) == value for token in AMOUNT.finditer(excerpt))
+def _supports(excerpt: str, value: Decimal, group: str) -> bool:
+    amounts = scan_source(excerpt).amounts
+    return (group, value) in amounts or ("unlabeled", value) in amounts
 
 
 def from_extraction(
@@ -45,9 +48,13 @@ def from_extraction(
             continue
         for item in citations:
             if item.field_name == field and (
-                _supports(item.excerpt, value)
+                _supports(item.excerpt, value, field)
                 if isinstance(value, Decimal)
-                else value.casefold() in item.excerpt.casefold()
+                else re.search(
+                    rf"(?<![\w-]){re.escape(value)}(?![\w-])",
+                    item.excerpt,
+                    re.IGNORECASE,
+                )
             ):
                 evidence[field] = item.excerpt
                 break
@@ -62,7 +69,7 @@ def from_extraction(
     ):
         for item in items:
             excerpt = by_id[item.evidence_id]
-            if item.amount is not None and not _supports(excerpt, item.amount):
+            if item.amount is not None and not _supports(excerpt, item.amount, group):
                 raise EvidenceValidationError(
                     "A cited charge does not contain its amount."
                 )
@@ -92,6 +99,11 @@ def from_extraction(
         source=message.body,
         expires_on=facts.expiration.date() if facts.expiration else None,
     )
+    # A short citation can omit a qualifier ("estimated", "plus tax") or
+    # borrow the same number twice. Check against the whole reply as well.
+    supported = amount_evidence(quote, scan_source(message.body))
+    if amount_fields(quote).keys() - supported.keys():
+        raise EvidenceValidationError("A number conflicts with the surrounding text.")
     return SuggestedQuote(
         quote=quote,
         reference=facts.vehicle_vin or facts.stock_number or "",

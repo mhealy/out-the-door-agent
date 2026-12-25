@@ -181,7 +181,7 @@ export default function Financing() {
         <div className="fields two">
           <MoneyField label="Cash down" placeholder="0" value={loan.down} onChange={(down) => update({ down })}/>
           <label className="field">APR (%)
-            <input inputMode="decimal" maxLength={6} value={loan.apr} placeholder="0" onChange={(e) => update({ apr: e.target.value.replace(/%$/, "") })}/>
+            <input inputMode="decimal" value={loan.apr} placeholder="0" onChange={(e) => update({ apr: e.target.value.replace(/%$/, "") })}/>
           </label>
         </div>
         <div className="term-picker">

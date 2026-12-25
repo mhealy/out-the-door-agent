@@ -166,3 +166,42 @@ async def test_personal_quote_read_never_buys_a_second_attempt():
         await extractor.extract(source.model_copy(update={"source_provider": "buyer"}))
     responses.parse.assert_awaited_once()
     assert 1 <= responses.parse.call_args.kwargs["max_output_tokens"] <= 4096
+
+
+@pytest.mark.parametrize(
+    "claim",
+    ["Estimated OTD is $40,315.", "MSRP $40,315.", "OTD $40,315 plus TTL."],
+)
+async def test_citing_just_the_number_cannot_hide_the_written_qualification(claim):
+    data = example_output()
+    before = data["claimed_otd"]["excerpt"]
+    data["claimed_otd"]["excerpt"] = "$40,315"
+    message, output = await ask_mock(data)
+    message = message.model_copy(update={"body": message.body.replace(before, claim)})
+    with pytest.raises(EvidenceValidationError):
+        from_extraction(message, output)
+
+
+async def test_quotation_of_part_of_a_stock_number_is_not_an_identifier_match():
+    data = example_output()
+    data["stock_number"] = {"value": "345", "excerpt": "Stock: NEW-3450"}
+    message, output = await ask_mock(data)
+    message = message.model_copy(update={"body": message.body + "\nStock: NEW-3450"})
+    with pytest.raises(EvidenceValidationError):
+        from_extraction(message, output)
+
+
+async def test_a_zero_fee_in_the_model_output_can_be_supported_by_an_explicit_denial():
+    data = example_output()
+    data["dealer_fees"][0].update(amount="0", excerpt="No dealer fees.")
+    message, output = await ask_mock(data)
+    message = message.model_copy(
+        update={
+            "body": message.body.replace(
+                "The required documentation fee is $225,", "No dealer fees."
+            )
+        }
+    )
+    draft = from_extraction(message, output)
+    assert draft.quote.charges[0].amount == 0
+    assert not draft.quote.reviewed

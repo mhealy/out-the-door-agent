@@ -120,7 +120,7 @@ def test_only_extra_credits_reduce_price_and_optional_products_are_separate():
         offer(charges=charges, addons="listed", claimed_otd="30650", source="")
     ).results[0]
     assert row.status == "ready"
-    assert row.calculated_total == Decimal("30650")
+    assert row.calculated_total == Decimal(30650)
     assert row.subtotals.government == 1950
     assert row.subtotals.addon == 550
     assert row.subtotals.optional == 1200
@@ -234,3 +234,59 @@ def test_explicit_eligibility_requirement_fails_closed_even_after_manual_review(
         offer(source=WRITTEN["source"] + " Must qualify for the military rebate.")
     ).results[0]
     assert row.status == "conditional" and row.rank is None
+
+
+@pytest.mark.parametrize(
+    "instead",
+    [
+        "Estimated OTD: $30,200.50.",
+        "OTD $30,200.50 plus taxes and fees.",
+        "OTD $30,200.50, title and registration extra.",
+        "OTD $30,200.50 excluding DMV charges.",
+        "OTD $30,200.50 after $3,000 down.",
+        "OTD -$30,200.50.",
+        "MSRP $30,200.50.",
+        "Amount financed: $30,200.50.",
+        "Total due at signing: $30,200.50.",
+    ],
+)
+def test_review_cannot_convert_a_different_kind_of_price_to_otd(instead):
+    source = WRITTEN["source"].replace("Your OTD: $30,200.50.", instead)
+    row = result(offer(source=source)).results[0]
+    assert row.rank is None
+    assert "claimed_otd" not in row.evidence
+    assert any(issue.code == "source" for issue in row.issues)
+
+
+def test_equal_itemized_total_does_not_hide_swapped_dealer_and_government_fees():
+    source = WRITTEN["source"].replace("Doc $250. Tax $1850.", "Doc $1850. Tax $250.")
+    row = result(offer(source=source)).results[0]
+    assert row.difference == 0
+    assert row.status == "mismatch" and row.rank is None
+    assert "charges.0" not in row.evidence and "charges.1" not in row.evidence
+
+
+def test_a_negative_discount_is_evidence_for_a_credit_only():
+    source = WRITTEN["source"].replace("Doc $250.", "Dealer discount -$250.")
+    row = result(offer(source=source)).results[0]
+    assert row.rank is None and "charges.0" not in row.evidence
+    source = WRITTEN["source"].replace(
+        "Your OTD: $30,200.50.", "Dealer discount -$250. Your OTD $29,950.50."
+    )
+    discount = {"kind": "credit", "name": "Dealer discount", "amount": "250"}
+    row = result(
+        offer(
+            source=source,
+            claimed_otd="29950.50",
+            charges=[*WRITTEN["charges"], discount],
+        )
+    ).results[0]
+    assert row.rank == 1
+
+
+def test_expired_statement_is_not_hidden_by_a_later_expiration_on_another_line():
+    source = (
+        WRITTEN["source"]
+        + " Dealer price valid until December 1, 2026. Fees good thru Aug 21, 2026."
+    )
+    assert result(offer(source=source)).results[0].status == "expired"

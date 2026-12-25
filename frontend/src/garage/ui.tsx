@@ -73,7 +73,7 @@ export function MoneyField({ label, value, onChange, placeholder = "Not stated",
     <span className="money-field"><span aria-hidden>$</span>
       <input aria-label={label} autoFocus={autoFocus} disabled={disabled} value={value ?? ""} inputMode="decimal"
         placeholder={placeholder} pattern={positive ? "(?=.*[1-9])[0-9]{1,8}(\\.[0-9]{1,2})?" : "[0-9]{1,8}(\\.[0-9]{1,2})?"}
-        maxLength={14} required={required}
+        required={required}
         title={positive ? "Enter a positive dollar amount with up to two decimal places" : "Enter a dollar amount with up to two decimal places"}
         onChange={(event) => {
           const text = event.target.value.replace(/^\s*\$\s*/, "").trim();

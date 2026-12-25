@@ -47,6 +47,8 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
   busy: boolean; setBusy: (value: boolean) => void;
 }) {
   const source = listing.offer.quote?.source ?? "";
+  const textBox = useRef<HTMLTextAreaElement>(null);
+  const [rejected, setRejected] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -56,6 +58,8 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, retry: false, staleTime: 60_000 });
   useEffect(() => () => request.current?.abort(), []);
   function reset() {
+    textBox.current?.setCustomValidity("");
+    setRejected(false);
     setReading(null);
     setConsent(false);
     setError("");
@@ -98,16 +102,30 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
       <button type="button" className="text-btn" disabled={busy} onClick={() => file.current?.click()}><FileUp />Import PDF or TXT</button>
     </div>
     <label className="field">Dealer text (optional)
-      <textarea rows={5} placeholder="Paste one itemized quote here or enter the figures below." maxLength={20000}
-        value={source} readOnly={busy} onChange={(event) => { reset(); onText(event.target.value); }} />
+      <textarea ref={textBox} rows={5} placeholder="Paste one itemized quote here or enter the figures below."
+        value={source} readOnly={busy} aria-invalid={rejected} onChange={(event) => {
+          reset();
+          // maxLength would silently discard the end of pasted dealer terms.
+          const next = event.target.value;
+          const problem = next.length > 20_000
+            ? "Text unchanged. Paste one complete offer of up to 20,000 characters."
+            : /[\0\uFFFD]/.test(next) ? "Text unchanged. Paste readable quote text or import a PDF." : "";
+          if (problem) {
+            event.target.setCustomValidity(problem);
+            setRejected(true);
+            setError(problem);
+          } else onText(next);
+        }} />
     </label>
     <p className="hint">Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote.</p>
     {activity ? <div className="button-line">
       <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" : "Reading quote…"}</span>
-      <button type="button" className="text-btn" onClick={() => request.current?.abort()}>Stop</button>
+      <button type="button" className="text-btn" onClick={() => request.current?.abort()}>
+        {activity === "openai" ? "Stop waiting" : "Stop"}
+      </button>
     </div> : <div className="button-line">
-      <button type="button" className="btn tinted" disabled={!source.trim() || busy} onClick={() => void run("local")}><ScanText/>Find figures</button>
-      {capabilities.data?.ai_available && <button type="button" disabled={!source.trim() || busy} className="btn ghost"
+      <button type="button" className="btn tinted" disabled={!source.trim() || busy || rejected} onClick={() => void run("local")}><ScanText/>Find figures</button>
+      {capabilities.data?.ai_available && <button type="button" disabled={!source.trim() || busy || rejected} className="btn ghost"
         onClick={() => setConsent(true)}><Sparkles />Read with OpenAI</button>}
     </div>}
     {consent && <div className="stack inset">
@@ -118,6 +136,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
       </div>
     </div>}
     {error && <Alert>{error}</Alert>}
+    {rejected && <button type="button" className="text-btn" onClick={reset}>Keep previous text</button>}
     {reading && <Preview reading={reading} listing={listing} apply={() => {
       onApply(applyReading(listing, reading));
       reset();

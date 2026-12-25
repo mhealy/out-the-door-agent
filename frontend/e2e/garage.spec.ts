@@ -250,3 +250,22 @@ test("compares saved financing choices and reopens the original numbers after a 
   await expect(promo).toHaveCount(0);
   expect(data.join("\n")).not.toMatch(/My credit union|Dealer promo|Sunnyvale/i);
 });
+
+test("oversized pasted text cannot silently drop the last conditions of a quote", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/buyer/read")) reads.push(req.url());
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  const source = field(page, "Dealer text (optional)");
+  await source.fill("First quote");
+  await source.fill(quote + "\n" + "z".repeat(20000) + "\nRequires dealer financing.");
+  await expect(page.getByRole("alert")).toContainText("20,000");
+  await expect(source).toHaveValue("First quote");
+  await expect(button(page, "Find figures")).toBeDisabled();
+  await source.fill(quote);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(reads).toEqual([]);
+  await useQuote(page);
+});

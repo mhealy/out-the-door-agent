@@ -1,13 +1,12 @@
 .agent-root main {
   box-sizing: border-box;
-  max-width: 1120px;
   min-height: 100vh;
-  padding: 6rem 2rem;
+  padding-block: 28px 72px;
   margin: 0 auto;
 }
 
 .eyebrow {
-  color: #39704f;
+  color: var(--green);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -16,8 +15,8 @@
 
 .agent-root h1 {
   margin: 0;
-  font-size: clamp(3rem, 10vw, 6rem);
-  letter-spacing: -0.06em;
+  font-size: clamp(32px, 4vw, 42px); line-height: 1.2;
+  letter-spacing: -.045em;
 }
 
 .summary {
@@ -26,10 +25,10 @@
   line-height: 1.5;
 }
 
-.agent-root form, .criteria, .agent-root article { padding: 1.25rem; border: 1px solid #b9cabb; border-radius: 1rem; background: #fff; }
+.agent-root form, .criteria, .agent-root article { padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: #fff; }
 :where(.agent-root, .outreach-backdrop) label { display: block; margin-bottom: 0.5rem; font-weight: 700; }
 :where(.agent-root, .outreach-backdrop) textarea { box-sizing: border-box; width: 100%; min-height: 7rem; padding: 0.85rem; font: inherit; }
-:where(.agent-root, .outreach-backdrop) button { margin-top: 0.75rem; padding: 0.75rem 1rem; border: 0; border-radius: 999px; color: white; background: #315b40; font-weight: 700; cursor: pointer; }
+:where(.agent-root, .outreach-backdrop) button { margin-top: 0.75rem; padding: 0.75rem 1rem; border: 0; border-radius: 10px; font-size: 14px; color: white; background: var(--green); font-weight: 700; cursor: pointer; }
 :where(.agent-root, .outreach-backdrop) button:disabled { opacity: 0.6; cursor: wait; }
 .results { margin-top: 2.5rem; }
 .candidate-grid { display: grid; gap: 1rem; }
@@ -40,13 +39,13 @@
 .quote-analysis {
   padding-top: 4rem;
   margin-top: 4rem;
-  border-top: 1px solid #b9cabb;
+  border-top: 1px solid var(--line);
 }
 
 .verified-offers {
   padding-top: 3rem;
   margin-top: 3rem;
-  border-top: 1px solid #b9cabb;
+  border-top: 1px solid var(--line);
 }
 
 .verified-offers h2 {
@@ -60,7 +59,7 @@
   width: 100%;
   margin-top: 1.5rem;
   overflow-x: auto;
-  border: 1px solid #b9cabb;
+  border: 1px solid var(--line);
   border-radius: 1rem;
   background: #fff;
   box-shadow: 0 18px 45px rgb(37 60 44 / 7%);
@@ -77,12 +76,12 @@
 .comparison-table td {
   padding: 1rem;
   vertical-align: top;
-  border-bottom: 1px solid #d8e1d9;
+  border-bottom: 1px solid var(--line);
 }
 
 .comparison-table thead th {
-  color: #45534a;
-  background: #f5f7f3;
+  color: #415851;
+  background: #f6f9f7;
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -98,7 +97,7 @@
 }
 
 .comparison-row-verified > :first-child {
-  box-shadow: inset 4px 0 #39704f;
+  box-shadow: inset 4px 0 var(--green);
 }
 
 .comparison-row-incomplete > :first-child,
@@ -132,7 +131,7 @@
 .comparison-money-cell a,
 .comparison-source-label {
   width: fit-content;
-  color: #39704f;
+  color: var(--green);
   font-size: 0.75rem;
   line-height: 1.35;
 }
@@ -161,7 +160,7 @@
 .comparison-term {
   padding-bottom: 0.55rem;
   border-bottom: 1px solid #e5ebe5;
-  color: #45534a;
+  color: #415851;
   font-size: 0.84rem;
   line-height: 1.45;
 }
@@ -273,7 +272,7 @@ button.evidence-trigger.research-source-trigger {
 
 .comparison-status-cell {
   min-width: 7.5rem;
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
 }
 
@@ -308,7 +307,7 @@ button.evidence-trigger.research-source-trigger {
   margin-top: 1.25rem;
   border: 1px solid #76a183;
   border-radius: 1rem;
-  background: #f9fbf7;
+  background: #fff;
   box-shadow: 0 18px 45px rgb(37 60 44 / 7%);
 }
 
@@ -333,7 +332,7 @@ button.evidence-trigger.research-source-trigger {
   margin-top: 1rem;
   border-radius: 0.75rem;
   color: #fff;
-  background: #315b40;
+  background: var(--green);
 }
 
 .comparison-winner strong {
@@ -411,7 +410,7 @@ button.evidence-trigger.research-source-trigger {
 .section-summary {
   max-width: 720px;
   margin: 1rem 0 1.5rem;
-  color: #45534a;
+  color: #415851;
   font-size: 1.1rem;
   line-height: 1.6;
 }
@@ -447,7 +446,7 @@ button.evidence-trigger.research-source-trigger {
 .empty-state {
   padding: 1rem 1.25rem;
   border-radius: 0.75rem;
-  color: #315b40;
+  color: var(--green);
   background: #e3eee5;
 }
 
@@ -467,7 +466,7 @@ button.evidence-trigger.research-source-trigger {
 .evidence-drawer {
   min-width: 0;
   padding: 1.5rem;
-  border: 1px solid #b9cabb;
+  border: 1px solid var(--line);
   border-radius: 1rem;
   background: #fff;
   box-shadow: 0 18px 45px rgb(37 60 44 / 7%);
@@ -482,7 +481,7 @@ button.evidence-trigger.research-source-trigger {
 .message-meta,
 .muted,
 .item-detail {
-  color: #657269;
+  color: #576962;
 }
 
 .message-meta {
@@ -499,7 +498,7 @@ button.evidence-trigger.research-source-trigger {
   overflow: auto;
   border-radius: 0.75rem;
   color: #24312a;
-  background: #f5f7f3;
+  background: #f6f9f7;
   font: 0.92rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -517,7 +516,7 @@ button.evidence-trigger.research-source-trigger {
   flex: 0 0 auto;
   padding: 0.35rem 0.6rem;
   border-radius: 999px;
-  color: #315b40;
+  color: var(--green);
   background: #e3eee5;
   font-size: 0.78rem;
   font-weight: 700;
@@ -526,7 +525,7 @@ button.evidence-trigger.research-source-trigger {
 .assessment-intro {
   max-width: 34rem;
   margin: 0.55rem 0 0;
-  color: #657269;
+  color: #576962;
   line-height: 1.5;
 }
 
@@ -540,13 +539,13 @@ button.evidence-trigger.research-source-trigger {
 .assessment-card {
   min-width: 0;
   padding: 0.9rem;
-  border: 1px solid #d8e1d9;
+  border: 1px solid var(--line);
   border-radius: 0.7rem;
-  background: #f5f7f3;
+  background: #f6f9f7;
 }
 
 .assessment-card dt {
-  color: #657269;
+  color: #576962;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -590,7 +589,7 @@ button.evidence-trigger.research-source-trigger {
 .policy-group {
   min-width: 0;
   padding: 0.9rem;
-  border: 1px solid #d8e1d9;
+  border: 1px solid var(--line);
   border-radius: 0.7rem;
 }
 
@@ -602,7 +601,7 @@ button.evidence-trigger.research-source-trigger {
 
 .policy-complete {
   margin: 0.65rem 0 0;
-  color: #315b40;
+  color: var(--green);
   font-size: 0.88rem;
   font-weight: 700;
 }
@@ -627,7 +626,7 @@ button.evidence-trigger.research-source-trigger {
 }
 
 .policy-list span {
-  color: #45534a;
+  color: #415851;
   font-size: 0.87rem;
   line-height: 1.4;
 }
@@ -635,7 +634,7 @@ button.evidence-trigger.research-source-trigger {
 .reconciliation-detail {
   padding-top: 1rem;
   margin-top: 1rem;
-  border-top: 1px solid #d8e1d9;
+  border-top: 1px solid var(--line);
 }
 
 .reconciliation-heading {
@@ -651,12 +650,12 @@ button.evidence-trigger.research-source-trigger {
 
 .reconciliation-detail p {
   margin: 0.55rem 0 0;
-  color: #45534a;
+  color: #415851;
   line-height: 1.5;
 }
 
 .reconciliation-detail .formula-note {
-  color: #657269;
+  color: #576962;
   font-size: 0.8rem;
 }
 
@@ -671,12 +670,12 @@ button.evidence-trigger.research-source-trigger {
   min-width: 0;
   padding: 0.8rem;
   border-radius: 0.65rem;
-  background: #f5f7f3;
+  background: #f6f9f7;
 }
 
 .fact dt,
 .evidence-meta dt {
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -703,7 +702,7 @@ button.evidence-trigger.research-source-trigger {
 .quote-group {
   padding-top: 1rem;
   margin-top: 1rem;
-  border-top: 1px solid #d8e1d9;
+  border-top: 1px solid var(--line);
 }
 
 .quote-group h4 {
@@ -721,7 +720,7 @@ button.evidence-trigger.research-source-trigger {
 
 .quote-items li {
   padding: 0.85rem;
-  border: 1px solid #d8e1d9;
+  border: 1px solid var(--line);
   border-radius: 0.65rem;
 }
 
@@ -741,14 +740,14 @@ button.evidence-trigger {
   padding: 0.35rem 0.65rem;
   margin: 0.2rem 0 0;
   border: 1px solid #76a183;
-  color: #315b40;
+  color: var(--green);
   background: transparent;
   font-size: 0.75rem;
 }
 
 button.evidence-trigger[aria-pressed="true"] {
   color: #fff;
-  background: #315b40;
+  background: var(--green);
 }
 
 .evidence-missing {
@@ -776,7 +775,7 @@ button.evidence-trigger[aria-pressed="true"] {
   max-height: calc(100vh - 4rem);
   overflow: auto;
   border-color: #76a183;
-  background: #f9fbf7;
+  background: #fff;
   box-shadow: 0 24px 70px rgb(22 42 29 / 24%);
 }
 
@@ -801,7 +800,7 @@ button.secondary-button {
   padding: 0.45rem 0.8rem;
   margin: 0;
   border: 1px solid #8ca190;
-  color: #315b40;
+  color: var(--green);
   background: transparent;
 }
 
@@ -825,7 +824,7 @@ button.secondary-button {
   overflow: auto;
   border: 1px solid #76a183;
   border-radius: 1rem;
-  background: #f9fbf7;
+  background: #fff;
   box-shadow: 0 24px 70px rgb(14 31 19 / 32%);
 }
 
@@ -870,7 +869,7 @@ button.secondary-button {
 .outreach-requirements {
   min-width: 0;
   padding: 0.9rem;
-  border: 1px solid #d8e1d9;
+  border: 1px solid var(--line);
   border-radius: 0.7rem;
   background: #fff;
 }
@@ -881,7 +880,7 @@ button.secondary-button {
 
 .outreach-meta dt,
 .outreach-message-review dt {
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -909,7 +908,7 @@ button.secondary-button {
   overflow: auto;
   border-radius: 0.6rem;
   color: #24312a;
-  background: #f5f7f3;
+  background: #f6f9f7;
   font: 0.9rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -959,7 +958,7 @@ button.secondary-button {
 .agent-workflow {
   padding-top: 1rem;
   margin-top: 1rem;
-  border-top: 1px solid #d8e1d9;
+  border-top: 1px solid var(--line);
 }
 
 .agent-workflow h4,
@@ -969,7 +968,7 @@ button.secondary-button {
 
 .agent-workflow-empty > p:not(.eyebrow) {
   margin: 0.55rem 0 0;
-  color: #45534a;
+  color: #415851;
   line-height: 1.45;
 }
 
@@ -989,7 +988,7 @@ button.secondary-button {
 
 .agent-workflow-heading code {
   max-width: 12rem;
-  color: #657269;
+  color: #576962;
   font-size: 0.7rem;
   overflow-wrap: anywhere;
 }
@@ -1037,7 +1036,7 @@ button.secondary-button {
 }
 
 .agent-workflow-section-heading > span {
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
 }
 
@@ -1053,18 +1052,18 @@ button.secondary-button {
   padding: 0.75rem;
   border-left: 3px solid #76a183;
   border-radius: 0.4rem;
-  background: #f5f7f3;
+  background: #f6f9f7;
 }
 
 .agent-event-heading time,
 .agent-event-node {
-  color: #657269;
+  color: #576962;
   font-size: 0.72rem;
 }
 
 .agent-activity-list p {
   margin: 0.4rem 0;
-  color: #45534a;
+  color: #415851;
   font-size: 0.86rem;
   line-height: 1.4;
 }
@@ -1110,13 +1109,13 @@ button.secondary-button {
 .outreach-interaction {
   padding: 1rem;
   margin-top: 1rem;
-  border: 1px solid #b9cabb;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: #f5f7f3;
+  background: #f6f9f7;
 }
 
 .outreach-interaction > .panel-heading code {
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
@@ -1134,7 +1133,7 @@ button.secondary-button {
 }
 
 .followup-controls-complete {
-  border-color: #b9cabb;
+  border-color: var(--line);
   background: #fff;
 }
 
@@ -1182,7 +1181,7 @@ button.secondary-button {
 .followup-history {
   padding-top: 1rem;
   margin-top: 1rem;
-  border-top: 1px solid #b9cabb;
+  border-top: 1px solid var(--line);
 }
 
 .followup-history ol,
@@ -1198,7 +1197,7 @@ button.secondary-button {
 .followup-attempts > li {
   min-width: 0;
   padding: 0.9rem;
-  border: 1px solid #d8e1d9;
+  border: 1px solid var(--line);
   border-radius: 0.7rem;
   background: #fff;
 }
@@ -1211,7 +1210,7 @@ button.secondary-button {
 }
 
 .followup-history-heading span {
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
@@ -1229,7 +1228,7 @@ button.secondary-button {
 }
 
 .followup-history dt {
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1247,7 +1246,7 @@ button.secondary-button {
   overflow: auto;
   border-radius: 0.6rem;
   color: #24312a;
-  background: #f5f7f3;
+  background: #f6f9f7;
   font: 0.86rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1262,7 +1261,7 @@ button.secondary-button {
 }
 
 .followup-attempts span {
-  color: #657269;
+  color: #576962;
   font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
@@ -1287,7 +1286,7 @@ button.secondary-button {
 }
 
 .interaction-lifecycle span {
-  color: #657269;
+  color: #576962;
   font-size: 0.78rem;
 }
 
@@ -1320,7 +1319,7 @@ button.outreach-reject-button {
 .evidence-drawer blockquote {
   padding: 1rem 1.25rem;
   margin: 0;
-  border-left: 4px solid #39704f;
+  border-left: 4px solid var(--green);
   color: #24312a;
   background: #fff;
   font: 1rem/1.6 Georgia, serif;
@@ -1349,7 +1348,7 @@ button.outreach-reject-button {
 
 .candidate-grid-heading p {
   margin-top: 0.4rem;
-  color: #657269;
+  color: #576962;
 }
 
 .candidate-grid-heading > span,
@@ -1363,7 +1362,7 @@ button.outreach-reject-button {
 }
 
 .candidate-grid-heading > span {
-  color: #315b40;
+  color: var(--green);
   background: #e3eee5;
 }
 
@@ -1372,7 +1371,7 @@ button.outreach-reject-button {
 }
 
 .candidate-grid article.candidate-selected {
-  border-color: #39704f;
+  border-color: var(--green);
   box-shadow: 0 0 0 3px rgb(57 112 79 / 12%);
 }
 
@@ -1393,8 +1392,8 @@ label.candidate-selector {
   margin: 0;
   border: 1px solid #8ca190;
   border-radius: 999px;
-  color: #315b40;
-  background: #f9fbf7;
+  color: var(--green);
+  background: #fff;
   cursor: pointer;
   font-size: 0.8rem;
 }
@@ -1403,7 +1402,7 @@ label.candidate-selector {
   width: 1rem;
   height: 1rem;
   margin: 0;
-  accent-color: #315b40;
+  accent-color: var(--green);
 }
 
 .candidate-selector:has(input:disabled) {
@@ -1417,7 +1416,7 @@ label.candidate-selector {
   margin-top: 1rem;
   border: 1px solid #76a183;
   border-radius: 1rem;
-  background: #f9fbf7;
+  background: #fff;
 }
 
 .purchase-start > div {
@@ -1426,7 +1425,7 @@ label.candidate-selector {
 }
 
 .purchase-start span {
-  color: #657269;
+  color: #576962;
   font-size: 0.9rem;
 }
 
@@ -1451,7 +1450,7 @@ label.candidate-selector {
 
 .purchase-goal {
   max-width: 720px;
-  color: #45534a;
+  color: #415851;
   font-size: 1.1rem;
   line-height: 1.6;
 }
@@ -1459,7 +1458,7 @@ label.candidate-selector {
 .purchase-decision {
   flex: 0 0 auto;
   margin-top: 1rem;
-  color: #315b40;
+  color: var(--green);
   background: #e3eee5;
 }
 
@@ -1470,7 +1469,7 @@ label.candidate-selector {
 
 .purchase-decision-decision_ready {
   color: #fff;
-  background: #315b40;
+  background: var(--green);
 }
 
 .purchase-decision-summary {
@@ -1480,7 +1479,7 @@ label.candidate-selector {
   margin-top: 1.5rem;
   border: 1px solid #8ca190;
   border-radius: 1rem;
-  background: linear-gradient(135deg, #f9fbf7 0%, #eef5ef 100%);
+  background: linear-gradient(135deg, #fff 0%, #eef5ef 100%);
   box-shadow: 0 0.7rem 1.8rem rgb(43 74 54 / 8%);
 }
 
@@ -1544,7 +1543,7 @@ label.candidate-selector {
   align-content: start;
   gap: 0.25rem;
   padding: 0.75rem 0.85rem;
-  border: 1px solid #b9cabb;
+  border: 1px solid var(--line);
   border-radius: 0.7rem;
   background: rgb(255 255 255 / 78%);
 }
@@ -1555,7 +1554,7 @@ label.candidate-selector {
 }
 
 .purchase-decision-callout-label {
-  color: #657269;
+  color: #576962;
   font-size: 0.64rem;
   font-weight: 900;
   letter-spacing: 0.1em;
@@ -1574,7 +1573,7 @@ label.candidate-selector {
 .purchase-activity {
   padding-top: 1.5rem;
   margin-top: 1.5rem;
-  border-top: 1px solid #b9cabb;
+  border-top: 1px solid var(--line);
 }
 
 .purchase-activity-heading h2 {
@@ -1584,7 +1583,7 @@ label.candidate-selector {
 }
 
 .purchase-activity-heading > span {
-  color: #657269;
+  color: #576962;
   font-size: 0.75rem;
   font-weight: 750;
 }
@@ -1605,17 +1604,17 @@ label.candidate-selector {
   padding: 0.65rem 0.75rem;
   border-left: 3px solid #76a183;
   border-radius: 0.45rem;
-  background: #f5f7f3;
+  background: #f6f9f7;
 }
 
 .purchase-activity-list time {
-  color: #657269;
+  color: #576962;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
 }
 
 .purchase-activity-event {
-  color: #315b40;
+  color: var(--green);
   font-size: 0.8rem;
   font-weight: 800;
 }
@@ -1633,7 +1632,7 @@ label.candidate-selector {
   margin: 0.85rem 0 0;
   border-radius: 0.55rem;
   color: #526158;
-  background: #f5f7f3;
+  background: #f6f9f7;
   font-size: 0.84rem;
 }
 
@@ -1659,7 +1658,7 @@ label.candidate-selector {
 .purchase-dealer-workflows {
   padding-top: 3rem;
   margin-top: 3rem;
-  border-top: 1px solid #b9cabb;
+  border-top: 1px solid var(--line);
 }
 
 .purchase-attention h2,
@@ -1720,19 +1719,19 @@ label.candidate-selector {
 .purchase-dealer-grid .agent-workflow {
   padding-top: 1rem;
   margin-top: 0.8rem;
-  border-top: 1px solid #d8e1d9;
+  border-top: 1px solid var(--line);
 }
 
 .agent-workflow-authority-note {
   margin: 0.75rem 0;
-  color: #657269;
+  color: #576962;
   font-size: 0.78rem;
   line-height: 1.45;
 }
 
 .purchase-workflow-status {
   display: block;
-  color: #45534a;
+  color: #415851;
   background: #edf1ec;
 }
 
@@ -1775,7 +1774,7 @@ label.candidate-selector {
 }
 
 @media (max-width: 719px) {
-  .agent-root main { padding: 3rem 1rem; }
+  .agent-root main { padding-block: 20px 44px; }
   .quote-analysis-form { align-items: stretch; flex-direction: column; }
   .quote-analysis-form button { width: 100%; }
   .fact-grid, .evidence-meta, .assessment-grid, .policy-grid, .interaction-lifecycle { grid-template-columns: 1fr; }

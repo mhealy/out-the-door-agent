@@ -1,7 +1,10 @@
 import { type FormEvent, useMemo, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router";
-import { apiBase as apiBaseUrl } from "./garage/api";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import {
+  ArrowLeft, ArrowRight, FileSearch, History, Inbox, ListChecks, Route, Search, ShieldCheck,
+} from "lucide-react";
+import { apiBase as apiBaseUrl, getCapabilities } from "./garage/api";
 
 import type { OutreachCandidate } from "./components/OutreachApproval";
 import {
@@ -36,6 +39,38 @@ type PurchaseCreationAttempt = {
 };
 
 const exampleGoal = "Find a new 2025 or 2026 Hyundai Tucson Hybrid Limited within 40 miles of Houston under $40,000. I prefer blue and require AWD.";
+
+const latestRunKey = "otd:last-demo";
+function latestRun() {
+  try {
+    const value = localStorage.getItem(latestRunKey) ?? "";
+    return /^[a-zA-Z0-9_-]{1,80}$/.test(value) ? value : "";
+  } catch { return ""; }
+}
+
+function DemoBar({ active, lab }: { active: boolean; lab: boolean }) {
+  const { data } = useQuery({
+    queryKey: ["capabilities"], queryFn: getCapabilities, staleTime: 60_000, retry: false,
+  });
+  const latest = latestRun();
+  return <div className="demo-bar frame">
+    <div className="demo-links">
+      {active ? <Link to="/agent"><ArrowLeft/>New demo</Link> : <>
+        <Link aria-current={!lab ? "page" : undefined} to="/agent"><Route/>Guided search</Link>
+        <Link aria-current={lab ? "page" : undefined} to="/agent?lab=1"><FileSearch/>Quote lab</Link>
+        {latest && <Link to={"/agent?purchase=" + latest}><History/>Resume latest demo</Link>}
+      </>}
+    </div>
+    <div className="demo-mode">
+      <ShieldCheck size={17}/>
+      {data?.demo_mode === "sample" ? <><strong>Sample mode</strong> · No paid AI</> :
+        data?.demo_mode === "live" ?
+          data.ai_available ? <strong>Live AI · Paid API calls enabled</strong> : <strong>Live mode · API key unavailable</strong>
+          : <strong>Demo</strong>}
+      <span>Simulated delivery only</span>
+    </div>
+  </div>;
+}
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
   const payload = (await response.json().catch(() => null)) as ApiErrorPayload | null;
@@ -94,10 +129,11 @@ function PurchaseGoalForm({
   onGoalChange: (goal: string) => void;
   onSubmit: (event: FormEvent) => void;
 }) {
-  return <form onSubmit={onSubmit}>
+  return <form className="demo-goal" onSubmit={onSubmit}>
     <label htmlFor="goal">Purchase goal</label>
-    <textarea id="goal" value={goal} onChange={(event) => onGoalChange(event.target.value)} />
-    <button disabled={isPending || !goal.trim()}>
+    <textarea id="goal" value={goal} disabled={isPending} maxLength={1500} onChange={(event) => onGoalChange(event.target.value)} />
+    <p>This search covers sample Tucson Hybrid inventory around Houston. Use fictional details. Demo purchases are saved on the server.</p>
+    <button disabled={isPending || !goal.trim()}><Search size={17}/>
       {isPending ? "Searching…" : "Search inventory"}
     </button>
   </form>;
@@ -178,13 +214,13 @@ function CandidateGrid({
     <div className="candidate-grid-heading">
       <div>
         <h2>{candidates.length} qualified candidates</h2>
-        <p>Select 2–5 dealers to coordinate in one durable buying workspace.</p>
+        <p>Choose two to five dealers. You’ll review each message before simulated delivery.</p>
       </div>
       <span>{selectionCount} selected</span>
     </div>
     <div className="candidate-grid">{candidates.map((candidate) => <CandidateCard
       candidate={candidate}
-      disabled={!selectedIds.has(candidate.id) && selectionCount >= 5}
+      disabled={isCreating || (!selectedIds.has(candidate.id) && selectionCount >= 5)}
       key={candidate.id}
       onSelectionChange={onSelectionChange}
       selected={selectedIds.has(candidate.id)}
@@ -193,7 +229,7 @@ function CandidateGrid({
     {!!candidates.length && <div className="purchase-start">
       <div>
         <strong>{selectionCount} dealer{selectionCount === 1 ? "" : "s"} selected</strong>
-        <span>Each exact outbound message will still require individual approval.</span>
+        <span>{selectionCount < 2 ? "Select at least two dealers to start." : "Starting the agent prepares messages for your approval."}</span>
       </div>
       <button
         disabled={isCreating || selectionCount < 2 || selectionCount > 5}
@@ -207,7 +243,7 @@ function CandidateGrid({
     </div>}
     {creationError && <>
       <p className="error" role="alert">{creationError}</p>
-      <p>Retry will reconcile this same purchase attempt rather than start another one.</p>
+      <p>Retry checks the same purchase attempt so you won’t create a duplicate.</p>
     </>}
   </>;
 }
@@ -216,6 +252,7 @@ export function AgentDemo() {
   const [goal, setGoal] = useState(exampleGoal);
   const [params] = useSearchParams();
   const purchaseId = params.get("purchase")?.trim();
+  const lab = params.get("lab") === "1";
   const navigate = useNavigate();
   const [purchaseAttempt, setPurchaseAttempt] = useState<PurchaseCreationAttempt | null>(null);
   const [selectedVehicleIds, setSelectedVehicleIds] = useState<Set<string>>(new Set());
@@ -228,6 +265,8 @@ export function AgentDemo() {
     }) => createPurchase(creationId, purchaseGoal, vehicleIds),
     onSuccess: (workspace) => {
       setPurchaseAttempt(null);
+      try { localStorage.setItem(latestRunKey, workspace.id); }
+      catch { /* The direct purchase URL is still usable. */ }
       void navigate(`/agent?purchase=${encodeURIComponent(workspace.id)}`);
     },
     retry: false,
@@ -246,7 +285,16 @@ export function AgentDemo() {
   );
 
   if (purchaseId) {
-    return <PurchaseWorkspace apiBaseUrl={apiBaseUrl} purchaseId={purchaseId} />;
+    return <>
+      <DemoBar active lab={false}/>
+      <PurchaseWorkspace apiBaseUrl={apiBaseUrl} purchaseId={purchaseId} key={purchaseId}/>
+    </>;
+  }
+  if (lab) {
+    return <>
+      <DemoBar active={false} lab/>
+      <main className="frame demo-lab"><h1>Quote lab</h1><QuoteAnalysisWorkspace apiBaseUrl={apiBaseUrl}/></main>
+    </>;
   }
 
   const submit = (event: FormEvent) => {
@@ -285,17 +333,27 @@ export function AgentDemo() {
     });
   };
 
-  return <main>
-    <p className="eyebrow">Vehicle offer intelligence</p>
-    <h1>OutTheDoor</h1>
-    <p className="summary">Describe the vehicle you want. We’ll preserve your hard limits and show the best matching fixture inventory.</p>
-    <PurchaseGoalForm
-      goal={goal}
-      isPending={searchMutation.isPending}
-      onGoalChange={setGoal}
-      onSubmit={submit}
-    />
-    {searchMutation.isError && <p className="error">{searchMutation.error.message}</p>}
+  return <>
+    <DemoBar active={false} lab={false}/>
+    <main className="frame demo-home">
+    <h1>Try the buying agent</h1>
+    <p className="summary">Follow a sample purchase from inventory search to a written price. No real dealerships are contacted.</p>
+    <div className="demo-search">
+      <PurchaseGoalForm
+        goal={goal}
+        isPending={searchMutation.isPending || purchaseMutation.isPending}
+        onGoalChange={setGoal}
+        onSubmit={submit}
+      />
+      <aside className="demo-steps">
+        <h2>How the demo works</h2>
+        <div><ListChecks/><p><strong>Pick your shortlist</strong>Check the results against your requirements.</p></div>
+        <div><Inbox/><p><strong>Review each request</strong>Approve or reject the exact message, then release a sample reply.</p></div>
+        <div><FileSearch/><p><strong>Check the evidence</strong>Compare verified totals and investigate required add-ons.</p></div>
+        <Link to="/">Work with your own quotes <ArrowRight size={16}/></Link>
+      </aside>
+    </div>
+    {searchMutation.isError && <p className="error" role="alert">{searchMutation.error.message}</p>}
     {searchMutation.data && <section className="results">
       <InterpretedCriteria interpretation={searchMutation.data.interpretation} />
       <CandidateGrid
@@ -308,6 +366,5 @@ export function AgentDemo() {
         selectedIds={selectedVehicleIds}
       />
     </section>}
-    <QuoteAnalysisWorkspace apiBaseUrl={apiBaseUrl} />
-  </main>;
+  </main></>;
 }

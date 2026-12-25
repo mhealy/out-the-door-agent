@@ -35,9 +35,10 @@ class SingleResponse:
         if self.used:
             raise RuntimeError("The one-request budget for this task is exhausted.")
         self.used = True
-        return await self.client.responses.parse(
-            max_output_tokens=self.token_limit, **kwargs
+        kwargs["max_output_tokens"] = min(
+            self.token_limit, kwargs.get("max_output_tokens", self.token_limit)
         )
+        return await self.client.responses.parse(**kwargs)
 
 
 async def check_quote(client, model: str) -> None:
@@ -46,11 +47,11 @@ async def check_quote(client, model: str) -> None:
     result = from_extraction(message, output)
     if (
         result.reference != "KM8JCDD10SU000001"
-        or result.quote.claimed_otd != Decimal("40315")
-        or result.quote.selling_price != Decimal("37950")
+        or result.quote.claimed_otd != Decimal(40315)
+        or result.quote.selling_price != Decimal(37950)
         or result.quote.terms != "cash"
         or result.quote.addons != "none"
-        or {c.amount for c in result.quote.charges} != {Decimal("225"), Decimal("2140")}
+        or {c.amount for c in result.quote.charges} != {Decimal(225), Decimal(2140)}
     ):
         raise ValueError("Quote did not agree with the labeled transaction.")
 
@@ -91,7 +92,7 @@ async def check_research(client, model: str) -> None:
         dealer_name="Example Motors",
         vehicle_id="example",
         canonical_name="Ceramic Shield",
-        dealer_stated_amount=Decimal("1299"),
+        dealer_stated_amount=Decimal(1299),
         source_evidence_ids=["example"],
     )
     data = await FixtureResearchProvider().research(
@@ -146,7 +147,7 @@ async def run(checks: Sequence[str], model: str) -> int:
             adapter = SimpleNamespace(responses=SingleResponse(sdk, limit))
             try:
                 await check(adapter, model)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - never leak an SDK error or payload via traceback
                 stage = (
                     "provider attempted"
                     if adapter.responses.used

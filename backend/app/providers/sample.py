@@ -2,13 +2,22 @@
 
 import json
 
-from app.domain.followup import FollowupDraft, FollowupDraftContext, FollowupDraftRequest
+from app.domain.followup import (
+    FollowupDraft,
+    FollowupDraftContext,
+    FollowupDraftRequest,
+)
 from app.domain.message import DealerMessage
 from app.domain.research import ResearchFindingDraft, ResearchSource, ResearchTarget
-from app.providers.dealer_messages import DEFAULT_FIXTURE_PATH, FixtureDealerMessageProvider
+from app.providers.dealer_messages import (
+    DEFAULT_FIXTURE_PATH,
+    FixtureDealerMessageProvider,
+)
 from app.providers.quote_extraction import QuoteExtractionError, QuoteExtractorOutput
 
-EXPECTED_PATH = DEFAULT_FIXTURE_PATH.parents[1] / "expected" / "quote_analysis_expected.json"
+EXPECTED_PATH = (
+    DEFAULT_FIXTURE_PATH.parents[1] / "expected" / "quote_analysis_expected.json"
+)
 
 
 class SampleQuoteExtractor:
@@ -42,7 +51,9 @@ class SampleFollowupDrafter:
         return FollowupDraft(
             subject="Written quote clarification",
             requests=[
-                FollowupDraftRequest(requirement_id=item.id, text=item.wording_options[0])
+                FollowupDraftRequest(
+                    requirement_id=item.id, text=item.wording_options[0]
+                )
                 for item in context.requirements
             ],
         )

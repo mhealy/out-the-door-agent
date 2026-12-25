@@ -1,0 +1,160 @@
+from datetime import date
+from decimal import Decimal
+from unittest.mock import AsyncMock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.dependencies import get_live_quote_extractor
+from app.main import app
+from app.providers.dealer_messages import FixtureDealerMessageProvider
+from app.providers.quote_extraction import (
+    QuoteExtractionError,
+    QuoteExtractorUnavailableError,
+)
+from app.providers.sample import SampleQuoteExtractor
+from app.services.quote_text import AMOUNT, read_local
+
+REPLY = """Stock #Q-937
+Base selling price: $28,995.40
+Doc fee $225
+Sales tax: $1,811.28
+Title & license: 98.32
+Mandatory protection package: $500
+Optional warranty: $1395
+OTD total: $31,630.00
+No dealer financing or trade-in required.
+Offer expires 12/23/2027."""
+
+
+def test_read_common_itemized_quote_with_quoted_evidence_and_no_auto_approval():
+    draft = read_local(REPLY)
+    assert draft.reference == "Q-937"
+    assert draft.quote.reviewed is False
+    assert draft.quote.selling_price == Decimal("28995.40")
+    assert draft.quote.claimed_otd == 31630
+    assert draft.quote.expires_on == date(2027, 12, 23)
+    assert draft.quote.terms == "cash"
+    assert draft.quote.addons == "listed"
+    assert [(line.kind, line.amount) for line in draft.quote.charges] == [
+        ("dealer", 225),
+        ("government", Decimal("1811.28")),
+        ("government", Decimal("98.32")),
+        ("addon", 500),
+        ("optional", 1395),
+    ]
+    assert all(excerpt in REPLY for excerpt in draft.evidence.values())
+    assert "$500" in draft.evidence["charges.3"]
+
+
+def test_reader_preserves_an_ambiguous_or_conflicting_quote_for_manual_review():
+    result = read_local(
+        "OTD $39,000. OTD $38,500 with approved credit. Payment $499/mo."
+    )
+    assert result.quote.claimed_otd is None
+    assert result.notes
+    multiple = read_local(
+        "VIN KM8JCDD10SU000001 OTD $37,500. VIN KM8JCDD11SU000002 OTD $38,500."
+    )
+    assert multiple.reference == ""
+    assert multiple.quote.claimed_otd is None
+    assert multiple.notes
+    assert not multiple.quote.reviewed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Selling price $35,000 plus tax, title and license.",
+        "No written OTD available. Your payment would be $519.",
+        "MSRP: $34,000. Down payment $3,000. Total due at signing: $3500.",
+        "OTD $443 per month",
+        "OTD $520/mo",
+        "OTD $43,000 plus TTL",
+        "OTD 2.9% APR",
+        "OTD $32,45.00",
+        "OTD -$42,500",
+    ],
+)
+def test_does_not_invent_written_amounts(text):
+    assert read_local(text).quote.claimed_otd is None
+
+
+def test_no_double_counting_finance_rebates_or_permissive_assumptions():
+    result = read_local(
+        "Selling price $28,000 includes a $2,000 rebate. Must finance through us. OTD $30,500."
+    )
+    assert result.quote.terms == "finance"
+    assert result.quote.addons == "unknown"
+    assert result.quote.charges == []
+    assert result.notes
+    assert read_local("OTD: $31,500").quote.terms == "unknown"
+    assert read_local("OTD: $31,500 with trade assistance.").quote.terms == "trade"
+
+
+def test_whole_amount_tokens_do_not_alias_other_prices():
+    text = "$10000 $12,300.90 $2,000.000 5.9% KM8JCDD10SU000001 $31,2.03"
+    assert [match[0] for match in AMOUNT.finditer(text)] == ["$10000", "$12,300.90"]
+
+
+@pytest.fixture
+def reader():
+    extractor = AsyncMock()
+    app.dependency_overrides[get_live_quote_extractor] = lambda: extractor
+    try:
+        yield TestClient(app), extractor
+    finally:
+        del app.dependency_overrides[get_live_quote_extractor]
+
+
+def test_local_and_invalid_requests_never_invoke_the_model(reader):
+    client, extractor = reader
+    response = client.post("/buyer/read", json={"mode": "local", "text": REPLY})
+    assert response.status_code == 200
+    assert response.json()["quote"]["source"] == REPLY
+    assert response.headers["cache-control"] == "no-store"
+    for payload in (
+        {"text": REPLY},
+        {"mode": "local", "text": " "},
+        {"mode": "openai", "text": "private" * 4000},
+    ):
+        error = client.post("/buyer/read", json=payload)
+        assert error.status_code == 422 and "private" not in error.text
+    extractor.extract.assert_not_awaited()
+
+
+async def test_model_review_validates_actual_amount_against_citation_before_use(reader):
+    client, extractor = reader
+    original = await FixtureDealerMessageProvider().get_message(
+        "msg-explicit-no-addons"
+    )
+    output = await SampleQuoteExtractor().extract(original)
+    extractor.extract.return_value = output
+    request = {"mode": "openai", "text": original.body}
+    result = client.post("/buyer/read", json=request)
+    assert result.status_code == 200
+    assert result.json()["quote"]["reviewed"] is False
+    assert result.json()["quote"]["claimed_otd"] == "40315"
+    output.extraction.claimed_otd = Decimal(
+        "37950"
+    )  # Appears elsewhere, outside the citation
+    rejected = client.post("/buyer/read", json=request)
+    assert rejected.status_code == 502
+    assert rejected.json()["detail"]["code"] == "invalid_evidence"
+    assert extractor.extract.await_count == 2
+
+
+@pytest.mark.parametrize(
+    ("failure", "status"),
+    [
+        (QuoteExtractorUnavailableError("sensitive"), 503),
+        (QuoteExtractionError("sensitive"), 502),
+    ],
+)
+def test_explicit_ai_errors_are_safe_and_recoverable(reader, failure, status):
+    client, extractor = reader
+    extractor.extract.side_effect = failure
+    response = client.post("/buyer/read", json={"mode": "openai", "text": REPLY})
+    assert response.status_code == status
+    assert "sensitive" not in response.text
+    assert "manually" in response.text

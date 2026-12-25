@@ -1,0 +1,242 @@
+"""A strict cash comparison policy for buyer-reviewed, itemized written quotes.
+
+No listing, partial total or estimated payment can become a ranked offer. This
+policy is intentionally stricter than the separate guided negotiation workflow.
+"""
+
+from datetime import date
+from decimal import Decimal
+
+from app.domain.buyer import (
+    ChargeKind,
+    CheckedOffer,
+    CompareRequest,
+    Comparison,
+    Issue,
+    Offer,
+    Quote,
+    Subtotals,
+)
+from app.services.quote_text import AMOUNT, VIN, as_decimal
+
+
+def amount_evidence(quote: Quote) -> dict[str, str]:
+    """Locate literal, whole amounts, without claiming semantic validation."""
+    if not quote.source:
+        return {}
+    matches = {}
+    for match in AMOUNT.finditer(quote.source):
+        matches.setdefault(as_decimal(match), match[0])
+    return {
+        name: matches[amount]
+        for name, amount in _amount_fields(quote).items()
+        if amount in matches
+    }
+
+
+def _amount_fields(quote: Quote) -> dict[str, Decimal]:
+    values = {
+        "selling_price": quote.selling_price,
+        "claimed_otd": quote.claimed_otd,
+        **{f"charges.{i}": item.amount for i, item in enumerate(quote.charges)},
+    }
+    return {key: value for key, value in values.items() if value is not None}
+
+
+def _subtotal(quote: Quote, kind: ChargeKind) -> Decimal | None:
+    items = [item for item in quote.charges if item.kind == kind]
+    if not items or any(item.amount is None for item in items):
+        return None
+    return sum((item.amount for item in items if item.amount is not None), Decimal(0))
+
+
+def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
+    quote = offer.quote
+    if not quote:
+        return CheckedOffer(
+            id=offer.id,
+            status="listing",
+            issues=[
+                Issue(
+                    code="quote",
+                    detail="Only an advertised price is available.",
+                    request="Please send a written, itemized out-the-door quote for this vehicle.",
+                )
+            ],
+        )
+
+    issues: list[Issue] = []
+
+    def issue(code: str, detail: str, request: str | None = None) -> None:
+        issues.append(Issue(code=code, detail=detail, request=request))
+
+    if quote.expires_on is not None and quote.expires_on < today:
+        issue(
+            "expired",
+            "The written quote has expired.",
+            "Please confirm a current total and how long it is valid.",
+        )
+    if quote.terms == "unknown":
+        issue(
+            "terms",
+            "Cash purchase terms are unclear.",
+            "Does this price require dealer financing, a trade or a special incentive?",
+        )
+    elif quote.terms != "cash":
+        condition = {
+            "trade": "a trade-in",
+            "finance": "dealer financing",
+            "other": "special eligibility",
+        }[quote.terms]
+        issue(
+            "conditional",
+            f"This price depends on {condition}.",
+            f"Please send the cash price without {condition} or any conditional discount.",
+        )
+
+    total = quote.claimed_otd
+    if total is None:
+        issue(
+            "total",
+            "No written out-the-door total.",
+            "Please confirm the full out-the-door total in writing, before any down payment.",
+        )
+    if quote.selling_price is None:
+        issue(
+            "price",
+            "Missing selling price.",
+            "Please confirm the selling price after included discounts, before fees.",
+        )
+
+    subtotals = Subtotals(
+        dealer=_subtotal(quote, "dealer"),
+        government=_subtotal(quote, "government"),
+        addon=_subtotal(quote, "addon"),
+        optional=_subtotal(quote, "optional"),
+        credit=_subtotal(quote, "credit"),
+    )
+    if subtotals.dealer is None:
+        issue(
+            "dealer",
+            "Dealer fees are missing or incomplete.",
+            "Please itemize all dealer and documentation fees, even if the amount is zero.",
+        )
+    if subtotals.government is None:
+        issue(
+            "government",
+            "Tax and registration costs are missing or incomplete.",
+            "Please itemize sales tax, title, registration and other government charges.",
+        )
+    if (
+        quote.addons == "unknown"
+        or (quote.addons == "listed" and subtotals.addon is None)
+        or (quote.addons == "none" and any(c.kind == "addon" for c in quote.charges))
+        or any(c.kind == "unknown" for c in quote.charges)
+    ):
+        issue(
+            "addons",
+            "Required extras need clarification.",
+            "Which products are mandatory? Please list their prices or confirm there are none.",
+        )
+    if any(c.kind == "credit" and c.amount is None for c in quote.charges):
+        issue(
+            "credit",
+            "An additional discount is missing its amount.",
+            "Please identify any discounts that are not already in the selling price.",
+        )
+
+    evidence = amount_evidence(quote)
+    if quote.source:
+        missing = _amount_fields(quote).keys() - evidence.keys()
+        if missing:
+            issue(
+                "source",
+                "Some amounts do not appear in the attached text.",
+                "Please reconfirm all figures together in a single written quote.",
+            )
+        vins = {vin.upper() for vin in VIN.findall(quote.source)}
+        expected = VIN.search(offer.reference)
+        if len(vins) > 1 or (expected and vins and expected[0].upper() not in vins):
+            issue(
+                "identity",
+                "The quote references a different VIN or multiple vehicles.",
+                "Please confirm the price for just the requested VIN.",
+            )
+
+    calculated = difference = None
+    if (
+        quote.selling_price is not None
+        and subtotals.dealer is not None
+        and subtotals.government is not None
+        and not any(i.code == "credit" for i in issues)
+        and all(
+            c.kind != "unknown" and (c.kind != "addon" or c.amount is not None)
+            for c in quote.charges
+        )
+        and (quote.addons == "none" or subtotals.addon is not None)
+    ):
+        calculated = (
+            quote.selling_price
+            + subtotals.dealer
+            + subtotals.government
+            + (subtotals.addon or 0)
+            - (subtotals.credit or 0)
+        )
+        if total is not None:
+            difference = calculated - total
+            if difference:
+                issue(
+                    "math",
+                    f"Line items add up to ${calculated:,.2f}, a ${abs(difference):,.2f} difference.",
+                    "Please reconcile the itemized charges with the written total.",
+                )
+    if not quote.reviewed:
+        issue(
+            "review",
+            "Check the figures, vehicle and conditions against the written quote.",
+            "Please confirm this total applies to the exact vehicle and includes all required costs.",
+        )
+
+    codes = {item.code for item in issues}
+    result = CheckedOffer(
+        id=offer.id,
+        status="incomplete" if issues else "ready",
+        subtotals=subtotals,
+        calculated_total=calculated,
+        difference=difference,
+        delta_from_listing=(
+            total - offer.advertised_price
+            if total is not None and offer.advertised_price is not None
+            else None
+        ),
+        budget_remaining=budget - total
+        if budget is not None and total is not None
+        else None,
+        issues=issues,
+        evidence=evidence,
+    )
+    if "expired" in codes:
+        result.status = "expired"
+    elif codes & {"math", "identity", "source"}:
+        result.status = "mismatch"
+    elif "conditional" in codes:
+        result.status = "conditional"
+    return result
+
+
+def compare(request: CompareRequest, *, today: date) -> Comparison:
+    rows = [_check(item, request.budget, today) for item in request.offers]
+    ranked = sorted(
+        row.calculated_total
+        for row in rows
+        if row.status == "ready" and row.calculated_total is not None
+    )
+    for row in rows:
+        if row.status == "ready" and row.calculated_total is not None:
+            row.rank = 1 + ranked.index(row.calculated_total)
+    return Comparison(
+        results=rows,
+        best_ids=[row.id for row in rows if row.rank == 1],
+        savings=ranked[1] - ranked[0] if len(ranked) > 1 else None,
+        as_of=today,
+    )

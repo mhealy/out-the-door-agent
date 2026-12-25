@@ -1,0 +1,178 @@
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.domain.buyer import CompareRequest, Offer, Quote
+from app.main import app
+from app.services.buyer import compare
+
+TODAY = date(2026, 9, 1)
+WRITTEN = {
+    "selling_price": "28000.50",
+    "claimed_otd": "30200.50",
+    "charges": [
+        {"kind": "dealer", "name": "Doc", "amount": "250"},
+        {"kind": "government", "name": "Sales tax", "amount": "1850"},
+        {"kind": "government", "name": "Title", "amount": "100"},
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "reviewed": True,
+    "source": (
+        "Cash quote for VIN KM8JCDD10SU000001. Selling price: $28,000.50. "
+        "Doc $250. Tax $1850. Title $100. Your OTD: $30,200.50. "
+        "No add-ons, financing or trade required."
+    ),
+}
+
+
+def offer(identifier="one", **overrides) -> Offer:
+    return Offer(
+        id=identifier,
+        reference="KM8JCDD10SU000001",
+        advertised_price="27999",
+        quote=Quote(**(WRITTEN | overrides)),
+    )
+
+
+def result(*offers):
+    return compare(CompareRequest(offers=list(offers), budget="31000"), today=TODAY)
+
+
+def test_only_current_reviewed_written_cash_offers_enter_savings_and_ranking():
+    report = result(
+        offer("no-trade", terms="trade"),
+        Offer(id="listing", advertised_price="16000"),
+        offer("expired", expires_on="2026-08-31"),
+        offer("higher", selling_price="29000.50", claimed_otd="31200.50", source=""),
+        offer(expires_on="2026-09-01"),
+    )
+    assert report.best_ids == ["one"]
+    assert report.savings == Decimal("1000.00")
+    assert [row.id for row in report.results if row.rank] == ["higher", "one"]
+    winner = report.results[-1]
+    assert winner.rank == 1
+    assert winner.delta_from_listing == Decimal("2201.50")
+    assert winner.budget_remaining == Decimal("799.50")
+    assert winner.status == "ready"
+    assert winner.evidence["claimed_otd"] == "$30,200.50"
+    assert [row.status for row in report.results[:3]] == [
+        "conditional",
+        "listing",
+        "expired",
+    ]
+
+
+def test_rank_ties_share_first_place_and_never_claim_savings():
+    report = result(offer("a"), offer("b"))
+    assert report.best_ids == ["a", "b"]
+    assert [item.rank for item in report.results] == [1, 1]
+    assert report.savings == 0
+    assert result(offer()).savings is None
+    assert result().best_ids == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"reviewed": False}, "review"),
+        ({"claimed_otd": None}, "total"),
+        ({"selling_price": None}, "price"),
+        ({"charges": WRITTEN["charges"][:1]}, "government"),
+        ({"charges": WRITTEN["charges"][1:]}, "dealer"),
+        ({"terms": "unknown"}, "terms"),
+        ({"terms": "finance"}, "conditional"),
+        ({"terms": "other"}, "conditional"),
+        ({"addons": "unknown"}, "addons"),
+        ({"addons": "listed"}, "addons"),
+        ({"claimed_otd": "30200.51", "source": ""}, "math"),
+        ({"source": WRITTEN["source"].replace("30,200.50", "130,200.50")}, "source"),
+        (
+            {
+                "source": WRITTEN["source"].replace(
+                    "KM8JCDD10SU000001", "KM8JCDD11SU000002"
+                )
+            },
+            "identity",
+        ),
+    ],
+)
+def test_unresolved_claims_are_explained_and_left_out_of_the_recommendation(
+    changes, code
+):
+    report = result(offer(**changes))
+    assert not report.best_ids
+    row = report.results[0]
+    assert row.rank is None
+    assert any(gap.code == code and gap.request for gap in row.issues)
+
+
+def test_only_extra_credits_reduce_price_and_optional_products_are_separate():
+    charges = [
+        *WRITTEN["charges"],
+        {"kind": "addon", "name": "Tint", "amount": "550"},
+        {"kind": "optional", "name": "Warranty", "amount": "1200"},
+        {"kind": "credit", "name": "Additional discount", "amount": "100.50"},
+    ]
+    row = result(
+        offer(charges=charges, addons="listed", claimed_otd="30650", source="")
+    ).results[0]
+    assert row.status == "ready"
+    assert row.calculated_total == Decimal("30650")
+    assert row.subtotals.government == 1950
+    assert row.subtotals.addon == 550
+    assert row.subtotals.optional == 1200
+    mismatch = result(offer(charges=charges, claimed_otd="31850", source="")).results[0]
+    assert mismatch.difference == -1200
+    assert mismatch.rank is None
+    assert {"math", "addons"} <= {issue.code for issue in mismatch.issues}
+
+
+def test_missing_data_is_not_equivalent_to_zero():
+    partial = result(offer(charges=[], source="")).results[0]
+    assert partial.calculated_total is None
+    assert partial.subtotals.dealer is None
+    assert partial.difference is None
+    no_fees = [
+        {"name": "No fee", "amount": "0", "kind": kind}
+        for kind in ("dealer", "government")
+    ]
+    no_fee_offer = offer(charges=no_fees, claimed_otd="28000.50", source="")
+    assert result(no_fee_offer).results[0].rank == 1
+
+
+def test_api_rejects_unsafe_amounts_and_duplicate_ids_without_echoing_quote_text():
+    client = TestClient(app)
+    for price in ["NaN", "-1", "0.001", "1e999", "0", 123.45, True, "1000000000000"]:
+        bad = WRITTEN | {"selling_price": price}
+        response = client.post(
+            "/buyer/compare", json={"offers": [{"id": "one", "quote": bad}]}
+        )
+        assert response.status_code == 422
+        assert "KM8JCDD" not in response.text
+    identical = {"id": "my-offer", "quote": WRITTEN}
+    response = client.post("/buyer/compare", json={"offers": [identical, identical]})
+    assert response.status_code == 422
+    assert "KM8JCDD" not in response.text
+
+
+def test_sample_reconciles_two_dealers_but_keeps_a_cheaper_trade_quote_visible():
+    client = TestClient(app)
+    sample = client.get("/buyer/example").json()
+    comparison = client.post(
+        "/buyer/compare",
+        json={
+            "offers": [listing["offer"] for listing in sample["listings"]],
+            "budget": sample["budget"],
+        },
+    )
+    assert comparison.status_code == 200
+    body = comparison.json()
+    assert body["best_ids"] == ["baytown-blue"]
+    assert Decimal(body["savings"]) == 1465
+    by_id = {row["id"]: row for row in body["results"]}
+    assert Decimal(by_id["houston-white"]["subtotals"]["addon"]) == 1895
+    assert by_id["katy-blue"]["rank"] is None
+    assert by_id["katy-blue"]["status"] == "conditional"

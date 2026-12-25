@@ -503,3 +503,41 @@ def test_missing_model_key_is_truthful_not_ready_and_cli_returns_nonzero(
     output = capsys.readouterr().out
     assert "FAIL  model credential configured" in output
     assert output.rstrip().endswith("NOT READY canonical demo")
+
+
+def test_init_creates_both_databases_on_a_fresh_checkout_without_a_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path, with_model_key=False).model_copy(update={"demo_mode": "sample"})
+    monkeypatch.setattr("app.demo.get_settings", lambda: settings)
+    assert not preflight_demo(settings).ready
+    assert main(["init"]) == 0
+    assert preflight_demo(settings).ready
+
+
+def test_init_preserves_demo_purchases_and_existing_checkpoint_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path)
+    _seed_application_database(settings)
+    _seed_checkpoint_database(settings.langgraph_checkpoint_path)
+    monkeypatch.setattr("app.demo.get_settings", lambda: settings)
+    assert main(["init"]) == 0
+    assert main(["init"]) == 0
+    assert preflight_demo(settings).ready
+    engine = build_engine(settings.database_url)
+    try:
+        with Session(engine) as session:
+            assert session.get(PurchaseRun, "stale-purchase").goal == "stale"
+    finally:
+        engine.dispose()
+    with sqlite3.connect(settings.langgraph_checkpoint_path) as connection:
+        assert connection.execute("SELECT task_id, task_path FROM writes").fetchall() == [("task", "")]
+        assert connection.execute("SELECT thread_id FROM checkpoints").fetchall() == [("thread",)]
+
+
+def test_init_keeps_the_same_local_only_safety_guards(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = _settings(tmp_path, environment="production")
+    monkeypatch.setattr("app.demo.get_settings", lambda: settings)
+    assert main(["init"]) == 1
+    assert not list(tmp_path.iterdir())

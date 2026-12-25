@@ -57,6 +57,22 @@ before interpreting a result.
 The research evaluation also calls a same-model semantic grader. Only the
 opt-in suite can reach that grader.
 
+## Exercise the AI integration without a key
+
+From `backend/` with the virtual environment active, run
+
+```sh
+python -m pytest tests/integration/test_buyer_model_contract.py -q
+```
+
+These 15 tests send each synthetic message to FastAPI in memory. They encode
+the reviewed labels as inline facts and return them through a mock transport
+inside the actual OpenAI SDK. The tests inspect the request envelope, compare
+the resulting worksheet and citations to the labels, then exercise ranking
+before and after buyer review. They can catch integration regressions. The
+returned facts are supplied by the test, so passing says nothing about a
+hosted model's accuracy.
+
 ## Small paid check
 
 From `backend/`, use an active virtual environment and a backend key. Each

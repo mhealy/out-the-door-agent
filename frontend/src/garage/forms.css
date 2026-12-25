@@ -69,6 +69,7 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .check-field { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; color: var(--subtle); font-size: 14px; padding: 15px; background: var(--canvas); border-radius: 12px; }
 .check-field strong { display: block; color: var(--ink); margin-bottom: 3px; }
 :where(.garage-main, .modal) input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--green); cursor: pointer; }
+.saved-offers { max-width: 740px; margin-inline: auto; overflow-wrap: anywhere; }
 .disclosure { border: 1px solid var(--line); border-radius: 10px; }
 .disclosure summary {
   font-size: 14px; color: var(--green); font-weight: 630; display: flex; align-items: center;

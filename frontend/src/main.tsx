@@ -11,7 +11,11 @@ import "./garage/overview.css";
 import "./garage/forms.css";
 import "./garage/pages.css";
 
-const queryClient = new QueryClient();
+// IndexedDB and a local FastAPI server can both work when the browser
+// reports no internet connection. Let each request report its own failure.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { networkMode: "always" }, mutations: { networkMode: "always" } },
+});
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

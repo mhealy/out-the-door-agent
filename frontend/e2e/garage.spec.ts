@@ -394,3 +394,31 @@ test("two tabs show current data and a stale edit can be rescued without overwri
   await page.goto(original);
   await expect(row(page)).toContainText("21,100");
 });
+
+test("saved quotes stay readable during an API outage without showing outdated rankings", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const home = page.url();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await expect(page.getByRole("heading", { name: "Dealer visit" })).toBeVisible();
+  const visit = page.url();
+  await page.route("**/api/buyer/compare", (route) => route.abort("failed"));
+  await page.goto(home);
+  await expect(page.getByRole("heading", { name: "Saved offers" })).toBeVisible();
+  await expect(page.getByText(/cannot verify current prices/i)).toBeVisible();
+  await expect(page.getByText(/comparable|best price|lowest/i)).toHaveCount(0);
+  await page.getByText("Sunnyvale Honda", { exact: true }).click();
+  await expect(page.getByText(/Your cash OTD is/)).toBeVisible();
+  await expectAccessible(page);
+  await page.goto(visit);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("Sunnyvale Honda");
+  await expect(page.locator("main")).not.toContainText("Your cash OTD is");
+  await page.unroute("**/api/buyer/compare");
+  await button(page, "Try again").click();
+  await expect(page.getByRole("heading", { name: "Dealer visit" })).toBeVisible();
+});

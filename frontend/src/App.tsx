@@ -14,6 +14,7 @@ import { GarageContext, type Panel } from "./garage/workspace";
 import { Alert, Pending } from "./garage/ui";
 import { Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
+import { SavedOffers } from "./garage/SavedOffers";
 
 const Comparison = lazy(() => import("./garage/Comparison"));
 const Financing = lazy(() => import("./garage/Financing"));
@@ -86,7 +87,12 @@ function Workspace() {
   useEffect(() => {
     // A read-only detail follows fresh checks and edits in other tabs. Editors
     // keep their initial revision for optimistic conflict detection on save.
-    if (panel?.kind !== "details" || !plan || !report.data || library.isPending) return;
+    if (panel?.kind !== "details" || library.isPending) return;
+    if (report.error) {
+      show(null);
+      return;
+    }
+    if (!plan || !report.data) return;
     const i = plan.listings.findIndex((item) => item.offer.id === panel.entry.offer.id);
     if (plan.id !== panel.original.id || i === -1) {
       show(null);
@@ -94,7 +100,7 @@ function Workspace() {
     } else if (panel.original !== plan || panel.entry.check !== report.data.results[i]) {
       show({ ...panel, original: plan, entry: { ...plan.listings[i], check: report.data.results[i] } });
     }
-  }, [panel, plan, report.data, library.isPending]);
+  }, [panel, plan, report.data, report.error, library.isPending]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
@@ -122,7 +128,7 @@ function Workspace() {
     const next = await save(input);
     // Loan options and purchase labels do not affect quote checks. Preserve
     // the current screen (and its inputs) until the next normal refresh.
-    if (report.data && plan?.id === input.id && input.listings === plan.listings && input.budget === plan.budget) {
+    if (!report.error && report.data && plan?.id === input.id && input.listings === plan.listings && input.budget === plan.budget) {
       cache.setQueryData(["review", next.id, next.revision], report.data, { updatedAt: report.dataUpdatedAt });
     }
     cache.setQueryData<Plan[]>(libraryKey, (current = []) =>
@@ -180,7 +186,9 @@ function Workspace() {
           {library.error && <Alert>Browser storage is unavailable. You can explore the example, but saving needs access to site data.</Alert>}
           {explicitId && explicitId !== exampleId && !library.isPending && !personal &&
             <Alert>That purchase isn’t saved in this browser. This is the example garage.</Alert>}
-          {failure ? <section className="load-failure">
+          {failure && personal && pathname !== "/visit" ?
+            <SavedOffers plan={personal} loading={report.isFetching} retry={() => void report.refetch()} />
+          : failure ? <section className="load-failure">
             <Alert>{failure.message}</Alert>
             <button className="btn primary" onClick={() => void (example.error && sample ? example : report).refetch()}>
               Try again
@@ -200,7 +208,7 @@ function Workspace() {
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
         : "entry" in panel
           ? <OfferDetails panel={panel} show={show} commit={commit}
-              stale={panel.original.id !== plan?.id || panel.original.revision !== plan.revision} />
+              stale={!!report.error || panel.original.id !== plan?.id || panel.original.revision !== plan.revision} />
           : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
               show={show} choose={choose} commit={commit} discard={discard} />)}
     </Suspense>

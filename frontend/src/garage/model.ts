@@ -64,7 +64,9 @@ export const listingSchema = listingFields.extend({
   history: z.array(z.object({ at: z.iso.datetime(), quote: quoteSchema })).max(20),
 });
 
-function cents(amount: string) {
+// Validated amounts have at most 8 whole and 2 fractional digits, well within
+// Number's safe integer range. Do not subtract decimal strings as floats.
+export function cents(amount: string) {
   const [whole, fraction = ""] = amount.split(".");
   return Number(whole + fraction.padEnd(2, "0"));
 }

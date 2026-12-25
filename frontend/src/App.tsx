@@ -17,6 +17,7 @@ import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 
 const Comparison = lazy(() => import("./garage/Comparison"));
 const Financing = lazy(() => import("./garage/Financing"));
+const DealerVisit = lazy(() => import("./garage/DealerVisit"));
 const OfferEditor = lazy(() => import("./garage/OfferEditor"));
 const OfferDetails = lazy(() => import("./garage/OfferDetails"));
 
@@ -69,7 +70,9 @@ function Workspace() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = `${isAgent ? "Agent demo" : pages.find((item) => item.path === pathname)?.name ?? "Garage"} · OutTheDoor`;
+    const name = isAgent ? "Agent demo" : pathname === "/visit" ? "Dealer visit" :
+      pages.find((item) => item.path === pathname)?.name ?? "Garage";
+    document.title = `${name} · OutTheDoor`;
   }, [pathname, isAgent, search]);
 
   useEffect(() => {
@@ -126,7 +129,7 @@ function Workspace() {
     notify("Purchase removed from this browser.");
   }
 
-  if (!pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
+  if (pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
   if (pathname !== "/agent" && params.get("purchase")) return <Navigate to={"/agent" + search} replace />;
 
   const failure = (sample && example.error) || report.error;
@@ -170,7 +173,7 @@ function Workspace() {
           </section> : ready ?
             <GarageContext.Provider key={plan.id} value={{ plan, report: report.data, entries, sample, show, link, commit }}>
               <Suspense fallback={<Pending />}>
-                {pathname === "/compare" ? <Comparison /> :
+                {pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
                   pathname === "/financing" ? <Financing /> : <Overview />}
               </Suspense>
             </GarageContext.Provider>

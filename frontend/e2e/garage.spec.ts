@@ -269,3 +269,47 @@ test("oversized pasted text cannot silently drop the last conditions of a quote"
   expect(reads).toEqual([]);
   await useQuote(page);
 });
+
+
+test("a visit sheet catches last-minute changes and keeps the buyer's ceiling private", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", (req) => { if (req.method() === "POST") writes.push(req.postData() ?? ""); });
+  await start(page);
+  await field(page, "VIN or stock number (optional)").fill("SS-345");
+  await page.locator("summary").filter({ hasText: "Color" }).click();
+  await field(page, "Private notes").fill("Do not share my ceiling");
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill("Confidential email.\n" + quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await expect(page.getByRole("heading", { name: "Dealer visit" })).toBeVisible();
+  const visitUrl = page.url();
+  await page.reload();
+  const content = page.locator("main");
+  await expect(content).toContainText("SS-345");
+  await expect(content).not.toContainText("30,000");
+  await expect(content).not.toContainText("Confidential email");
+  await expect(content).not.toContainText("Do not share");
+  await expect(content).not.toContainText("2,875");
+  await field(page, "VIN or stock number on order").fill("OTHER-123");
+  await expect(content).toContainText("Vehicle ID differs");
+  await field(page, "Buyer’s order total").fill("27125.01");
+  await expect(content).toContainText("$0.01 above the quote");
+  await field(page, "Buyer’s order total").fill("27125");
+  await expect(content).toContainText("Totals match");
+  await expect(content).toContainText("Vehicle ID differs");
+  await field(page, "VIN or stock number on order").fill("ss-345");
+  await expect(content).toContainText("Vehicle ID matches");
+  await page.getByRole("checkbox", { name: /Selling price/ }).check();
+  await expect(content).toContainText("1 of 3 checked");
+  await expectAccessible(page);
+  await page.emulateMedia({ media: "print" });
+  await expect(content).toContainText("Sunnyvale Honda");
+  await expect(field(page, "Buyer’s order total")).not.toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  expect(writes.join("\n")).not.toMatch(/OTHER-123|27125\.01|Do not share/);
+  await page.goto(visitUrl.replace(/offer=[^&]+/, "offer=unknown"));
+  await expect(page.getByText("No current visit sheet")).toBeVisible();
+  await expect(content).not.toContainText("SS-345");
+});

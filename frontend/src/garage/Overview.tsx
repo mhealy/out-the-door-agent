@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import {
-  ArrowDownUp, ArrowRight, BadgeCheck, Calculator, ChevronDown, ChevronRight,
+  ArrowDownUp, ArrowRight, BadgeCheck, Calculator, ChevronDown, ChevronRight, ClipboardCheck,
   CircleHelp, FilePlus2, MapPin, Pencil, Plus, ScanLine, Sparkles, Wallet,
 } from "lucide-react";
 
 import { DealerMark, money, Status } from "./ui";
+import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace";
 
 function PurchaseHero() {
@@ -165,6 +166,13 @@ function NextSteps() {
           <ChevronRight/>
         </Link>
       </li>
+      {first && <li>
+        <Link className="next-action" to={visitPath(plan.id, first.offer.id)}>
+          <span className="step-icon"><ClipboardCheck/></span>
+          <span><strong>Dealer visit sheet</strong><span>{first.dealer} · Check the buyer’s order</span></span>
+          <ChevronRight/>
+        </Link>
+      </li>}
     </ul>
   </section>;
 }

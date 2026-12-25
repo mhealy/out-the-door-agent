@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Calculator, ChevronDown, ChevronLeft, ExternalLink, FileText, History, MessageSquareText, Pencil, Trash2 } from "lucide-react";
+import { Calculator, ChevronDown, ChevronLeft, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { exampleId } from "./model";
 import { QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { Alert, CopyButton, dateText, Modal, money, Status } from "./ui";
 import { dealerMessage, type Entry, type Panel } from "./workspace";
+import { visitPath } from "./visit";
 
 type Props = {
   panel: Extract<Panel, { entry: Entry }>;
@@ -105,6 +106,9 @@ export default function OfferDetails({ panel, show, commit }: Props) {
       </section>}
       {check.rank && <Link className="text-btn" to={`/financing?plan=${original.id}&offer=${offer.id}`} onClick={close}>
         <Calculator/>Estimate payments for this quote
+      </Link>}
+      {check.rank && <Link className="text-btn" to={visitPath(original.id, offer.id)} onClick={close}>
+        <ClipboardCheck/>Dealer visit sheet
       </Link>}
     </div>
     <footer className="modal-actions">

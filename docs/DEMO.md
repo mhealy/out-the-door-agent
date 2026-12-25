@@ -57,6 +57,10 @@ Your cash OTD is $27,125.
 7. Go to **My garage** and download a backup. Use **Import backup** and
    **Restore a copy** to test recovery without overwriting the purchase.
 
+Try adding “Valid today only” to the reply. Confirm the date with the dealer
+and fill in **Valid through** before ranking the offer. The app never assumes
+that a relative deadline starts when you paste or reopen a quote.
+
 ### Read a file
 
 **Import PDF or TXT** extracts text in the browser. If a page has no

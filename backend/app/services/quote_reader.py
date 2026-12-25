@@ -9,7 +9,7 @@ from app.domain.quote import QuoteExtraction
 from app.providers.quote_extraction import QuoteExtractorOutput
 from app.services.buyer import amount_evidence, amount_fields
 from app.services.evidence_validation import EvidenceValidationError, validate_evidence
-from app.services.quote_text import scan_source
+from app.services.quote_text import apply_fine_print, scan_source
 
 
 def _terms(facts: QuoteExtraction) -> Terms:
@@ -101,10 +101,11 @@ def from_extraction(
     )
     # A short citation can omit a qualifier ("estimated", "plus tax") or
     # borrow the same number twice. Check against the whole reply as well.
-    supported = amount_evidence(quote, scan_source(message.body))
+    observed = scan_source(message.body)
+    supported = amount_evidence(quote, observed)
     if amount_fields(quote).keys() - supported.keys():
         raise EvidenceValidationError("A number conflicts with the surrounding text.")
-    return SuggestedQuote(
+    draft = SuggestedQuote(
         quote=quote,
         reference=facts.vehicle_vin or facts.stock_number or "",
         notes=[
@@ -116,3 +117,5 @@ def from_extraction(
         ],
         evidence=evidence,
     )
+    apply_fine_print(draft, observed)
+    return draft

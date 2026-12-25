@@ -381,3 +381,63 @@ def test_tax_rate_is_distinct_from_the_written_tax_dollars(tax):
     ]
     assert draft.evidence["charges.0"] == f"{tax} $1,250"
     assert not read_local(f"Selling price $20,000. {tax}").quote.charges
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Offer ends Aug. 31st, 2026.",
+        "Good thru 8-31-2026.",
+        "Expires: 08/31/26",
+        "Expiration date 2026-08-31",
+        "Must take delivery by August 31, 2026.",
+        "VALID THROUGH 8/31/2026 and expires on September 1, 2026",
+    ],
+)
+def test_earliest_us_expiration_wins_across_typical_dealer_formats(phrase):
+    assert read_local("Cash OTD $30,000. " + phrase).quote.expires_on == date(
+        2026, 8, 31
+    )
+
+
+def test_price_is_not_an_amount_left_after_a_down_payment():
+    suggestion = read_local("Sales price: $25,000. OTD: $24,000 with $1,000 down.")
+    assert suggestion.quote.claimed_otd is None
+    assert suggestion.quote.selling_price == Decimal(25000)
+    assert any("down payment" in note for note in suggestion.notes)
+
+
+async def test_retain_the_calendar_day_when_the_dealer_also_specifies_a_time():
+    item = await FixtureDealerMessageProvider().get_message("msg-expiring-quote")
+    assert read_local(item.body).quote.expires_on == date(2026, 8, 22)
+    assert read_local("Expires at 5 PM on 8/22/2026.").quote.expires_on == date(
+        2026, 8, 22
+    )
+
+
+def test_a_relative_cutoff_must_still_be_confirmed_alongside_a_calendar_limit():
+    result = read_local("OTD $31,250. Valid today only. Offer ends 10/12/2026.")
+    assert result.quote.expires_on is None
+    assert any("expiration" in note for note in result.notes)
+
+
+def test_a_visible_trade_price_still_requires_a_trade():
+    result = read_local("OTD $31,500 with trade assistance.")
+    assert result.quote.claimed_otd == Decimal(31500)
+    assert result.quote.terms == "trade"
+
+
+async def test_model_suggestions_must_also_show_the_full_messages_restrictions(reader):
+    client, extractor = reader
+    message = await FixtureDealerMessageProvider().get_message("msg-explicit-no-addons")
+    extractor.extract.return_value = await SampleQuoteExtractor().extract(message)
+    payload = {
+        "mode": "openai",
+        "text": message.body
+        + "\n* Price includes dealer finance discount. Only valid today.",
+    }
+    response = client.post("/buyer/read", json=payload)
+    assert response.status_code == 200
+    draft = response.json()
+    assert draft["quote"]["terms"] == "finance"
+    assert any("expiration" in note for note in draft["notes"])

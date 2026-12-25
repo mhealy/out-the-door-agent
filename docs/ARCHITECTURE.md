@@ -76,9 +76,12 @@ An eligible quote needs buyer review, unconditional terms, an unexpired date
 if specified, a complete itemization and an exact match to the written total.
 When text is attached, checks include conflicting vehicle references, labeled
 amounts, distinct evidence for repeated figures, detected restrictions and
-the earliest recognized deadline. A detected trade or financing condition
-still applies if the worksheet says cash. Missing values remain distinct from
-zero. An offer can have multiple issues and specific suggested follow-ups.
+the earliest recognized deadline. The same fine print checks run on both
+readers. A detected trade or financing condition still applies if the worksheet
+says cash. Standalone tax exclusions, estimates and prices that already
+subtract a deposit need clarification. Relative deadlines need an explicit
+calendar date. Missing values remain distinct from zero. An offer can have
+multiple issues and specific suggested follow-ups.
 
 Rankings use all eligible prices in the purchase. Equal totals share a rank.
 Savings are the gap between the two lowest eligible totals. Ties give zero and

@@ -96,6 +96,18 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "The written quote has expired.",
             "Please confirm a current total and how long it is valid.",
         )
+    elif source.unclear_deadline and quote.expires_on is None:
+        issue(
+            "deadline",
+            "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+            "Through which calendar date is this offer valid?",
+        )
+    if source.partial_total:
+        issue(
+            "partial_total",
+            source.partial_total,
+            "Please confirm the final price with all taxes and fees before any deposit or down payment.",
+        )
     terms = (
         source.terms if source.terms in ("trade", "finance", "other") else quote.terms
     )

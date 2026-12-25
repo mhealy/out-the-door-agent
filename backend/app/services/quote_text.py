@@ -6,11 +6,12 @@ calculate missing written totals, combine messages or treat a payment as OTD.
 
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote, Terms
+from app.services.quote_terms import deadlines, partial_total, purchase_terms
 
 # Prefer full grouped numbers. Do not match part of a VIN, malformed grouping,
 # excess precision or a percent. Keep exact spans for the review UI.
@@ -24,11 +25,6 @@ _STOCK = re.compile(
     r"\b(?:stock|stk)\s*(?:no\.?|number|#)?\s*[:#]?\s*([a-z0-9-]{2,30})\b",
     re.IGNORECASE,
 )
-_EXPIRY = re.compile(
-    r"\b(?:expires?|(?:valid|good) (?:until|through|thru))\b"
-    r"[^\d\n.]{0,32}?(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{4}|[a-z]+ \d{1,2},? \d{4})\b",
-    re.IGNORECASE,
-)
 _INSTALLMENT = re.compile(
     r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
     r"down\b|%|[-/]\d)",
@@ -38,6 +34,7 @@ _EXCLUSIONS = re.compile(
     r"\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
     r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
     r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
+    r"with (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|cash down)\b|"
     r"(?:approx|est(?:imate|imated)?)\b|"
     r"(?:tax(?:es)?|title|registration|fees?|ttl|dmv)\b[^.\n]{0,35}?"
     r"\b(?:extra|excluded|additional|not included)\b)",
@@ -79,7 +76,7 @@ _MARKERS = (
     ),
     (
         "selling_price",
-        r"(?:selling|sale|vehicle|agreed|cash|purchase|internet|discounted|base|net) price",
+        r"(?:selling|sales?|vehicle|agreed|cash|purchase|internet|discounted|base|net) price",
     ),
     (
         "government",
@@ -167,82 +164,8 @@ def _label(text: str, token: re.Match[str]) -> tuple[str, str, str] | None:
     return None
 
 
-def _denial(requirement: str) -> re.Pattern[str]:
-    return re.compile(
-        rf"\b(?:(?:no|without|does not require|do not require|don't require) {requirement}"
-        rf"(?: (?:is |are )?(?:required|needed))?|"
-        rf"{requirement} (?:is |are )?not (?:required|needed))\b",
-        re.IGNORECASE,
-    )
-
-
-_FINANCE = r"(?:dealer(?:ship)? |in-house )?financing"
-_TRADE = r"(?:a )?trade(?:[ -]?in)?"
-_NEITHER = _denial(
-    r"(?:(?:dealer[ -]installed )?(?:add[ -]?ons|extras|fees), )?"
-    rf"(?:{_FINANCE},? (?:or|and) {_TRADE}|{_TRADE},? (?:or|and) {_FINANCE})"
-)
-_NO_TRADE = _denial(_TRADE)
-_NO_FINANCING = _denial(_FINANCE)
-_INCENTIVE = (
-    r"(?:(?:conditional|loyalty|military|college graduate) )?(?:rebates?|incentives?)"
-)
-_NO_INCENTIVE = re.compile(
-    rf"\bno {_INCENTIVE}(?: (?:or|and) {_INCENTIVE})?"
-    r"(?: (?:are |is )?(?:included|required|applied|available))?(?=\s*(?:[.,;!]|$))",
-    re.IGNORECASE,
-)
-
-
 def as_decimal(match: re.Match[str]) -> Decimal:
     return Decimal(match["number"].replace(",", ""))
-
-
-def purchase_terms(text: str) -> Terms:
-    # Remove only explicit denials before looking for positive requirements.
-    # Never allow a separate denial to cancel a conditional price elsewhere.
-    normalized = " ".join(text.split())
-    neither = bool(_NEITHER.search(normalized))
-    normalized = _NEITHER.sub(" ", normalized)
-    no_trade = bool(_NO_TRADE.search(normalized))
-    no_finance = bool(_NO_FINANCING.search(normalized))
-    remainder = _NO_FINANCING.sub(" ", _NO_TRADE.sub(" ", normalized))
-    if re.search(
-        r"\b(?:(?:assumes?|with|after|requires?) (?:a |the )?(?:qualifying )?trade|"
-        r"trade assistance|trade(?:[ -]?in)? (?:is )?(?:required|mandatory)|"
-        r"must trade|must have (?:a )?(?:qualifying )?trade)\b",
-        remainder,
-        re.IGNORECASE,
-    ):
-        return "trade"
-    if re.search(
-        rf"\b(?:(?:requires?|must use|with) {_FINANCE}|must finance|"
-        r"(?:when|if) (?:you )?financ\w+|with approved credit|"
-        r"cash buyers (?:pay (?:an )?extra|pay more)|"
-        r"financing (?:is )?(?:required|mandatory)|finance through|financ(?:e|ing) with us)\b",
-        remainder,
-        re.IGNORECASE,
-    ):
-        return "finance"
-    if re.search(
-        r"\b(?:rebates?|incentives?|loyalty|military|college graduate|eligibility)\b",
-        _NO_INCENTIVE.sub(" ", remainder),
-        re.IGNORECASE,
-    ):
-        return "other"
-    return "cash" if neither or (no_trade and no_finance) else "unknown"
-
-
-def _expiration(text: str) -> date | None:
-    dates = []
-    for match in _EXPIRY.finditer(text):
-        for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%B %d %Y", "%b %d %Y"):
-            try:
-                dates.append(datetime.strptime(match[1].replace(",", ""), fmt).date())
-                break
-            except ValueError:
-                continue
-    return min(dates, default=None)
 
 
 @dataclass
@@ -251,6 +174,8 @@ class SourceFacts:
 
     terms: Terms
     expires_on: date | None
+    unclear_deadline: bool
+    partial_total: str | None
     vins: set[str]
     stocks: set[str]
     amounts: dict[tuple[str, Decimal], list[str]] = field(default_factory=dict)
@@ -272,9 +197,12 @@ def _kind(group: str, name: str) -> ChargeKind:
 
 
 def scan_source(text: str) -> SourceFacts:
+    expires_on, unclear = deadlines(text)
     facts = SourceFacts(
         terms=purchase_terms(text),
-        expires_on=_expiration(text),
+        expires_on=expires_on,
+        unclear_deadline=unclear,
+        partial_total=partial_total(text),
         vins={vin.upper() for vin in VIN.findall(text)},
         stocks={
             stock.upper()
@@ -328,6 +256,24 @@ def scan_source(text: str) -> SourceFacts:
     return facts
 
 
+def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
+    """Use restrictions from the entire message even for a shorter AI citation."""
+    quote = draft.quote
+    if facts.terms in ("finance", "trade", "other"):
+        quote.terms = facts.terms
+    if facts.unclear_deadline:
+        quote.expires_on = None
+        draft.notes.append(
+            "Confirm the expiration date and enter it under Valid through."
+        )
+    elif facts.expires_on and (
+        not quote.expires_on or quote.expires_on > facts.expires_on
+    ):
+        quote.expires_on = facts.expires_on
+    if facts.partial_total:
+        draft.notes.append(facts.partial_total)
+
+
 def read_local(text: str) -> SuggestedQuote:
     quote = Quote(source=text)
     draft = SuggestedQuote(quote=quote)
@@ -344,7 +290,7 @@ def read_local(text: str) -> SuggestedQuote:
         return draft
     draft.reference = next(iter(facts.vins or facts.stocks), "")
     quote.terms = facts.terms
-    quote.expires_on = facts.expires_on
+    apply_fine_print(draft, facts)
     unassigned = [
         token
         for (group, _), tokens in facts.amounts.items()

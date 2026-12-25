@@ -341,3 +341,75 @@ def test_repeated_mention_of_one_labeled_fee_does_not_double_count_it():
     ).results[0]
     assert row.rank == 1
     assert row.calculated_total == Decimal("30200.50")
+
+
+@pytest.mark.parametrize(
+    ("fine_print", "condition"),
+    [
+        ("Price includes a $750 dealer finance discount.", "finance"),
+        ("Discount requires you to finance with our lender.", "finance"),
+        ("With approved financing.", "finance"),
+        ("Price is contingent on financing through the dealer.", "finance"),
+        ("Price includes $2,500 trade-in credit.", "trade"),
+        ("A minimum trade-in allowance of $500 is required.", "trade"),
+        ("Trade-in bonus included.", "trade"),
+        ("Must trade your current car to qualify.", "trade"),
+        ("Only valid for residents of Texas.", "other"),
+        ("Dealer discount only for local buyers.", "other"),
+    ],
+)
+def test_price_dependencies_in_a_footnote_survive_a_cash_label(fine_print, condition):
+    row = result(offer(source=WRITTEN["source"] + "\n* " + fine_print)).results[0]
+    assert row.status == "conditional"
+    assert row.effective_terms == condition
+    assert row.rank is None
+
+
+@pytest.mark.parametrize(
+    "fine_print",
+    [
+        "Price assumes $2,000 down.",
+        "All prices shown after $1,999 down.",
+        "Excludes title and registration.",
+        "Freight, fees and tax not included.",
+        "Tax, title and license extra.",
+        "OTD total is an estimate only.",
+    ],
+)
+def test_a_reconciled_subtotal_is_not_the_final_cost(fine_print):
+    row = result(offer(source=WRITTEN["source"] + "\n* " + fine_print)).results[0]
+    assert row.rank is None
+    assert any(issue.code == "partial_total" and issue.request for issue in row.issues)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "Selling price excludes taxes and dealer fees. They are included in the OTD.",
+        "You can finance with us or pay cash.",
+        "No finance discount. No trade credit.",
+        "Dealer financing available on request.",
+        "This is before any down payment or trade-in.",
+        "No deposit required.",
+        "This offer does not expire.",
+    ],
+)
+def test_optional_financing_or_explanations_of_the_breakdown_are_allowed(statement):
+    row = result(offer(source=WRITTEN["source"] + " " + statement)).results[0]
+    assert row.status == "ready" and row.rank == 1
+
+
+@pytest.mark.parametrize(
+    "deadline", ["Only valid today.", "Expires 8/30.", "Expires in 48 hours."]
+)
+def test_do_not_anchor_an_undated_deadline_to_the_current_day(deadline):
+    body = WRITTEN["source"] + "\n" + deadline
+    unclear = result(offer(source=body)).results[0]
+    assert unclear.valid_through is None and unclear.rank is None
+    assert any(issue.code == "deadline" for issue in unclear.issues)
+    # The buyer must supply the actual calendar date from the written reply.
+    assert (
+        result(offer(source=body, expires_on="2026-08-31")).results[0].status
+        == "expired"
+    )
+    assert result(offer(source=body, expires_on="2026-09-01")).results[0].rank == 1

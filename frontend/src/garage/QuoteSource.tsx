@@ -3,15 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Camera, Check, FileUp, LoaderCircle, ScanText, Sparkles } from "lucide-react";
 
 import { getCapabilities, readQuote } from "./api";
-import { loadDocument } from "./document";
+import { loadDocument, NeedsScan } from "./document";
 import { PhotoProof } from "./PhotoProof";
-import { scanPhoto } from "./scan";
+import { scanPhoto, type ScanPreview } from "./scan";
 import { chargeLabels, termsLabels, type Listing } from "./model";
 import { Alert, dateText, money } from "./ui";
 import { applyReading } from "./worksheet";
 
 type Reading = Awaited<ReturnType<typeof readQuote>>;
-type Activity = "file" | "photo" | "local" | "openai";
+type Activity = "file" | "photo" | "scanPdf" | "local" | "openai";
 
 function Preview({ reading, listing, apply, cancel }: {
   reading: Reading; listing: Listing; apply: () => void; cancel: () => void;
@@ -53,7 +53,8 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
   const [rejected, setRejected] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<ScanPreview[]>([]);
+  const [scanCandidate, setScanCandidate] = useState<File | null>(null);
   const [scanStatus, setScanStatus] = useState("");
   const request = useRef<AbortController | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -63,6 +64,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, retry: false, staleTime: 60_000 });
   useEffect(() => () => request.current?.abort(), []);
   function reset() {
+    setScanCandidate(null);
     textBox.current?.setCustomValidity("");
     setRejected(false);
     setReading(null);
@@ -75,17 +77,17 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     const current = new AbortController();
     request.current = current;
     setActivity(action);
-    setScanStatus("Opening photo…");
+    setScanStatus(action === "scanPdf" ? "Opening PDF…" : "Opening photo…");
     setBusy(true);
     const timeout = window.setTimeout(() => current.abort("timeout"),
       action === "file" ? 25_000 : action === "photo" ? 45_000 : 100_000);
     try {
       if (selected) {
-        const text = action === "photo"
-          ? await scanPhoto(selected, current.signal, setScanStatus)
-          : await loadDocument(selected, current.signal);
+        const { text, photos } = action === "photo"
+          ? { text: await scanPhoto(selected, current.signal, setScanStatus), photos: [{ file: selected }] }
+          : await loadDocument(selected, current.signal, action === "scanPdf" ? setScanStatus : undefined);
         if (!current.signal.aborted) {
-          setPhoto(action === "photo" ? selected : null);
+          setPhotos(photos);
           onText(text);
         }
       } else if (action === "local" || action === "openai") {
@@ -93,7 +95,10 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
         if (!current.signal.aborted) setReading(result);
       }
     } catch (reason) {
-      if (current.signal.reason === "timeout") setError("This took too long. Enter the quote manually or try a shorter excerpt.");
+      if (selected && reason instanceof NeedsScan && !current.signal.aborted) {
+        setScanCandidate(selected);
+        setError(reason.message);
+      } else if (current.signal.reason === "timeout") setError("This took too long. Enter the quote manually or try a shorter excerpt.");
       else if (!current.signal.aborted) setError(reason instanceof Error && reason.name !== "ZodError"
         ? reason.message : "Couldn’t read this quote. Try a shorter excerpt or enter it manually.");
     } finally {
@@ -121,7 +126,8 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
         <button type="button" className="text-btn" disabled={busy} onClick={() => file.current?.click()}><FileUp />Import PDF or TXT</button>
       </div>
     </div>
-    {photo && <PhotoProof file={photo} dismiss={() => setPhoto(null)}/>}
+    {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo}
+      dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
     <label className="field">Dealer text (optional)
       <textarea ref={textBox} rows={5} placeholder="Paste one itemized quote here or enter the figures below."
         value={source} readOnly={busy} aria-invalid={rejected} onChange={(event) => {
@@ -140,7 +146,8 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     </label>
     <p className="hint">Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote.</p>
     {activity ? <div className="button-line">
-      <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" : activity === "photo" ? scanStatus : "Reading quote…"}</span>
+      <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" :
+        activity === "photo" || activity === "scanPdf" ? scanStatus : "Reading quote…"}</span>
       <button type="button" className="text-btn" onClick={() => request.current?.abort()}>
         {activity === "openai" ? "Stop waiting" : "Stop"}
       </button>
@@ -157,6 +164,12 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
       </div>
     </div>}
     {error && <Alert>{error}</Alert>}
+    {scanCandidate && <div className="button-line">
+      <button type="button" className="btn tinted" disabled={busy} onClick={() => void run("scanPdf", scanCandidate)}>
+        <ScanText/>Scan PDF on this device
+      </button>
+      <button type="button" className="text-btn" onClick={reset}>Dismiss</button>
+    </div>}
     {rejected && <button type="button" className="text-btn" onClick={reset}>Keep previous text</button>}
     {reading && <Preview reading={reading} listing={listing} apply={() => {
       onApply(applyReading(listing, reading));

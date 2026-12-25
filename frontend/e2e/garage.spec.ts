@@ -529,3 +529,48 @@ test("an unreadable photo leaves the existing quote and figures untouched", asyn
   await expect(field(page, "Selling price")).toHaveValue("24500");
   await expect(button(page, "Save offer")).toBeEnabled();
 });
+
+
+test("a scanned PDF page with financing terms cannot silently disappear from a cash quote", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setViewportSize({ width: 1200, height: 650 });
+  await source.setContent('<div style="font:42px/1.5 Arial,sans-serif;padding:70px">This price requires dealer financing.</div>');
+  const pageTwo = (await source.locator("div").screenshot()).toString("base64");
+  await source.setContent(
+    '<pre style="break-after:page">' + quote + '</pre>' +
+    '<img style="width:100%" alt="" src="data:image/png;base64,' + pageTwo + '">',
+  );
+  const pdf = await source.pdf({ format: "Letter" });
+  await source.close();
+  const writes: string[] = [];
+  const language: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") writes.push(req.url());
+    if (req.url().includes("traineddata")) language.push(req.url());
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  const text = field(page, "Dealer text (optional)");
+  await text.fill("My previous quote");
+  page.on("dialog", (d) => d.accept());
+  const before = writes.length;
+  await dialog(page).locator('input[accept*=".pdf"]').setInputFiles({
+    name: "quote.pdf", mimeType: "application/pdf", buffer: pdf,
+  });
+  await expect(page.getByRole("alert")).toContainText("Page 2", { timeout: 10_000 });
+  await expect(text).toHaveValue("My previous quote");
+  expect(language).toHaveLength(0);
+  await button(page, "Scan PDF on this device").click();
+  await expect(text).toHaveValue(/requires dealer financing/i, { timeout: 22_000 });
+  await expect(text).toHaveValue(/27,125/);
+  await expect(page.getByRole("img", { name: "Scanned PDF page 2" })).toBeVisible();
+  expect(writes).toHaveLength(before);
+  await button(page, "Find figures").click();
+  await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("Dealer financing required");
+  await button(page, "Use these figures").click();
+  await field(page, "Purchase conditions").selectOption("cash");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save offer").click();
+  await expect(page.getByRole("button", { name: /Review Sunnyvale/ })).toContainText("Conditional");
+  await expect(page.getByText("Dealer visit sheet")).toHaveCount(0);
+});

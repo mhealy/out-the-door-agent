@@ -26,7 +26,7 @@ async function englishData() {
   return new Response(stream).arrayBuffer();
 }
 
-async function pixels(file: File) {
+async function pixels(file: Blob) {
   const photo = await createImageBitmap(file);
   try {
     // Limit working memory and normalize common phone and screenshot sizes.
@@ -46,7 +46,7 @@ async function pixels(file: File) {
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<File>) => {
+self.onmessage = async ({ data }: MessageEvent<Blob>) => {
   try {
     const image = await pixels(data);
     report({ status: "loading" });

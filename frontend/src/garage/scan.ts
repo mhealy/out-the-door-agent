@@ -1,5 +1,7 @@
 import { validateDocument } from "./worksheet";
 
+export type ScanPreview = { file: Blob; page?: number };
+
 export type ScanMessage =
   | { status: "loading" | "reading" }
   | { status: "done"; text: string }
@@ -7,7 +9,7 @@ export type ScanMessage =
 
 const failure = "Couldn’t read this photo. Use a clear, upright image of printed English text or enter the figures manually.";
 
-export async function scanPhoto(file: File, signal: AbortSignal, update: (status: string) => void) {
+export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status: string) => void = () => {}) {
   if (file.size > 10 * 1024 * 1024) throw new Error("Choose a photo up to 10 MB.");
   // Check signatures before treating user-controlled files as local images.
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());

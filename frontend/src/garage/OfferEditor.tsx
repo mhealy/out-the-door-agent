@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ClipboardCheck, FileText, LoaderCircle, Tag } from "lucide-react";
+import { ChevronDown, ClipboardCheck, Download, FileText, LoaderCircle, Tag } from "lucide-react";
 
 import { type Commit, useAction } from "./actions";
 import { compare, type Check } from "./api";
-import { blankListing, blankQuote, listingSchema, updateListing, type Listing, type Quote } from "./model";
+import { backup, download } from "./library";
+import { blankListing, blankQuote, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
 import { QuoteFields } from "./QuoteFields";
 import { QuoteSource } from "./QuoteSource";
 import { ReviewIssues } from "./QuoteReview";
@@ -69,6 +70,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<Check>();
+  const [unsaved, setUnsaved] = useState<Plan | null>(null);
   const { run, pending, error, setError } = useAction();
   const last = useRef<HTMLDivElement>(null);
   const hasChanges = input !== initial;
@@ -93,6 +95,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   }
 
   function replace(next: Listing) {
+    setUnsaved(null);
     setInput(next);
     setError("");
     setCheck(undefined);
@@ -130,7 +133,15 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     const next = updateListing(listing ?? initial, valid);
     const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
       : [...original.listings, next];
-    await run(() => commit({ ...original, listings }, listing ? "Offer updated." : "Offer saved."));
+    const copy = { ...original, listings };
+    await run(async () => {
+      try {
+        await commit(copy, listing ? "Offer updated." : "Offer saved.");
+      } catch (reason) {
+        setUnsaved(copy);
+        throw reason;
+      }
+    });
   }
 
   return <Modal eyebrow={original.name} title={revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} wide>
@@ -165,6 +176,14 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         <div ref={last} aria-live="polite">
           {check && <ReviewIssues check={check}/>}
           {error && <Alert>{error}</Alert>}
+          {error && unsaved && <div className="inset stack">
+            <p>Keep your edits in a backup. Restore it from My garage as a separate purchase.
+              This file includes the entire purchase, including private notes.</p>
+            <button type="button" className="btn ghost" onClick={() =>
+              download(backup(unsaved), "outthedoor-unsaved.json", "application/json")}>
+              <Download/>Download unsaved copy
+            </button>
+          </div>}
         </div>
       </div>
       <footer className="modal-actions">

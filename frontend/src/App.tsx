@@ -57,6 +57,8 @@ function Workspace() {
     queryFn: ({ signal }) => compare(plan!, signal),
     enabled: !!plan && !isAgent, retry: false,
     staleTime: 60_000, gcTime: 0,
+    // A quote can expire even when a buyer leaves the page open overnight.
+    refetchInterval: () => new Date().setUTCHours(24, 0, 1, 0) - Date.now(),
   });
   const link = (path: string) =>
     path === "/agent" || !plan ? path : `${path}?plan=${plan.id}`;
@@ -80,6 +82,19 @@ function Workspace() {
     const timer = setTimeout(() => notify(""), 3600);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  useEffect(() => {
+    // A read-only detail follows fresh checks and edits in other tabs. Editors
+    // keep their initial revision for optimistic conflict detection on save.
+    if (panel?.kind !== "details" || !plan || !report.data || library.isPending) return;
+    const i = plan.listings.findIndex((item) => item.offer.id === panel.entry.offer.id);
+    if (plan.id !== panel.original.id || i === -1) {
+      show(null);
+      notify("This offer is no longer in this purchase.");
+    } else if (panel.original !== plan || panel.entry.check !== report.data.results[i]) {
+      show({ ...panel, original: plan, entry: { ...plan.listings[i], check: report.data.results[i] } });
+    }
+  }, [panel, plan, report.data, library.isPending]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
@@ -184,7 +199,8 @@ function Workspace() {
       {panel && (panel.kind === "offer"
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
         : "entry" in panel
-          ? <OfferDetails panel={panel} show={show} commit={commit} />
+          ? <OfferDetails panel={panel} show={show} commit={commit}
+              stale={panel.original.id !== plan?.id || panel.original.revision !== plan.revision} />
           : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
               show={show} choose={choose} commit={commit} discard={discard} />)}
     </Suspense>

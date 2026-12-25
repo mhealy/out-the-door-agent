@@ -13,6 +13,7 @@ type Props = {
   panel: Extract<Panel, { entry: Entry }>;
   show: (panel: Panel | null) => void;
   commit: Commit;
+  stale: boolean;
 };
 
 function RecentChanges({ entry }: { entry: Entry }) {
@@ -31,7 +32,7 @@ function RecentChanges({ entry }: { entry: Entry }) {
   </section>;
 }
 
-function Draft({ panel, show }: Omit<Props, "commit">) {
+function Draft({ panel, show, stale }: Omit<Props, "commit">) {
   const { entry, original } = panel;
   const sample = original.id === exampleId;
   const goal = entry.check.issues.length ? "clarify" : Number(entry.check.subtotals.addon) ? "negotiate" : "confirm";
@@ -46,6 +47,7 @@ function Draft({ panel, show }: Omit<Props, "commit">) {
   return <Modal title={initial ? "Request a quote" : "Draft a message"} eyebrow={entry.dealer} onClose={() => exit(false)} wide>
     <div className="modal-body stack">
       {sample && <p className="example-note">Sample dealer · Practice draft</p>}
+      {stale && <Alert>The purchase changed in another tab. This draft still uses the earlier offer. Reopen the offer to check the latest figures.</Alert>}
       {!initial && <label className="field">Message goal
         <select value={purpose} onChange={(e) => setPurpose(e.target.value as typeof purpose)}>
           {entry.check.issues.length > 0 && <option value="clarify">Clarify missing details</option>}
@@ -60,19 +62,19 @@ function Draft({ panel, show }: Omit<Props, "commit">) {
     </div>
     <footer className="modal-actions split">
       <button className="btn ghost" onClick={() => exit(true)}><ChevronLeft />Offer</button>
-      <CopyButton value={draft} label="Copy message"/>
+      {!stale && <CopyButton value={draft} label="Copy message"/>}
     </footer>
   </Modal>;
 }
 
-export default function OfferDetails({ panel, show, commit }: Props) {
+export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const { entry, original } = panel;
   const { offer, check } = entry;
   const { quote } = offer;
   const sample = original.id === exampleId;
   const { pending, error, run } = useAction();
   const close = () => show(null);
-  if (panel.kind === "draft") return <Draft panel={panel} show={show} />;
+  if (panel.kind === "draft") return <Draft panel={panel} show={show} stale={stale}/>;
   if (panel.kind === "remove") return <Modal title={`Remove ${entry.dealer}?`} onClose={close} busy={pending}>
     <div className="modal-body stack">
       <p>This removes the {entry.vehicle} offer and its quote history from this purchase.</p>
@@ -93,7 +95,11 @@ export default function OfferDetails({ panel, show, commit }: Props) {
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
         <Status check={check} />
       </div>
-      {entry.url && <a href={entry.url} target="_blank" rel="noreferrer noopener" className="text-btn">Open listing <ExternalLink /></a>}
+      {(entry.url || (!sample && !quote)) && <div className="button-line">
+        {!sample && !quote && <button className="text-btn"
+          onClick={() => show({ kind: "offer", original, listing: entry })}><Pencil/>Edit listing</button>}
+        {entry.url && <a href={entry.url} target="_blank" rel="noreferrer noopener" className="text-btn">Open listing <ExternalLink /></a>}
+      </div>}
       <div className="detail-metrics">
         <span>Listed<strong>{money(offer.advertised_price)}</strong></span>
         <span>Written total<strong>{money(quote?.claimed_otd)}</strong></span>

@@ -351,3 +351,46 @@ test("a lower revised price cannot hide new conditions or inherit the first revi
   await expect(dialog(page)).toContainText("No financing or trade-in required.");
   await expectAccessible(page);
 });
+
+test("two tabs show current data and a stale edit can be rescued without overwriting", async ({ page, context }) => {
+  await start(page);
+  await button(page, "Save listing").click();
+  const row = (tab: Page) => tab.getByRole("button", { name: /Review Sunnyvale/ });
+  await expect(row(page)).toContainText("23,999");
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await row(other).click();
+
+  // The read-only view must follow this edit and keep the right identity.
+  await row(page).click();
+  await button(page, "Edit listing").click();
+  await field(page, "Listed price (optional)").fill("22100");
+  await button(page, "Save changes").click();
+  await expect(row(page)).toContainText("22,100");
+  await expect(dialog(other)).toContainText("22,100");
+
+  // Both editors start from the same version. Keep both people's work.
+  await button(other, "Edit listing").click();
+  await field(other, "Listed price (optional)").fill("20200");
+  await row(page).click();
+  await button(page, "Edit listing").click();
+  await field(page, "Listed price (optional)").fill("21100");
+  await button(page, "Save changes").click();
+  await expect(row(page)).toContainText("21,100");
+  await button(other, "Save changes").click();
+  await expect(other.getByRole("alert")).toContainText("newer version");
+  await expect(field(other, "Listed price (optional)")).toHaveValue("20200");
+  const saving = other.waitForEvent("download");
+  await button(other, "Download unsaved copy").click();
+  const file = await (await saving).path();
+  await page.reload();
+  await expect(row(page)).toContainText("21,100");
+  const original = page.url();
+  await button(page, "My garage").click();
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
+  await button(page, "Restore a copy").click();
+  await expect(row(page)).toContainText("20,200");
+  await expect(page).not.toHaveURL(original);
+  await page.goto(original);
+  await expect(row(page)).toContainText("21,100");
+});

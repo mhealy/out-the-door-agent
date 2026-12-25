@@ -4,6 +4,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.live_check import CHECKS, SingleResponse, run
+from app.providers.followup_drafting import OpenAIFollowupDrafter
+from app.providers.quote_extraction import OpenAIQuoteExtractor
+from app.providers.research_synthesis import OpenAIResearchSynthesizer
 
 
 @pytest.mark.parametrize("task", tuple(CHECKS))
@@ -28,3 +31,14 @@ async def test_missing_credential_stops_before_client_construction(monkeypatch):
         "app.live_check.get_settings", lambda: SimpleNamespace(ai_available=False)
     )
     assert await run(["quote"], "test-model") == 2
+
+
+@pytest.mark.parametrize(
+    "factory",
+    (OpenAIQuoteExtractor, OpenAIFollowupDrafter, OpenAIResearchSynthesizer),
+)
+async def test_in_app_clients_have_bounded_timeouts_and_no_extra_sdk_retries(factory):
+    provider = factory.from_api_key(api_key="unused-test-key", model="test-model")
+    async with provider._client as client:
+        assert client.max_retries == 0
+        assert 0 < client.timeout <= 75

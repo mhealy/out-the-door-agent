@@ -2,9 +2,8 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -29,7 +28,6 @@ from app.providers.dealer_messages import (
 from app.providers.inventory import FixtureInventoryProvider
 from app.providers.quote_extraction import (
     QuoteExtractionError,
-    QuoteExtractor,
     QuoteExtractorUnavailableError,
 )
 from app.providers.sample import SampleQuoteExtractor
@@ -84,10 +82,7 @@ def compare_payments(options: LoanComparison) -> list[LoanSummary]:
 
 
 @router.post("/read")
-async def read_quote(
-    request: ReadRequest,
-    extractor: Annotated[QuoteExtractor, Depends(get_live_quote_extractor)],
-) -> SuggestedQuote:
+async def read_quote(request: ReadRequest) -> SuggestedQuote:
     if request.mode == "local":
         return read_local(request.text)
     message = DealerMessage(
@@ -98,6 +93,9 @@ async def read_quote(
         received_at=datetime.now(UTC),
     )
     try:
+        # FastAPI resolves dependencies before validating the request body.
+        # Only construct a paid provider for an explicit, valid model request.
+        extractor = get_live_quote_extractor()
         return from_extraction(message, await extractor.extract(message))
     except QuoteExtractorUnavailableError as exc:
         raise HTTPException(

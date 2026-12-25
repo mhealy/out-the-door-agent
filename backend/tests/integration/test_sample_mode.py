@@ -93,3 +93,38 @@ async def test_live_mode_never_silently_substitutes_sample_answers(
     message = (await FixtureDealerMessageProvider().list_messages())[0]
     with pytest.raises(QuoteExtractorUnavailableError):
         await get_quote_extractor().extract(message)
+
+
+def test_free_reader_and_sample_paths_ignore_even_a_configured_model(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("OTD_OPENAI_API_KEY", "sentinel-disabled-no-network")
+
+    def forbidden(**kwargs):
+        pytest.fail("A free or invalid request constructed a paid client")
+
+    monkeypatch.setattr(
+        "app.providers.quote_extraction.OpenAIQuoteExtractor.from_api_key", forbidden
+    )
+    client = TestClient(app)
+    caps = client.get("/capabilities")
+    assert caps.json() == {"demo_mode": "sample", "ai_available": True}
+    assert "sentinel" not in caps.text
+    assert client.get("/buyer/example").status_code == 200
+    assert (
+        client.post(
+            "/buyer/read", json={"mode": "local", "text": "OTD $23,220"}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post("/buyer/read", json={"mode": "openai", "text": ""}).status_code
+        == 422
+    )
+    assert client.post("/buyer/read", json={"text": "OTD $23,220"}).status_code == 422
+    assert (
+        client.post(
+            "/quotes/analyze", json={"message_id": "msg-explicit-no-addons"}
+        ).status_code
+        == 200
+    )

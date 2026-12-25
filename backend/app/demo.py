@@ -451,20 +451,30 @@ def _inspect_sqlite_store(
 
 def _frontend_target_detail(target: str) -> str:
     normalized = target.strip()
-    parsed = urlparse(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Frontend API target must be an absolute HTTP(S) URL.")
-    return normalized
+    try:
+        parsed = urlparse(normalized)
+        if (
+            parsed.scheme in {"http", "https"}
+            and parsed.hostname
+            and parsed.port != 0
+            and parsed.username is None
+            and not (parsed.query or parsed.fragment)
+            and not any(c.isspace() or c == "\\" for c in normalized)
+        ):
+            return f"{parsed.scheme}://{parsed.netloc}"
+    except ValueError:
+        # URL parsing errors can include the malformed input.
+        pass
+    raise ValueError("Use an HTTP(S) API target without credentials, query or fragment.")
 
 
 def _configured_frontend_api_target() -> str:
-    process_value = os.getenv("VITE_API_BASE_URL")
-    if process_value is not None:
-        return process_value
-    file_value = dotenv_values(ROOT_ENV_FILE).get("VITE_API_BASE_URL")
-    if file_value is not None:
-        return file_value
-    return "http://localhost:8000"
+    file = dotenv_values(ROOT_ENV_FILE)
+    return (
+        os.getenv("OTD_API_TARGET", file.get("OTD_API_TARGET"))
+        or os.getenv("VITE_API_BASE_URL", file.get("VITE_API_BASE_URL"))
+        or "http://127.0.0.1:8000"
+    )
 
 
 def preflight_demo(

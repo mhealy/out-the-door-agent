@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_live_quote_extractor
 from app.main import app
 from app.providers.dealer_messages import FixtureDealerMessageProvider
 from app.providers.quote_extraction import (
@@ -98,13 +97,10 @@ def test_whole_amount_tokens_do_not_alias_other_prices():
 
 
 @pytest.fixture
-def reader():
+def reader(monkeypatch: pytest.MonkeyPatch):
     extractor = AsyncMock()
-    app.dependency_overrides[get_live_quote_extractor] = lambda: extractor
-    try:
-        yield TestClient(app), extractor
-    finally:
-        del app.dependency_overrides[get_live_quote_extractor]
+    monkeypatch.setattr("app.api.buyer.get_live_quote_extractor", lambda: extractor)
+    return TestClient(app), extractor
 
 
 def test_local_and_invalid_requests_never_invoke_the_model(reader):

@@ -25,8 +25,10 @@ services:
         - python
         - -c
         - >-
-          import urllib.request;
-          urllib.request.urlopen("http://localhost:8000/health", timeout=2)
+          import http.client;
+          conn = http.client.HTTPConnection('127.0.0.1', 8000, timeout=2);
+          conn.request('GET', '/health');
+          raise SystemExit(conn.getresponse().status != 200)
       interval: 5s
       timeout: 3s
       retries: 10
@@ -40,6 +42,16 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${OTD_FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -Y off -qO /dev/null http://127.0.0.1/
+          && wget -Y off -qO /dev/null http://127.0.0.1/api/health
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 5s
 
 volumes:
   backend-data:

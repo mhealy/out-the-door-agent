@@ -64,6 +64,25 @@ async function useQuote(page: Page) {
   await expect(dialog(page)).toContainText("Ready to compare");
 }
 
+test("the help dialog explains data sharing before a buyer uses the garage or agent", async ({ page }) => {
+  const assets: string[] = [];
+  page.on("request", (r) => assets.push(r.url()));
+  await page.goto("/");
+  await expect(button(page, "Use my quotes")).toBeVisible();
+  await button(page, "Help and privacy").click();
+  await expect(dialog(page)).toContainText("Photos and PDFs");
+  await expect(dialog(page)).toContainText("plain text");
+  await expect(dialog(page)).toContainText("Send text to OpenAI");
+  expect(assets.filter((url) => /AgentDemo-|traineddata|tesseract-core|pdf\.worker/.test(url))).toEqual([]);
+  await expectAccessible(page);
+  await dialog(page).getByRole("link", { name: "agent demo" }).click();
+  await expect(button(page, "Search inventory")).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(button(page, "Use my quotes")).toBeVisible();
+  await expectAccessible(page);
+});
+
 test("sample ranking, dealer evidence, two-way comparison and safe export", async ({ page, isMobile }) => {
   await page.goto("/");
   await expect(page.getByText("2 of 3 comparable")).toBeVisible();

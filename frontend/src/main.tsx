@@ -5,8 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import "@fontsource-variable/dm-sans/index.css";
 import "./garage/base.css";
-import "./styles.css";
-import "./agent.css";
 import "./garage/overview.css";
 import "./garage/forms.css";
 import "./garage/pages.css";

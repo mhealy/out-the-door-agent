@@ -42,8 +42,11 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         <h3>You control contact</h3>
         <p>Drafts are yours to copy and send. The <Link to="/agent" onClick={close}>agent demo</Link> uses sample dealers and simulated delivery.</p>
         <h3>Where your information goes</h3>
-        <p>Personal purchases are saved in this browser. Export a backup from My garage before switching browsers or clearing site data. A backup contains the original quote text.</p>
-        <p>The app server processes quote text and numbers for checks without saving them. PDFs are read in your browser. Only choosing “Read with OpenAI” sends the displayed text to OpenAI. Remove personal details first.</p>
+        <p>Photos and PDFs are read in your browser. A scan can miss digits or fine print. Check the original and remove personal details from the text before using it.</p>
+        <p>Use a trusted, private server. It checks the quote text, vehicle ID and amounts without saving them. For your own quotes, only confirming “Send text to OpenAI” shares the displayed text with OpenAI and uses the server’s paid account.</p>
+        <h3>Keep a private copy</h3>
+        <p>Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage. It includes quote history and private notes in plain text.</p>
+        <p>Sharing with a dealer? Use the dealer visit sheet to leave out your budget, notes and other offers.</p>
       </div>
     </Modal>;
   }

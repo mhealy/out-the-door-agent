@@ -208,7 +208,7 @@ describe("durable purchase workspace routing", () => {
     });
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
 
     const startButton = screen.getByRole("button", { name: "Start buying agent" });
@@ -261,7 +261,7 @@ describe("durable purchase workspace routing", () => {
     });
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
@@ -312,7 +312,7 @@ describe("durable purchase workspace routing", () => {
     });
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
@@ -368,7 +368,7 @@ describe("durable purchase workspace routing", () => {
     });
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
@@ -415,7 +415,7 @@ describe("durable purchase workspace routing", () => {
     });
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));

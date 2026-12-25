@@ -5,6 +5,8 @@ import {
   ArrowLeft, ArrowRight, FileSearch, History, Inbox, ListChecks, Route, Search, ShieldCheck,
 } from "lucide-react";
 import { apiBase as apiBaseUrl, getCapabilities } from "./garage/api";
+import "./styles.css";
+import "./agent.css";
 
 import type { OutreachCandidate } from "./components/OutreachApproval";
 import {
@@ -248,7 +250,7 @@ function CandidateGrid({
   </>;
 }
 
-export function AgentDemo() {
+export default function AgentDemo() {
   const [goal, setGoal] = useState(exampleGoal);
   const [params] = useSearchParams();
   const purchaseId = params.get("purchase")?.trim();

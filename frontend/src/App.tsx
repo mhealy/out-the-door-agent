@@ -6,7 +6,6 @@ import {
   Plus, Route,
 } from "lucide-react";
 
-import { AgentDemo } from "./AgentDemo";
 import { compare, getExample } from "./garage/api";
 import { forget, loadPlans, remember, rememberedPlan, save } from "./garage/library";
 import { exampleId, type Plan } from "./garage/model";
@@ -16,6 +15,7 @@ import { Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 import { SavedOffers } from "./garage/SavedOffers";
 
+const AgentDemo = lazy(() => import("./AgentDemo"));
 const Comparison = lazy(() => import("./garage/Comparison"));
 const Financing = lazy(() => import("./garage/Financing"));
 const DealerVisit = lazy(() => import("./garage/DealerVisit"));
@@ -181,7 +181,9 @@ function Workspace() {
       </div>
     </header>
     <div id="main" tabIndex={-1}>
-      {isAgent ? <div className="agent-root"><AgentDemo /></div> :
+      {isAgent ? <Suspense fallback={<Pending />}>
+        <div className="agent-root"><AgentDemo /></div>
+      </Suspense> :
         <main className="frame garage-main">
           {library.error && <Alert>Browser storage is unavailable. You can explore the example, but saving needs access to site data.</Alert>}
           {explicitId && explicitId !== exampleId && !library.isPending && !personal &&

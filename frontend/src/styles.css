@@ -479,7 +479,7 @@ button.evidence-trigger.research-source-trigger {
 }
 
 .message-meta,
-.muted,
+:where(.agent-root, .outreach-backdrop) .muted,
 .item-detail {
   color: #576962;
 }

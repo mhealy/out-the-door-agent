@@ -55,6 +55,17 @@ _CREDIT = re.compile(
 _NO_DEALER_FEES = re.compile(
     r"\bno (?:dealer|dealership) fees\b(?=\s*(?:$|[.;,!\n]))", re.IGNORECASE
 )
+# Only inherit joint terms when the dealer explicitly applies them to both
+# products in a price pair. Never infer add-ons by closing a gap in a total.
+_PRODUCT = r"[A-Za-z][\w-]{0,19}(?: [\w-]{1,20}){0,4}"
+_PRODUCT_PRICE = r"\$\s*[\d,]{1,10}(?:\.\d{1,2})?"
+_PAIR = re.compile(
+    r"\b(?:delivered with|(?:dealer[- ]installed )?(?:add[- ]?ons|accessories|products):)\s+"
+    rf"(?P<first>{_PRODUCT}) for (?P<a>{_PRODUCT_PRICE}) and "
+    rf"(?P<second>{_PRODUCT}) for (?P<b>{_PRODUCT_PRICE})[.;,]\s*"
+    r"both(?: accessories| products| add[- ]?ons)? are (?P<terms>mandatory|required|optional|removable)\b",
+    re.IGNORECASE,
+)
 _ESTIMATE = re.compile(
     r"\b(?:approx(?:\.|imate|imately)?|est(?:\.|imate|imated)?|not (?:a|an)|"
     r"projected|possible|target|monthly|hypothetical|starting at|proposed|around)"
@@ -74,7 +85,7 @@ _MARKERS = (
         "government",
         (
             r"(?:sales |state |county |vehicle |local |government )?tax(?:es)?(?:[, ]+title[, ]+(?:and |& )?(?:license|registration))?|"
-            r"title(?: and | & |/)(?:license|registration)|ttl|t[t&]l|title|registration|license|dmv|government fees?"
+            r"title(?: and | & | */ *)(?:license|registration)|ttl|t[t&]l|title|registration|license|dmv|government fees?"
         ),
     ),
     (
@@ -96,6 +107,7 @@ _MARKERS = (
 # Match a short label immediately before a number. Deliberately skip amounts
 # embedded in names, installment terms and qualifiers such as "starting at".
 _QUALIFIERS = {
+    "government": r"(?: *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?",
     "selling_price": r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17})?",
     "claimed_otd": (
         r"(?: shown| (?:with|after) (?:that |the )?"
@@ -270,6 +282,15 @@ def scan_source(text: str) -> SourceFacts:
             if any(c.isdigit() for c in stock)
         },
     )
+    pairs = {}
+    for match in _PAIR.finditer(text):
+        kind = (
+            "optional"
+            if match["terms"].lower() in ("optional", "removable")
+            else "addon"
+        )
+        for key, name in (("a", "first"), ("b", "second")):
+            pairs[match.start(key)] = (match[name], kind, match[0])
     tokens = merge(
         AMOUNT.finditer(text), _NO_DEALER_FEES.finditer(text), key=lambda t: t.start()
     )
@@ -286,6 +307,11 @@ def scan_source(text: str) -> SourceFacts:
         if _INSTALLMENT.match(text[token.end() : token.end() + 40]):
             continue
         amount = as_decimal(token)
+        if pair := pairs.get(token.start()):
+            name, kind, excerpt = pair
+            facts.amounts.setdefault(("addon", amount), []).append(token[0])
+            facts.charges.append((Charge(kind=kind, name=name, amount=amount), excerpt))
+            continue
         match = _label(text, token)
         group, name, excerpt = match or ("unlabeled", "", token[0])
         if group == "excluded":
@@ -319,6 +345,19 @@ def read_local(text: str) -> SuggestedQuote:
     draft.reference = next(iter(facts.vins or facts.stocks), "")
     quote.terms = facts.terms
     quote.expires_on = facts.expires_on
+    unassigned = [
+        token
+        for (group, _), tokens in facts.amounts.items()
+        if group == "unlabeled"
+        for token in tokens
+        if token.startswith("$")
+    ]
+    if unassigned:
+        examples = ", ".join(unassigned[:4])
+        more = " and others" if len(unassigned) > 4 else ""
+        draft.notes.append(
+            f"Left out amounts without a clear label ({examples}{more}). Check for additional charges or discounts."
+        )
     if re.search(
         r"\b(?:rebates?|trade assistance|incentives?|discounts?)\b", text, re.IGNORECASE
     ):

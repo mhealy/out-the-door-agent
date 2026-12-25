@@ -303,3 +303,41 @@ def test_comparison_displays_the_restrictive_terms_and_first_deadline_it_actuall
     assert result(offer(expires_on="2026-09-02")).results[0].valid_through == date(
         2026, 9, 2
     )
+
+
+@pytest.mark.parametrize(
+    ("line", "charge_type", "amount"),
+    [
+        ("Mandatory destination fee $575.", "dealer", "575"),
+        ("Required county tax $35.", "government", "35"),
+        ("A required processing charge of $250.", "dealer", "250"),
+    ],
+)
+def test_review_cannot_discard_explicitly_required_fees(line, charge_type, amount):
+    row = result(offer(source=WRITTEN["source"] + " " + line)).results[0]
+    assert not row.rank
+    assert "source" in {issue.code for issue in row.issues}
+    assert row.difference == 0
+
+    new_total = Decimal(WRITTEN["claimed_otd"]) + Decimal(amount)
+    corrected = result(
+        offer(
+            source=WRITTEN["source"].replace("$30,200.50", f"${new_total}")
+            + " "
+            + line,
+            claimed_otd=str(new_total),
+            charges=[
+                *WRITTEN["charges"],
+                {"kind": charge_type, "name": "Extra fee", "amount": amount},
+            ],
+        )
+    )
+    assert corrected.best_ids == ["one"]
+
+
+def test_repeated_mention_of_one_labeled_fee_does_not_double_count_it():
+    row = result(
+        offer(source=WRITTEN["source"] + " Fee recap. DOC $250. Tax $1,850.")
+    ).results[0]
+    assert row.rank == 1
+    assert row.calculated_total == Decimal("30200.50")

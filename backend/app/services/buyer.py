@@ -174,7 +174,17 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
     evidence = amount_evidence(quote, source)
     if quote.source:
         missing = amount_fields(quote).keys() - evidence.keys()
-        if missing or source.too_long:
+        # Evidence also has to work in the other direction. An omitted line
+        # can leave a plausible but incomplete total. A repeated mention of
+        # the same labeled fee should not require paying it twice.
+        fee_lines = {
+            (line.kind, line.name.casefold(), line.amount)
+            for line, _ in source.charges
+            if line.kind in ("dealer", "government") and line.amount
+        }
+        expected_fees = Counter((kind, amount) for kind, _, amount in fee_lines)
+        entered_fees = Counter((line.kind, line.amount) for line in quote.charges)
+        if missing or source.too_long or not expected_fees <= entered_fees:
             issue(
                 "source",
                 "Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",

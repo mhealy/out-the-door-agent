@@ -316,3 +316,72 @@ def test_explicit_absence_of_dealer_fees_is_supported_by_words_rather_than_a_fak
     assert body["best_ids"] == ["one"]
     assert body["results"][0]["evidence"]["charges.0"] == "No dealer fees"
     assert read_local("No dealer fees waived.").quote.charges == []
+
+
+async def test_local_reader_keeps_explicit_joint_product_terms_and_exact_amounts():
+    original = await FixtureDealerMessageProvider().get_message("msg-mandatory-addons")
+    draft = read_local(original.body)
+    assert draft.quote.addons == "listed"
+    assert [(c.name, c.amount) for c in draft.quote.charges if c.kind == "addon"] == [
+        ("Ceramic Shield", 1299),
+        ("SecureTrack theft recovery", 596),
+    ]
+    assert draft.quote.reviewed is False
+    assert all(excerpt in original.body for excerpt in draft.evidence.values())
+    for i in range(2):
+        assert "mandatory" in draft.evidence[f"charges.{i}"]
+
+    body = draft.quote.model_dump(mode="json") | {"reviewed": True}
+    client = TestClient(app)
+    result = client.post(
+        "/buyer/compare", json={"offers": [{"id": "x", "quote": body}]}
+    ).json()
+    assert result["best_ids"] == ["x"]
+    assert result["results"][0]["subtotals"]["addon"] == "1895"
+
+
+def test_two_products_must_have_explicit_terms_before_becoming_required():
+    pair = (
+        "Dealer-installed accessories: Ceramic Shell for $440 and Floor Mats for $205."
+    )
+    optional = read_local(pair + " Both accessories are optional.")
+    assert [(c.kind, c.amount) for c in optional.quote.charges] == [
+        ("optional", 440),
+        ("optional", 205),
+    ]
+    for phrase in (
+        "",
+        " Both are included in the price.",
+        " Only the mats are required.",
+    ):
+        draft = read_local(pair + phrase)
+        assert draft.quote.addons == "unknown"
+        assert not draft.quote.charges
+        assert any("$440" in note and "$205" in note for note in draft.notes)
+
+
+def test_unrecognized_dollars_are_visible_without_inventing_price_labels():
+    draft = read_local(
+        "Stock 75191. MSRP $41,000. Sale price $39,000. Ultra Guard $895. "
+        "Preferred cover $349. Your payment is $599/mo. OTD $42,000."
+    )
+    assert not draft.quote.charges
+    assert any("$895" in note and "$349" in note for note in draft.notes)
+    assert all(
+        "75191" not in n and "$599" not in n and "$41,000" not in n for n in draft.notes
+    )
+
+
+@pytest.mark.parametrize(
+    "tax", ["Sales tax (6.25%):", "State tax @ 6.25%", "Tax 6.25%"]
+)
+def test_tax_rate_is_distinct_from_the_written_tax_dollars(tax):
+    draft = read_local(
+        f"Selling price $20,000. {tax} $1,250. Title / registration: $115."
+    )
+    assert [(c.kind, c.amount) for c in draft.quote.charges] == [
+        ("government", 1250),
+        ("government", 115),
+    ]
+    assert draft.evidence["charges.0"] == f"{tax} $1,250"
+    assert not read_local(f"Selling price $20,000. {tax}").quote.charges

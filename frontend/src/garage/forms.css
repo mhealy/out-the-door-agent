@@ -79,6 +79,11 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .disclosure[open] summary > svg { transform: rotate(180deg); }
 .disclosure > .stack { padding: 4px 15px 16px; }
 .quote-source { gap: 12px; }
+.photo-proof { gap: 10px; }
+.photo-frame { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.photo-frame img { display: block; width: 100%; }
+.photo-frame.zoom img { width: max(900px, 165%); max-width: none; }
+.photo-proof > .text-btn { align-self: flex-start; }
 .quote-source .field + .hint, .worksheet .hint { margin-top: -4px; }
 .reading-preview { gap: 10px; }
 .reading-preview dd { font-size: 14px; }

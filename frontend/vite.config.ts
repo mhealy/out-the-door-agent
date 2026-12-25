@@ -1,4 +1,5 @@
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
@@ -15,6 +16,12 @@ export default defineConfig(({ mode }) => {
   return {
     envDir: "..",
     plugins: [react()],
+    // This package exports its JS entry only. Serve the two WASM assets
+    // locally for the scan worker, independent of the deployment origin.
+    resolve: { alias: {
+      "@ocr-core": fileURLToPath(new URL("./node_modules/tesseract-wasm/dist", import.meta.url)),
+    } },
+    build: { license: { fileName: "third-party-licenses.md" } },
     server: { proxy, strictPort: true },
     preview: { proxy },
     test: {

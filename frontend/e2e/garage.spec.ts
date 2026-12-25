@@ -166,7 +166,7 @@ test("extracts selectable text from a PDF locally, with no silent model requests
   });
   await start(page);
   await button(page, "Written quote").click();
-  await dialog(page).locator('input[type="file"]').setInputFiles({ name: "dealer.pdf", mimeType: "application/pdf", buffer: pdf });
+  await dialog(page).locator('input[accept*=".pdf"]').setInputFiles({ name: "dealer.pdf", mimeType: "application/pdf", buffer: pdf });
   await expect(field(page, "Dealer text (optional)")).toHaveValue(/OTD is \$27,125/, { timeout: 15_000 });
   expect(reads).toEqual([]);
   await useQuote(page);
@@ -461,4 +461,71 @@ test("filtered print and CSV never disclose a hidden dealer or its price in the 
   expect(printed).toContain("Houston Hyundai");
   expect(printed).toContain("Katy Hyundai");
   expect(printed).not.toMatch(/Baytown|40,315|1,465/);
+});
+
+
+test("scans a dealer photo on this device, with an editable transcription and no automatic upload", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setViewportSize({ width: 1220, height: 680 });
+  await source.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><pre style="font: 36px/1.65 Arial, sans-serif;padding:48px;background:white">' + quote + '</pre>');
+  const jpeg = await source.locator("pre").screenshot({ type: "jpeg", quality: 93 });
+  await source.close();
+  const files: string[] = [];
+  const writes: string[] = [];
+  const remote: string[] = [];
+  page.on("request", (req) => {
+    if (/traineddata|tesseract-core/.test(req.url())) files.push(req.url());
+    if (req.method() === "POST") writes.push(req.url());
+    if (/^https?:/.test(req.url()) && new URL(req.url()).hostname !== "127.0.0.1") remote.push(req.url());
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  await expect(button(page, "Scan photo")).toBeVisible();
+  await expect(field(page, "Dealer text (optional)")).toBeVisible();
+  expect(files).toHaveLength(0);
+  const before = writes.length;
+  const choose = page.waitForEvent("filechooser");
+  await button(page, "Scan photo").click();
+  await (await choose).setFiles({ name: "quote.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  const text = field(page, "Dealer text (optional)");
+  await expect(text).toHaveValue(/27,125/, { timeout: 25_000 });
+  await expect(text).toHaveValue(/24,500/);
+  await expect(dialog(page).getByRole("img", { name: /original quote photo/i })).toBeVisible();
+  expect(files.some((f) => f.includes("traineddata"))).toBe(true);
+  expect(files.some((f) => f.includes("tesseract-core"))).toBe(true);
+  expect(remote).toEqual([]);
+  expect(writes).toHaveLength(before);
+  await expect(field(page, "Selling price")).toBeEmpty();
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await expectAccessible(page);
+  await button(page, "Remove photo preview").click();
+  await expect(dialog(page).getByRole("img")).toHaveCount(0);
+  await expect(text).toHaveValue(/27,125/);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await button(page, "My garage").click();
+  await button(page, "Download backup for Honda Civic Sport").click();
+  const archive = await readFile(await (await download).path(), "utf8");
+  expect(archive).toContain("27,125");
+  expect(archive).not.toMatch(/data:image|blob:|quote\.jpg/);
+  expect(archive.length).toBeLessThan(8000);
+});
+
+test("an unreadable photo leaves the existing quote and figures untouched", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill("Original offer");
+  await field(page, "Selling price").fill("24500");
+  page.on("dialog", (d) => d.accept());
+  const choose = page.waitForEvent("filechooser");
+  await button(page, "Scan photo").click();
+  await (await choose).setFiles({
+    name: "quote.png", mimeType: "image/png", buffer: Buffer.from("Invalid image data"),
+  });
+  await expect(page.getByRole("alert")).toContainText(/photo|image/i);
+  await expect(field(page, "Dealer text (optional)")).toHaveValue("Original offer");
+  await expect(field(page, "Selling price")).toHaveValue("24500");
+  await expect(button(page, "Save offer")).toBeEnabled();
 });

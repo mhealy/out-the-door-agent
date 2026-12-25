@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, FileUp, LoaderCircle, ScanText, Sparkles } from "lucide-react";
+import { Camera, Check, FileUp, LoaderCircle, ScanText, Sparkles } from "lucide-react";
 
 import { getCapabilities, readQuote } from "./api";
 import { loadDocument } from "./document";
+import { PhotoProof } from "./PhotoProof";
+import { scanPhoto } from "./scan";
 import { chargeLabels, termsLabels, type Listing } from "./model";
 import { Alert, dateText, money } from "./ui";
 import { applyReading } from "./worksheet";
 
 type Reading = Awaited<ReturnType<typeof readQuote>>;
-type Activity = "file" | "local" | "openai";
+type Activity = "file" | "photo" | "local" | "openai";
 
 function Preview({ reading, listing, apply, cancel }: {
   reading: Reading; listing: Listing; apply: () => void; cancel: () => void;
@@ -50,6 +52,9 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
   const textBox = useRef<HTMLTextAreaElement>(null);
   const [rejected, setRejected] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [scanStatus, setScanStatus] = useState("");
   const request = useRef<AbortController | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [error, setError] = useState("");
@@ -70,13 +75,20 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     const current = new AbortController();
     request.current = current;
     setActivity(action);
+    setScanStatus("Opening photo…");
     setBusy(true);
-    const timeout = window.setTimeout(() => current.abort("timeout"), action === "file" ? 25_000 : 100_000);
+    const timeout = window.setTimeout(() => current.abort("timeout"),
+      action === "file" ? 25_000 : action === "photo" ? 45_000 : 100_000);
     try {
       if (selected) {
-        const text = await loadDocument(selected, current.signal);
-        if (!current.signal.aborted) onText(text);
-      } else if (action !== "file") {
+        const text = action === "photo"
+          ? await scanPhoto(selected, current.signal, setScanStatus)
+          : await loadDocument(selected, current.signal);
+        if (!current.signal.aborted) {
+          setPhoto(action === "photo" ? selected : null);
+          onText(text);
+        }
+      } else if (action === "local" || action === "openai") {
         const result = await readQuote(source, action, current.signal);
         if (!current.signal.aborted) setReading(result);
       }
@@ -99,8 +111,17 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
         event.target.value = "";
         if (selected && (!source || window.confirm("Replace the text below with this document?"))) void run("file", selected);
       }}/>
-      <button type="button" className="text-btn" disabled={busy} onClick={() => file.current?.click()}><FileUp />Import PDF or TXT</button>
+      <input ref={camera} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+        const selected = event.target.files?.[0];
+        event.target.value = "";
+        if (selected && (!source || window.confirm("Replace the text below if the photo scan succeeds?"))) void run("photo", selected);
+      }}/>
+      <div className="button-line">
+        <button type="button" className="text-btn" disabled={busy} onClick={() => camera.current?.click()}><Camera />Scan photo</button>
+        <button type="button" className="text-btn" disabled={busy} onClick={() => file.current?.click()}><FileUp />Import PDF or TXT</button>
+      </div>
     </div>
+    {photo && <PhotoProof file={photo} dismiss={() => setPhoto(null)}/>}
     <label className="field">Dealer text (optional)
       <textarea ref={textBox} rows={5} placeholder="Paste one itemized quote here or enter the figures below."
         value={source} readOnly={busy} aria-invalid={rejected} onChange={(event) => {
@@ -119,7 +140,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     </label>
     <p className="hint">Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote.</p>
     {activity ? <div className="button-line">
-      <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" : "Reading quote…"}</span>
+      <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" : activity === "photo" ? scanStatus : "Reading quote…"}</span>
       <button type="button" className="text-btn" onClick={() => request.current?.abort()}>
         {activity === "openai" ? "Stop waiting" : "Stop"}
       </button>

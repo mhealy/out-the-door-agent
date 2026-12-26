@@ -11,6 +11,18 @@ After required products, taxes and fees, Houston costs **$1,465 more**.
 A third dealer quotes $40,250 with a qualifying trade. That offer stays visible
 and out of the cash ranking.
 
+## Take the garage offline
+
+The [portable edition](docs/PORTABLE.md) runs the garage in a single HTML
+file. Download it to a computer, open it in a current desktop browser and
+choose **Use my quotes**. Quote reading, photo and PDF imports, comparisons
+and financing run entirely on your device. Use **Save copy** for each
+purchase before closing or reloading. Reopen the JSON file with **My
+garage → Import backup**. Both editions understand the same backups.
+
+Use the server edition below for automatic browser storage, optional
+OpenAI readings or the simulated agent.
+
 ## Start with Docker
 
 From the repository root, with a recent Docker Compose and BuildKit installed, run
@@ -51,7 +63,7 @@ The separate **Agent demo** runs a guided search with sample dealers, individual
 approvals, simulated delivery, cited responses and add-on research. It cannot
 contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
 
-## Privacy and limits
+## Privacy and limits on the server edition
 
 - Personal purchases live in **IndexedDB** for this browser, profile and site
   address. Switching between `localhost`, `127.0.0.1`, a preview, or another port

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { parseExample, quoteSchema, type Loan, type Plan, type Quote } from "./model";
+import { parseExample, quoteSchema, type Loan, type Plan } from "./model";
+import { readReport } from "./review";
+export type { Check, Report } from "./review";
 
 export const apiBase = (import.meta.env.VITE_PUBLIC_API_URL || "/api").replace(/\/$/, "");
 
@@ -40,36 +42,11 @@ export async function getExample() {
   return parseExample(await request("/buyer/example"));
 }
 
-export type Check = {
-  id: string;
-  status: "listing" | "incomplete" | "expired" | "conditional" | "mismatch" | "ready";
-  effective_terms: Quote["terms"];
-  restrictions?: Quote["terms"][];
-  valid_through: string | null;
-  rank: number | null;
-  calculated_total: string | null;
-  difference: string | null;
-  delta_from_listing: string | null;
-  budget_remaining: string | null;
-  finance_price?: string | null;
-  subtotals: Record<"dealer" | "government" | "addon" | "optional" | "credit", string | null>;
-  issues: { code: string; detail: string; request: string | null; excerpts?: string[] }[];
-  evidence: Record<string, string>;
-};
-
-export type Report = {
-  results: Check[];
-  best_ids: string[];
-  savings: string | null;
-  as_of: string;
-};
-
-export function compare(plan: Plan, signal?: AbortSignal) {
+export async function compare(plan: Plan, signal?: AbortSignal) {
   // Limit the request to current figures and their written source. Personal notes,
   // bookmarks, quote history, dealer names and location stay in this browser.
-  return request<Report>("/buyer/compare", {
-    offers: plan.listings.map(({ offer }) => offer), budget: plan.budget,
-  }, signal);
+  const offers = plan.listings.map(({ offer }) => offer);
+  return readReport(await request("/buyer/compare", { offers, budget: plan.budget }, signal), offers, plan.budget);
 }
 
 const suggestion = z.object({

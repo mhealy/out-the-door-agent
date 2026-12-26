@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+
+import { blankListing, blankQuote, type Listing } from "./model";
+import { readReport } from "./review";
+
+const quote = {
+  ...blankQuote(), reviewed: true, terms: "cash" as const, addons: "none" as const,
+  selling_price: "20100", claimed_otd: "22200.5",
+  charges: [
+    { kind: "dealer" as const, name: "Doc", amount: "100" },
+    { kind: "government" as const, name: "Tax", amount: "2000.5" },
+  ],
+};
+const offers: Listing["offer"][] = [
+  { ...blankListing().offer, id: "east", quote },
+  { ...blankListing().offer, id: "west", quote: null },
+];
+const verified = {
+  id: "east", status: "ready", effective_terms: "cash", valid_through: null,
+  rank: 1, calculated_total: "22200.50", difference: "0.00", delta_from_listing: null,
+  budget_remaining: null, finance_price: null, restrictions: [],
+  subtotals: { dealer: "100", government: "2000.50", addon: null, optional: null, credit: null },
+  issues: [], evidence: {},
+};
+const listing = {
+  ...verified, id: "west", status: "listing", effective_terms: "unknown", rank: null,
+  calculated_total: null, difference: null,
+  subtotals: { ...verified.subtotals, dealer: null, government: null },
+  issues: [{ code: "quote", detail: "Only a listing", request: "Please send the written quote." }],
+};
+const review = { as_of: "2026-09-08", best_ids: ["east"], savings: null, results: [verified, listing] };
+
+describe("the boundary between saved offers and their current checks", () => {
+  it("joins by identifier and preserves the buyer’s order", () => {
+    const incoming = { ...review, results: [listing, verified] };
+    expect(readReport(incoming, offers)).toEqual(review);
+    expect(incoming.results[0]).toBe(listing);
+  });
+
+  it.each([
+    { as_of: "2026-09-31" }, { savings: "100" }, { best_ids: [] }, { best_ids: ["west"] },
+    { best_ids: ["east", "east"] }, { results: [verified] },
+    { results: [verified, verified] }, { results: [verified, listing, listing] },
+    { results: [{ ...verified, id: "north" }, listing] },
+    { results: [verified, { ...listing, rank: 1 }] },
+    { results: [verified, { ...listing, issues: [] }] },
+  ])("rejects contradictory or incomplete reports (%#)", (patch) => {
+    expect(() => readReport({ ...review, ...patch }, offers)).toThrow(/verify/i);
+  });
+
+  it.each([
+    { calculated_total: "22200.51" }, { calculated_total: 22200.50 }, { calculated_total: "2.2E4" },
+    { calculated_total: null }, { difference: "-0.01" }, { difference: null }, { rank: null },
+    { valid_through: "2026-09-07" }, { effective_terms: "unknown" }, { restrictions: ["trade"] },
+    { issues: listing.issues }, { subtotals: null }, { finance_price: "22200.50" },
+  ])("never attaches a contradictory recommendation to a saved offer (%#)", (patch) => {
+    expect(() => readReport({ ...review, results: [{ ...verified, ...patch }, listing] }, offers)).toThrow(/verify/i);
+  });
+
+  it("binds a recommendation to the actual buyer review and written amount", () => {
+    for (const changed of [{ ...quote, reviewed: false }, { ...quote, expires_on: "2026-09-07" },
+      { ...quote, claimed_otd: "22201" }, { ...quote, terms: "finance" as const }, null]) {
+      expect(() => readReport(review, [{ ...offers[0], quote: changed }, offers[1]])).toThrow(/verify/i);
+    }
+  });
+
+  it("checks ties and cents across the summary and individual prices", () => {
+    const another = { ...offers[0], id: "west" };
+    const tie = { ...review, best_ids: ["east", "west"], savings: "0", results: [verified, { ...verified, id: "west" }] };
+    expect(readReport(tie, [offers[0], another]).savings).toBe("0");
+    const second = { ...another, quote: { ...quote, claimed_otd: "22200.51", selling_price: "20100.01" } };
+    const pair = { ...review, savings: "0.01", results: [verified, { ...verified, id: "west", rank: 2, calculated_total: "22200.51" }] };
+    expect(readReport(pair, [offers[0], second]).savings).toBe("0.01");
+    expect(() => readReport({ ...pair, savings: "0.02" }, [offers[0], second])).toThrow(/verify/i);
+    expect(() => readReport({ ...tie, savings: "0.01" }, [offers[0], another])).toThrow(/verify/i);
+  });
+
+  it("rejects a stale loan price and never retains headroom for a conditional offer", () => {
+    const row = { ...verified, rank: null, status: "conditional", effective_terms: "finance",
+      budget_remaining: "500", finance_price: "22200.50", restrictions: ["finance"],
+      issues: [{ code: "conditional", detail: "Financing required", request: null }] };
+    const response = { ...review, results: [row], best_ids: [] };
+    expect(readReport(response, [offers[0]]).results[0].budget_remaining).toBeNull();
+    for (const patch of [{ restrictions: ["finance", "trade"] }, { finance_price: "22201" },
+      { issues: listing.issues }]) {
+      expect(() => readReport({ ...response, results: [{ ...row, ...patch }] }, [offers[0]])).toThrow(/verify/i);
+    }
+  });
+
+  it("checks the budget and advertised-price differences before showing them", () => {
+    const current = [{ ...offers[0], advertised_price: "21000" }, offers[1]];
+    const result = { ...verified, delta_from_listing: "1200.5", budget_remaining: "-200.50" };
+    const report = { ...review, results: [result, listing] };
+    expect(readReport(report, current, "22000").results[0]).toEqual(result);
+    expect(() => readReport(report, current, "22500")).toThrow(/verify/i);
+    expect(() => readReport(report, current, null)).toThrow(/verify/i);
+    expect(() => readReport(report, offers, "22000")).toThrow(/verify/i);
+    expect(() => readReport(review, current, "22000")).toThrow(/verify/i);
+  });
+
+  it("never passes response details through to the error message", () => {
+    expect(() => readReport({ ...review, results: "Private note" }, offers)).toThrow(/^((?!Private).)*verify/i);
+  });
+});

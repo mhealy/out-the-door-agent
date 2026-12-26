@@ -53,8 +53,11 @@ and cannot be edited into a personal purchase.
   format version 2 so older readers cannot silently drop the buyer's history.
 - TanStack Query associates reports with the purchase ID and revision. The API
   supplies the comparison date in UTC. Checks refresh across day boundaries.
-  If the check fails, the garage exposes the saved figures and a backup
-  action without rankings. The dealer sheet needs a successful current report.
+  `review.ts` joins results by offer ID and checks each price and the
+  summary against the requested data before the client can use them.
+  If the check fails, the garage exposes the saved figures, correspondence
+  and a backup action without rankings. The dealer sheet needs a successful
+  current report.
 - `document.ts` extracts text locally with PDF.js. A page with no selectable
   text interrupts the import. On pages with up to 120 non-space characters,
   it also checks for embedded images of at least 64,000 pixels. On request,

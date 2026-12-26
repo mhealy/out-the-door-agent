@@ -1,0 +1,87 @@
+import { z } from "zod";
+import { cents, quoteSchema, type Listing } from "./model";
+
+const amount = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
+const money = amount.nullable();
+const signed = z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/).nullable();
+const issue = z.object({
+  code: z.string(), detail: z.string(), request: z.string().nullable(), excerpts: z.array(z.string()).optional(),
+});
+const check = z.object({
+  id: z.string(),
+  status: z.enum(["listing", "incomplete", "expired", "conditional", "mismatch", "ready"]),
+  effective_terms: quoteSchema.shape.terms,
+  restrictions: z.array(quoteSchema.shape.terms).optional(),
+  valid_through: z.iso.date().nullable(),
+  rank: z.number().int().min(1).max(25).nullable(),
+  calculated_total: signed, difference: signed, delta_from_listing: signed, budget_remaining: signed,
+  finance_price: money.optional(),
+  subtotals: z.object({ dealer: money, government: money, addon: money, optional: money, credit: money }),
+  issues: z.array(issue), evidence: z.record(z.string(), z.string()),
+});
+const report = z.object({
+  results: z.array(check).max(25), best_ids: z.array(z.string()).max(25),
+  savings: money, as_of: z.iso.date(),
+});
+export type Check = z.infer<typeof check>;
+export type Report = z.infer<typeof report>;
+
+function invalid(): never {
+  throw new Error("We couldn’t verify this response against your offers. Please recheck the prices.");
+}
+
+// The service decides eligibility. A result can only be used for the saved
+// quote and amount it describes, even if an older API or proxy misbehaves.
+function matches(row: Check, offer: Listing["offer"], asOf: string, budget: string | null) {
+  const { quote } = offer;
+  const eligible = row.status === "ready";
+  if ((!quote) !== (row.status === "listing") ||
+      eligible !== (row.rank !== null) || eligible !== (row.issues.length === 0)) return false;
+  const delta = quote?.claimed_otd && offer.advertised_price
+    ? cents(quote.claimed_otd) - cents(offer.advertised_price) : null;
+  if (delta !== (row.delta_from_listing == null ? null : cents(row.delta_from_listing))) return false;
+  if (!eligible && row.finance_price == null) return true;
+  if (!quote?.reviewed || !quote.claimed_otd || row.calculated_total === null ||
+      cents(row.calculated_total) !== cents(quote.claimed_otd) ||
+      row.difference == null || cents(row.difference) !== 0 ||
+      (row.valid_through && row.valid_through < asOf) ||
+      (quote.expires_on && (!row.valid_through || row.valid_through > quote.expires_on))) return false;
+  if (eligible) {
+    const remaining = budget ? cents(budget) - cents(quote.claimed_otd) : null;
+    return row.effective_terms === "cash" && quote.terms === "cash" &&
+      !row.restrictions?.length && row.finance_price == null &&
+      remaining === (row.budget_remaining == null ? null : cents(row.budget_remaining));
+  }
+  return row.status === "conditional" && row.effective_terms === "finance" &&
+    quote.terms !== "trade" && quote.terms !== "other" &&
+    row.restrictions?.length === 1 && row.restrictions[0] === "finance" &&
+    row.issues.every((item) => item.code === "conditional") &&
+    row.finance_price != null && cents(row.finance_price) === cents(quote.claimed_otd);
+}
+
+export function readReport(data: unknown, offers: Listing["offer"][], budget: string | null = null): Report {
+  const parsed = report.safeParse(data);
+  if (!parsed.success) invalid();
+  const { results, best_ids, savings, as_of } = parsed.data;
+  const byId = new Map(results.map((row) => [row.id, row]));
+  if (results.length !== offers.length || byId.size !== offers.length) invalid();
+  const ordered = offers.map((offer) => {
+    const row = byId.get(offer.id);
+    if (!row || !byId.delete(offer.id) || !matches(row, offer, as_of, budget)) invalid();
+    return row.rank === null ? { ...row, budget_remaining: null } : row;
+  });
+
+  // Cross-check summary claims against the rows, rejecting the entire report
+  // if the winner, tie, ordering or price gap contradicts the supplied ranks.
+  const ranked = ordered.filter((v) => v.rank !== null).sort((a, b) => a.rank! - b.rank!);
+  const best = new Set(ranked.filter((v) => v.rank === 1).map((v) => v.id));
+  if (best.size !== best_ids.length || !best_ids.every((id) => best.delete(id))) invalid();
+  const prices = ranked.map((v) => cents(v.calculated_total!));
+  for (const [i, row] of ranked.entries()) {
+    if (i && prices[i] < prices[i - 1]) invalid();
+    if (row.rank !== (prices[i] === prices[i - 1] ? ranked[i - 1].rank : i + 1)) invalid();
+  }
+  if (ranked.length < 2 ? savings !== null :
+    savings === null || cents(savings) !== prices[1] - prices[0]) invalid();
+  return { ...parsed.data, results: ordered };
+}

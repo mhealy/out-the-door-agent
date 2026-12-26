@@ -845,6 +845,55 @@ test("two tabs show current data and a stale edit can be rescued without overwri
   await expect(row(page)).toContainText("21,100");
 });
 
+test("a reordered dealer response cannot move a price and a stale report preserves only the buyer’s records", async ({ page }) => {
+  await page.route("**/api/buyer/compare", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.results.reverse();
+    await route.fulfill({ response, json: data });
+  });
+  await page.goto("/");
+  await expect(page.locator(".offer-list button").first()).toContainText("Baytown");
+  await page.getByRole("button", { name: /Review Katy/ }).click();
+  await expect(dialog(page)).toContainText("trade-in");
+  await page.keyboard.press("Escape");
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  const open = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await open.click();
+  await button(page, "Draft message").click();
+  await field(page, "Your draft").fill("Private record of what I sent.");
+  await page.getByRole("checkbox", { name: /I sent this message myself/ }).check();
+  await button(page, "Record as sent").click();
+  await open.click();
+  await button(page, "Follow up").click();
+  await field(page, "Your draft").fill("Private unsent draft.");
+  await button(page, "Save draft").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await page.route("**/api/buyer/compare", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.results[0].calculated_total = "18000";
+    await route.fulfill({ response, json: data });
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Saved offers" })).toBeVisible();
+  await page.getByText("Sunnyvale Honda", { exact: true }).click();
+  await expect(page.locator("main")).toContainText("27,125");
+  await expect(page.locator("main")).not.toContainText("18,000");
+  await page.getByText("Saved correspondence", { exact: true }).click();
+  await expect(page.getByText("Private unsent draft.")).toBeVisible();
+  await expect(page.getByText("Private record of what I sent.")).toBeVisible();
+  await expect(button(page, "Copy message")).toHaveCount(0);
+  await expectAccessible(page);
+  await page.unroute("**/api/buyer/compare");
+  await button(page, "Try again").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+});
+
 test("saved quotes stay readable during an API outage without showing outdated rankings", async ({ page }) => {
   await start(page);
   await button(page, "Written quote").click();

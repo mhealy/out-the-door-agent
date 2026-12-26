@@ -1,15 +1,9 @@
-import AxeBuilder from "@axe-core/playwright";
+import { expectAccessible } from "./inspection";
 import { expect, test, type Page } from "@playwright/test";
 
 const region = (page: Page) => page.getByRole("region", { name: "Price difference" });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const offer = (page: Page, number: number) => page.getByRole("combobox", { name: "Offer " + number, exact: true });
-
-async function access(page: Page) {
-  const report = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(report.violations.map(({ id, nodes }) => [id, nodes[0]?.target])).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
 
 async function restore(page: Page, options: { budget?: string; trim?: string; last?: string } = {}) {
   const updated = "2026-01-01T00:00:00Z";
@@ -45,7 +39,7 @@ test("a lower selling price loses to required extras, with an editable private c
   await expect(gap).toContainText("+$1,895");
   await expect(gap).toContainText("+$20");
   await expect(gap).not.toContainText("Katy");
-  await access(page);
+  await expectAccessible(page);
   await gap.getByRole("button", { name: /Required add-ons/ }).click();
   await expect(gap).toContainText("Ceramic Shield");
   await expect(gap).toContainText("SecureTrack");
@@ -107,5 +101,5 @@ test("different descriptions, a tie or a price beyond budget do not suggest a ma
   await expect(gap).toContainText("Tied at $25,100");
   await expect(gap).toContainText("Different vehicle descriptions");
   await expect(gap.getByRole("button", { name: /Draft a \$/ })).toHaveCount(0);
-  await access(page);
+  await expectAccessible(page);
 });

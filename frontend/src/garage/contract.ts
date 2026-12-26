@@ -1,0 +1,149 @@
+import { z } from "zod";
+import { amountSchema, cents } from "./model";
+import { money } from "./ui";
+
+export const emptyContract = {
+  price: "", down: "", trade: false, trade_value: "", trade_payoff: "",
+  adjustments: false, additions: "", credits: "",
+  amount_financed: "", finance_charge: "", total_of_payments: "",
+  compare: false, expected_apr: "", actual_apr: "", expected_months: "",
+  payments: [{ count: "", amount: "" }],
+};
+export type ContractFields = typeof emptyContract;
+export const exampleContract: ContractFields = {
+  ...emptyContract, price: "40315", down: "5000", trade: true, trade_value: "12000", trade_payoff: "14000",
+  amount_financed: "38210", finance_charge: "6790", total_of_payments: "45000",
+  payments: [{ count: "59", amount: "725" }, { count: "1", amount: "2225" }],
+};
+
+function months(value: string, field: string) {
+  if (!/^\d{1,3}$/.test(value) || Number(value) < 1 || Number(value) > 120) {
+    throw new Error(`Use a whole number from 1 to 120 for ${field}.`);
+  }
+  return Number(value);
+}
+
+function amount(value: string, label: string, positive = false) {
+  if (!amountSchema.safeParse(value).success || (positive && !cents(value))) {
+    throw new Error(`Enter ${positive ? "a positive amount" : "an amount"} for ${label} with up to two decimal places.`);
+  }
+  return value;
+}
+
+function apr(value: string) {
+  if (!/^\d{1,2}(\.\d{1,3})?$/.test(value)) throw new Error("Enter both APRs below 100% with up to three decimal places.");
+  return value;
+}
+
+// Explicitly allow only the numeric inputs the calculation needs. Names,
+// references, comments, source records and inactive fields stay out.
+export function contractInput(fields: ContractFields) {
+  const price = amount(fields.price, "out-the-door price", true);
+  const down = amount(fields.down, "cash down");
+  const trade_value = fields.trade ? amount(fields.trade_value, "trade allowance") : "0";
+  const trade_payoff = fields.trade ? amount(fields.trade_payoff, "trade payoff") : "0";
+  const additions = fields.adjustments ? amount(fields.additions, "additional costs") : "0";
+  const credits = fields.adjustments ? amount(fields.credits, "additional credits") : "0";
+  if (cents(down) + cents(trade_value) + cents(credits) > cents(price) + cents(trade_payoff) + cents(additions)) {
+    throw new Error("Your contributions exceed the price and outstanding balance. Check for a credit counted twice.");
+  }
+  const amount_financed = amount(fields.amount_financed, "amount financed", true);
+  const finance_charge = amount(fields.finance_charge, "finance charge");
+  const total_of_payments = amount(fields.total_of_payments, "total of payments", true);
+  if (!fields.payments.length || fields.payments.length > 12) throw new Error("Enter 1 to 12 payment groups.");
+  const payments = fields.payments.map((group, index) => ({
+    count: months(group.count, `payment count ${index + 1}`), amount: amount(group.amount, `payment ${index + 1}`, true),
+  }));
+  if (payments.reduce((n, group) => n + group.count, 0) > 120) throw new Error("Use a monthly schedule of at most 120 payments.");
+  const terms = fields.compare ? {
+    expected_apr: apr(fields.expected_apr), expected_months: months(fields.expected_months, "the expected term"),
+    actual_apr: apr(fields.actual_apr),
+  } : null;
+  return { price, down, trade_value, trade_payoff, additions, credits, amount_financed, finance_charge,
+    total_of_payments, payments, terms };
+}
+export type ContractInput = ReturnType<typeof contractInput>;
+
+const dollars = z.string().regex(/^-?\d{1,12}(\.\d{1,2})?$/);
+const comparison = z.object({ expected: dollars, actual: dollars, difference: dollars });
+const response = z.object({
+  trade_equity: dollars, borrowing: comparison, disclosure: comparison, schedule: comparison,
+  periods: z.array(z.object({
+    start: z.number().int(), end: z.number().int(), amount: dollars, subtotal: dollars, change: dollars.nullable(),
+  })).min(1).max(12),
+  months: z.number().int(), highest_payment: dollars, cash_outlay: dollars,
+  terms: z.object({ apr_change: z.string().regex(/^-?\d{1,2}(\.\d{1,3})?$/), month_change: z.number().int() }).nullable(),
+});
+export type ContractCheck = z.infer<typeof response>;
+
+function invalid(): never {
+  throw new Error("We couldn’t verify the check against these figures. Please try again.");
+}
+
+// Independent response integrity checks. Only show the service's report when
+// it describes the loan, every payment group and any selected rate comparison.
+export function readContract(raw: unknown, input: ContractInput): ContractCheck {
+  const parsed = response.safeParse(raw);
+  if (!parsed.success) invalid();
+  const result = parsed.data;
+  let count = 0, payments = 0;
+  if (result.periods.length !== input.payments.length) invalid();
+  for (const [i, period] of result.periods.entries()) {
+    const group = input.payments[i];
+    const payment = cents(group.amount);
+    if (period.start !== count + 1 || period.end !== count + group.count ||
+        cents(period.amount) !== payment || cents(period.subtotal) !== payment * group.count ||
+        (period.change == null ? null : cents(period.change)) !==
+          (i === 0 ? null : payment - cents(input.payments[i - 1].amount))) invalid();
+    count += group.count;
+    payments += group.count * payment;
+  }
+  const equity = cents(input.trade_value) - cents(input.trade_payoff);
+  const financed = cents(input.amount_financed);
+  const total = cents(input.total_of_payments);
+  const planned = cents(input.price) + cents(input.additions) - cents(input.credits) - equity - cents(input.down);
+  const matches = (row: ContractCheck["borrowing"], expected: number, actual: number) =>
+    cents(row.expected) === expected && cents(row.actual) === actual && cents(row.difference) === actual - expected;
+  if (count !== result.months || payments + cents(input.down) !== cents(result.cash_outlay) ||
+      cents(result.highest_payment) !== Math.max(...input.payments.map((v) => cents(v.amount))) ||
+      cents(result.trade_equity) !== equity || !matches(result.borrowing, planned, financed) ||
+      !matches(result.disclosure, financed + cents(input.finance_charge), total) ||
+      !matches(result.schedule, total, payments)) invalid();
+  const terms = input.terms;
+  const thousandths = (rate: string) => Math.round(Number(rate) * 1000);
+  if (terms ? !result.terms || result.terms.month_change !== count - terms.expected_months ||
+      thousandths(result.terms.apr_change) !== thousandths(terms.actual_apr) - thousandths(terms.expected_apr)
+    : result.terms != null) invalid();
+  return result;
+}
+
+export function contractQuestions(result: ContractCheck, input: ContractInput) {
+  const { borrowing, disclosure, schedule, periods, terms } = result;
+  const lines: string[] = [];
+  const delta = cents(borrowing.difference);
+  if (delta) {
+    lines.push(`The amount financed is ${money(Math.abs(delta) / 100, true)} ${delta > 0 ? "higher" : "lower"} than I expected. Could you show each fee, product, credit and adjustment in the itemization?`);
+  }
+  if (cents(disclosure.difference)) {
+    lines.push(`The amount financed plus the finance charge comes to ${money(disclosure.expected, true)}. Why does the disclosure show ${money(disclosure.actual, true)} for total payments?`);
+  }
+  if (cents(schedule.difference)) {
+    lines.push(`The scheduled payments add up to ${money(schedule.actual, true)}. Can you reconcile this with the stated ${money(schedule.expected, true)} total?`);
+  }
+  if (input.terms && terms && (Number(terms.apr_change) || terms.month_change)) {
+    lines.push(`I expected ${input.terms.expected_apr}% APR over ${input.terms.expected_months} months. What changed to ${input.terms.actual_apr}% over ${result.months} months?`);
+  }
+  const rises = periods.map((period, i) => ({ period, i }))
+    .filter(({ period }) => period.change && cents(period.change) > 0)
+    .sort((a, b) => cents(b.period.change!) - cents(a.period.change!));
+  if (rises.length) {
+    const { period, i } = rises[0];
+    const change = `payment ${period.start} rises from ${money(periods[i - 1].amount, true)} to ${money(period.amount, true)}`;
+    lines.push(rises.length > 1
+      ? `Could you explain the ${rises.length} increases and confirm their due dates? In the largest change, ${change}.`
+      : `Please explain why ${change} and confirm when it is due.`);
+  }
+  if (!lines.length) lines.push("Please confirm the itemization, first payment date, APR and any fees for paying early.");
+  lines.push("Could I have the full written terms and payment schedule to review before signing?");
+  return lines;
+}

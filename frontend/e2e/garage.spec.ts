@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import AxeBuilder from "@axe-core/playwright";
+import { expectAccessible, printedText } from "./inspection";
 import { expect, test, type Page } from "@playwright/test";
 
 const quote = [
@@ -15,31 +15,6 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true }).or(page.getByRole("combobox", { name, exact: true }));
 const dialog = (page: Page) => page.getByRole("dialog");
-
-async function printedText(page: Page, expectedPages?: number) {
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const task = getDocument({ data: new Uint8Array(await page.pdf({ format: "Letter" })) });
-  try {
-    const document = await task.promise;
-    if (expectedPages !== undefined) expect(document.numPages).toBe(expectedPages);
-    const lines: string[] = [];
-    for (let i = 1; i <= document.numPages; i++) {
-      const content = await (await document.getPage(i)).getTextContent();
-      lines.push(content.items.map((item) => "str" in item ? item.str : "").join(" "));
-    }
-    return lines.join("\n").replace(/\s+/g, " ");
-  } finally {
-    await task.destroy();
-  }
-}
-
-async function expectAccessible(page: Page) {
-  const report = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(report.violations.map(({ id, nodes }) => ({
-    id, nodes: nodes.map((n) => n.target.join()).slice(0, 5),
-  }))).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
 
 async function start(page: Page) {
   await page.goto("/");

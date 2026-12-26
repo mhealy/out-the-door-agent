@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseExample, quoteSchema, type Loan, type Plan } from "./model";
+import type { ContractInput } from "./contract";
 import { readReport } from "./review";
 export type { Check, Report } from "./review";
 
@@ -89,6 +90,10 @@ export type DiscountResult = {
     payoff: { total_cost: string; difference: string; fee: string } | null;
   }[];
 };
+
+export function checkContract(input: ContractInput, signal?: AbortSignal) {
+  return request<unknown>("/buyer/finance/contract", input, signal);
+}
 
 export function discountCheck(input: DiscountInput, signal?: AbortSignal) {
   return request<DiscountResult>("/buyer/finance/discount", input, signal);

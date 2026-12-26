@@ -1,0 +1,139 @@
+import type { ReactNode } from "react";
+import { ArrowUpRight, BadgeCheck, CircleAlert, MessageSquareText, ShieldCheck } from "lucide-react";
+
+import { contractQuestions, type ContractCheck, type ContractInput } from "./contract";
+import { cents } from "./model";
+import { CopyButton, dateText, money } from "./ui";
+
+type Figures = { input: ContractInput; check: ContractCheck };
+type Props = Figures & { asOf: string; description: string; practice: boolean };
+const exact = (value: string | number) => money(value, true);
+
+function Summary({ check }: Figures) {
+  const { borrowing, disclosure, schedule, terms } = check;
+  const first = [borrowing, disclosure, schedule].find((item) => cents(item.difference) !== 0);
+  const change = first ? cents(first.difference) : 0;
+  const direction = change > 0 ? "more" : "less";
+  const type = first === borrowing ? "financed" : first === disclosure ? "in the stated total" : "in scheduled payments";
+  const rate = Number(terms?.apr_change);
+  return <div className="contract-summary">
+    <p className="kicker">{first ? "Difference to explain" : "Disclosure math"}</p>
+    <h2>{first
+      ? <><em>{money(Math.abs(change) / 100)}</em> {direction} {type}</>
+      : "All three totals agree"}</h2>
+    {first ? <p>{first === borrowing
+      ? <>Based on the order, you’d finance <strong>{exact(borrowing.expected)}</strong>. The contract shows <strong>{exact(borrowing.actual)}</strong>.</>
+      : first === disclosure
+        ? <>Amount financed plus the finance charge comes to <strong>{exact(disclosure.expected)}</strong>. The disclosed total is <strong>{exact(disclosure.actual)}</strong>.</>
+        : <>The schedule adds up to <strong>{exact(schedule.actual)}</strong> against a disclosed total of <strong>{exact(schedule.expected)}</strong>.</>}</p>
+      : <p>Borrowing, finance charge and payments reconcile. Review due dates, products and payoff conditions before signing.</p>}
+    {terms && <div className="contract-terms">
+      <p>{rate ? `${Math.abs(rate)} percentage point${Math.abs(rate) === 1 ? "" : "s"} ${rate > 0 ? "higher" : "lower"} APR` : "APR unchanged"}</p>
+      <p>{terms.month_change ? `${Math.abs(terms.month_change)} month${Math.abs(terms.month_change) === 1 ? "" : "s"} ${terms.month_change > 0 ? "longer" : "shorter"}` : "Term unchanged"}</p>
+    </div>}
+  </div>;
+}
+
+function PaymentTimeline({ check }: Figures) {
+  return <section className="contract-timeline">
+    <div className="split">
+      <h2>Payment schedule</h2>
+      <span>{check.months} {check.months === 1 ? "month" : "months"}</span>
+    </div>
+    {check.periods.map(({ start, end, amount, subtotal, change }) => {
+      const increase = change && cents(change) > 0;
+      const label = start === end ? `Payment ${start}` : `Payments ${start}–${end}`;
+      return <div className={"contract-block" + (increase ? " increase" : "")} key={start}>
+        <div className="split">
+          <span>{label}</span>
+          <strong>{exact(amount)}{start !== end && " each"}</strong>
+        </div>
+        <div className="contract-bar" aria-hidden><span style={{ width: 100 * cents(amount) / cents(check.highest_payment) + "%" }}/></div>
+        <div className="split">
+          {increase ? <span className="contract-rise"><ArrowUpRight size={16}/>{money(change)} increase</span>
+            : <span>{end - start + 1} × {exact(amount)}</span>}
+          <span>{exact(subtotal)} total</span>
+        </div>
+      </div>;
+    })}
+  </section>;
+}
+
+function Reconciliation({ label, check, children }: {
+  label: string; check: ContractCheck["borrowing"]; children: ReactNode;
+}) {
+  const diff = cents(check.difference);
+  return <li>
+    <div className="split">
+      <h3>{label}</h3>
+      {diff ? <strong className="contract-difference"><CircleAlert/>{exact(Math.abs(diff) / 100)} {diff > 0 ? "higher" : "lower"}</strong>
+        : <strong><BadgeCheck/>Matches</strong>}
+    </div>
+    {children}
+  </li>;
+}
+
+function Numbers({ check, input }: Figures) {
+  const { borrowing, disclosure, schedule } = check;
+  const adjustments = [
+    ["Cash down", input.down, "−"], ["Trade allowance", input.trade_value, "−"],
+    ["Previous loan payoff", input.trade_payoff, "+"], ["Additional costs", input.additions, "+"],
+    ["Additional credits", input.credits, "−"],
+  ];
+  return <section className="card contract-math">
+    <h2>Check each total</h2>
+    <ul>
+      <Reconciliation label="Amount financed" check={borrowing}>
+        <dl className="contract-ledger">
+          <div className="split"><dt>Agreed price</dt><dd>{exact(input.price)}</dd></div>
+          {adjustments.filter(([label, amount]) => label === "Cash down" || cents(amount)).map(([label, amount, sign]) =>
+            <div key={label} className="split"><dt>{label}</dt><dd>{cents(amount) ? sign : ""}{exact(amount)}</dd></div>)}
+          <div className="split"><dt>Expected</dt><dd>{exact(borrowing.expected)}</dd></div>
+          <div className="split"><dt>On the contract</dt><dd>{exact(borrowing.actual)}</dd></div>
+        </dl>
+      </Reconciliation>
+      <Reconciliation label="Total of payments" check={disclosure}>
+        <p>{exact(input.amount_financed)} financed + {exact(input.finance_charge)} finance charge = {exact(disclosure.expected)}.
+          {!!cents(disclosure.difference) && <> The disclosure shows {exact(disclosure.actual)}.</>}</p>
+      </Reconciliation>
+      <Reconciliation label="Monthly schedule" check={schedule}>
+        <p>The {check.months === 1 ? "single payment is" : check.months + " payments total"} {exact(schedule.actual)}.
+          {!!cents(schedule.difference) && <> The disclosure shows {exact(schedule.expected)}.</>}</p>
+      </Reconciliation>
+    </ul>
+    {input.terms && <p className="contract-rate-detail">Expected <strong>{input.terms.expected_apr}%</strong> over {input.terms.expected_months} months. Contract <strong>{input.terms.actual_apr}%</strong> over {check.months} months.</p>}
+    <div className="contract-cash">
+      <div className="split"><span>Payments + cash down</span><strong>{exact(check.cash_outlay)}</strong></div>
+      <p>Excludes the value of your trade and separate upfront costs.</p>
+    </div>
+  </section>;
+}
+
+export function ContractReport({ input, check, description, asOf, practice }: Props) {
+  const questions = contractQuestions(check, input);
+  return <section role="region" aria-label="Contract findings" className="contract-report">
+    <p className="contract-context">
+      <ShieldCheck size={16}/><strong>Private copy</strong> · {practice && !description.startsWith("Practice") && "Sample · "}{description} · {dateText(asOf)}
+    </p>
+    <div className="card contract-result">
+      <Summary input={input} check={check}/>
+      <PaymentTimeline input={input} check={check}/>
+    </div>
+    <div className="contract-grid">
+      <Numbers input={input} check={check}/>
+      <section className="card contract-questions">
+        <h2><MessageSquareText/>What to ask before signing</h2>
+        <ol>{questions.map((text, i) => <li key={i}>{text}</li>)}</ol>
+        {questions.length <= 5 && check.periods.length <= 5 && <div className="print-only contract-response">
+          <strong>Notes from the finance office</strong>
+          <span/><span/><span/><span/>
+        </div>}
+        <div className="screen-only">
+          <CopyButton value={questions.join("\n\n")} label="Copy questions" className="btn tinted"/>
+          <p className="hint">Copies the questions only. Nothing is sent.</p>
+        </div>
+      </section>
+    </div>
+    <p className="contract-foot hint">This checks arithmetic from the figures you entered. It cannot verify the lender’s APR calculation, taxes, product eligibility or legal compliance. Ask for an itemization of any difference.</p>
+  </section>;
+}

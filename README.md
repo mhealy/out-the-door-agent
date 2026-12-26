@@ -69,6 +69,10 @@ configured paid provider.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
    vehicle ID and each charge at the dealership. The sheet omits your budget,
    notes, other offers and original correspondence.
+7. **Check a loan contract** from Financing or the visit sheet. Compare
+   the disclosed amount financed to the deal, reconcile the finance charge
+   and monthly schedule, and check for changes to the APR or term. This
+   temporary check has a separate **private** printout for your records.
 
 The separate **Agent demo** runs a guided search with sample dealers, individual
 approvals, simulated delivery, cited responses and add-on research. It cannot

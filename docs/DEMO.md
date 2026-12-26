@@ -163,6 +163,27 @@ and **Print sheet** include only the selected offer and leave out those inputs,
 your ceiling, notes, other dealers and the raw correspondence. A comparison
 printout or backup is intended for your own use.
 
+### Check a loan contract
+
+Open **Financing → Check a loan contract** in the example. Choose **Check
+these figures**. The $40,315 order, $5,000 down and $2,000 of negative
+equity imply $37,315 to finance. The disclosure shows $38,210. Also check
+payment 60, which rises from $725 to $2,225. The schedule adds up to the
+disclosed $45,000 even with the unexplained $895 of borrowing.
+
+Choose **Edit figures**. Suppose you agreed to a new $895 product outside
+the order. Select **Other costs and credits**, enter $895 in additional costs
+and $0 in credits, and run the check again. The borrowing now agrees. The
+increase in payment 60 is still visible.
+
+For a real deal, start blank, select a current reviewed price or choose a
+saved financing option. A saved option uses the original term and APR and
+leaves out voluntary extra payments. Confirm a cash price still applies if
+you finance. Enter the exact installment groups, including any different
+last payment. **Print private copy** includes your loan and trade details.
+**Copy questions** copies only the displayed questions. The visit sheet also
+opens this check and keeps your order entries when you go back.
+
 ## Run the approval simulation
 
 **Agent demo** uses a fixed Houston inventory and a limited search vocabulary.

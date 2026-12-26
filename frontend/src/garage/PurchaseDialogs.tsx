@@ -51,6 +51,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         <h3>Keep a private copy</h3>
         <p>{portable ? "This tab starts empty each time you open or reload the file. Use Save copy before leaving, then My garage → Import backup next time." :
           "Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage."} The file includes quote history, messages and private notes in plain text.</p>
+        <p>The loan contract check is temporary. Its private printout includes financial details. Contract fields and visit notes clear when you leave and stay out of backups.</p>
         <p>Sharing with a dealer? Use the dealer visit sheet to leave out your budget, notes and other offers.</p>
       </div>
     </Modal>;

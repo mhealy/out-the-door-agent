@@ -20,6 +20,7 @@ import { SavedOffers } from "./garage/SavedOffers";
 const AgentDemo = portable ? null : lazy(() => import("./AgentDemo"));
 const Comparison = lazy(() => import("./garage/Comparison"));
 const Financing = lazy(() => import("./garage/Financing"));
+const LoanContract = lazy(() => import("./garage/LoanContract"));
 const FinanceDiscount = lazy(() => import("./garage/FinanceDiscount"));
 const DealerVisit = lazy(() => import("./garage/DealerVisit"));
 const OfferEditor = lazy(() => import("./garage/OfferEditor"));
@@ -38,6 +39,7 @@ function Workspace() {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const params = new URLSearchParams(search);
+  const isContract = pathname === "/financing/contract";
   const isDiscount = pathname === "/financing/discount";
   const isAgent = !portable && (pathname === "/agent" || !!params.get("purchase"));
   const [panel, show] = useState<Panel | null>(null);
@@ -80,7 +82,7 @@ function Workspace() {
   });
   const plan = personal ?? example.data;
   const reviewDay = useCalendarDay("utc");
-  const preserveForm = isDiscount || pathname === "/financing" || pathname === "/visit";
+  const preserveForm = isContract || isDiscount || pathname === "/financing" || pathname === "/visit";
   const report = useQuery({
     queryKey: ["review", plan?.id, plan?.revision, reviewDay],
     queryFn: ({ signal }) => compare(plan!, signal),
@@ -103,10 +105,12 @@ function Workspace() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const name = isAgent ? "Agent demo" : isDiscount ? "Dealer discount" : pathname === "/visit" ? "Dealer visit" :
+    const checking = isContract || (pathname === "/visit" && new URLSearchParams(search).get("step") === "loan");
+    const name = isAgent ? "Agent demo" : checking ? "Loan contract" : isDiscount ? "Dealer discount" :
+      pathname === "/visit" ? "Dealer visit" :
       pages.find((item) => item.path === pathname)?.name ?? "Garage";
     document.title = `${name} · OutTheDoor`;
-  }, [pathname, isAgent, isDiscount, search]);
+  }, [pathname, isAgent, isContract, isDiscount, search]);
 
   useEffect(() => {
     if (!notice) return;
@@ -195,7 +199,7 @@ function Workspace() {
     notify(portable ? "Purchase removed from this tab." : "Purchase removed from this browser.");
   }
 
-  if (!isDiscount && pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
+  if (!isContract && !isDiscount && pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
   if (isAgent && pathname !== "/agent") return <Navigate to={"/agent" + search} replace />;
 
   const failure = (sample && example.error) || report.error;
@@ -265,7 +269,7 @@ function Workspace() {
               {report.isPlaceholderData && <Pending>Rechecking current offers…</Pending>}
               <div hidden={report.isPlaceholderData} inert={report.isPlaceholderData}>
                 <Suspense fallback={<Pending />}>
-                  {isDiscount ? <FinanceDiscount key={params.has("offer") ? `${params.get("offer")}:${plan.revision}` : "custom"} /> :
+                  {isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={params.has("offer") ? `${params.get("offer")}:${plan.revision}` : "custom"} /> :
                     pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
                     pathname === "/financing" ? <Financing /> : <Overview />}
                 </Suspense>

@@ -18,6 +18,10 @@ app can open and run without Wi-Fi or a local web server.
    icon beside each purchase before switching tabs, closing or refreshing.
    Confirm that the download finished. Download another copy after edits.
 
+The order worksheet and loan contract check are temporary. Their entries
+stay out of the purchase backup. Print a private contract copy before leaving
+if you need it.
+
 The HTML file never changes. Each open tab keeps its purchases in memory.
 Closing, reloading, a browser crash or a phone reclaiming the tab can erase
 that session. A browser may suppress the warning when you leave. A backup is

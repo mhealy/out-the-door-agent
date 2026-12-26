@@ -1,0 +1,174 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible, printedText } from "./inspection";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
+const count = (page: Page, i: number) => page.getByRole("spinbutton", { name: "Payment count " + i });
+const result = (page: Page) => page.getByRole("region", { name: "Contract findings" });
+const path = "**/buyer/finance/contract";
+
+async function enterDisclosure(page: Page) {
+  await field(page, "Amount financed").fill("30000");
+  await field(page, "Finance charge").fill("3000");
+  await field(page, "Total of payments").fill("33000");
+  await count(page, 1).fill("60");
+  await field(page, "Payment amount 1").fill("550");
+}
+
+test("the last bill and unexplained borrowing appear even when the disclosure is balanced", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/finance/contract")) sent.push(r.postData() || ""); });
+  await page.goto("/financing");
+  await page.getByRole("link", { name: "Check a loan contract" }).click();
+  await expect(field(page, "Amount financed")).toHaveValue("38210");
+  await expect(button(page, "Print private copy")).toHaveCount(0);
+  await expectAccessible(page);
+  expect(sent).toHaveLength(0);
+  await button(page, "Check these figures").click();
+  await expect(result(page)).toContainText("$895 more financed");
+  await expect(result(page)).toContainText("$37,315.00");
+  await expect(result(page)).toContainText("Payment 60");
+  await expect(result(page)).toContainText("$2,225.00");
+  await expect(result(page)).toContainText("$1,500");
+  await expect(result(page)).toContainText("$50,000.00");
+  await expect(button(page, "Print private copy")).toBeVisible();
+  await expect(button(page, "Copy questions")).toBeVisible();
+  await expectAccessible(page);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).not.toMatch(/dealer|VIN|Baytown|budget|42000/i);
+  const pdf = await printedText(page, 1);
+  expect(pdf).toContain("Private");
+  expect(pdf).toContain("$895");
+  expect(pdf).toContain("$2,225.00");
+  expect(pdf).toContain("$12,000.00");
+  expect(pdf).toContain("$14,000.00");
+  expect(pdf).not.toMatch(/42,000|Baytown|Edit figures|Copy questions/);
+
+  await button(page, "Edit figures").click();
+  await expect(result(page)).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /Other costs and credits/ }).check();
+  await field(page, "Additional costs").fill("895");
+  await field(page, "Additional credits").fill("0");
+  await button(page, "Remove payment group 2").click();
+  await count(page, 1).fill("60");
+  await field(page, "Payment amount 1").fill("750");
+  await button(page, "Check these figures").click();
+  await expect(result(page)).toContainText("All three totals agree");
+  await expect(result(page)).not.toContainText("Payment 60 rises");
+  await expectAccessible(page);
+});
+
+test("disclosure entry from a visit keeps order notes out of the calculation and the contract out of the visit print", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await field(page, "Buyer’s order total").fill("40400");
+  await field(page, "VIN or stock number on order").fill("PRIVATE-STOCK");
+  await button(page, "Check a loan contract").click();
+  await expect(field(page, "Out-the-door price")).toHaveValue("40315");
+  await expect(field(page, "Out-the-door price")).toBeDisabled();
+  await expect(field(page, "Amount financed")).toBeEmpty();
+  await field(page, "Cash down").fill("10315");
+  await enterDisclosure(page);
+  await count(page, 1).fill("59");
+  await button(page, "Add payment group").click();
+  await count(page, 2).fill("1");
+  await field(page, "Payment amount 2").fill("550.01");
+  const request = page.waitForRequest(path);
+  await button(page, "Check these figures").click();
+  const body = (await request).postData()!;
+  expect(body).not.toMatch(/Baytown|PRIVATE|40400|42000|KM8J|Hyundai/);
+  await expect(result(page)).toContainText("$0.01");
+  await expect(result(page)).not.toContainText("All three totals agree");
+  expect(await printedText(page, 1)).not.toMatch(/40,400|PRIVATE-STOCK|Houston|42,000/);
+  await button(page, "Back to visit").click();
+  await expect(field(page, "Buyer’s order total")).toHaveValue("40400");
+  await expect(field(page, "VIN or stock number on order")).toHaveValue("PRIVATE-STOCK");
+  const sheet = await printedText(page, 1);
+  expect(sheet).toContain("Baytown Hyundai");
+  expect(sheet).not.toMatch(/10,315|40,400|550\.01|Private|38,210/);
+  await button(page, "Check a loan contract").click();
+  await expect(button(page, "Back to visit")).toBeVisible();
+  await page.goBack();
+  await expect(field(page, "Buyer’s order total")).toHaveValue("40400");
+  await expect(page.getByRole("heading", { name: "Check the buyer’s order" })).toBeFocused();
+});
+
+test("a manual agreement can change rate and term without an arithmetic discrepancy", async ({ page }) => {
+  await page.goto("/financing/contract");
+  await button(page, "Start blank").click();
+  await field(page, "Out-the-door price").fill("$32,000");
+  await field(page, "Cash down").fill("2000");
+  await page.getByRole("checkbox", { name: "Compare APR and term" }).check();
+  await field(page, "Expected APR (%)").fill("5.50");
+  await field(page, "Contract APR (%)").fill("5.75");
+  await page.getByRole("spinbutton", { name: "Expected term (months)" }).fill("48");
+  await enterDisclosure(page);
+  await button(page, "Check these figures").click();
+  await expect(result(page)).toContainText("All three totals agree");
+  await expect(result(page)).toContainText("0.25 percentage points higher");
+  await expect(result(page)).toContainText("12 months longer");
+  await expect(result(page)).not.toContainText("Practice");
+  await expect(result(page)).toContainText("Entered by hand");
+  await expectAccessible(page);
+});
+
+test("a saved option supplies a fixed APR and term, excluding voluntary extra payments from the disclosure", async ({ page }) => {
+  await page.goto("/");
+  await button(page, "Use my quotes").click();
+  await field(page, "Purchase name").fill("Private purchase");
+  await button(page, "Create purchase").click();
+  await field(page, "Dealer name").fill("Private Motors");
+  await field(page, "Listed price (optional)").fill("32000");
+  await button(page, "Save listing").click();
+  await expect(page.getByText("Listing only")).toBeVisible();
+  await page.getByRole("link", { name: "Financing" }).click();
+  await field(page, "Out-the-door price").fill("32000");
+  await field(page, "Cash down").fill("2000");
+  await field(page, "APR (%)").fill("5.125");
+  await button(page, "48").click();
+  await field(page, "Extra principal per month").fill("117");
+  await field(page, "Option name").fill("Local credit union");
+  await button(page, "Save option").click();
+  await expect(page.getByRole("article", { name: "Local credit union" })).toBeVisible();
+  await page.getByRole("link", { name: "Check a loan contract" }).click();
+  await expect(field(page, "Cash down")).toBeEmpty();
+  const select = page.getByRole("combobox", { name: "Starting point" });
+  await select.selectOption({ label: "Local credit union · 48 months at 5.125%" });
+  await expect(field(page, "Cash down")).toHaveValue("2000");
+  await expect(field(page, "Expected APR (%)")).toBeDisabled();
+  await field(page, "Contract APR (%)").fill("4.9");
+  await enterDisclosure(page);
+  const request = page.waitForRequest(path);
+  await button(page, "Check these figures").click();
+  const payload = (await request).postData()!;
+  expect(payload).not.toMatch(/Private|credit union|117/);
+  await expect(result(page)).toContainText("4.9%");
+  await expect(result(page)).toContainText("5.125%");
+  await expect(result(page)).toContainText("12 months longer");
+  await expect(result(page)).toContainText("0.225 percentage points lower");
+  await expectAccessible(page);
+  await page.reload();
+  await expect(field(page, "Amount financed")).toBeEmpty();
+  await expect(result(page)).toHaveCount(0);
+});
+
+test("a broken check keeps editable figures and rejects a response for a different loan", async ({ page }) => {
+  await page.goto("/financing/contract");
+  await page.route(path, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.borrowing.difference = "0.00";
+    await route.fulfill({ response, json });
+  });
+  await button(page, "Check these figures").click();
+  await expect(page.getByRole("alert")).toContainText(/verify/);
+  await expect(result(page)).toHaveCount(0);
+  await expect(field(page, "Amount financed")).toHaveValue("38210");
+  await page.unroute(path);
+  await count(page, 1).fill("120");
+  await button(page, "Check these figures").click();
+  await expect(page.getByRole("alert")).toContainText("120 payments");
+  await count(page, 1).fill("59");
+  await button(page, "Check these figures").click();
+  await expect(result(page)).toContainText("$895 more financed");
+});

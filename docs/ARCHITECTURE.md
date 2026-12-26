@@ -23,8 +23,8 @@ only limit exposure. There are no application-level accounts or per-user access 
 
 ## Personal garage
 
-React Router handles `/`, `/compare`, `/financing`, `/financing/discount`
-and `/visit`. A `plan` query
+React Router handles `/`, `/compare`, `/financing`, `/financing/discount`,
+`/financing/contract` and `/visit`. A `plan` query
 parameter refers to a local IndexedDB record. A purchase URL alone cannot move
 data to a different browser. The special `sample` purchase comes from
 `GET /buyer/example`. It uses the same vehicle and dealer fixtures as the agent
@@ -165,6 +165,33 @@ payoff sums cash down, payments made, the remaining balance and a flat fee.
 The final payment carries no early fee. The service withholds early results
 until the buyer supplies the first permitted payment and fee. This scenario
 assumes no trade and no additional interest between payment and payoff.
+
+### Loan contract check
+
+`POST /buyer/finance/contract` takes amounts, payment counts and an optional
+pair of APRs plus the expected term. The browser sends them only when the
+buyer requests the calculation. Three independent comparisons keep one
+difference from hiding another.
+
+1. Expected borrowing equals the agreed total plus accepted additions and
+   prior payoff, less cash down, trade allowance and new credits. Compare
+   this to the disclosed amount financed.
+2. Add the disclosed amount financed and finance charge. Compare that sum
+   to the disclosed total of payments.
+3. Add the scheduled payments across up to 12 groups covering 1–120
+   consecutive months. Compare that sum to the disclosed total of payments.
+
+The service keeps exact differences, including cents, and reports payment
+changes at each step. A rate comparison uses written figures only. It
+cannot infer the actual APR or validate legal compliance. Taxes, prepaid
+charges, deferred schedules and nonmonthly payments can need separate review.
+
+A visit can open this check in place. The order stays mounted and hidden
+so the buyer can go back without losing work. The contract uses the
+original quote. It never treats an entered order discrepancy as an accepted
+price change. The route records only the current step and the existing
+purchase and offer IDs. Contract fields live in the page and are excluded
+from backups and dealer-facing printouts.
 
 ## Guided agent
 

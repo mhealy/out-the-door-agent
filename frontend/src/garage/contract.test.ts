@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  contractInput, contractQuestions, emptyContract, exampleContract, readContract,
+} from "./contract";
+
+const sample = {
+  trade_equity: "-2000", months: 60, highest_payment: "2225", cash_outlay: "50000",
+  borrowing: { expected: "37315", actual: "38210", difference: "895" },
+  disclosure: { expected: "45000", actual: "45000", difference: "0" },
+  schedule: { expected: "45000", actual: "45000", difference: "0" },
+  periods: [
+    { start: 1, end: 59, amount: "725", subtotal: "42775", change: null },
+    { start: 60, end: 60, amount: "2225", subtotal: "2225", change: "1500" },
+  ], terms: null,
+};
+
+describe("monthly installment disclosures", () => {
+  it("sends only contract inputs and requires a written amount even when cash down is zero", () => {
+    const view = { ...exampleContract, dealer: "Bayside", budget: "41000", name: "My personal plan", title: "Private" };
+    const input = contractInput(view);
+    expect(input).toEqual({
+      price: "40315", down: "5000", trade_value: "12000", trade_payoff: "14000", additions: "0", credits: "0",
+      amount_financed: "38210", finance_charge: "6790", total_of_payments: "45000",
+      payments: [{ count: 59, amount: "725" }, { count: 1, amount: "2225" }], terms: null,
+    });
+    expect(() => contractInput(emptyContract)).toThrow(/price/i);
+    expect(() => contractInput({ ...view, down: "" })).toThrow(/cash down/i);
+    expect(contractInput({ ...view, down: "0" }).down).toBe("0");
+  });
+
+  it("does not count hidden trade or adjustment inputs and rejects incomplete terms", () => {
+    const fields = { ...exampleContract, trade: false, additions: "123", credits: "560", adjustments: false };
+    expect(contractInput(fields)).toMatchObject({ additions: "0", credits: "0", trade_value: "0", trade_payoff: "0" });
+    const rate = { ...fields, compare: true, expected_apr: "4.050", expected_months: "60" };
+    expect(() => contractInput(rate)).toThrow(/APR/);
+    expect(contractInput({ ...rate, actual_apr: "4.125" }).terms).toEqual({
+      expected_apr: "4.050", expected_months: 60, actual_apr: "4.125",
+    });
+    expect(() => contractInput({ ...rate, actual_apr: "5.1234" })).toThrow(/APR/);
+    expect(() => contractInput({ ...exampleContract, trade_value: "" })).toThrow(/trade/i);
+    expect(() => contractInput({ ...exampleContract, adjustments: true, additions: "0", credits: "" })).toThrow(/credits/i);
+  });
+
+  it("rejects too many payments, unsafe dollar amounts and fractional months", () => {
+    for (const payments of [
+      [], [{ count: "12.5", amount: "299" }], [{ count: "1e2", amount: "299" }],
+      [{ count: "60", amount: "19.999" }], [{ count: "60", amount: "0" }],
+      [{ count: "120", amount: "19" }, { count: "1", amount: "599" }],
+      Array(13).fill({ count: "1", amount: "90" }),
+    ]) expect(() => contractInput({ ...exampleContract, payments })).toThrow(/payment/i);
+    expect(() => contractInput({ ...exampleContract, down: "42315.01" })).toThrow(/exceed/i);
+  });
+
+  it("checks the response against the exact schedule and amounts before showing a finding", () => {
+    const input = contractInput(exampleContract);
+    expect(readContract(sample, input)).toEqual(sample);
+    for (const patch of [
+      { highest_payment: "725" }, { trade_equity: "2000" }, { cash_outlay: "5000" },
+      { months: 59 }, { periods: sample.periods.slice(0, 1) },
+      { periods: [{ ...sample.periods[0], end: 60 }, sample.periods[1]] },
+      { periods: [sample.periods[0], { ...sample.periods[1], amount: "2225.01" }] },
+      { periods: [sample.periods[0], { ...sample.periods[1], change: "-1500" }] },
+      { borrowing: { ...sample.borrowing, difference: "0" } },
+      { schedule: { expected: "45000", actual: "45001", difference: "1" } },
+      { terms: { apr_change: "0", month_change: 0 } },
+    ]) expect(() => readContract({ ...sample, ...patch }, input)).toThrow(/verify/i);
+    expect(() => readContract(sample, { ...input, price: "40315.01" })).toThrow(/verify/i);
+  });
+
+  it("asks about the precise differences without including the trade or buyer’s cash", () => {
+    const input = contractInput(exampleContract);
+    const report = readContract(sample, input);
+    const text = contractQuestions(report, input).join(" ");
+    expect(text).toContain("$895.00");
+    expect(text).toContain("$2,225.00");
+    expect(text).toContain("$725.00");
+    expect(text).not.toMatch(/Baytown|40,315|12,000|14,000|5,000|budget/);
+  });
+
+  it("keeps a stepped schedule readable and calls out the largest jump", () => {
+    const input = contractInput(exampleContract);
+    const check = readContract(sample, input);
+    const periods = Array.from({ length: 12 }, (_, i) => ({
+      start: i + 1, end: i + 1,
+      amount: String(400 + i + (i === 11 ? 1000 : 0)), subtotal: String(400 + i + (i === 11 ? 1000 : 0)),
+      change: i === 11 ? "1001" : i ? "1" : null,
+    }));
+    const questions = contractQuestions({ ...check, periods }, input);
+    expect(questions.length).toBeLessThan(5);
+    expect(questions.join(" ")).toContain("$1,411.00");
+    expect(questions.join(" ")).toMatch(/11 increases/);
+  });
+
+  it("distinguishes a lower APR and a longer term without inventing a rate", () => {
+    const terms = { expected_months: 48, expected_apr: "5.125", actual_apr: "5.1" };
+    const input = { ...contractInput(exampleContract), terms };
+    const result = { ...sample, terms: { apr_change: "-0.025", month_change: 12 } };
+    const report = readContract(result, input);
+    const text = contractQuestions(report, input).join(" ");
+    expect(text).toMatch(/5\.125%/);
+    expect(text).toMatch(/5\.1%/);
+    expect(text).toMatch(/48/);
+    expect(text).toMatch(/60/);
+    expect(() => readContract(result, { ...input, terms: { ...terms, actual_apr: "6" } })).toThrow(/verify/i);
+  });
+});

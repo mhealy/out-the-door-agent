@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Download, Printer, RotateCcw, Tag } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Download, FileCheck2, Printer, RotateCcw, Tag } from "lucide-react";
 
 import { estimate, priceLimits, type MonthlyLimit, type PaymentPlan } from "./api";
 import { LimitResult, LimitTerms } from "./PriceLimit";
@@ -198,6 +198,7 @@ export default function Financing() {
         <h1>Financing</h1>
       </div>
       <div className="button-line screen-only">
+        <Link className="text-btn" to={link("/financing/contract")}><FileCheck2/>Check a loan contract</Link>
         <Link className="text-btn" to={link("/financing/discount")}><Tag/>Check a dealer discount</Link>
         <button className="btn ghost" onClick={reset}><RotateCcw/>Reset</button>
         <button className="btn ghost" disabled={!result && !limits} onClick={() => window.print()}><Printer/>Print estimate</button>

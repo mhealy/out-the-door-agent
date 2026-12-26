@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { lazy, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck, Printer, ShieldCheck } from "lucide-react";
 
 import { CopyButton, dateText, money, MoneyField } from "./ui";
@@ -8,6 +8,8 @@ import { auditOrder, type Addition, type Audit, type Mark } from "./order";
 import { OrderBreakdown, OrderLines } from "./OrderReview";
 import { useGarage } from "./workspace";
 import "./visit.css";
+
+const LoanContract = lazy(() => import("./LoanContract"));
 
 function jumpTo(id: string) {
   const target = document.getElementById(id);
@@ -50,7 +52,7 @@ function OrderCheck({ sheet, audit, amount, setAmount, started }: {
   </section>;
 }
 
-function Visit({ sheet }: { sheet: Sheet }) {
+function Visit({ sheet, openContract }: { sheet: Sheet; openContract: () => void }) {
   const [marks, setMarks] = useState<Mark[]>(() => sheet.lines.map(() => null));
   const [additions, setAdditions] = useState<Addition[]>([]);
   const [amount, setAmount] = useState("");
@@ -97,6 +99,9 @@ function Visit({ sheet }: { sheet: Sheet }) {
         <li>Check for added products and changed fees. Get every new condition in writing.</li>
         <li>Review trade value, payoff, APR and total payments separately. Keep a copy of every signed page.</li>
       </ol>
+      <button className="text-btn screen-only" onClick={openContract}>
+        <ClipboardCheck/>Check a loan contract
+      </button>
     </section>
     <p className="visit-private screen-only hint"><ShieldCheck size={17}/>The copy and printout omit your budget, other offers, notes and original message.</p>
   </div>;
@@ -104,7 +109,31 @@ function Visit({ sheet }: { sheet: Sheet }) {
 
 export default function DealerVisit() {
   const { plan, entries, report, sample, link } = useGarage();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const contract = params.get("step") === "loan";
+  const returning = useRef(false);
+  useEffect(() => {
+    const restore = returning.current && !contract;
+    returning.current = contract;
+    if (!restore) return;
+    const id = requestAnimationFrame(() => jumpTo("order-total"));
+    return () => cancelAnimationFrame(id);
+  }, [contract]);
+  function openContract() {
+    const next = new URLSearchParams(params);
+    next.set("step", "loan");
+    setParams(next, { state: { fromVisit: true } });
+  }
+  function back() {
+    if (location.state?.fromVisit) void navigate(-1);
+    else {
+      const next = new URLSearchParams(params);
+      next.delete("step");
+      setParams(next, { replace: true });
+    }
+  }
   const entry = plan.id === params.get("plan") ? entries.find((e) => e.offer.id === params.get("offer")) : null;
   const sheet = entry && prepareSheet(entry, report.as_of, sample);
   if (!sheet) return <section className="card empty-offers">
@@ -112,5 +141,12 @@ export default function DealerVisit() {
     <p>Choose a current, reviewed cash quote in this browser. Expired and incomplete offers need a fresh review.</p>
     <Link className="btn primary" to={link("/")}>Back to offers</Link>
   </section>;
-  return <Visit sheet={sheet} key={entry.offer.id + entry.updated}/>;
+  // Keep transient order marks mounted through both browser and in-app
+  // navigation. Never put figures, entered IDs or contract details in history.
+  return <>
+    {contract && <LoanContract visitId={entry.offer.id} onBack={back}/>}
+    <div hidden={contract}>
+      <Visit sheet={sheet} openContract={openContract} key={entry.offer.id + entry.updated}/>
+    </div>
+  </>;
 }

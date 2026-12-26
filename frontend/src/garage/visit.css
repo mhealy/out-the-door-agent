@@ -66,6 +66,7 @@
 .visit-notice.caution { color: #884307; background: #fff3e2; }
 .visit-notice svg { width: 18px; height: 18px; margin-top: 2px; }
 .visit-reminders { margin-top: 24px; padding: 24px 29px; }
+.visit-reminders .text-btn { margin-top: 17px; }
 .visit-reminders h2 { font-size: 19px; }
 .visit-reminders ol { display: grid; gap: 26px; grid-template-columns: repeat(3, 1fr); color: #465d56; margin: 16px 0 0; padding: 0; }
 .visit-reminders li { margin-left: 20px; padding-left: 5px; }

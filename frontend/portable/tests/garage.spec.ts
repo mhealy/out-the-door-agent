@@ -60,6 +60,12 @@ test("compares and finances the example without any connection or personal stora
   await page.getByRole("spinbutton", { name: "Required payments" }).fill("6");
   await page.getByRole("textbox", { name: "Flat early payoff fee" }).fill("100");
   await expect(page.getByRole("region", { name: "Early payoff" })).toContainText("$955.48 less than cash");
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("link", { name: "Check a loan contract" }).click();
+  await page.getByRole("button", { name: "Check these figures" }).click();
+  const report = page.getByRole("region", { name: "Contract findings" });
+  await expect(report).toContainText("$895 more financed");
+  await expect(report).toContainText("$1,500 increase");
   await page.getByRole("link", { name: "Overview" }).click();
   await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
   await page.getByRole("textbox", { name: "Buyer’s order total" }).fill("41214");

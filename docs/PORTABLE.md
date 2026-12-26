@@ -56,7 +56,7 @@ exercises network isolation and the UI without testing OS file handling.
 ## How it works
 
 The React client switches to hash navigation and a tab-local storage adapter.
-A dedicated worker hosts the bundled Python runtime and exposes five operations
+A dedicated worker hosts the bundled Python runtime and exposes six operations
 through `backend/app/portable.py`. They use the same buyer models, local quote
 reader, ranking policy and fixed-rate loan services as FastAPI. Dealer text
 enters as a data argument. The worker resolves its standard library and wheels

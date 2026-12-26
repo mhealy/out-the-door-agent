@@ -23,7 +23,8 @@ only limit exposure. There are no application-level accounts or per-user access 
 
 ## Personal garage
 
-React Router handles `/`, `/compare`, `/financing` and `/visit`. A `plan` query
+React Router handles `/`, `/compare`, `/financing`, `/financing/discount`
+and `/visit`. A `plan` query
 parameter refers to a local IndexedDB record. A purchase URL alone cannot move
 data to a different browser. The special `sample` purchase comes from
 `GET /buyer/example`. It uses the same vehicle and dealer fixtures as the agent
@@ -121,6 +122,16 @@ within the term, including the last payment. A negative trade balance reduces
 the available price. The service returns no vehicle price when debt consumes
 the limit. The estimator checks loan payments only and does not assess credit
 or the buyer’s household finances.
+
+`POST /buyer/finance/discount` compares cash with a finance-only price on
+the same car. A current, reconciled and reviewed quote with only a dealer
+financing condition can supply the second price. This never makes the offer
+eligible for a cash ranking. Buyers may also enter both prices by hand.
+Only the two amounts and loan terms go to the calculation. Each eligible
+payoff sums cash down, payments made, the remaining balance and a flat fee.
+The final payment carries no early fee. The service withholds early results
+until the buyer supplies the first permitted payment and fee. This scenario
+assumes no trade and no additional interest between payment and payoff.
 
 ## Guided agent
 

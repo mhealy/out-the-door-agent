@@ -107,6 +107,7 @@ class CheckedOffer(BuyerModel):
     difference: Decimal | None = None
     delta_from_listing: Decimal | None = None
     budget_remaining: Decimal | None = None
+    finance_price: Decimal | None = None
     subtotals: Subtotals = Field(default_factory=Subtotals)
     issues: list[Issue] = Field(default_factory=list)
     evidence: dict[str, str] = Field(default_factory=dict)

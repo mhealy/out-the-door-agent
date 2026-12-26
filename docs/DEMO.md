@@ -37,6 +37,23 @@ working on a personal purchase, **Set purchase budget** opens the proposed
 amount for review. Nothing changes in the garage until you save. Reserve
 money separately for insurance, repairs, fuel and other expenses.
 
+### Is the financing discount worth it?
+
+Open **Financing → Check a dealer discount**. The sample has a $32,000
+cash price or $30,000 with a $27,000 loan at 7.25% APR. The full 60 months
+cost $3,269.40 more than cash. Interest uses up the discount in month 14.
+
+For this rehearsal, assume the written terms let you keep the discount
+after six payments and charge $100 to settle early. Check **I confirmed
+the payoff terms**, enter 6 and 100, and move the slider. Paying off just
+after payment six would cost $31,044.52 including the fee. Payment 12
+is the last early payoff that costs less than cash.
+
+For a real deal, use the questions on the page to obtain the terms in
+writing. Check that you qualify for the discount at the amount financed.
+Confirm an actual dated payoff with your lender. A daily interest loan
+can have a different payoff amount.
+
 ## Use your own numbers
 
 1. Choose **New purchase**. For a rehearsal, call it “Civic Sport” and set a

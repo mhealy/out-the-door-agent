@@ -20,6 +20,8 @@ from app.domain.buyer import (
     SuggestedQuote,
 )
 from app.domain.financing import (
+    DiscountRequest,
+    DiscountResult,
     Loan,
     LoanComparison,
     LoanPlan,
@@ -40,7 +42,12 @@ from app.providers.quote_extraction import (
 from app.providers.sample import SampleQuoteExtractor
 from app.services.buyer import compare
 from app.services.evidence_validation import EvidenceValidationError
-from app.services.financing import compare_loans, plan_payments, price_limits
+from app.services.financing import (
+    check_discount,
+    compare_loans,
+    plan_payments,
+    price_limits,
+)
 from app.services.quote_reader import from_extraction
 from app.services.quote_text import read_local
 
@@ -86,6 +93,11 @@ def estimate_payments(loan: Loan) -> LoanPlan:
 @router.post("/finance/limit")
 def calculate_price_limits(limit: MonthlyLimit) -> PriceLimits:
     return price_limits(limit)
+
+
+@router.post("/finance/discount")
+def financing_discount(request: DiscountRequest) -> DiscountResult:
+    return check_discount(request)
 
 
 @router.post("/finance/compare")

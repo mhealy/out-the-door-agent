@@ -61,7 +61,9 @@ configured paid provider.
    options, including trade payoff, extra payments and the cost of a lower APR.
    **Find my price limit** works backward from a monthly cap, including the
    last payment. See which cash quotes fit and decide whether to update the
-   purchase budget.
+   purchase budget. **Check a dealer discount** compares the written cash
+   and finance-only totals for one car. It shows when interest consumes
+   the discount and what a permitted early payoff could cost.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
    vehicle ID and each charge at the dealership. The sheet omits your budget,
    notes, other offers and original correspondence.

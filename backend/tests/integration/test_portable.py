@@ -67,6 +67,17 @@ def test_portable_financing_matches_every_payment_and_scenario():
     )
     assert limits["selected"]["price"] == "29999.78"
     check("/buyer/finance/compare", {"loans": [loan, loan | {"apr": "0"}]})
+    check(
+        "/buyer/finance/discount",
+        {
+            "cash_price": "32000",
+            "finance_price": "30000",
+            "apr": "7.25",
+            "months": 60,
+            "down": "3000",
+            "early": {"after": 6, "fee": "100"},
+        },
+    )
 
 
 @pytest.mark.parametrize(

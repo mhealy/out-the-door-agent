@@ -51,6 +51,7 @@ export type Check = {
   difference: string | null;
   delta_from_listing: string | null;
   budget_remaining: string | null;
+  finance_price?: string | null;
   subtotals: Record<"dealer" | "government" | "addon" | "optional" | "credit", string | null>;
   issues: { code: string; detail: string; request: string | null; excerpts?: string[] }[];
   evidence: Record<string, string>;
@@ -96,6 +97,24 @@ export type PaymentPlan = {
 
 export function estimate(input: Loan, signal?: AbortSignal) {
   return request<PaymentPlan>("/buyer/finance", input, signal);
+}
+
+export type DiscountInput = {
+  cash_price: string; finance_price: string; down: string; apr: string; months: number;
+  early: { after: number; fee: string } | null;
+};
+export type DiscountResult = {
+  financed: string; discount: string; first_payment: string; last_payment: string;
+  interest: string; total_cost: string; difference: string;
+  offset_month: number | null; last_lower_month: number | null;
+  schedule: {
+    month: number; interest_paid: string; payments: string; balance: string;
+    payoff: { total_cost: string; difference: string; fee: string } | null;
+  }[];
+};
+
+export function discountCheck(input: DiscountInput, signal?: AbortSignal) {
+  return request<DiscountResult>("/buyer/finance/discount", input, signal);
 }
 
 export type MonthlyLimit = Omit<Loan, "price" | "extra"> & { monthly: string };

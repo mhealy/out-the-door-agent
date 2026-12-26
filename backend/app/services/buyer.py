@@ -296,6 +296,15 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         result.status = "mismatch"
     elif "conditional" in codes:
         result.status = "conditional"
+        # This one restriction can be evaluated in the separate loan tool.
+        # Ambiguous figures or additional conditions must stay out of it.
+        if (
+            codes == {"conditional"}
+            and restrictions == ["finance"]
+            and result.difference == 0
+            and all(len(prices) <= 1 for prices in source.prices.values())
+        ):
+            result.finance_price = total
     return result
 
 

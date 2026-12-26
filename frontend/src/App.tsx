@@ -19,6 +19,7 @@ import { SavedOffers } from "./garage/SavedOffers";
 const AgentDemo = portable ? null : lazy(() => import("./AgentDemo"));
 const Comparison = lazy(() => import("./garage/Comparison"));
 const Financing = lazy(() => import("./garage/Financing"));
+const FinanceDiscount = lazy(() => import("./garage/FinanceDiscount"));
 const DealerVisit = lazy(() => import("./garage/DealerVisit"));
 const OfferEditor = lazy(() => import("./garage/OfferEditor"));
 const OfferDetails = lazy(() => import("./garage/OfferDetails"));
@@ -36,6 +37,7 @@ function Workspace() {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const params = new URLSearchParams(search);
+  const isDiscount = pathname === "/financing/discount";
   const isAgent = !portable && (pathname === "/agent" || !!params.get("purchase"));
   const [panel, show] = useState<Panel | null>(null);
   const [notice, notify] = useState("");
@@ -95,10 +97,10 @@ function Workspace() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const name = isAgent ? "Agent demo" : pathname === "/visit" ? "Dealer visit" :
+    const name = isAgent ? "Agent demo" : isDiscount ? "Dealer discount" : pathname === "/visit" ? "Dealer visit" :
       pages.find((item) => item.path === pathname)?.name ?? "Garage";
     document.title = `${name} · OutTheDoor`;
-  }, [pathname, isAgent, search]);
+  }, [pathname, isAgent, isDiscount, search]);
 
   useEffect(() => {
     if (!notice) return;
@@ -182,7 +184,7 @@ function Workspace() {
     notify(portable ? "Purchase removed from this tab." : "Purchase removed from this browser.");
   }
 
-  if (pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
+  if (!isDiscount && pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
   if (isAgent && pathname !== "/agent") return <Navigate to={"/agent" + search} replace />;
 
   const failure = (sample && example.error) || report.error;
@@ -200,7 +202,7 @@ function Workspace() {
         </Link>
         <nav className="main-nav" aria-label="Main">
           {pages.map(({ path, name, icon: Icon }) =>
-            <NavLink to={link(path)} end key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
+            <NavLink to={link(path)} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
         </nav>
         <div className="nav-tools">
           <button className="icon-btn help-btn" aria-label="Help and privacy" onClick={() => show({ kind: "help" })}>
@@ -245,7 +247,8 @@ function Workspace() {
           </section> : ready ?
             <GarageContext.Provider key={plan.id} value={{ plan, report: report.data, entries, sample, show, link, commit }}>
               <Suspense fallback={<Pending />}>
-                {pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
+                {isDiscount ? <FinanceDiscount key={params.has("offer") ? `${params.get("offer")}:${plan.revision}` : "custom"} /> :
+                  pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
                   pathname === "/financing" ? <Financing /> : <Overview />}
               </Suspense>
             </GarageContext.Provider>

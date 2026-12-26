@@ -5,12 +5,16 @@ from fractions import Fraction
 
 from app.domain.financing import (
     MAX_PRICE,
+    DiscountMonth,
+    DiscountRequest,
+    DiscountResult,
     Loan,
     LoanComparison,
     LoanPlan,
     LoanSummary,
     MonthlyLimit,
     Payment,
+    Payoff,
     PriceLimits,
     TermLimit,
     TermOption,
@@ -166,6 +170,63 @@ def price_limits(limit: MonthlyLimit) -> PriceLimits:
         trade_equity=_cents(limit.trade_value - limit.trade_payoff),
         selected=by_term[limit.months],
         alternatives=[by_term[months] for months in STANDARD_TERMS],
+    )
+
+
+def check_discount(request: DiscountRequest) -> DiscountResult:
+    """Compare one car's two all-in prices. Positive differences favor cash.
+
+    Count each scheduled payment first, then settle any outstanding balance.
+    No early outcome is promised unless the buyer knows both payoff terms.
+    """
+    loan = Loan(
+        price=request.finance_price,
+        down=request.down,
+        apr=request.apr,
+        months=request.months,
+    )
+    plan = plan_payments(loan)
+    discount = _cents(request.cash_price - request.finance_price)
+    interest = payments = ZERO
+    offset_month = last_lower_month = None
+    rows = []
+    for row in plan.schedule:
+        interest += row.interest
+        payments += row.payment
+        if offset_month is None and discount > ZERO and interest >= discount:
+            offset_month = row.number
+
+        payoff = None
+        if not row.balance or (request.early and row.number >= request.early.after):
+            fee = _cents(request.early.fee) if row.balance and request.early else ZERO
+            total = request.down + payments + row.balance + fee
+            payoff = Payoff(
+                fee=fee,
+                total_cost=total,
+                difference=total - request.cash_price,
+            )
+            if row.balance and payoff.difference < 0:
+                last_lower_month = row.number
+        rows.append(
+            DiscountMonth(
+                month=row.number,
+                interest_paid=interest,
+                payments=payments,
+                balance=row.balance,
+                payoff=payoff,
+            )
+        )
+    return DiscountResult(
+        discount=discount,
+        financed=plan.financed,
+        first_payment=plan.schedule[0].payment,
+        last_payment=plan.schedule[-1].payment,
+        interest=plan.interest,
+        total_cost=plan.total_cost,
+        difference=plan.total_cost - request.cash_price,
+        offset_month=offset_month,
+        last_lower_month=last_lower_month,
+        schedule=rows,
     )
 
 

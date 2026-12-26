@@ -216,6 +216,25 @@ def test_marks_or_parentheses_cannot_hide_a_limitation_on_a_total(suffix):
     assert read_local(quote.source).quote.claimed_otd is None
 
 
+def test_only_a_checked_finance_only_quote_can_prefill_the_what_if_tool():
+    finance = examine("Dealer financing only.")
+    assert finance.finance_price == 30100 and finance.rank is None
+    for case in [
+        "Dealer financing only. Must have a trade-in.",
+        "Dealer financing only. Offer good for today only.",
+        "Dealer financing only. Also available for $30,800 OTD.",
+        "Dealer financing only. Excludes taxes.",
+        "Financing available on request.",
+        "Trade-in assistance required.",
+    ]:
+        assert examine(case).finance_price is None
+    quote = read_local(BASE + " Dealer financing only.").quote
+    row = compare(
+        CompareRequest(offers=[Offer(id="unchecked", quote=quote)]), today=TODAY
+    ).results[0]
+    assert not quote.reviewed and row.finance_price is None
+
+
 def test_manual_and_detected_restrictions_both_matter():
     quote = read_local(BASE + " Dealer financing only.").quote
     quote.terms = "trade"

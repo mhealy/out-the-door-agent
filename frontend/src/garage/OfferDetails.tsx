@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Trash2 } from "lucide-react";
+import { Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { exampleId } from "./model";
 import { QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
@@ -76,6 +76,9 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
       </div>
       <ReviewIssues check={check}/>
       {!sample && <ContactHistory entry={entry} original={original} show={show} commit={commit} key={original.revision}/> }
+      {check.finance_price && <Link className="text-btn" to={`/financing/discount?plan=${original.id}&offer=${offer.id}`} onClick={close}>
+        <Tag/>Check the financing discount
+      </Link>}
       <RecentChanges entry={entry}/>
       {quote && <>
         <section className="stack"><h3>Price breakdown</h3>

@@ -16,11 +16,12 @@ const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true }).or(page.getByRole("combobox", { name, exact: true }));
 const dialog = (page: Page) => page.getByRole("dialog");
 
-async function printedText(page: Page) {
+async function printedText(page: Page, expectedPages?: number) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await page.pdf({ format: "Letter" })) });
   try {
     const document = await task.promise;
+    if (expectedPages !== undefined) expect(document.numPages).toBe(expectedPages);
     const lines: string[] = [];
     for (let i = 1; i <= document.numPages; i++) {
       const content = await (await document.getPage(i)).getTextContent();
@@ -380,6 +381,91 @@ test("makes AI an explicit, cancellable choice and preserves the worksheet on va
   await expect(page.getByRole("alert")).toContainText("Unable to verify evidence");
   await expect(field(page, "Selling price")).toHaveValue("24500");
   expect(calls).toEqual(["openai"]);
+});
+
+test("a finance-only discount shows how much it costs to keep the loan or settle it early", async ({ page }) => {
+  const checks: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/buyer/finance/discount")) checks.push(r.postData() ?? ""); });
+  await page.goto("/financing");
+  await page.getByRole("link", { name: "Check a dealer discount" }).click();
+  await expect(page.getByRole("heading", { name: "Cash or dealer financing?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cash costs $3,269.40 less" })).toBeVisible();
+  await expect(page.locator(".discount-plot")).toContainText("month 14");
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await expectAccessible(page);
+  const early = page.getByRole("checkbox", { name: /I confirmed the payoff terms/ });
+  await early.check();
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await field(page, "Flat early payoff fee").fill("100");
+  await page.getByRole("spinbutton", { name: "Required payments" }).fill("6");
+  const slider = page.getByRole("slider", { name: "Pay off after payment" });
+  await expect(slider).toHaveAttribute("min", "6");
+  await slider.press("Home");
+  const payoff = page.getByRole("region", { name: "Early payoff" });
+  await expect(payoff).toContainText("$31,044.52");
+  await expect(payoff).toContainText("$955.48 less than cash");
+  await expect(payoff).toContainText("month 12");
+  const print = await printedText(page, 1);
+  expect(print).toContain("Practice figures");
+  expect(print).toContain("7.25% APR");
+  expect(print).toContain("$31,044.52");
+  expect(print).toContain("6 of 60");
+  expect(print).toContain("$100.00");
+  expect(print).not.toContain("Copy dealer questions");
+  const before = checks.length;
+  await slider.press("End");
+  await expect(payoff).toContainText("$35,269.40");
+  await expect(payoff).toContainText("$3,269.40 more than cash");
+  expect(checks).toHaveLength(before);
+  await expectAccessible(page);
+  await early.uncheck();
+  await expect(slider).toHaveCount(0);
+  await early.check();
+  await expect(slider).toHaveCount(1);
+  await field(page, "Dealer APR (%)").fill("0");
+  await expect(early).not.toBeChecked();
+  await expect(slider).toHaveCount(0);
+  await early.check();
+  await expect(field(page, "Flat early payoff fee")).toHaveValue("");
+  await expect(page.getByRole("spinbutton", { name: "Required payments" })).toHaveValue("");
+  await early.uncheck();
+  await expect(page.getByRole("heading", { name: "Financing costs $2,000.00 less" })).toBeVisible();
+  await field(page, "Cash total").fill("30000");
+  await expect(page.getByRole("heading", { name: "Both cost the same" })).toBeVisible();
+  await field(page, "Cash down").fill("30000");
+  await expect(page.getByText(/leave a positive loan/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Both cost the same" })).toHaveCount(0);
+  expect(checks.join(" ")).not.toMatch(/dealer_name|Baytown|Katy|Houston|Hyundai|budget/);
+});
+
+test("a reviewed financing price is a separate scenario and never becomes a cash recommendation", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote.replace("No financing or trade-in required.", "Dealer financing only."));
+  await button(page, "Find figures").click();
+  await button(page, "Use these figures").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save offer").click();
+  const row = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await expect(row).toContainText("Conditional");
+  await row.click();
+  await page.getByRole("link", { name: "Check the financing discount" }).click();
+  await expect(page.getByText("Sunnyvale Honda", { exact: true })).toBeVisible();
+  await expect(page.getByText("$27,125.00", { exact: true })).toBeVisible();
+  await expect(field(page, "Cash total")).toHaveValue("");
+  await expect(field(page, "Dealer APR (%)")).toHaveValue("");
+  await field(page, "Cash total").fill("28125");
+  await field(page, "Dealer APR (%)").fill("0");
+  await expect(page.getByRole("heading", { name: "Financing costs $1,000.00 less" })).toBeVisible();
+  const print = await printedText(page);
+  expect(print).toContain("Sunnyvale Honda");
+  expect(print).toContain("Honda Civic Sport");
+  expect(print).toContain("Requires dealer financing");
+  expect(print).not.toMatch(/30,000|Practice figures|Selling price/);
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(row).toContainText("Conditional");
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
+  await expect(page.getByText(/best price/i)).toHaveCount(0);
 });
 
 test("a monthly limit covers the last payment, shows eligible quotes and transfers the price", async ({ page }) => {

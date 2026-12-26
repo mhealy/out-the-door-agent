@@ -50,6 +50,12 @@ test("compares and finances the example without any connection or personal stora
   await expect(page.getByRole("heading", { name: "$30,554.36" })).toBeVisible();
   await page.getByRole("button", { name: "Use in payment estimate" }).click();
   await expect(page.getByRole("heading", { name: /500\.00/ })).toBeVisible();
+  await page.getByRole("link", { name: "Check a dealer discount" }).click();
+  await expect(page.getByRole("heading", { name: "Cash costs $3,269.40 less" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /I confirmed the payoff terms/ }).check();
+  await page.getByRole("spinbutton", { name: "Required payments" }).fill("6");
+  await page.getByRole("textbox", { name: "Flat early payoff fee" }).fill("100");
+  await expect(page.getByRole("region", { name: "Early payoff" })).toContainText("$955.48 less than cash");
   await page.getByRole("link", { name: "Overview" }).click();
   await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
   await page.getByRole("textbox", { name: "Buyer’s order total" }).fill("41214");

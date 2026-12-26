@@ -1439,3 +1439,47 @@ async function checkScannedTerms(page: Page, header: string, samePage = false) {
   await expect(page.getByRole("button", { name: /Review Sunnyvale/ })).toContainText("Conditional");
   await expect(page.getByText("Dealer visit sheet")).toHaveCount(0);
 }
+
+test("an archived seller pauses follow-ups across backup and restore, with a separate permanent delete", async ({ page }) => {
+  await start(page);
+  await button(page, "Save listing").click();
+  const row = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await row.click();
+  await button(page, "Request quote").click();
+  await field(page, "Your draft").fill("Can I see it today?");
+  await button(page, "Save draft").click();
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await row.click();
+  await button(page, "Archive offer").click();
+  await expect(dialog(page)).toContainText("follow-ups");
+  await button(page, "Move to archive").click();
+  await expect(page.getByText("No active offers")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Follow-ups" })).toHaveCount(0);
+  await button(page, "My garage").click();
+  const downloading = page.waitForEvent("download");
+  await button(page, "Download backup for Honda Civic Sport").click();
+  const file = await (await downloading).path();
+  expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ version: 3 });
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
+  await expect(dialog(page).getByText(/new copy with .*1 archived/)).toBeVisible();
+  await button(page, "Restore a copy").click();
+  await button(page, "Archived offers (1)").click();
+  const summary = dialog(page).getByText("Sunnyvale Honda", { exact: true }).first();
+  await summary.click();
+  await dialog(page).getByText("Saved correspondence").click();
+  await expect(dialog(page).getByText("Can I see it today?")).toBeVisible();
+  await button(page, "Restore offer").click();
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await row.click();
+  await button(page, "Archive offer").click();
+  await button(page, "Move to archive").click();
+  await button(page, "Archived offers (1)").click();
+  await summary.click();
+  await button(page, "Delete permanently").click();
+  await button(page, "Keep in archive").click();
+  await summary.click();
+  await button(page, "Delete permanently").click();
+  await button(page, "Delete offer").click();
+  await expect(page.getByText("Add your first dealer offer")).toBeVisible();
+  await expect(button(page, "Archived offers (1)")).toHaveCount(0);
+});

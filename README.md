@@ -105,7 +105,12 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   quote normally keeps earlier text. Use **Clear earlier dealer text** to
   remove it while keeping the price history. This leaves the current quote,
   notes, messages and previously downloaded backups intact.
-- A purchase holds 25 offers, each with up to 20 earlier quotes, a draft
+- A purchase holds 25 active offers and 25 archived offers. Open a saved
+  offer and choose **Archive offer** if a car sells or you want to move on.
+  The car leaves price checks, reminders, comparisons and visits. The local
+  archive and purchase backups retain your private records. **Archived offers**
+  lets you review or restore one. Restoring rechecks the price and resumes
+  any open follow-up on its original date. Each offer can keep up to 20 earlier quotes, a draft
   and 20 recorded messages. Follow-up dates use the local calendar. Reminders
   appear in the garage without background notifications. TXT and PDF
   imports allow 5 MB, PDFs up to 12 pages, and quotes up to 20,000 characters.

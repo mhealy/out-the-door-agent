@@ -10,8 +10,9 @@ export type Panel =
   | { kind: "library" | "help" | "create" }
   | { kind: "settings"; original: Plan; suggestedBudget?: string }
   | { kind: "delete"; original: Plan }
+  | { kind: "archived"; original: Plan }
   | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: boolean }
-  | { kind: "details" | "draft" | "remove"; original: Plan; entry: Entry;
+  | { kind: "details" | "draft" | "archive" | "remove"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };
 
 export type Garage = {

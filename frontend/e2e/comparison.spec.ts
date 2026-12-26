@@ -1,4 +1,4 @@
-import { expectAccessible } from "./inspection";
+import { expectAccessible, printedText } from "./inspection";
 import { expect, test, type Page } from "@playwright/test";
 
 const region = (page: Page) => page.getByRole("region", { name: "Price difference" });
@@ -102,4 +102,62 @@ test("different descriptions, a tie or a price beyond budget do not suggest a ma
   await expect(gap).toContainText("Different vehicle descriptions");
   await expect(gap.getByRole("button", { name: /Draft a \$/ })).toHaveCount(0);
   await expectAccessible(page);
+});
+
+test("a sold car cannot keep winning, reach a visit sheet, appear on a printout or go back to the API", async ({ page, context }) => {
+  await restore(page);
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  const review = page.getByRole("button", { name: /Review Elm/ });
+  await review.click();
+  const visit = (await page.getByRole("link", { name: "Dealer visit sheet", exact: true }).last().getAttribute("href"))!;
+  const sheet = await context.newPage();
+  await sheet.goto(visit);
+  await expect(button(sheet, "Print sheet")).toBeVisible();
+
+  const checks: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/buyer/compare")) checks.push(request.postData()!);
+  });
+  await button(page, "Archive offer").click();
+  await page.getByRole("combobox", { name: "Reason" }).selectOption("sold");
+  await expectAccessible(page);
+  await button(page, "Move to archive").click();
+  await expect(page.getByText("2 of 2 comparable")).toBeVisible();
+  await expect(page.locator(".offer-list button").first()).toContainText("Oak");
+  await expect(page.getByRole("heading", { name: "Save $100.09" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "No current visit sheet" })).toBeVisible();
+  await sheet.close();
+  await page.reload();
+  await expect(review).toHaveCount(0);
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(region(page)).toContainText("Oak");
+  await expect(page.getByRole("main")).not.toContainText("Elm");
+  const text = await printedText(page);
+  expect(text).toContain("Oak");
+  expect(text).not.toContain("Elm");
+  expect(checks.length).toBeGreaterThanOrEqual(2);
+  for (const body of checks) {
+    expect(body).not.toContain("Elm");
+    expect(body).not.toContain("sold");
+    expect(JSON.parse(body).offers.map((offer: { id: string }) => offer.id)).toEqual(["Oak", "Cherry"]);
+  }
+  await button(page, "Archived offers (1)").click();
+  const archive = page.getByRole("dialog");
+  await expect(archive).toContainText("Vehicle sold");
+  await archive.getByText("Elm", { exact: true }).click();
+  await expect(archive).toContainText("Private inspection");
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 720 });
+  const total = archive.locator(".figure-list .total dd");
+  await expect(total).toHaveText("$24,999.99");
+  expect(await total.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getClientRects().length;
+  })).toBe(1);
+  await expectAccessible(page);
+  await page.setViewportSize(viewport);
+  await button(page, "Restore offer").click();
+  await expect(region(page)).toContainText("Elm");
+  await expect(button(page, "Archived offers (1)")).toHaveCount(0);
 });

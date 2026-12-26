@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import { Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
+import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
-import { exampleId } from "./model";
+import { archiveOffer } from "./archive";
+import { archiveReasons, exampleId, offerLimit, type ArchiveReason } from "./model";
 import { QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { RevisionReview } from "./RevisionReview";
 import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
@@ -26,11 +28,34 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const sample = original.id === exampleId;
   const oldTexts = entry.history.filter((item) => item.quote.source).length;
   const { pending, error, run } = useAction();
+  const [reason, setReason] = useState<ArchiveReason>("paused");
   const close = () => show(null);
   if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
   if (panel.kind === "details" && stale) return <Modal title={entry.dealer} onClose={close}>
     <div className="modal-body"><Pending>Rechecking this offer…</Pending></div>
   </Modal>;
+  if (panel.kind === "archive") {
+    const full = (original.archive?.length ?? 0) >= offerLimit;
+    return <Modal title={`Archive ${entry.dealer}?`} eyebrow={entry.vehicle} onClose={close} busy={pending}>
+      <div className="modal-body stack">
+        <p>Remove this offer from comparisons and pause its follow-ups. Your quotes, notes and messages stay in <strong>Archived offers</strong>.</p>
+        <label className="field">Reason
+          <select value={reason} onChange={(event) => setReason(event.target.value as ArchiveReason)}>
+            {Object.entries(archiveReasons).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>
+        {full && <Alert>The archive holds up to {offerLimit} offers. Free a spot in Archived offers first.</Alert>}
+        {error && <Alert>{error}</Alert>}
+      </div>
+      <footer className="modal-actions">
+        <button className="btn ghost" disabled={pending} onClick={() => show({ ...panel, kind: "details" })}>Keep active</button>
+        <button className="btn primary" disabled={pending || sample || full} onClick={() => void run(() =>
+          commit(archiveOffer(original, offer.id, reason), "Offer archived. You can restore it anytime."))}>
+          <Archive/>Move to archive
+        </button>
+      </footer>
+    </Modal>;
+  }
   if (panel.kind === "remove") return <Modal title={`Remove ${entry.dealer}?`} onClose={close} busy={pending}>
     <div className="modal-body stack">
       <p>This removes the {entry.vehicle} offer, quote history and messages from this purchase.</p>
@@ -59,10 +84,14 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
         <Status check={check} />
       </div>
-      {(entry.url || (!sample && !quote)) && <div className="button-line">
+      {(entry.url || !sample) && <div className="button-line">
         {!sample && !quote && <button className="text-btn"
           onClick={() => show({ kind: "offer", original, listing: entry })}><Pencil/>Edit listing</button>}
         {entry.url && <a href={entry.url} target="_blank" rel="noreferrer noopener" className="text-btn">Open listing <ExternalLink /></a>}
+        {!sample && <button className="text-btn" onClick={() => {
+          setReason("paused");
+          show({ ...panel, kind: "archive" });
+        }}><Archive/>Archive offer</button>}
       </div>}
       <div className="detail-metrics">
         <span>Listed<strong>{money(offer.advertised_price)}</strong></span>

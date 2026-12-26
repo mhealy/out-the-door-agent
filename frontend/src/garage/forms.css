@@ -79,8 +79,19 @@ html:has(dialog.modal[open]) { overflow: hidden; }
   justify-content: space-between; gap: 12px; list-style: none; padding: 12px 15px;
 }
 .disclosure summary::-webkit-details-marker { display: none; }
-.disclosure[open] summary > svg { transform: rotate(180deg); }
+.disclosure[open] > summary > svg { transform: rotate(180deg); }
 .disclosure > .stack { padding: 4px 15px 16px; }
+.archived-row > summary > span { flex: 1; min-width: 0; }
+.archived-row > summary span span { display: block; color: var(--subtle); font-size: 13px; font-weight: 475; }
+.archived-row > summary strong { font-size: 16px; color: var(--ink); }
+.archive-controls {
+  background: var(--soft); border-radius: 10px; display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 13px; font-size: 13px;
+}
+.archive-controls strong { display: block; font-size: 20px; }
+.archived-row .figure-list .total dd { color: var(--ink); }
+.archived-row .destructive { align-self: start; }
+.offers-card .capacity { padding: 0 16px 16px; text-align: center; }
 .quote-source { gap: 12px; }
 .quote-source .field + .hint, .worksheet .hint { margin-top: -4px; }
 .privacy-review .disclosure { background: #fff8eb; border-color: #eed6b1; }
@@ -123,12 +134,13 @@ html:has(dialog.modal[open]) { overflow: hidden; }
   padding: 9px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .figure-list { display: grid; font-size: 14.5px; }
-.figure-list > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 10px; border-bottom: 1px solid #e9eeeb; }
+.figure-list > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-block: 10px; border-bottom: 1px solid #e9eeeb; }
 .figure-list > div:first-child { padding-top: 0; }
 .figure-list > div:last-child { border: 0; padding-bottom: 0; }
-.figure-list dt { color: #425b55; font-weight: 500; }
+.figure-list dt { flex: 1 1 6em; min-width: 0; color: #425b55; font-weight: 500; }
 .figure-list dt span { font-size: 12.5px; color: var(--subtle); display: block; margin-top: 1px; font-weight: 440; }
 .figure-list dd { font-weight: 670; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.figure-list dd:not(.source-detail) { flex: none; margin-left: auto; max-width: 100%; }
 .figure-list .sum { border-top: 1px solid #d2e0da; }
 .figure-list :is(.total, .sum) dt { color: var(--ink); font-weight: 660; }
 .figure-list .total { font-size: 17px; letter-spacing: -.02em; }
@@ -139,7 +151,7 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .quote-text mark.selected, .source-detail strong { color: white; background: var(--green); border-radius: 4px; padding: 1px 3px; }
 .quote-text .back-to-figure { background: var(--mint); color: var(--green); margin-inline: 4px; padding: 5px; border-radius: 6px; vertical-align: middle; }
 .quote-text .back-to-figure svg { display: block; }
-.figure-list > .linked-figure { flex-wrap: wrap; row-gap: 8px; align-items: baseline; }
+.figure-list > .linked-figure { row-gap: 8px; align-items: baseline; }
 .linked-figure > dt { flex: 1; min-width: 90px; }
 .figure-link { color: var(--green); border-radius: 4px; padding-block: 4px; margin-block: -4px; display: flex; gap: 6px; align-items: center; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
 .figure-link:is(:hover, [aria-expanded="true"]) { text-decoration-style: solid; }

@@ -1,7 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { z } from "zod";
 
-import { blankPlan, exampleId, listingSchema, planSchema, type Listing, type Plan } from "./model";
+import {
+  archivedSchema, blankPlan, exampleId, listingSchema, offerLimit, planSchema, type Archived, type Listing, type Plan,
+} from "./model";
 import { portable } from "./edition";
 import { ConflictError, nextRevision, TabLibrary } from "./tabLibrary";
 export { ConflictError };
@@ -17,9 +19,9 @@ export type Recovery = { candidate: Plan | null; file: string | null };
 
 let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
 function openGarage() {
-  // Version 1 clients strip messages from a purchase when saving. Retain
-  // the same records and prevent those clients from writing older shapes.
-  connection ??= openDB<GarageDB>("out-the-door", 2, {
+  // Prior clients could strip correspondence or archived offers on save.
+  // Keep the records and close writers using an older schema.
+  connection ??= openDB<GarageDB>("out-the-door", 3, {
     upgrade(db, old) {
       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
     },
@@ -49,19 +51,28 @@ export async function loadLibrary(): Promise<Library> {
 }
 
 function recoverOffers(record: unknown): Plan | null {
-  const source = z.object({ listings: z.array(z.unknown()).max(25) }).safeParse(record);
+  const candidates = z.array(z.unknown()).max(offerLimit).catch([]);
+  const source = z.object({ listings: candidates, archive: candidates }).safeParse(record);
   if (!source.success) return null;
-  const valid: Listing[] = [];
+  const active: Listing[] = [];
+  const archived: Archived[] = [];
   for (const row of source.data.listings) {
     const parsed = listingSchema.safeParse(row);
-    if (parsed.success) valid.push(parsed.data);
+    if (parsed.success) active.push(parsed.data);
   }
-  const unique = valid.filter(({ offer }) => valid.filter((v) => v.offer.id === offer.id).length === 1);
-  if (!unique.length) return null;
-  for (const { offer } of unique) {
+  for (const row of source.data.archive) {
+    const parsed = archivedSchema.safeParse(row);
+    if (parsed.success) archived.push(parsed.data);
+  }
+  const all = [...active, ...archived.map((item) => item.listing)];
+  const unique = (item: Listing) => all.filter((v) => v.offer.id === item.offer.id).length === 1;
+  const listings = active.filter(unique);
+  const archive = archived.filter((item) => unique(item.listing));
+  if (!listings.length && !archive.length) return null;
+  for (const { offer } of all) {
     if (offer.quote) offer.quote.reviewed = false;
   }
-  return planSchema.parse({ ...blankPlan(), name: "Recovered purchase", listings: unique });
+  return planSchema.parse({ ...blankPlan(), name: "Recovered purchase", listings, archive });
 }
 
 // Read raw records only for an explicit recovery request. Never return
@@ -101,9 +112,9 @@ export async function forget(plan: Plan) {
 }
 
 export function backup(plan: Plan) {
-  // Older releases cannot round-trip correspondence. Don't let a downgrade
+  // Older releases cannot round-trip the archive or correspondence. Don't let a downgrade
   // appear to restore a complete purchase while silently dropping it.
-  const version = plan.listings.some((item) => item.draft || item.messages?.length) ? 2 : 1;
+  const version = plan.archive?.length ? 3 : plan.listings.some((item) => item.draft || item.messages?.length) ? 2 : 1;
   return JSON.stringify({
     format: "out-the-door", version, plan: planSchema.parse(plan),
   }, null, 2);
@@ -111,7 +122,7 @@ export function backup(plan: Plan) {
 
 const backupSchema = z.object({
   format: z.literal("out-the-door"),
-  version: z.literal([1, 2]),
+  version: z.literal([1, 2, 3]),
   plan: planSchema,
 });
 

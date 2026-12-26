@@ -120,6 +120,23 @@ export const maxScenarios = 4;
 export type Scenario = z.infer<typeof scenario>;
 export type Loan = z.infer<typeof loanSchema>;
 
+export const offerLimit = 25;
+export const archiveReasons = {
+  paused: "On hold",
+  sold: "Vehicle sold",
+  price: "Too expensive",
+  terms: "Unacceptable terms",
+  vehicle: "Wrong vehicle",
+  other: "Other",
+};
+export type ArchiveReason = keyof typeof archiveReasons;
+export const archivedSchema = z.object({
+  listing: listingSchema,
+  at: z.iso.datetime(),
+  reason: z.enum(Object.keys(archiveReasons) as ArchiveReason[]),
+});
+export type Archived = z.infer<typeof archivedSchema>;
+
 export const planSchema = z.object({
   id: z.uuid(),
   revision: z.number().int().nonnegative(),
@@ -127,12 +144,15 @@ export const planSchema = z.object({
   name: shortName,
   location: z.string().trim().max(100),
   budget: price.nullable(),
-  listings: z.array(listingSchema).max(25),
+  listings: z.array(listingSchema).max(offerLimit),
+  archive: z.array(archivedSchema).max(offerLimit).optional(),
   scenarios: z.array(scenario).max(maxScenarios).refine((items) =>
     new Set(items.map((v) => v.id)).size === items.length &&
     new Set(items.map((v) => v.name.toLowerCase())).size === items.length).default([]),
-}).refine((value) => new Set(value.listings.map((v) => v.offer.id)).size === value.listings.length,
-  "Duplicate offer IDs");
+}).refine(({ listings, archive = [] }) => {
+  const all = [...listings, ...archive.map((row) => row.listing)];
+  return new Set(all.map((v) => v.offer.id)).size === all.length;
+}, "Duplicate offer IDs");
 
 export type Plan = z.infer<typeof planSchema>;
 export type Listing = z.infer<typeof listingSchema>;

@@ -22,6 +22,12 @@ type Props = {
   unreadable: number;
 };
 
+function savedCount(plan: Plan) {
+  const count = plan.listings.length;
+  const archived = plan.archive?.length;
+  return (count + (count === 1 ? " offer" : " offers")) + (archived ? ` and ${archived} archived` : "");
+}
+
 export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit, discard, exportPlan, needCopy, unreadable }: Props) {
   const current = "original" in panel ? panel.original : null;
   const [name, setName] = useState(current?.name ?? "");
@@ -79,11 +85,12 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
               <p className="hint">A recovery file contains private, unverified data for manual repair. You can’t import it as a backup. The original stays in this browser.</p>
               {recovery.length === 0 && <p role="status">All purchases can be read now. Reload to refresh your garage.</p>}
               {recovery.map(({ candidate, file }, index) => {
-                const count = candidate?.listings.length ?? 0;
+                const count = (candidate?.listings.length ?? 0) + (candidate?.archive?.length ?? 0);
                 return <div key={index} className="stack">
                   <strong>Record {index + 1} · {count} intact {count === 1 ? "offer" : "offers"}</strong>
                   {candidate && <>
-                    <p>{candidate.listings.map((v) => v.dealer).join(", ")}</p>
+                    <p>{[...candidate.listings.map((v) => v.dealer), ...(candidate.archive ?? []).map((row) =>
+                      row.listing.dealer + " (archived)")].join(", ")}</p>
                     <p className="hint">Recover just these offers in a new purchase. Review the figures again before comparing. Budget and loan options are left out.</p>
                   </>}
                   {file ? <button className="btn ghost" disabled={pending} onClick={() =>
@@ -100,7 +107,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
           <button className="library-link" onClick={() => choose(item.id)} disabled={pending}>
             <FolderOpen aria-hidden/>
             <span><strong>{item.name}{item.id === selectedId && <small>Current</small>}</strong>
-              <span>{item.listings.length} {item.listings.length === 1 ? "offer" : "offers"} · {dateText(item.updated)}</span>
+              <span>{savedCount(item)} · {dateText(item.updated)}</span>
               {needCopy.includes(item) && <span className="backup-needed">Save a copy before leaving</span>}
             </span>
           </button>
@@ -115,7 +122,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
           </button>
         </div>
         <p className="hint">{portable ? "Use the download icon beside each purchase before reloading or closing this tab. The HTML file itself never changes." :
-          "Download a backup for each purchase before switching devices or clearing site data."} Backups include notes, messages and quote text.</p>
+          "Download a backup for each purchase before switching devices or clearing site data."} Backups include archived offers, notes, messages and quote text.</p>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={(event) => {
           const selected = event.target.files?.[0];
           event.target.value = "";
@@ -124,7 +131,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         {error && <Alert>{error}</Alert>}
         {restore && <div className="inset stack">
           <strong>Restore {restore.name}?</strong>
-          <p>A new copy with {restore.listings.length} saved offers will be added to this {portable ? "tab" : "browser"}.</p>
+          <p>A new copy with {savedCount(restore)} will be added to this {portable ? "tab" : "browser"}.</p>
           <button className="btn primary" disabled={pending} onClick={() => void run(() => commit(restore, "Purchase restored."))}>Restore a copy</button>
         </div>}
       </div>

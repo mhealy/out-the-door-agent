@@ -29,6 +29,7 @@ describe("local purchases", () => {
     legacy.close();
     expect(await loadLibrary()).toEqual({ plans: [original], unreadable: 0 });
     await expect(openDB("out-the-door", 1)).rejects.toHaveProperty("name", "VersionError");
+    await expect(openDB("out-the-door", 2)).rejects.toHaveProperty("name", "VersionError");
     await forget(original);
   });
 
@@ -83,6 +84,30 @@ describe("local purchases", () => {
       await db.delete("purchases", bad.id);
       db.close();
       await forget(good);
+    }
+  });
+
+  it("keeps intact archived cars out of the recovered shortlist and clears their review", async () => {
+    await loadLibrary();
+    const sold = vehicle();
+    const quote = { ...blankQuote(), reviewed: true, claimed_otd: "27500" };
+    const intact = { ...sold, offer: { ...sold.offer, quote } };
+    const old = { listing: intact, at: sold.updated, reason: "sold" };
+    const broken = { ...blankPlan(), name: "", listings: [null], archive: [old, { ...old, listing: 42 }] };
+    const db = await openDB("out-the-door");
+    try {
+      await db.put("purchases", broken);
+      const [{ candidate }] = await readRecovery();
+      expect(candidate?.listings).toHaveLength(0);
+      expect(candidate?.archive).toHaveLength(1);
+      expect(candidate?.archive?.[0]).toMatchObject({ reason: "sold", listing: {
+        offer: { id: sold.offer.id, quote: { reviewed: false } },
+      } });
+      await db.put("purchases", { ...broken, listings: [intact] });
+      expect((await readRecovery())[0].candidate).toBeNull();
+    } finally {
+      await db.delete("purchases", broken.id);
+      db.close();
     }
   });
 

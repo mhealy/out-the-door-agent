@@ -5,6 +5,8 @@ import {
   CircleHelp, FilePlus2, MapPin, Pencil, Plus, ScanLine, Sparkles, Wallet,
 } from "lucide-react";
 
+import { ArchiveButton } from "./ArchiveButton";
+import { offerLimit } from "./model";
 import { currentRequest } from "./contact";
 import { FollowUps } from "./FollowUps";
 import { cautionText, pairCaution } from "./priceGap";
@@ -28,7 +30,7 @@ function PurchaseHero() {
       </div>
       <div className="hero-cta">
         {sample ? <Link className="btn primary" to={link("/compare")}>Compare offers <ArrowRight /></Link>
-          : <button className="btn primary" disabled={entries.length >= 25}
+          : <button className="btn primary" disabled={entries.length >= offerLimit}
             onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>}
         {sample ? <button className="btn light" onClick={() => show({ kind: "create" })}>Use my quotes</button>
           : <button className="btn light" onClick={() => show({ kind: "settings", original: plan })}><Pencil />Edit purchase</button>}
@@ -92,10 +94,16 @@ function OfferList() {
       </div>
       <ul className="offer-list">{sorted.map((entry) => <OfferRow key={entry.offer.id} entry={entry}/>)}</ul>
       <div className="offer-footer">
+        <ArchiveButton/>
         <button className="text-btn" onClick={() => show({ kind: "help" })}><CircleHelp/>How prices are ranked</button>
         <span>{entries.filter(({ check }) => check.rank).length} of {entries.length} comparable</span>
       </div>
-    </> : <div className="empty-offers">
+      {entries.length >= offerLimit && <p className="hint capacity">You have {offerLimit} active offers. Archive or remove an offer to make room.</p>}
+    </> : plan.archive?.length ? <div className="empty-offers">
+      <FilePlus2 size={36}/><h3>No active offers</h3>
+      <p>Add a new listing or restore one from your archive.</p>
+      <ArchiveButton/>
+    </div> : <div className="empty-offers">
       <FilePlus2 size={36}/><h3>Add your first dealer offer</h3>
       <p>Start with an advertised price, paste a dealer email, or import an itemized quote. You can fill in missing details as you go.</p>
       <button className="btn primary" onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>

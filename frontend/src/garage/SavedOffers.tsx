@@ -2,18 +2,18 @@ import { ChevronDown, Download, RefreshCw } from "lucide-react";
 
 import { backup, download } from "./library";
 import { currentRequest } from "./contact";
-import type { Listing, Plan } from "./model";
+import { archiveReasons, type Listing, type Plan } from "./model";
 import { QuoteFigures, WrittenSource } from "./QuoteReview";
 import { Alert, dateText, money } from "./ui";
 
-function SavedMessages({ item }: { item: Listing }) {
+function SavedMessages({ item, paused }: { item: Listing; paused: boolean }) {
   if (!item.draft && !item.messages?.length) return null;
   const waiting = currentRequest(item);
   return <details className="disclosure screen-only">
     <summary>Saved correspondence<ChevronDown size={16}/></summary>
     <div className="stack">
       <p className="hint">These messages may refer to earlier prices. Verify the offer before using them.</p>
-      {waiting && <p>Follow up {dateText(waiting.due)}</p>}
+      {waiting && <p>{paused ? "Follow-up paused" : "Follow up " + dateText(waiting.due)}</p>}
       {item.draft && <article>
         <h3>Unsent draft · {dateText(item.draft.at)}</h3>
         <p className="hint">{item.draft.dealer} · {item.draft.vehicle}</p>
@@ -27,6 +27,31 @@ function SavedMessages({ item }: { item: Listing }) {
       </article>)}
     </div>
   </details>;
+}
+
+export function SavedDetails({ item, paused = false, compact = false }: { item: Listing; paused?: boolean; compact?: boolean }) {
+  const { offer, vehicle, color, updated, notes } = item;
+  return <>
+    {!compact && <section><h3>{vehicle}</h3>
+      <p className="hint">{[color, offer.reference, "Saved " + dateText(updated)].filter(Boolean).join(" · ")}</p>
+    </section>}
+    {(!compact || (offer.quote?.claimed_otd && offer.advertised_price)) &&
+      <p>Listed price · {money(offer.advertised_price)}</p>}
+    {offer.quote && <>
+      <QuoteFigures quote={offer.quote}/>
+      <WrittenSource text={offer.quote.source}/>
+    </>}
+    {notes && <div><h3>Private notes</h3><p className="notes">{notes}</p></div>}
+    <SavedMessages item={item} paused={paused}/>
+    {item.history.map(({ at, quote, dealer, vehicle, reference }, index) => <details className="disclosure" key={index}>
+      <summary>Earlier quote · {dateText(at)} · {money(quote.claimed_otd)}<ChevronDown size={16}/></summary>
+      <div className="stack">
+        <p className="hint">{[dealer, vehicle, reference].filter(Boolean).join(" · ")}</p>
+        <QuoteFigures quote={quote}/>
+        <WrittenSource text={quote.source}/>
+      </div>
+    </details>)}
+  </>;
 }
 
 export function SavedOffers({ plan, retry, loading }: { plan: Plan; retry: () => void; loading: boolean }) {
@@ -45,24 +70,14 @@ export function SavedOffers({ plan, retry, loading }: { plan: Plan; retry: () =>
         <Download/>Download backup
       </button>
     </div>
-    {plan.listings.map((item) => {
-      const { offer, dealer, vehicle, color, updated, notes } = item;
-      return <details key={offer.id} className="card disclosure">
-        <summary><span>{dealer}</span><ChevronDown size={18} /></summary>
-        <div className="stack">
-          <div><h2>{vehicle}</h2>
-            <p className="hint">{[color, offer.reference, "Saved " + dateText(updated)].filter(Boolean).join(" · ")}</p>
-          </div>
-          <p>Listed price · {money(offer.advertised_price)}</p>
-          {offer.quote && <>
-            <QuoteFigures quote={offer.quote}/>
-            <WrittenSource text={offer.quote.source}/>
-          </>}
-          {notes && <div><h3>Private notes</h3><p className="notes">{notes}</p></div>}
-          <SavedMessages item={item}/>
-        </div>
-      </details>;
-    })}
-    {!plan.listings.length && <p>No offers are saved in this purchase.</p>}
+    {plan.listings.map((item) => <details key={item.offer.id} className="card disclosure">
+      <summary><span>{item.dealer}</span><ChevronDown size={18} /></summary>
+      <div className="stack"><SavedDetails item={item}/></div>
+    </details>)}
+    {plan.archive?.map(({ listing, reason }) => <details key={listing.offer.id} className="card disclosure screen-only">
+      <summary>{listing.dealer} · Archived · {archiveReasons[reason]}<ChevronDown size={18}/></summary>
+      <div className="stack"><SavedDetails item={listing} paused/></div>
+    </details>)}
+    {!plan.listings.length && !plan.archive?.length && <p>No offers are saved in this purchase.</p>}
   </section>;
 }

@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printer } from "lucide-react";
 
 import { download } from "./library";
-import { termsText } from "./model";
+import { ArchiveButton } from "./ArchiveButton";
+import { offerLimit, termsText } from "./model";
 import { priceGap, sameDealer } from "./priceGap";
 import { PriceDifference } from "./PriceDifference";
 import { dateText, money, Status } from "./ui";
@@ -134,7 +135,7 @@ export default function Comparison() {
       {entries.length > 0 && <div className="button-line screen-only">
         <button className="btn ghost" onClick={() => download(csv(visible), `outthedoor-${report.as_of}.csv`, "text/csv;charset=utf-8")}><Download />Export CSV</button>
         <button className="btn ghost" onClick={() => window.print()}><Printer/>Print</button>
-        {!sample && <button className="btn primary" disabled={entries.length >= 25}
+        {!sample && <button className="btn primary" disabled={entries.length >= offerLimit}
           onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>}
       </div>}
     </div>
@@ -190,13 +191,15 @@ export default function Comparison() {
           <section key={i} className="print-group"><ComparisonTable entries={visible.slice(i * 3, i * 3 + 3)}/></section>)}
       </div>
       <div className="comparison-foot">
-        <p>Amounts in USD. A dash means an amount is unavailable or doesn’t apply. Rankings use all reviewed, reconciled, current cash quotes in this purchase, including hidden columns. Check that trim, mileage and equipment match your needs.</p>
+        <ArchiveButton/>
+        <p>Amounts in USD. A dash means an amount is unavailable or doesn’t apply. Rankings use all reviewed, reconciled, current cash quotes in the active list, including hidden columns. Check that trim, mileage and equipment match your needs.</p>
         {visible.length < entries.length && <p className="screen-only">Print and CSV include only the offers shown.</p>}
         {many && <p className="screen-only">Scroll across or hide offers to narrow the table.</p>}
         <button className="text-btn screen-only" onClick={() => show({ kind: "help" })}>How prices are ranked <ArrowRight /></button>
       </div>
     </> : <div className="card empty-offers">
-      <h2>Start with an offer</h2>
+      <h2>{plan.archive?.length ? "No active offers" : "Start with an offer"}</h2>
+      <ArchiveButton/>
       <p>Add a listing or a written quote to compare costs here.</p>
       <button className="btn primary" onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>
     </div>}

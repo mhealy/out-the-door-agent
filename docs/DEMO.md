@@ -81,11 +81,20 @@ The reviewed text is saved with the offer.
 From a reviewed cash offer, open **Dealer visit sheet**. Enter the buyer’s
 order total before trade-in, cash down or financing. A one-cent difference
 triggers a warning. Check the VIN or stock reference against the paperwork.
-Tick the charges as you compare them.
+Tick each unchanged amount. Select the pencil to record a different amount
+from the order. Enter zero for a removed fee or discount. Add any extra
+products or credits with **Add order item**.
+
+For example, start with Baytown. Enter $40,315 as the order total. Change
+the selling price to $37,450 and tick the documentation fee and government
+charges. The app finds $500 unexplained. Add a $500 seat coating. The order
+now adds up, but the price cut and new product offset each other. Open
+**Questions for the dealer** to review the differences before copying.
 
 ![A sample dealer visit showing a matching VIN and a buyer’s order $899 above the quote](images/visit.jpg)
 
-The order inputs and checked boxes clear on reload. The sheet’s **Copy quote**
+The order inputs, questions and checked boxes stay on the page and clear on
+reload. **Copy questions** includes the changes you entered. The sheet’s **Copy quote**
 and **Print sheet** include only the selected offer and leave out those inputs,
 your ceiling, notes, other dealers and the raw correspondence. A comparison
 printout or backup is intended for your own use.

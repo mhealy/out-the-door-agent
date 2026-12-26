@@ -1,26 +1,35 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowLeft, BadgeCheck, CircleAlert, ClipboardCheck, Printer, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck, Printer, ShieldCheck } from "lucide-react";
 
 import { CopyButton, dateText, money, MoneyField } from "./ui";
-import { orderDifference, orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
+import { orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
+import { auditOrder, type Addition, type Audit, type Mark } from "./order";
+import { OrderBreakdown, OrderLines } from "./OrderReview";
 import { useGarage } from "./workspace";
 import "./visit.css";
 
-function OrderCheck({ sheet }: { sheet: Sheet }) {
+function jumpTo(id: string) {
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "start" });
+}
+
+function OrderCheck({ sheet, audit, amount, setAmount, started }: {
+  sheet: Sheet; audit: Audit; amount: string; setAmount: (value: string) => void; started: boolean;
+}) {
   const [id, setId] = useState("");
-  const [amount, setAmount] = useState("");
-  const delta = orderDifference(sheet.total, amount);
+  const delta = audit.totalChange;
   const reference = orderReference(sheet.reference, id);
   return <section className="order-check card stack screen-only">
-    <h2><ClipboardCheck size={22}/>Check the buyer’s order</h2>
+    <h2 id="order-total" tabIndex={-1}><ClipboardCheck size={22}/>Check the buyer’s order</h2>
     <p>Use the total with taxes and fees, before down payment, trade-in or interest.</p>
     <MoneyField label="Buyer’s order total" positive value={amount} onChange={setAmount} placeholder={money(sheet.total, true)}/>
     <div role="status">
       {amount && (delta === null ?
         <p className="visit-notice caution">Enter a positive amount with up to two decimal places.</p>
-        : delta === 0 ?
-          <p className="visit-notice"><BadgeCheck/>Totals match. Still check each line.</p>
+        : delta === 0 ? (audit.changes.length || audit.remainder ? null :
+          <p className="visit-notice"><BadgeCheck/>Totals match. {audit.incomplete ? "Still check each line." : "All items accounted for."}</p>)
           : <p className="visit-notice caution"><CircleAlert/>
               {money(Math.abs(delta) / 100, true)} {delta > 0 ? "above" : "below"} the quote. Ask what changed.
             </p>)}
@@ -34,12 +43,18 @@ function OrderCheck({ sheet }: { sheet: Sheet }) {
           : reference === "different" && <p className="visit-notice caution"><CircleAlert/>Vehicle ID differs. Confirm the exact car.</p>}
       </div>
     </> : <p className="visit-notice caution"><CircleAlert/>No vehicle ID on file. Confirm the VIN on the car and the order.</p>}
+    {(started || reference === "different" || !!delta) && <OrderBreakdown sheet={sheet} audit={audit}
+      mismatch={reference === "different"}/>}
+    <button className="text-btn visit-jump" onClick={() => jumpTo("order-lines")}><ArrowUp/>Review quote items</button>
     <p className="hint">These checks stay on this page. They don’t edit your quote or appear on the printout.</p>
   </section>;
 }
 
 function Visit({ sheet }: { sheet: Sheet }) {
-  const [checked, setChecked] = useState<number[]>([]);
+  const [marks, setMarks] = useState<Mark[]>(() => sheet.lines.map(() => null));
+  const [additions, setAdditions] = useState<Addition[]>([]);
+  const [amount, setAmount] = useState("");
+  const audit = auditOrder(sheet, marks, additions, amount);
   const { link } = useGarage();
   return <div className="visit-page">
     <div className="page-heading">
@@ -64,29 +79,16 @@ function Visit({ sheet }: { sheet: Sheet }) {
           <div>
             <p className="kicker">Written cash total</p>
             <strong>{money(sheet.total, true)}</strong>
+            <button className="text-btn visit-jump screen-only" onClick={() => jumpTo("order-total")}>
+              Check order total <ArrowDown/>
+            </button>
           </div>
         </div>
-        <div className="visit-lines">
-          <div className="split">
-            <h3>Match each line</h3>
-            <span className="hint screen-only" role="status">{checked.length} of {sheet.lines.length} checked</span>
-          </div>
-          {sheet.lines.map(({ name, detail, cost }, index) => <label key={index}>
-            <input type="checkbox" checked={checked.includes(index)} className="screen-only"
-              onChange={(e) => setChecked(e.target.checked ? [...checked, index] : checked.filter((n) => n !== index))}/>
-            <span className="print-only blank-check"/>
-            <span>{name}{detail && <span className="hint">{detail}</span>}</span>
-            <strong>{cost}</strong>
-          </label>)}
-          <div className="split sum">
-            <span>Out-the-door total</span>
-            <strong>{money(sheet.total, true)}</strong>
-          </div>
-          <p className="hint">Before trade-in, down payment or interest. {sheet.validity}</p>
-          {sheet.excluded.length > 0 && <p className="hint">Optional products excluded · {sheet.excluded.join(", ")}</p>}
-        </div>
+        <OrderLines sheet={sheet} marks={marks} additions={additions} checked={audit.checked}
+          setMarks={setMarks} setAdditions={setAdditions}/>
       </section>
-      <OrderCheck sheet={sheet}/>
+      <OrderCheck sheet={sheet} amount={amount} setAmount={setAmount} audit={audit}
+        started={marks.some(Boolean) || additions.length > 0}/>
     </div>
     <section className="card visit-reminders">
       <h2>Before you sign</h2>

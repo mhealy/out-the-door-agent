@@ -357,6 +357,45 @@ test("a visit sheet catches last-minute changes and keeps the buyer's ceiling pr
   await expect(content).not.toContainText("SS-345");
 });
 
+test("a lower selling price can hide a new product even when the order matches", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", req => { if (req.method() === "POST") writes.push(req.postData() ?? ""); });
+  await page.goto("/");
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await field(page, "Buyer’s order total").fill("40315");
+  await expect(page.getByText(/Totals match/)).toBeVisible();
+  await button(page, "Change Selling price on order").click();
+  await field(page, "Selling price on order").fill("37450");
+  await page.getByRole("checkbox", { name: /Documentation fee/ }).check();
+  await page.getByRole("checkbox", { name: /Tax, title/ }).check();
+  await expect(page.getByText(/unexplained/i)).toContainText("$500.00");
+  await button(page, "Add order item").click();
+  await field(page, "New item 1 name").fill("Seat coating");
+  await expect(page.getByText(/unexplained/i)).toHaveCount(0);
+  await field(page, "New item 1 amount").fill("500");
+  await expect(page.getByText("Same total, different charges")).toBeVisible();
+  await expect(page.getByText(/Totals match/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Order breakdown" })).toContainText("Seat coating");
+  await page.getByText("Questions for the dealer").click();
+  const questions = page.getByRole("region", { name: "Order breakdown" }).locator("blockquote");
+  await expect(questions).toContainText("Seat coating");
+  await expect(questions).not.toContainText("42,000");
+  await expectAccessible(page);
+  const print = await printedText(page);
+  expect(print).toContain("37,950.00");
+  expect(print).not.toMatch(/Seat coating|37,450|Questions for the dealer|unexplained|500\.00/);
+  await field(page, "New item 1 amount").fill("499.99");
+  await expect(page.getByText(/unexplained/i)).toContainText("$0.01");
+  await field(page, "New item 1 amount").fill("500.01");
+  await expect(page.getByText(/higher than the order total/)).toContainText("$0.01");
+  await button(page, "Remove new item 1").click();
+  await expect(page.getByText(/unexplained/i)).toContainText("$500.00");
+  expect(writes.join("")).not.toMatch(/Seat coating|37450/);
+  await page.reload();
+  await expect(field(page, "Buyer’s order total")).toHaveValue("");
+  await expect(page.getByText("0 of 3 checked")).toBeVisible();
+});
+
 test("a lower revised price cannot hide new conditions or inherit the first review", async ({ page }) => {
   await start(page);
   await button(page, "Written quote").click();

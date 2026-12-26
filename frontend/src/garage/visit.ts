@@ -22,15 +22,20 @@ export function prepareSheet(entry: Entry, asOf: string, sample: boolean) {
   if (check.status !== "ready" || !check.rank || !quote?.reviewed ||
       !quote.selling_price || !quote.claimed_otd) return null;
 
-  const lines = [{ name: "Selling price", detail: "", cost: money(quote.selling_price, true) }];
+  const lines = [{
+    name: "Selling price", detail: "", cost: money(quote.selling_price, true),
+    amount: quote.selling_price, credit: false,
+  }];
   const excluded: string[] = [];
   for (const charge of quote.charges) {
     if (charge.kind === "optional") {
       excluded.push(`${charge.name} (${money(charge.amount, true)})`);
     } else {
+      if (charge.kind === "unknown" || charge.amount === null) return null;
       lines.push({
         name: charge.name,
         detail: chargeLabels[charge.kind],
+        amount: charge.amount, credit: charge.kind === "credit",
         cost: (charge.kind === "credit" ? "−" : "") + money(charge.amount, true),
       });
     }

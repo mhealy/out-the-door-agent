@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CalendarCheck, ChevronLeft, Save } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { addDays, currentDraft, currentRequest, dayHere, draftSnapshot, logSent, saveDraft, withMessage } from "./contact";
@@ -39,12 +39,6 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   const valid = !!template && !!body.trim() && body.length <= 6000;
   const full = entry.messages?.length === messageLimit;
 
-  useEffect(() => {
-    if (!dirty) return;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
 
   function exit(back: boolean) {
     if (dirty && !window.confirm("Discard unsaved edits to this draft?")) return;
@@ -68,7 +62,7 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   }
 
   return <Modal title={existing ? "Resume draft" : initial && !waiting ? "Request a quote" : "Draft a message"}
-    eyebrow={entry.dealer} onClose={() => exit(false)} busy={pending} wide>
+    eyebrow={entry.dealer} onClose={() => exit(false)} dirty={dirty} busy={pending} wide>
     <div className="modal-body stack message-editor">
       {sample && <p className="example-note">Sample dealer · Practice draft</p>}
       {stale && <Alert>The offer has changed or its checks are out of date. Reopen the offer before using this draft.</Alert>}

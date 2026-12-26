@@ -1,6 +1,6 @@
 import { Activity, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrowserRouter, HashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
+import { createBrowserRouter, createHashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
   Calculator, CarFront, ChevronDown, CircleHelp, Columns3, LayoutDashboard,
   Download, FolderOpen, Plus, Route, ShieldCheck,
@@ -187,6 +187,12 @@ function Workspace() {
     void navigate("/?plan=" + nextId);
   }
 
+  function closeQuick({ revision, name, location, budget }: Plan) {
+    // The temporary check can be opened partway through creating a purchase.
+    // Hand those details back without ever creating a local record.
+    show(!revision && (name || location || budget) ? { kind: "create", seed: { name, location, budget } } : null);
+  }
+
   async function commit(input: Plan, message: string, addFirst = false) {
     const next = await save(input);
     cache.setQueryData<Library>(libraryKey, (current) => ({
@@ -223,10 +229,12 @@ function Workspace() {
   } : null;
   const selected = params.get("offer");
   return <>
-    <a className="skip" href="#main" onClick={portable ? (e) => {
-      e.preventDefault();
-      document.getElementById("main")?.focus();
-    } : undefined}>Skip to content</a>
+    <a className="skip" href="#main" onClick={(event) => {
+      event.preventDefault();
+      const main = document.getElementById("main");
+      main?.focus();
+      main?.scrollIntoView({ block: "start" });
+    }}>Skip to content</a>
     <header className="site-header">
       <div className="navbar frame">
         <Link to={link("/")} className="wordmark" aria-label="OutTheDoor home">
@@ -293,7 +301,7 @@ function Workspace() {
       {panel && (panel.kind === "offer"
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
         : panel.kind === "quick"
-          ? <QuickCheck original={panel.original} plans={plans} commit={commit} close={() => show(null)} />
+          ? <QuickCheck original={panel.original} plans={plans} commit={commit} close={() => closeQuick(panel.original)} />
         : panel.kind === "archived"
           ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
         : "entry" in panel
@@ -311,7 +319,20 @@ function Workspace() {
   </>;
 }
 
-export function App() {
-  const Router = portable ? HashRouter : BrowserRouter;
-  return <Router><Workspace /></Router>;
+export function AppFailure() {
+  return <main className="frame load-failure">
+    <img src={markUrl} width={46} alt="" />
+    <h1>We couldn’t open this view</h1>
+    <p>{portable ? "Reloading starts an empty garage. Reopen a downloaded backup from My garage." :
+      "Reload to try again. Keep this browser’s site data to preserve saved purchases."}</p>
+    <button className="btn primary" onClick={() => window.location.reload()}>Reload</button>
+    {!portable && <a className="text-btn" href="/">Go to overview</a>}
+  </main>;
+}
+
+// One router per app. Both histories use the same dialog navigation
+// rules. Only the portable file needs hash-based addresses.
+export function createAppRouter() {
+  const create = portable ? createHashRouter : createBrowserRouter;
+  return create([{ path: "*", Component: Workspace, ErrorBoundary: AppFailure }]);
 }

@@ -30,15 +30,21 @@ function savedCount(plan: Plan) {
 
 export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit, discard, exportPlan, needCopy, unreadable }: Props) {
   const current = "original" in panel ? panel.original : null;
-  const [name, setName] = useState(current?.name ?? "");
-  const [location, setLocation] = useState(current?.location ?? "");
+  const seed = panel.kind === "create" ? panel.seed : current;
+  const [name, setName] = useState(seed?.name ?? "");
+  const [location, setLocation] = useState(seed?.location ?? "");
   const suggestion = panel.kind === "settings" ? panel.suggestedBudget : undefined;
-  const [budget, setBudget] = useState(suggestion ?? current?.budget ?? "");
+  const [budget, setBudget] = useState(suggestion ?? seed?.budget ?? "");
+  const dirty = (panel.kind === "create" || panel.kind === "settings") &&
+    (name !== (current?.name ?? "") || location !== (current?.location ?? "") ||
+      budget !== (suggestion ?? current?.budget ?? ""));
   const [restore, setRestore] = useState<Plan | null>(null);
   const [recovery, setRecovery] = useState<Recovery[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const { run, pending, error, setError } = useAction();
-  const close = () => show(null);
+  const close = () => {
+    if (!dirty || window.confirm("Discard the unsaved purchase details?")) show(null);
+  };
 
   if (panel.kind === "help") {
     return <Modal title="How OutTheDoor works" onClose={close}>
@@ -156,7 +162,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
     </Modal>;
   }
 
-  return <Modal title={current ? "Purchase settings" : "New purchase"} onClose={close} busy={pending}>
+  return <Modal title={current ? "Purchase settings" : "New purchase"} onClose={close} busy={pending} dirty={dirty}>
     <form onSubmit={(event) => {
       event.preventDefault();
       const next = { ...(current ?? blankPlan()), name: name.trim(), location: location.trim(), budget: budget || null };

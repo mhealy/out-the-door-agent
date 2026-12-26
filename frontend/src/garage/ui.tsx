@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useBlocker } from "react-router";
 import { BadgeCheck, Building2, Check, CircleAlert, Copy, LoaderCircle, X } from "lucide-react";
 
 import type { Check as OfferCheck } from "./api";
@@ -38,9 +39,30 @@ export function DealerMark({ listing }: { listing: Listing }) {
   </div>;
 }
 
-export function Modal({ title, eyebrow, onClose, children, wide = false, busy = false }: {
-  title: string; eyebrow?: string; onClose: () => void; children: ReactNode; wide?: boolean; busy?: boolean;
+export function Modal({ title, eyebrow, onClose, onBack = onClose, children, wide = false, busy = false, dirty = false }: {
+  title: string; eyebrow?: string; onClose: () => void; onBack?: () => void;
+  children: ReactNode; wide?: boolean; busy?: boolean; dirty?: boolean;
 }) {
+  // The router restores the underlying location on Back. Don't add
+  // entries for individual dialogs or put any draft data into history.
+  const blocker = useBlocker(({ historyAction }) => historyAction === "POP");
+  const handled = useRef<typeof blocker | null>(null);
+  useEffect(() => {
+    if (blocker.state !== "blocked" || handled.current === blocker) return;
+    handled.current = blocker;
+    blocker.reset();
+    if (!busy) onBack();
+  }, [blocker, busy, onBack]);
+  useEffect(() => {
+    if (!dirty && !busy) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty, busy]);
+
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -49,7 +71,7 @@ export function Modal({ title, eyebrow, onClose, children, wide = false, busy = 
     return () => dialog.close();
   }, []);
   return <dialog ref={ref} className={`modal${wide ? " wide" : ""}`} aria-labelledby={id}
-    onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
+    onCancel={(event) => { event.preventDefault(); if (!busy) onBack(); }}
     onClick={(event) => {
       if (event.target !== ref.current || busy) return;
       const rect = event.currentTarget.getBoundingClientRect();

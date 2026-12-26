@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { App } from "./App";
+import { RouterProvider } from "react-router";
+import { createAppRouter } from "./App";
 
 const apiBaseUrl = "/api";
 const purchaseId = "purchase-1";
@@ -168,8 +169,12 @@ function callsTo(
   ));
 }
 
+const routers: ReturnType<typeof createAppRouter>[] = [];
+
 function renderApp() {
   if (!window.location.search) window.history.replaceState({}, "", "/agent");
+  const router = createAppRouter();
+  routers.push(router);
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -178,12 +183,13 @@ function renderApp() {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <App />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 }
 
 afterEach(() => {
+  for (const router of routers.splice(0)) router.dispose();
   vi.restoreAllMocks();
   window.history.replaceState({}, "", "/");
 });

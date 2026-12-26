@@ -92,12 +92,6 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const untouchedRevision = (revision && !input.offer.quote) || (reply && !(
     quote.source.trim() || quote.claimed_otd || quote.selling_price || quote.charges.some((line) => line.amount)
   ));
-  useEffect(() => {
-    if (!hasChanges) return;
-    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [hasChanges]);
 
   useEffect(() => {
     if (check || error) last.current?.scrollIntoView({ block: "nearest" });
@@ -164,7 +158,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     });
   }
 
-  return <Modal eyebrow={original.name} title={reply ? "Enter dealer reply" : revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} wide>
+  return <Modal eyebrow={original.name} title={reply ? "Enter dealer reply" : revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} dirty={hasChanges} wide>
     <form onSubmit={(event) => {
       event.preventDefault();
       void submit(false);

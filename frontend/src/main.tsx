@@ -2,8 +2,8 @@ import { Component, StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { App } from "./App";
-import { markUrl, portable } from "./garage/edition";
+import { RouterProvider } from "react-router";
+import { AppFailure, createAppRouter } from "./App";
 import "@fontsource-variable/dm-sans/index.css";
 import "./garage/base.css";
 import "./garage/overview.css";
@@ -21,22 +21,16 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
-    if (this.state.failed) return <main className="frame load-failure">
-      <img src={markUrl} width={46} alt="" />
-      <h1>We couldn’t open this view</h1>
-      <p>{portable ? "Reloading starts an empty garage. Reopen a downloaded backup from My garage." :
-        "Reload to try again. Keep this browser’s site data to preserve saved purchases."}</p>
-      <button className="btn primary" onClick={() => window.location.reload()}>Reload</button>
-      {!portable && <a className="text-btn" href="/">Go to overview</a>}
-    </main>;
+    if (this.state.failed) return <AppFailure/>;
     return this.props.children;
   }
 }
 
+const router = createAppRouter();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ErrorBoundary><App /></ErrorBoundary>
+      <ErrorBoundary><RouterProvider router={router} /></ErrorBoundary>
     </QueryClientProvider>
   </StrictMode>,
 );

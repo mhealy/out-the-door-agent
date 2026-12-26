@@ -7,7 +7,8 @@ import { money } from "./ui";
 
 export type Entry = Listing & { check: Check };
 export type Panel =
-  | { kind: "library" | "help" | "create" }
+  | { kind: "library" | "help" }
+  | { kind: "create"; seed?: Pick<Plan, "name" | "location" | "budget"> }
   | { kind: "settings"; original: Plan; suggestedBudget?: string }
   | { kind: "delete"; original: Plan }
   | { kind: "archived"; original: Plan }

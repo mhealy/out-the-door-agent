@@ -30,6 +30,13 @@ data to a different browser. The special `sample` purchase comes from
 `GET /buyer/example`. It uses the same vehicle and dealer fixtures as the agent
 and cannot be edited into a personal purchase.
 
+The hosted and portable apps use the React Router data router with browser
+and hash history respectively. While a dialog is open, in-app history
+traversal first steps back within it or uses the same close checks as
+Escape. Drafts, dealer text and order selections never enter the URL or
+history state. Full page exits rely on the browser's unsaved-change warning,
+which mobile browsers may skip.
+
 - `frontend/src/garage/model.ts` defines the validated purchase format. Each
   purchase owns independent listings, their current quotes, up to 20 earlier
   versions per offer, one draft and up to 20 recorded messages per offer,

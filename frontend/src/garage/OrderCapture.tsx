@@ -116,12 +116,6 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
     modal?.scrollTo(0, 0);
     modal?.focus({ preventScroll: true });
   }, [stage]);
-  useEffect(() => {
-    if (!dirty) return;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
 
   function find() {
     try {
@@ -134,9 +128,11 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
     }
   }
 
-  return <Modal title={titles[stage]} eyebrow="Temporary order check" wide busy={busy} onClose={() => {
-    if (!dirty || window.confirm("Discard the order text and these choices?")) close();
-  }}>
+  return <Modal title={titles[stage]} eyebrow="Temporary order check" wide busy={busy} dirty={dirty}
+    onBack={stage === "text" ? undefined : () => go(stage === "review" ? "matches" : "text")}
+    onClose={() => {
+      if (!dirty || window.confirm("Discard the order text and these choices?")) close();
+    }}>
     <div ref={start} hidden={stage !== "text"}>
       <div className="modal-body stack">
         <p className="capture-info"><ShieldCheck/>Check itemized prices without uploading your order. Your saved quote won’t change.</p>

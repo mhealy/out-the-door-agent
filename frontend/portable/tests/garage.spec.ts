@@ -70,6 +70,20 @@ test("compares and finances the example without any connection or personal stora
   await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
   await page.getByRole("textbox", { name: "Buyer’s order total" }).fill("41214");
   await expect(page.getByText(/899\.00 above/)).toBeVisible();
+  const visit = page.url();
+  await page.getByRole("button", { name: "Read an order" }).click();
+  await page.getByRole("textbox", { name: "Order text" }).fill("Private paperwork\nOTD $41,215");
+  await page.getByRole("button", { name: "Find amounts" }).click();
+  await page.getByRole("button", { name: "Use as Order total" }).click();
+  await page.getByRole("button", { name: "Review choices" }).click();
+  await page.goBack();
+  await expect(page.getByRole("dialog").getByRole("combobox")).toHaveValue("total");
+  await expect(page).toHaveURL(visit);
+  await page.getByRole("button", { name: "Review choices" }).click();
+  await page.getByRole("checkbox", { name: /I checked each/ }).check();
+  await page.getByRole("button", { name: "Replace order check" }).click();
+  await expect(page.getByText(/900\.00 above/)).toBeVisible();
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toMatch(/Private|41,215/);
   await verify();
 });
 

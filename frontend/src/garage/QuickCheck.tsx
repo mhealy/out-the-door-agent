@@ -30,7 +30,7 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
   const [error, setError] = useState("");
   const container = useRef<HTMLDivElement>(null);
   const quote = item.offer.quote ?? blankQuote();
-  const dirty = !!item.offer.quote;
+  const dirty = !!(item.offer.quote || item.offer.reference);
   const day = useCalendarDay("utc");
   // Use a random ID and counter instead of dealer text as the cache key.
   const result = useQuery({
@@ -39,12 +39,6 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
     enabled: stage === "result", retry: false, gcTime: 0, staleTime: Infinity,
   });
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
   useEffect(() => {
     const modal = container.current?.closest("dialog");
     modal?.scrollTo(0, 0);
@@ -70,7 +64,8 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
     go("text");
   }
 
-  return <Modal title={titles[stage]} eyebrow="Temporary check" busy={busy} wide={stage !== "save"}
+  return <Modal title={titles[stage]} eyebrow="Temporary check" busy={busy} dirty={dirty} wide={stage !== "save"}
+    onBack={stage === "text" ? undefined : stage === "save" ? () => go("result") : toSource}
     onClose={() => {
       if (!dirty || window.confirm("Close and discard this temporary quote check?")) close();
     }}>

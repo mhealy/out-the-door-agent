@@ -143,6 +143,32 @@ describe("the boundary between saved offers and their current checks", () => {
     expect(() => readReport(linked("charges.2", "charges.1"), current)).toThrow(/verify/i);
   });
 
+  it("verifies all subtotals and discrepancies during a temporary check before any buyer review", () => {
+    const current = [{ ...offers[0], quote: { ...quote, reviewed: false, claimed_otd: "22200.51" } }];
+    const partial = { ...verified, status: "mismatch", rank: null, difference: "-0.01",
+      issues: [{ code: "math", detail: "One cent short", request: null },
+        { code: "review", detail: "Check the figures", request: null }] };
+    const check = (patch: object) => readReport({ ...review, best_ids: [], results: [{ ...partial, ...patch }] }, current);
+    expect(check({}).results[0].difference).toBe("-0.01");
+    for (const patch of [
+      { calculated_total: "22200.51", difference: "0" }, { difference: "0.01" }, { difference: null },
+      { calculated_total: null }, { subtotals: { ...partial.subtotals, dealer: "0" } },
+      { issues: partial.issues.slice(1) },
+    ]) expect(() => check(patch)).toThrow(/verify/i);
+  });
+
+  it("a missing price or unclassified cost must never turn into a displayed total", () => {
+    const partial = { ...verified, status: "incomplete", rank: null, calculated_total: null, difference: null,
+      issues: [{ code: "addons", detail: "Please clarify", request: null }] };
+    const source = { ...quote, charges: [...quote.charges, { kind: "unknown" as const, name: "Port", amount: "0" }] };
+    const current = [{ ...offers[0], quote: source }];
+    const data = { ...review, best_ids: [], results: [partial] };
+    expect(readReport(data, current).results[0].calculated_total).toBeNull();
+    expect(() => readReport({ ...data, results: [{ ...partial, calculated_total: "22200.5", difference: "0" }] },
+      current)).toThrow(/verify/i);
+    expect(() => readReport({ ...data, results: [{ ...partial, difference: "0" }] }, current)).toThrow(/verify/i);
+  });
+
   it("never passes response details through to the error message", () => {
     expect(() => readReport({ ...review, results: "Private note" }, offers)).toThrow(/^((?!Private).)*verify/i);
   });

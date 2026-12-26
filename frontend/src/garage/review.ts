@@ -45,38 +45,68 @@ function supports(quote: Quote | null, field: string, text: string) {
   return amountSchema.safeParse(number).success && cents(number) === cents(value);
 }
 
-// A worksheet can balance without being a current eligible offer.
 // Omitted charges and explicit zeroes are different in both checks.
-export function balancedWorksheet(quote: Quote) {
-  if (!quote.selling_price || !quote.claimed_otd ||
-      quote.charges.some((line) => line.kind === "unknown" || (line.amount == null && line.kind !== "optional"))) return null;
+function groupedCosts(quote: Quote) {
   const linesTotal = (kind: Quote["charges"][number]["kind"]) => {
     const lines = quote.charges.filter((line) => line.kind === kind);
     return lines.length && lines.every((line) => line.amount != null)
       ? lines.reduce((sum, line) => sum + cents(line.amount!), 0) : null;
   };
-  const fees = {
+  return {
     dealer: linesTotal("dealer"), government: linesTotal("government"), addon: linesTotal("addon"),
     credit: linesTotal("credit"), optional: linesTotal("optional"),
   };
-  if (fees.dealer == null || fees.government == null ||
-      quote.addons !== (fees.addon == null ? "none" : "listed")) return null;
+}
+
+function lineAmounts(quote: Quote, fees: ReturnType<typeof groupedCosts>) {
+  if (!quote.selling_price || fees.dealer == null || fees.government == null ||
+      (quote.addons !== "none" && fees.addon == null) ||
+      quote.charges.some((line) => line.kind === "unknown" || (line.amount == null && line.kind !== "optional"))) return null;
   const amounts = {
     selling: cents(quote.selling_price), dealer: fees.dealer, addon: fees.addon ?? 0,
     government: fees.government, credit: fees.credit ? -fees.credit : 0,
   };
   const sum = Object.values(amounts).reduce((a, b) => a + b, 0);
-  return sum === cents(quote.claimed_otd) ? { fees, amounts, sum } : null;
+  return { fees, amounts, sum };
+}
+
+// A worksheet can balance without being a current eligible offer.
+export function balancedWorksheet(quote: Quote) {
+  if (!quote.claimed_otd) return null;
+  const fees = groupedCosts(quote);
+  if (quote.addons !== (fees.addon == null ? "none" : "listed")) return null;
+  const result = lineAmounts(quote, fees);
+  return result?.sum === cents(quote.claimed_otd) ? result : null;
+}
+
+function sameCharges(fees: ReturnType<typeof groupedCosts> | null, row: Check) {
+  for (const kind of ["dealer", "government", "addon", "credit", "optional"] as const) {
+    const fee = row.subtotals[kind];
+    if ((fees?.[kind] ?? null) !== (fee == null ? null : cents(fee))) return false;
+  }
+  return true;
+}
+
+// A quote can be excluded from the ranking and still display dollar figures.
+// Check any reported total or discrepancy against the submitted lines, too.
+function displayedCosts(quote: Quote | null, row: Check) {
+  const fees = quote && groupedCosts(quote);
+  if (!sameCharges(fees, row)) return false;
+  const mathIssue = row.issues.some((issue) => issue.code === "math");
+  if (row.calculated_total == null) return row.difference == null && !mathIssue;
+  const result = quote && fees && lineAmounts(quote, fees);
+  if (!result || !quote) return false;
+  const { sum } = result;
+  const delta = quote.claimed_otd ? sum - cents(quote.claimed_otd) : null;
+  return sum === cents(row.calculated_total) && delta === (row.difference == null ? null : cents(row.difference)) &&
+    !!delta === mathIssue;
 }
 
 export function reconciledCosts(quote: Quote, row: Check) {
   if (row.calculated_total == null || row.difference == null || cents(row.difference) !== 0) return null;
   const costs = balancedWorksheet(quote);
   if (!costs || costs.sum !== cents(row.calculated_total)) return null;
-  for (const kind of ["dealer", "government", "addon", "credit", "optional"] as const) {
-    const fee = row.subtotals[kind];
-    if (costs.fees[kind] !== (fee == null ? null : cents(fee))) return null;
-  }
+  if (!sameCharges(costs.fees, row)) return null;
   return { amounts: costs.amounts, sum: costs.sum };
 }
 
@@ -93,7 +123,7 @@ function matches(row: Check, offer: Listing["offer"], asOf: string, budget: stri
   const delta = quote?.claimed_otd && offer.advertised_price
     ? cents(quote.claimed_otd) - cents(offer.advertised_price) : null;
   if (delta !== (row.delta_from_listing == null ? null : cents(row.delta_from_listing))) return false;
-  if (!eligible && row.finance_price == null) return true;
+  if (!eligible && row.finance_price == null) return displayedCosts(quote, row);
   if (!quote?.reviewed || !quote.claimed_otd || !reconciledCosts(quote, row) ||
       (row.valid_through && row.valid_through < asOf) ||
       (quote.expires_on && (!row.valid_through || row.valid_through > quote.expires_on))) return false;

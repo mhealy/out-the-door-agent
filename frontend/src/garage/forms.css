@@ -28,6 +28,13 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .prose p + p, .prose .text-btn { margin-top: 8px; }
 .prose p a { text-decoration: underline; color: var(--green); }
 .inset { background: #f4f8f6; border: 1px solid #d9e6df; padding: 17px; border-radius: 12px; }
+.quick-start {
+  display: flex; align-items: center; gap: 14px; text-align: left; color: var(--green);
+  background: #edf7f2; padding: 16px; border-radius: 13px; border: 1px solid #cfe6da;
+}
+.quick-start:hover { background: #e0f3ea; }
+.quick-start > span { flex: 1; }
+.quick-start span span { display: block; color: #40584f; font-size: 13px; margin-top: 2px; }
 .library-row { display: flex; gap: 6px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .library-row:first-child { padding-top: 0; }
 .library-link { flex: 1; display: flex; gap: 12px; align-items: center; text-align: left; min-width: 0; overflow-wrap: anywhere; }

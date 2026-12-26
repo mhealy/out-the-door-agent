@@ -57,8 +57,9 @@ function Preview({ reading, listing, apply, cancel }: {
   </div>;
 }
 
-export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
-  listing: Listing; onText: (value: string) => void; onApply: (listing: Listing) => void;
+export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant = false }: {
+  listing: Listing; onText: (value: string) => void; instant?: boolean;
+  onApply: (listing: Listing, reading: Reading) => void;
   busy: boolean; setBusy: (value: boolean) => void;
 }) {
   const source = listing.offer.quote?.source ?? "";
@@ -128,7 +129,9 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
         }
       } else if (action === "local" || action === "openai") {
         const result = await readQuote(source, action, current.signal);
-        if (!current.signal.aborted) setReading(result);
+        if (current.signal.aborted) return;
+        if (instant) onApply(applyReading(listing, result), result);
+        else setReading(result);
       }
     } catch (reason) {
       if (selected && reason instanceof NeedsScan && !current.signal.aborted) {
@@ -165,8 +168,10 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected}
       dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
     {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the PDF.</p>}
-    <label className="field">Dealer text (optional)
-      <textarea ref={textBox} rows={5} placeholder="Paste one itemized quote here or enter the figures below."
+    <label className="field">{instant ? "Dealer text" : "Dealer text (optional)"}
+      <textarea ref={textBox} rows={instant ? 7 : 5} placeholder={instant
+        ? "Paste one dealer reply here, or import a photo or document."
+        : "Paste one itemized quote here or enter the figures below."}
         value={source} readOnly={busy} aria-invalid={rejected} onChange={(event) => {
           reset();
           // maxLength would silently discard the end of pasted dealer terms.
@@ -198,7 +203,10 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
         {activity === "openai" ? "Stop waiting" : "Stop"}
       </button>
     </div> : <div className="button-line">
-      <button type="button" className="btn tinted" disabled={!source.trim() || busy || rejected} onClick={() => void run("local")}><ScanText/>Find figures</button>
+      <button type="button" className={instant ? "btn primary" : "btn tinted"}
+        disabled={!source.trim() || busy || rejected} onClick={() => void run("local")}>
+        <ScanText/>{instant ? "Check quote" : "Find figures"}
+      </button>
       {!portable && capabilities.data?.ai_available && <button type="button" disabled={!source.trim() || busy || rejected} className="btn ghost"
         onClick={() => setConsent(true)}><Sparkles />Read with OpenAI</button>}
     </div>}
@@ -219,7 +227,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     {rejected && <button type="button" className="text-btn" onClick={reset}>Keep previous text</button>}
     {reading && <Preview reading={reading} listing={listing} apply={() => {
       if (reading.quote.source !== source) clearLinks();
-      onApply(applyReading(listing, reading));
+      onApply(applyReading(listing, reading), reading);
       reset();
     }} cancel={reset} />}
   </section>;

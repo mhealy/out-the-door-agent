@@ -1,0 +1,44 @@
+import { ChevronDown, CircleCheck, CircleHelp, FileQuestion } from "lucide-react";
+
+import type { Check } from "./api";
+import type { Listing } from "./model";
+import { questionsForDealer } from "./quick";
+import { QuoteBreakdown, ReviewIssues } from "./QuoteReview";
+import { reconciledCosts } from "./review";
+import { CopyButton, money } from "./ui";
+import { vinWarning } from "./vehicleReference";
+
+export function QuickResult({ item, check, notes }: { item: Listing; check: Check; notes: string[] }) {
+  const { reference, quote } = item.offer;
+  if (!quote) return null;
+  const issues = check.issues.filter((issue) => issue.code !== "review");
+  const warning = vinWarning(reference, "");
+  const questions = questionsForDealer(issues);
+  const balanced = !!reconciledCosts(quote, check);
+  const needsReview = !!issues.length || !!notes.length || warning || !balanced;
+  const Icon = needsReview ? CircleHelp : CircleCheck;
+  return <section className="stack quick-result" aria-label="Quote check">
+    <div className="check-headline">
+      <div><span className="kicker">Written total{reference && " · " + reference}</span>
+        <strong>{quote.claimed_otd ? money(quote.claimed_otd) : "Missing"}</strong>
+      </div>
+      <span><Icon size={18}/>{!needsReview ? "Figures add up" :
+        balanced ? "Check the terms" : check.difference != null && Number(check.difference) !== 0 ?
+          "Totals differ" : "Needs review"}</span>
+    </div>
+    {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
+    {issues.length > 0 && <ReviewIssues check={{ ...check, issues }}/>}
+    {warning && <p className="example-note">{warning}</p>}
+    {!!notes.length && <ul className="bullet-list example-note">
+      {notes.map((note, index) => <li key={index}>{note}</li>)}
+    </ul>}
+    {questions && <details className="disclosure">
+      <summary><span><FileQuestion size={17}/> Questions for the dealer</span><ChevronDown size={18}/></summary>
+      <div className="stack">
+        <p className="notes">{questions}</p>
+        <div className="button-line"><CopyButton value={questions} label="Copy questions" className="btn tinted"/></div>
+      </div>
+    </details>}
+    <QuoteBreakdown quote={quote} check={check} revision={null}/>
+  </section>;
+}

@@ -1,5 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+
+export async function photographedQuote(context: BrowserContext, reply: string) {
+  const page = await context.newPage();
+  try {
+    await page.setViewportSize({ width: 1220, height: 680 });
+    await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><pre style="font:36px/1.65 Arial,sans-serif;padding:48px;background:white"></pre>');
+    const text = page.locator("pre");
+    await text.evaluate((node, value) => { node.textContent = value; }, reply);
+    return await text.screenshot({ type: "jpeg", quality: 93 });
+  } finally { await page.close(); }
+}
 
 export async function printedText(page: Page, expectedPages?: number) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");

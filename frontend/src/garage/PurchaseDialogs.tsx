@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRight, ChevronRight, Download, FolderOpen, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowRight, ChevronRight, Download, FolderOpen, Pencil, Plus, ScanText, Trash2, Upload } from "lucide-react";
 import { Link } from "react-router";
 
 import { type Commit, useAction } from "./actions";
@@ -163,9 +163,16 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
       void run(() => commit(next, current ? "Purchase updated." : "", !current));
     }}>
       <div className="modal-body stack">
+        {!current && <button className="quick-start" type="button" aria-label="Check a quote first" onClick={(event) => {
+          if (!event.currentTarget.form?.querySelector<HTMLInputElement>(".money-field input")?.reportValidity()) return;
+          show({ kind: "quick", original: { ...blankPlan(), name: name.trim(), location: location.trim(), budget: budget || null } });
+        }}>
+          <ScanText size={23}/><span><strong>Check a quote first</strong>
+            <span>Paste a reply, scan a photo or open a PDF.</span></span><ChevronRight size={17}/>
+        </button>}
         <label className="field">Purchase name
           <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120}
-            placeholder="e.g. Honda CR-V Hybrid" required autoFocus/>
+            placeholder="e.g. Honda CR-V Hybrid" required autoFocus={!!current}/>
         </label>
         <label className="field">Location (optional)
           <input value={location} onChange={(event) => setLocation(event.target.value)} maxLength={100}

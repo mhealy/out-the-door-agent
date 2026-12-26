@@ -89,6 +89,15 @@ and cannot be edited into a personal purchase.
 
 ### Quote review
 
+The temporary quote check reuses the document reader, worksheet and offer
+comparison without creating a purchase. It checks one unreviewed quote at
+a time, with no budget, and keeps only the current inputs in the open
+dialog. The browser validates the returned amounts against the submitted
+charges even when the quote cannot rank. A deliberate save creates a new
+offer and asks for the dealer and vehicle. If the vehicle ID matches an
+existing listing, the buyer sees that dealer before saving a separate offer.
+Editing a saved offer or entering a reply remains a separate operation.
+
 `POST /buyer/read` requires an explicit mode. The local reader recognizes common
 US price labels, terms, identifiers and dates. It leaves ambiguous prices unset.
 A personal OpenAI request sends only the supplied dealer text plus a synthetic

@@ -20,7 +20,7 @@ function PurchaseHero() {
     <div className="hero-content">
       <div className="hero-label">
         {sample ? <button onClick={() => show({ kind: "help" })}>Sample purchase <CircleHelp size={14}/></button>
-          : <button onClick={() => show({ kind: "settings", original: plan })}>Your purchase <Pencil size={13}/></button>}
+          : <button aria-label="Edit purchase" title="Edit purchase" onClick={() => show({ kind: "settings", original: plan })}>Your purchase <Pencil size={13}/></button>}
       </div>
       <h1 className={plan.name.length > 30 ? "long-title" : ""}>{plan.name}</h1>
       <div className="hero-meta">
@@ -33,7 +33,7 @@ function PurchaseHero() {
           : <button className="btn primary" disabled={entries.length >= offerLimit}
             onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>}
         {sample ? <button className="btn light" onClick={() => show({ kind: "create" })}>Use my quotes</button>
-          : <button className="btn light" onClick={() => show({ kind: "settings", original: plan })}><Pencil />Edit purchase</button>}
+          : <button className="btn light" onClick={() => show({ kind: "quick", original: plan })}><ScanLine />Check a quote</button>}
       </div>
     </div>
   </section>;

@@ -1,0 +1,28 @@
+.quick-result { min-width: 0; }
+.check-headline {
+  display: flex; color: white; background: var(--deep);
+  padding: 20px; border-radius: 15px; gap: 12px; flex-wrap: wrap; align-items: center;
+  justify-content: space-between;
+}
+.check-headline .kicker { color: #cbe7dd; }
+.check-headline strong {
+  display: block; font-size: 32px; font-weight: 670; line-height: 1.16; letter-spacing: -.045em; margin-top: 4px;
+}
+.check-headline > span {
+  background: #ffffff14; color: #e9fff8; border: 1px solid #ffffff20;
+  font-size: 14px; font-weight: 550; display: flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: 22px;
+}
+.quick-result .issues { margin: 0; }
+.quick-result .notes { max-width: 60ch; }
+.quick-actions .text-btn { padding: 8px 0; min-height: 40px; }
+@media (max-width: 500px) {
+  .check-headline { padding: 16px; }
+  .check-headline strong { font-size: 27px; }
+  .check-headline > span { font-size: 12px; padding: 6px 10px; }
+  .quick-actions .text-btn { font-size: 13px; }
+  .quick-actions .btn.primary svg { display: none; }
+}
+@media (max-width: 375px) {
+  .quick-actions .text-btn svg { display: none; }
+}

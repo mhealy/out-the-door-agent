@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expectAccessible, printedText } from "./inspection";
+import { expectAccessible, photographedQuote, printedText } from "./inspection";
 import { expect, test, type Page } from "@playwright/test";
 
 const quote = [
@@ -1253,11 +1253,7 @@ test("filtered print and CSV never disclose a hidden dealer or its price in the 
 
 
 test("scans a dealer photo on this device, with an editable transcription and no automatic upload", async ({ page, context }) => {
-  const source = await context.newPage();
-  await source.setViewportSize({ width: 1220, height: 680 });
-  await source.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><pre style="font: 36px/1.65 Arial, sans-serif;padding:48px;background:white">' + quote + '</pre>');
-  const jpeg = await source.locator("pre").screenshot({ type: "jpeg", quality: 93 });
-  await source.close();
+  const jpeg = await photographedQuote(context, quote);
   const files: string[] = [];
   const writes: string[] = [];
   const remote: string[] = [];

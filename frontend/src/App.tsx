@@ -23,6 +23,7 @@ const Financing = lazy(() => import("./garage/Financing"));
 const LoanContract = lazy(() => import("./garage/LoanContract"));
 const FinanceDiscount = lazy(() => import("./garage/FinanceDiscount"));
 const DealerVisit = lazy(() => import("./garage/DealerVisit"));
+const QuickCheck = lazy(() => import("./garage/QuickCheck"));
 const ArchiveDialog = lazy(() => import("./garage/ArchiveDialog"));
 const OfferEditor = lazy(() => import("./garage/OfferEditor"));
 const OfferDetails = lazy(() => import("./garage/OfferDetails"));
@@ -282,6 +283,8 @@ function Workspace() {
     <Suspense fallback={<Pending>Opening…</Pending>}>
       {panel && (panel.kind === "offer"
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
+        : panel.kind === "quick"
+          ? <QuickCheck original={panel.original} plans={plans} commit={commit} close={() => show(null)} />
         : panel.kind === "archived"
           ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
         : "entry" in panel

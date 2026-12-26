@@ -1,0 +1,157 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible, photographedQuote } from "./inspection";
+
+const quote = [
+  "Stock #SS-345",
+  "Selling price $24,500. Doc fee $225.",
+  "Tax, title and registration $2,400.",
+  "No required add-ons. No financing or trade-in required.",
+  "Your cash OTD is $27,125.",
+].join("\n");
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
+const dialog = (page: Page) => page.getByRole("dialog");
+
+async function open(page: Page) {
+  await page.goto("/");
+  await button(page, "Use my quotes").click();
+  await button(page, "Check a quote first").click();
+  await expect(dialog(page)).toContainText("Nothing is saved");
+  await expect(field(page, "Dealer name")).toHaveCount(0);
+}
+
+test("check a reply before setup, inspect a claim, and leave without saving", async ({ page }) => {
+  await open(page);
+  const messages: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") messages.push(request.postData() ?? "");
+  });
+  await expectAccessible(page);
+  const text = field(page, "Dealer text");
+  await text.fill("Buyer@buyer.example\n" + quote.replace("27,125", "27,124.99"));
+  await dialog(page).getByText("Review 1 possible personal detail").click();
+  await button(page, "Remove 1 selected").click();
+  await expect(text).not.toHaveValue(/buyer\.example/);
+  expect(messages).toHaveLength(0);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("$0.01 difference");
+  await expect(dialog(page)).not.toContainText("Ready to compare");
+  expect(messages).toHaveLength(2);
+  expect(messages[0]).toContain('"mode":"local"');
+  expect(messages[1]).toContain('"reviewed":false');
+  for (const body of messages) expect(body).not.toMatch(/buyer\.example|Tucson|Baytown|42000/i);
+  await button(page, "Show source for Doc fee, $225").click();
+  await button(page, "Show in full text").click();
+  await expect(dialog(page).locator("mark.selected")).toHaveText("$225");
+  await button(page, "Back to figure").click();
+  await dialog(page).getByText("Questions for the dealer").click();
+  await expect(dialog(page)).toContainText("Please reconcile");
+  await expect(button(page, "Copy questions")).toBeVisible();
+  await expectAccessible(page);
+  await button(page, "Back to text").click();
+  await expect(text).toHaveValue(/27,124.99/);
+  await text.fill(quote.replace("No financing or trade-in required.", "Dealer financing required."));
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("Dealer financing required.");
+  await expect(dialog(page)).not.toContainText("$0.01 difference");
+  page.once("dialog", (prompt) => void prompt.accept());
+  await button(page, "Close").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(button(page, "Use my quotes")).toBeVisible();
+  await button(page, "My garage").click();
+  await expect(dialog(page).getByRole("button", { name: /Download backup for/ })).toHaveCount(0);
+  await button(page, "Close").click();
+  await button(page, "Use my quotes").click();
+  await button(page, "Check a quote first").click();
+  await expect(text).toHaveValue("");
+});
+
+test("quick check can save to a new purchase and deliberately add a separate second offer", async ({ page }) => {
+  await open(page);
+  await field(page, "Dealer text").fill(quote);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("Figures add up");
+  await expect(dialog(page)).toContainText("$27,125");
+  await expect(dialog(page)).not.toContainText("Ready to compare");
+  await button(page, "Edit figures").click();
+  await field(page, "Written out-the-door total").fill("27126");
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("$1.00 difference");
+  await button(page, "Edit figures").click();
+  await field(page, "Written out-the-door total").fill("27125");
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("Figures add up");
+  await button(page, "Save to garage").click();
+  await expect(dialog(page)).toContainText("SS-345");
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await field(page, "Dealer name").fill("Silver Honda");
+  await field(page, "Vehicle").fill("2026 Civic Sport");
+  await expectAccessible(page);
+  await button(page, "Save offer").click();
+  await expect(page.getByRole("heading", { name: "2026 Civic Sport" })).toBeVisible();
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
+  const row = page.getByRole("button", { name: /Review Silver Honda/ });
+  await row.click();
+  await expect(dialog(page)).toContainText("SS-345");
+  await expect(dialog(page)).toContainText("No required add-ons.");
+  await button(page, "Close").click();
+  await button(page, "Check a quote").click();
+  await field(page, "Dealer text").fill(quote);
+  await button(page, "Check quote").click();
+  await button(page, "Save to garage").click();
+  await expect(dialog(page)).toContainText("Silver Honda already has this vehicle ID");
+  await field(page, "Dealer name").fill("Hilltop Honda");
+  await expect(field(page, "Vehicle")).toHaveValue("2026 Civic Sport");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save separate offer").click();
+  await expect(page.getByText("1 of 2 comparable")).toBeVisible();
+  await expect(row).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("1 of 2 comparable")).toBeVisible();
+});
+
+test("unavailable quote checks preserve the draft and manual entry works without a dealer", async ({ page }) => {
+  await open(page);
+  await button(page, "Enter figures manually").click();
+  await field(page, "Selling price").fill("23000");
+  await field(page, "Written out-the-door total").fill("25000");
+  await page.route("**/api/buyer/compare", (route) => route.fulfill({ status: 503, body: "" }), { times: 1 });
+  await button(page, "Check figures").click();
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  await button(page, "Try again").click();
+  await expect(dialog(page)).toContainText("Before comparing");
+  await expect(dialog(page)).toContainText("$25,000");
+  await button(page, "Edit figures").click();
+  await expect(field(page, "Selling price")).toHaveValue("23000");
+});
+
+test("returning to a quick scan preserves the photo and rechecks a corrected number", async ({ page, context }) => {
+  const jpeg = await photographedQuote(context, quote.replace("Stock #SS-345\n", ""));
+  await open(page);
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") posts.push(request.postData() ?? "");
+  });
+  const choosing = page.waitForEvent("filechooser");
+  await button(page, "Scan photo").click();
+  await (await choosing).setFiles({ name: "test-dealer.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await expect(field(page, "Dealer text")).toHaveValue(/27,125/, { timeout: 25_000 });
+  expect(posts).toEqual([]);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("Figures add up");
+  expect(posts).toHaveLength(2);
+  await button(page, "Back to text").click();
+  await button(page, "Inspect $225").click();
+  await expect(dialog(page).locator(".scan-highlight")).toBeInViewport();
+  await field(page, "Selected scan text").fill("$255");
+  await expect(field(page, "Dealer text")).toHaveValue(/Doc fee \$255/);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("$30.00 difference");
+  await expect(dialog(page)).not.toContainText("Figures add up");
+  expect(posts).toHaveLength(4);
+  expect(posts.slice(2).join(" ")).not.toContain("$225");
+  for (const post of posts) {
+    expect(post.length).toBeLessThan(2000);
+    expect(post).not.toMatch(/test-dealer|image\/jpeg|base64/);
+  }
+});

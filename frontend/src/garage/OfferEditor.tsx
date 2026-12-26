@@ -12,6 +12,7 @@ import { ReviewIssues } from "./QuoteReview";
 import { Alert, Modal, MoneyField } from "./ui";
 import type { Panel } from "./workspace";
 import { changed } from "./worksheet";
+import { useCalendarDay } from "./useCalendarDay";
 
 type Props = {
   panel: Extract<Panel, { kind: "offer" }>;
@@ -70,7 +71,9 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const [withQuote, setWithQuote] = useState(!!listing?.offer.quote || !!panel.quote);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [check, setCheck] = useState<Check>();
+  const today = useCalendarDay("utc");
+  const [checked, setCheck] = useState<{ day: string; result: Check }>();
+  const check = checked?.day === today ? checked.result : undefined;
   const [unsaved, setUnsaved] = useState<Plan | null>(null);
   const { run, pending, error, setError } = useAction();
   const last = useRef<HTMLDivElement>(null);
@@ -127,7 +130,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
       setError("");
       try {
         const result = await compare({ ...original, listings: [valid] });
-        setCheck(result.results[0]);
+        setCheck({ day: today, result: result.results[0] });
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Couldn’t check this quote.");
       } finally { setChecking(false); }

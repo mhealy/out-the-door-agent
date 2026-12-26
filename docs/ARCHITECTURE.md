@@ -51,8 +51,10 @@ and cannot be edited into a personal purchase.
   the linked revision and two eligible prices. Editing notes or confirming
   review leaves the written revision intact. A backup with messages uses
   format version 2 so older readers cannot silently drop the buyer's history.
-- TanStack Query associates reports with the purchase ID and revision. The API
-  supplies the comparison date in UTC. Checks refresh across day boundaries.
+- TanStack Query associates reports with the purchase ID, revision and UTC
+  day. The API supplies the comparison date. A clock change on wake or a new
+  UTC day triggers a fresh check. While waiting, no prior ranking or dealer
+  sheet is available. The reminder queue follows local midnight separately.
   `review.ts` joins results by offer ID and checks each price and the
   summary against the requested data before the client can use them.
   If the check fails, the garage exposes the saved figures, correspondence

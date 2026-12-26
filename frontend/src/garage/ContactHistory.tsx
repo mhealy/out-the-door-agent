@@ -2,9 +2,10 @@ import { useState } from "react";
 import { CalendarClock, ChevronDown, MailCheck, MessageSquareReply, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import {
-  closeRequest, currentDraft, currentRequest, dayHere, latestReply, moveReminder, replyResult, withMessage,
+  closeRequest, currentDraft, currentRequest, latestReply, moveReminder, replyResult, withMessage,
 } from "./contact";
 import type { Listing, Plan, Sent } from "./model";
+import { useCalendarDay } from "./useCalendarDay";
 import { Alert, dateText, money } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
 
@@ -49,7 +50,7 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
   const [due, setDue] = useState(open?.due ?? "");
   const [note, setNote] = useState("");
   const { run, pending, error } = useAction();
-  const today = dayHere();
+  const today = useCalendarDay("local");
   if (!entry.draft && !entry.messages?.length) return null;
   function store(next: Listing, message: string) {
     void run(() => commit(withMessage(original, next), message));

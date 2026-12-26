@@ -3,6 +3,7 @@ import { CalendarCheck, ChevronLeft, Save } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { addDays, currentDraft, currentRequest, dayHere, draftSnapshot, logSent, saveDraft, withMessage } from "./contact";
 import { exampleId, messageLimit, type Draft } from "./model";
+import { useCalendarDay } from "./useCalendarDay";
 import { Alert, CopyButton, Modal, MoneyField, money } from "./ui";
 import { dealerMessage, eligibleTotal, type Entry, type Panel } from "./workspace";
 
@@ -26,7 +27,7 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   const [target, setTarget] = useState(existing?.target ?? "");
   const [edited, setEdited] = useState<string | undefined>(existing?.body);
   const [sent, setSent] = useState(false);
-  const today = dayHere();
+  const today = useCalendarDay("local");
   const [due, setDue] = useState(() => addDays(today, 2));
   const { run, pending, error } = useAction();
   const counter = purpose === "counter";
@@ -105,6 +106,7 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
           <label className="field">Follow-up date
             <input type="date" min={today} max="9999-12-31" value={due} required disabled={pending} onChange={(e) => setDue(e.target.value)}/>
           </label>
+          {due && due < today && <Alert>Choose today or a later follow-up date.</Alert>}
           <p className="hint">{waiting && "This replaces the previous reminder. "}Check the garage for replies you need to follow up on. No notifications are sent.</p>
         </div>}
       </>}

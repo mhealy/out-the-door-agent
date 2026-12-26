@@ -1,5 +1,6 @@
 import { CalendarClock, ChevronRight, FilePenLine, MessageSquareReply } from "lucide-react";
-import { collectFollowUps, currentDraft, currentRequest, dayHere } from "./contact";
+import { collectFollowUps, currentDraft, currentRequest } from "./contact";
+import { useCalendarDay } from "./useCalendarDay";
 import { dateText, money } from "./ui";
 import { eligibleTotal, useGarage } from "./workspace";
 
@@ -7,7 +8,8 @@ const labels = { overdue: "Overdue", today: "Due today", waiting: "Waiting", dra
 
 export function FollowUps() {
   const { plan, entries, show } = useGarage();
-  const rows = collectFollowUps(entries, dayHere());
+  const today = useCalendarDay("local");
+  const rows = collectFollowUps(entries, today);
   if (!rows.length) return null;
   return <section aria-labelledby="followups-title" className="card followups">
     <div className="card-heading">

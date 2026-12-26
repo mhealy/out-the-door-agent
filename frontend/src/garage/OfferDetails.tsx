@@ -4,7 +4,7 @@ import { useAction, type Commit } from "./actions";
 import { exampleId } from "./model";
 import { QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { changes, sameVehicle } from "./revisions";
-import { Alert, dateText, Modal, money, Status } from "./ui";
+import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
 import DraftMessage from "./DraftMessage";
 import { ContactHistory } from "./ContactHistory";
@@ -42,6 +42,9 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const { pending, error, run } = useAction();
   const close = () => show(null);
   if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
+  if (panel.kind === "details" && stale) return <Modal title={entry.dealer} onClose={close}>
+    <div className="modal-body"><Pending>Rechecking this offer…</Pending></div>
+  </Modal>;
   if (panel.kind === "remove") return <Modal title={`Remove ${entry.dealer}?`} onClose={close} busy={pending}>
     <div className="modal-body stack">
       <p>This removes the {entry.vehicle} offer, quote history and messages from this purchase.</p>

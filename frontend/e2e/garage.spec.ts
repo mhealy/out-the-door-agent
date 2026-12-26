@@ -187,6 +187,102 @@ test("buyers control their drafts, reminders, replies and counteroffers", async 
   expect(transmitted.join(" ")).not.toMatch(/My private message|26500\.50|26,500|Sunnyvale/);
 });
 
+test.describe("live calendar", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("local midnight refreshes reminders across daylight saving without a page reload", async ({ page }) => {
+    // 11:58pm Saturday. Sunday runs for 23 hours in New York.
+    await page.clock.install({ time: new Date("2026-03-08T04:58:00Z") });
+    await start(page);
+    await button(page, "Save listing").click();
+    const row = page.getByRole("button", { name: /Review Sunnyvale/ });
+    await row.click();
+    await button(page, "Request quote").click();
+    await page.getByRole("checkbox", { name: /I sent this message myself/ }).check();
+    const date = page.getByLabel("Follow-up date");
+    await expect(date).toHaveAttribute("min", "2026-03-07");
+    await date.fill("2026-03-08");
+    await button(page, "Record as sent").click();
+    const queue = page.getByRole("region", { name: "Follow-ups" });
+    await expect(queue).toContainText("Waiting");
+    // Let the toast and any pending work finish *before* advancing to midnight.
+    await page.clock.fastForward(10_000);
+    await expect(page.locator(".toast")).toHaveCount(0);
+    await expect(queue).toContainText("Waiting");
+    await page.clock.fastForward(130_000);
+    await expect(queue).toContainText("Due today");
+    await row.click();
+    await expect(date).toHaveAttribute("min", "2026-03-08");
+    await page.clock.fastForward(23 * 60 * 60 * 1000);
+    await expect(date).toHaveAttribute("min", "2026-03-09");
+    await page.keyboard.press("Escape");
+    await expect(queue).toContainText("Overdue");
+  });
+
+  test("midnight rechecks in UTC protect open drafts before a delayed reply", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-04-09T23:58:00Z") });
+    await start(page);
+    await button(page, "Written quote").click();
+    await field(page, "Dealer text (optional)").fill(quote);
+    await useQuote(page);
+    await button(page, "Save offer").click();
+    await page.getByRole("button", { name: /Review Sunnyvale/ }).click();
+    await button(page, "Draft message").click();
+    await field(page, "Your draft").fill("Please confirm this price.");
+    await expect(button(page, "Copy message")).toBeVisible();
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => { release = resolve; });
+    const recheck = page.waitForRequest("**/api/buyer/compare", { timeout: 7_000 });
+    await page.route("**/api/buyer/compare", async (route) => {
+      const response = await route.fetch();
+      const report = await response.json();
+      report.as_of = "2026-04-10";
+      report.best_ids = [];
+      Object.assign(report.results[0], { valid_through: "2026-04-09", status: "expired", rank: null,
+        budget_remaining: null, issues: [{ code: "expired", detail: "The written quote has expired.", request: null }] });
+      await waiting;
+      await route.fulfill({ response, json: report });
+    });
+    await page.clock.fastForward(130_000);
+    await recheck;
+    try {
+      await expect(button(page, "Copy message")).toHaveCount(0);
+      await expect(field(page, "Your draft")).toHaveValue("Please confirm this price.");
+      await expect(page.locator("main")).not.toContainText("1 of 1 comparable");
+    } finally { release(); }
+    await expect(dialog(page)).toContainText("checks are out of date");
+    await expect(field(page, "Your draft")).toHaveValue("Please confirm this price.");
+    await expect(button(page, "Save draft")).toHaveCount(0);
+    page.once("dialog", (d) => d.accept());
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: /Review Sunnyvale/ })).toContainText("Expired");
+  });
+
+  test("a resumed tab rechecks the order without losing numbers already typed", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-04-09T22:00:00Z") });
+    await page.goto("/");
+    await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+    await field(page, "Buyer’s order total").fill("41214");
+    await expect(page.getByText(/899\.00 above/)).toBeVisible();
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**/api/buyer/compare", async (route) => {
+      await waiting;
+      await route.continue();
+    });
+    await page.clock.setSystemTime(new Date("2026-04-10T12:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    try {
+      await expect(page.getByText("Rechecking current offers…")).toBeVisible();
+      await expect(button(page, "Print sheet")).not.toBeVisible();
+      await expect(page.getByText(/899\.00 above/)).not.toBeVisible();
+    } finally { release(); }
+    await expect(field(page, "Buyer’s order total")).toHaveValue("41214");
+    await expect(page.getByText(/899\.00 above/)).toBeVisible();
+    await expect(button(page, "Print sheet")).toBeVisible();
+  });
+});
+
 test("private drafts survive restore and an out-of-date tab cannot record them as sent", async ({ page, context }) => {
   await start(page);
   await button(page, "Save listing").click();
@@ -872,6 +968,8 @@ test("a reordered dealer response cannot move a price and a stale report preserv
   await button(page, "Follow up").click();
   await field(page, "Your draft").fill("Private unsent draft.");
   await button(page, "Save draft").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Follow-ups" })).toContainText("Draft saved");
   await expect(page.getByText("1 of 1 comparable")).toBeVisible();
   await page.route("**/api/buyer/compare", async (route) => {
     const response = await route.fetch();

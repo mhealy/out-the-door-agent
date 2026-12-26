@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
   Calculator, CarFront, ChevronDown, CircleHelp, Columns3, LayoutDashboard,
@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 import { compare, getExample } from "./garage/api";
+import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
 import { exampleId, type Plan } from "./garage/model";
@@ -78,13 +79,17 @@ function Workspace() {
     enabled: !isAgent && sample && !library.isPending,
   });
   const plan = personal ?? example.data;
+  const reviewDay = useCalendarDay("utc");
+  const preserveForm = isDiscount || pathname === "/financing" || pathname === "/visit";
   const report = useQuery({
-    queryKey: ["review", plan?.id, plan?.revision],
+    queryKey: ["review", plan?.id, plan?.revision, reviewDay],
     queryFn: ({ signal }) => compare(plan!, signal),
     enabled: !!plan && !isAgent, retry: false,
     staleTime: 60_000, gcTime: 0,
-    // A quote can expire even when a buyer leaves the page open overnight.
-    refetchInterval: () => new Date().setUTCHours(24, 0, 1, 0) - Date.now(),
+    // Keep unsaved loan or order inputs mounted but hidden while refreshing
+    // the same purchase at midnight. Never carry results across revisions.
+    placeholderData: (previous, query) => preserveForm && query?.queryKey[1] === plan?.id &&
+      query?.queryKey[2] === plan?.revision ? previous : undefined,
   });
   const link = (path: string) =>
     path === "/agent" || !plan ? path : `${path}?plan=${plan.id}`;
@@ -153,10 +158,10 @@ function Workspace() {
     const next = await save(input);
     // Only the offers and budget go to the checker. Preserve its result across
     // local-only changes to messages, purchase labels or financing scenarios.
-    if (!report.error && report.data && plan?.id === input.id &&
+    if (!report.error && !report.isPlaceholderData && report.data && plan?.id === input.id &&
         input.listings.length === plan.listings.length &&
         input.listings.every((item, index) => item.offer === plan.listings[index].offer)) {
-      const key = ["review", next.id, next.revision];
+      const key = ["review", next.id, next.revision, reviewDay];
       if (input.budget === plan.budget) {
         cache.setQueryData(key, report.data, { updatedAt: report.dataUpdatedAt });
       } else if (pathname === "/financing") {
@@ -257,11 +262,14 @@ function Workspace() {
             </button>
           </section> : ready ?
             <GarageContext.Provider key={plan.id} value={{ plan, report: report.data, entries, sample, show, link, commit }}>
-              <Suspense fallback={<Pending />}>
-                {isDiscount ? <FinanceDiscount key={params.has("offer") ? `${params.get("offer")}:${plan.revision}` : "custom"} /> :
-                  pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
-                  pathname === "/financing" ? <Financing /> : <Overview />}
-              </Suspense>
+              {report.isPlaceholderData && <Pending>Rechecking current offers…</Pending>}
+              <div hidden={report.isPlaceholderData} inert={report.isPlaceholderData}>
+                <Suspense fallback={<Pending />}>
+                  {isDiscount ? <FinanceDiscount key={params.has("offer") ? `${params.get("offer")}:${plan.revision}` : "custom"} /> :
+                    pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
+                    pathname === "/financing" ? <Financing /> : <Overview />}
+                </Suspense>
+              </div>
             </GarageContext.Provider>
             : <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
         </main>}
@@ -271,8 +279,9 @@ function Workspace() {
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
         : "entry" in panel
           ? <OfferDetails panel={panel} show={show} commit={commit}
-              stale={!!report.error || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
-                !report.data?.results.some((check) => check === panel.entry.check)} />
+              stale={!!report.error || report.isPlaceholderData || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
+                !report.data?.results.some((check) => check.id === panel.entry.offer.id &&
+                  replaceEqualDeep(panel.entry.check, check) === panel.entry.check)} />
           : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
               show={show} choose={choose} commit={commit} discard={discard}
               exportPlan={exportPlan} needCopy={needCopy} unreadable={unreadable} />)}

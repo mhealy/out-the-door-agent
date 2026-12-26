@@ -59,6 +59,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
   const [rejected, setRejected] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const [matchedRows, setMatchedRows] = useState(0);
   const [photos, setPhotos] = useState<ScanPreview[]>([]);
   const [scanCandidate, setScanCandidate] = useState<File | null>(null);
   const [scanStatus, setScanStatus] = useState("");
@@ -89,10 +90,11 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
       action === "file" ? 25_000 : action === "photo" ? 45_000 : 100_000);
     try {
       if (selected) {
-        const { text, photos } = action === "photo"
-          ? { text: await scanPhoto(selected, current.signal, setScanStatus), photos: [{ file: selected }] }
+        const { text, photos, rows } = action === "photo"
+          ? { text: await scanPhoto(selected, current.signal, setScanStatus), photos: [{ file: selected }], rows: 0 }
           : await loadDocument(selected, current.signal, action === "scanPdf" ? setScanStatus : undefined);
         if (!current.signal.aborted) {
+          setMatchedRows(rows);
           setPhotos(photos);
           onText(text);
         }
@@ -134,6 +136,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     </div>
     {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo}
       dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
+    {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the PDF.</p>}
     <label className="field">Dealer text (optional)
       <textarea ref={textBox} rows={5} placeholder="Paste one itemized quote here or enter the figures below."
         value={source} readOnly={busy} aria-invalid={rejected} onChange={(event) => {
@@ -147,7 +150,10 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
             event.target.setCustomValidity(problem);
             setRejected(true);
             setError(problem);
-          } else onText(next);
+          } else {
+            setMatchedRows(0);
+            onText(next);
+          }
         }} />
     </label>
     <p className="hint">{portable

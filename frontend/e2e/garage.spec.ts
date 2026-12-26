@@ -457,6 +457,28 @@ test("listing, dealer reply, review, revision, backup, deletion and restore", as
   expect(transmitted.join("\n")).not.toMatch(/Private-only note|listing\.example|Sunnyvale|openai/i);
 });
 
+test("a worksheet stored as separate columns links each price to its printed row", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setContent(
+    '<style>body{font:16px Arial;margin:50px}p{margin:12px 0}</style>' +
+    '<h1>Worksheet for a 2026 Civic Sport</h1><div style="display:grid;grid-template-columns:3fr 1fr">' +
+    '<div><p>Selling price</p><p>Documentation fee</p><p>Tax, title and registration</p><p>Cash out the door</p></div>' +
+    '<div style="text-align:right"><p>$24,500</p><p>$225</p><p>$2,400</p><p>$27,125</p></div></div>' +
+    'No required add-ons. No financing or trade-in required.',
+  );
+  const pdf = await source.pdf({ format: "Letter" });
+  await source.close();
+  await start(page);
+  await button(page, "Written quote").click();
+  await dialog(page).locator('input[accept*=".pdf"]').setInputFiles({
+    name: "dealer-worksheet.pdf", mimeType: "application/pdf", buffer: pdf,
+  });
+  await expect(field(page, "Dealer text (optional)")).toHaveValue(/Selling price \$24,500[\s\S]*Cash out the door \$27,125/);
+  await expect(dialog(page)).toContainText("Matched 4 price rows");
+  await useQuote(page);
+  await expect(field(page, "Written out-the-door total")).toHaveValue("27125");
+});
+
 test("extracts selectable text from a PDF locally, with no silent model requests", async ({ page, context }) => {
   const source = await context.newPage();
   await source.setContent('<pre>' + quote + '</pre>');
@@ -1133,17 +1155,27 @@ test("a scanned PDF page with financing terms cannot silently disappear from a c
   await checkScannedTerms(page, "");
 });
 
+test("a full page of text cannot hide a dealer financing condition inside an image", async ({ page }) => {
+  await checkScannedTerms(page, "Conditions provided by the sales manager", true);
+});
+
+test("wrapped terms are kept once alongside a scanned financing requirement", async ({ page }) => {
+  await checkScannedTerms(page, "Payment terms for this quotation are subject to written confirmation by the sales manager. Please keep these terms with your itemized copy of the purchase agreement.");
+});
+
 test("a selectable page header cannot conceal scanned financing terms", async ({ page }) => {
   await checkScannedTerms(page, "Offer terms - Page 2 of 2");
 });
 
-async function checkScannedTerms(page: Page, header: string) {
+async function checkScannedTerms(page: Page, header: string, samePage = false) {
+  const number = samePage ? 1 : 2;
   const source = await page.context().newPage();
   await source.setViewportSize({ width: 1200, height: 650 });
   await source.setContent('<div style="font:42px/1.5 Arial,sans-serif;padding:70px">This price requires dealer financing.</div>');
   const pageTwo = (await source.locator("div").screenshot()).toString("base64");
   await source.setContent(
-    '<pre style="break-after:page">' + quote + '</pre>' + (header ? '<p>' + header + '</p>' : '') +
+    '<pre style="break-after:' + (samePage ? "auto" : "page") + '">' + quote + '</pre>' +
+    (header ? '<p>' + header + '</p>' : '') +
     '<img style="width:100%" alt="" src="data:image/png;base64,' + pageTwo + '">',
   );
   const pdf = await source.pdf({ format: "Letter" });
@@ -1163,14 +1195,17 @@ async function checkScannedTerms(page: Page, header: string) {
   await dialog(page).locator('input[accept*=".pdf"]').setInputFiles({
     name: "quote.pdf", mimeType: "application/pdf", buffer: pdf,
   });
-  await expect(page.getByRole("alert")).toContainText("Page 2", { timeout: 10_000 });
+  await expect(page.getByRole("alert")).toContainText("Page " + number, { timeout: 10_000 });
   await expect(text).toHaveValue("My previous quote");
   expect(language).toHaveLength(0);
   await button(page, "Scan PDF on this device").click();
   await expect(text).toHaveValue(/requires dealer financing/i, { timeout: 22_000 });
   await expect(text).toHaveValue(/27,125/);
-  if (header) expect((await text.inputValue()).split(header)).toHaveLength(2);
-  await expect(page.getByRole("img", { name: "Scanned PDF page 2" })).toBeVisible();
+  // The printed heading may wrap to a second line. Its full wording must occur exactly once.
+  if (header) expect((await text.inputValue()).replace(/\s+/g, " ").split(header)).toHaveLength(2);
+  expect((await text.inputValue()).split("$24,500")).toHaveLength(2);
+  expect((await text.inputValue()).split("$27,125")).toHaveLength(2);
+  await expect(page.getByRole("img", { name: "Scanned PDF page " + number })).toBeVisible();
   expect(writes).toHaveLength(before);
   await button(page, "Find figures").click();
   await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("Dealer financing required");

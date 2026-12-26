@@ -60,10 +60,14 @@ and cannot be edited into a personal purchase.
   If the check fails, the garage exposes the saved figures, correspondence
   and a backup action without rankings. The dealer sheet needs a successful
   current report.
-- `document.ts` extracts text locally with PDF.js. A page with no selectable
-  text interrupts the import. On pages with up to 120 non-space characters,
-  it also checks for embedded images of at least 64,000 pixels. On request,
-  it renders the image layer for OCR, skipping already extracted text.
+- `document.ts` extracts text locally with PDF.js. `pdfLayout.ts` rejoins
+  isolated prices and labels only on repeated, aligned two-column rows.
+  A page with no selectable text interrupts the import. Sparse pages also
+  flag embedded images of at least 64,000 pixels. On any page, the reader
+  checks the printed size of images, including narrow strips of fine print,
+  using the PDF drawing transforms. These heuristics cannot detect every
+  detail. On request, the app renders flagged pages for OCR without drawing
+  already extracted text, so a native price appears only once.
   `scan.worker.ts` loads packaged WebAssembly and English data from the same
   origin and runs Tesseract off the UI thread. Terminating the worker frees the
   image and model buffers. Only editable text can enter the purchase. The

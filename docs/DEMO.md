@@ -127,9 +127,12 @@ requires dealer financing and the app withholds the target comparison.
 
 ### Read a file
 
-**Import PDF or TXT** extracts text in the browser. For an image-only page or
-a large scan with little selectable text, choose **Scan PDF on this device**.
-The image preview omits the selectable text, which the reader keeps separately.
+**Import PDF or TXT** extracts text in the browser. Where a PDF stores labels
+and prices separately, the app can rejoin clearly aligned two-column rows.
+It shows how many rows it matched. When pasting text from a table instead,
+check that every amount is next to the correct label.
+For an image-only page or a substantial image layer, choose **Scan PDF on this
+device**. The preview omits selectable text, which the reader keeps separately.
 If extraction fails, the previous text remains intact. Compare the result to
 every page. The reader can miss text in a small image, a complex layout or a
 scan embedded in a text-heavy page.

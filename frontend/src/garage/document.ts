@@ -1,5 +1,6 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 
+import { pageText, requiresScan } from "./pdfLayout";
 import { scanPhoto, type ScanPreview } from "./scan";
 import { validateDocument } from "./worksheet";
 
@@ -18,17 +19,8 @@ function workerUrl(src: string) {
 
 async function needsScan(page: PDFPageProxy, text: string, ops: Operators) {
   if (!text) return true;
-  // A scanner can add a selectable header and page numbers to a raster
-  // document. Inspect sparse pages for substantial images. Ignore small
-  // stamps and logos, and avoid decoding images on text-heavy pages.
-  if (text.replace(/\s/g, "").length > 120) return false;
   const { fnArray, argsArray } = await page.getOperatorList();
-  return fnArray.some((fn, i) => {
-    const args = argsArray[i];
-    if (fn === ops.paintImageXObject) return args[1] * args[2] >= 64_000;
-    if (fn === ops.paintInlineImageXObject) return args[0].width * args[0].height >= 64_000;
-    return false;
-  });
+  return requiresScan(text, page.view, ops, fnArray, argsArray);
 }
 
 async function renderPage(page: PDFPageProxy, ops: Operators) {
@@ -57,7 +49,8 @@ async function renderPage(page: PDFPageProxy, ops: Operators) {
 export async function loadDocument(file: File, signal: AbortSignal, scan?: (message: string) => void) {
   if (file.size > 5 * 1024 * 1024) throw new Error("Choose a text file or PDF up to 5 MB.");
   const photos: ScanPreview[] = [];
-  if (/\.txt$/i.test(file.name)) return { text: validateDocument(await file.text()), photos };
+  let rows = 0;
+  if (/\.txt$/i.test(file.name)) return { text: validateDocument(await file.text()), photos, rows };
   if (!/\.pdf$/i.test(file.name)) throw new Error("Choose a .txt file or PDF.");
   const [pdf, worker, data] = await Promise.all([
     import("pdfjs-dist"),
@@ -84,15 +77,14 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
       const page = await doc.getPage(i);
       try {
         const content = await page.getTextContent();
-        const lines = [];
-        for (const item of content.items) {
-          if (!("str" in item)) continue;
-          size += item.str.length;
+        const runs = content.items.filter((item) => "str" in item);
+        for (const { str } of runs) {
+          size += str.length;
           if (size > 20_000) throw new RangeError("This file exceeds 20,000 characters. Paste just the itemized quote.");
-          lines.push(item.str);
-          if (item.hasEOL) lines.push("\n");
         }
-        let text = lines.join("").trim();
+        const layout = pageText(runs);
+        let text = layout.text;
+        rows += layout.rows;
         if (await needsScan(page, text, pdf.OPS)) {
           if (!scan) {
             const reason = text ? "may contain text inside an image" : "has no selectable text";
@@ -118,5 +110,5 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
     signal.removeEventListener("abort", cancel);
     if (!signal.aborted) await task.destroy();
   }
-  return { text: validateDocument(pages.join("\n")), photos };
+  return { text: validateDocument(pages.join("\n")), photos, rows };
 }

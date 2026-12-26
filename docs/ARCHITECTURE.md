@@ -152,6 +152,17 @@ higher offer.
 Both prices must remain current while the draft is open. Only the buyer can
 save, copy or record a message.
 
+### Earlier quotes
+
+The browser compares any two versions for the same dealer, vehicle and ID.
+It pairs unchanged fees before matching remaining unique lines. Ambiguous
+repetitions stay separate. A breakdown of offsets requires two reviewed
+worksheets whose items each reconcile to the written total. Earlier versions
+never enter the current ranking. No archived quote is sent to the server.
+`wording.ts` uses a bounded edit search over the original words, punctuation
+and dollar amounts. If two texts are too different to align, the buyer sees
+both in full.
+
 ### Financing
 
 `POST /buyer/finance` computes principal as price minus cash down minus net

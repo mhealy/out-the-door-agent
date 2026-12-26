@@ -141,5 +141,11 @@ test("a buyer can scan, check, back up and restore a private quote offline", asy
   await page.getByLabel("Valid through").fill("2000-01-01");
   await button("Check figures").click();
   await expect(page.getByRole("dialog")).toContainText("has expired");
+  await button("Save changes").click();
+  await page.getByRole("button", { name: /Review Sunrise Honda/ }).click();
+  const changes = page.getByRole("region", { name: "Quote changes" });
+  await changes.locator("summary").filter({ hasText: "Compare dealer wording" }).click();
+  await expect(changes).toContainText("Requires dealer financing.");
+  await expect(changes.locator("mark.active").last()).toContainText("Requires dealer financing.");
   await verify();
 });

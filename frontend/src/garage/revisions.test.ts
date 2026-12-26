@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankListing, blankQuote, updateListing, type Quote } from "./model";
-import { changes, sameVehicle } from "./revisions";
+import { changes, revisionMovement, sameVehicle, versions } from "./revisions";
 
 const first: Quote = {
   ...blankQuote(), terms: "cash", reviewed: true,
@@ -47,5 +47,58 @@ describe("dealer replies", () => {
     expect(sameVehicle(v, updated.history[0])).toBe(true);
     expect(sameVehicle(v, { ...updated.history[0], reference: "Stock #VIN123" })).toBe(true);
     expect(sameVehicle(updated, updated.history[0])).toBe(false);
+    const timeline = versions(updated);
+    expect(timeline.map((item) => item.reference)).toEqual(["VIN123", "VIN234"]);
+    expect(sameVehicle(timeline[1], timeline[0])).toBe(false);
+    expect(sameVehicle(timeline[0], { ...timeline[0], reference: undefined })).toBe(false);
+    expect(sameVehicle(timeline[0], { ...timeline[0], dealer: undefined })).toBe(false);
+  });
+
+  it("clears equal repeated charges before matching the remaining changes", () => {
+    const fee = (amount: string) => ({ kind: "dealer" as const, name: "Fee", amount });
+    const original = { ...first, charges: [fee("200"), fee("100"), fee("300")] };
+    expect(changes(original, { ...first, charges: [fee("300"), fee("200.00"), fee("100")] })).toEqual([]);
+    expect(changes(original, { ...first, charges: [fee("300"), fee("200"), fee("125.01")] })).toEqual([
+      { label: "Fee · Dealer fee", from: "$100.00", to: "$125.01", cents: 2501 },
+    ]);
+    const uncertain = changes(original, { ...first, charges: [fee("99"), fee("199")] });
+    expect(uncertain).toHaveLength(5);
+    expect(uncertain.every((d) => d.cents === null)).toBe(true);
+  });
+
+  it("calls out optional products becoming mandatory even at the same price", () => {
+    const tint = { kind: "optional" as const, name: "Window tint", amount: "450" };
+    const before = { ...first, charges: [...first.charges, tint] };
+    const after: Quote = { ...first, addons: "listed", selling_price: "29549.99",
+      charges: [...first.charges, { ...tint, name: "Window  tint", kind: "addon" }] };
+    expect(changes(before, after)).toContainEqual({
+      label: "Window tint", from: "Optional product · $450.00", to: "Required add-on · $450.00", cents: null,
+    });
+    expect(revisionMovement(before, after)).toEqual({ total: 0, selling: -45000, other: 45000 });
+    const imported = changes(
+      { ...before, charges: [{ ...tint, name: "Optional window tint" }] },
+      { ...after, charges: [{ ...tint, kind: "addon", name: "Required window tint" }] },
+    );
+    expect(imported).toContainEqual({
+      label: "Window tint", from: "Optional product · $450.00", to: "Required add-on · $450.00", cents: null,
+    });
+  });
+
+  it("accounts for additional discounts in the direction of the cost to the buyer", () => {
+    const credit = { kind: "credit" as const, name: "Coupon", amount: "100" };
+    const before = { ...first, charges: [...first.charges, credit], claimed_otd: "31899.99" };
+    const after = { ...first, charges: [...first.charges, { ...credit, amount: "250.01" }], claimed_otd: "31749.98" };
+    expect(changes(before, after)).toContainEqual({
+      label: "Coupon · Additional discount", from: "−$100.00", to: "−$250.01", cents: -15001,
+    });
+    expect(revisionMovement(before, after)).toEqual({ total: -15001, selling: 0, other: -15001 });
+  });
+
+  it("only explains a net change from two balanced, reviewed worksheets", () => {
+    for (const patch of [{ claimed_otd: "31999.98" }, { reviewed: false }, { selling_price: null },
+      { claimed_otd: null }, { charges: [] }, { addons: "unknown" as const }]) {
+      expect(revisionMovement({ ...first, ...patch }, first)).toBeNull();
+      expect(revisionMovement(first, { ...first, ...patch })).toBeNull();
+    }
   });
 });

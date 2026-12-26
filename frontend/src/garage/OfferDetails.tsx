@@ -3,7 +3,7 @@ import { Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, Histor
 import { useAction, type Commit } from "./actions";
 import { exampleId } from "./model";
 import { QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
-import { changes, sameVehicle } from "./revisions";
+import { RevisionReview } from "./RevisionReview";
 import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
 import DraftMessage from "./DraftMessage";
@@ -17,22 +17,6 @@ type Props = {
   commit: Commit;
   stale: boolean;
 };
-
-function RecentChanges({ entry }: { entry: Entry }) {
-  const previous = entry.history[0];
-  if (!previous || !entry.offer.quote || !sameVehicle(entry, previous)) return null;
-  const rows = changes(previous.quote, entry.offer.quote, entry.check);
-  if (!rows.length) return null;
-  return <section className="stack revision-diff">
-    <h3>Since the previous quote</h3>
-    <ul>{rows.map(({ label, from, to, cents }, i) => <li key={i}>
-      <span><strong>{label}</strong>
-        <span>{from} <span aria-hidden>→</span><span className="sr-only">to</span> {to}</span>
-      </span>
-      {cents != null && <strong>{money(Math.abs(cents) / 100, true)} {cents > 0 ? "higher" : "lower"}</strong>}
-    </li>)}</ul>
-  </section>;
-}
 
 export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const { entry, original } = panel;
@@ -82,7 +66,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
       {check.finance_price && <Link className="text-btn" to={`/financing/discount?plan=${original.id}&offer=${offer.id}`} onClick={close}>
         <Tag/>Check the financing discount
       </Link>}
-      <RecentChanges entry={entry}/>
+      {entry.history.length > 0 && <RevisionReview key={"history-" + entry.updated} entry={entry}/>}
       {quote && <QuoteBreakdown quote={quote} check={check} key={entry.updated}
         revision={!sample && <button className="text-btn" onClick={() => show({
           kind: "offer", original, listing: entry, revision: true,
@@ -91,7 +75,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
       {entry.history.length > 0 && <section className="stack">
         <h3><History size={18}/> Previous quotes</h3>
         {entry.history.map(({ at, quote: old, dealer, vehicle, reference }, index) => <details className="disclosure" key={index}>
-          <summary>{dateText(at)} · {money(old.claimed_otd)} written total <ChevronDown size={16}/></summary>
+          <summary>#{entry.history.length - index} · {dateText(at)} · {money(old.claimed_otd)} written total <ChevronDown size={16}/></summary>
           <div className="stack">
             {dealer && <p className="hint">{[dealer, vehicle, reference].filter(Boolean).join(" · ")}</p>}
             <QuoteFigures quote={old}/>

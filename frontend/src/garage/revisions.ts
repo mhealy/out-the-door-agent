@@ -1,61 +1,116 @@
-import type { Check } from "./api";
-import { cents, chargeLabels, termsLabels, termsText, type Listing, type Quote } from "./model";
+import { cents, chargeLabels, termsLabels, type Charge, type Listing, type Quote } from "./model";
+import { balancedWorksheet } from "./review";
 import { dateText, money } from "./ui";
 import { referenceKey } from "./vehicleReference";
 
-type Revision = Listing["history"][number];
+export type Revision = Listing["history"][number];
 type Difference = { label: string; from: string; to: string; cents: number | null };
 type Amount = string | null | undefined;
 
-export function sameVehicle(item: Listing, prior: Revision) {
-  return item.dealer === prior.dealer && item.vehicle === prior.vehicle &&
-    prior.reference !== undefined && referenceKey(item.offer.reference) === referenceKey(prior.reference);
+export function versions(item: Listing): Revision[] {
+  const earlier = [...item.history].reverse();
+  if (item.offer.quote) earlier.push({
+    at: item.quoteAt ?? item.updated, quote: item.offer.quote, dealer: item.dealer,
+    vehicle: item.vehicle, reference: item.offer.reference,
+  });
+  return earlier;
 }
 
-function formatted(value: Amount) {
+export function sameVehicle(item: Listing | Revision, prior: Revision) {
+  const reference = "offer" in item ? item.offer.reference : item.reference;
+  return !!item.dealer && !!item.vehicle && item.dealer === prior.dealer && item.vehicle === prior.vehicle &&
+    reference !== undefined && prior.reference !== undefined && referenceKey(reference) === referenceKey(prior.reference);
+}
+
+// Only describe an offset when the two saved totals are fully accounted for.
+// This is historical arithmetic, never a claim about eligibility or savings.
+export function revisionMovement(prior: Quote, next: Quote) {
+  if (!prior.reviewed || !next.reviewed) return null;
+  const before = balancedWorksheet(prior);
+  const after = balancedWorksheet(next);
+  if (!before || !after) return null;
+  const total = after.sum - before.sum;
+  const selling = after.amounts.selling - before.amounts.selling;
+  return { total, selling, other: total - selling };
+}
+
+function formatted(value: Amount, credit = false) {
   if (value === undefined) return "Not listed";
-  return value === null ? "Unknown" : money(value, true);
+  if (value === null) return "Unknown";
+  return (credit && cents(value) ? "−" : "") + money(value, true);
 }
 
-function indexedCharges(quote: Quote) {
-  const charges = new Map<string, Quote["charges"][number]>();
-  for (const line of quote.charges) {
-    const name = line.kind + "/" + line.name.trim().toLowerCase().replace(/\s+/g, " ");
-    // Keep repeated labels distinct. Pair occurrences in their stated order.
-    let occurrence = 0;
-    while (charges.has(`${name}/${occurrence}`)) occurrence++;
-    charges.set(`${name}/${occurrence}`, line);
+function label(line: Charge) {
+  const name = line.name.trim().replace(/\s+/g, " ");
+  // Strip only a category prefix already confirmed by this line's kind.
+  const core = line.kind === "addon" ? name.replace(/^(required|mandatory) /i, "") :
+    line.kind === "optional" ? name.replace(/^optional /i, "") : name;
+  return core === name ? name : core.charAt(0).toUpperCase() + core.slice(1);
+}
+
+function chargePairs(before: Charge[], after: Charge[]) {
+  const pairs: { from?: Charge; to?: Charge }[] = [];
+  const key = (line: Charge) => label(line).toLowerCase();
+  const names = new Set([...before.map(key), ...after.map(key)]);
+  for (const name of names) {
+    const old = before.filter((item) => key(item) === name);
+    const next = after.filter((item) => key(item) === name);
+    // Reordering repeated lines or changing decimal formatting has no effect.
+    const unmatched = old.filter((line) => {
+      const index = next.findIndex((item) => line.kind === item.kind &&
+        formatted(line.amount) === formatted(item.amount));
+      if (index < 0) return true;
+      next.splice(index, 1);
+      return false;
+    });
+    for (const { kind } of [...unmatched]) {
+      const a = unmatched.filter((line) => line.kind === kind);
+      const b = next.filter((line) => line.kind === kind);
+      if (a.length === 1 && b.length === 1) {
+        pairs.push({ from: a[0], to: b[0] });
+        unmatched.splice(unmatched.indexOf(a[0]), 1);
+        next.splice(next.indexOf(b[0]), 1);
+      }
+    }
+    if (unmatched.length === 1 && next.length === 1) {
+      // An optional product may become a required one at the same amount.
+      pairs.push({ from: unmatched[0], to: next[0] });
+    } else {
+      // Ambiguous repeated labels cannot support an individual price delta.
+      pairs.push(...unmatched.map((from) => ({ from })), ...next.map((to) => ({ to })));
+    }
   }
-  return charges;
+  return pairs;
 }
 
 const products = { unknown: "Not confirmed", listed: "Listed in quote", none: "None required" };
 
-export function changes(prior: Quote, next: Quote, checked?: Check) {
+export function changes(prior: Quote, next: Quote) {
   const result: Difference[] = [];
-
   function compare(label: string, from: string, to: string, delta: number | null = null) {
     if (from !== to) result.push({ label, from, to, cents: delta });
   }
-  function amount(label: string, from: Amount, to: Amount) {
-    const delta = from != null && to != null ? cents(to) - cents(from) : null;
-    compare(label, formatted(from), formatted(to), delta);
+  function amount(label: string, from: Amount, to: Amount, credit = false) {
+    const delta = from != null && to != null ? (credit ? -1 : 1) * (cents(to) - cents(from)) : null;
+    compare(label, formatted(from, credit), formatted(to, credit), delta);
+  }
+  function description(line: Charge) {
+    return `${chargeLabels[line.kind]} · ${formatted(line.amount, line.kind === "credit")}`;
   }
 
   amount("Written total", prior.claimed_otd, next.claimed_otd);
-  compare("Purchase conditions", termsLabels[prior.terms], termsText(checked?.effective_terms ?? next.terms, checked?.restrictions));
+  compare("Purchase conditions", termsLabels[prior.terms], termsLabels[next.terms]);
   compare("Required add-ons", products[prior.addons], products[next.addons]);
   amount("Selling price", prior.selling_price, next.selling_price);
-  const previous = indexedCharges(prior);
-  const current = indexedCharges(next);
-  for (const id of new Set([...previous.keys(), ...current.keys()])) {
-    const before = previous.get(id);
-    const after = current.get(id);
-    const line = after ?? before!;
-    amount(`${line.name} · ${chargeLabels[line.kind]}`, before?.amount, after?.amount);
+  for (const { from, to } of chargePairs(prior.charges, next.charges)) {
+    if (from && to && from.kind !== to.kind) {
+      compare(label(to), description(from), description(to));
+    } else {
+      const line = to ?? from!;
+      amount(`${label(line)} · ${chargeLabels[line.kind]}`, from?.amount, to?.amount, line.kind === "credit");
+    }
   }
-  const through = checked?.valid_through ?? next.expires_on;
   compare("Valid through", prior.expires_on ? dateText(prior.expires_on) : "Unknown",
-    through ? dateText(through) : "Unknown");
+    next.expires_on ? dateText(next.expires_on) : "Unknown");
   return result;
 }

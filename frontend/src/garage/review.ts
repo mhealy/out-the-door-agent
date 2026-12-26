@@ -45,30 +45,39 @@ function supports(quote: Quote | null, field: string, text: string) {
   return amountSchema.safeParse(number).success && cents(number) === cents(value);
 }
 
-// Bind an itemized price to the actual lines before using its breakdown.
-// An omitted amount is different from a dealer explicitly charging $0.
-export function reconciledCosts(quote: Quote, row: Check) {
-  if (!quote.selling_price || !quote.claimed_otd || row.calculated_total == null ||
-      row.difference == null || cents(row.difference) !== 0 ||
+// A worksheet can balance without being a current eligible offer.
+// Omitted charges and explicit zeroes are different in both checks.
+export function balancedWorksheet(quote: Quote) {
+  if (!quote.selling_price || !quote.claimed_otd ||
       quote.charges.some((line) => line.kind === "unknown" || (line.amount == null && line.kind !== "optional"))) return null;
-  const fees = row.subtotals;
-  for (const kind of ["dealer", "government", "addon", "credit", "optional"] as const) {
+  const linesTotal = (kind: Quote["charges"][number]["kind"]) => {
     const lines = quote.charges.filter((line) => line.kind === kind);
-    const expected = lines.length && lines.every((line) => line.amount != null)
+    return lines.length && lines.every((line) => line.amount != null)
       ? lines.reduce((sum, line) => sum + cents(line.amount!), 0) : null;
-    if (expected !== (fees[kind] == null ? null : cents(fees[kind]))) return null;
-  }
+  };
+  const fees = {
+    dealer: linesTotal("dealer"), government: linesTotal("government"), addon: linesTotal("addon"),
+    credit: linesTotal("credit"), optional: linesTotal("optional"),
+  };
   if (fees.dealer == null || fees.government == null ||
       quote.addons !== (fees.addon == null ? "none" : "listed")) return null;
   const amounts = {
-    selling: cents(quote.selling_price),
-    dealer: cents(fees.dealer),
-    addon: cents(fees.addon ?? "0"),
-    government: cents(fees.government),
-    credit: fees.credit ? -cents(fees.credit) : 0,
+    selling: cents(quote.selling_price), dealer: fees.dealer, addon: fees.addon ?? 0,
+    government: fees.government, credit: fees.credit ? -fees.credit : 0,
   };
   const sum = Object.values(amounts).reduce((a, b) => a + b, 0);
-  return sum === cents(row.calculated_total) && sum === cents(quote.claimed_otd) ? { amounts, sum } : null;
+  return sum === cents(quote.claimed_otd) ? { fees, amounts, sum } : null;
+}
+
+export function reconciledCosts(quote: Quote, row: Check) {
+  if (row.calculated_total == null || row.difference == null || cents(row.difference) !== 0) return null;
+  const costs = balancedWorksheet(quote);
+  if (!costs || costs.sum !== cents(row.calculated_total)) return null;
+  for (const kind of ["dealer", "government", "addon", "credit", "optional"] as const) {
+    const fee = row.subtotals[kind];
+    if (costs.fees[kind] !== (fee == null ? null : cents(fee))) return null;
+  }
+  return { amounts: costs.amounts, sum: costs.sum };
 }
 
 // The service decides eligibility. A result can only be used for the saved

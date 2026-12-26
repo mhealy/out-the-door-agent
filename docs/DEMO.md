@@ -88,6 +88,10 @@ Your cash OTD is $27,125.
    the entire new reply. This starts a blank worksheet and retains the previous
    quote after saving. A change to “Requires dealer financing” keeps this
    quote out of the cash ranking even if its written total is lower.
+   Open **Compare dealer wording** and use the arrows to step through edits.
+   With three or more versions, choose **Earlier quote** and **Later quote**
+   to compare any two. Try lowering the selling price by $450 and adding $450
+   in required extras. The total stays the same and the two changes offset.
 7. Go to **My garage** and download a backup. Use **Import backup** and
    **Restore a copy** to test recovery without overwriting the purchase.
 

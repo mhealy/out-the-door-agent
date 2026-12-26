@@ -124,6 +124,17 @@ Savings are the gap between the two lowest eligible totals. Ties give zero and
 one eligible total gives no savings claim. A buyer chooses which vehicles to
 group together and should compare equipment, condition and mileage.
 
+The browser validates the returned subtotals against saved charges before
+showing an eligible cash or financing price. A selected pair explains the gap
+in cents, with additional credits reducing cost and optional products excluded.
+Changing the pair leaves purchase-wide ranks intact. Different vehicle
+descriptions and matching VINs (or stock numbers at the same dealer) carry
+a warning. A price-match draft needs distinct dealers, comparable descriptions,
+a lower price within any budget and no draft or unanswered request for the
+higher offer.
+Both prices must remain current while the draft is open. Only the buyer can
+save, copy or record a message.
+
 ### Financing
 
 `POST /buyer/finance` computes principal as price minus cash down minus net

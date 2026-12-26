@@ -55,7 +55,8 @@ configured paid provider.
    excerpts next to warnings about restrictions and deadlines. In **Price
    breakdown**, select an underlined amount to read the exact source line.
    A missing amount stays unknown. Enter zero only if the dealer confirmed it.
-5. Use **Compare** to inspect costs, print, or export the visible offers.
+5. Use **Compare** to see which fees or discounts explain the price gap.
+   Expand a cost to see both itemizations. Print or export the visible offers.
    Save revisions to see what changed. For a reviewed offer, draft a counteroffer
    and record it. **Enter reply** compares an eligible response with the
    earlier price and your target. **Financing** compares up to four loan

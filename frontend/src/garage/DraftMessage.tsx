@@ -19,12 +19,14 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   const sample = original.id === exampleId;
   const total = eligibleTotal(entry.check);
   const existing = currentDraft(entry, total);
+  const match = entry.draft ? undefined : panel.priceMatch;
   const waiting = currentRequest(entry);
   const initial = !entry.offer.quote;
-  const goal = waiting ? "followup" : initial || entry.check.issues.length ? "clarify" :
+  const goal = match ? "counter" : waiting ? "followup" : initial || entry.check.issues.length ? "clarify" :
     Number(entry.check.subtotals.addon) ? "negotiate" : "confirm";
   const [purpose, setPurpose] = useState<Draft["goal"]>(existing?.goal ?? goal);
-  const [target, setTarget] = useState(existing?.target ?? "");
+  const initialTarget = existing?.target ?? match?.total ?? "";
+  const [target, setTarget] = useState(initialTarget);
   const [edited, setEdited] = useState<string | undefined>(existing?.body);
   const [sent, setSent] = useState(false);
   const today = useCalendarDay("local");
@@ -33,7 +35,7 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   const counter = purpose === "counter";
   const template = dealerMessage(entry, purpose, target);
   const body = edited ?? template;
-  const dirty = edited !== existing?.body || target !== (existing?.target ?? "");
+  const dirty = edited !== existing?.body || target !== initialTarget;
   const valid = !!template && !!body.trim() && body.length <= 6000;
   const full = entry.messages?.length === messageLimit;
 
@@ -46,7 +48,7 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
 
   function exit(back: boolean) {
     if (dirty && !window.confirm("Discard unsaved edits to this draft?")) return;
-    show(back ? { ...panel, kind: "details" } : null);
+    show(back ? { kind: "details", original, entry } : null);
   }
   function resetTemplate() {
     if (edited !== undefined && edited !== template &&
@@ -90,7 +92,9 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
               if (resetTemplate()) setTarget(amount);
             }}/>}
         </div>}
-      {counter && <p className="hint">Enter an amount below the reviewed total of {money(total, true)}. Your budget stays out of the draft.</p>}
+      {counter && <p className="hint">{match && target === match.total
+        ? "This matches the other written price. You can change it. The draft leaves out the other dealer and your budget."
+        : `Enter an amount below the reviewed total of ${money(total, true)}. Your budget stays out of the draft.`}</p>}
       {template && <label className="field">Your draft
         <textarea rows={12} value={body} maxLength={6000} readOnly={pending || stale}
           onChange={(event) => { setEdited(event.target.value); setSent(false); }} />

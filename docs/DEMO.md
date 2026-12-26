@@ -7,7 +7,12 @@ The garage example is read-only. The agent creates a separate, durable simulatio
 ## Try the comparison
 
 Open **Compare offers**. On a phone, use the two selectors to switch vehicles.
-On a wider screen, use the checkboxes to hide columns.
+On a wider screen, use the checkboxes to hide columns. With more than
+two comparable offers, select a pair for the price breakdown. Expand
+**Required add-ons** to see how $1,895 of products and $20 of extra tax
+outweigh a $450 reduction in selling price. Choose **Draft a $40,315 offer**
+to ask Houston to match the lower total. Try editing the amount. The draft
+doesn't disclose your budget, another dealer or the size of the price gap.
 
 | Dealer | Advertised | Written total | What matters |
 | --- | ---: | ---: | --- |

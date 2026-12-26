@@ -4,8 +4,10 @@ import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printe
 
 import { download } from "./library";
 import { termsText } from "./model";
+import { priceGap, sameDealer } from "./priceGap";
+import { PriceDifference } from "./PriceDifference";
 import { dateText, money, Status } from "./ui";
-import { sortedEntries, useGarage, type Entry } from "./workspace";
+import { eligibleTotal, sortedEntries, useGarage, type Entry } from "./workspace";
 import { exportRows } from "./worksheet";
 
 type Row = { label: string; value: (e: Entry) => string | null; style?: string };
@@ -67,6 +69,7 @@ function ComparisonTable({ entries }: { entries: Entry[] }) {
         <button onClick={() => show({ kind: "details", entry, original: plan })}>
           <strong>{entry.dealer} <ChevronRight size={16}/></strong>
           <span>{[entry.vehicle, entry.color].filter(Boolean).join(" · ")}</span>
+          {entry.offer.reference && <span className="vehicle-reference">{entry.offer.reference}</span>}
         </button>
         <Status check={entry.check}/>
       </th>)}
@@ -110,11 +113,17 @@ export default function Comparison() {
   const [pair, setPair] = useState<string[]>([]);
   const ranked = sortedEntries(entries);
   const selected = ranked.filter((e) => !hide.includes(e.offer.id));
-  const first = ranked.find((e) => e.offer.id === pair[0]) ?? ranked[0];
-  const second = ranked.find((e) => e !== first && e.offer.id === pair[1]) ?? ranked.find((e) => e !== first);
-  const visible = mobile && first && second ? [first, second] : mobile || !selected.length ? ranked : selected;
-  const best = ranked.filter((e) => e.check.rank === 1);
-  const comparable = ranked.filter((e) => e.check.rank);
+  const shown = selected.length ? selected : ranked;
+  // On a phone the pair also chooses the two table columns. Wider tables
+  // can show all offers, with any two shown cash quotes in the chart.
+  const options = mobile ? ranked : shown.filter((entry) => eligibleTotal(entry.check));
+  const first = options.find((e) => e.offer.id === pair[0]) ?? options[0];
+  const second = options.find((e) => e !== first && e.offer.id === pair[1]) ?? options.find((e) => e !== first);
+  const focus = first && second ? [first, second] : [];
+  const visible = mobile ? focus.length ? focus : ranked : shown;
+  const comparable = visible.filter((entry) => eligibleTotal(entry.check));
+  const gap = priceGap(first, second, plan.budget);
+  const pending = visible.find((entry) => !eligibleTotal(entry.check));
   const many = visible.length > 3;
   return <div className="compare-page">
     <div className="page-heading">
@@ -130,43 +139,49 @@ export default function Comparison() {
       </div>}
     </div>
     {entries.length ? <>
-      {visible.length < entries.length && <p className="print-only kicker">
-        Selected offers · {dateText(report.as_of)}
-      </p>}
-      <div className={visible.length < entries.length ? "compare-intro screen-only" : "compare-intro"}>
-        <div>
-          <p className="kicker">All {entries.length} offers · {dateText(report.as_of)}</p>
-          <h2>{!best.length ? "No comparable cash quotes yet" : best.length > 1 ?
-            `${best.length} dealers tied at ${money(best[0].check.calculated_total)}` :
-            `${best[0].dealer} · ${money(best[0].check.calculated_total)} out the door`}</h2>
-          <p>{comparable.length === 1 ? "Only one quote qualifies. Get another itemized cash quote to compare." :
-            (Number(report.savings) > 0 ? `${money(report.savings)} less than the next comparable price. ` : "") +
-              `${comparable.length} of ${entries.length} quotes meet the cash comparison checks.`}</p>
-        </div>
-        <Link className="btn primary screen-only" to={link("/financing")}><Calculator/>Estimate payments</Link>
-      </div>
-      {entries.length > 2 && (mobile ? <div className="pair-picker screen-only">
-        {visible.map((item, index) => <label key={index} className="field">Offer {index + 1}
-          <select value={item.offer.id} onChange={(event) => setPair(visible.map((e, i) =>
+      <p className="print-only kicker">
+        {visible.length < entries.length ? "Selected offers" : "All offers"} · {dateText(report.as_of)}
+      </p>
+      {options.length > 2 && <div className="pair-picker screen-only">
+        {focus.map((item, index) => <label key={index} className="field">Offer {index + 1}
+          <select value={item.offer.id} onChange={(event) => setPair(focus.map((e, i) =>
             i === index ? event.target.value : e.offer.id))}>
-            {ranked.map((e) => <option value={e.offer.id} key={e.offer.id} disabled={e === visible[1-index]}>
-              {e.dealer} · {e.vehicle}
+            {options.map((e) => <option value={e.offer.id} key={e.offer.id} disabled={e === focus[1-index]}>
+              {[e.dealer, e.offer.reference, e.vehicle, e.color].filter(Boolean).join(" · ")}
             </option>)}
           </select>
         </label>)}
-      </div> : <div className="selection screen-only">
+      </div>}
+      {gap ? <PriceDifference gap={gap} key={gap.lower.offer.id + ":" + gap.higher.offer.id}/> :
+        <div className="compare-intro">
+          <div>
+            <p className="kicker">{
+              entries.length === 1 ? "1 offer" : `${visible.length} of ${entries.length} offers shown`} · {dateText(report.as_of)}</p>
+            <h2>{!comparable.length ? "No comparable cash quotes in this view" : comparable.length === 1 ?
+              `${comparable[0].dealer} · ${money(comparable[0].check.calculated_total)} out the door` :
+              "Check the itemization before comparing totals"}</h2>
+            <p>Choose two reviewed cash quotes to see the price difference.</p>
+          </div>
+          {pending ? <button className="btn primary screen-only" onClick={() =>
+            show({ kind: "details", original: plan, entry: pending })}>Review {pending.dealer} <ArrowRight/></button>
+            : <Link className="btn primary screen-only" to={link("/financing") + (first ? "&offer=" + first.offer.id : "")}>
+              <Calculator/>Estimate payments
+            </Link>}
+        </div>}
+      {entries.length > 2 && !mobile && <div className="selection screen-only">
         <strong>Show</strong>
         {ranked.map((e) => {
           const id = e.offer.id;
           const checked = visible.includes(e);
+          const repeated = ranked.some((other) => other !== e && sameDealer(e, other));
           return <label key={id}>
             <input type="checkbox" checked={checked} disabled={checked && visible.length === 1}
               onChange={() => setHide(checked ? [...hide, id] : hide.filter((item) => item !== id))} />
-            {e.dealer}
+            {e.dealer}{repeated && " · " + (e.offer.reference || e.color || e.vehicle)}
           </label>;
         })}
         {hide.length > 0 && <button className="text-btn" onClick={() => setHide([])}>Show all</button>}
-      </div>)}
+      </div>}
       <div className="card table-scroll screen-only" role="region" aria-label="Side-by-side costs" tabIndex={0}>
         <ComparisonTable entries={visible}/>
       </div>

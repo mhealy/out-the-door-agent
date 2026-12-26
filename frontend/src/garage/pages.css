@@ -9,6 +9,9 @@
 }
 .compare-intro h2 { font-size: 25px; margin-block: 8px; }
 .compare-intro p:last-child { font-size: 14px; color: #38574c; }
+.pair-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pair-picker .field select { text-overflow: ellipsis; }
+.price-table .vehicle-reference { font-size: 12px; }
 .selection { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 22px; padding-block: 5px 22px; font-size: 14px; }
 .selection label { display: inline-flex; gap: 8px; align-items: center; color: #314c46; cursor: pointer; font-weight: 540; }
 .selection label input { width: 16px; height: 16px; }
@@ -200,12 +203,15 @@
   .price-table { table-layout: fixed; }
   .price-table th, .price-table td, .price-table tr :first-child:is(th, td), .price-table tbody th,
   .price-table .written > *, .price-table .checks :is(td, strong), .price-table th button strong {
-    padding: 5pt; font-size: 9pt; min-width: 0; position: static;
+    padding: 3.5pt 5pt; font-size: 9pt; min-width: 0; position: static;
   }
   .price-table th button, .price-table th button strong, .status { font-size: 9pt; margin: 0; padding: 0; }
+  .price-table thead th { padding-block: 6pt; }
+  .price-table th button, .price-table .checks ul { gap: 1.5pt; }
   .price-table th button svg, .status svg { display: none; }
   .price-table tr, .schedule tr, .terms-comparison { break-inside: avoid; }
   .comparison-foot, .hint { font-size: 9pt; }
+  .comparison-foot { margin-top: 6pt; line-height: 1.4; max-width: none; break-inside: avoid; }
   .finance-grid { grid-template-columns: 1fr; gap: 10pt; margin-bottom: 10pt; }
   .payment-display p, .payment-display h2 span, .brief p, .brief p strong, .brief h3 em, .brief h2 { color: var(--ink); }
   .loan-result { display: grid; grid-template-columns: 2fr 3fr; align-items: center; }
@@ -224,8 +230,7 @@
 }
 
 @media screen and (max-width: 700px) {
-  .pair-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .pair-picker .field select { padding-inline: 8px; font-size: 14px; text-overflow: ellipsis; }
+  .pair-picker .field select { padding-inline: 8px; font-size: 14px; }
   .price-table { table-layout: fixed; }
   .price-table :is(th, td) { min-width: 0; padding: 12px 9px; font-size: 13.5px; }
   .price-table tr :first-child:is(th, td) { width: 28%; min-width: 0; padding-inline: 9px; font-size: 12px; }

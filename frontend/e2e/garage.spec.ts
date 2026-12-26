@@ -105,6 +105,10 @@ test("sample ranking, dealer evidence, two-way comparison and safe export", asyn
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Compare offers" }).click();
   await expect(page.getByRole("table")).toContainText("$1,895");
+  const comparison = await printedText(page, 1);
+  expect(comparison).toMatch(/\$1,465 less at Baytown Hyundai/);
+  expect(comparison).toContain("Rankings use all reviewed");
+  expect(comparison.includes("Katy Hyundai")).toBe(!isMobile);
   if (isMobile) {
     await field(page, "Offer 2").selectOption("katy-blue");
     await expect(page.getByRole("table")).not.toContainText("Houston");

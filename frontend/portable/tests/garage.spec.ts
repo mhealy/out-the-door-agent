@@ -41,6 +41,10 @@ test("compares and finances the example without any connection or personal stora
   await expect(page.getByText("Agent demo", { exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Compare offers" }).click();
   await expect(page.getByRole("table")).toContainText("$1,895");
+  const difference = page.getByRole("region", { name: "Price difference" });
+  await expect(difference).toContainText("$1,465 less at Baytown Hyundai");
+  await difference.getByRole("button", { name: /Required add-ons/ }).click();
+  await expect(difference).toContainText("Ceramic Shield");
   await page.getByRole("link", { name: "Financing", exact: true }).click();
   await page.getByRole("textbox", { name: "Cash down" }).fill("5000");
   await expect(page.getByRole("heading", { name: /690\.98/ })).toBeVisible();

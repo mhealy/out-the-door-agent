@@ -7,6 +7,7 @@ import {
 
 import { currentRequest } from "./contact";
 import { FollowUps } from "./FollowUps";
+import { cautionText, pairCaution } from "./priceGap";
 import { DealerMark, money, Status } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace";
@@ -108,6 +109,7 @@ function BuyingBrief() {
   const tied = report.best_ids.length > 1;
   const forReview = entries.find((e) => !e.check.rank);
   const savings = report.savings;
+  const caution = second && pairCaution(first, second);
   return <section className="brief">
     <svg aria-hidden viewBox="0 0 270 200" className="contours" fill="none" stroke="currentColor">
       {Array.from({ length: 22 }, (_, i) =>
@@ -117,8 +119,10 @@ function BuyingBrief() {
       <h2><Sparkles size={20} />Buyer brief</h2>
       {second ? <>
         <h3>{tied ? <>A tie at <em>{money(first.check.calculated_total)}</em></>
-          : <>Save <em>{money(savings)}</em></>}</h3>
-        <p>{tied ? `${report.best_ids.length} reviewed quotes share the lowest cash price. Compare their vehicles and terms before you choose.`
+          : <>{caution ? "Price gap" : "Save"} <em>{money(savings)}</em></>}</h3>
+        <p>{caution ? <><strong>{first.dealer}</strong> quoted {money(first.check.calculated_total)}.
+          {" "}{second.dealer} quoted {money(second.check.calculated_total)}. {cautionText[caution]}</>
+          : tied ? `${report.best_ids.length} reviewed quotes share the lowest cash price. Compare their vehicles and terms before you choose.`
           : <><strong>{first.dealer}</strong> comes in at <strong>{money(first.check.calculated_total)}</strong> out the door, ahead of {second.dealer} at {money(second.check.calculated_total)}{Number(second.check.subtotals.addon) > 0
             ? ` with ${money(second.check.subtotals.addon)} in required add-ons.` : "."}</>}</p>
       </> : first ? <>

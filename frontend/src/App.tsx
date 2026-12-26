@@ -11,7 +11,7 @@ import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
 import { exampleId, type Plan } from "./garage/model";
-import { GarageContext, type Panel } from "./garage/workspace";
+import { eligibleTotal, GarageContext, type Panel } from "./garage/workspace";
 import { Alert, Pending } from "./garage/ui";
 import { Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
@@ -280,6 +280,8 @@ function Workspace() {
         : "entry" in panel
           ? <OfferDetails panel={panel} show={show} commit={commit}
               stale={!!report.error || report.isPlaceholderData || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
+                (!!panel.priceMatch && !report.data?.results.some((check) => check.id === panel.priceMatch?.id &&
+                  eligibleTotal(check) === panel.priceMatch.total)) ||
                 !report.data?.results.some((check) => check.id === panel.entry.offer.id &&
                   replaceEqualDeep(panel.entry.check, check) === panel.entry.check)} />
           : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}

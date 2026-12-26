@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { parseExample, quoteSchema, type Loan, type Plan } from "./model";
 import type { ContractInput } from "./contract";
+import {
+  readDiscount, readLimits, readLoanComparison, readPayments, type DiscountInput, type MonthlyLimit,
+} from "./financeReport";
+export type {
+  DiscountInput, DiscountResult, LoanSummary, MonthlyLimit, PaymentPlan, PriceLimits, TermLimit,
+} from "./financeReport";
 import { readReport } from "./review";
 export type { Check, Report } from "./review";
 
@@ -74,73 +80,22 @@ export async function readQuote(text: string, mode: "local" | "openai", signal?:
   return { ...draft, quote: { ...draft.quote, source: text } };
 }
 
-export type PaymentPlan = {
-  financed: string;
-  trade_equity: string;
-  minimum: string;
-  interest: string;
-  total_cost: string;
-  interest_saved: string;
-  months_saved: number;
-  schedule: { number: number; interest: string; principal: string; payment: string; balance: string }[];
-  alternatives: { months: number; minimum: string; interest: string }[];
-};
-
-export function estimate(input: Loan, signal?: AbortSignal) {
-  return request<PaymentPlan>("/buyer/finance", input, signal);
+export async function estimate(input: Loan, signal?: AbortSignal) {
+  return readPayments(await request("/buyer/finance", input, signal), input);
 }
-
-export type DiscountInput = {
-  cash_price: string; finance_price: string; down: string; apr: string; months: number;
-  early: { after: number; fee: string } | null;
-};
-export type DiscountResult = {
-  financed: string; discount: string; first_payment: string; last_payment: string;
-  interest: string; total_cost: string; difference: string;
-  offset_month: number | null; last_lower_month: number | null;
-  schedule: {
-    month: number; interest_paid: string; payments: string; balance: string;
-    payoff: { total_cost: string; difference: string; fee: string } | null;
-  }[];
-};
 
 export function checkContract(input: ContractInput, signal?: AbortSignal) {
   return request<unknown>("/buyer/finance/contract", input, signal);
 }
 
-export function discountCheck(input: DiscountInput, signal?: AbortSignal) {
-  return request<DiscountResult>("/buyer/finance/discount", input, signal);
+export async function discountCheck(input: DiscountInput, signal?: AbortSignal) {
+  return readDiscount(await request("/buyer/finance/discount", input, signal), input);
 }
 
-export type MonthlyLimit = Omit<Loan, "price" | "extra"> & { monthly: string };
-export type TermLimit = {
-  months: number;
-  price: string | null;
-  financed: string;
-  debt_shortfall: string;
-  extra: string;
-  interest: string | null;
-  first_payment: string | null;
-  last_payment: string | null;
-  at_price_limit: boolean;
-};
-export type PriceLimits = {
-  selected: TermLimit;
-  alternatives: TermLimit[];
-  trade_equity: string;
-};
-
-export function priceLimits(input: MonthlyLimit, signal?: AbortSignal) {
-  return request<PriceLimits>("/buyer/finance/limit", input, signal);
+export async function priceLimits(input: MonthlyLimit, signal?: AbortSignal) {
+  return readLimits(await request("/buyer/finance/limit", input, signal), input);
 }
 
-export type LoanSummary = Pick<PaymentPlan, "trade_equity" | "interest" | "total_cost"> & {
-  first_payment: string;
-  payoff_months: number;
-  total_cash: string;
-  premium: string;
-};
-
-export function compareLoans(loans: Loan[], signal?: AbortSignal) {
-  return request<LoanSummary[]>("/buyer/finance/compare", { loans }, signal);
+export async function compareLoans(loans: Loan[], signal?: AbortSignal) {
+  return readLoanComparison(await request("/buyer/finance/compare", { loans }, signal), loans);
 }

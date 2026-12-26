@@ -190,6 +190,14 @@ It calculates a payment schedule, extra principal savings and alternative terms.
 their prices when offers change. Vehicle cost is price plus interest. Cash paid
 is that cost minus net trade equity, including the cash down payment.
 
+The browser validates the response shape and checks the financial claims
+against the requested inputs in `financeReport.ts`. The independent check
+in `loanProof.ts` clears annuity denominators with BigInt and verifies a
+declining balance using integer cents. A loan has at most 120 payments.
+Only server results that pass the check reach the UI. A failed refresh
+removes payment exports, comparisons and budget actions until a successful
+retry. The same checks run against portable responses.
+
 `POST /buyer/finance/limit` takes an upper bound on monthly payments.
 It searches whole cents of principal at the requested term and standard terms.
 At a fixed payment, more starting principal cannot produce a smaller remaining

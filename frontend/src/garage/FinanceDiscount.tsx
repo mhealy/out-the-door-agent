@@ -68,7 +68,7 @@ export default function FinanceDiscount() {
     queryKey: ["discount", key], queryFn: ({ signal }) => discountCheck(input, signal),
     enabled: !missing && !message && key === settled, retry: false, gcTime: 60_000, staleTime: 60_000,
   });
-  const result = !missing && !message && !report.error && report.data;
+  const result = !missing && !message && !report.isFetching && !report.error && report.data;
   function clearPayoff() {
     confirm(false);
     setAfter("");

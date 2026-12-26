@@ -167,8 +167,11 @@ export default function Financing() {
     enabled: byLimit && !message && key === settled, retry: false, gcTime: 60_000, staleTime: 60_000,
   });
   const active = byLimit ? ceilings : calculation;
-  const result = message || byLimit ? undefined : calculation.data;
-  const limits = message || !byLimit ? undefined : ceilings.data;
+  // Query retains its last good data after a failed refresh. Retire exports,
+  // budget actions and comparisons alongside the headline until it verifies.
+  const unavailableResult = !!message || active.isFetching || !!active.error;
+  const result = unavailableResult || byLimit ? undefined : calculation.data;
+  const limits = unavailableResult || !byLimit ? undefined : ceilings.data;
   function chooseTerm(months: number) {
     changeTerm(months);
     document.querySelector(".finance-grid")?.scrollIntoView({ block: "start" });

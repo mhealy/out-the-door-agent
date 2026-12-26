@@ -94,7 +94,7 @@ export function LoanOptions({ input, valid, load }: {
         {options.map(({ id, name, loan, saved }, i) => <article key={id} aria-label={name}>
           <h3>{name}</h3>
           <p className="hint">{loan.apr}% APR · {loan.months} mo · {dateText(saved)}</p>
-          {figures.data?.[i] && <Figures row={figures.data[i]} loan={loan} compare={options.length > 1}/>}
+          {!figures.error && !figures.isFetching && figures.data?.[i] && <Figures row={figures.data[i]} loan={loan} compare={options.length > 1}/>}
           <div className="split screen-only">
             {removing === id ? <>
               <button className="text-btn" disabled={pending} onClick={() => remove("")}>Keep option</button>

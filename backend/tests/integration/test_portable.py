@@ -1,0 +1,81 @@
+"""Compare the local browser adapter with the public buyer API."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.portable import dispatch
+
+client = TestClient(app)
+text = (
+    "Stock #SS-345. Selling price $24,500. Doc fee $225. Tax $2,400. "
+    "No required add-ons. No financing or trade-in required. "
+    "Your cash OTD is $27,125."
+)
+loan = {
+    "price": "40315.99",
+    "down": "5000",
+    "trade_value": "12000",
+    "trade_payoff": "14321.67",
+    "apr": "6.125",
+    "months": 61,
+    "extra": "11.25",
+}
+
+
+def check(path, body):
+    expected = client.post(path, json=body)
+    assert expected.status_code == 200
+    actual = json.loads(dispatch(path, json.dumps(body)))
+    assert actual == {"data": expected.json()}
+    return actual["data"]
+
+
+def test_portable_checks_match_api_including_expiry_evidence_and_penny_mismatch():
+    draft = check("/buyer/read", {"mode": "local", "text": text})
+    quote = draft["quote"] | {"reviewed": True}
+    assert quote["claimed_otd"] == "27125"
+    quotes = {
+        "normal": quote,
+        "expired": quote | {"expires_on": "2000-01-01"},
+        "penny": quote | {"claimed_otd": "27125.01"},
+        "finance": quote | {"source": text + " Requires dealer financing."},
+    }
+    result = check(
+        "/buyer/compare",
+        {
+            "offers": [{"id": i, "quote": q} for i, q in quotes.items()],
+            "budget": "30000",
+        },
+    )
+    assert result["best_ids"] == ["normal"]
+    assert [r["status"] for r in result["results"]] == [
+        "ready",
+        "expired",
+        "mismatch",
+        "conditional",
+    ]
+
+
+def test_portable_financing_matches_every_payment_and_scenario():
+    check("/buyer/finance", loan)
+    check("/buyer/finance/compare", {"loans": [loan, loan | {"apr": "0"}]})
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/buyer/read", {"mode": "openai", "text": "private text"}),
+        ("/buyer/read", {"text": "private text"}),
+        ("/buyer/finance", loan | {"price": "private text"}),
+        ("/buyer/finance/compare", {"loans": []}),
+        ("/buyer/compare", {"offers": [{"id": "one"}, {"id": "one"}]}),
+        ("/agent", {"goal": "private text"}),
+    ],
+)
+def test_out_of_scope_and_invalid_requests_are_local_errors(path, payload):
+    result = json.loads(dispatch(path, json.dumps(payload)))
+    assert set(result) == {"error"}
+    assert result["error"] and "private text" not in result["error"]

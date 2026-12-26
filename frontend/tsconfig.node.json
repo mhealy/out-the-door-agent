@@ -8,5 +8,9 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "e2e/**/*.ts", "portable/playwright.config.ts", "portable/tests/**/*.ts"]
+  "include": [
+    "vite.config.ts", "playwright.config.ts", "e2e/**/*.ts",
+    "portable/playwright.config.ts", "portable/tests/**/*.ts",
+    "src/garage/financeReport.ts", "src/garage/loanProof.ts", "src/garage/model.ts"
+  ]
 }

@@ -53,6 +53,7 @@ describe("the boundary between saved offers and their current checks", () => {
     { calculated_total: null }, { difference: "-0.01" }, { difference: null }, { rank: null },
     { valid_through: "2026-09-07" }, { effective_terms: "unknown" }, { restrictions: ["trade"] },
     { issues: listing.issues }, { subtotals: null }, { finance_price: "22200.50" },
+    { evidence: { price: "$500" }, evidence_locations: { price: { start: 22, labeled: true } } },
   ])("never attaches a contradictory recommendation to a saved offer (%#)", (patch) => {
     expect(() => readReport({ ...review, results: [{ ...verified, ...patch }, listing] }, offers)).toThrow(/verify/i);
   });
@@ -96,6 +97,18 @@ describe("the boundary between saved offers and their current checks", () => {
     expect(() => readReport(report, current, null)).toThrow(/verify/i);
     expect(() => readReport(report, offers, "22000")).toThrow(/verify/i);
     expect(() => readReport(review, current, "22000")).toThrow(/verify/i);
+  });
+
+  it("rejects a real source excerpt linked to the wrong saved charge", () => {
+    const current = [{ ...offers[0], quote: { ...quote, source: "Doc $100. Tax $2,000.50." } }, offers[1]];
+    const linked = (first: string, second: string) => ({
+      ...review, results: [{ ...verified, evidence: { [first]: "$100", [second]: "$2,000.50" },
+        evidence_locations: { [first]: { start: 4, labeled: true }, [second]: { start: 14, labeled: true } },
+      }, listing],
+    });
+    expect(readReport(linked("charges.0", "charges.1"), current).best_ids).toEqual(["east"]);
+    expect(() => readReport(linked("charges.1", "charges.0"), current)).toThrow(/verify/i);
+    expect(() => readReport(linked("charges.2", "charges.1"), current)).toThrow(/verify/i);
   });
 
   it("never passes response details through to the error message", () => {

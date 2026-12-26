@@ -119,6 +119,48 @@ test("sample ranking, dealer evidence, two-way comparison and safe export", asyn
   await expectAccessible(page);
 });
 
+test("amount-first rows link to the exact source occurrence, including repeated dollar amounts", async ({ page }) => {
+  const source = [
+    "🔎 Other vehicle MSRP $30,100. Optional deposit $250.",
+    "$28,000 selling price",
+    "$250 doc fee",
+    "$250 processing fee",
+    "$1,600 sales tax",
+    "No required add-ons. No trade or financing required.",
+    "Cash OTD $30,100. Your payment might be $250/mo.",
+  ].join("\n");
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill("   " + source + "  ");
+  await button(page, "Find figures").click();
+  const preview = page.getByRole("region", { name: "Suggested figures" });
+  await expect(preview).toContainText("$250 processing fee");
+  await button(page, "Use these figures").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save offer").click();
+  await page.getByRole("button", { name: /Review Sunnyvale/ }).click();
+  const full = dialog(page).locator(".quote-text");
+  await expect(full.locator("mark")).toHaveText(["$28,000", "$250", "$250", "$1,600", "$30,100"]);
+  const fee = dialog(page).getByRole("button", { name: /Show source for processing fee/ });
+  await fee.click();
+  await expect(fee).toHaveAttribute("aria-expanded", "true");
+  const proof = page.getByRole("region", { name: "Source for processing fee" });
+  await expect(proof).toContainText("$250 processing fee");
+  await expect(proof).not.toContainText("deposit");
+  await button(page, "Show in full text").click();
+  await expect(full.locator("mark").nth(2)).toBeFocused();
+  await expect(full.locator("mark").nth(2)).toBeInViewport();
+  await button(page, "Back to figure").click();
+  await expect(fee).toBeFocused();
+  await expectAccessible(page);
+  await dialog(page).getByRole("button", { name: /Show source for Written out-the-door price/ }).click();
+  await expect(fee).toHaveAttribute("aria-expanded", "false");
+  await expect(proof).toHaveCount(0);
+  await button(page, "Show in full text").click();
+  await expect(full.locator("mark").last()).toBeFocused();
+  await expect(full).toContainText(source);
+});
+
 test("buyers control their drafts, reminders, replies and counteroffers", async ({ page }) => {
   const transmitted: string[] = [];
   page.on("request", (r) => { if (r.method() === "POST") transmitted.push(r.postData() ?? ""); });

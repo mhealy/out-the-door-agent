@@ -130,6 +130,16 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .quote-text, .notes { white-space: pre-wrap; }
 .quote-text { padding: 15px; font-size: 14px; line-height: 1.66; color: #364c47; background: #f6f8f7; border: 1px solid var(--line); border-radius: 12px; }
 .quote-text mark { padding: 1px; color: var(--ink); background: #ffebad; }
+.quote-text mark.selected, .source-detail strong { color: white; background: var(--green); border-radius: 4px; padding: 1px 3px; }
+.quote-text .back-to-figure { background: var(--mint); color: var(--green); margin-inline: 4px; padding: 5px; border-radius: 6px; vertical-align: middle; }
+.quote-text .back-to-figure svg { display: block; }
+.figure-list > .linked-figure { flex-wrap: wrap; row-gap: 8px; align-items: baseline; }
+.linked-figure > dt { flex: 1; min-width: 90px; }
+.figure-link { color: var(--green); border-radius: 4px; padding-block: 4px; margin-block: -4px; display: flex; gap: 6px; align-items: center; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
+.figure-link:is(:hover, [aria-expanded="true"]) { text-decoration-style: solid; }
+.figure-list .source-detail { width: 100%; padding: 13px 15px; font-size: 14px; font-weight: 450; color: var(--ink); background: #eef7f3; border-left: 3px solid #218574; border-radius: 4px 11px 11px 4px; }
+.source-detail blockquote { white-space: pre-wrap; line-height: 1.75; padding-block: 6px; }
+.source-detail .text-btn { font-size: 13px; }
 .quote-text + .hint { margin-top: 7px; }
 .alert, .callout, .example-note { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; border-radius: 11px; padding: 14px; }
 .alert { background: #fff0eb; color: #912f20; }

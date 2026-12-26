@@ -103,7 +103,12 @@ An eligible quote needs buyer review, unconditional terms, an unexpired date
 if specified, a complete itemization and an exact match to the written total.
 When text is attached, checks include conflicting vehicle references, labeled
 amounts, distinct evidence for repeated figures, detected restrictions and
-the earliest recognized deadline. The same fine print checks run on both
+the earliest recognized deadline. The checker reserves exact label matches
+before assigning equal amounts to other rows. `evidence_locations` uses Unicode
+code point offsets into the trimmed source text. The client verifies the
+excerpts and numbers against each saved field, converts offsets for JavaScript
+and renders the original text. A match by amount alone is labeled as such.
+The same fine print checks run on both
 readers. `quote_excerpts.py` maps normalized punctuation and whitespace back
 to the dealer's original words. Each warning can show up to three verbatim
 excerpts, each at most 220 characters. Excerpts stay out of generated follow-up

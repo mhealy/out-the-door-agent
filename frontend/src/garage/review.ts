@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { cents, quoteSchema, type Listing } from "./model";
+import { amountSchema, cents, quoteSchema, type Listing, type Quote } from "./model";
+import { anchors } from "./source";
 
 const amount = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
 const money = amount.nullable();
@@ -18,6 +19,9 @@ const check = z.object({
   finance_price: money.optional(),
   subtotals: z.object({ dealer: money, government: money, addon: money, optional: money, credit: money }),
   issues: z.array(issue), evidence: z.record(z.string(), z.string()),
+  evidence_locations: z.record(z.string(), z.object({
+    start: z.number().int().min(0).max(19999), labeled: z.boolean(),
+  })).optional(),
 });
 const report = z.object({
   results: z.array(check).max(25), best_ids: z.array(z.string()).max(25),
@@ -30,10 +34,23 @@ function invalid(): never {
   throw new Error("We couldn’t verify this response against your offers. Please recheck the prices.");
 }
 
+function supports(quote: Quote | null, field: string, text: string) {
+  if (!quote) return false;
+  const item = /^charges\.(\d+)$/.exec(field);
+  const line = item && quote.charges[Number(item[1])];
+  const value = field === "selling_price" || field === "claimed_otd" ? quote[field] : line?.amount;
+  if (value == null) return false;
+  if (/^no (?:dealer|dealership) fees$/i.test(text)) return line?.kind === "dealer" && cents(value) === 0;
+  const number = text.replace(/^\$\s*/, "").replaceAll(",", "");
+  return amountSchema.safeParse(number).success && cents(number) === cents(value);
+}
+
 // The service decides eligibility. A result can only be used for the saved
 // quote and amount it describes, even if an older API or proxy misbehaves.
 function matches(row: Check, offer: Listing["offer"], asOf: string, budget: string | null) {
   const { quote } = offer;
+  const links = anchors(quote?.source ?? "", row.evidence, row.evidence_locations);
+  if (!links || links.some(({ field }) => !supports(quote, field, row.evidence[field]))) return false;
   const eligible = row.status === "ready";
   if ((!quote) !== (row.status === "listing") ||
       eligible !== (row.rank !== null) || eligible !== (row.issues.length === 0)) return false;

@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { exampleId } from "./model";
-import { QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
+import { QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { changes, sameVehicle } from "./revisions";
 import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
@@ -83,18 +83,10 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
         <Tag/>Check the financing discount
       </Link>}
       <RecentChanges entry={entry}/>
-      {quote && <>
-        <section className="stack"><h3>Price breakdown</h3>
-          <QuoteFigures quote={quote} check={check} />
-        </section>
-        <section className="stack"><div className="split"><h3>Written source</h3>
-          {!sample && <button className="text-btn" onClick={() => show({
-            kind: "offer", original, listing: entry, revision: true,
-          })}><FileText/>Enter revised quote</button>}
-        </div>
-          <WrittenSource text={quote.source} evidence={check.evidence}/>
-        </section>
-      </>}
+      {quote && <QuoteBreakdown quote={quote} check={check} key={entry.updated}
+        revision={!sample && <button className="text-btn" onClick={() => show({
+          kind: "offer", original, listing: entry, revision: true,
+        })}><FileText/>Enter revised quote</button>}/>}
       {entry.notes && <section><h3>Private notes</h3><p className="notes">{entry.notes}</p></section>}
       {entry.history.length > 0 && <section className="stack">
         <h3><History size={18}/> Previous quotes</h3>

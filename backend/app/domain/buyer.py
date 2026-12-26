@@ -96,6 +96,13 @@ class Subtotals(BuyerModel):
     credit: Decimal | None = None
 
 
+class AmountLocation(BuyerModel):
+    """The start is a Unicode code point offset in the trimmed quote source."""
+
+    start: int = Field(ge=0, lt=20_000)
+    labeled: bool
+
+
 class CheckedOffer(BuyerModel):
     id: str
     status: Status
@@ -111,6 +118,7 @@ class CheckedOffer(BuyerModel):
     subtotals: Subtotals = Field(default_factory=Subtotals)
     issues: list[Issue] = Field(default_factory=list)
     evidence: dict[str, str] = Field(default_factory=dict)
+    evidence_locations: dict[str, AmountLocation] = Field(default_factory=dict)
 
 
 class Comparison(BuyerModel):

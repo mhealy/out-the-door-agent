@@ -9,6 +9,7 @@ from datetime import date
 from decimal import Decimal
 
 from app.domain.buyer import (
+    AmountLocation,
     ChargeKind,
     CheckedOffer,
     CompareRequest,
@@ -18,17 +19,13 @@ from app.domain.buyer import (
     Quote,
     Subtotals,
 )
-from app.services.quote_text import VIN, SourceFacts, scan_source
+from app.services.quote_text import VIN, Occurrence, SourceFacts, scan_source
 
 
-def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, str]:
+def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
     """Require one occurrence per amount and honor explicitly labeled prices."""
-    used: Counter[tuple[str, Decimal]] = Counter()
-    evidence = {}
-    groups = {
-        f"charges.{i}": "addon" if item.kind in ("optional", "unknown") else item.kind
-        for i, item in enumerate(quote.charges)
-    }
+    lines = {f"charges.{i}": item for i, item in enumerate(quote.charges)}
+    candidates: list[tuple[int, str, Occurrence]] = []
     for name, amount in amount_fields(quote).items():
         prices = source.prices.get(name)
         if prices:
@@ -37,15 +34,25 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, str]:
             conditional = source.fine_print.terms in ("trade", "finance", "other")
             if amount not in prices or (len(prices) > 1 and not conditional):
                 continue
-        # Prefer an exact label. A manually identified line may have an
-        # unfamiliar label, but a known tax cannot support a doc fee.
-        for group in (groups.get(name, name), "unlabeled"):
-            key = (group, amount)
-            occurrences = source.amounts.get(key, [])
-            if used[key] < len(occurrences):
-                evidence[name] = occurrences[used[key]]
-                used[key] += 1
-                break
+        line = lines.get(name)
+        group = line.kind if line else name
+        if group in ("optional", "unknown"):
+            group = "addon"
+        for hit in source.amounts.get((group, amount), []):
+            if line and {hit.kind, line.kind} == {"addon", "optional"}:
+                continue
+            exact = not line or hit.name.casefold() == line.name.casefold()
+            candidates.append((0 if exact else 1, name, hit))
+        for hit in source.amounts.get(("unlabeled", amount), []):
+            candidates.append((2, name, hit))
+    # Reserve exact label matches across the entire quote first. An earlier
+    # renamed fee must not take the citation for a later, equal-priced fee.
+    used: set[int] = set()
+    evidence = {}
+    for _, name, hit in sorted(candidates, key=lambda item: item[0]):
+        if name not in evidence and hit.start not in used:
+            evidence[name] = hit
+            used.add(hit.start)
     return evidence
 
 
@@ -288,7 +295,11 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         if budget is not None and total is not None and not issues
         else None,
         issues=issues,
-        evidence=evidence,
+        evidence={key: hit.text for key, hit in evidence.items()},
+        evidence_locations={
+            key: AmountLocation(start=hit.start, labeled=hit.labeled)
+            for key, hit in evidence.items()
+        },
     )
     if "expired" in codes:
         result.status = "expired"

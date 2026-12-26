@@ -113,6 +113,10 @@ test("a buyer can scan, check, back up and restore a private quote offline", asy
   await expect(page.getByRole("heading", { name: "Civic Sport" })).toBeVisible();
   await expect(page.getByText("1 of 1 comparable")).toBeVisible();
   await page.getByRole("button", { name: /Review Sunrise Honda/ }).click();
+  await page.getByRole("button", { name: /Show source for Selling price/ }).click();
+  await button("Show in full text").click();
+  await expect(page.locator("mark.selected")).toBeFocused();
+  await button("Back to figure").click();
   await button("Edit offer").click();
   const source = field("Dealer text (optional)");
   await source.fill((await source.inputValue()) + " Requires dealer financing.");

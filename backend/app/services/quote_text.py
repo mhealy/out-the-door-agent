@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from heapq import merge
 
-from app.domain.buyer import Charge, Quote, SuggestedQuote
+from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
 from app.services.quote_labels import label_amount
 from app.services.quote_terms import FinePrint, fine_print
 
@@ -50,6 +50,15 @@ def as_decimal(match: re.Match[str]) -> Decimal:
     return Decimal(match["number"].replace(",", ""))
 
 
+@dataclass(frozen=True, slots=True)
+class Occurrence:
+    text: str
+    start: int
+    labeled: bool
+    name: str
+    kind: ChargeKind | None
+
+
 @dataclass
 class SourceFacts:
     """Source-only observations shared by the reader and comparison checks."""
@@ -57,12 +66,23 @@ class SourceFacts:
     fine_print: FinePrint
     vins: set[str]
     stocks: set[str]
-    amounts: dict[tuple[str, Decimal], list[str]] = field(default_factory=dict)
+    amounts: dict[tuple[str, Decimal], list[Occurrence]] = field(default_factory=dict)
     prices: dict[str, dict[Decimal, str]] = field(
         default_factory=lambda: {"selling_price": {}, "claimed_otd": {}}
     )
     charges: list[tuple[Charge, str]] = field(default_factory=list)
     too_long: bool = False
+
+    def record(
+        self,
+        group: str,
+        amount: Decimal,
+        token: re.Match[str],
+        name: str,
+        kind: ChargeKind | None,
+    ) -> None:
+        hit = Occurrence(token[0], token.start(), group != "unlabeled", name, kind)
+        self.amounts.setdefault((group, amount), []).append(hit)
 
 
 def scan_source(text: str) -> SourceFacts:
@@ -96,7 +116,7 @@ def scan_source(text: str) -> SourceFacts:
             break
         if token.re is _NO_DEALER_FEES:
             consumed = token.end()
-            facts.amounts.setdefault(("dealer", Decimal(0)), []).append(token[0])
+            facts.record("dealer", Decimal(0), token, "Dealer fees", "dealer")
             facts.charges.append(
                 (Charge(kind="dealer", name="Dealer fees", amount=Decimal(0)), token[0])
             )
@@ -107,7 +127,7 @@ def scan_source(text: str) -> SourceFacts:
         if pair := pairs.get(token.start()):
             consumed = token.end()
             name, kind, excerpt = pair
-            facts.amounts.setdefault(("addon", amount), []).append(token[0])
+            facts.record("addon", amount, token, name, kind)
             facts.charges.append((Charge(kind=kind, name=name, amount=amount), excerpt))
             continue
         label = label_amount(text, token, consumed)
@@ -116,7 +136,7 @@ def scan_source(text: str) -> SourceFacts:
         excerpt = text[label.start : label.end]
         if group == "excluded":
             continue
-        facts.amounts.setdefault((group, amount), []).append(token[0])
+        facts.record(group, amount, token, label.name, label.charge)
         if group in ("unlabeled", "credit"):
             continue
         if group in facts.prices:
@@ -183,11 +203,11 @@ def read_local(text: str) -> SuggestedQuote:
     quote.terms = facts.fine_print.terms
     apply_fine_print(draft, facts)
     unassigned = [
-        token
+        token.text
         for (group, _), tokens in facts.amounts.items()
         if group == "unlabeled"
         for token in tokens
-        if token.startswith("$")
+        if token.text.startswith("$")
     ]
     if unassigned:
         examples = ", ".join(unassigned[:4])

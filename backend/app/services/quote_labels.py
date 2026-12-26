@@ -19,7 +19,8 @@ _EXCLUSIONS = re.compile(
 )
 _OTHER_PRICE = re.compile(
     r"\b(?:msrp|sticker price|list price|monthly payment|amount financed|"
-    r"down payment|total due (?:today|at signing)|deposit|loan balance|"
+    r"payment|cash down|total due (?:today|at signing)|deposit|loan balance|"
+    r"trade[ -]?in (?:value|allowance)|interest charge|"
     r"mileage|zip(?: code)?|stock(?: number)?|phone)\s*(?:is|of)?\s*[#:=-]?\s*$",
     re.IGNORECASE,
 )
@@ -81,8 +82,15 @@ _QUALIFIERS = {
 }
 
 _CREDIT_AFTER = re.compile(
-    r"^(?:(?:dealer|factory|military|cash|tax|sales tax|loyalty|trade[- ]?in) )?"
+    r"^(?:(?:dealer|factory|military|cash|tax|sales tax|loyalty|trade[- ]?in|doc(?:umentation)?) )?"
     r"(?:discount|rebate|credit|incentive|coupon|savings|off)\b|^dealer cash\b",
+    re.IGNORECASE,
+)
+_OTHER_AFTER = re.compile(
+    r"^(?:msrp|sticker price|list price|(?:monthly |down |initial )?payments?|"
+    r"(?:refundable |non-?refundable |holding )?deposit|cash down|loan balance|"
+    r"trade(?:[ -]?in)?(?: value| allowance| equity)?|offered for (?:a |your )?trade|"
+    r"(?:total )?due (?:today|at signing|at delivery)|interest|finance charge|amount financed)\b",
     re.IGNORECASE,
 )
 _FEES = ("government", "dealer", "addon")
@@ -195,11 +203,15 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     # An amount-first label needs a currency sign and sits on the same row.
     # A newline can introduce a different field, e.g. "$25,000\nTax $900".
     unlabeled = Label("unlabeled", "", start, end)
-    if not token[0].startswith("$") or not re.match(r"[^\S\r\n]", after):
+    if not re.match(r"[^\S\r\n]", after):
         return unlabeled
     line = DealerText(after.splitlines()[0])
+    if _OTHER_AFTER.match(line.normal):
+        return excluded
     if _CREDIT_AFTER.match(line.normal):
         return Label("credit", "", start, end)
+    if not token[0].startswith("$"):
+        return unlabeled
     for kind, pattern in _SUFFIX:
         match = pattern.match(line.normal)
         if not match:

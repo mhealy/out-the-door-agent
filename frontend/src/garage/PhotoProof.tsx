@@ -4,6 +4,7 @@ import type { ScanNumber, ScanPreview } from "./scanNumbers";
 import "./photoProof.css";
 
 type Props = ScanPreview & {
+  order?: boolean;
   dismiss: () => void; disabled: boolean; correct: (target: ScanNumber, value: string) => void;
 };
 
@@ -14,7 +15,7 @@ function centerOnNumber(content: HTMLElement | null, box?: ScanNumber["box"]) {
   frame.scrollLeft = box ? (box.left + box.width / 2) * content.clientWidth - frame.clientWidth / 2 : 0;
 }
 
-export function PhotoProof({ file, page, numbers, dismiss, disabled, correct }: Props) {
+export function PhotoProof({ file, page, numbers, dismiss, disabled, correct, order }: Props) {
   const [source, setSource] = useState("");
   const [zoom, setZoom] = useState(false);
   const [selected, select] = useState<number | null>(null);
@@ -69,7 +70,7 @@ export function PhotoProof({ file, page, numbers, dismiss, disabled, correct }: 
       <div className="scan-canvas" ref={picture} style={zoom ? {
         width: `max(165%, ${box ? Math.min(2200, Math.max(900, 113 / box.width)) : 900}px)`,
       } : undefined}>
-        {source && <img src={source} alt={page ? `Scanned PDF page ${page}` : "Original quote photo"} />}
+        {source && <img src={source} alt={page ? `Scanned PDF page ${page}` : order ? "Original order photo" : "Original quote photo"} />}
         {box && <span className="scan-highlight" aria-hidden style={{
           left: box.left * 100 + "%", top: box.top * 100 + "%",
           width: box.width * 100 + "%", height: box.height * 100 + "%",

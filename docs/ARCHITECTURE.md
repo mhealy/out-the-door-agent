@@ -31,12 +31,19 @@ and cannot be edited into a personal purchase.
 
 - `frontend/src/garage/model.ts` defines the validated purchase format. Each
   purchase owns independent listings, their current quotes, up to 20 earlier
-  versions per offer and up to four loan scenarios. The backend receives only
+  versions per offer, one draft and up to 20 recorded messages per offer,
+  plus up to four loan scenarios. The backend receives only
   the data needed for the requested calculation.
 - `library.ts` validates stored records and JSON imports. An IndexedDB
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
+- `contact.ts` keeps drafts and explicitly recorded messages outside the offer
+  sent for checks. Only the latest request can be open. Follow-up dates use
+  the buyer's local calendar. A reply comparison requires the same vehicle,
+  the linked revision and two eligible prices. Editing notes or confirming
+  review leaves the written revision intact. A backup with messages uses
+  format version 2 so older readers cannot silently drop the buyer's history.
 - TanStack Query associates reports with the purchase ID and revision. The API
   supplies the comparison date in UTC. Checks refresh across day boundaries.
   If the check fails, the garage exposes the saved figures and a backup

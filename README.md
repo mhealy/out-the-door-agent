@@ -45,7 +45,8 @@ configured paid provider.
 1. Choose **Use my quotes** or **New purchase**. Enter a vehicle or shortlist
    name, an optional location, and your out-the-door budget.
 2. Add a listing. Save a VIN or stock number, advertised price, bookmark, and
-   private notes. Open the offer to copy an itemized quote request.
+   private notes. Open the offer to draft an itemized quote request. Send it
+   yourself and record it to put a reminder in **Follow-ups**.
 3. Choose **Written quote**. Paste one reply, scan a photo or screenshot,
    import a PDF or TXT, or enter the figures by hand. **Find figures** uses the free reader.
    Review the proposed amounts and conditions against the dealer's original.
@@ -53,7 +54,9 @@ configured paid provider.
    complete breakdown and a matching written total can rank. A missing amount
    stays unknown. Enter zero only if the dealer confirmed it.
 5. Use **Compare** to inspect costs, print, or export the visible offers.
-   Save revisions to see what changed. **Financing** compares up to four loan
+   Save revisions to see what changed. For a reviewed offer, draft a counteroffer
+   and record it. **Enter reply** compares an eligible response with the
+   earlier price and your target. **Financing** compares up to four loan
    options, including trade payoff, extra payments and the cost of a lower APR.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
    vehicle ID and each charge at the dealership. The sheet omits your budget,
@@ -69,15 +72,17 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   address. Switching between `localhost`, `127.0.0.1`, a preview, or another port
   can show a different garage. Back up each purchase in **My garage** before
   switching devices or clearing data. Restore always creates a new copy.
-- Backups are plain JSON and include quote text, earlier versions and notes.
+- Backups are plain JSON and include quote text, earlier versions, messages and notes.
   Keep them private. Comparison exports and printouts may reveal your remaining
   budget. Use the visit sheet when a dealer needs a copy.
 - File parsing runs in the browser. The server receives current quote text,
   prices, vehicle references and budget for checks, and loan inputs for estimates.
   The buyer API processes those requests without saving them in the demo database.
-  Listing links, separate notes, and revision history stay in the browser.
+  Listing links, private notes, messages and revision history stay in the browser.
   Remove sensitive details from correspondence before using the reader.
-- A purchase holds 25 offers, each with up to 20 earlier quotes. TXT and PDF
+- A purchase holds 25 offers, each with up to 20 earlier quotes, a draft
+  and 20 recorded messages. Follow-up dates use the local calendar. Reminders
+  appear in the garage without background notifications. TXT and PDF
   imports allow 5 MB, PDFs up to 12 pages, and quotes up to 20,000 characters.
   **Scan photo** accepts JPEG, PNG or WebP up to 10 MB and 32 megapixels.
   The English OCR worker loads about 5 MB of local assets on the first scan.

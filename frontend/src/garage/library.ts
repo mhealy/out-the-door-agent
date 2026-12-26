@@ -57,14 +57,17 @@ export async function forget(plan: Plan) {
 }
 
 export function backup(plan: Plan) {
+  // Older releases cannot round-trip correspondence. Don't let a downgrade
+  // appear to restore a complete purchase while silently dropping it.
+  const version = plan.listings.some((item) => item.draft || item.messages?.length) ? 2 : 1;
   return JSON.stringify({
-    format: "out-the-door", version: 1, plan: planSchema.parse(plan),
+    format: "out-the-door", version, plan: planSchema.parse(plan),
   }, null, 2);
 }
 
 const backupSchema = z.object({
   format: z.literal("out-the-door"),
-  version: z.literal(1),
+  version: z.literal([1, 2]),
   plan: planSchema,
 });
 

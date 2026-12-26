@@ -2,14 +2,14 @@ import { createContext, useContext } from "react";
 
 import type { Check, Report } from "./api";
 import type { Commit } from "./actions";
-import type { Listing, Plan } from "./model";
+import { amountSchema, cents, type Draft, type Listing, type Plan } from "./model";
 import { money } from "./ui";
 
 export type Entry = Listing & { check: Check };
 export type Panel =
   | { kind: "library" | "help" | "create" }
   | { kind: "settings" | "delete"; original: Plan }
-  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean }
+  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: boolean }
   | { kind: "details" | "draft" | "remove"; original: Plan; entry: Entry };
 
 export type Garage = {
@@ -56,17 +56,34 @@ export function primaryAction(issues: Check["issues"]) {
   return actions[issues[0]?.code] ?? "Confirm final terms";
 }
 
-export function dealerMessage(entry: Entry, task: "clarify" | "negotiate" | "confirm") {
+export function eligibleTotal(check: Check) {
+  return check.rank && check.status === "ready" ? check.calculated_total : null;
+}
+
+export function dealerMessage(entry: Entry, task: Draft["goal"], target: string | null = null) {
   const ref = entry.offer.reference.trim();
   const vehicle = entry.vehicle + (ref ? ` (${ref})` : "");
   const intro = `Hello ${entry.dealer},\n\nI’m interested in the ${vehicle}.`;
   const questions = entry.check.issues.flatMap((issue) =>
     issue.request && issue.code !== "review" ? [issue.request] : []);
   const { check } = entry;
-  const price = check.rank && check.status === "ready" && check.calculated_total
-    ? money(check.calculated_total, true) : null;
+  const total = eligibleTotal(check);
+  const price = total && money(total, true);
   let lines: string[];
-  if (!entry.offer.quote) {
+  if (task === "counter") {
+    if (!total || !target || !amountSchema.safeParse(target).success ||
+      cents(target) <= 0 || cents(target) >= cents(total)) return "";
+    lines = [
+      `Thank you for the written quote of ${price}. Could you do ${money(target, true)} out the door on this vehicle?`,
+      "Please include all required products, fees, taxes, title and registration in that amount.",
+      "Could you send an itemized buyer’s order showing the new total with no trade-in or financing requirement?",
+    ];
+  } else if (task === "followup") {
+    lines = [
+      "I’m following up on my earlier request. Is this vehicle still available?",
+      "Could you send an updated, itemized out-the-door price including all required products, fees, taxes and registration, without a trade-in or financing requirement?",
+    ];
+  } else if (!entry.offer.quote) {
     lines = [
       "Please send your best itemized out-the-door price in writing, including the VIN or stock number.",
       "Please show the selling price, all dealer fees, required accessories, taxes, title and registration.",

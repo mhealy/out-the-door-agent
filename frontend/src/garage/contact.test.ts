@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+
+import { backup, readBackup } from "./library";
+import { blankListing, blankPlan, blankQuote, listingSchema, updateListing, type Listing } from "./model";
+import {
+  addDays, closeRequest, collectFollowUps, currentDraft, currentRequest, draftSnapshot, logSent,
+  moveReminder, replyResult, saveDraft, withMessage,
+} from "./contact";
+
+const stamp = "2026-09-28T15:01:00.000Z";
+const sent = "2026-09-28T16:30:00.000Z";
+const due = "2026-09-30";
+const listing = {
+  ...blankListing(), updated: stamp, dealer: "Hilltop", vehicle: "Civic", notes: "Private $30,000 ceiling",
+  offer: { id: "a", advertised_price: "21000", reference: "AB123",
+    quote: { ...blankQuote(), reviewed: true, claimed_otd: "27000" } },
+};
+const draft = draftSnapshot(listing, "27000", "counter", "Can we agree on $26,900?", "26900", stamp);
+const offer = { ...blankPlan(), name: "Family", listings: [listing], budget: "30000" };
+
+describe("requests the buyer tracks in the garage", () => {
+  it("distinguishes unsent drafts, open requests, a reminder and a closed conversation", () => {
+    const prepared = saveDraft(listing, draft);
+    expect(currentRequest(prepared)).toBeUndefined();
+    expect(currentDraft(prepared, "27000")).toEqual(draft);
+    expect(currentDraft(prepared, null)).toBeUndefined();
+    expect(currentDraft({ ...prepared, dealer: "Another store" }, "27000")).toBeUndefined();
+    const waiting = logSent(prepared, draft, due, sent);
+    expect(waiting.draft).toBeUndefined();
+    expect(currentRequest(waiting)).toMatchObject({ sentAt: sent, due, body: draft.body, outcome: null });
+    expect(waiting.updated).toBe(stamp);
+    const moved = moveReminder(waiting, "2026-10-02");
+    const complete = closeRequest(moved, "closed", "2026-10-01T12:00:00.000Z", "Car sold");
+    expect(currentRequest(complete)).toBeUndefined();
+    expect(complete.messages?.[0]).toMatchObject({ due: "2026-10-02", outcome: { kind: "closed", note: "Car sold" } });
+    expect(complete.offer).toBe(listing.offer);
+    const next = withMessage(offer, complete);
+    expect(next.listings[0]).toBe(complete);
+    expect(JSON.stringify(next.listings[0].offer)).not.toContain("Can we agree");
+    expect(offer.listings[0]).not.toHaveProperty("messages");
+  });
+
+  it("ties a counteroffer result to a specific, still eligible reply and identity", () => {
+    const open = logSent(listing, draft, due, sent);
+    const response = { ...open, offer: { ...open.offer, quote: { ...listing.offer.quote, claimed_otd: "26925.35" } } };
+    const updated = updateListing(open, response);
+    expect(currentRequest(updated)).toBeDefined();
+    const received = closeRequest(updated, "reply", updated.updated);
+    expect(replyResult(received, "26925.35")).toEqual({ priceChange: -7465, targetGap: 2535 });
+    expect(replyResult(received, null)).toBeNull();
+    expect(replyResult({ ...received, dealer: "Other" }, "26925.35")).toBeNull();
+    expect(replyResult({ ...received, updated: "2026-10-01T00:00:00.000Z" }, "26925.35")).toBeNull();
+    expect(currentRequest({ ...open, vehicle: "Accord" })).toBeUndefined();
+  });
+
+  it("keeps a reply attached when a buyer edits notes or confirms their review later", () => {
+    const open = logSent(listing, draft, due, sent);
+    const reply = { ...open, offer: { ...open.offer, quote: {
+      ...listing.offer.quote, reviewed: false, claimed_otd: "26900",
+    } } };
+    const received = closeRequest({ ...reply, updated: sent }, "reply", sent);
+    const checked = updateListing(received, {
+      ...received, offer: { ...received.offer, quote: { ...reply.offer.quote, reviewed: true } },
+    });
+    const noted = updateListing(checked, { ...checked, notes: "Talk to my lender today" });
+    expect(noted.history).toHaveLength(0);
+    expect(replyResult(noted, "26900")).toEqual({ priceChange: -10000, targetGap: 0 });
+    const corrected = updateListing(noted, { ...noted, offer: { ...noted.offer, quote: {
+      ...reply.offer.quote, reviewed: true, claimed_otd: "27123",
+    } } });
+    expect(replyResult(corrected, "27123")).toBeNull();
+    expect(corrected.history[0].at).toBe(sent);
+    const saved = saveDraft(listing, draft);
+    expect(currentDraft(updateListing(saved, { ...saved, notes: "call me" }), "27000.00")).toEqual(draft);
+  });
+
+  it("can sort due reminders, drafts and upcoming follow-ups by day across month boundaries", () => {
+    expect(addDays("2028-02-28", 2)).toBe("2028-03-01");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    const future = logSent(listing, draft, "2026-10-02", sent);
+    const today = logSent(listing, draft, due, sent);
+    const late = logSent(listing, draft, "2026-09-29", sent);
+    const pending = saveDraft(listing, draft);
+    const rows = collectFollowUps([future, listing, pending, today, late], due);
+    expect(rows.map(x => x.item)).toEqual([late, today, pending, future]);
+    expect(rows.map(x => x.kind)).toEqual(["overdue", "today", "draft", "waiting"]);
+    expect(collectFollowUps([saveDraft(late, draft)], due)).toHaveLength(1);
+  });
+
+  it("keeps an exact local record through a backup, including a replaced request, without multiple open requests", () => {
+    const first = logSent(listing, draft, due, sent);
+    const next = logSent(first, { ...draft, body: "Following up" }, "2026-10-03", "2026-10-01T12:00:00.000Z");
+    const plan = withMessage(offer, next);
+    expect(JSON.parse(backup(offer)).version).toBe(1);
+    expect(JSON.parse(backup(plan)).version).toBe(2);
+    const restored = readBackup(backup(plan)).listings[0];
+    expect(restored.messages?.[0].body).toBe("Following up");
+    expect(restored.messages?.[1]).toMatchObject({ body: draft.body, outcome: { kind: "replaced" } });
+    expect(() => listingSchema.parse({ ...restored, messages: [...restored.messages!, ...first.messages!] })).toThrow();
+    expect(() => saveDraft(listing, { ...draft, body: " " })).toThrow();
+    expect(() => logSent(listing, draft, "2026-02-30", sent)).toThrow();
+    expect(() => logSent({ ...listing, dealer: "Other" }, draft, due, sent)).toThrow();
+  });
+
+  it("does not move a pending request to a different car or overwrite a full history", () => {
+    let item: Listing = listing;
+    for (let i = 0; i < 20; i++) item = logSent(item, draft, due, sent);
+    expect(() => logSent(item, draft, due, sent)).toThrow();
+    expect(currentRequest({ ...item, offer: { ...item.offer, reference: "WRONG" } })).toBeUndefined();
+    expect(item.messages?.at(-1)?.body).toBe(draft.body);
+    expect(JSON.stringify(item.messages)).not.toMatch(/ceiling|30,000/);
+  });
+});

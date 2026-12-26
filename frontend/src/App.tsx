@@ -148,9 +148,11 @@ function Workspace() {
 
   async function commit(input: Plan, message: string, addFirst = false) {
     const next = await save(input);
-    // Loan options and purchase labels do not affect quote checks. Preserve
-    // the current screen (and its inputs) until the next normal refresh.
-    if (!report.error && report.data && plan?.id === input.id && input.listings === plan.listings && input.budget === plan.budget) {
+    // Only the offers and budget go to the checker. Preserve its result across
+    // local-only changes to messages, purchase labels or financing scenarios.
+    if (!report.error && report.data && plan?.id === input.id && input.budget === plan.budget &&
+        input.listings.length === plan.listings.length &&
+        input.listings.every((item, index) => item.offer === plan.listings[index].offer)) {
       cache.setQueryData(["review", next.id, next.revision], report.data, { updatedAt: report.dataUpdatedAt });
     }
     cache.setQueryData<Plan[]>(libraryKey, (current = []) =>
@@ -247,7 +249,8 @@ function Workspace() {
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
         : "entry" in panel
           ? <OfferDetails panel={panel} show={show} commit={commit}
-              stale={!!report.error || panel.original.id !== plan?.id || panel.original.revision !== plan.revision} />
+              stale={!!report.error || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
+                !report.data?.results.some((check) => check === panel.entry.check)} />
           : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
               show={show} choose={choose} commit={commit} discard={discard}
               exportPlan={exportPlan} needCopy={needCopy} />)}

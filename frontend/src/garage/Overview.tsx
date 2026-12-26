@@ -5,6 +5,8 @@ import {
   CircleHelp, FilePlus2, MapPin, Pencil, Plus, ScanLine, Sparkles, Wallet,
 } from "lucide-react";
 
+import { currentRequest } from "./contact";
+import { FollowUps } from "./FollowUps";
 import { DealerMark, money, Status } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace";
@@ -136,8 +138,9 @@ function BuyingBrief() {
 
 function NextSteps() {
   const { entries, link, show, plan } = useGarage();
-  const unresolved = entries.filter(({ check }) => check.issues.length);
-  const addon = sortedEntries(entries).find(({ check }) => check.rank && Number(check.subtotals.addon) > 0);
+  const unasked = entries.filter((entry) => !entry.draft && !currentRequest(entry));
+  const unresolved = unasked.filter(({ check }) => check.issues.length);
+  const addon = sortedEntries(unasked).find(({ check }) => check.rank && Number(check.subtotals.addon) > 0);
   const first = sortedEntries(entries).find(({ check }) => check.rank);
   if (!entries.length) return null;
   return <section className="card next-steps">
@@ -181,7 +184,10 @@ export function Overview() {
   return <>
     <PurchaseHero />
     <div className="overview-grid">
-      <OfferList />
+      <div className="stack">
+        <OfferList />
+        <FollowUps />
+      </div>
       <div className="overview-side">
         <BuyingBrief />
         <NextSteps />

@@ -47,7 +47,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
           : <p>Use a trusted, private server. It checks the quote text, vehicle ID and amounts without saving them. For your own quotes, only confirming “Send text to OpenAI” shares the displayed text with OpenAI and uses the server’s paid account.</p>}
         <h3>Keep a private copy</h3>
         <p>{portable ? "This tab starts empty each time you open or reload the file. Use Save copy before leaving, then My garage → Import backup next time." :
-          "Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage."} The file includes quote history and private notes in plain text.</p>
+          "Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage."} The file includes quote history, messages and private notes in plain text.</p>
         <p>Sharing with a dealer? Use the dealer visit sheet to leave out your budget, notes and other offers.</p>
       </div>
     </Modal>;
@@ -85,7 +85,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
           </button>
         </div>
         <p className="hint">{portable ? "Use the download icon beside each purchase before reloading or closing this tab. The HTML file itself never changes." :
-          "Download a backup for each purchase before switching devices or clearing site data."} Backups include notes and quote text.</p>
+          "Download a backup for each purchase before switching devices or clearing site data."} Backups include notes, messages and quote text.</p>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={(event) => {
           const selected = event.target.files?.[0];
           event.target.value = "";
@@ -108,7 +108,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
   if (panel.kind === "delete") {
     return <Modal title={`Remove ${panel.original.name}?`} onClose={close} busy={pending}>
       <div className="modal-body prose">
-        <p>This deletes every offer, quote revision and note in this purchase from this {portable ? "tab" : "browser"}.</p>
+        <p>This deletes every offer, quote revision, message and note in this purchase from this {portable ? "tab" : "browser"}.</p>
         <button className="text-btn" onClick={() => exportPlan(panel.original)}><Download />Save a backup first</button>
         {error && <Alert>{error}</Alert>}
       </div>

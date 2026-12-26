@@ -50,7 +50,7 @@ Your cash OTD is $27,125.
 5. Change the written total to $27,000 without adjusting the reply. The review
    clears and the checks should flag the $125 discrepancy. Restore the original
    total and mark the worksheet reviewed before saving.
-6. For a real counteroffer, open the offer and choose **Enter revised quote**. Enter
+6. To compare a new quote, open the offer and choose **Enter revised quote**. Enter
    the entire new reply. This starts a blank worksheet and retains the previous
    quote after saving. A change to “Requires dealer financing” keeps this
    quote out of the cash ranking even if its written total is lower.
@@ -60,6 +60,23 @@ Your cash OTD is $27,125.
 Try adding “Valid today only” to the reply. Confirm the date with the dealer
 and fill in **Valid through** before ranking the offer. The app never assumes
 that a relative deadline starts when you paste or reopen a quote.
+
+### Try a counteroffer
+
+Open your reviewed $27,125 offer. Choose **Draft message → Make a counteroffer**
+and enter $26,500.50. The message includes your chosen price. Your private
+budget, other offers and notes stay out of it. **Save draft** and resume it
+from **Follow-ups**. Copying has no effect on the conversation history.
+
+In a real negotiation, send the message yourself. For this rehearsal you can
+simulate that step in the practice purchase. Tick **I sent this message myself**
+and choose **Record as sent**. A follow-up appears on Overview. Open the offer
+to change its date or to close it without a new quote.
+
+Select **Enter reply**. Paste the original text, changing the selling price
+to $24,000 and the total to $26,625. Read, review and save the new figures. The
+result is $500 lower and $124.50 above the buyer’s target. Use a reply that
+requires dealer financing and the app withholds the target comparison.
 
 ### Read a file
 

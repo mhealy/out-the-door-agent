@@ -57,9 +57,37 @@ const listingFields = z.object({
   offer: offerSchema,
 });
 
+const messageFields = z.object({
+  at: z.iso.datetime(), basis: z.iso.datetime(), dealer: shortName, vehicle: shortName,
+  reference: offerSchema.shape.reference,
+  basePrice: price.nullable(), target: price.nullable(),
+  goal: z.enum(["clarify", "confirm", "negotiate", "counter", "followup"]),
+  body: z.string().max(6000).refine((text) => text.trim().length > 0),
+});
+function validTarget(value: z.infer<typeof messageFields>) {
+  return value.goal === "counter"
+    ? !!value.basePrice && !!value.target && cents(value.target) < cents(value.basePrice)
+    : value.target === null;
+}
+export const draftSchema = messageFields.refine(validTarget);
+export const sentSchema = messageFields.extend({
+  id: z.uuid(), sentAt: z.iso.datetime(), due: z.iso.date(),
+  outcome: z.object({
+    kind: z.enum(["reply", "closed", "replaced"]), at: z.iso.datetime(), note: z.string().max(500),
+  }).nullable(),
+}).refine(validTarget);
+export const messageLimit = 20;
+export type Draft = z.infer<typeof draftSchema>;
+export type Sent = z.infer<typeof sentSchema>;
+
 export const listingSchema = listingFields.extend({
   url: link,
   notes: z.string().max(3000),
+  quoteAt: z.iso.datetime().optional(),
+  draft: draftSchema.optional(),
+  messages: z.array(sentSchema).max(messageLimit).refine((items) =>
+    items.slice(1).every((item) => !!item.outcome) &&
+    new Set(items.map((item) => item.id)).size === items.length).optional(),
   updated: z.iso.datetime(),
   history: z.array(z.object({
     at: z.iso.datetime(), quote: quoteSchema,
@@ -133,18 +161,24 @@ export function blankQuote(): Quote {
   };
 }
 
+// Reviewing an existing quote or editing private notes is not a dealer revision.
+// Keep the date of the written terms separate from the last UI edit.
+const writtenTerms = quoteSchema.omit({ reviewed: true }).nullable();
 export function updateListing(previous: Listing, next: Listing): Listing {
   const prior = previous.offer.quote;
-  const different = prior && (previous.vehicle !== next.vehicle || previous.dealer !== next.dealer ||
+  const different = previous.vehicle !== next.vehicle || previous.dealer !== next.dealer ||
     previous.offer.reference !== next.offer.reference ||
-    JSON.stringify(quoteSchema.parse(prior)) !== JSON.stringify(quoteSchema.nullable().parse(next.offer.quote)));
-  const history = different
+    JSON.stringify(writtenTerms.parse(prior)) !== JSON.stringify(writtenTerms.parse(next.offer.quote));
+  const quoteAt = previous.quoteAt ?? previous.updated;
+  const history = different && prior
     ? [{
-      at: previous.updated, quote: prior, dealer: previous.dealer,
+      at: quoteAt, quote: prior, dealer: previous.dealer,
       vehicle: previous.vehicle, reference: previous.offer.reference,
     }, ...previous.history].slice(0, 20)
     : previous.history;
-  return { ...next, updated: new Date().toISOString(), history };
+  const now = new Date();
+  if (now.toISOString() === quoteAt) now.setMilliseconds(now.getMilliseconds() + 1);
+  return { ...next, updated: now.toISOString(), quoteAt: different ? undefined : quoteAt, history };
 }
 
 export const exampleId = "sample";

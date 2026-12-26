@@ -8,6 +8,7 @@ import "@fontsource-variable/dm-sans/index.css";
 import "./garage/base.css";
 import "./garage/overview.css";
 import "./garage/forms.css";
+import "./garage/contact.css";
 import "./garage/pages.css";
 
 // IndexedDB and a local FastAPI server can both work when the browser

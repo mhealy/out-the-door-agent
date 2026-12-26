@@ -3,6 +3,7 @@ import { ChevronDown, ClipboardCheck, Download, FileText, LoaderCircle, Tag } fr
 
 import { type Commit, useAction } from "./actions";
 import { compare, type Check } from "./api";
+import { closeRequest, currentRequest } from "./contact";
 import { backup, download } from "./library";
 import { blankListing, blankQuote, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
 import { QuoteFields } from "./QuoteFields";
@@ -59,7 +60,7 @@ function ListingFields({ listing, update }: { listing: Listing; update: (patch: 
 }
 
 export default function OfferEditor({ panel, show, commit }: Props) {
-  const { original, listing, revision } = panel;
+  const { original, listing, revision, reply } = panel;
   const [initial] = useState(() => {
     if (!listing) return { ...blankListing(), vehicle: original.name };
     if (!revision) return listing;
@@ -77,7 +78,9 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const quote = input.offer.quote ?? blankQuote();
   const worksheet = withQuote ? { ...input, offer: { ...input.offer, quote } } : input;
   const disabled = pending || busy || checking;
-  const untouchedRevision = revision && !input.offer.quote;
+  const untouchedRevision = (revision && !input.offer.quote) || (reply && !(
+    quote.source.trim() || quote.claimed_otd || quote.selling_price || quote.charges.some((line) => line.amount)
+  ));
   useEffect(() => {
     if (!hasChanges) return;
     const guard = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -130,13 +133,18 @@ export default function OfferEditor({ panel, show, commit }: Props) {
       } finally { setChecking(false); }
       return;
     }
-    const next = updateListing(listing ?? initial, valid);
+    const updated = updateListing(listing ?? initial, valid);
+    if (reply && !currentRequest(updated)) {
+      setError("This reply must be for the same dealer and vehicle as your request. Save a different car as a separate offer.");
+      return;
+    }
+    const next = reply ? closeRequest(updated, "reply", updated.updated) : updated;
     const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
       : [...original.listings, next];
     const copy = { ...original, listings };
     await run(async () => {
       try {
-        await commit(copy, listing ? "Offer updated." : "Offer saved.");
+        await commit(copy, reply ? "Dealer reply saved. Follow-up completed." : listing ? "Offer updated." : "Offer saved.");
       } catch (reason) {
         setUnsaved(copy);
         throw reason;
@@ -144,16 +152,17 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     });
   }
 
-  return <Modal eyebrow={original.name} title={revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} wide>
+  return <Modal eyebrow={original.name} title={reply ? "Enter dealer reply" : revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} wide>
     <form onSubmit={(event) => {
       event.preventDefault();
       void submit(false);
     }}>
       <div className="modal-body stack editor">
+        {reply && <p className="inset">Saving this reply completes the follow-up for {listing?.dealer}. Check the new figures against the written quote before comparing.</p>}
         {revision && <p className="example-note">Enter the new reply on a blank worksheet. Your previous quote stays in the offer history once you save.</p>}
         <fieldset className="stack" disabled={disabled}>
           <ListingFields listing={input} update={(patch) => replace(changed(input, patch))}/>
-          {!listing?.offer.quote && <div className="segment" role="group" aria-label="Offer type">
+          {!reply && !listing?.offer.quote && <div className="segment" role="group" aria-label="Offer type">
             <button type="button" aria-pressed={!withQuote} onClick={() => {
               if (input.offer.quote && !window.confirm("Remove the unsaved quote and keep just this listing?")) return;
               setWithQuote(false);
@@ -192,7 +201,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
           onClick={(e) => { if (e.currentTarget.form?.reportValidity()) void submit(true); }}>
           {checking ? <LoaderCircle className="spin" /> : <ClipboardCheck/>}Check figures</button>}
         <button className="btn primary" type="submit" disabled={disabled || untouchedRevision}>
-          {revision ? "Save revision" : listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
+          {reply ? "Save reply" : revision ? "Save revision" : listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
         </button>
       </footer>
     </form>

@@ -29,6 +29,16 @@ const current: Entry = {
 };
 
 describe("taking a quote to the dealer", () => {
+  it("requires a lower explicit target on an eligible offer and leaves out other personal figures", () => {
+    const request = dealerMessage(current, "counter", "38000.04");
+    expect(request).toContain("$38,000.04");
+    expect(request).not.toMatch(/44,000|5599|budget|private|Internal email|Warranty/i);
+    for (const target of ["0", "1.999", "38400.05", "50000", null]) {
+      expect(dealerMessage(current, "counter", target)).toBe("");
+    }
+    expect(dealerMessage({ ...current, check: { ...current.check, rank: null } }, "counter", "1")).toBe("");
+  });
+
   it("compares the exact stock number, including the full suffix and punctuation", () => {
     expect(orderReference("STK-301", "")).toBe("missing");
     expect(orderReference("", "STK-301")).toBe("unavailable");

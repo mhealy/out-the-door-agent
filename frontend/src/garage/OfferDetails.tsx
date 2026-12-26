@@ -1,12 +1,14 @@
-import { useState } from "react";
 import { Link } from "react-router";
-import { Calculator, ChevronDown, ChevronLeft, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Trash2 } from "lucide-react";
+import { Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { exampleId } from "./model";
 import { QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { changes, sameVehicle } from "./revisions";
-import { Alert, CopyButton, dateText, Modal, money, Status } from "./ui";
-import { dealerMessage, type Entry, type Panel } from "./workspace";
+import { Alert, dateText, Modal, money, Status } from "./ui";
+import { eligibleTotal, type Entry, type Panel } from "./workspace";
+import DraftMessage from "./DraftMessage";
+import { ContactHistory } from "./ContactHistory";
+import { currentDraft, currentRequest } from "./contact";
 import { visitPath } from "./visit";
 
 type Props = {
@@ -32,41 +34,6 @@ function RecentChanges({ entry }: { entry: Entry }) {
   </section>;
 }
 
-function Draft({ panel, show, stale }: Omit<Props, "commit">) {
-  const { entry, original } = panel;
-  const sample = original.id === exampleId;
-  const goal = entry.check.issues.length ? "clarify" : Number(entry.check.subtotals.addon) ? "negotiate" : "confirm";
-  const [purpose, setPurpose] = useState<Parameters<typeof dealerMessage>[1]>(goal);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const draft = drafts[purpose] ?? dealerMessage(entry, purpose);
-  const initial = !entry.offer.quote;
-  function exit(back: boolean) {
-    if (Object.keys(drafts).length && !window.confirm("Close this draft? Edits won’t be saved.")) return;
-    show(back ? { ...panel, kind: "details" } : null);
-  }
-  return <Modal title={initial ? "Request a quote" : "Draft a message"} eyebrow={entry.dealer} onClose={() => exit(false)} wide>
-    <div className="modal-body stack">
-      {sample && <p className="example-note">Sample dealer · Practice draft</p>}
-      {stale && <Alert>The purchase changed in another tab. This draft still uses the earlier offer. Reopen the offer to check the latest figures.</Alert>}
-      {!initial && <label className="field">Message goal
-        <select value={purpose} onChange={(e) => setPurpose(e.target.value as typeof purpose)}>
-          {entry.check.issues.length > 0 && <option value="clarify">Clarify missing details</option>}
-          <option value="negotiate">Negotiate the price</option>
-          <option value="confirm">Confirm final terms</option>
-        </select>
-      </label>}
-      <label className="field">Your draft
-        <textarea rows={13} value={draft} onChange={(event) => setDrafts({ ...drafts, [purpose]: event.target.value })} />
-      </label>
-      <p className="hint">Prepared from the offer details. Edit and copy it to your own email or messages. Nothing is sent, and draft edits aren’t saved.</p>
-    </div>
-    <footer className="modal-actions split">
-      <button className="btn ghost" onClick={() => exit(true)}><ChevronLeft />Offer</button>
-      {!stale && <CopyButton value={draft} label="Copy message"/>}
-    </footer>
-  </Modal>;
-}
-
 export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const { entry, original } = panel;
   const { offer, check } = entry;
@@ -74,10 +41,10 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const sample = original.id === exampleId;
   const { pending, error, run } = useAction();
   const close = () => show(null);
-  if (panel.kind === "draft") return <Draft panel={panel} show={show} stale={stale}/>;
+  if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
   if (panel.kind === "remove") return <Modal title={`Remove ${entry.dealer}?`} onClose={close} busy={pending}>
     <div className="modal-body stack">
-      <p>This removes the {entry.vehicle} offer and its quote history from this purchase.</p>
+      <p>This removes the {entry.vehicle} offer, quote history and messages from this purchase.</p>
       {error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">
@@ -108,6 +75,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
         </span>
       </div>
       <ReviewIssues check={check}/>
+      {!sample && <ContactHistory entry={entry} original={original} show={show} commit={commit} key={original.revision}/> }
       <RecentChanges entry={entry}/>
       {quote && <>
         <section className="stack"><h3>Price breakdown</h3>
@@ -144,7 +112,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
       {!sample && <button className="icon-btn destructive push-left" aria-label="Remove offer" title="Remove offer"
         onClick={() => show({ ...panel, kind: "remove" })}><Trash2/></button>}
       <button className={`btn ${sample ? "primary" : "ghost"}`} onClick={() => show({ ...panel, kind: "draft" })}>
-        <MessageSquareText/>{quote ? "Draft message" : "Request quote"}
+        <MessageSquareText/>{currentDraft(entry, eligibleTotal(check)) ? "Resume draft" : currentRequest(entry) ? "Follow up" : quote ? "Draft message" : "Request quote"}
       </button>
       {!sample && <button className="btn primary" onClick={() => show({ kind: "offer", original, listing: entry, quote: !quote })}>
         {quote ? <><Pencil />Edit offer</> : <><FileText />Add quote</>}

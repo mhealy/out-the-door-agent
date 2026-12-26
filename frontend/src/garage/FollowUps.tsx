@@ -1,5 +1,6 @@
 import { CalendarClock, ChevronRight, FilePenLine, MessageSquareReply } from "lucide-react";
 import { collectFollowUps, currentDraft, currentRequest } from "./contact";
+import { offerName } from "./discovery";
 import { useCalendarDay } from "./useCalendarDay";
 import { dateText, money } from "./ui";
 import { eligibleTotal, useGarage } from "./workspace";
@@ -26,7 +27,7 @@ export function FollowUps() {
       return <li key={item.offer.id}>
         <button className="followup-main" onClick={() => show({ kind: "details", entry: item, original: plan })}>
           <span className={`step-icon follow-${kind}`}><Icon/></span>
-          <span><strong>{item.dealer}</strong>
+          <span><strong>{offerName(item, entries)}</strong>
             <span className="hint">{meta.filter(Boolean).join(" · ")}</span>
           </span>
           <span className={`follow-status follow-${kind}`}>{stale && kind === "draft" ? "Old draft" : labels[kind]}</span>
@@ -34,11 +35,11 @@ export function FollowUps() {
         </button>
         <div className="followup-actions">
           {draft && <button className="text-btn" onClick={() => show({ kind: "draft", entry: item, original: plan })}>
-            Resume draft<span className="sr-only"> for {item.dealer}</span>
+            Resume draft<span className="sr-only"> for {offerName(item, entries)}</span>
           </button>}
           {open && <button className="text-btn" onClick={() => show({
             kind: "offer", listing: item, original: plan, revision: !!item.offer.quote, quote: true, reply: true,
-          })}>Enter reply<span className="sr-only"> from {item.dealer}</span></button>}
+          })}>Enter reply<span className="sr-only"> from {offerName(item, entries)}</span></button>}
         </div>
       </li>;
     })}</ul>

@@ -1,0 +1,143 @@
+import { useRef, useState } from "react";
+import {
+  ArrowDownUp, BadgeCheck, CalendarClock, ChevronDown, ChevronRight, CircleHelp, FilePlus2,
+  ListFilter, Plus, Search, X,
+} from "lucide-react";
+
+import { ArchiveButton } from "./ArchiveButton";
+import { deadline, findOffers, offerFilters, referenceHint, type Filter } from "./discovery";
+import { offerLimit } from "./model";
+import { dateText, DealerMark, money, Status } from "./ui";
+import { useGarage, type Entry } from "./workspace";
+import "./discovery.css";
+
+function OfferRow({ entry }: { entry: Entry }) {
+  const { plan, show, report, sample } = useGarage();
+  const { offer, check } = entry;
+  const best = check.rank === 1 && report.savings !== null;
+  const ending = deadline(check, report.as_of);
+  const code = sample ? "" : referenceHint(offer.reference);
+  const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
+    .filter(Boolean).join(" · ");
+  return <li>
+    <button className="offer-row row-grid" onClick={() => show({ kind: "details", entry, original: plan })}>
+      <span className="dealer-name">
+        <DealerMark listing={entry} />
+        <span><strong><span className="sr-only">Review </span>{entry.dealer}</strong><span>{details}</span>
+          {(code || ending) && <span className="offer-identifiers">
+            {code && <span className="stock-tag">{code}</span>}
+            {ending && <span className="ending" title={"Through " + dateText(check.valid_through!) + " (UTC)"}>
+              <CalendarClock size={13}/>{ending}
+            </span>}
+          </span>}
+        </span>
+      </span>
+      <span className="listing-price"><span className="sr-only">Listed price </span>{money(offer.advertised_price)}</span>
+      <span className={`otd-price${best ? " leader" : ""}`}>
+        <span className="sr-only">Out-the-door price </span>
+        {offer.quote?.claimed_otd ? money(offer.quote.claimed_otd) : "—"}
+      </span>
+      <span className="offer-state">{best
+        ? <span className="status status-best"><BadgeCheck size={14}/>{report.best_ids.length > 1 ? "Tied lowest" : "Best price"}</span>
+        : <Status check={check} />}</span>
+      <ChevronRight className="row-caret" size={18} />
+    </button>
+  </li>;
+}
+
+export function OfferList() {
+  const { entries, sample, show, plan, report } = useGarage();
+  const [sort, setSort] = useState("rank");
+  const [filter, choose] = useState<Filter>("all");
+  const [text, search] = useState("");
+  const [expanded, expand] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const filtering = !!text.trim() || filter !== "all";
+  const compact = entries.length < 5;
+  const opened = (!compact || expanded || filtering) && !sample;
+  const { visible, counts } = findOffers(entries, report.as_of, { text, filter, sort });
+
+  function clear() {
+    search("");
+    choose("all");
+    input.current?.focus();
+  }
+
+  return <section className="card offers-card" aria-labelledby="offers-title">
+    <div className="card-heading">
+      <h2 id="offers-title">Dealer offers <span className="count">{entries.length}</span></h2>
+      <div className="offer-tools">
+        {compact && !sample && (entries.length > 1 || filtering) && <button aria-expanded={opened}
+          className="toggle-lookup" aria-label="Find or filter offers" title="Find or filter offers" onClick={() => {
+            if (opened) {
+              search("");
+              choose("all");
+            }
+            expand(!opened);
+            if (!opened) requestAnimationFrame(() => input.current?.focus());
+          }}>{opened ? <X size={18}/> : <Search size={17}/>}</button>}
+        {entries.length > 1 && <label className="sort">
+          <ArrowDownUp size={15}/>
+          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort offers">
+            <option value="rank">Best price</option>
+            <option value="listed">Listed price</option>
+            <option value="distance">Distance</option>
+            <option value="dealer">Dealer A–Z</option>
+            {!sample && <option value="deadline">Expiry date</option>}
+            {!sample && <option value="updated">Last updated</option>}
+          </select>
+          <ChevronDown size={15} />
+        </label>}
+      </div>
+    </div>
+    {entries.length ? <>
+      {opened && <div className="offer-search">
+        <div className="lookup-line">
+          <label>
+            <Search size={17}/>
+            <input type="search" value={text} maxLength={160} ref={input} autoComplete="off" spellCheck={false}
+              aria-label="Find an offer" placeholder="Dealer, car, VIN or stock #" onChange={(e) => search(e.target.value)}/>
+          </label>
+          <label>
+            <ListFilter size={16}/>
+            <select aria-label="Filter offers" value={filter} onChange={(event) => choose(event.target.value as Filter)}>
+              {(Object.keys(offerFilters) as Filter[]).map((key) =>
+                (key !== "budget" || plan.budget || filter === key) &&
+                <option key={key} value={key}>{offerFilters[key]} ({counts[key]})</option>)}
+            </select>
+            <ChevronDown size={15}/>
+          </label>
+        </div>
+        <div className="lookup-summary">
+          <p role="status">{filtering && <>{visible.length} shown · Rankings use all {entries.length} {entries.length === 1 ? "offer" : "offers"}.</>}</p>
+          {filtering && <button className="text-btn" onClick={clear}>Clear filters</button>}
+        </div>
+      </div>}
+      {visible.length ? <>
+        <div className="offer-columns row-grid" aria-hidden>
+          <span>Dealer</span><span>Listed</span><span>Out-the-door</span><span>Status</span>
+        </div>
+        <ul className="offer-list">{visible.map((entry) => <OfferRow key={entry.offer.id} entry={entry}/>)}</ul>
+      </> : <div className="no-offers">
+        <h3>No matching offers</h3>
+        <p>Try part of the VIN or a different filter.</p>
+      </div>}
+      {visible.some(({ check }) => deadline(check, report.as_of)) &&
+        <p className="offer-clock">Dates checked on {dateText(report.as_of)} (UTC). Confirm the cutoff time with the dealer.</p>}
+      <div className="offer-footer">
+        <ArchiveButton/>
+        <button className="text-btn" onClick={() => show({ kind: "help" })}><CircleHelp/>How prices are ranked</button>
+        <span>{entries.filter(({ check }) => check.rank).length} of {entries.length} comparable</span>
+      </div>
+      {entries.length >= offerLimit && <p className="hint capacity">You have {offerLimit} active offers. Archive or remove an offer to make room.</p>}
+    </> : plan.archive?.length ? <div className="empty-offers">
+      <FilePlus2 size={36}/><h3>No active offers</h3>
+      <p>Add a new listing or restore one from your archive.</p>
+      <ArchiveButton/>
+    </div> : <div className="empty-offers">
+      <FilePlus2 size={36}/><h3>Add your first dealer offer</h3>
+      <p>Start with an advertised price, paste a dealer email, or import an itemized quote. You can fill in missing details as you go.</p>
+      <button className="btn primary" onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>
+    </div>}
+  </section>;
+}

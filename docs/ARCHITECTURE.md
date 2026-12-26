@@ -66,6 +66,13 @@ and cannot be edited into a personal purchase.
   If the check fails, the garage exposes the saved figures, correspondence
   and a backup action without rankings. The dealer sheet needs a successful
   current report.
+- `discovery.ts` searches only dealer, vehicle, color and reference in the
+  active list. Search stays in component state. Its normalization of case,
+  accents and punctuation never decides whether two vehicles match. The
+  filters use verified report fields and open requests. Ending soon means
+  a known deadline from the report date through three days ahead. An
+  unresolved deadline needs confirmation first. A filtered list leaves
+  the buyer brief, reminders, rankings and other pages unchanged.
 - `document.ts` extracts text locally with PDF.js. `pdfLayout.ts` rejoins
   isolated prices and labels only on repeated, aligned two-column rows.
   A page with no selectable text interrupts the import. Sparse pages also

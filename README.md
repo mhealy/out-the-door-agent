@@ -64,7 +64,11 @@ purchase has a **Check a quote** shortcut on its overview.
    If a mandatory product is missing, the warning points to the dealer's
    wording and amount, even when the other figures add up. Confirm what
    the price includes before changing your worksheet. A missing amount
-   stays unknown. Enter zero only if the dealer confirmed it.
+   stays unknown. Enter zero only if the dealer confirmed it. To find one
+   car later, use the search icon in **Dealer offers**. With five or more
+   offers the search box stays open. Try a color and the last few VIN digits,
+   or filter for quotes within budget, ending soon or awaiting a reply.
+   Search changes only this list. The buyer brief still uses all active offers.
 5. Use **Compare** to see which fees or discounts explain the price gap.
    Expand a cost to see both itemizations. Print or export the visible offers.
    Choose two revisions to check where the price moved and step through changes

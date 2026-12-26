@@ -45,6 +45,32 @@ function supports(quote: Quote | null, field: string, text: string) {
   return amountSchema.safeParse(number).success && cents(number) === cents(value);
 }
 
+// Bind an itemized price to the actual lines before using its breakdown.
+// An omitted amount is different from a dealer explicitly charging $0.
+export function reconciledCosts(quote: Quote, row: Check) {
+  if (!quote.selling_price || !quote.claimed_otd || row.calculated_total == null ||
+      row.difference == null || cents(row.difference) !== 0 ||
+      quote.charges.some((line) => line.kind === "unknown" || (line.amount == null && line.kind !== "optional"))) return null;
+  const fees = row.subtotals;
+  for (const kind of ["dealer", "government", "addon", "credit", "optional"] as const) {
+    const lines = quote.charges.filter((line) => line.kind === kind);
+    const expected = lines.length && lines.every((line) => line.amount != null)
+      ? lines.reduce((sum, line) => sum + cents(line.amount!), 0) : null;
+    if (expected !== (fees[kind] == null ? null : cents(fees[kind]))) return null;
+  }
+  if (fees.dealer == null || fees.government == null ||
+      quote.addons !== (fees.addon == null ? "none" : "listed")) return null;
+  const amounts = {
+    selling: cents(quote.selling_price),
+    dealer: cents(fees.dealer),
+    addon: cents(fees.addon ?? "0"),
+    government: cents(fees.government),
+    credit: fees.credit ? -cents(fees.credit) : 0,
+  };
+  const sum = Object.values(amounts).reduce((a, b) => a + b, 0);
+  return sum === cents(row.calculated_total) && sum === cents(quote.claimed_otd) ? { amounts, sum } : null;
+}
+
 // The service decides eligibility. A result can only be used for the saved
 // quote and amount it describes, even if an older API or proxy misbehaves.
 function matches(row: Check, offer: Listing["offer"], asOf: string, budget: string | null) {
@@ -58,9 +84,7 @@ function matches(row: Check, offer: Listing["offer"], asOf: string, budget: stri
     ? cents(quote.claimed_otd) - cents(offer.advertised_price) : null;
   if (delta !== (row.delta_from_listing == null ? null : cents(row.delta_from_listing))) return false;
   if (!eligible && row.finance_price == null) return true;
-  if (!quote?.reviewed || !quote.claimed_otd || row.calculated_total === null ||
-      cents(row.calculated_total) !== cents(quote.claimed_otd) ||
-      row.difference == null || cents(row.difference) !== 0 ||
+  if (!quote?.reviewed || !quote.claimed_otd || !reconciledCosts(quote, row) ||
       (row.valid_through && row.valid_through < asOf) ||
       (quote.expires_on && (!row.valid_through || row.valid_through > quote.expires_on))) return false;
   if (eligible) {

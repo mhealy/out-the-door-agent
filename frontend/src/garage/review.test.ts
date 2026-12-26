@@ -65,6 +65,27 @@ describe("the boundary between saved offers and their current checks", () => {
     }
   });
 
+  it("rejects swapped cents in two fee groups even if the total is unchanged", () => {
+    const shifted = { ...verified.subtotals, dealer: "99.99", government: "2000.51" };
+    const response = { ...review, results: [{ ...verified, subtotals: shifted }, listing] };
+    expect(() => readReport(response, offers)).toThrow(/verify/i);
+    const differentPrice = { ...offers[0], quote: { ...quote, selling_price: "20100.01" } };
+    expect(() => readReport(review, [differentPrice, offers[1]])).toThrow(/verify/i);
+  });
+
+  it("accepts itemized totals with split fees and optional products, including missing optional amounts", () => {
+    const split = { ...quote, charges: [
+      { kind: "dealer" as const, name: "Doc", amount: "40.01" },
+      { kind: "dealer" as const, name: "Filing", amount: "59.99" },
+      { kind: "optional" as const, name: "Warranty", amount: "750" },
+      { kind: "optional" as const, name: "Glass", amount: null },
+      quote.charges[1],
+    ] };
+    expect(readReport(review, [{ ...offers[0], quote: split }, offers[1]])).toEqual(review);
+    const missing = { ...split, charges: [...split.charges, { kind: "credit" as const, name: "Credit", amount: null }] };
+    expect(() => readReport(review, [{ ...offers[0], quote: missing }, offers[1]])).toThrow(/verify/i);
+  });
+
   it("checks ties and cents across the summary and individual prices", () => {
     const another = { ...offers[0], id: "west" };
     const tie = { ...review, best_ids: ["east", "west"], savings: "0", results: [verified, { ...verified, id: "west" }] };

@@ -38,6 +38,32 @@ def charges(draft):
     return [(row.kind, row.amount) for row in draft.quote.charges]
 
 
+@pytest.mark.parametrize(
+    "prices",
+    [
+        "$24,500\n$225\n$2,400\n$27,125",
+        "$24,500.00\r\n 225.00\r\n 2,400.00\r\n 27,125.00",
+        "24500\n225\n2400\n27125",
+    ],
+)
+def test_detached_price_column_is_not_attached_to_the_last_label(prices):
+    source = "Selling price\nDocumentation fee\nTax, title and registration\nCash out the door\n"
+    draft = read_local(source + prices + "\n" + TERMS)
+    assert not draft.quote.claimed_otd
+    assert not draft.quote.selling_price
+    assert not draft.evidence
+    assert reviewed(draft).rank is None
+
+
+def test_a_single_wrapped_price_is_safe_before_a_labeled_charge():
+    draft = read_local(
+        "Selling price\n$24,500\n$225 doc fee\nTax $2400\nOTD\n$27,125\n" + TERMS
+    )
+    assert draft.quote.claimed_otd == 27125
+    assert draft.quote.selling_price == 24500
+    assert reviewed(draft).rank == 1
+
+
 def test_amount_first_rows_never_assign_a_price_to_the_previous_line():
     draft = read_local(VALUES)
     assert draft.quote.selling_price == 27850

@@ -93,6 +93,14 @@ _OTHER_AFTER = re.compile(
     r"(?:total )?due (?:today|at signing|at delivery)|interest|finance charge|amount financed)\b",
     re.IGNORECASE,
 )
+# PDF copy and paste can put all the labels before a separate column of
+# numbers. A single wrapped value can still follow its label, but the first
+# of several detached amounts has no reliable association in plain text.
+_DETACHED_NEXT = re.compile(
+    r"^[^\S\r\n]*[\r\n]\s*[$(+-]?\s*\$?\s*[\d,]{1,12}(?:\.\d{1,2})?"
+    r"[\s)*†‡]*?(?=$|[\r\n])"
+)
+_WRAPPED = re.compile(r"[\r\n]\s*$")
 _FEES = ("government", "dealer", "addon")
 _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
 _PRODUCT_STATUS = re.compile(
@@ -191,6 +199,8 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         ):
             return excluded
         edge = left + before.original_at(match.start())
+        if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
+            return Label("unlabeled", "", start, end)
         if kind in _FEES:
             return _fee(text, kind, match["name"], edge, end)
         return Label(kind, match["name"], edge, end)

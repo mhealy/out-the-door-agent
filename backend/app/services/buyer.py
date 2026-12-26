@@ -19,6 +19,7 @@ from app.domain.buyer import (
     Quote,
     Subtotals,
 )
+from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_text import Occurrence, SourceFacts, scan_source
 
@@ -26,6 +27,7 @@ from app.services.quote_text import Occurrence, SourceFacts, scan_source
 def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
     """Require one occurrence per amount and honor explicitly labeled prices."""
     lines = {f"charges.{i}": item for i, item in enumerate(quote.charges)}
+    additions = {d.start for d in source.discounts if d.treatment == "additional"}
     candidates: list[tuple[int, str, Occurrence]] = []
     for name, amount in amount_fields(quote).items():
         prices = source.prices.get(name)
@@ -43,7 +45,8 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
             if line and {hit.kind, line.kind} == {"addon", "optional"}:
                 continue
             exact = not line or hit.name.casefold() == line.name.casefold()
-            candidates.append((0 if exact else 1, name, hit))
+            priority = -1 if hit.start in additions else 0 if exact else 1
+            candidates.append((priority, name, hit))
         for hit in source.amounts.get(("unlabeled", amount), []):
             candidates.append((2, name, hit))
     # Reserve exact label matches across the entire quote first. An earlier
@@ -96,6 +99,43 @@ def _omissions(
     if len(amounts) > 3:
         summary += " and others"
     return summary, excerpts[:3]
+
+
+def _difference(
+    quote: Quote, source: SourceFacts, calculated: Decimal, difference: Decimal
+) -> Issue:
+    """An amount match is a reason to ask a question, never an automatic edit."""
+    detail = f"Line items add up to ${calculated:,.2f}, a ${abs(difference):,.2f} difference."
+    request = "Please reconcile the itemized charges with the written total."
+    support: list[str] = []
+    for discount in source.discounts:
+        if (
+            difference == discount.amount
+            and discount.treatment == "unclear"
+            and not any(
+                c.kind == "credit" and c.amount == difference for c in quote.charges
+            )
+        ):
+            detail += " That matches a discount in the text. Check if it comes off the selling price separately."
+            request += (
+                " Is the discount already in the selling price or a separate reduction?"
+            )
+            support.append(discount.excerpt)
+            break
+    if difference < 0 and any(
+        c.kind == "optional" and c.amount == -difference for c in quote.charges
+    ):
+        detail += " The gap matches an item marked optional. Confirm whether the total includes it."
+        request += " What is the total without optional products?"
+        for line, fragment in source.charges:
+            if line.kind == "optional" and line.amount == -difference:
+                start = quote.source.find(fragment)
+                if start >= 0:
+                    support.append(
+                        excerpt_at(quote.source, start, start + len(fragment))
+                    )
+                break
+    return Issue(code="math", detail=detail, request=request, excerpts=support)
 
 
 def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
@@ -242,16 +282,20 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "Which products are mandatory? Please list their prices or confirm there are none.",
             support,
         )
-    if any(c.kind == "credit" and c.amount is None for c in quote.charges):
-        issue(
-            "credit",
-            "An additional discount is missing its amount.",
-            "Please identify any discounts that are not already in the selling price.",
-        )
+    if credit := credit_issue(source.discounts, quote.charges):
+        issues.append(credit)
 
     evidence = amount_evidence(quote, source)
     if quote.source:
         missing = amount_fields(quote).keys() - evidence.keys()
+        if credit:
+            # One specific discount warning is clearer than repeating a
+            # general missing-source warning about the same reduction.
+            missing -= {
+                f"charges.{i}"
+                for i, c in enumerate(quote.charges)
+                if c.kind == "credit"
+            }
         # Evidence also has to work in the other direction. An omitted line
         # can leave a plausible but incomplete total. A repeated mention of
         # the same labeled fee should not require paying it twice.
@@ -312,11 +356,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         if total is not None:
             difference = calculated - total
             if difference:
-                issue(
-                    "math",
-                    f"Line items add up to ${calculated:,.2f}, a ${abs(difference):,.2f} difference.",
-                    "Please reconcile the itemized charges with the written total.",
-                )
+                issues.append(_difference(quote, source, calculated, difference))
     if not quote.reviewed:
         issue(
             "review",

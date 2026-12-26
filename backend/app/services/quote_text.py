@@ -10,6 +10,7 @@ from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
+from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_labels import label_amount
 from app.services.quote_terms import FinePrint, fine_print
@@ -67,6 +68,7 @@ class SourceFacts:
         default_factory=lambda: {"selling_price": {}, "claimed_otd": {}}
     )
     charges: list[tuple[Charge, str]] = field(default_factory=list)
+    discounts: list[WrittenDiscount] = field(default_factory=list)
     too_long: bool = False
 
     def record(
@@ -138,6 +140,15 @@ def scan_source(text: str) -> SourceFacts:
                 label.name, excerpt_at(text, label.start, label.end)
             )
             facts.fine_print.conflicting_product |= label.conflicting
+        if group in ("unlabeled", "credit", "excluded") and (
+            discount := read_discount(text, token, amount)
+        ):
+            if group == "excluded" and discount.treatment != "included":
+                continue
+            facts.discounts.append(discount)
+            bucket = "included" if discount.treatment == "included" else "credit"
+            facts.record(bucket, amount, token, "Dealer discount", "credit")
+            continue
         if group == "excluded":
             continue
         facts.record(group, amount, token, label.name, label.charge)
@@ -149,6 +160,20 @@ def scan_source(text: str) -> SourceFacts:
         elif label.charge is not None:
             charge = Charge(kind=label.charge, name=label.name, amount=amount)
             facts.charges.append((charge, excerpt))
+    seen: set[Decimal] = set()
+    for discount in facts.discounts:
+        if discount.treatment == "additional" and discount.amount not in seen:
+            seen.add(discount.amount)
+            facts.charges.append(
+                (
+                    Charge(
+                        kind="credit",
+                        name="Additional dealer discount",
+                        amount=discount.amount,
+                    ),
+                    discount.excerpt,
+                )
+            )
     return facts
 
 
@@ -224,7 +249,20 @@ def read_local(text: str) -> SuggestedQuote:
         draft.notes.append(
             f"Left out amounts without a clear label ({examples}{more}). Check for additional charges or discounts."
         )
-    if re.search(
+    extra = [d.amount for d in facts.discounts if d.treatment == "additional"]
+    if extra:
+        if len(set(extra)) < len(extra):
+            draft.notes.append(
+                "A discount amount is repeated. Check whether it applies more than once."
+            )
+        draft.notes.append(
+            "Check the additional discount against the selling price. The worksheet subtracts it separately."
+        )
+    elif any(d.treatment == "included" for d in facts.discounts):
+        draft.notes.append(
+            "The selling price appears to include a discount. It hasn't been subtracted again."
+        )
+    elif facts.discounts or re.search(
         r"\b(?:rebates?|trade assistance|incentives?|discounts?)\b", text, re.IGNORECASE
     ):
         draft.notes.append(

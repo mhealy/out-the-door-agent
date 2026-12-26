@@ -84,6 +84,33 @@ test("a paid deposit and eligibility credit need separate checks even when they 
   await expectAccessible(page);
 });
 
+test("a $500 discrepancy is a clue, and an explicit extra discount has its own source", async ({ page }) => {
+  await open(page);
+  const text = field(page, "Dealer text");
+  const withDiscount = quote.replace("27,125", "26,625");
+  await text.fill(withDiscount + "\nDealer discount -$500.");
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("That matches a discount in the text");
+  await expect(dialog(page)).toContainText("Totals differ");
+  await button(page, "Back to text").click();
+  await text.fill(withDiscount + "\nDealer discount $500 already included in selling price.\nAdditional dealer credit: -$500.");
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("The worksheet subtracts it separately");
+  await expect(dialog(page)).not.toContainText("Totals differ");
+  await dialog(page).getByRole("button", { name: /Show source for Additional dealer discount/ }).click();
+  await button(page, "Show in full text").click();
+  const selected = dialog(page).locator("mark.selected");
+  await expect(selected).toHaveText("$500");
+  expect(await selected.evaluate((mark) => mark.previousSibling?.textContent)).toContain("Additional dealer credit");
+  await expectAccessible(page);
+  await button(page, "Back to text").click();
+  await text.fill(quote.replace("27,125", "27,625") + "\nOptional wheel locks $500.");
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("The gap matches an item marked optional.");
+  await dialog(page).getByText("Questions for the dealer").click();
+  await expect(dialog(page).locator(".disclosure .notes")).toContainText("What is the total without optional products?");
+});
+
 test("quick check can save to a new purchase and deliberately add a separate second offer", async ({ page }) => {
   await open(page);
   await field(page, "Dealer text").fill(quote);

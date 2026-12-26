@@ -62,7 +62,9 @@ purchase has a **Check a quote** shortcut on its overview.
    excerpts next to warnings about restrictions and deadlines. In **Price
    breakdown**, select an underlined amount to read the exact source line.
    If a mandatory product is missing, the warning points to the dealer's
-   wording and amount, even when the other figures add up. Confirm what
+   wording and amount, even when the other figures add up. Check separate
+   discounts against the selling price. If the gap matches an optional
+   product or an unclear discount, ask which amount the dealer used. Confirm what
    the price includes before changing your worksheet. A missing amount
    stays unknown. Enter zero only if the dealer confirmed it. To find one
    car later, use the search icon in **Dealer offers**. With five or more

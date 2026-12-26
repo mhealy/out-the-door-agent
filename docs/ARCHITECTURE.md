@@ -129,6 +129,14 @@ the API as decimal strings. The calculation adds dealer charges, tax and
 registration, and required products to the selling price, then subtracts only
 separately stated additional discounts. Optional products stay outside the sum.
 
+`quote_discounts.py` identifies explicit separate discounts, reductions
+already applied to the selling price, and unclear wording. A minus sign
+alone is ambiguous. The reader suggests at most one separate line per
+distinct amount and flags repeated amounts for review. Included reductions
+cannot provide evidence for another deduction. The comparison also checks
+for missing separate reductions and can explain when an exact discrepancy
+matches a discount or optional product. It never edits the quote to balance it.
+
 An eligible quote needs buyer review, unconditional terms, an unexpired date
 if specified, a complete itemization and an exact match to the written total.
 When text is attached, checks include conflicting vehicle references, labeled

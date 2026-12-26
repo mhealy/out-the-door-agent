@@ -1118,6 +1118,27 @@ test("scans a dealer photo on this device, with an editable transcription and no
   await expect(field(page, "Selling price")).toBeEmpty();
   await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
   await expectAccessible(page);
+  const inspect = button(page, "Inspect $225");
+  await inspect.click();
+  await expect(inspect).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog(page).locator(".scan-highlight")).toBeInViewport();
+  const correction = field(page, "Selected scan text");
+  await expect(correction).toHaveValue("$225");
+  await correction.fill("9".repeat(65));
+  await expect(dialog(page).getByRole("alert")).toContainText("dealer text below");
+  await expect(correction).toHaveValue("$225");
+  await correction.fill("$1,100.50");
+  await expect(text).toHaveValue(/Doc fee \$1,100\.50\./);
+  await button(page, "Next number").click();
+  await expect(correction).toHaveValue("$2,400");
+  await button(page, "Previous number").click();
+  await correction.fill("$225");
+  await expect(text).toHaveValue(/Doc fee \$225\./);
+  await correction.press("Enter");
+  await expect(dialog(page)).toBeVisible();
+  await expect(field(page, "Selling price")).toBeEmpty();
+  expect(writes).toHaveLength(before);
+  await expectAccessible(page);
   await button(page, "Remove photo preview").click();
   await expect(dialog(page).getByRole("img")).toHaveCount(0);
   await expect(text).toHaveValue(/27,125/);
@@ -1129,8 +1150,42 @@ test("scans a dealer photo on this device, with an editable transcription and no
   await button(page, "Download backup for Honda Civic Sport").click();
   const archive = await readFile(await (await download).path(), "utf8");
   expect(archive).toContain("27,125");
-  expect(archive).not.toMatch(/data:image|blob:|quote\.jpg/);
+  expect(archive).not.toMatch(/data:image|blob:|quote\.jpg|1,100|confidence|uncertain|rect\b/);
   expect(archive.length).toBeLessThan(8000);
+});
+
+test("two scanned pages keep repeated amounts separate, and free edits retire every link", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setViewportSize({ width: 1060, height: 540 });
+  await source.setContent('<div style="font:44px/1.5 Arial;padding:48px">Dealer processing fee $225.</div>');
+  const image = (await source.locator("div").screenshot()).toString("base64");
+  const scan = '<img style="width:100%" alt="" src="data:image/png;base64,' + image + '">';
+  await source.setContent('<section style="break-after:page">First worksheet $225.' + scan + '</section>' +
+    '<section>Revised worksheet $225.' + scan + '</section>');
+  const pdf = await source.pdf({ format: "Letter" });
+  await source.close();
+  await start(page);
+  await button(page, "Written quote").click();
+  const text = field(page, "Dealer text (optional)");
+  await dialog(page).locator('input[accept*=".pdf"]').setInputFiles({
+    name: "worksheets.pdf", mimeType: "application/pdf", buffer: pdf,
+  });
+  await button(page, "Scan PDF on this device").click();
+  await expect(text).toHaveValue(/Revised worksheet/, { timeout: 40_000 });
+  const checks = (n: number) => page.getByRole("group", { name: "Check PDF page " + n });
+  for (const [index, replacement] of ["$1,015.99", "$29"].entries()) {
+    const sheet = checks(index + 1);
+    await sheet.getByRole("button", { name: "Inspect $225" }).click();
+    await sheet.getByRole("textbox", { name: "Selected scan text" }).fill(replacement);
+  }
+  const corrected = (await text.inputValue()).replace(/\s+/g, " ");
+  expect(corrected).toMatch(/First worksheet \$225. Dealer processing fee \$1,015\.99. Revised worksheet \$225. Dealer processing fee \$29/);
+  await text.fill("Redacted offer $225.");
+  await expect(page.getByRole("group", { name: "Detected numbers" })).toHaveCount(0);
+  await expect(field(page, "Selected scan text")).toHaveCount(0);
+  await checks(2).getByRole("button", { name: "Remove photo preview" }).click();
+  await expect(text).toHaveValue("Redacted offer $225.");
+  await expectAccessible(page);
 });
 
 test("an unreadable photo leaves the existing quote and figures untouched", async ({ page }) => {

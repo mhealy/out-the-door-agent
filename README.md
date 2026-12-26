@@ -104,6 +104,8 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   The English OCR worker loads about 5 MB of local assets on the first scan.
   You can scan up to three flagged PDF pages with missing text or large image layers.
   The reader uses printed positions to rejoin clear two-column price rows.
+  Select a detected number to zoom to its position and correct it in the text.
+  Editing the full transcription clears these links. Images stay on your device.
   Check every number, the reading order, and any small print against the original.
 - The reader recognizes common US dealer wording. A buyer confirms coverage,
   identity, fees and eligibility. Checks use USD and calendar days in UTC.

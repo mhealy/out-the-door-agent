@@ -138,8 +138,12 @@ every page. The reader can miss text in a small image, a complex layout or a
 scan embedded in a text-heavy page.
 
 Use **Scan photo** for an upright, well-lit shot of printed English or a
-screenshot. Enlarge the image to check decimals and small print. Edit or
-redact the transcription before using **Find figures**. The preview clears
+screenshot. When numbers appear beneath the image, select one to zoom in.
+Type a correction in **Selected scan text**. The matching spot in **Dealer
+text** changes as you type. A question mark flags an uncertain reading.
+Check even the unmarked digits, decimals and small print against the paper.
+You can edit or redact the full transcription before using **Find figures**.
+Doing so clears the links between the image and the text. The preview clears
 when you close the editor. The original file is never attached to a backup.
 The reviewed text is saved with the offer.
 

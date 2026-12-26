@@ -4,6 +4,7 @@ import { createOCREngine, supportsFastBuild } from "tesseract-wasm";
 import standard from "@ocr-core/tesseract-core.wasm?url";
 import fallback from "@ocr-core/tesseract-core-fallback.wasm?url";
 import english from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
+import { scanNumbers } from "./scanNumbers";
 import type { ScanMessage } from "./scan";
 
 function report(message: ScanMessage) {
@@ -59,7 +60,10 @@ self.onmessage = async ({ data }: MessageEvent<Blob>) => {
       engine.loadModel(model);
       engine.loadImage(image);
       report({ status: "reading" });
-      report({ status: "done", text: engine.getText() });
+      const text = engine.getText().trim();
+      const numbers = text && text.length <= 20_000
+        ? scanNumbers(text, engine.getTextBoxes("word"), image.width, image.height) : [];
+      report({ status: "done", text, numbers });
     } finally {
       engine.destroy();
     }

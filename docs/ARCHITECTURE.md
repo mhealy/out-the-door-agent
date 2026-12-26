@@ -71,7 +71,11 @@ and cannot be edited into a personal purchase.
   `scan.worker.ts` loads packaged WebAssembly and English data from the same
   origin and runs Tesseract off the UI thread. Terminating the worker frees the
   image and model buffers. Only editable text can enter the purchase. The
-  original and preview images are transient.
+  original and preview images are transient. `scanNumbers.ts` attaches at most
+  120 number links per scan when the word boxes match the full transcription
+  in sequence. Source offsets account for repeated values, PDF page breaks
+  and native text. Each edit checks the current word and moves later offsets.
+  Editing the full text discards the links to protect redactions.
 - `visit.ts` builds a separate view of a single reviewed offer. A buyer's
   order total and reference check stay in component state. Only the selected
   quote goes to the clipboard or visit printout. Comparison and finance

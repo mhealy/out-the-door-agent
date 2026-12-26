@@ -1,7 +1,8 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 
 import { pageText, requiresScan } from "./pdfLayout";
-import { scanPhoto, type ScanPreview } from "./scan";
+import { scanPhoto } from "./scan";
+import { moveNumbers, type ScanPreview } from "./scanNumbers";
 import { validateDocument } from "./worksheet";
 
 export class NeedsScan extends Error {}
@@ -72,6 +73,7 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
     const doc = await task.promise;
     if (doc.numPages > 12) throw new RangeError("This PDF has more than 12 pages. Paste only the quote.");
     let size = 0;
+    let offset = 0;
     for (let i = 1; i <= doc.numPages; i++) {
       signal.throwIfAborted();
       const page = await doc.getPage(i);
@@ -93,12 +95,14 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
           if (photos.length >= 3) throw new RangeError("This document needs more than three page scans. Enter the full quote manually.");
           scan(`Scanning PDF page ${i} of ${doc.numPages}…`);
           const file = await renderPage(page, pdf.OPS);
-          const recognized = await scanPhoto(file, signal);
+          const { text: recognized, numbers } = await scanPhoto(file, signal);
+          const start = offset + (text ? text.length + 1 : 0);
           text = [text, recognized].filter(Boolean).join("\n");
-          photos.push({ file, page: i });
+          photos.push({ file, page: i, numbers: moveNumbers(numbers, start) });
           size += recognized.length;
         }
         pages.push(text);
+        offset += text.length + 1;
       } finally {
         page.cleanup();
       }

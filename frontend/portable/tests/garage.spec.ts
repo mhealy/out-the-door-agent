@@ -96,6 +96,12 @@ test("a buyer can scan, check, back up and restore a private quote offline", asy
     ? { name: "dealer.jpg", mimeType: "image/jpeg", buffer }
     : { name: "dealer.pdf", mimeType: "application/pdf", buffer });
   await expect(field("Dealer text (optional)")).toHaveValue(/27,125/, { timeout: 35_000 });
+  if (isMobile) {
+    await button("Inspect $225").click();
+    await field("Selected scan text").fill("$250");
+    await expect(field("Dealer text (optional)")).toHaveValue(/Doc fee \$250\./);
+    await field("Selected scan text").fill("$225");
+  }
   await button("Find figures").click();
   await button("Use these figures").click();
   await field("Written out-the-door total").fill("27125.01");

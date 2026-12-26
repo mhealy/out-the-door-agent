@@ -1,28 +1,113 @@
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
-import type { ScanPreview } from "./scan";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
+import type { ScanNumber, ScanPreview } from "./scanNumbers";
+import "./photoProof.css";
 
-export function PhotoProof({ file, page, dismiss }: ScanPreview & { dismiss: () => void }) {
+type Props = ScanPreview & {
+  dismiss: () => void; disabled: boolean; correct: (target: ScanNumber, value: string) => void;
+};
+
+function centerOnNumber(content: HTMLElement | null, box?: ScanNumber["box"]) {
+  const frame = content?.parentElement;
+  if (!content || !frame) return;
+  frame.scrollTop = box ? (box.top + box.height / 2) * content.clientHeight - frame.clientHeight / 2 : 0;
+  frame.scrollLeft = box ? (box.left + box.width / 2) * content.clientWidth - frame.clientWidth / 2 : 0;
+}
+
+export function PhotoProof({ file, page, numbers, dismiss, disabled, correct }: Props) {
   const [source, setSource] = useState("");
   const [zoom, setZoom] = useState(false);
+  const [selected, select] = useState<number | null>(null);
+  const picture = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const priority = numbers.findIndex((item) => item.uncertain);
+  const firstPrice = numbers.findIndex((item) => item.value.includes("$"));
+  const index = selected ?? (priority >= 0 ? priority : Math.max(0, firstPrice));
+  const current = numbers[index];
+  const box = current?.box;
+
   useEffect(() => {
     const url = URL.createObjectURL(file);
     setSource(url);
+    select(null);
+    setZoom(false);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <div className="inset stack photo-proof">
+
+  useEffect(() => {
+    const content = picture.current;
+    if (!content) return;
+    const center = () => centerOnNumber(content, box);
+    const observer = new ResizeObserver(center);
+    observer.observe(content);
+    center();
+    return () => observer.disconnect();
+  }, [box, source, zoom]);
+
+  useEffect(() => {
+    const list = choices.current;
+    const item = list?.children[index] as HTMLButtonElement | undefined;
+    if (item && list) list.scrollLeft = item.offsetLeft + (item.offsetWidth - list.clientWidth) / 2;
+  }, [index, source]);
+
+  function inspect(next: number) {
+    if (next === index && zoom) centerOnNumber(picture.current, box);
+    select(next);
+    setZoom(true);
+  }
+
+  const title = page ? `Check PDF page ${page}` : "Check the scan";
+  return <div className="inset stack photo-proof" role="group" aria-label={title}>
     <div className="split">
-      <h4>{page ? `Check PDF page ${page}` : "Check the scan"}</h4>
+      <h4>{title}</h4>
       <button type="button" className="text-btn" onClick={dismiss}><X/> Remove photo preview</button>
     </div>
     <p className="hint">{page ? "This preview shows the image layer. Selectable text is kept separately." :
-      "Photo stays on this device."} Check every digit and condition against the original. Correct or redact the text below before using it.</p>
+      "Photo stays on this device."} Check every digit and condition against the original.</p>
     <div tabIndex={0} role="region" aria-label={page ? `PDF page ${page} preview` : "Photo preview"}
-      className={zoom ? "photo-frame zoom" : "photo-frame"}>
-      {source && <img src={source} alt={page ? `Scanned PDF page ${page}` : "Original quote photo"} />}
+      className="photo-frame">
+      <div className="scan-canvas" ref={picture} style={zoom ? {
+        width: `max(165%, ${box ? Math.min(2200, Math.max(900, 113 / box.width)) : 900}px)`,
+      } : undefined}>
+        {source && <img src={source} alt={page ? `Scanned PDF page ${page}` : "Original quote photo"} />}
+        {box && <span className="scan-highlight" aria-hidden style={{
+          left: box.left * 100 + "%", top: box.top * 100 + "%",
+          width: box.width * 100 + "%", height: box.height * 100 + "%",
+        }}/>}
+      </div>
     </div>
-    <button type="button" className="text-btn" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
-      {zoom ? "Fit to width" : "Enlarge photo"}
-    </button>
+    <div className="split">
+      {current && <span className="hint" aria-live="polite">Number {index + 1} of {numbers.length}</span>}
+      <button type="button" className="text-btn" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
+        {zoom ? <><ZoomOut/> Fit to width</> : <><ZoomIn/> Enlarge photo</>}
+      </button>
+    </div>
+    {current && <>
+      <div className="scan-options" role="group" aria-label="Detected numbers" ref={choices}>
+        {numbers.map(({ value, uncertain }, i) => <button type="button" key={i}
+          aria-pressed={i === index} aria-label={"Inspect " + (value || "blank") + (uncertain ? ", uncertain" : "")}
+          className={uncertain ? "uncertain" : ""} onClick={() => inspect(i)}>
+          {value || "Blank"}{uncertain && <span aria-hidden> · ?</span>}
+        </button>)}
+      </div>
+      <div className="scan-correction">
+        <button className="icon-btn" type="button" disabled={!index} aria-label="Previous number"
+          onClick={() => inspect(index - 1)}><ChevronLeft/></button>
+        <label className="field">Selected scan text
+          <input autoComplete="off" spellCheck={false}
+            disabled={disabled} value={current.value}
+            onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+            onChange={(event) => {
+              select(index);
+              correct(current, event.target.value);
+            }} />
+        </label>
+        <button className="icon-btn" type="button" disabled={index === numbers.length - 1} aria-label="Next number"
+          onClick={() => inspect(index + 1)}><ChevronRight/></button>
+      </div>
+      <p className="hint">{current.uncertain && <strong>Double-check this reading. </strong>}
+        Choose a number to zoom in. Edits here update the text below.
+        {priority >= 0 && " A question mark flags an uncertain reading."} Editing the full text clears these links.</p>
+    </>}
   </div>;
 }

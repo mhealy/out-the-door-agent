@@ -7,7 +7,8 @@ import { portable } from "./edition";
 import { loadDocument, NeedsScan } from "./document";
 import { Excerpts } from "./QuoteReview";
 import { PhotoProof } from "./PhotoProof";
-import { scanPhoto, type ScanPreview } from "./scan";
+import { readPhoto } from "./scan";
+import { editNumber, type ScanNumber, type ScanPreview } from "./scanNumbers";
 import { chargeLabels, termsText, type Listing } from "./model";
 import { Alert, dateText, money } from "./ui";
 import { applyReading } from "./worksheet";
@@ -78,6 +79,22 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     setConsent(false);
     setError("");
   }
+  function correct(target: ScanNumber, value: string) {
+    if (busy || rejected) return;
+    try {
+      const next = editNumber(source, photos, target, value);
+      reset();
+      setPhotos(next.photos);
+      onText(next.text);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Use the transcription to edit this number.");
+    }
+  }
+  function clearLinks() {
+    // Free edits and redactions may move, replace or delete repeated values.
+    // Never try to reattach an old box to the wrong number or restore a value.
+    setPhotos((items) => items.map((item) => item.numbers.length ? { ...item, numbers: [] } : item));
+  }
   async function run(action: Activity, selected?: File) {
     if (request.current) return;
     reset();
@@ -91,7 +108,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     try {
       if (selected) {
         const { text, photos, rows } = action === "photo"
-          ? { text: await scanPhoto(selected, current.signal, setScanStatus), photos: [{ file: selected }], rows: 0 }
+          ? await readPhoto(selected, current.signal, setScanStatus)
           : await loadDocument(selected, current.signal, action === "scanPdf" ? setScanStatus : undefined);
         if (!current.signal.aborted) {
           setMatchedRows(rows);
@@ -134,7 +151,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
         <button type="button" className="text-btn" disabled={busy} onClick={() => file.current?.click()}><FileUp />Import PDF or TXT</button>
       </div>
     </div>
-    {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo}
+    {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected}
       dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
     {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the PDF.</p>}
     <label className="field">Dealer text (optional)
@@ -152,6 +169,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
             setError(problem);
           } else {
             setMatchedRows(0);
+            clearLinks();
             onText(next);
           }
         }} />
@@ -186,6 +204,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     </div>}
     {rejected && <button type="button" className="text-btn" onClick={reset}>Keep previous text</button>}
     {reading && <Preview reading={reading} listing={listing} apply={() => {
+      if (reading.quote.source !== source) clearLinks();
       onApply(applyReading(listing, reading));
       reset();
     }} cancel={reset} />}

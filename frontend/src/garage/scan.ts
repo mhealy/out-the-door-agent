@@ -1,14 +1,20 @@
+import type { ScanNumber } from "./scanNumbers";
 import { validateDocument } from "./worksheet";
 import ScanWorker from "./scan.worker.ts?worker";
 
-export type ScanPreview = { file: Blob; page?: number };
+type Scan = { text: string; numbers: ScanNumber[] };
 
 export type ScanMessage =
   | { status: "loading" | "reading" }
-  | { status: "done"; text: string }
+  | ({ status: "done" } & Scan)
   | { status: "error"; oversized: boolean };
 
 const failure = "Couldn’t read this photo. Use a clear, upright image of printed English text or enter the figures manually.";
+
+export async function readPhoto(file: Blob, signal: AbortSignal, update: (status: string) => void) {
+  const { text, numbers } = await scanPhoto(file, signal, update);
+  return { text, photos: [{ file, numbers }], rows: 0 };
+}
 
 export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status: string) => void = () => {}) {
   if (file.size > 10 * 1024 * 1024) throw new Error("Choose a photo up to 10 MB.");
@@ -23,7 +29,7 @@ export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status
   const worker = new ScanWorker();
   let cancel: () => void = () => {};
   try {
-    const text = await new Promise<string>((resolve, reject) => {
+    const { text, numbers } = await new Promise<Scan>((resolve, reject) => {
       cancel = () => reject(signal.reason);
       signal.addEventListener("abort", cancel, { once: true });
       worker.onerror = () => reject(new Error(failure));
@@ -31,14 +37,14 @@ export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status
         switch (data.status) {
           case "loading": update("Loading the on-device reader…"); break;
           case "reading": update("Reading the photo…"); break;
-          case "done": resolve(data.text); break;
+          case "done": resolve(data); break;
           case "error": reject(new Error(data.oversized ? "Choose a smaller photo, up to 32 megapixels." : failure));
         }
       };
       worker.postMessage(file);
     });
     if (!text.trim()) throw new Error(failure);
-    return validateDocument(text);
+    return { text: validateDocument(text), numbers };
   } finally {
     signal.removeEventListener("abort", cancel);
     worker.terminate();

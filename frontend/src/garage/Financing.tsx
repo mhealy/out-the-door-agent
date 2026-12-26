@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Download, FileCheck2, Printer, RotateCcw, Tag } from "lucide-react";
 
 import { estimate, priceLimits, type MonthlyLimit, type PaymentPlan } from "./api";
+import { quoteBasis } from "./continuity";
 import { LimitResult, LimitTerms } from "./PriceLimit";
 import { download } from "./library";
 import { amountSchema, type Loan } from "./model";
@@ -120,19 +121,25 @@ export default function Financing() {
   const requested = params.get("offer");
   const navigation = useLocation().key;
   const preferred = requested || ready[0]?.offer.id || "";
-  const [selected, select] = useState(preferred);
+  const choice = (id: string) => ({ id, basis: quoteBasis(ready.find((item) => item.offer.id === id)) });
+  const [route, follow] = useState(navigation);
+  const [selected, choose] = useState(() => choice(preferred));
+  const select = (id: string) => choose(choice(id));
   const [loan, setLoan] = useState<Loan>({ ...initial, price: plan.budget ?? "" });
   const [customTerm, setCustomTerm] = useState(false);
   const [byLimit, setByLimit] = useState(false);
   const [monthly, setMonthly] = useState("");
-  useEffect(() => {
-    if (!requested) return;
-    select(requested);
-    setByLimit(false);
-  }, [navigation, requested]);
+  if (route !== navigation) {
+    follow(navigation);
+    if (requested) {
+      select(requested);
+      setByLimit(false);
+    }
+  }
 
-  const offer = ready.find((e) => e.offer.id === selected);
-  const unavailable = !!selected && !offer;
+  const offer = ready.find((e) => e.offer.id === selected.id);
+  const changed = !!offer && selected.basis !== quoteBasis(offer);
+  const unavailable = !!selected.id && !offer;
   const price = offer?.check.calculated_total ?? (unavailable ? "" : loan.price);
   const input: Loan = {
     ...loan, price, down: loan.down || "0", extra: loan.extra || "0",
@@ -147,6 +154,7 @@ export default function Financing() {
   const validAmounts = [...amounts, input.down, input.trade_value, input.trade_payoff]
     .every((v) => amountSchema.safeParse(v).success) && (byLimit || Number(input.price) > 0);
   const message = byLimit && !monthly ? "Enter a monthly limit to find a price including taxes and fees." :
+    !byLimit && changed ? "This quote changed. Check the updated vehicle and price before using your loan terms." :
     !byLimit && unavailable ? "This quote is unavailable for financing. Select a reviewed quote or enter a price." :
     !byLimit && !price ? "Enter an out-the-door price to start." :
     !validAmounts ? "Check the dollar amounts. Use up to two decimal places." :
@@ -217,12 +225,13 @@ export default function Financing() {
         {byLimit && <MoneyField label="Monthly payment limit" value={monthly} required
           placeholder="Maximum loan payment" onChange={setMonthly}/>}
         {!byLimit && ready.length > 0 && <label className="field">Start with a price
-          <select value={offer?.offer.id ?? ""} onChange={(event) => {
-            if (!event.target.value) update({ price });
+          <select value={changed ? "_changed:" : offer?.offer.id ?? ""} onChange={(event) => {
+            if (!event.target.value) update({ price: changed ? "" : price });
             select(event.target.value);
           }}>
+            {changed && <option value="_changed:" disabled>Review updated quote</option>}
             {ready.map((e) => <option key={e.offer.id} value={e.offer.id}>
-              {e.dealer} · {money(e.check.calculated_total)}
+              {e.dealer} · {e.offer.reference || e.vehicle} · {money(e.check.calculated_total)}
             </option>)}
             <option value="">Enter a different price</option>
           </select>
@@ -260,7 +269,13 @@ export default function Financing() {
           : "Use a full vehicle price before cash down or equity adjustments."}</p>
       </section>
       <div aria-live="polite" className="loan-output">
-        {message ? <div className="card pause">{message}</div> :
+        {message ? <div className="card pause">
+          <p>{message}</p>
+          {!byLimit && changed && <>
+            <strong>{offer.dealer} · {offer.vehicle} · {money(price, true)}</strong>
+            <button className="btn primary" onClick={() => select(offer.offer.id)}>Use updated quote</button>
+          </>}
+        </div> :
           active.error ? <div className="card pause">
             <Alert>{active.error.message}</Alert>
             <button className="btn ghost" onClick={() => void active.refetch()}>Recalculate</button>

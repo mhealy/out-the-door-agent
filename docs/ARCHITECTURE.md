@@ -45,6 +45,14 @@ and cannot be edited into a personal purchase.
   deleted through normal edits. Recovery copies only intact, unambiguous
   listings and resets quote review. Raw recovery downloads are separate
   from normal backups.
+- `continuity.ts` compares the budget and ordered offer payloads to decide
+  when a purchase edit requires another calculation. A private note, contact
+  record or saved loan alone does not trigger another quote submission.
+  While new checks run, React Activity keeps visit and finance forms in
+  memory with their previous results hidden and effects paused. On retry,
+  the latest purchase and its report take effect together. A vehicle,
+  dealer or written quote revision invalidates the original starting
+  point even when the total is unchanged. A change in rank alone does not.
 - `contact.ts` keeps drafts and explicitly recorded messages outside the offer
   sent for checks. Only the latest request can be open. Follow-up dates use
   the buyer's local calendar. A reply comparison requires the same vehicle,
@@ -280,7 +288,10 @@ so the buyer can go back without losing work. The contract uses the
 original quote. It never treats an entered order discrepancy as an accepted
 price change. The route records only the current step and the existing
 purchase and offer IDs. Contract fields live in the page and are excluded
-from backups and dealer-facing printouts.
+from backups and dealer-facing printouts. Only an explicit submission
+checks the disclosure. Returning to a tab or refreshing the purchase does
+not resubmit the figures. If the starting quote changes, a buyer can keep
+their disclosure and enter the price again without referencing that quote.
 
 ## Guided agent
 

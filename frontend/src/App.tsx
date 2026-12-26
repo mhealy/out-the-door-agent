@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BrowserRouter, HashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
@@ -7,11 +7,12 @@ import {
 } from "lucide-react";
 
 import { compare, getExample } from "./garage/api";
+import { reviewBasis } from "./garage/continuity";
 import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
 import { exampleId, type Plan } from "./garage/model";
-import { eligibleTotal, GarageContext, type Panel } from "./garage/workspace";
+import { eligibleTotal, GarageContext, type Garage, type Panel } from "./garage/workspace";
 import { Alert, Pending } from "./garage/ui";
 import { Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
@@ -35,6 +36,35 @@ const pages = [
   ...(portable ? [] : [{ path: "/agent", name: "Agent demo", icon: Route }]),
 ];
 const libraryKey = ["my-purchases"] as const;
+
+function useReviewRevision(plan?: Plan) {
+  const [previous, remember] = useState(() => reviewBasis(plan));
+  const current = reviewBasis(plan, previous);
+  if (previous !== current) remember(current);
+  return current?.revision;
+}
+
+// Keep each checked plan paired with its own results. During a refresh,
+// Activity pauses form effects (including open dialogs) and makes old
+// conclusions unavailable. A failed retry can still recover the inputs.
+// The parent keys this boundary by purchase and page, never by revision.
+function CheckedPage({ current, failure, children }: {
+  current: Garage | null; failure: boolean; children: ReactNode;
+}) {
+  const [last, keep] = useState(current);
+  if (current && (current.plan !== last?.plan || current.report !== last?.report)) keep(current);
+  const view = current ?? last;
+  if (!view) return failure ? null :
+    <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>;
+  return <>
+    {!current && !failure && <Pending>Rechecking current offers…</Pending>}
+    <Activity mode={current ? "visible" : "hidden"}>
+      <GarageContext.Provider value={view}>
+        <Suspense fallback={<Pending />}>{children}</Suspense>
+      </GarageContext.Provider>
+    </Activity>
+  </>;
+}
 
 function Workspace() {
   const { pathname, search } = useLocation();
@@ -85,15 +115,12 @@ function Workspace() {
   const plan = personal ?? example.data;
   const reviewDay = useCalendarDay("utc");
   const preserveForm = isContract || isDiscount || pathname === "/financing" || pathname === "/visit";
+  const revision = useReviewRevision(plan);
   const report = useQuery({
-    queryKey: ["review", plan?.id, plan?.revision, reviewDay],
+    queryKey: ["review", plan?.id, revision, reviewDay],
     queryFn: ({ signal }) => compare(plan!, signal),
     enabled: !!plan && !isAgent, retry: false,
     staleTime: 60_000, gcTime: 0,
-    // Keep unsaved loan or order inputs mounted but hidden while refreshing
-    // the same purchase at midnight. Never carry results across revisions.
-    placeholderData: (previous, query) => preserveForm && query?.queryKey[1] === plan?.id &&
-      query?.queryKey[2] === plan?.revision ? previous : undefined,
   });
   const link = (path: string) =>
     path === "/agent" || !plan ? path : `${path}?plan=${plan.id}`;
@@ -162,21 +189,6 @@ function Workspace() {
 
   async function commit(input: Plan, message: string, addFirst = false) {
     const next = await save(input);
-    // Only the offers and budget go to the checker. Preserve its result across
-    // local-only changes to messages, purchase labels or financing scenarios.
-    if (!report.error && !report.isPlaceholderData && report.data && plan?.id === input.id &&
-        input.listings.length === plan.listings.length &&
-        input.listings.every((item, index) => item.offer === plan.listings[index].offer)) {
-      const key = ["review", next.id, next.revision, reviewDay];
-      if (input.budget === plan.budget) {
-        cache.setQueryData(key, report.data, { updatedAt: report.dataUpdatedAt });
-      } else if (pathname === "/financing") {
-        // Only budget_remaining depends on the budget. Remove that figure
-        // until the new checks arrive, keeping the active estimator mounted.
-        const results = report.data.results.map((row) => ({ ...row, budget_remaining: null }));
-        cache.setQueryData(key, { ...report.data, results }, { updatedAt: 1 });
-      }
-    }
     cache.setQueryData<Library>(libraryKey, (current) => ({
       plans: [next, ...(current?.plans ?? []).filter((p) => p.id !== next.id)],
       unreadable: current?.unreadable ?? 0,
@@ -205,12 +217,11 @@ function Workspace() {
   if (isAgent && pathname !== "/agent") return <Navigate to={"/agent" + search} replace />;
 
   const failure = (sample && example.error) || report.error;
-  const ready = plan && report.data && !library.isPending;
-  // Saving lender comparisons updates the purchase, not the dealer's terms.
-  const discountOffer = isDiscount && params.get("offer");
-  const discountKey = discountOffer ?
-    discountOffer + ":" + plan?.listings.find((entry) => entry.offer.id === discountOffer)?.updated : "custom";
-  const entries = ready ? plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })) : [];
+  const checked = plan && !library.isPending && report.data && !failure ? {
+    plan, report: report.data, sample, show, link, commit,
+    entries: plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })),
+  } : null;
+  const selected = params.get("offer");
   return <>
     <a className="skip" href="#main" onClick={portable ? (e) => {
       e.preventDefault();
@@ -270,18 +281,12 @@ function Workspace() {
             <button className="btn primary" onClick={() => void (example.error && sample ? example : report).refetch()}>
               Try again
             </button>
-          </section> : ready ?
-            <GarageContext.Provider key={plan.id} value={{ plan, report: report.data, entries, sample, show, link, commit }}>
-              {report.isPlaceholderData && <Pending>Rechecking current offers…</Pending>}
-              <div hidden={report.isPlaceholderData} inert={report.isPlaceholderData}>
-                <Suspense fallback={<Pending />}>
-                  {isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={discountKey} /> :
-                    pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
-                    pathname === "/financing" ? <Financing /> : <Overview />}
-                </Suspense>
-              </div>
-            </GarageContext.Provider>
-            : <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
+          </section> : null}
+          {checked || preserveForm ? <CheckedPage key={plan?.id + pathname} current={checked} failure={!!failure}>
+            {isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={selected} /> :
+              pathname === "/visit" ? <DealerVisit key={selected} /> : pathname === "/compare" ? <Comparison /> :
+              pathname === "/financing" ? <Financing /> : <Overview />}
+          </CheckedPage> : !failure && <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
         </main>}
     </div>
     <Suspense fallback={<Pending>Opening…</Pending>}>
@@ -293,7 +298,7 @@ function Workspace() {
           ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
         : "entry" in panel
           ? <OfferDetails panel={panel} show={show} commit={commit}
-              stale={!!report.error || report.isPlaceholderData || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
+              stale={!!report.error || !report.data || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
                 (!!panel.priceMatch && !report.data?.results.some((check) => check.id === panel.priceMatch?.id &&
                   eligibleTotal(check) === panel.priceMatch.total)) ||
                 !report.data?.results.some((check) => check.id === panel.entry.offer.id &&

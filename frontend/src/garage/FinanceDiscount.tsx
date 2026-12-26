@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BadgeDollarSign, ChevronRight, Printer, RotateCcw } from "lucide-react";
 
+import { quoteBasis } from "./continuity";
 import { LenderResults } from "./LenderResults";
 import { lenderInputs } from "./lenders";
 import { discountCheck, estimate, type DiscountInput } from "./api";
@@ -59,7 +60,10 @@ export default function FinanceDiscount() {
   const id = params.get("offer");
   const choices = entries.filter((entry) => entry.check.finance_price);
   const offer = choices.find((entry) => entry.offer.id === id);
-  const missing = !!id && !offer;
+  const basis = quoteBasis(offer);
+  const [original, acceptQuote] = useState(basis);
+  const changed = !!offer && basis !== original;
+  const missing = !!id && (!offer || changed);
   const initial = sample && !id ? practice : empty;
   const firstOutside = sample && !id ? { price: "32000", apr: "4.49", months: "48" } :
     { price: "", apr: "", months: "60" };
@@ -123,7 +127,12 @@ export default function FinanceDiscount() {
       </div>}
     </div>
     {missing ? <section className="card pause">
-      <Alert>This offer is unavailable. Only current, reviewed quotes with dealer financing as their sole restriction can supply a price here.</Alert>
+      {changed ? <>
+        <Alert>This quote changed. Check the new vehicle and financing conditions before comparing prices.</Alert>
+        <p>{offer.dealer} · {offer.vehicle} · {money(offer.check.finance_price, true)}</p>
+        <p className="hint">Using this quote clears the earlier loan and payoff terms.</p>
+        <button className="btn primary" onClick={() => { reset(); acceptQuote(basis); }}>Use updated quote</button>
+      </> : <Alert>This offer is unavailable. Only current, reviewed quotes with dealer financing as their sole restriction can supply a price here.</Alert>}
       <Link className="btn ghost" to={offerPath}>Enter separate prices</Link>
     </section> : <>
       <p className="print-only discount-context">

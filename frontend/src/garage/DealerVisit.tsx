@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck, FileSearch, Printer, ShieldCheck } from "lucide-react";
 
+import { quoteBasis } from "./continuity";
 import { CopyButton, dateText, money, MoneyField, Pending } from "./ui";
 import { orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
 import { auditOrder, type Addition, type Audit, type Mark } from "./order";
@@ -178,7 +179,9 @@ export default function DealerVisit() {
   }
   const entry = plan.id === params.get("plan") ? entries.find((e) => e.offer.id === params.get("offer")) : null;
   const sheet = entry && prepareSheet(entry, report.as_of, sample);
-  if (!sheet) return <section className="card empty-offers">
+  const basis = quoteBasis(entry ?? undefined);
+  const [original, accept] = useState(basis);
+  const unavailable = <section className="card empty-offers">
     <h1>No current visit sheet</h1>
     <p>Choose a current, reviewed cash quote in this browser. Expired and incomplete offers need a fresh review.</p>
     <Link className="btn primary" to={link("/")}>Back to offers</Link>
@@ -186,9 +189,17 @@ export default function DealerVisit() {
   // Keep transient order marks mounted through both browser and in-app
   // navigation. Never put figures, entered IDs or contract details in history.
   return <>
-    {contract && <LoanContract visitId={entry.offer.id} onBack={back}/>}
+    {contract && <LoanContract visitId={params.get("offer") ?? "unavailable"} onBack={back}/>}
     <div hidden={contract}>
-      <Visit sheet={sheet} openContract={openContract} key={entry.offer.id + entry.updated}/>
+      {!sheet ? unavailable : original !== basis ? <section className="card empty-offers">
+        <h1>This quote changed</h1>
+        <p>Check the updated quote before comparing your order. Earlier checks don’t apply to this version.</p>
+        <p>{sheet.dealer} · {sheet.vehicle} · {money(sheet.total, true)}</p>
+        <div className="button-line">
+          <button className="btn primary" onClick={() => accept(basis)}>Start a new visit</button>
+          <Link className="btn ghost" to={link("/")}>Back to offers</Link>
+        </div>
+      </section> : <Visit sheet={sheet} openContract={openContract}/>}
     </div>
   </>;
 }

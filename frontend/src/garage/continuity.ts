@@ -1,0 +1,26 @@
+import { replaceEqualDeep } from "@tanstack/react-query";
+import type { Listing, Plan } from "./model";
+
+type ReviewBasis = Pick<Plan, "id" | "revision" | "budget"> & { offers: Listing["offer"][] };
+
+// The revision is a cache key, not a reason to send the same private
+// correspondence again. Compare exactly the ordered inputs to /compare,
+// including source text, even when another tab has reloaded the objects.
+export function reviewBasis(plan?: Plan, previous?: ReviewBasis): ReviewBasis | undefined {
+  if (!plan) return undefined;
+  const { id, revision, budget } = plan;
+  const offers = plan.listings.map((listing) => listing.offer);
+  if (previous?.id === id && previous.budget === budget &&
+      replaceEqualDeep(previous.offers, offers) === previous.offers) return previous;
+  return { id, revision, budget, offers };
+}
+
+// A form belongs to one revision of one vehicle's written quote. A new
+// rank, budget, private note or saved loan doesn't change that identity.
+// Keep this token inside React state, out of URLs, HTML and server payloads.
+export function quoteBasis(entry?: Listing) {
+  if (!entry) return undefined;
+  return JSON.stringify([
+    entry.offer.id, entry.dealer, entry.vehicle, entry.color, entry.offer.reference, entry.quoteAt ?? entry.updated,
+  ]);
+}

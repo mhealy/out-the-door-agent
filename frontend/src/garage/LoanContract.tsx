@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, FilePenLine, Printer, RotateCcw } from "lucide-react";
 
+import { quoteBasis } from "./continuity";
 import { checkContract } from "./api";
 import { contractInput, emptyContract, exampleContract, readContract, type ContractFields, type ContractInput } from "./contract";
 import { ContractReport } from "./ContractReport";
@@ -13,7 +13,7 @@ import "./contract.css";
 
 type Source = {
   id: string; label: string; kind: "custom" | "practice" | "cash" | "finance" | "option";
-  description: string; fields: ContractFields;
+  description: string; fields: ContractFields; basis?: string;
 };
 
 function useSources(visitId?: string) {
@@ -31,7 +31,7 @@ function useSources(visitId?: string) {
     const cash = !!eligibleTotal(entry.check);
     const label = [entry.dealer, entry.offer.reference || entry.vehicle, money(price)].join(" · ");
     sources.push({
-      id: "quote:" + entry.offer.id, label, kind: cash ? "cash" : "finance",
+      id: "quote:" + entry.offer.id, basis: quoteBasis(entry), label, kind: cash ? "cash" : "finance",
       description: [entry.dealer, entry.vehicle, entry.offer.reference, cash ? "Cash quote" : "Dealer financing required"]
         .filter(Boolean).join(" · "),
       fields: { ...emptyContract, price },
@@ -39,7 +39,7 @@ function useSources(visitId?: string) {
   }
   if (!visitId) for (const { id, name, saved, loan } of plan.scenarios) {
     sources.push({
-      id: "option:" + id,
+      id: "option:" + id, basis: JSON.stringify([name, saved, loan]),
       label: `${name} · ${loan.months} months at ${loan.apr}%`, kind: "option",
       description: `${name} · Saved ${dateText(saved)}`,
       fields: {
@@ -56,23 +56,28 @@ function useSources(visitId?: string) {
 export default function LoanContract({ visitId, onBack }: { visitId?: string; onBack?: () => void }) {
   const { sample, link, report } = useGarage();
   const sources = useSources(visitId);
-  const [selected, select] = useState(visitId ? "quote:" + visitId : sample ? "practice" : "custom");
-  const source = sources.find((s) => s.id === selected);
+  const [original, select] = useState(() => {
+    const initial = visitId ? "quote:" + visitId : sample ? "practice" : "custom";
+    return sources.find((s) => s.id === initial);
+  });
+  const source = sources.find((s) => s.id === original?.id);
   const [fields, setFields] = useState(() => source?.fields ?? emptyContract);
-  const [submitted, submit] = useState<ContractInput | null>(null);
+  const [submitted, submit] = useState<{ input: ContractInput; result: ReturnType<typeof readContract> } | null>(null);
+  const [pending, setPending] = useState(false);
+  const active = useRef<AbortController | null>(null);
   const [modified, markModified] = useState(false);
   const [problem, warn] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const fixed = !!source && ["option", "cash", "finance"].includes(source.kind);
-  const changed = !source || (fixed && source.fields.price !== fields.price);
-  const check = useQuery({
-    queryKey: ["contract", submitted], enabled: !!submitted && !changed,
-    queryFn: async ({ signal }) => readContract(await checkContract(submitted!, signal), submitted!),
-    gcTime: 0, staleTime: Infinity, retry: false,
-  });
-  const data = submitted && !changed && !check.error ? check.data : undefined;
+  const changed = !source || !original || source.basis !== original.basis || source.kind !== original.kind ||
+    (fixed && source.fields.price !== fields.price);
+  const data = changed ? undefined : submitted?.result;
+  // Disclosure checks are explicit submissions. A resuming tab, reconnect
+  // or purchase recheck must never submit these figures a second time.
+  useEffect(() => () => active.current?.abort(), [changed]);
 
   function edit(next: ContractFields) {
+    active.current?.abort();
     submit(null);
     warn("");
     setFields(next);
@@ -80,18 +85,36 @@ export default function LoanContract({ visitId, onBack }: { visitId?: string; on
   function switchTo(id: string) {
     const next = sources.find((s) => s.id === id);
     if (!next) return;
-    if (source && modified && !window.confirm("Clear these figures and start again?")) return;
+    if (modified && !window.confirm("Clear these figures and start again?")) return;
     edit(next.fields);
     markModified(false);
-    select(id);
+    select(next);
   }
-  function run() {
+  function detach() {
+    // The disclosure can be long. Keep the buyer's work but require a new
+    // price and drop any terms that came from a saved loan.
+    const reset = original?.kind === "option" ? {
+      down: "", trade: false, trade_value: "", trade_payoff: "",
+      compare: false, expected_apr: "", expected_months: "",
+    } : {};
+    edit({ ...fields, ...reset, price: "" });
+    select(sources.find((s) => s.kind === "custom"));
+  }
+  async function run() {
+    if (changed || active.current) return;
+    const current = new AbortController();
+    active.current = current;
+    warn("");
     try {
-      if (changed || check.isFetching) return;
-      if (check.error) void check.refetch();
-      else submit(contractInput(fields));
+      const input = contractInput(fields);
+      setPending(true);
+      const raw = await checkContract(input, current.signal);
+      if (!current.signal.aborted) submit({ input, result: readContract(raw, input) });
     } catch (err) {
-      warn(err instanceof Error ? err.message : "Check your figures and try again.");
+      if (!current.signal.aborted) warn(err instanceof Error ? err.message : "Check your figures and try again.");
+    } finally {
+      active.current = null;
+      setPending(false);
     }
   }
   const results = !!data;
@@ -115,16 +138,19 @@ export default function LoanContract({ visitId, onBack }: { visitId?: string; on
       </div>
     </div>
     {changed || !source ? <section className="card pause">
-      <Alert>The original price is no longer available. Choose a current, reviewed offer or start with your own figures.</Alert>
-      <button className="btn primary" onClick={() => switchTo("custom")}>Enter figures</button>
+      <Alert>The starting point changed or is no longer available. Recheck the price and terms before comparing this contract.</Alert>
+      {modified && <button className="btn primary" onClick={detach}>
+        {original?.kind === "option" ? "Keep disclosure without loan terms" : "Keep figures without the quote"}
+      </button>}
+      {source && <button className="btn ghost" onClick={() => switchTo(source.id)}>Start from the current offer</button>}
     </section> : submitted && data ?
-      <ContractReport input={submitted} check={data} asOf={report.as_of} description={source.description}
+      <ContractReport input={submitted.input} check={data} asOf={report.as_of} description={source.description}
         practice={source.kind === "practice" || (sample && source.kind !== "custom")} /> :
       <DisclosureForm fields={fields} update={(patch) => { markModified(true); edit({ ...fields, ...patch }); }}
         option={source.kind === "option"} fixed={fixed}
-        pending={check.isFetching} error={problem || check.error?.message} run={run}>
+        pending={pending} error={problem} run={() => void run()}>
         <label className="field">Starting point
-          <select value={selected} onChange={(event) => switchTo(event.target.value)}>
+          <select value={source.id} onChange={(event) => switchTo(event.target.value)}>
             {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>

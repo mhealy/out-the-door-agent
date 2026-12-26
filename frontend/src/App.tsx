@@ -8,7 +8,7 @@ import {
 
 import { compare, getExample } from "./garage/api";
 import { markUrl, portable } from "./garage/edition";
-import { backup, download, forget, loadPlans, remember, rememberedPlan, save } from "./garage/library";
+import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
 import { exampleId, type Plan } from "./garage/model";
 import { GarageContext, type Panel } from "./garage/workspace";
 import { Alert, Pending } from "./garage/ui";
@@ -43,10 +43,11 @@ function Workspace() {
   const [notice, notify] = useState("");
   const [remembered, setRemembered] = useState(rememberedPlan);
   const library = useQuery({
-    queryKey: libraryKey, queryFn: loadPlans, retry: false, staleTime: 0,
+    queryKey: libraryKey, queryFn: loadLibrary, retry: false, staleTime: 0,
     enabled: !isAgent || panel?.kind === "library",
   });
-  const plans = library.data ?? [];
+  const plans = library.data?.plans ?? [];
+  const unreadable = library.data?.unreadable ?? 0;
   const [copies, setCopies] = useState<Record<string, number>>({});
   const needCopy = portable ? plans.filter((item) => copies[item.id] !== item.revision) : [];
   const unsaved = needCopy.length > 0;
@@ -165,8 +166,10 @@ function Workspace() {
         cache.setQueryData(key, { ...report.data, results }, { updatedAt: 1 });
       }
     }
-    cache.setQueryData<Plan[]>(libraryKey, (current = []) =>
-      [next, ...current.filter((p) => p.id !== next.id)]);
+    cache.setQueryData<Library>(libraryKey, (current) => ({
+      plans: [next, ...(current?.plans ?? []).filter((p) => p.id !== next.id)],
+      unreadable: current?.unreadable ?? 0,
+    }));
     refresh();
     if (next.id !== plan?.id || isAgent) choose(next.id);
     show(addFirst ? { kind: "offer", original: next } : null);
@@ -176,7 +179,10 @@ function Workspace() {
   async function discard(original: Plan) {
     await forget(original);
     const others = plans.filter((item) => item.id !== original.id);
-    cache.setQueryData(libraryKey, others);
+    cache.setQueryData<Library>(libraryKey, (current) => ({
+      plans: (current?.plans ?? plans).filter((item) => item.id !== original.id),
+      unreadable: current?.unreadable ?? 0,
+    }));
     cache.removeQueries({ queryKey: ["review", original.id] });
     refresh();
     if (plan?.id === original.id || remembered === original.id) choose(others[0]?.id ?? exampleId);
@@ -234,7 +240,12 @@ function Workspace() {
         <div className="agent-root"><AgentDemo /></div>
       </Suspense> :
         <main className="frame garage-main">
-          {library.error && <Alert>Browser storage is unavailable. You can explore the example, but saving needs access to site data.</Alert>}
+          {library.error && <Alert>{library.error.name === "VersionError"
+            ? "A newer version has opened this garage. Reload the latest app to access your purchases."
+            : "Browser storage is unavailable. You can explore the example, but saving needs access to site data."}</Alert>}
+          {unreadable > 0 && pathname !== "/visit" && <div className="recovery-notice screen-only">
+            <Alert>{unreadable === 1 ? "1 purchase needs recovery." : `${unreadable} purchases need recovery.`} Open My garage for options. Your other saved purchases are available.</Alert>
+          </div>}
           {explicitId && explicitId !== exampleId && !library.isPending && !personal &&
             <Alert>That purchase isn’t saved in this browser. This is the example garage.</Alert>}
           {failure && personal && pathname !== "/visit" ?
@@ -264,7 +275,7 @@ function Workspace() {
                 !report.data?.results.some((check) => check === panel.entry.check)} />
           : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
               show={show} choose={choose} commit={commit} discard={discard}
-              exportPlan={exportPlan} needCopy={needCopy} />)}
+              exportPlan={exportPlan} needCopy={needCopy} unreadable={unreadable} />)}
     </Suspense>
     {notice && <div className="toast" role="status">{notice}</div>}
   </>;

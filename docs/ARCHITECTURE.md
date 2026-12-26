@@ -39,6 +39,12 @@ and cannot be edited into a personal purchase.
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
+  Database version 2 retains the original store and prevents version 1 tabs
+  from silently removing newer fields. Each stored purchase is read separately.
+  A damaged record stays out of the query cache and cannot be overwritten or
+  deleted through normal edits. Recovery copies only intact, unambiguous
+  listings and resets quote review. Raw recovery downloads are separate
+  from normal backups.
 - `contact.ts` keeps drafts and explicitly recorded messages outside the offer
   sent for checks. Only the latest request can be open. Follow-up dates use
   the buyer's local calendar. A reply comparison requires the same vehicle,

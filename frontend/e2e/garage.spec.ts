@@ -751,6 +751,57 @@ test("a lower revised price cannot hide new conditions or inherit the first revi
   await expectAccessible(page);
 });
 
+test("one damaged purchase leaves the garage usable and intact quotes can be recovered privately", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const original = page.url();
+  const id = new URL(original).searchParams.get("plan")!;
+  const contacts: string[] = [];
+  page.on("request", req => { if (req.postData()) contacts.push(req.postData()!); });
+  await page.evaluate((id) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open("out-the-door");
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("purchases", "readwrite");
+      const store = tx.objectStore("purchases");
+      const get = store.get(id);
+      get.onsuccess = () => {
+        const intact = get.result.listings[0];
+        store.put({ ...get.result, id: crypto.randomUUID(), name: "Should not render",
+          listings: [intact, { ...intact, notes: "private corrupted data", url: "javascript:alert(1)" }] });
+      };
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+    };
+    request.onerror = () => reject(request.error);
+  }), id);
+  await page.reload();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await expect(page.getByText(/1 purchase needs recovery/)).toBeVisible();
+  await button(page, "My garage").click();
+  await button(page, "Review recovery options").click();
+  await expect(dialog(page)).toContainText("1 intact offer");
+  await expect(dialog(page)).not.toContainText("Should not render");
+  await expectAccessible(page);
+  const download = page.waitForEvent("download");
+  await button(page, "Save recovery file").click();
+  const raw = await readFile(await (await download).path(), "utf8");
+  expect(raw).toContain("private corrupted data");
+  expect(raw).not.toContain(id);
+  await button(page, "Recover a copy").click();
+  await expect(page.getByRole("heading", { name: "Recovered purchase" })).toBeVisible();
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Review Sunnyvale/ })).toBeVisible();
+  expect(contacts.join(" ")).not.toMatch(/private corrupted|Should not render|javascript:/);
+  await page.goto(original);
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await expect(page.getByText(/1 purchase needs recovery/)).toBeVisible();
+});
+
 test("two tabs show current data and a stale edit can be rescued without overwriting", async ({ page, context }) => {
   await start(page);
   await button(page, "Save listing").click();

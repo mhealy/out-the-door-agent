@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { type Commit, useAction } from "./actions";
 import { markUrl, portable } from "./edition";
-import { readBackup } from "./library";
+import { download, readBackup, readRecovery, type Recovery } from "./library";
 import { blankPlan, exampleId, type Plan } from "./model";
 import { Alert, dateText, Modal, money, MoneyField } from "./ui";
 import type { Panel } from "./workspace";
@@ -19,15 +19,17 @@ type Props = {
   discard: (original: Plan) => Promise<void>;
   exportPlan: (plan: Plan) => void;
   needCopy: Plan[];
+  unreadable: number;
 };
 
-export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit, discard, exportPlan, needCopy }: Props) {
+export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit, discard, exportPlan, needCopy, unreadable }: Props) {
   const current = "original" in panel ? panel.original : null;
   const [name, setName] = useState(current?.name ?? "");
   const [location, setLocation] = useState(current?.location ?? "");
   const suggestion = panel.kind === "settings" ? panel.suggestedBudget : undefined;
   const [budget, setBudget] = useState(suggestion ?? current?.budget ?? "");
   const [restore, setRestore] = useState<Plan | null>(null);
+  const [recovery, setRecovery] = useState<Recovery[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const { run, pending, error, setError } = useAction();
   const close = () => show(null);
@@ -67,6 +69,31 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
     };
     return <Modal eyebrow={portable ? "Only in this tab" : "Saved in this browser"} title="My garage" onClose={close} busy={pending}>
       <div className="modal-body library">
+        {unreadable > 0 && <section aria-label="Purchase recovery" className="inset stack recovery">
+          <h3>{unreadable === 1 ? "One purchase couldn’t be read" : `${unreadable} purchases couldn’t be read`}</h3>
+          {!recovery ? <button type="button" className="btn ghost" disabled={pending}
+            onClick={() => void run(async () => setRecovery(await readRecovery()))}>Review recovery options</button> :
+            <>
+              <p className="hint">A recovery file contains private, unverified data for manual repair. You can’t import it as a backup. The original stays in this browser.</p>
+              {recovery.length === 0 && <p role="status">All purchases can be read now. Reload to refresh your garage.</p>}
+              {recovery.map(({ candidate, file }, index) => {
+                const count = candidate?.listings.length ?? 0;
+                return <div key={index} className="stack">
+                  <strong>Record {index + 1} · {count} intact {count === 1 ? "offer" : "offers"}</strong>
+                  {candidate && <>
+                    <p>{candidate.listings.map((v) => v.dealer).join(", ")}</p>
+                    <p className="hint">Recover just these offers in a new purchase. Review the figures again before comparing. Budget and loan options are left out.</p>
+                  </>}
+                  {file ? <button className="btn ghost" disabled={pending} onClick={() =>
+                    download(file, `outthedoor-recovery-${index + 1}.json`, "application/json")}>
+                    <Download/>Save recovery file
+                  </button> : <p className="hint">This record can’t be saved to a JSON file.</p>}
+                  {candidate && <button className="btn primary" disabled={pending} onClick={() =>
+                    void run(() => commit(candidate, "Recovered a copy. Review each offer before comparing."))}>Recover a copy</button>}
+                </div>;
+              })}
+            </>}
+        </section>}
         {plans.map((item) => <div className="library-row" key={item.id}>
           <button className="library-link" onClick={() => choose(item.id)} disabled={pending}>
             <FolderOpen aria-hidden/>

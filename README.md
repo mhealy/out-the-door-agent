@@ -78,6 +78,10 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   address. Switching between `localhost`, `127.0.0.1`, a preview, or another port
   can show a different garage. Back up each purchase in **My garage** before
   switching devices or clearing data. Restore always creates a new copy.
+- If a purchase can’t be read, **My garage → Review recovery options** can
+  copy intact offers to a new purchase. Review the figures again. Keep the
+  original and any raw recovery file for manual repair. A raw recovery file
+  can contain invalid data and cannot be imported as a normal backup.
 - Backups are plain JSON and include quote text, earlier versions, messages and notes.
   Keep them private. Comparison exports and printouts may reveal your remaining
   budget. Use the visit sheet when a dealer needs a copy.

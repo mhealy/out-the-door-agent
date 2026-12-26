@@ -6,10 +6,10 @@ const id = z.string().regex(/^[\w-]{1,64}$/);
 const shortName = z.string().trim().min(1).max(120);
 const link = z.union([
   z.literal(""),
-  z.url({ protocol: /^https?$/ }).max(2048).refine((text) => {
+  z.url({ protocol: /^https?$/ }).max(2048).pipe(z.string().refine((text) => {
     const url = new URL(text);
     return !url.username && !url.password;
-  }),
+  })),
 ]);
 
 export const chargeLabels = {

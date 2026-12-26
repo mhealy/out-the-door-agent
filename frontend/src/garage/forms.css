@@ -38,6 +38,9 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .library-link small { font-size: 11px; padding: 3px 6px; background: var(--mint); color: var(--green); margin-left: 6px; border-radius: 6px; }
 .library-link span span { font-size: 13px; color: var(--subtle); margin-top: 2px; }
 .library > :is(.hint, .inset, .alert) { margin-top: 16px; }
+.recovery-notice { margin-bottom: 20px; }
+.library .recovery, .recovery .stack { gap: 10px; }
+.recovery .stack { border-top: 1px solid var(--line); padding-top: 12px; }
 .fields { display: grid; gap: 16px; }
 .fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .field, .line-head, .term-picker strong {

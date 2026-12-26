@@ -84,6 +84,7 @@ export function reconciledCosts(quote: Quote, row: Check) {
 // quote and amount it describes, even if an older API or proxy misbehaves.
 function matches(row: Check, offer: Listing["offer"], asOf: string, budget: string | null) {
   const { quote } = offer;
+  if (row.issues.some((issue) => issue.excerpts?.some((line) => !line || !quote?.source.includes(line)))) return false;
   const links = anchors(quote?.source ?? "", row.evidence, row.evidence_locations);
   if (!links || links.some(({ field }) => !supports(quote, field, row.evidence[field]))) return false;
   const eligible = row.status === "ready";

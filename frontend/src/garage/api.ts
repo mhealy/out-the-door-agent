@@ -34,10 +34,11 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
   return value as T;
 }
 
-export type Capabilities = { demo_mode: "sample" | "live"; ai_available: boolean };
+const capabilities = z.object({ demo_mode: z.enum(["sample", "live"]), ai_available: z.boolean() });
+export type Capabilities = z.infer<typeof capabilities>;
 
-export function getCapabilities() {
-  return request<Capabilities>("/capabilities");
+export async function getCapabilities() {
+  return capabilities.parse(await request("/capabilities"));
 }
 export async function getExample() {
   return parseExample(await request("/buyer/example"));
@@ -59,7 +60,18 @@ const suggestion = z.object({
 });
 
 export async function readQuote(text: string, mode: "local" | "openai", signal?: AbortSignal) {
-  return suggestion.parse(await request("/buyer/read", { text, mode }, signal));
+  const draft = suggestion.parse(await request("/buyer/read", { text, mode }, signal));
+  // Only Pydantic's trimming of surrounding whitespace is expected. Never
+  // replace private edits with the server's echo or evidence for another reply.
+  const source = draft.quote.source;
+  const start = text.indexOf(source);
+  const excerpts = [...Object.values(draft.evidence), ...draft.fine_print];
+  if (draft.quote.reviewed || !source || start < 0 ||
+      !/^\p{White_Space}*$/u.test(text.slice(0, start) + text.slice(start + source.length)) ||
+      excerpts.some((item) => !item.trim() || !source.includes(item))) {
+    throw new Error("Couldn’t verify the reading against this text. Your edits are intact. Please check the quote manually.");
+  }
+  return { ...draft, quote: { ...draft.quote, source: text } };
 }
 
 export type PaymentPlan = {

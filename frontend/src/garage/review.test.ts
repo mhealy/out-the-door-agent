@@ -120,6 +120,17 @@ describe("the boundary between saved offers and their current checks", () => {
     expect(() => readReport(review, current, "22000")).toThrow(/verify/i);
   });
 
+  it("does not display excerpts from a stale reply, even on an excluded price", () => {
+    const quoteText = "For stock #204. Requires financing.";
+    const row = { ...verified, status: "conditional", rank: null, restrictions: ["finance"],
+      effective_terms: "finance", issues: [{ code: "conditional", detail: "Financing required",
+        request: null, excerpts: ["Requires financing."] }] };
+    const data = { ...review, results: [row], best_ids: [] };
+    const entry = { ...offers[0], quote: { ...quote, source: quoteText } };
+    expect(readReport(data, [entry]).results[0].issues[0].excerpts).toEqual(["Requires financing."]);
+    expect(() => readReport(data, [offers[0]])).toThrow(/verify/i);
+  });
+
   it("rejects a real source excerpt linked to the wrong saved charge", () => {
     const current = [{ ...offers[0], quote: { ...quote, source: "Doc $100. Tax $2,000.50." } }, offers[1]];
     const linked = (first: string, second: string) => ({

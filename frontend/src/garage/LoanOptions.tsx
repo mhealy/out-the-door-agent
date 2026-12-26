@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BookmarkPlus, Trash2 } from "lucide-react";
+import { BookmarkPlus, Landmark, Trash2 } from "lucide-react";
 
 import { useAction } from "./actions";
 import { compareLoans, type LoanSummary } from "./api";
@@ -32,7 +33,18 @@ function Figures({ row, loan, compare }: { row: LoanSummary; loan: Loan; compare
 export function LoanOptions({ input, valid, load }: {
   input: Loan; valid: boolean; load: (loan: Loan) => void;
 }) {
-  const { sample, plan, commit } = useGarage();
+  const { sample, plan, commit, link } = useGarage();
+  const [params] = useSearchParams();
+  const section = useRef<HTMLElement>(null);
+  const showing = params.get("show") === "options";
+  useEffect(() => {
+    if (!showing) return;
+    const frame = requestAnimationFrame(() => {
+      section.current?.focus({ preventScroll: true });
+      section.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [showing]);
   const [temporary, setTemporary] = useState<Scenario[]>([]);
   const [name, setName] = useState("");
   const [removing, remove] = useState("");
@@ -65,11 +77,14 @@ export function LoanOptions({ input, valid, load }: {
     });
   }
 
-  return <section className={`card scenarios${options.length ? "" : " screen-only"}`}>
+  return <section ref={section} tabIndex={-1} aria-label="Saved financing options" className={`card scenarios${options.length ? "" : " screen-only"}`}>
     <div className="scenario-header">
       <div>
         <h2>Compare financing options</h2>
-        <p className="hint screen-only">Try a rebate against a lower APR. {sample
+        <Link className="text-btn screen-only" to={link("/financing/discount") + "&against=lender"}>
+          <Landmark/>Compare a dealer loan with my lender
+        </Link>
+        <p className="hint screen-only">{sample
           ? "Sample options clear when you leave this page."
           : "Save up to four estimates with this purchase. Prices stay as entered."}</p>
       </div>

@@ -206,6 +206,10 @@ function Workspace() {
 
   const failure = (sample && example.error) || report.error;
   const ready = plan && report.data && !library.isPending;
+  // Saving lender comparisons updates the purchase, not the dealer's terms.
+  const discountOffer = isDiscount && params.get("offer");
+  const discountKey = discountOffer ?
+    discountOffer + ":" + plan?.listings.find((entry) => entry.offer.id === discountOffer)?.updated : "custom";
   const entries = ready ? plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })) : [];
   return <>
     <a className="skip" href="#main" onClick={portable ? (e) => {
@@ -271,7 +275,7 @@ function Workspace() {
               {report.isPlaceholderData && <Pending>Rechecking current offers…</Pending>}
               <div hidden={report.isPlaceholderData} inert={report.isPlaceholderData}>
                 <Suspense fallback={<Pending />}>
-                  {isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={params.has("offer") ? `${params.get("offer")}:${plan.revision}` : "custom"} /> :
+                  {isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={discountKey} /> :
                     pathname === "/visit" ? <DealerVisit /> : pathname === "/compare" ? <Comparison /> :
                     pathname === "/financing" ? <Financing /> : <Overview />}
                 </Suspense>

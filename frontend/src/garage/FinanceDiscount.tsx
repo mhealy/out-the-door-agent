@@ -3,7 +3,9 @@ import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BadgeDollarSign, ChevronRight, Printer, RotateCcw } from "lucide-react";
 
-import { discountCheck, type DiscountInput } from "./api";
+import { LenderResults } from "./LenderResults";
+import { lenderInputs } from "./lenders";
+import { discountCheck, estimate, type DiscountInput } from "./api";
 import { DiscountResults } from "./DiscountResults";
 import { amountSchema, cents } from "./model";
 import { Alert, CopyButton, dateText, MoneyField, money, Pending } from "./ui";
@@ -16,6 +18,13 @@ const questions = [
   "For the financed price, what APR, term and minimum amount financed are required? Are there any additional fees?",
   "How many payments must I make to keep the discount? Are there early payoff fees or any discounts I would have to repay?",
   "Please confirm the conditions and the expiration date in writing. Thank you!",
+].join("\n\n");
+
+const lenderQuestions = [
+  "Could you send two itemized totals for this vehicle, one with dealer financing and one using my own lender?",
+  "Please include all fees, taxes and required products before any down payment or trade.",
+  "Which discounts apply to each price? What rate, term and minimum amount must I finance through you?",
+  "Please confirm when each offer expires and whether there are any additional lender fees. Thank you!",
 ].join("\n\n");
 
 const practice = { cash_price: "32000", finance_price: "30000", down: "3000", apr: "7.25", months: "60" };
@@ -36,12 +45,25 @@ function problem(input: DiscountInput) {
 
 export default function FinanceDiscount() {
   const { entries, link, sample, report: review } = useGarage();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const lender = params.get("against") === "lender";
+  const toggle = (showLender: boolean) => {
+    if (lender === showLender) return;
+    const next = new URLSearchParams(params);
+    if (showLender) next.set("against", "lender");
+    else next.delete("against");
+    setParams(next);
+  };
+  const prompts = lender ? lenderQuestions : questions;
+  const offerPath = link("/financing/discount") + (lender ? "&against=lender" : "");
   const id = params.get("offer");
   const choices = entries.filter((entry) => entry.check.finance_price);
   const offer = choices.find((entry) => entry.offer.id === id);
   const missing = !!id && !offer;
   const initial = sample && !id ? practice : empty;
+  const firstOutside = sample && !id ? { price: "32000", apr: "4.49", months: "48" } :
+    { price: "", apr: "", months: "60" };
+  const [outside, setOutside] = useState(firstOutside);
   const [terms, setTerms] = useState(initial);
   const [confirmed, confirm] = useState(false);
   const [after, setAfter] = useState("");
@@ -57,15 +79,24 @@ export default function FinanceDiscount() {
     finance_price: offer?.check.finance_price ?? terms.finance_price,
     early: confirmed && validEarly ? { after: Number(after), fee } : null,
   };
-  const message = problem(input);
-  const key = JSON.stringify(input);
+  const pair = lenderInputs(input, outside);
+  const message = lender ? pair.message : problem(input);
+  const key = JSON.stringify(lender ? pair.loans : input);
   const [settled, settle] = useState(key);
   useEffect(() => {
     const timer = setTimeout(() => settle(key), 200);
     return () => clearTimeout(timer);
   }, [key]);
   const report = useQuery({
-    queryKey: ["discount", key], queryFn: ({ signal }) => discountCheck(input, signal),
+    queryKey: ["discount", key],
+    queryFn: async ({ signal }) => {
+      if (lender && pair.loans) {
+        const [dealer, bank] = pair.loans;
+        const plans = await Promise.all([estimate(dealer, signal), estimate(bank, signal)]);
+        return { kind: "lender" as const, loans: pair.loans, plans };
+      }
+      return { kind: "cash" as const, comparison: await discountCheck(input, signal) };
+    },
     enabled: !missing && !message && key === settled, retry: false, gcTime: 60_000, staleTime: 60_000,
   });
   const result = !missing && !message && !report.isFetching && !report.error && report.data;
@@ -77,13 +108,14 @@ export default function FinanceDiscount() {
   function reset() {
     clearPayoff();
     setTerms(initial);
+    setOutside(firstOutside);
   }
 
   return <div className="finance-page discount-page">
     <div className="page-heading">
       <div>
         <Link className="crumb" to={link("/financing")}><ArrowLeft/>Financing{sample && " · Sample"}</Link>
-        <h1>Cash or dealer financing?</h1>
+        <h1>{lender ? "Dealer or my lender?" : "Cash or dealer financing?"}</h1>
       </div>
       {!missing && <div className="button-line screen-only">
         <button className="btn ghost" onClick={reset}><RotateCcw/>Reset</button>
@@ -92,7 +124,7 @@ export default function FinanceDiscount() {
     </div>
     {missing ? <section className="card pause">
       <Alert>This offer is unavailable. Only current, reviewed quotes with dealer financing as their sole restriction can supply a price here.</Alert>
-      <Link className="btn ghost" to={link("/financing/discount")}>Enter separate prices</Link>
+      <Link className="btn ghost" to={offerPath}>Enter separate prices</Link>
     </section> : <>
       <p className="print-only discount-context">
         <strong>{sample ? "Practice figures" : "Buyer estimate"}</strong>
@@ -104,6 +136,10 @@ export default function FinanceDiscount() {
         <div className="stack">
           <section className="card loan-inputs stack">
             <h2>Two prices, one car</h2>
+            <div className="segment" role="group" aria-label="Alternative to dealer financing">
+              <button aria-pressed={!lender} onClick={() => toggle(false)}>Pay cash</button>
+              <button aria-pressed={lender} onClick={() => toggle(true)}>My lender</button>
+            </div>
             <p className="hint">Use itemized totals including taxes, fees and required products. Enter prices before any down payment or trade.</p>
             {sample && <p className="example-note">Practice figures · Replace them to try your own numbers.</p>}
             {offer && <div className="inset discount-quote">
@@ -113,9 +149,11 @@ export default function FinanceDiscount() {
               </div>
               <strong>{money(offer.check.finance_price, true)}</strong>
             </div>}
+            {lender && <p className="hint">Confirm the price available with your bank or credit union. It may differ from the cash price.</p>}
             <div className={offer ? "field" : "fields two"}>
-              <MoneyField label="Cash total" value={terms.cash_price} placeholder="All-in cash price" positive required
-                onChange={(cash_price) => update({ cash_price })}/>
+              {lender ? <MoneyField label="Price with my lender" value={outside.price} placeholder="Outside financing" positive required
+                onChange={(price) => setOutside({ ...outside, price })}/> : <MoneyField label="Cash total" value={terms.cash_price} placeholder="All-in cash price" positive required
+                onChange={(cash_price) => update({ cash_price })}/>}
               {!offer && <MoneyField label="Finance-only total" value={terms.finance_price} placeholder="Before interest" positive required
                 onChange={(finance_price) => update({ finance_price })}/>}
             </div>
@@ -124,17 +162,27 @@ export default function FinanceDiscount() {
                 <input inputMode="decimal" value={terms.apr} placeholder="Annual rate" maxLength={8}
                   onChange={(event) => update({ apr: event.target.value.replace(/%$/, "") })}/>
               </label>
-              <label className="field">Loan term (months)
+              <label className="field">{lender ? "Dealer term (months)" : "Loan term (months)"}
                 <input type="number" value={terms.months} min={1} max={120} inputMode="numeric"
                   onChange={(event) => update({ months: event.target.value })}/>
               </label>
             </div>
+            {lender && <div className="fields two">
+              <label className="field">My APR (%)
+                <input inputMode="decimal" value={outside.apr} placeholder="Annual rate" maxLength={8}
+                  onChange={(event) => setOutside({ ...outside, apr: event.target.value.replace(/%$/, "") })}/>
+              </label>
+              <label className="field">My loan term (months)
+                <input type="number" value={outside.months} min={1} max={120} inputMode="numeric"
+                  onChange={(event) => setOutside({ ...outside, months: event.target.value })}/>
+              </label>
+            </div>}
             <MoneyField label="Cash down" value={terms.down} placeholder="0" onChange={(down) => update({ down })}/>
-            <label className="check-field">
+            {!lender && <label className="check-field">
               <input type="checkbox" checked={confirmed} onChange={(event) => confirm(event.target.checked)}/>
               <span><strong>I confirmed the payoff terms</strong>I know how long I need to keep the loan for the discount and what an early payoff costs.</span>
-            </label>
-            {confirmed && <>
+            </label>}
+            {!lender && confirmed && <>
               <div className="fields two">
                 <label className="field">Required payments
                   <input type="number" min={1} max={input.months} inputMode="numeric" value={after} placeholder="At least 1"
@@ -149,13 +197,15 @@ export default function FinanceDiscount() {
           <section className="card stack payoff-questions screen-only">
             <h2>Get the terms in writing</h2>
             <details className="disclosure"><summary>Preview questions <ChevronRight size={15}/></summary>
-              <div className="stack"><p className="notes">{questions}</p></div>
+              <div className="stack"><p className="notes">{prompts}</p></div>
             </details>
-            <CopyButton value={questions} label="Copy dealer questions" className="btn ghost"/>
+            <CopyButton value={prompts} label="Copy dealer questions" className="btn ghost"/>
           </section>
         </div>
         <div className="loan-output">
-          {result ? <DiscountResults result={result} input={input} key={key}/> :
+          {result && result.kind === "lender" ?
+            <LenderResults loans={result.loans} plans={result.plans} key={key}/> :
+            result ? <DiscountResults result={result.comparison} input={input} key={key}/> :
             <div className="card pause" role="status">
               {message ? <><BadgeDollarSign size={35}/><p>{message}</p></> :
                 report.error ? <>
@@ -165,15 +215,16 @@ export default function FinanceDiscount() {
             </div>}
         </div>
       </div>
-      {offer && <Link className="text-btn screen-only" to={link("/financing/discount")}>Compare other prices <ChevronRight/></Link>}
+      {offer && <Link className="text-btn screen-only" to={offerPath}>Compare other prices <ChevronRight/></Link>}
       {!offer && choices.length > 0 && <section className="card payoff-questions stack screen-only">
         <h2>Start from a reviewed financing price</h2>
         {choices.map((item) => <Link className="text-btn" key={item.offer.id}
-          to={link("/financing/discount") + "&offer=" + item.offer.id}>
+          to={offerPath + "&offer=" + item.offer.id}>
           {item.dealer} · {money(item.check.finance_price)} <ChevronRight/></Link>)}
       </section>}
       <p className="hint discount-limits">
-        These estimates compare total dollars for the same vehicle. They assume fixed monthly interest, no trade-in, no fees outside the totals and any flat payoff fee you entered. They don’t account for interest earned on cash. Check the minimum amount financed, discount agreement and actual payoff with the lender. No cash rankings change.
+        {lender ? <>Estimates assume fixed monthly interest, the same down payment, no trade, no early payoff and no fees outside the two prices. Check that both loans meet the lender’s minimums. Neither estimate changes the cash ranking.</> :
+          <>These estimates compare total dollars for the same vehicle. They assume fixed monthly interest, no trade-in, no fees outside the totals and any flat payoff fee you entered. They don’t account for interest earned on cash. Check the minimum amount financed, discount agreement and actual payoff with the lender. No cash rankings change.</>}
       </p>
     </>}
   </div>;

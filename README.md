@@ -76,7 +76,9 @@ purchase has a **Check a quote** shortcut on its overview.
    last payment. See which cash quotes fit and decide whether to update the
    purchase budget. **Check a dealer discount** compares the written cash
    and finance-only totals for one car. It shows when interest consumes
-   the discount and what a permitted early payoff could cost.
+   the discount and what a permitted early payoff could cost. Choose **My
+   lender** to compare a bank or credit union offer with dealer financing,
+   see what you’d owe at any month and save both loan estimates.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
    vehicle ID and each charge at the dealership. The sheet omits your budget,
    notes, other offers and original correspondence.

@@ -217,6 +217,14 @@ The final payment carries no early fee. The service withholds early results
 until the buyer supplies the first permitted payment and fee. This scenario
 assumes no trade and no additional interest between payment and payoff.
 
+The alternative lender comparison uses two independently checked
+`POST /buyer/finance` schedules. Both use the same down payment, zero
+trade and no extra payments. The buyer supplies a separate price for
+outside financing. The page waits for both schedules, shows the price and
+interest differences in cents and plots the principal owed after any
+payment. Personal purchases can save both input snapshots in one write
+when two slots are available. Neither loan changes eligibility for cash.
+
 ### Loan contract check
 
 `POST /buyer/finance/contract` takes amounts, payment counts and an optional

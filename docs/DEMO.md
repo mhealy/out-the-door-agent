@@ -59,6 +59,19 @@ writing. Check that you qualify for the discount at the amount financed.
 Confirm an actual dated payoff with your lender. A daily interest loan
 can have a different payoff amount.
 
+### What if I bring my own loan?
+
+Choose **My lender** on the same screen, then **Reset**. In the example
+the bank finances a $32,000 price at 4.49% for 48 months with the same
+$3,000 down. The dealer’s first payment is $123.35 lower. Over the full
+term, the bank saves $533.24. Move the slider to month 36 to see how
+much you’d still owe on each loan.
+
+Change just the bank term to 60 months. The dealer now costs $161.53
+less overall. With your own quotes, get the outside-financing price in
+writing. You can save both estimates in the purchase and print the
+comparison. Saving terms keeps them as entered even if the quote changes.
+
 ## Use your own numbers
 
 1. Choose **New purchase**. For a rehearsal, call it “Civic Sport” and set a

@@ -355,6 +355,76 @@ test("makes AI an explicit, cancellable choice and preserves the worksheet on va
   expect(calls).toEqual(["openai"]);
 });
 
+test("a monthly limit covers the last payment, shows eligible quotes and transfers the price", async ({ page }) => {
+  const inputs: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/buyer/finance/limit")) inputs.push(request.postDataJSON());
+  });
+  await page.goto("/financing");
+  await button(page, "Find my price limit").click();
+  await field(page, "Monthly payment limit").fill("500");
+  await field(page, "Cash down").fill("3000");
+  await expect(page.getByRole("heading", { name: "$28,554.36" })).toBeVisible();
+  await expect(page.locator(".loan-output")).toContainText("$4,445.64");
+  await expect(page.locator(".terms-comparison")).toContainText("$36,671.31");
+  expect(inputs.at(-1)).toEqual({ monthly: "500", down: "3000", months: 60, apr: "6.5", trade_value: "0", trade_payoff: "0" });
+  const offers = page.getByRole("region", { name: "Reviewed quotes against the limit" });
+  await expect(offers).toContainText("Baytown Hyundai");
+  await expect(offers).toContainText("$11,760.64 over");
+  await expect(offers).not.toContainText("Katy Hyundai");
+  await expectAccessible(page);
+  await field(page, "Trade loan payoff").fill("30000");
+  await expect(page.locator(".loan-output")).toContainText("No room for a vehicle");
+  await expect(button(page, "Use in payment estimate")).toHaveCount(0);
+  await field(page, "Trade loan payoff").fill("");
+  await field(page, "APR (%)").fill("6");
+  await field(page, "Cash down").fill("");
+  await field(page, "Monthly payment limit").fill("579.98");
+  await expect(page.getByRole("heading", { name: "$29,999.78" })).toBeVisible();
+  await button(page, "Use in payment estimate").click();
+  await expect(field(page, "Out-the-door price")).toHaveValue("29999.78");
+  await expect(page.getByRole("heading", { name: /579\.98/ })).toBeVisible();
+  await page.getByText("Payment schedule", { exact: true }).click();
+  const schedule = page.getByRole("region", { name: "Amortization schedule" });
+  await expect(schedule.getByRole("row").last()).toContainText("$579.98");
+  await field(page, "Out-the-door price").fill("30000");
+  await expect(page.locator(".loan-figures")).toContainText("Final payment");
+  await expect(page.locator(".loan-figures")).toContainText("$580.27");
+  await button(page, "Find my price limit").click();
+  await offers.getByRole("button", { name: /Houston Hyundai/ }).click();
+  await page.getByRole("link", { name: "Estimate payments for this quote" }).click();
+  await expect(field(page, "Start with a price")).toHaveValue("houston-white");
+  await expect(field(page, "APR (%)")).toHaveValue("6");
+  await expect(page.locator(".loan-figures")).toContainText("$41,780");
+  await page.goto("/financing?plan=sample&offer=katy-blue");
+  await expect(page.getByText(/quote is unavailable for financing/)).toBeVisible();
+  await expect(field(page, "Out-the-door price")).toHaveValue("");
+  await expect(page.locator(".loan-figures")).toHaveCount(0);
+});
+
+test("a buyer can choose a new garage budget without losing the previous scenario", async ({ page }) => {
+  await start(page);
+  await button(page, "Save listing").click();
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await button(page, "Find my price limit").click();
+  await field(page, "Monthly payment limit").fill("500");
+  await field(page, "APR (%)").fill("0");
+  await field(page, "Trade-in value").fill("4000");
+  await field(page, "Trade loan payoff").fill("7000");
+  await expect(page.getByRole("heading", { name: "$27,000.00" })).toBeVisible();
+  await button(page, "Set purchase budget").click();
+  await expect(field(page, "Out-the-door budget (optional)")).toHaveValue("27000.00");
+  await button(page, "Close").click();
+  await button(page, "Set purchase budget").click();
+  await button(page, "Save changes").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "$27,000.00" })).toBeVisible();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.getByText("$27,000 budget")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("$27,000 budget")).toBeVisible();
+});
+
 test("uses only comparable quotes for financing and handles payments, payoff and invalid input", async ({ page }) => {
   await page.goto("/financing");
   await expect(page.getByRole("heading", { name: /788\.81/ })).toBeVisible();

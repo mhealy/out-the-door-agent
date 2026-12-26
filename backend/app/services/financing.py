@@ -4,14 +4,19 @@ from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
 from app.domain.financing import (
+    MAX_PRICE,
     Loan,
     LoanComparison,
     LoanPlan,
     LoanSummary,
+    MonthlyLimit,
     Payment,
+    PriceLimits,
+    TermLimit,
     TermOption,
 )
 
+STANDARD_TERMS = (36, 48, 60, 72, 84)
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
 
@@ -82,7 +87,7 @@ def plan_payments(loan: Loan) -> LoanPlan:
     )
     interest = _interest(schedule)
     options = []
-    for term in (36, 48, 60, 72, 84):
+    for term in STANDARD_TERMS:
         payment = _minimum(financed, apr, term)
         rows = (
             default if term == loan.months else _schedule(financed, apr, term, payment)
@@ -100,6 +105,67 @@ def plan_payments(loan: Loan) -> LoanPlan:
         months_saved=len(default) - len(schedule),
         schedule=schedule,
         alternatives=options,
+    )
+
+
+def _fits(balance: Decimal, cap: Decimal, apr: Decimal, months: int) -> bool:
+    """Pay up to the cap each month, including the last payoff."""
+    if _minimum(balance, apr, months) > cap:
+        return False
+    for _ in range(months):
+        balance += _monthly_interest(balance, apr) - cap
+        if balance <= 0:
+            return True
+    return False
+
+
+def _limit_for_term(limit: MonthlyLimit, months: int) -> TermLimit:
+    apr = Decimal(limit.apr)
+    cap = limit.monthly
+    contribution = limit.down + limit.trade_value - limit.trade_payoff
+
+    # At a fixed cap the remaining balance is monotone in the principal.
+    # Searching the rounded minimum alone could leave a larger last payment.
+    low = 0
+    high = int(min(MAX_PRICE - contribution, cap * months) * 100)
+    while low < high:
+        guess = (low + high + 1) // 2
+        if _fits(guess * CENT, cap, apr, months):
+            low = guess
+        else:
+            high = guess - 1
+
+    financed = low * CENT
+    price = financed + contribution
+    minimum = _minimum(financed, apr, months)
+    rows = _schedule(financed, apr, months, minimum)
+    extra = ZERO
+    if rows and rows[-1].payment > cap:
+        # Carry any tiny rounding adjustment into the ordinary calculator.
+        extra = cap - minimum
+        rows = _schedule(financed, apr, months, cap)
+    return TermLimit(
+        months=months,
+        price=price if price > 0 else None,
+        financed=financed,
+        debt_shortfall=max(ZERO, -price),
+        interest=_interest(rows) if price > 0 else None,
+        first_payment=(rows[0].payment if rows else ZERO) if price > 0 else None,
+        last_payment=(rows[-1].payment if rows else ZERO) if price > 0 else None,
+        extra=extra,
+        at_price_limit=price == MAX_PRICE,
+    )
+
+
+def price_limits(limit: MonthlyLimit) -> PriceLimits:
+    by_term = {
+        months: _limit_for_term(limit, months)
+        for months in dict.fromkeys((*STANDARD_TERMS, limit.months))
+    }
+    return PriceLimits(
+        trade_equity=_cents(limit.trade_value - limit.trade_payoff),
+        selected=by_term[limit.months],
+        alternatives=[by_term[months] for months in STANDARD_TERMS],
     )
 
 

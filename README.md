@@ -58,6 +58,9 @@ configured paid provider.
    and record it. **Enter reply** compares an eligible response with the
    earlier price and your target. **Financing** compares up to four loan
    options, including trade payoff, extra payments and the cost of a lower APR.
+   **Find my price limit** works backward from a monthly cap, including the
+   last payment. See which cash quotes fit and decide whether to update the
+   purchase budget.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
    vehicle ID and each charge at the dealership. The sheet omits your budget,
    notes, other offers and original correspondence.

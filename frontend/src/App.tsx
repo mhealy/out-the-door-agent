@@ -150,10 +150,18 @@ function Workspace() {
     const next = await save(input);
     // Only the offers and budget go to the checker. Preserve its result across
     // local-only changes to messages, purchase labels or financing scenarios.
-    if (!report.error && report.data && plan?.id === input.id && input.budget === plan.budget &&
+    if (!report.error && report.data && plan?.id === input.id &&
         input.listings.length === plan.listings.length &&
         input.listings.every((item, index) => item.offer === plan.listings[index].offer)) {
-      cache.setQueryData(["review", next.id, next.revision], report.data, { updatedAt: report.dataUpdatedAt });
+      const key = ["review", next.id, next.revision];
+      if (input.budget === plan.budget) {
+        cache.setQueryData(key, report.data, { updatedAt: report.dataUpdatedAt });
+      } else if (pathname === "/financing") {
+        // Only budget_remaining depends on the budget. Remove that figure
+        // until the new checks arrive, keeping the active estimator mounted.
+        const results = report.data.results.map((row) => ({ ...row, budget_remaining: null }));
+        cache.setQueryData(key, { ...report.data, results }, { updatedAt: 1 });
+      }
     }
     cache.setQueryData<Plan[]>(libraryKey, (current = []) =>
       [next, ...current.filter((p) => p.id !== next.id)]);

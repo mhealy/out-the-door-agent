@@ -45,6 +45,11 @@ test("compares and finances the example without any connection or personal stora
   await page.getByRole("textbox", { name: "Cash down" }).fill("5000");
   await expect(page.getByRole("heading", { name: /690\.98/ })).toBeVisible();
   await expect(page.locator(".loan-figures")).toContainText("$6,143.65");
+  await page.getByRole("button", { name: "Find my price limit" }).click();
+  await page.getByRole("textbox", { name: "Monthly payment limit" }).fill("500");
+  await expect(page.getByRole("heading", { name: "$30,554.36" })).toBeVisible();
+  await page.getByRole("button", { name: "Use in payment estimate" }).click();
+  await expect(page.getByRole("heading", { name: /500\.00/ })).toBeVisible();
   await page.getByRole("link", { name: "Overview" }).click();
   await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
   await page.getByRole("textbox", { name: "Buyer’s order total" }).fill("41214");

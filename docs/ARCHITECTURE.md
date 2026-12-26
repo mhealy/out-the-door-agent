@@ -101,11 +101,22 @@ group together and should compare equipment, condition and mileage.
 
 `POST /buyer/finance` computes principal as price minus cash down minus net
 trade equity. Negative equity increases principal. `services/financing.py` uses
-Decimal, fixed monthly interest, cent rounding and a final payoff adjustment.
+an exact rational annuity, Decimal interest and a final payoff adjustment.
+Multiplication precedes division by 1,200 to preserve half-cent interest ties.
+All monetary outputs use round-half-up at the cent.
 It calculates a payment schedule, extra principal savings and alternative terms.
 `POST /buyer/finance/compare` evaluates saved inputs without silently changing
 their prices when offers change. Vehicle cost is price plus interest. Cash paid
 is that cost minus net trade equity, including the cash down payment.
+
+`POST /buyer/finance/limit` takes an upper bound on monthly payments.
+It searches whole cents of principal at the requested term and standard terms.
+At a fixed payment, more starting principal cannot produce a smaller remaining
+balance. The test requires a minimum within the cap and a complete payoff
+within the term, including the last payment. A negative trade balance reduces
+the available price. The service returns no vehicle price when debt consumes
+the limit. The estimator checks loan payments only and does not assess credit
+or the buyer’s household finances.
 
 ## Guided agent
 

@@ -95,6 +95,28 @@ export function estimate(input: Loan, signal?: AbortSignal) {
   return request<PaymentPlan>("/buyer/finance", input, signal);
 }
 
+export type MonthlyLimit = Omit<Loan, "price" | "extra"> & { monthly: string };
+export type TermLimit = {
+  months: number;
+  price: string | null;
+  financed: string;
+  debt_shortfall: string;
+  extra: string;
+  interest: string | null;
+  first_payment: string | null;
+  last_payment: string | null;
+  at_price_limit: boolean;
+};
+export type PriceLimits = {
+  selected: TermLimit;
+  alternatives: TermLimit[];
+  trade_equity: string;
+};
+
+export function priceLimits(input: MonthlyLimit, signal?: AbortSignal) {
+  return request<PriceLimits>("/buyer/finance/limit", input, signal);
+}
+
 export type LoanSummary = Pick<PaymentPlan, "trade_equity" | "interest" | "total_cost"> & {
   first_payment: string;
   payoff_months: number;

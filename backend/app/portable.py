@@ -10,9 +10,9 @@ from datetime import UTC, datetime
 from pydantic import ValidationError
 
 from app.domain.buyer import CompareRequest, ReadRequest
-from app.domain.financing import Loan, LoanComparison
+from app.domain.financing import Loan, LoanComparison, MonthlyLimit
 from app.services.buyer import compare
-from app.services.financing import compare_loans, plan_payments
+from app.services.financing import compare_loans, plan_payments, price_limits
 from app.services.quote_text import read_local
 
 
@@ -30,6 +30,8 @@ def dispatch(path: str, payload: str) -> str:
             result = compare(request, today=datetime.now(UTC).date())
         elif path == "/buyer/finance":
             result = plan_payments(Loan.model_validate(body))
+        elif path == "/buyer/finance/limit":
+            result = price_limits(MonthlyLimit.model_validate(body))
         elif path == "/buyer/finance/compare":
             rows = compare_loans(LoanComparison.model_validate(body))
             return json.dumps({"data": [row.model_dump(mode="json") for row in rows]})

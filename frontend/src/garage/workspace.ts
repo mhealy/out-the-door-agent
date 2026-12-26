@@ -8,7 +8,8 @@ import { money } from "./ui";
 export type Entry = Listing & { check: Check };
 export type Panel =
   | { kind: "library" | "help" | "create" }
-  | { kind: "settings" | "delete"; original: Plan }
+  | { kind: "settings"; original: Plan; suggestedBudget?: string }
+  | { kind: "delete"; original: Plan }
   | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: boolean }
   | { kind: "details" | "draft" | "remove"; original: Plan; entry: Entry };
 

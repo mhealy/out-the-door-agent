@@ -19,7 +19,14 @@ from app.domain.buyer import (
     ReadRequest,
     SuggestedQuote,
 )
-from app.domain.financing import Loan, LoanComparison, LoanPlan, LoanSummary
+from app.domain.financing import (
+    Loan,
+    LoanComparison,
+    LoanPlan,
+    LoanSummary,
+    MonthlyLimit,
+    PriceLimits,
+)
 from app.domain.message import DealerMessage
 from app.providers.dealer_messages import (
     DEMO_RESPONSE_FIXTURE_IDS,
@@ -33,7 +40,7 @@ from app.providers.quote_extraction import (
 from app.providers.sample import SampleQuoteExtractor
 from app.services.buyer import compare
 from app.services.evidence_validation import EvidenceValidationError
-from app.services.financing import compare_loans, plan_payments
+from app.services.financing import compare_loans, plan_payments, price_limits
 from app.services.quote_reader import from_extraction
 from app.services.quote_text import read_local
 
@@ -74,6 +81,11 @@ def compare_quotes(request: CompareRequest) -> Comparison:
 @router.post("/finance")
 def estimate_payments(loan: Loan) -> LoanPlan:
     return plan_payments(loan)
+
+
+@router.post("/finance/limit")
+def calculate_price_limits(limit: MonthlyLimit) -> PriceLimits:
+    return price_limits(limit)
 
 
 @router.post("/finance/compare")

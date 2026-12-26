@@ -61,6 +61,11 @@ def test_portable_checks_match_api_including_expiry_evidence_and_penny_mismatch(
 
 def test_portable_financing_matches_every_payment_and_scenario():
     check("/buyer/finance", loan)
+    limits = check(
+        "/buyer/finance/limit",
+        {"monthly": "579.98", "apr": "6", "months": 60},
+    )
+    assert limits["selected"]["price"] == "29999.78"
     check("/buyer/finance/compare", {"loans": [loan, loan | {"apr": "0"}]})
 
 
@@ -71,6 +76,7 @@ def test_portable_financing_matches_every_payment_and_scenario():
         ("/buyer/read", {"text": "private text"}),
         ("/buyer/finance", loan | {"price": "private text"}),
         ("/buyer/finance/compare", {"loans": []}),
+        ("/buyer/finance/limit", {"monthly": "private text"}),
         ("/buyer/compare", {"offers": [{"id": "one"}, {"id": "one"}]}),
         ("/agent", {"goal": "private text"}),
     ],

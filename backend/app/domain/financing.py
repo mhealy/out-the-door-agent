@@ -4,14 +4,19 @@ from pydantic import Field, model_validator
 
 from app.domain.buyer import BuyerModel, Money, Price
 
+MAX_PRICE = Decimal("99999999.99")
 
-class Loan(BuyerModel):
-    price: Price
+
+class LoanTerms(BuyerModel):
     down: Money = Decimal(0)
     trade_value: Money = Decimal(0)
     trade_payoff: Money = Decimal(0)
     apr: str = Field(pattern=r"^[0-9]{1,2}(\.[0-9]{1,3})?$")
     months: int = Field(strict=True, ge=1, le=120)
+
+
+class Loan(LoanTerms):
+    price: Price
     extra: Money = Decimal(0)
 
     @model_validator(mode="after")
@@ -21,6 +26,36 @@ class Loan(BuyerModel):
                 "Cash down and trade equity exceed the out-the-door price."
             )
         return self
+
+
+class MonthlyLimit(LoanTerms):
+    monthly: Money
+
+    @model_validator(mode="after")
+    def check_contribution(self) -> "MonthlyLimit":
+        if self.down + self.trade_value - self.trade_payoff > MAX_PRICE:
+            raise ValueError(
+                "Cash and trade equity exceed the largest supported price."
+            )
+        return self
+
+
+class TermLimit(BuyerModel):
+    months: int
+    price: Decimal | None
+    financed: Decimal
+    debt_shortfall: Decimal
+    interest: Decimal | None
+    first_payment: Decimal | None
+    last_payment: Decimal | None
+    extra: Decimal
+    at_price_limit: bool
+
+
+class PriceLimits(BuyerModel):
+    trade_equity: Decimal
+    selected: TermLimit
+    alternatives: list[TermLimit]
 
 
 class Payment(BuyerModel):

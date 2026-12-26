@@ -25,6 +25,18 @@ A trade worth $12,000 with a $15,000 payoff adds $3,000 to principal. Total cash
 also includes that prior debt. Options in the sample clear on leaving the page.
 A personal purchase saves up to four options as snapshots.
 
+### Shop within a monthly limit
+
+Choose **Find my price limit**. At $500 a month, 6.5% APR, 60 months and
+$3,000 down with no trade, the estimated out-the-door ceiling is $28,554.36.
+Select 84 months to see the additional interest. Only reviewed cash quotes
+appear in the list below the terms.
+
+Choose **Use in payment estimate** to inspect the schedule. If you are
+working on a personal purchase, **Set purchase budget** opens the proposed
+amount for review. Nothing changes in the garage until you save. Reserve
+money separately for insurance, repairs, fuel and other expenses.
+
 ## Use your own numbers
 
 1. Choose **New purchase**. For a rehearsal, call it “Civic Sport” and set a

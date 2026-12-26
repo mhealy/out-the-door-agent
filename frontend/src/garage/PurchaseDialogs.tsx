@@ -25,7 +25,8 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
   const current = "original" in panel ? panel.original : null;
   const [name, setName] = useState(current?.name ?? "");
   const [location, setLocation] = useState(current?.location ?? "");
-  const [budget, setBudget] = useState(current?.budget ?? "");
+  const suggestion = panel.kind === "settings" ? panel.suggestedBudget : undefined;
+  const [budget, setBudget] = useState(suggestion ?? current?.budget ?? "");
   const [restore, setRestore] = useState<Plan | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const { run, pending, error, setError } = useAction();
@@ -134,6 +135,8 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
           <input value={location} onChange={(event) => setLocation(event.target.value)} maxLength={100}
             placeholder="City, state or ZIP code" />
         </label>
+        {suggestion && <p className="inset">Your estimated limit is {money(suggestion, true)} including taxes and fees.
+          {current?.budget && ` Your current budget is ${money(current.budget, true)}.`} Review the budget before saving.</p>}
         <MoneyField label="Out-the-door budget (optional)" value={budget} onChange={setBudget} positive placeholder="Including taxes and fees"/>
         <p className="hint">{portable ? "This purchase lives only in this tab. Use Save copy before closing or reloading." :
           "This purchase is saved in this browser. You can back it up from My garage."}</p>

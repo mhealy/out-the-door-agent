@@ -15,6 +15,22 @@ def loan(**overrides):
     )
 
 
+@pytest.mark.parametrize(
+    ("apr", "balance", "interest"),
+    [("7", "162", "0.95"), ("13", "6", "0.07"), ("6.375", "320", "1.70")],
+)
+def test_interest_rounds_half_cents_up_before_each_principal_reduction(
+    apr, balance, interest
+):
+    result = plan_payments(loan(price=balance, down="0", apr=apr, months=1))
+    assert result.schedule[0].interest == Decimal(interest)
+    assert (
+        result.minimum
+        == result.schedule[0].payment
+        == Decimal(balance) + Decimal(interest)
+    )
+
+
 def test_standard_amortization_reconciles_principal_interest_and_final_payment():
     result = plan_payments(loan())
     assert result.financed == 30000

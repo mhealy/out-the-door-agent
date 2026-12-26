@@ -1,6 +1,7 @@
 """Fixed-rate monthly auto loan estimates, rounded to cents at each payment."""
 
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 
 from app.domain.financing import (
     Loan,
@@ -19,17 +20,29 @@ def _cents(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def _minimum(balance: Decimal, rate: Decimal, months: int) -> Decimal:
+def _monthly_interest(balance: Decimal, apr: Decimal) -> Decimal:
+    # Multiply before dividing. At 7%, rounding the recurring monthly rate
+    # first can turn an exact $0.945 on $162 into a fraction below the tie.
+    return _cents(balance * apr / 1200)
+
+
+def _minimum(balance: Decimal, apr: Decimal, months: int) -> Decimal:
     if not balance:
         return ZERO
-    payment = balance * rate / (1 - (1 + rate) ** -months) if rate else balance / months
-    # Very small loans and rounding can otherwise leave zero principal paid.
-    return max(_cents(payment), _cents(balance * rate) + CENT)
+    rate = Fraction(apr) / 1200
+    principal = Fraction(balance)
+    payment = (
+        principal * rate / (1 - (1 + rate) ** -months) if rate else principal / months
+    )
+    # Round the exact non-negative annuity once, including half-cent ties.
+    rounded = int(payment * 100 + Fraction(1, 2)) * CENT
+    # Even a tiny payment must reduce the outstanding principal.
+    return max(rounded, _monthly_interest(balance, apr) + CENT)
 
 
 def _schedule(
     balance: Decimal,
-    rate: Decimal,
+    apr: Decimal,
     months: int,
     payment: Decimal,
 ) -> list[Payment]:
@@ -37,7 +50,7 @@ def _schedule(
     for number in range(1, months + 1):
         if not balance:
             break
-        interest = _cents(balance * rate)
+        interest = _monthly_interest(balance, apr)
         principal = balance if number == months else min(balance, payment - interest)
         balance -= principal
         rows.append(
@@ -57,22 +70,22 @@ def _interest(rows: list[Payment]) -> Decimal:
 
 
 def plan_payments(loan: Loan) -> LoanPlan:
-    rate = Decimal(loan.apr) / 1200
+    apr = Decimal(loan.apr)
     equity = loan.trade_value - loan.trade_payoff
     financed = _cents(loan.price - loan.down - equity)
-    minimum = _minimum(financed, rate, loan.months)
-    default = _schedule(financed, rate, loan.months, minimum)
+    minimum = _minimum(financed, apr, loan.months)
+    default = _schedule(financed, apr, loan.months, minimum)
     schedule = (
-        _schedule(financed, rate, loan.months, minimum + loan.extra)
+        _schedule(financed, apr, loan.months, minimum + loan.extra)
         if loan.extra
         else default
     )
     interest = _interest(schedule)
     options = []
     for term in (36, 48, 60, 72, 84):
-        payment = _minimum(financed, rate, term)
+        payment = _minimum(financed, apr, term)
         rows = (
-            default if term == loan.months else _schedule(financed, rate, term, payment)
+            default if term == loan.months else _schedule(financed, apr, term, payment)
         )
         options.append(
             TermOption(months=term, minimum=payment, interest=_interest(rows))

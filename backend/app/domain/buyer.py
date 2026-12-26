@@ -153,5 +153,6 @@ class SuggestedQuote(BuyerModel):
     fine_print: list[str] = Field(default_factory=list)
     restrictions: list[Terms] = Field(default_factory=list)
     reference: str = ""
+    references: list[str] = Field(default_factory=list, max_length=2)
     notes: list[str] = Field(default_factory=list)
     evidence: dict[str, str] = Field(default_factory=dict)

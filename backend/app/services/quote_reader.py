@@ -108,6 +108,7 @@ def from_extraction(
     draft = SuggestedQuote(
         quote=quote,
         reference=facts.vehicle_vin or facts.stock_number or "",
+        references=observed.identity.references,
         notes=[
             *facts.unresolved_questions,
             *(

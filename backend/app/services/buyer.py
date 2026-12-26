@@ -19,7 +19,7 @@ from app.domain.buyer import (
     Quote,
     Subtotals,
 )
-from app.services.quote_text import VIN, Occurrence, SourceFacts, scan_source
+from app.services.quote_text import Occurrence, SourceFacts, scan_source
 
 
 def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
@@ -224,23 +224,20 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
                 "Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",
                 "Please reconfirm all figures together in a single written quote.",
             )
-        expected = VIN.search(offer.reference)
-        if (
-            len(source.vins) > 1
-            or len(source.stocks) > 1
-            or (expected and source.vins and expected[0].upper() not in source.vins)
-            or (
-                not expected
-                and offer.reference
-                and source.stocks
-                and offer.reference.upper() not in source.stocks
+    if source.identity.conflicts(offer.reference):
+        detail = (
+            "The VIN in the quote looks damaged. Check all 17 characters against the original."
+            if source.identity.damaged
+            else "The quote references a different VIN, stock number or multiple vehicles."
+        )
+        issues.append(
+            Issue(
+                code="identity",
+                detail=detail,
+                request="Please confirm the price for just the requested vehicle with its full VIN or stock number.",
+                excerpts=source.identity.excerpts,
             )
-        ):
-            issue(
-                "identity",
-                "The quote references a different VIN, stock number or multiple vehicles.",
-                "Please confirm the price for just the requested vehicle.",
-            )
+        )
 
     calculated = difference = None
     if (

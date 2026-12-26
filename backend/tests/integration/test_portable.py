@@ -55,6 +55,27 @@ def test_portable_contract_check_preserves_the_extra_cent_on_the_final_payment()
     assert result["schedule"]["difference"] == "0.01"
 
 
+def test_portable_identity_mismatch_includes_the_verbatim_conflicting_reference():
+    dealer = "VIN # 1HG CM8263 3A004352"
+    reading = check("/buyer/read", {"mode": "local", "text": dealer + ". " + text})
+    assert reading["references"] == ["1HGCM82633A004352", "SS-345"]
+    report = check(
+        "/buyer/compare",
+        {
+            "offers": [
+                {
+                    "id": "one",
+                    "reference": "VIN 1HGCM82633A004353",
+                    "quote": reading["quote"] | {"reviewed": True},
+                }
+            ]
+        },
+    )
+    row = report["results"][0]
+    assert row["status"] == "mismatch" and row["rank"] is None
+    assert any(dealer in issue["excerpts"] for issue in row["issues"])
+
+
 def test_portable_checks_match_api_including_expiry_evidence_and_penny_mismatch():
     draft = check("/buyer/read", {"mode": "local", "text": text})
     quote = draft["quote"] | {"reviewed": True}

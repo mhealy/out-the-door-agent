@@ -12,6 +12,7 @@ from heapq import merge
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
 from app.services.quote_labels import label_amount
 from app.services.quote_terms import FinePrint, fine_print
+from app.services.vehicle_reference import VehicleReferences, find_references
 
 # Prefer full grouped numbers. Do not match part of a VIN, malformed grouping,
 # excess precision or a percent. Keep exact spans for the review UI.
@@ -19,11 +20,6 @@ AMOUNT = re.compile(
     r"(?<![\w$])(?<!\d[.,])(?:\$\s*)?"
     r"(?P<number>(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?)"
     r"(?![\w%]|[.,]\d)"
-)
-VIN = re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b", re.IGNORECASE | re.ASCII)
-_STOCK = re.compile(
-    r"\b(?:stock|stk)\s*(?:no\.?|number|#)?\s*[:#]?\s*([a-z0-9-]{2,30})\b",
-    re.IGNORECASE,
 )
 _INSTALLMENT = re.compile(
     r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
@@ -64,8 +60,7 @@ class SourceFacts:
     """Source-only observations shared by the reader and comparison checks."""
 
     fine_print: FinePrint
-    vins: set[str]
-    stocks: set[str]
+    identity: VehicleReferences
     amounts: dict[tuple[str, Decimal], list[Occurrence]] = field(default_factory=dict)
     prices: dict[str, dict[Decimal, str]] = field(
         default_factory=lambda: {"selling_price": {}, "claimed_otd": {}}
@@ -88,12 +83,7 @@ class SourceFacts:
 def scan_source(text: str) -> SourceFacts:
     facts = SourceFacts(
         fine_print=fine_print(text),
-        vins={vin.upper() for vin in VIN.findall(text)},
-        stocks={
-            stock.upper()
-            for stock in _STOCK.findall(text)
-            if any(c.isdigit() for c in stock)
-        },
+        identity=find_references(text),
     )
     pairs = {}
     for match in _PAIR.finditer(text):
@@ -109,7 +99,7 @@ def scan_source(text: str) -> SourceFacts:
     )
     consumed = 0
     for index, token in enumerate(tokens):
-        if token.start() < consumed:
+        if token.start() < consumed or token.start() in facts.identity.positions:
             continue
         if index >= 500:
             facts.too_long = True
@@ -189,7 +179,7 @@ def read_local(text: str) -> SuggestedQuote:
     quote = Quote(source=text)
     draft = SuggestedQuote(quote=quote)
     facts = scan_source(text)
-    if len(facts.vins) > 1 or len(facts.stocks) > 1:
+    if facts.identity.multiple:
         draft.notes.append(
             "This text mentions several vehicles. Use one vehicle per offer."
         )
@@ -199,7 +189,12 @@ def read_local(text: str) -> SuggestedQuote:
             "Too many numbers or charges. Paste just one itemized offer."
         )
         return draft
-    draft.reference = next(iter(facts.vins or facts.stocks), "")
+    draft.references = facts.identity.references
+    draft.reference = next(iter(draft.references), "")
+    if facts.identity.damaged:
+        draft.notes.append(
+            "Check the VIN against the original. It should contain 17 characters without I, O or Q."
+        )
     quote.terms = facts.fine_print.terms
     apply_fine_print(draft, facts)
     unassigned = [

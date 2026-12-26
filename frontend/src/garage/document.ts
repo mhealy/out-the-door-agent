@@ -7,6 +7,15 @@ export class NeedsScan extends Error {}
 
 type Operators = typeof import("pdfjs-dist").OPS;
 
+// In the portable build Vite inlines the worker. Give PDF.js a module URL
+// without allowing arbitrary data: scripts in the document's security policy.
+let inlineWorker: Promise<string> | undefined;
+function workerUrl(src: string) {
+  if (!src.startsWith("data:")) return src;
+  return inlineWorker ??= fetch(src).then(async (response) =>
+    URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: "text/javascript" })));
+}
+
 async function needsScan(page: PDFPageProxy, text: string, ops: Operators) {
   if (!text) return true;
   // A scanner can add a selectable header and page numbers to a raster
@@ -56,7 +65,8 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
     file.arrayBuffer(),
   ]);
   signal.throwIfAborted();
-  pdf.GlobalWorkerOptions.workerSrc = worker.default;
+  pdf.GlobalWorkerOptions.workerSrc = await workerUrl(worker.default);
+  signal.throwIfAborted();
   const task = pdf.getDocument({
     data, useSystemFonts: false, useWorkerFetch: false, enableXfa: false,
     disableFontFace: true, maxImageSize: 32_000_000, canvasMaxAreaInBytes: 16 * 1024 * 1024,

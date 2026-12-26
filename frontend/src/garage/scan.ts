@@ -1,4 +1,5 @@
 import { validateDocument } from "./worksheet";
+import ScanWorker from "./scan.worker.ts?worker";
 
 export type ScanPreview = { file: Blob; page?: number };
 
@@ -19,7 +20,7 @@ export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status
     throw new Error("Choose a JPEG, PNG or WebP photo of the written quote.");
   }
   signal.throwIfAborted();
-  const worker = new Worker(new URL("./scan.worker.ts", import.meta.url), { type: "module" });
+  const worker = new ScanWorker();
   let cancel: () => void = () => {};
   try {
     const text = await new Promise<string>((resolve, reject) => {

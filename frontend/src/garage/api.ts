@@ -4,6 +4,11 @@ import { parseExample, quoteSchema, type Loan, type Plan, type Quote } from "./m
 export const apiBase = (import.meta.env.VITE_PUBLIC_API_URL || "/api").replace(/\/$/, "");
 
 async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  // Use a literal build-time check so Vite omits the worker chunk from the server edition.
+  if (import.meta.env.MODE === "portable") {
+    const { localRequest } = await import("./portable");
+    return localRequest<T>(path, body, signal);
+  }
   const timeout = AbortSignal.timeout(path === "/buyer/read" ? 95_000 : 18_000);
   const response = await fetch(apiBase + path, {
     ...(body === undefined ? {} : {

@@ -1,0 +1,114 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+
+const artifact = new URL("../dist/OutTheDoor.html", import.meta.url);
+const quote = [
+  "Selling price $24,500.",
+  "Doc fee $225.",
+  "Tax, title and registration $2,400.",
+  "No required add-ons.",
+  "No financing or trade-in required.",
+  "Your cash OTD is $27,125.",
+].join("\n");
+
+async function openFile(page: Page) {
+  const errors: string[] = [];
+  const requests: string[] = [];
+  const direct = process.env.OTD_PORTABLE_TEST_ORIGIN !== "local";
+  const url = direct ? artifact.href : "http://localhost/OutTheDoor.html";
+  // Some managed test hosts disallow file URLs. Also support replaying
+  // these exact bytes as a document with every network connection offline.
+  if (!direct) await page.route(url, route => route.fulfill({ path: fileURLToPath(artifact) }));
+  page.on("pageerror", e => errors.push(e.message.slice(0, 160)));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text().slice(0, 160)); });
+  page.context().on("request", req => {
+    if (req.url() !== url && /^https?:/.test(req.url())) requests.push(req.url().slice(0, 100));
+  });
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name: /Save.*1,465/ })).toBeVisible({ timeout: 40_000 });
+  const verify = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+  };
+  await verify();
+  return verify;
+}
+
+test("compares and finances the example without any connection or personal storage", async ({ page }) => {
+  const verify = await openFile(page);
+  await expect(page.getByText("Agent demo", { exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Compare offers" }).click();
+  await expect(page.getByRole("table")).toContainText("$1,895");
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("textbox", { name: "Cash down" }).fill("5000");
+  await expect(page.getByRole("heading", { name: /690\.98/ })).toBeVisible();
+  await expect(page.locator(".loan-figures")).toContainText("$6,143.65");
+  await page.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await page.getByRole("textbox", { name: "Buyer’s order total" }).fill("41214");
+  await expect(page.getByText(/899\.00 above/)).toBeVisible();
+  await verify();
+});
+
+test("a buyer can scan, check, back up and restore a private quote offline", async ({ page, context, isMobile }) => {
+  const verify = await openFile(page);
+  const image = await context.newPage();
+  await image.setViewportSize({ width: 1220, height: 680 });
+  await image.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><pre style="font:36px/1.65 Arial;padding:48px;background:white">' + quote + '</pre>');
+  const buffer = isMobile
+    ? await image.locator("pre").screenshot({ type: "jpeg", quality: 93 })
+    : await image.pdf({ format: "A3" });
+  await image.close();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+  await button("Use my quotes").click();
+  await field("Purchase name").fill("Civic Sport");
+  await button("Create purchase").click();
+  await field("Dealer name").fill("Sunrise Honda");
+  await button("Written quote").click();
+  await expect(button("Read with OpenAI")).toHaveCount(0);
+  const picker = page.waitForEvent("filechooser");
+  await button(isMobile ? "Scan photo" : "Import PDF or TXT").click();
+  await (await picker).setFiles(isMobile
+    ? { name: "dealer.jpg", mimeType: "image/jpeg", buffer }
+    : { name: "dealer.pdf", mimeType: "application/pdf", buffer });
+  await expect(field("Dealer text (optional)")).toHaveValue(/27,125/, { timeout: 35_000 });
+  await button("Find figures").click();
+  await button("Use these figures").click();
+  await field("Written out-the-door total").fill("27125.01");
+  await button("Check figures").click();
+  await expect(page.getByRole("dialog")).toContainText("$0.01 difference");
+  await field("Written out-the-door total").fill("27125");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button("Check figures").click();
+  await expect(page.getByRole("dialog")).toContainText("Ready to compare");
+  await button("Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const file = await (await download).path();
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  expect(saved.plan.listings[0].offer.quote.claimed_otd).toBe("27125");
+  expect(saved.plan.name).toBe("Civic Sport");
+  await verify();
+  await page.reload();
+  await expect(button("Use my quotes")).toBeVisible({ timeout: 40_000 });
+  await button("My garage").click();
+  await expect(page.getByRole("dialog")).not.toContainText("Civic Sport");
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles(file);
+  await button("Restore a copy").click();
+  await expect(page.getByRole("heading", { name: "Civic Sport" })).toBeVisible();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await page.getByRole("button", { name: /Review Sunrise Honda/ }).click();
+  await button("Edit offer").click();
+  const source = field("Dealer text (optional)");
+  await source.fill((await source.inputValue()) + " Requires dealer financing.");
+  await button("Check figures").click();
+  await expect(page.getByRole("dialog")).toContainText("depends on dealer financing");
+  await page.getByLabel("Valid through").fill("2000-01-01");
+  await button("Check figures").click();
+  await expect(page.getByRole("dialog")).toContainText("has expired");
+  await verify();
+});

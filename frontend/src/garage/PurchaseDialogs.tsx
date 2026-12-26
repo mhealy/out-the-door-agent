@@ -3,7 +3,8 @@ import { ArrowRight, ChevronRight, Download, FolderOpen, Pencil, Plus, Trash2, U
 import { Link } from "react-router";
 
 import { type Commit, useAction } from "./actions";
-import { backup, download, readBackup } from "./library";
+import { markUrl, portable } from "./edition";
+import { readBackup } from "./library";
 import { blankPlan, exampleId, type Plan } from "./model";
 import { Alert, dateText, Modal, money, MoneyField } from "./ui";
 import type { Panel } from "./workspace";
@@ -16,13 +17,11 @@ type Props = {
   choose: (id: string) => void;
   commit: Commit;
   discard: (original: Plan) => Promise<void>;
+  exportPlan: (plan: Plan) => void;
+  needCopy: Plan[];
 };
 
-function exportPlan(plan: Plan) {
-  download(backup(plan), `outthedoor-${plan.updated.slice(0, 10)}.json`, "application/json");
-}
-
-export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit, discard }: Props) {
+export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit, discard, exportPlan, needCopy }: Props) {
   const current = "original" in panel ? panel.original : null;
   const [name, setName] = useState(current?.name ?? "");
   const [location, setLocation] = useState(current?.location ?? "");
@@ -40,12 +39,15 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         <h3>Compare the full cost</h3>
         <p>The out-the-door price includes the vehicle, required products, dealer fees, taxes and registration. We rank only current, reviewed cash quotes whose itemized costs match the written total. Your review confirms the car and terms. It can’t guarantee a dealer will honor the price.</p>
         <h3>You control contact</h3>
-        <p>Drafts are yours to copy and send. The <Link to="/agent" onClick={close}>agent demo</Link> uses sample dealers and simulated delivery.</p>
+        <p>Drafts are yours to copy and send. {portable ? "This file cannot contact a dealer or call OpenAI." :
+          <>The <Link to="/agent" onClick={close}>agent demo</Link> uses sample dealers and simulated delivery.</>}</p>
         <h3>Where your information goes</h3>
         <p>Photos and PDFs are read in your browser. A scan can miss digits or fine print. Check the original and remove personal details from the text before using it.</p>
-        <p>Use a trusted, private server. It checks the quote text, vehicle ID and amounts without saving them. For your own quotes, only confirming “Send text to OpenAI” shares the displayed text with OpenAI and uses the server’s paid account.</p>
+        {portable ? <p>Price checks, text recognition and loan calculations run here, even without a connection. The date on this device determines whether an offer is current. A saved listing link opens the dealer’s website if you choose it.</p>
+          : <p>Use a trusted, private server. It checks the quote text, vehicle ID and amounts without saving them. For your own quotes, only confirming “Send text to OpenAI” shares the displayed text with OpenAI and uses the server’s paid account.</p>}
         <h3>Keep a private copy</h3>
-        <p>Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage. It includes quote history and private notes in plain text.</p>
+        <p>{portable ? "This tab starts empty each time you open or reload the file. Use Save copy before leaving, then My garage → Import backup next time." :
+          "Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage."} The file includes quote history and private notes in plain text.</p>
         <p>Sharing with a dealer? Use the dealer visit sheet to leave out your budget, notes and other offers.</p>
       </div>
     </Modal>;
@@ -62,13 +64,14 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         setError("This file isn’t a valid OutTheDoor backup. Choose a JSON purchase file up to 50 MB.");
       }
     };
-    return <Modal eyebrow="Saved in this browser" title="My garage" onClose={close} busy={pending}>
+    return <Modal eyebrow={portable ? "Only in this tab" : "Saved in this browser"} title="My garage" onClose={close} busy={pending}>
       <div className="modal-body library">
         {plans.map((item) => <div className="library-row" key={item.id}>
           <button className="library-link" onClick={() => choose(item.id)} disabled={pending}>
             <FolderOpen aria-hidden/>
             <span><strong>{item.name}{item.id === selectedId && <small>Current</small>}</strong>
               <span>{item.listings.length} {item.listings.length === 1 ? "offer" : "offers"} · {dateText(item.updated)}</span>
+              {needCopy.includes(item) && <span className="backup-needed">Save a copy before leaving</span>}
             </span>
           </button>
           <button className="icon-btn" title="Download backup" aria-label={`Download backup for ${item.name}`} onClick={() => exportPlan(item)}><Download /></button>
@@ -76,12 +79,13 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         </div>)}
         <div className="library-row">
           <button className="library-link" onClick={() => choose(exampleId)}>
-            <img src="/mark.svg" width={32} height={32} alt=""/>
+            <img src={markUrl} width={32} height={32} alt=""/>
             <span><strong>Hyundai Tucson Hybrid</strong><span>Sample purchase · 3 offers</span></span>
             <ChevronRight />
           </button>
         </div>
-        <p className="hint">Download a backup for each purchase before switching devices or clearing site data. Backups include notes and quote text.</p>
+        <p className="hint">{portable ? "Use the download icon beside each purchase before reloading or closing this tab. The HTML file itself never changes." :
+          "Download a backup for each purchase before switching devices or clearing site data."} Backups include notes and quote text.</p>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={(event) => {
           const selected = event.target.files?.[0];
           event.target.value = "";
@@ -90,7 +94,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         {error && <Alert>{error}</Alert>}
         {restore && <div className="inset stack">
           <strong>Restore {restore.name}?</strong>
-          <p>A new copy with {restore.listings.length} saved offers will be added to this browser.</p>
+          <p>A new copy with {restore.listings.length} saved offers will be added to this {portable ? "tab" : "browser"}.</p>
           <button className="btn primary" disabled={pending} onClick={() => void run(() => commit(restore, "Purchase restored."))}>Restore a copy</button>
         </div>}
       </div>
@@ -104,7 +108,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
   if (panel.kind === "delete") {
     return <Modal title={`Remove ${panel.original.name}?`} onClose={close} busy={pending}>
       <div className="modal-body prose">
-        <p>This deletes every offer, quote revision and note in this purchase from this browser.</p>
+        <p>This deletes every offer, quote revision and note in this purchase from this {portable ? "tab" : "browser"}.</p>
         <button className="text-btn" onClick={() => exportPlan(panel.original)}><Download />Save a backup first</button>
         {error && <Alert>{error}</Alert>}
       </div>
@@ -131,7 +135,8 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
             placeholder="City, state or ZIP code" />
         </label>
         <MoneyField label="Out-the-door budget (optional)" value={budget} onChange={setBudget} positive placeholder="Including taxes and fees"/>
-        <p className="hint">This purchase is saved in this browser. You can back it up from My garage.</p>
+        <p className="hint">{portable ? "This purchase lives only in this tab. Use Save copy before closing or reloading." :
+          "This purchase is saved in this browser. You can back it up from My garage."}</p>
         {error && <Alert>{error}</Alert>}
       </div>
       <footer className="modal-actions">

@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrowserRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
+import { BrowserRouter, HashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
   Calculator, CarFront, ChevronDown, CircleHelp, Columns3, LayoutDashboard,
-  Plus, Route,
+  Download, FolderOpen, Plus, Route, ShieldCheck,
 } from "lucide-react";
 
 import { compare, getExample } from "./garage/api";
-import { forget, loadPlans, remember, rememberedPlan, save } from "./garage/library";
+import { markUrl, portable } from "./garage/edition";
+import { backup, download, forget, loadPlans, remember, rememberedPlan, save } from "./garage/library";
 import { exampleId, type Plan } from "./garage/model";
 import { GarageContext, type Panel } from "./garage/workspace";
 import { Alert, Pending } from "./garage/ui";
@@ -15,7 +16,7 @@ import { Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 import { SavedOffers } from "./garage/SavedOffers";
 
-const AgentDemo = lazy(() => import("./AgentDemo"));
+const AgentDemo = portable ? null : lazy(() => import("./AgentDemo"));
 const Comparison = lazy(() => import("./garage/Comparison"));
 const Financing = lazy(() => import("./garage/Financing"));
 const DealerVisit = lazy(() => import("./garage/DealerVisit"));
@@ -26,7 +27,7 @@ const pages = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
   { path: "/compare", name: "Compare", icon: Columns3 },
   { path: "/financing", name: "Financing", icon: Calculator },
-  { path: "/agent", name: "Agent demo", icon: Route },
+  ...(portable ? [] : [{ path: "/agent", name: "Agent demo", icon: Route }]),
 ];
 const libraryKey = ["my-purchases"] as const;
 
@@ -35,7 +36,7 @@ function Workspace() {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const params = new URLSearchParams(search);
-  const isAgent = pathname === "/agent" || !!params.get("purchase");
+  const isAgent = !portable && (pathname === "/agent" || !!params.get("purchase"));
   const [panel, show] = useState<Panel | null>(null);
   const [notice, notify] = useState("");
   const [remembered, setRemembered] = useState(rememberedPlan);
@@ -44,6 +45,27 @@ function Workspace() {
     enabled: !isAgent || panel?.kind === "library",
   });
   const plans = library.data ?? [];
+  const [copies, setCopies] = useState<Record<string, number>>({});
+  const needCopy = portable ? plans.filter((item) => copies[item.id] !== item.revision) : [];
+  const unsaved = needCopy.length > 0;
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+
+  function exportPlan(item: Plan) {
+    const filename = `outthedoor-${item.updated.slice(0, 10)}-${item.id.slice(0, 8)}.json`;
+    download(backup(item), filename, "application/json");
+    if (portable) {
+      setCopies((current) => ({ ...current, [item.id]: item.revision }));
+      notify("Check your downloads for the backup. Keep this file private.");
+    }
+  }
   const explicitId = params.get("plan");
   const id = explicitId || remembered || plans[0]?.id || exampleId;
   const personal = plans.find((item) => item.id === id);
@@ -103,14 +125,14 @@ function Workspace() {
   }, [panel, plan, report.data, report.error, library.isPending]);
 
   useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
+    if (portable || typeof BroadcastChannel === "undefined") return;
     const messages = new BroadcastChannel("otd:purchases");
     messages.onmessage = () => void cache.invalidateQueries({ queryKey: libraryKey });
     return () => messages.close();
   }, [cache]);
 
   function refresh() {
-    if (typeof BroadcastChannel !== "undefined") {
+    if (!portable && typeof BroadcastChannel !== "undefined") {
       const messages = new BroadcastChannel("otd:purchases");
       messages.postMessage("updated");
       messages.close();
@@ -147,21 +169,24 @@ function Workspace() {
     refresh();
     if (plan?.id === original.id || remembered === original.id) choose(others[0]?.id ?? exampleId);
     else show(null);
-    notify("Purchase removed from this browser.");
+    notify(portable ? "Purchase removed from this tab." : "Purchase removed from this browser.");
   }
 
   if (pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
-  if (pathname !== "/agent" && params.get("purchase")) return <Navigate to={"/agent" + search} replace />;
+  if (isAgent && pathname !== "/agent") return <Navigate to={"/agent" + search} replace />;
 
   const failure = (sample && example.error) || report.error;
   const ready = plan && report.data && !library.isPending;
   const entries = ready ? plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })) : [];
   return <>
-    <a className="skip" href="#main">Skip to content</a>
+    <a className="skip" href="#main" onClick={portable ? (e) => {
+      e.preventDefault();
+      document.getElementById("main")?.focus();
+    } : undefined}>Skip to content</a>
     <header className="site-header">
       <div className="navbar frame">
         <Link to={link("/")} className="wordmark" aria-label="OutTheDoor home">
-          <img width="36" height="36" src="/mark.svg" alt="" />OutTheDoor
+          <img width="36" height="36" src={markUrl} alt="" />OutTheDoor
         </Link>
         <nav className="main-nav" aria-label="Main">
           {pages.map(({ path, name, icon: Icon }) =>
@@ -179,9 +204,21 @@ function Workspace() {
           </button>
         </div>
       </div>
+      {portable && <div className="offline-tools">
+        <div className="frame">
+          <ShieldCheck size={18}/>
+          <span><strong>Offline edition</strong> · {unsaved
+            ? `Download ${needCopy.length === 1 ? "one purchase" : needCopy.length + " purchases"} before closing or reloading.`
+            : "Purchases stay in this tab until you close or reload."}</span>
+          {personal && <button className="text-btn" onClick={() => exportPlan(personal)}><Download/>Save copy</button>}
+          <button className="text-btn" onClick={() => show({ kind: "library" })}>
+            <FolderOpen/>{personal ? "Backups" : "Open backup"}
+          </button>
+        </div>
+      </div>}
     </header>
     <div id="main" tabIndex={-1}>
-      {isAgent ? <Suspense fallback={<Pending />}>
+      {isAgent && AgentDemo ? <Suspense fallback={<Pending />}>
         <div className="agent-root"><AgentDemo /></div>
       </Suspense> :
         <main className="frame garage-main">
@@ -202,7 +239,7 @@ function Workspace() {
                   pathname === "/financing" ? <Financing /> : <Overview />}
               </Suspense>
             </GarageContext.Provider>
-            : <Pending />}
+            : <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
         </main>}
     </div>
     <Suspense fallback={<Pending>Opening…</Pending>}>
@@ -212,12 +249,14 @@ function Workspace() {
           ? <OfferDetails panel={panel} show={show} commit={commit}
               stale={!!report.error || panel.original.id !== plan?.id || panel.original.revision !== plan.revision} />
           : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
-              show={show} choose={choose} commit={commit} discard={discard} />)}
+              show={show} choose={choose} commit={commit} discard={discard}
+              exportPlan={exportPlan} needCopy={needCopy} />)}
     </Suspense>
     {notice && <div className="toast" role="status">{notice}</div>}
   </>;
 }
 
 export function App() {
-  return <BrowserRouter><Workspace /></BrowserRouter>;
+  const Router = portable ? HashRouter : BrowserRouter;
+  return <Router><Workspace /></Router>;
 }

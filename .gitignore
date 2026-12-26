@@ -73,6 +73,7 @@ coverage/
 .nyc_output/
 frontend/playwright-report/
 frontend/test-results/
+frontend/portable/test-results/
 
 # ------------------------------------------------------------
 # IDE / editor

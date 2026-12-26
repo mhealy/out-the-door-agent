@@ -53,6 +53,16 @@ svg.lucide { stroke-width: 1.9; }
 :where(.site-header, .garage-main, .modal) a { color: inherit; text-decoration: none; }
 .garage-main { padding-block: 28px 72px; }
 .site-header { background: #fff; border-bottom: 1px solid var(--line); }
+.offline-tools { color: var(--deep); background: #e5f4ed; font-size: 13px; }
+.offline-tools > .frame { display: flex; align-items: center; gap: 12px; padding-block: 7px; }
+.offline-tools .text-btn { white-space: nowrap; }
+.offline-tools span { margin-right: auto; }
+.library-row .backup-needed { color: #854600; font-weight: 650; }
+@media (max-width: 640px) {
+  .offline-tools > .frame { flex-wrap: wrap; gap: 3px 14px; }
+  .offline-tools span { width: calc(100% - 34px); }
+  .offline-tools .text-btn:first-of-type { margin-left: 32px; }
+}
 .navbar, .main-nav, .nav-tools, .wordmark, .main-nav a, .btn, .icon-btn, .text-btn, .split, .button-line {
   display: flex; align-items: center;
 }

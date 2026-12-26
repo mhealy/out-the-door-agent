@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Camera, Check, FileUp, LoaderCircle, ScanText, Sparkles } from "lucide-react";
 
 import { getCapabilities, readQuote } from "./api";
+import { portable } from "./edition";
 import { loadDocument, NeedsScan } from "./document";
 import { PhotoProof } from "./PhotoProof";
 import { scanPhoto, type ScanPreview } from "./scan";
@@ -144,7 +145,9 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
           } else onText(next);
         }} />
     </label>
-    <p className="hint">Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote.</p>
+    <p className="hint">{portable
+      ? "All reading and checks run on this device. Backups include dealer text, so remove personal details first."
+      : "Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote."}</p>
     {activity ? <div className="button-line">
       <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" :
         activity === "photo" || activity === "scanPdf" ? scanStatus : "Reading quote…"}</span>
@@ -153,10 +156,10 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
       </button>
     </div> : <div className="button-line">
       <button type="button" className="btn tinted" disabled={!source.trim() || busy || rejected} onClick={() => void run("local")}><ScanText/>Find figures</button>
-      {capabilities.data?.ai_available && <button type="button" disabled={!source.trim() || busy || rejected} className="btn ghost"
+      {!portable && capabilities.data?.ai_available && <button type="button" disabled={!source.trim() || busy || rejected} className="btn ghost"
         onClick={() => setConsent(true)}><Sparkles />Read with OpenAI</button>}
     </div>}
-    {consent && <div className="stack inset">
+    {!portable && consent && <div className="stack inset">
       <p>Send the displayed dealer text to OpenAI for a one-time reading? This uses the server’s paid API account. Suggestions need your review.</p>
       <div className="button-line">
         <button type="button" className="btn primary" onClick={() => void run("openai")}>Send text to OpenAI</button>

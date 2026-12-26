@@ -1,4 +1,7 @@
 node_modules
+portable/node_modules
+portable/dist
+portable/test-results
 dist
 .vite
 test-results

@@ -2,6 +2,11 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { z } from "zod";
 
 import { exampleId, planSchema, type Plan } from "./model";
+import { portable } from "./edition";
+import { nextRevision, TabLibrary } from "./tabLibrary";
+export { ConflictError } from "./tabLibrary";
+
+const tab = portable ? new TabLibrary() : undefined;
 
 interface GarageDB extends DBSchema {
   purchases: { key: string; value: Plan };
@@ -24,36 +29,30 @@ function openGarage() {
 }
 
 export async function loadPlans(): Promise<Plan[]> {
+  if (tab) return tab.all();
   const db = await openGarage();
   const stored = await db.getAll("purchases");
   return stored.map((p) => planSchema.parse(p)).sort((a, b) => b.updated.localeCompare(a.updated));
 }
-
-export class ConflictError extends Error {}
 
 async function persist(plan: Plan, remove: boolean): Promise<Plan> {
   const valid = planSchema.parse(plan);
   const db = await openGarage();
   const tx = db.transaction("purchases", "readwrite");
   const current = await tx.store.get(valid.id);
-  if (!current && (remove || valid.revision !== 0)) {
-    throw new ConflictError("This purchase was deleted in another tab. Reopen your garage.");
-  }
-  if (current && current.revision !== valid.revision) {
-    throw new ConflictError("A newer version was saved in another tab. Reopen the purchase to see it.");
-  }
-  const next = { ...valid, revision: valid.revision + 1, updated: new Date().toISOString() };
+  const next = nextRevision(valid, current, remove);
   if (remove) await tx.store.delete(valid.id);
   else await tx.store.put(next);
   await tx.done;
   return next;
 }
 
-export function save(plan: Plan) {
-  return persist(plan, false);
+export async function save(plan: Plan) {
+  return tab ? tab.save(plan) : persist(plan, false);
 }
 
 export async function forget(plan: Plan) {
+  if (tab) return tab.remove(plan);
   await persist(plan, true);
 }
 
@@ -77,11 +76,13 @@ export function readBackup(text: string): Plan {
 
 export const lastPlanKey = "otd:last-plan";
 export function rememberedPlan(): string {
+  if (portable) return "";
   try { return localStorage.getItem(lastPlanKey) ?? ""; }
   catch { return ""; }
 }
 
 export function remember(id: string) {
+  if (portable) return;
   try { localStorage.setItem(lastPlanKey, id || exampleId); }
   catch { /* The URL still identifies this purchase when storage is restricted. */ }
 }

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { App } from "./App";
+import { markUrl, portable } from "./garage/edition";
 import "@fontsource-variable/dm-sans/index.css";
 import "./garage/base.css";
 import "./garage/overview.css";
@@ -20,11 +21,12 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     if (this.state.failed) return <main className="frame load-failure">
-      <img src="/mark.svg" width={46} alt="" />
+      <img src={markUrl} width={46} alt="" />
       <h1>We couldn’t open this view</h1>
-      <p>Reload to try again. Keep this browser’s site data to preserve saved purchases.</p>
+      <p>{portable ? "Reloading starts an empty garage. Reopen a downloaded backup from My garage." :
+        "Reload to try again. Keep this browser’s site data to preserve saved purchases."}</p>
       <button className="btn primary" onClick={() => window.location.reload()}>Reload</button>
-      <a className="text-btn" href="/">Go to overview</a>
+      {!portable && <a className="text-btn" href="/">Go to overview</a>}
     </main>;
     return this.props.children;
   }

@@ -1,0 +1,113 @@
+"""Build-only helper. Pin the browser runtime, verify wheels, package no user data."""
+
+import asyncio
+import base64
+import gzip
+import hashlib
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.request import urlopen
+from zipfile import ZipFile
+
+HERE = Path(__file__).resolve().parent
+PYODIDE = HERE / "node_modules" / "pyodide"
+CACHE = HERE.parent / ".vite" / "portable"
+BACKEND = HERE.parents[1] / "backend"
+WHEELS = (
+    "pydantic",
+    "pydantic-core",
+    "typing-extensions",
+    "typing-inspection",
+    "annotated-types",
+)
+SOURCES = (
+    "app/portable.py",
+    "app/domain/buyer.py",
+    "app/domain/financing.py",
+    "app/services/buyer.py",
+    "app/services/financing.py",
+    "app/services/quote_terms.py",
+    "app/services/quote_text.py",
+)
+
+
+def fetch(url: str, digest: str) -> Path:
+    cached = CACHE / digest
+    if cached.exists() and hashlib.sha256(cached.read_bytes()).hexdigest() == digest:
+        return cached
+    with urlopen(url, timeout=45) as response:
+        data = response.read(10_000_000)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"Unexpected checksum for {url}")
+    cached.write_bytes(data)
+    return cached
+
+
+def encode(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+def main():
+    sys.path.insert(0, str(BACKEND))
+    from app.api.buyer import example
+
+    version = json.loads((PYODIDE / "package.json").read_text())["version"]
+    lock = json.loads((PYODIDE / "pyodide-lock.json").read_text())
+    lock["packages"] = {key: lock["packages"][key] for key in WHEELS}
+    CACHE.mkdir(exist_ok=True, parents=True)
+    files = {}
+    for name in (
+        "pyodide.mjs",
+        "pyodide.asm.mjs",
+        "pyodide.asm.wasm",
+        "python_stdlib.zip",
+    ):
+        content = (PYODIDE / name).read_bytes()
+        if not name.endswith(".zip"):
+            content = gzip.compress(content, compresslevel=6, mtime=0)
+        files[name] = encode(content)
+
+    base = f"https://cdn.jsdelivr.net/pyodide/v{version}/full/"
+    sources = f"https://github.com/pyodide/pyodide/tree/{version}"
+    licenses = [
+        f"Pyodide {version} · MPL-2.0\nUnmodified runtime. Source and build instructions at {sources}",
+        fetch(
+            f"https://raw.githubusercontent.com/pyodide/pyodide/{version}/LICENSE",
+            "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+        ).read_text(encoding="utf8"),
+        "CPython " + lock["info"]["python"],
+        fetch(
+            f"https://raw.githubusercontent.com/python/cpython/v{lock['info']['python']}/LICENSE",
+            "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+        ).read_text(encoding="utf8"),
+    ]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        wheels = {
+            record["file_name"]: pool.submit(
+                fetch, base + record["file_name"], record["sha256"]
+            )
+            for record in lock["packages"].values()
+        }
+        for name, task in wheels.items():
+            wheel = task.result()
+            files[name] = encode(wheel.read_bytes())
+            with ZipFile(wheel) as archive:
+                licenses.append(name)
+                for path in archive.namelist():
+                    if path.endswith("/LICENSE"):
+                        licenses.append(archive.read(path).decode("utf8"))
+
+    assets = {
+        "files": files,
+        "lock": lock,
+        "sources": {name: (BACKEND / name).read_text("utf8") for name in SOURCES},
+        "example": asyncio.run(example()).model_dump(mode="json"),
+        "licenses": "\n\n".join(licenses),
+    }
+    json.dump(assets, sys.stdout, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()

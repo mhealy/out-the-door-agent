@@ -817,6 +817,50 @@ test("a visit sheet catches last-minute changes and keeps the buyer's ceiling pr
   await expect(content).not.toContainText("SS-345");
 });
 
+test("checks the vehicle in a written quote and highlights a one-character switch at signing", async ({ page }) => {
+  await start(page);
+  const label = "VIN or stock number (optional)";
+  await field(page, "Vehicle").fill("2026 Honda Accord");
+  await field(page, label).fill("1HGCM82633A004352");
+  await expect(dialog(page)).toContainText(/model year.*2026/);
+  await field(page, "Vehicle").fill("2003 Honda Accord");
+  await field(page, label).fill("1HGCM82633A004353");
+  await expect(dialog(page)).toContainText("check digit");
+  await field(page, label).fill("Stock #NY-024");
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill("VIN: 1HG CM8263 3A004352. Stock: #NY-024.\n" + quote);
+  await button(page, "Find figures").click();
+  const preview = page.getByRole("region", { name: "Suggested figures" });
+  await expect(preview).toContainText("1HGCM82633A004352");
+  await expect(preview).toContainText("NY-024");
+  await expect(preview).not.toContainText("differs from your listing");
+  await button(page, "Use these figures").click();
+  await expect(field(page, label)).toHaveValue("Stock #NY-024");
+  await field(page, label).fill("1HGCM82633A004353");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("different VIN");
+  await expect(dialog(page).getByRole("blockquote").first()).toContainText("VIN: 1HG CM8263 3A004352");
+  await expectAccessible(page);
+  await field(page, label).fill("1HGCM82633A004352");
+  await expect(page.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save offer").click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  const id = field(page, "VIN or stock number on order");
+  await id.fill("VIN: 1HG CM8263 3A004353");
+  const mismatch = page.getByRole("group", { name: "Vehicle ID comparison" });
+  await expect(mismatch).toContainText("Position 17");
+  await expect(mismatch.locator("mark")).toHaveText(["2", "3"]);
+  await expectAccessible(page);
+  const pdf = await printedText(page, 1);
+  expect(pdf).toContain("1HGCM82633A004352");
+  expect(pdf).not.toMatch(/1HGCM82633A004353|Position 17|check digit/);
+  await id.fill("VIN # 1HG CM8263 3A004352");
+  await expect(page.getByText("Vehicle ID matches.")).toBeVisible();
+  await expect(mismatch).toHaveCount(0);
+});
+
 test("a lower selling price can hide a new product even when the order matches", async ({ page }) => {
   const writes: string[] = [];
   page.on("request", req => { if (req.method() === "POST") writes.push(req.postData() ?? ""); });

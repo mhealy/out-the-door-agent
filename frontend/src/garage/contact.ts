@@ -2,6 +2,7 @@ import {
   cents, draftSchema, messageLimit, sentSchema,
   type Draft, type Listing, type Plan, type Sent,
 } from "./model";
+import { referenceKey } from "./vehicleReference";
 
 // Reminders follow the buyer's calendar. Do arithmetic on date-only strings to
 // avoid skipping or duplicating a day at a daylight-saving transition.
@@ -28,7 +29,7 @@ export function draftSnapshot(
 function matches(item: Listing, message: Draft) {
   // A first request can precede learning the stock number.
   return item.dealer === message.dealer && item.vehicle === message.vehicle &&
-    (!message.reference || item.offer.reference.toUpperCase() === message.reference.toUpperCase());
+    (!message.reference || referenceKey(item.offer.reference) === referenceKey(message.reference));
 }
 
 function fresh(item: Listing, draft: Draft, total: string | null) {

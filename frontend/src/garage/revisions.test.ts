@@ -45,6 +45,7 @@ describe("dealer replies", () => {
     });
     expect(updated.history[0].reference).toBe("VIN123");
     expect(sameVehicle(v, updated.history[0])).toBe(true);
+    expect(sameVehicle(v, { ...updated.history[0], reference: "Stock #VIN123" })).toBe(true);
     expect(sameVehicle(updated, updated.history[0])).toBe(false);
   });
 });

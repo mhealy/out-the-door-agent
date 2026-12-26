@@ -1,6 +1,7 @@
 import { currentRequest } from "./contact";
 import { cents } from "./model";
 import { reconciledCosts } from "./review";
+import { referenceKey } from "./vehicleReference";
 import { eligibleTotal, type Entry } from "./workspace";
 
 const components = [
@@ -31,8 +32,8 @@ export function sameDealer(a: Entry, b: Entry) {
 }
 
 export function pairCaution(a: Entry, b: Entry) {
-  const reference = a.offer.reference.trim().toUpperCase();
-  const sameReference = reference && reference === b.offer.reference.trim().toUpperCase();
+  const reference = referenceKey(a.offer.reference);
+  const sameReference = reference && reference === referenceKey(b.offer.reference);
   if (sameReference && (/^[A-HJ-NPR-Z0-9]{17}$/.test(reference) || sameDealer(a, b))) return "duplicate";
   if (identity(a.vehicle) !== identity(b.vehicle)) return "vehicles";
   return null;

@@ -1,6 +1,7 @@
 import type { Check } from "./api";
 import { cents, chargeLabels, termsLabels, termsText, type Listing, type Quote } from "./model";
 import { dateText, money } from "./ui";
+import { referenceKey } from "./vehicleReference";
 
 type Revision = Listing["history"][number];
 type Difference = { label: string; from: string; to: string; cents: number | null };
@@ -8,7 +9,7 @@ type Amount = string | null | undefined;
 
 export function sameVehicle(item: Listing, prior: Revision) {
   return item.dealer === prior.dealer && item.vehicle === prior.vehicle &&
-    item.offer.reference.toUpperCase() === prior.reference?.toUpperCase();
+    prior.reference !== undefined && referenceKey(item.offer.reference) === referenceKey(prior.reference);
 }
 
 function formatted(value: Amount) {

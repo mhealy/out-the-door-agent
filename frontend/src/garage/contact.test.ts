@@ -42,6 +42,8 @@ describe("requests the buyer tracks in the garage", () => {
 
   it("ties a counteroffer result to a specific, still eligible reply and identity", () => {
     const open = logSent(listing, draft, due, sent);
+    expect(currentRequest({ ...open, offer: { ...open.offer, reference: "Stock #AB123" } })).toBeDefined();
+    expect(currentRequest({ ...open, offer: { ...open.offer, reference: "Stock #AB123/1" } })).toBeUndefined();
     const response = { ...open, offer: { ...open.offer, quote: { ...listing.offer.quote, claimed_otd: "26925.35" } } };
     const updated = updateListing(open, response);
     expect(currentRequest(updated)).toBeDefined();

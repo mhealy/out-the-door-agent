@@ -1,0 +1,57 @@
+// Normalize only a single pasted field. The server evaluates the full dealer
+// correspondence and owns the decision to include the quote in comparisons.
+const vinLabel = /^VIN\b(?:\s+(?:NUMBER|NO\b\.?|IS))?\s*[:#.-]?\s*#?\s*/;
+const stockLabel = /^(?:STOCK|STK)\b(?=[\s#:.])\.?\s*(?:(?:NUMBER|NO\b\.?|IS)(?=[\s#:.])\s*)?[:#]?\s*#?\s*/;
+
+function printed(value: string) {
+  return value.trim().replace(/[‑‐–—−]/g, "-").replace(/[a-z]/g, (c) => c.toUpperCase());
+}
+
+function looksLikeVin(text: string) {
+  return /^[A-Z0-9]{17}$/.test(text) && text.replace(/\D/g, "").length >= 4;
+}
+
+export function referenceKey(raw: string) {
+  const text = printed(raw);
+  if (stockLabel.test(text)) return text.replace(stockLabel, "") || text;
+  const number = text.replace(vinLabel, "").replace(/^#\s*/, "") || text;
+  const compact = number.replace(/[\s-]/g, "");
+  return looksLikeVin(compact) ? compact : number;
+}
+
+export function differingPositions(first: string, second: string) {
+  const before = Array.from(referenceKey(first));
+  const after = Array.from(referenceKey(second));
+  if (before.length !== after.length) return [];
+  return before.flatMap((char, i) => char === after[i] ? [] : [i + 1]);
+}
+
+// 49 CFR Part 565. A matching check digit is no guarantee of authenticity.
+// Other markets and stock numbers may intentionally follow different conventions.
+const transliteration: Record<string, number> = {
+  A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,
+  J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9, S: 2,
+  T: 3, U: 4, V: 5, W: 6, X: 7, Y: 8, Z: 9,
+};
+const weights = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
+const modelYears = "ABCDEFGHJKLMNPRSTVWXY123456789";
+
+export function vinWarning(raw: string, vehicle: string): string | null {
+  const text = printed(raw);
+  if (stockLabel.test(text)) return null;
+  const vin = referenceKey(raw);
+  if (!looksLikeVin(vin)) {
+    return vinLabel.test(text) ? "A modern VIN has 17 letters and digits. Check for a missing or extra character." : null;
+  }
+  if (/[IOQ]/.test(vin)) return "A VIN cannot contain I, O or Q. Check the original before copying any digits.";
+  const total = weights.reduce((sum, weight, i) => sum + weight * (transliteration[vin[i]] ?? Number(vin[i])), 0);
+  const digit = total % 11;
+  if (vin[8] !== (digit === 10 ? "X" : String(digit))) {
+    return "The U.S. VIN check digit doesn’t match. Check all 17 characters against the car.";
+  }
+  const year = Number(vehicle.trim().match(/^(19\d\d|20\d\d)\b/)?.[1]);
+  if (year >= 1981 && vin[9] !== modelYears[(year - 1980) % 30]) {
+    return "The U.S. model year code in this VIN differs from " + year + ". Check the year and trim.";
+  }
+  return null;
+}

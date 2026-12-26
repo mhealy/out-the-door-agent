@@ -109,6 +109,10 @@ describe("why two cash prices differ", () => {
       { ...high, offer: { ...high.offer, reference: vin.toLowerCase() } });
     expect(duplicate?.caution).toBe("duplicate");
     expect(duplicate?.target).toBeNull();
+    const formatted = priceGap({ ...low, offer: { ...low.offer, reference: vin } },
+      { ...high, offer: { ...high.offer, reference: "VIN: KM8 JCDD1 0SU000001" } });
+    expect(formatted?.caution).toBe("duplicate");
+    expect(formatted?.target).toBeNull();
   });
 
   it("never silently replaces a buyer’s draft with a new target", () => {

@@ -52,6 +52,7 @@ export async function compare(plan: Plan, signal?: AbortSignal) {
 
 const suggestion = z.object({
   quote: quoteSchema, reference: z.string().max(60), notes: z.array(z.string()),
+  references: z.array(z.string().max(60)).max(2).default([]),
   evidence: z.record(z.string(), z.string()),
   fine_print: z.array(z.string()).default([]),
   restrictions: z.array(quoteSchema.shape.terms).default([]),

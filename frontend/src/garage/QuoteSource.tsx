@@ -12,6 +12,7 @@ import { editNumber, type ScanNumber, type ScanPreview } from "./scanNumbers";
 import { chargeLabels, termsText, type Listing } from "./model";
 import { Alert, dateText, money } from "./ui";
 import { applyReading } from "./worksheet";
+import { referenceKey, vinWarning } from "./vehicleReference";
 
 type Reading = Awaited<ReturnType<typeof readQuote>>;
 type Activity = "file" | "photo" | "scanPdf" | "local" | "openai";
@@ -27,7 +28,10 @@ function Preview({ reading, listing, apply, cancel }: {
     })),
     { label: "Written total", value: quote.claimed_otd, source: evidence.claimed_otd },
   ].filter((row) => row.value !== null);
-  const differs = reference && listing.offer.reference && reference.toUpperCase() !== listing.offer.reference.trim().toUpperCase();
+  const references = [...new Set([reference, ...reading.references].filter(Boolean))];
+  const expected = referenceKey(listing.offer.reference);
+  const differs = expected && references.length && !references.some((value) => referenceKey(value) === expected);
+  const warning = references.map((value) => vinWarning(value, listing.vehicle)).find(Boolean);
   return <div className="reading-preview inset stack" role="region" aria-label="Suggested figures">
     <h4>{rows.length ? "Suggested figures" : "No clear figures found"}</h4>
     {rows.length > 0 && <>
@@ -35,13 +39,14 @@ function Preview({ reading, listing, apply, cancel }: {
         <dt>{row.label}{row.source && <span>“{row.source}”</span>}</dt>
         <dd>{money(row.value)}</dd>
       </div>)}</dl>
-      <p className="hint">{[termsText(quote.terms, reading.restrictions), reference, quote.expires_on && `Expires ${dateText(quote.expires_on)}`].filter(Boolean).join(" · ")}</p>
+      <p className="hint">{[termsText(quote.terms, reading.restrictions), ...references, quote.expires_on && `Expires ${dateText(quote.expires_on)}`].filter(Boolean).join(" · ")}</p>
     </>}
     {reading.fine_print.length > 0 && <div className="reading-terms">
       <strong>Check the fine print</strong>
       <Excerpts excerpts={reading.fine_print}/>
     </div>}
-    {differs && <Alert>The reference differs from your listing. Check the vehicle. Your original reference will stay in place.</Alert>}
+    {!!differs && <Alert>The reference differs from your listing. Check the vehicle. Your original reference will stay in place.</Alert>}
+    {warning && <p className="example-note">{warning}</p>}
     {notes.length > 0 && <ul className="bullet-list">{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>}
     {rows.length > 0 && <p className="hint">Using these figures replaces the worksheet below, including any edits. Check every amount and condition before marking it reviewed.</p>}
     <div className="button-line">

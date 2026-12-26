@@ -7,6 +7,7 @@ import { orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
 import { auditOrder, type Addition, type Audit, type Mark } from "./order";
 import { OrderBreakdown, OrderLines } from "./OrderReview";
 import { useGarage } from "./workspace";
+import { differingPositions, referenceKey, vinWarning } from "./vehicleReference";
 import "./visit.css";
 
 const LoanContract = lazy(() => import("./LoanContract"));
@@ -17,12 +18,32 @@ function jumpTo(id: string) {
   target?.scrollIntoView({ block: "start" });
 }
 
+function ReferenceMismatch({ quoted, supplied }: { quoted: string; supplied: string }) {
+  const changed = differingPositions(quoted, supplied);
+  const position = changed.length === 1 ? "Position " + changed[0] + " differs."
+    : changed.length > 1 ? "Positions " + changed.join(", ") + " differ."
+    : "Check the length. Compare VIN to VIN or stock number to stock number.";
+  function marked(value: string) {
+    return Array.from(referenceKey(value), (character, i) =>
+      changed.includes(i + 1) ? <mark key={i}>{character}</mark> : character);
+  }
+  return <div className="id-check" role="group" aria-label="Vehicle ID comparison">
+    <strong>Vehicle ID differs. Confirm the exact car.</strong>
+    <dl>
+      <div><dt>Quote</dt><dd>{marked(quoted)}</dd></div>
+      <div><dt>Order</dt><dd>{marked(supplied)}</dd></div>
+    </dl>
+    <p>{position}</p>
+  </div>;
+}
+
 function OrderCheck({ sheet, audit, amount, setAmount, started }: {
   sheet: Sheet; audit: Audit; amount: string; setAmount: (value: string) => void; started: boolean;
 }) {
   const [id, setId] = useState("");
   const delta = audit.totalChange;
   const reference = orderReference(sheet.reference, id);
+  const warning = vinWarning(id, sheet.vehicle);
   return <section className="order-check card stack screen-only">
     <h2 id="order-total" tabIndex={-1}><ClipboardCheck size={22}/>Check the buyer’s order</h2>
     <p>Use the total with taxes and fees, before down payment, trade-in or interest.</p>
@@ -38,11 +59,13 @@ function OrderCheck({ sheet, audit, amount, setAmount, started }: {
     </div>
     {sheet.reference ? <>
       <label className="field">VIN or stock number on order
-        <input value={id} onChange={(event) => setId(event.target.value)} autoComplete="off" spellCheck={false} placeholder={sheet.reference}/>
+        <input value={id} onChange={(event) => setId(event.target.value)} autoComplete="off" spellCheck={false}
+          maxLength={60} placeholder={sheet.reference}/>
       </label>
       <div role="status">
         {reference === "same" ? <p className="visit-notice"><BadgeCheck/>Vehicle ID matches.</p>
-          : reference === "different" && <p className="visit-notice caution"><CircleAlert/>Vehicle ID differs. Confirm the exact car.</p>}
+          : reference === "different" && <ReferenceMismatch quoted={sheet.reference} supplied={id}/>}
+        {warning && <p className="visit-notice caution"><CircleAlert/>{warning}</p>}
       </div>
     </> : <p className="visit-notice caution"><CircleAlert/>No vehicle ID on file. Confirm the VIN on the car and the order.</p>}
     {(started || reference === "different" || !!delta) && <OrderBreakdown sheet={sheet} audit={audit}

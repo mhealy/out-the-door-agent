@@ -127,6 +127,15 @@ subtract a deposit need clarification. Relative deadlines need an explicit
 calendar date. Missing values remain distinct from zero. An offer can have
 multiple issues and specific suggested follow-ups.
 
+`services/vehicle_reference.py` tracks full stock numbers and VINs, including
+printed labels and common line breaks. A conflicting identifier, multiple
+distinct VINs or stock numbers, or an apparently damaged VIN in the dealer
+text stops ranking and returns exact excerpts. Digits within a recognized
+identifier cannot substantiate a charge. The browser compares ID characters
+on the visit sheet and checks the U.S. check digit and year code locally.
+Those hints assume the conventions in 49 CFR Part 565. They never rewrite an
+ID, decide eligibility or validate vehicle ownership.
+
 Rankings and budget headroom use only eligible prices in the purchase. Equal totals share a rank.
 Savings are the gap between the two lowest eligible totals. Ties give zero and
 one eligible total gives no savings claim. A buyer chooses which vehicles to

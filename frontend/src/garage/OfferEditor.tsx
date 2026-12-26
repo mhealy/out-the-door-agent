@@ -13,6 +13,7 @@ import { Alert, Modal, MoneyField } from "./ui";
 import type { Panel } from "./workspace";
 import { changed } from "./worksheet";
 import { useCalendarDay } from "./useCalendarDay";
+import { vinWarning } from "./vehicleReference";
 
 type Props = {
   panel: Extract<Panel, { kind: "offer" }>;
@@ -22,6 +23,7 @@ type Props = {
 
 function ListingFields({ listing, update }: { listing: Listing; update: (patch: Partial<Listing>) => void }) {
   const { offer } = listing;
+  const warning = vinWarning(offer.reference, listing.vehicle);
   return <>
     <div className="fields two">
       <label className="field">Dealer name
@@ -36,9 +38,11 @@ function ListingFields({ listing, update }: { listing: Listing; update: (patch: 
         onChange={(value) => update({ offer: { ...offer, advertised_price: value || null } })}/>
       <label className="field">VIN or stock number (optional)
         <input value={offer.reference} placeholder="Vehicle ID" maxLength={60}
+          aria-describedby={warning ? "vin-check" : undefined} spellCheck={false} autoComplete="off"
           onChange={(event) => update({ offer: { ...offer, reference: event.target.value } })} />
       </label>
     </div>
+    {warning && <p role="status" className="example-note" id="vin-check">{warning}</p>}
     <details className="disclosure">
       <summary>Color, distance, listing link and notes <ChevronDown size={16}/></summary>
       <div className="stack">

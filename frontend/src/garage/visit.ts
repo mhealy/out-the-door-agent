@@ -1,11 +1,12 @@
 import { amountSchema, cents, chargeLabels } from "./model";
 import { dateText, money } from "./ui";
+import { referenceKey } from "./vehicleReference";
 import type { Entry } from "./workspace";
 
 export function orderReference(quoted: string, supplied: string) {
   if (!quoted.trim()) return "unavailable";
   if (!supplied.trim()) return "missing";
-  return quoted.trim().toUpperCase() === supplied.trim().toUpperCase() ? "same" : "different";
+  return referenceKey(quoted) === referenceKey(supplied) ? "same" : "different";
 }
 
 // A transient, display-only check. Never change the price, ranking or review.

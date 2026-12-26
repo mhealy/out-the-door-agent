@@ -152,6 +152,11 @@ The reviewed text is saved with the offer.
 From a reviewed cash offer, open **Dealer visit sheet**. Enter the buyer’s
 order total before trade-in, cash down or financing. A one-cent difference
 triggers a warning. Check the VIN or stock reference against the paperwork.
+The ID check accepts common printed labels such as **Stock #**. If you enter
+two IDs of the same length, it points out the exact positions that differ.
+For a U.S. VIN, a check digit or model year warning is a reason to check
+all 17 characters on the vehicle itself. A successful check cannot tell
+you which car the dealer is actually selling.
 Tick each unchanged amount. Select the pencil to record a different amount
 from the order. Enter zero for a removed fee or discount. Add any extra
 products or credits with **Add order item**.

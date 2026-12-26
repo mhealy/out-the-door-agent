@@ -88,6 +88,12 @@ buyer's confirmation. The application cannot prove that a dealer wrote or will
 honor an offer. OCR, source highlights, condition detection and name matching
 all need human review.
 
+`quote_labels.py` checks the text on either side of a number. A prefix
+label can wrap onto the next line. A label after a dollar amount must be on
+the same line and cannot be reused on the following row. The reader keeps
+the original spacing in each citation. Conflicting required and optional
+labels need buyer review. Rebates and waived charges do not become fees.
+
 `POST /buyer/compare` runs `services/buyer.py` on current offers. Money crosses
 the API as decimal strings. The calculation adds dealer charges, tax and
 registration, and required products to the selling price, then subtracts only

@@ -30,6 +30,7 @@ SOURCES = (
     "app/services/financing.py",
     "app/services/quote_terms.py",
     "app/services/quote_excerpts.py",
+    "app/services/quote_labels.py",
     "app/services/quote_text.py",
 )
 

@@ -34,18 +34,18 @@ class DealerText:
                 offsets.extend(range(word.start(), word.end()))
             self._offsets = offsets
 
-    def _original_at(self, index: int) -> int:
+    def original_at(self, index: int) -> int:
         return index if self._offsets is None else self._offsets[index]
 
     def at_clause_start(self, start: int) -> bool:
-        edge = self._original_at(start)
+        edge = self.original_at(start)
         prefix = self.original[max(0, edge - 40) : edge].rstrip(" *•-\t")
         return not prefix or prefix[-1] in ".!?;\n\r"
 
     def excerpt(self, match: re.Match[str], through: int | None = None) -> str:
         """Include the local sentence for context, stopping at a hard length bound."""
-        start = self._original_at(match.start())
-        stop = self._original_at((through or match.end()) - 1) + 1
+        start = self.original_at(match.start())
+        stop = self.original_at((through or match.end()) - 1) + 1
         left = max(0, start - min(90, max(0, _MAX_EXCERPT - (stop - start))))
         for boundary in _END.finditer(self.original, left, start):
             left = boundary.end()

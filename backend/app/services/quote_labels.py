@@ -1,0 +1,222 @@
+"""Attach written dollar amounts to explicit labels without crossing price rows."""
+
+import re
+from dataclasses import dataclass
+
+from app.domain.buyer import ChargeKind
+from app.services.quote_excerpts import DealerText
+
+_EXCLUSIONS = re.compile(
+    r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+    r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
+    r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
+    r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"
+    r"(?:less|net of|including|with) (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|cash down)\b|"
+    r"(?:approx|est(?:imate|imated)?)\b|"
+    r"(?:tax(?:es)?|title|registration|fees?|ttl|dmv)\b[^.\n]{0,35}?"
+    r"\b(?:extra|excluded|additional|not included)\b)",
+    re.IGNORECASE,
+)
+_OTHER_PRICE = re.compile(
+    r"\b(?:msrp|sticker price|list price|monthly payment|amount financed|"
+    r"down payment|total due (?:today|at signing)|deposit|loan balance|"
+    r"mileage|zip(?: code)?|stock(?: number)?|phone)\s*(?:is|of)?\s*[#:=-]?\s*$",
+    re.IGNORECASE,
+)
+_CREDIT = re.compile(
+    r"(?:[-−]\s*\$?|\b(?:discount|rebate|credit)\s*(?:of|:|=)?)\s*$", re.IGNORECASE
+)
+_ESTIMATE = re.compile(
+    r"\b(?:approx(?:\.|imate|imately)?|est(?:\.|imate|imated)?|not (?:a|an)|"
+    r"projected|possible|target|monthly|hypothetical|starting at|proposed|around|waived|waiving|up to|save)"
+    r"(?: (?:cash|the|your|final))?\s*$",
+    re.IGNORECASE,
+)
+_MARKERS = (
+    (
+        "claimed_otd",
+        r"(?:out[ -]the[ -]door|o\.?t\.?d\.?|drive[ -]away)(?: (?:total|price|amount|cost))?",
+    ),
+    (
+        "selling_price",
+        r"(?:selling|sales?|vehicle|agreed|cash|purchase|internet|discounted|base|net) price",
+    ),
+    (
+        "government",
+        (
+            r"(?:sales |state |county |vehicle |local |government )?tax(?:es)?"
+            r"(?:[, ]+title[, ]+(?:and |& )?(?:license|registration)|"
+            r"(?: and | & | */ *)(?:registration|title|license))?|"
+            r"(?:title|dmv)(?: and | & | */ *)(?:license|registration)|"
+            r"tt&?l|t&l|title|registration|license|dmv|government fees?"
+        ),
+    ),
+    (
+        "dealer",
+        (
+            r"(?:(?:dealer )?(?:doc(?:umentation|ument|umentary)?|processing|admin(?:istrative)?|"
+            r"filing|electronic filing|delivery|conveyance|handling)|destination(?: (?:and|&) handling)?|"
+            r"dealer prep|dealer)\.?(?: fees?| charges?| costs?)?"
+        ),
+    ),
+    (
+        "addon",
+        (
+            r"(?:required|mandatory|optional|removable) (?:[A-Za-z0-9-]{2,22} ){0,3}"
+            r"(?:package|protection|shield|tint|warranty|add[- ]?ons?|accessories|gps|etching|coverage)|"
+            r"(?:(?:required|mandatory|optional|removable) )?(?:wheel locks?|paint protection|ceramic coating)|"
+            r"add[- ]?ons?|accessories|protection package|window tint|warranty"
+        ),
+    ),
+)
+# Match a short label immediately before a number. Deliberately skip amounts
+# embedded in names, installment terms and qualifiers such as "starting at".
+_QUALIFIERS = {
+    "government": r"(?: *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?",
+    "selling_price": r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17})?",
+    "claimed_otd": (
+        r"(?: shown| (?:with|after) (?:that |the )?"
+        r"(?:military |college |financing )?(?:incentive|rebate))?"
+    ),
+}
+
+_CREDIT_AFTER = re.compile(
+    r"^(?:(?:dealer|factory|military|cash|tax|sales tax|loyalty|trade[- ]?in) )?"
+    r"(?:discount|rebate|credit|incentive|coupon|savings|off)\b|^dealer cash\b",
+    re.IGNORECASE,
+)
+_FEES = ("government", "dealer", "addon")
+_MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
+_PRODUCT_STATUS = re.compile(
+    r"^[ \t]*\((required|mandatory|optional|removable)\)", re.IGNORECASE
+)
+
+
+def _name(kind: str, pattern: str) -> str:
+    prefix = _MODIFIER if kind in ("government", "dealer") else ""
+    return rf"(?P<name>{prefix}(?:{pattern}))\b"
+
+
+_PREFIX = [
+    (
+        kind,
+        re.compile(
+            r"\b"
+            + _name(kind, pattern)
+            + _QUALIFIERS.get(kind, "")
+            + r"(?: fee| fees| total)?(?: is| of| at| for| comes to)?"
+            + r"\s*(?:[:=]|[.·]{2,}|…+)?\s*$",
+            re.IGNORECASE,
+        ),
+    )
+    for kind, pattern in _MARKERS
+]
+_SUFFIX = [
+    (
+        kind,
+        re.compile(
+            (
+                r"(?:cash )?"
+                if kind == "claimed_otd"
+                else r"(?:(?:for|in) )?"
+                if kind in _FEES
+                else ""
+            )
+            + _name(kind, pattern)
+            + (r"(?: fees?)?" if kind == "government" else "")
+            + (r"(?!\s*(?::|=|is\b|\$|\d))" if kind not in _FEES else ""),
+            re.IGNORECASE,
+        ),
+    )
+    for kind, pattern in _MARKERS
+]
+_END_OF_FEE = re.compile(r"^\s*(?:$|[.,;!?|•+]|(?:and|plus|with)\b)", re.IGNORECASE)
+_CANCELLED = re.compile(
+    r"^[ \t]*(?:\(\s*)?(?:(?:is|are|was|were|will be|has been|now) )?"
+    r"(?:waived|removed|reversed|voided|refunded|declined)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Label:
+    group: str
+    name: str
+    start: int
+    end: int
+    charge: ChargeKind | None = None
+
+
+def _fee(text: str, kind: str, name: str, start: int, end: int) -> Label:
+    status = _PRODUCT_STATUS.match(text[end : end + 40])
+    if status:
+        end += status.end()
+    tags = {name.split()[0].casefold()}
+    if status:
+        tags.add(status[1].casefold())
+    required = bool(tags & {"required", "mandatory"})
+    optional = bool(tags & {"optional", "removable"})
+    if required and optional:
+        return Label("addon", name, start, end, "unknown")
+    if kind == "addon" or optional:
+        charge: ChargeKind = (
+            "optional" if optional else "addon" if required else "unknown"
+        )
+        return Label("addon", name, start, end, charge)
+    return Label(kind, name, start, end, "dealer" if kind == "dealer" else "government")
+
+
+def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+    start, end = token.span()
+    left = max(consumed, start - 192)
+    before = DealerText(text[left:start])
+    after = text[end : end + 160]
+    excluded = Label("excluded", "", start, end)
+    for kind, pattern in _PREFIX:
+        match = pattern.search(before.normal)
+        if not match:
+            continue
+        if (
+            _ESTIMATE.search(before.normal[: match.start()])
+            or _CANCELLED.match(after)
+            or (kind == "claimed_otd" and _EXCLUSIONS.match(after))
+        ):
+            return excluded
+        edge = left + before.original_at(match.start())
+        if kind in _FEES:
+            return _fee(text, kind, match["name"], edge, end)
+        return Label(kind, match["name"], edge, end)
+
+    if _OTHER_PRICE.search(before.normal) or _ESTIMATE.search(before.normal):
+        return excluded
+    if _CREDIT.search(before.normal):
+        return Label("credit", "", start, end)
+
+    # An amount-first label needs a currency sign and sits on the same row.
+    # A newline can introduce a different field, e.g. "$25,000\nTax $900".
+    unlabeled = Label("unlabeled", "", start, end)
+    if not token[0].startswith("$") or not re.match(r"[^\S\r\n]", after):
+        return unlabeled
+    line = DealerText(after.splitlines()[0])
+    if _CREDIT_AFTER.match(line.normal):
+        return Label("credit", "", start, end)
+    for kind, pattern in _SUFFIX:
+        match = pattern.match(line.normal)
+        if not match:
+            continue
+        edge = end + line.original_at(match.end() - 1) + 1
+        remaining = text[edge : edge + 120]
+        if _CANCELLED.match(remaining) or (
+            kind == "claimed_otd" and _EXCLUSIONS.match(remaining)
+        ):
+            return excluded
+        if kind in _FEES:
+            label = _fee(text, kind, match["name"], start, edge)
+            # "dealer" alone could be a rebate. A fee label must be complete.
+            if match["name"].casefold() == "dealer":
+                return unlabeled
+            if not _END_OF_FEE.match(text[label.end : label.end + 40].split("\n")[0]):
+                return unlabeled
+            return label
+        return Label(kind, match["name"], start, edge)
+    return unlabeled

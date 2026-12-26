@@ -85,6 +85,7 @@ class Issue(BuyerModel):
     code: str
     detail: str
     request: str | None = None
+    excerpts: list[str] = Field(default_factory=list, max_length=3)
 
 
 class Subtotals(BuyerModel):
@@ -99,6 +100,7 @@ class CheckedOffer(BuyerModel):
     id: str
     status: Status
     effective_terms: Terms = "unknown"
+    restrictions: list[Terms] = Field(default_factory=list)
     valid_through: date | None = None
     rank: int | None = None
     calculated_total: Decimal | None = None
@@ -139,6 +141,8 @@ class ReadRequest(BuyerModel):
 
 class SuggestedQuote(BuyerModel):
     quote: Quote
+    fine_print: list[str] = Field(default_factory=list)
+    restrictions: list[Terms] = Field(default_factory=list)
     reference: str = ""
     notes: list[str] = Field(default_factory=list)
     evidence: dict[str, str] = Field(default_factory=dict)

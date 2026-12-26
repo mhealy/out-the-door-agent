@@ -228,6 +228,33 @@ test("private drafts survive restore and an out-of-date tab cannot record them a
   await expect(page.getByText("Old draft")).toHaveCount(0);
 });
 
+test("quotes show verbatim restrictions despite a cash label and leave them out of the outbound draft", async ({ page }) => {
+  const clauses = ["Dealer financing only.", "Buyers without a trade pay $1,500 more.", "Only valid today."];
+  const dangerous = '<img src="https://invalid.example/test" alt="do not render">';
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote + "\n* " + clauses.join("\n* ") + "\n" + dangerous);
+  await button(page, "Find figures").click();
+  const preview = page.getByRole("region", { name: "Suggested figures" });
+  for (const clause of clauses) await expect(preview).toContainText(clause);
+  await button(page, "Use these figures").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Check figures").click();
+  for (const clause of clauses) await expect(dialog(page).locator(".issues")).toContainText(clause);
+  await button(page, "Save offer").click();
+  const row = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await expect(row).toContainText("Conditional");
+  await row.click();
+  await expect(dialog(page).locator(".issues blockquote")).toHaveCount(3);
+  await expect(dialog(page)).toContainText("Trade-in required · Dealer financing required");
+  await expect(dialog(page)).not.toContainText("$2,875");
+  await expect(dialog(page).getByRole("img", { name: "do not render" })).toHaveCount(0);
+  await expectAccessible(page);
+  await button(page, "Draft message").click();
+  await expect(field(page, "Your draft")).toHaveValue(/without a trade-in.*dealer financing/);
+  await expect(field(page, "Your draft")).not.toHaveValue(/1,500|today|<img|invalid\.example|How long is/);
+});
+
 test("a cheaper conditional reply cannot claim a negotiation win", async ({ page }) => {
   await start(page);
   await button(page, "Written quote").click();

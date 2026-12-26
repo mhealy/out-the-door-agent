@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printer } from "lucide-react";
 
 import { download } from "./library";
-import { termsLabels } from "./model";
+import { termsText } from "./model";
 import { dateText, money, Status } from "./ui";
 import { sortedEntries, useGarage, type Entry } from "./workspace";
 import { exportRows } from "./worksheet";
@@ -50,7 +50,7 @@ function csv(entries: Entry[]) {
     ["Dealer", "Vehicle", "Color", "VIN or stock", "Status", "Cash rank", ...prices.map((r) => r.label), "Terms", "Valid through", "Checks"],
     ...entries.map((e) => [e.dealer, e.vehicle, e.color, e.offer.reference, e.check.status,
       e.check.rank ? String(e.check.rank) : null, ...prices.map((r) => r.value(e)),
-      termsLabels[e.check.effective_terms], e.check.valid_through,
+      termsText(e.check.effective_terms, e.check.restrictions), e.check.valid_through,
       e.check.issues.map((issue) => issue.detail).join(" ")]),
   ]);
 }
@@ -79,7 +79,7 @@ function ComparisonTable({ entries }: { entries: Entry[] }) {
         </td>)}
       </tr>)}
       <tr><th scope="row">Conditions</th>
-        {entries.map((e) => <td key={e.offer.id}>{e.offer.quote ? termsLabels[e.check.effective_terms] : "—"}</td>)}
+        {entries.map((e) => <td key={e.offer.id}>{e.offer.quote ? termsText(e.check.effective_terms, e.check.restrictions) : "—"}</td>)}
       </tr>
       <tr><th scope="row">Valid through</th>
         {entries.map((e) => <td key={e.offer.id}>{e.check.valid_through ? dateText(e.check.valid_through) : "—"}</td>)}

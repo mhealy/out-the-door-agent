@@ -6,12 +6,11 @@ calculate missing written totals, combine messages or treat a payment as OTD.
 
 import re
 from dataclasses import dataclass, field
-from datetime import date
 from decimal import Decimal
 from heapq import merge
 
-from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote, Terms
-from app.services.quote_terms import deadlines, partial_total, purchase_terms
+from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
+from app.services.quote_terms import FinePrint, fine_print
 
 # Prefer full grouped numbers. Do not match part of a VIN, malformed grouping,
 # excess precision or a percent. Keep exact spans for the review UI.
@@ -31,10 +30,11 @@ _INSTALLMENT = re.compile(
     re.IGNORECASE,
 )
 _EXCLUSIONS = re.compile(
-    r"\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+    r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
     r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
     r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
-    r"with (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|cash down)\b|"
+    r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"
+    r"(?:less|net of|including|with) (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|cash down)\b|"
     r"(?:approx|est(?:imate|imated)?)\b|"
     r"(?:tax(?:es)?|title|registration|fees?|ttl|dmv)\b[^.\n]{0,35}?"
     r"\b(?:extra|excluded|additional|not included)\b)",
@@ -97,7 +97,8 @@ _MARKERS = (
         (
             r"(?:required|mandatory|optional|removable) (?:[A-Za-z0-9-]{2,22} ){0,3}"
             r"(?:package|protection|shield|tint|warranty|add[- ]?ons?|accessories|gps|etching|coverage)|"
-            r"add[- ]?ons?|accessories|protection package|window tint|ceramic coating|warranty"
+            r"(?:(?:required|mandatory|optional|removable) )?(?:wheel locks?|paint protection|ceramic coating)|"
+            r"add[- ]?ons?|accessories|protection package|window tint|warranty"
         ),
     ),
 )
@@ -172,10 +173,7 @@ def as_decimal(match: re.Match[str]) -> Decimal:
 class SourceFacts:
     """Source-only observations shared by the reader and comparison checks."""
 
-    terms: Terms
-    expires_on: date | None
-    unclear_deadline: bool
-    partial_total: str | None
+    fine_print: FinePrint
     vins: set[str]
     stocks: set[str]
     amounts: dict[tuple[str, Decimal], list[str]] = field(default_factory=dict)
@@ -186,23 +184,28 @@ class SourceFacts:
     too_long: bool = False
 
 
-def _kind(group: str, name: str) -> ChargeKind:
+def _kind(group: str, name: str, after: str) -> ChargeKind:
     if group == "addon":
         if re.match(r"(?:mandatory|required)\b", name, re.IGNORECASE):
             return "addon"
         if re.match(r"(?:optional|removable)\b", name, re.IGNORECASE):
             return "optional"
+        status = re.match(
+            r"^[ \t]*\((required|mandatory|optional|removable)\)", after, re.IGNORECASE
+        )
+        if status:
+            return (
+                "addon"
+                if status[1].lower() in ("mandatory", "required")
+                else "optional"
+            )
         return "unknown"
     return "government" if group == "government" else "dealer"
 
 
 def scan_source(text: str) -> SourceFacts:
-    expires_on, unclear = deadlines(text)
     facts = SourceFacts(
-        terms=purchase_terms(text),
-        expires_on=expires_on,
-        unclear_deadline=unclear,
-        partial_total=partial_total(text),
+        fine_print=fine_print(text),
         vins={vin.upper() for vin in VIN.findall(text)},
         stocks={
             stock.upper()
@@ -251,7 +254,11 @@ def scan_source(text: str) -> SourceFacts:
             if amount > 0:
                 facts.prices[group][amount] = excerpt
         else:
-            charge = Charge(kind=_kind(group, name), name=name, amount=amount)
+            charge = Charge(
+                kind=_kind(group, name, text[token.end() : token.end() + 32]),
+                name=name,
+                amount=amount,
+            )
             facts.charges.append((charge, excerpt))
     return facts
 
@@ -259,19 +266,38 @@ def scan_source(text: str) -> SourceFacts:
 def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
     """Use restrictions from the entire message even for a shorter AI citation."""
     quote = draft.quote
-    if facts.terms in ("finance", "trade", "other"):
-        quote.terms = facts.terms
-    if facts.unclear_deadline:
+    draft.restrictions = list(facts.fine_print.restrictions)
+    if (
+        quote.terms in ("finance", "trade", "other")
+        and quote.terms not in draft.restrictions
+    ):
+        draft.restrictions.append(quote.terms)
+    draft.fine_print = list(
+        dict.fromkeys(
+            excerpt
+            for code, excerpts in facts.fine_print.excerpts.items()
+            for excerpt in excerpts
+            if code != "addons"
+            or not any(item.kind == "addon" for item in quote.charges)
+        )
+    )
+    if quote.terms in ("unknown", "cash") and facts.fine_print.terms in (
+        "finance",
+        "trade",
+        "other",
+    ):
+        quote.terms = facts.fine_print.terms
+    if facts.fine_print.unclear_deadline:
         quote.expires_on = None
         draft.notes.append(
             "Confirm the expiration date and enter it under Valid through."
         )
-    elif facts.expires_on and (
-        not quote.expires_on or quote.expires_on > facts.expires_on
+    elif facts.fine_print.expires_on and (
+        not quote.expires_on or quote.expires_on > facts.fine_print.expires_on
     ):
-        quote.expires_on = facts.expires_on
-    if facts.partial_total:
-        draft.notes.append(facts.partial_total)
+        quote.expires_on = facts.fine_print.expires_on
+    if facts.fine_print.partial_total:
+        draft.notes.append(facts.fine_print.partial_total)
 
 
 def read_local(text: str) -> SuggestedQuote:
@@ -289,7 +315,7 @@ def read_local(text: str) -> SuggestedQuote:
         )
         return draft
     draft.reference = next(iter(facts.vins or facts.stocks), "")
-    quote.terms = facts.terms
+    quote.terms = facts.fine_print.terms
     apply_fine_print(draft, facts)
     unassigned = [
         token
@@ -335,7 +361,7 @@ def read_local(text: str) -> SuggestedQuote:
         )
     )
     mandatory = any(item.kind == "addon" for item in quote.charges)
-    if none and mandatory:
+    if none and (mandatory or "addons" in facts.fine_print.excerpts):
         draft.notes.append(
             "The text has conflicting statements about required products."
         )

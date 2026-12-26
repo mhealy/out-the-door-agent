@@ -44,6 +44,7 @@ export type Check = {
   id: string;
   status: "listing" | "incomplete" | "expired" | "conditional" | "mismatch" | "ready";
   effective_terms: Quote["terms"];
+  restrictions?: Quote["terms"][];
   valid_through: string | null;
   rank: number | null;
   calculated_total: string | null;
@@ -51,7 +52,7 @@ export type Check = {
   delta_from_listing: string | null;
   budget_remaining: string | null;
   subtotals: Record<"dealer" | "government" | "addon" | "optional" | "credit", string | null>;
-  issues: { code: string; detail: string; request: string | null }[];
+  issues: { code: string; detail: string; request: string | null; excerpts?: string[] }[];
   evidence: Record<string, string>;
 };
 
@@ -73,6 +74,8 @@ export function compare(plan: Plan, signal?: AbortSignal) {
 const suggestion = z.object({
   quote: quoteSchema, reference: z.string().max(60), notes: z.array(z.string()),
   evidence: z.record(z.string(), z.string()),
+  fine_print: z.array(z.string()).default([]),
+  restrictions: z.array(quoteSchema.shape.terms).default([]),
 });
 
 export async function readQuote(text: string, mode: "local" | "openai", signal?: AbortSignal) {

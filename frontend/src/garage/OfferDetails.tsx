@@ -21,7 +21,7 @@ type Props = {
 function RecentChanges({ entry }: { entry: Entry }) {
   const previous = entry.history[0];
   if (!previous || !entry.offer.quote || !sameVehicle(entry, previous)) return null;
-  const rows = changes(previous.quote, entry.offer.quote);
+  const rows = changes(previous.quote, entry.offer.quote, entry.check);
   if (!rows.length) return null;
   return <section className="stack revision-diff">
     <h3>Since the previous quote</h3>

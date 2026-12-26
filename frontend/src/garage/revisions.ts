@@ -1,4 +1,5 @@
-import { cents, chargeLabels, termsLabels, type Listing, type Quote } from "./model";
+import type { Check } from "./api";
+import { cents, chargeLabels, termsLabels, termsText, type Listing, type Quote } from "./model";
 import { dateText, money } from "./ui";
 
 type Revision = Listing["history"][number];
@@ -29,7 +30,7 @@ function indexedCharges(quote: Quote) {
 
 const products = { unknown: "Not confirmed", listed: "Listed in quote", none: "None required" };
 
-export function changes(prior: Quote, next: Quote) {
+export function changes(prior: Quote, next: Quote, checked?: Check) {
   const result: Difference[] = [];
 
   function compare(label: string, from: string, to: string, delta: number | null = null) {
@@ -41,7 +42,7 @@ export function changes(prior: Quote, next: Quote) {
   }
 
   amount("Written total", prior.claimed_otd, next.claimed_otd);
-  compare("Purchase conditions", termsLabels[prior.terms], termsLabels[next.terms]);
+  compare("Purchase conditions", termsLabels[prior.terms], termsText(checked?.effective_terms ?? next.terms, checked?.restrictions));
   compare("Required add-ons", products[prior.addons], products[next.addons]);
   amount("Selling price", prior.selling_price, next.selling_price);
   const previous = indexedCharges(prior);
@@ -52,7 +53,8 @@ export function changes(prior: Quote, next: Quote) {
     const line = after ?? before!;
     amount(`${line.name} · ${chargeLabels[line.kind]}`, before?.amount, after?.amount);
   }
+  const through = checked?.valid_through ?? next.expires_on;
   compare("Valid through", prior.expires_on ? dateText(prior.expires_on) : "Unknown",
-    next.expires_on ? dateText(next.expires_on) : "Unknown");
+    through ? dateText(through) : "Unknown");
   return result;
 }

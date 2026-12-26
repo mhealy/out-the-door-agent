@@ -34,7 +34,7 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, str]:
         if prices:
             # A conditional reply can give both the discounted price and
             # the price without the incentive. Neither is eligible for ranking.
-            conditional = source.terms in ("trade", "finance", "other")
+            conditional = source.fine_print.terms in ("trade", "finance", "other")
             if amount not in prices or (len(prices) > 1 and not conditional):
                 continue
         # Prefer an exact label. A manually identified line may have an
@@ -81,13 +81,23 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         )
 
     issues: list[Issue] = []
+    source = scan_source(quote.source)
+    findings = source.fine_print
 
     def issue(code: str, detail: str, request: str | None = None) -> None:
-        issues.append(Issue(code=code, detail=detail, request=request))
+        excerpts = findings.excerpts.get(code, [])
+        if code == "expired" and findings.expires_on != valid_through:
+            excerpts = []
+        issues.append(
+            Issue(code=code, detail=detail, request=request, excerpts=excerpts)
+        )
 
-    source = scan_source(quote.source)
     valid_through = min(
-        (value for value in (quote.expires_on, source.expires_on) if value is not None),
+        (
+            value
+            for value in (quote.expires_on, findings.expires_on)
+            if value is not None
+        ),
         default=None,
     )
     if valid_through is not None and valid_through < today:
@@ -96,21 +106,22 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "The written quote has expired.",
             "Please confirm a current total and how long it is valid.",
         )
-    elif source.unclear_deadline and quote.expires_on is None:
+    elif findings.unclear_deadline and quote.expires_on is None:
         issue(
             "deadline",
             "The text mentions a deadline. Confirm the date and enter it under Valid through.",
             "Through which calendar date is this offer valid?",
         )
-    if source.partial_total:
+    if findings.partial_total:
         issue(
             "partial_total",
-            source.partial_total,
+            findings.partial_total,
             "Please confirm the final price with all taxes and fees before any deposit or down payment.",
         )
-    terms = (
-        source.terms if source.terms in ("trade", "finance", "other") else quote.terms
-    )
+    restrictions = list(findings.restrictions)
+    if quote.terms in ("trade", "finance", "other") and quote.terms not in restrictions:
+        restrictions.append(quote.terms)
+    terms = restrictions[0] if restrictions else quote.terms
     if terms == "unknown":
         issue(
             "terms",
@@ -118,15 +129,18 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "Does this price require dealer financing, a trade or a special incentive?",
         )
     elif terms != "cash":
-        condition = {
+        labels = {
             "trade": "a trade-in",
             "finance": "dealer financing",
             "other": "special eligibility",
-        }[terms]
+        }
+        conditions = [labels[kind] for kind in restrictions]
+        condition = " and ".join(conditions)
+        exclusions = ", ".join(conditions)
         issue(
             "conditional",
             f"This price depends on {condition}.",
-            f"Please send the cash price without {condition} or any conditional discount.",
+            f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
         )
 
     total = quote.claimed_otd
@@ -169,6 +183,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         or (quote.addons == "listed" and subtotals.addon is None)
         or (quote.addons == "none" and any(c.kind == "addon" for c in quote.charges))
         or any(c.kind == "unknown" for c in quote.charges)
+        or ("addons" in findings.excerpts and not recorded)
         or not required <= recorded
     ):
         issue(
@@ -259,6 +274,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         id=offer.id,
         status="incomplete" if issues else "ready",
         effective_terms=terms,
+        restrictions=restrictions,
         valid_through=valid_through,
         subtotals=subtotals,
         calculated_total=calculated,
@@ -269,7 +285,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             else None
         ),
         budget_remaining=budget - total
-        if budget is not None and total is not None
+        if budget is not None and total is not None and not issues
         else None,
         issues=issues,
         evidence=evidence,

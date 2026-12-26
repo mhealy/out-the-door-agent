@@ -1,13 +1,21 @@
 import { BadgeCheck, CircleAlert } from "lucide-react";
 import type { Check } from "./api";
 import type { Quote } from "./model";
-import { chargeLabels, termsLabels } from "./model";
+import { chargeLabels, termsText } from "./model";
 import { dateText, money } from "./ui";
+
+export function Excerpts({ excerpts }: { excerpts?: string[] }) {
+  if (!excerpts?.length) return null;
+  return <div className="clause-excerpts">
+    {excerpts.map((text) => <blockquote key={text}><span className="sr-only">Dealer text </span>“{text}”</blockquote>)}
+  </div>;
+}
 
 export function ReviewIssues({ check }: { check: Check }) {
   return check.issues.length ? <section className="issues">
     <h3><CircleAlert size={18}/>Before comparing</h3>
-    <ul className="bullet-list">{check.issues.map(({ code, detail }) => <li key={code}>{detail}</li>)}</ul>
+    <ul className="bullet-list">{check.issues.map(({ code, detail, excerpts }) =>
+      <li key={code}>{detail}<Excerpts excerpts={excerpts}/></li>)}</ul>
   </section> : <div className="positive callout">
     <BadgeCheck /><div><strong>Ready to compare</strong>
     <p>The itemized costs match the written cash total. The vehicle and terms are marked as reviewed.</p></div>
@@ -28,7 +36,7 @@ export function QuoteFigures({ quote, check }: { quote: Quote; check?: Check }) 
       {check && <div className="sum"><dt>Calculated total</dt><dd>{money(check.calculated_total)}</dd></div>}
       <div className="total"><dt>Written out-the-door price</dt><dd>{money(quote.claimed_otd)}</dd></div>
     </dl>
-    <p className="hint">{termsLabels[check?.effective_terms ?? quote.terms]} · {valid ? `Expires ${dateText(valid)}` : "No expiry recorded"}</p>
+    <p className="hint">{termsText(check?.effective_terms ?? quote.terms, check?.restrictions)} · {valid ? `Expires ${dateText(valid)}` : "No expiry recorded"}</p>
   </>;
 }
 

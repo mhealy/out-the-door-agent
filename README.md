@@ -51,7 +51,8 @@ configured paid provider.
    import a PDF or TXT, or enter the figures by hand. **Find figures** uses the free reader.
    Review the proposed amounts and conditions against the dealer's original.
 4. Check the figures. Only buyer-reviewed, current, unconditional quotes with a
-   complete breakdown and a matching written total can rank. A missing amount
+   complete breakdown and a matching written total can rank. Look for
+   excerpts next to warnings about restrictions and deadlines. A missing amount
    stays unknown. Enter zero only if the dealer confirmed it.
 5. Use **Compare** to inspect costs, print, or export the visible offers.
    Save revisions to see what changed. For a reviewed offer, draft a counteroffer

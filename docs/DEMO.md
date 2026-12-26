@@ -73,6 +73,19 @@ Try adding “Valid today only” to the reply. Confirm the date with the dealer
 and fill in **Valid through** before ranking the offer. The app never assumes
 that a relative deadline starts when you paste or reopen a quote.
 
+Try appending these three footnotes to a copy of the original Civic reply.
+
+```text
+* Dealer financing only.
+* Buyers without a trade pay $1,500 more.
+* Offer good for today only.
+```
+
+**Find figures** shows all three clauses. Even though the earlier body calls
+the price a cash total, the app flags both conditions and asks for a calendar
+date. **Budget left** stays blank. The proposed reply requests a dated cash
+quote without repeating the dealer's footnotes.
+
 ### Try a counteroffer
 
 Open your reviewed $27,125 offer. Choose **Draft message → Make a counteroffer**

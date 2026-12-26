@@ -28,6 +28,10 @@ export const termsLabels = {
   other: "Other eligibility required",
 };
 
+export function termsText(terms: Quote["terms"], restrictions?: Quote["terms"][]) {
+  return restrictions?.length ? restrictions.map((t) => termsLabels[t]).join(" · ") : termsLabels[terms];
+}
+
 export const quoteSchema = z.object({
   selling_price: price.nullable(),
   claimed_otd: price.nullable(),

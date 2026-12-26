@@ -111,5 +111,8 @@ export function dealerMessage(entry: Entry, task: Draft["goal"], target: string 
   } else {
     lines = questions;
   }
-  return `${intro}\n\n${lines.join("\n\n")}\n\nHow long is the offer valid?\n\nThank you!`;
+  if (lines !== questions || !check.issues.some((i) => i.code === "deadline" || i.code === "expired")) {
+    lines.push("How long is the offer valid?");
+  }
+  return [intro, ...lines, "Thank you!"].join("\n\n");
 }

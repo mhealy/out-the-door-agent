@@ -5,9 +5,10 @@ import { Camera, Check, FileUp, LoaderCircle, ScanText, Sparkles } from "lucide-
 import { getCapabilities, readQuote } from "./api";
 import { portable } from "./edition";
 import { loadDocument, NeedsScan } from "./document";
+import { Excerpts } from "./QuoteReview";
 import { PhotoProof } from "./PhotoProof";
 import { scanPhoto, type ScanPreview } from "./scan";
-import { chargeLabels, termsLabels, type Listing } from "./model";
+import { chargeLabels, termsText, type Listing } from "./model";
 import { Alert, dateText, money } from "./ui";
 import { applyReading } from "./worksheet";
 
@@ -33,8 +34,12 @@ function Preview({ reading, listing, apply, cancel }: {
         <dt>{row.label}{row.source && <span>“{row.source}”</span>}</dt>
         <dd>{money(row.value)}</dd>
       </div>)}</dl>
-      <p className="hint">{[termsLabels[quote.terms], reference, quote.expires_on && `Expires ${dateText(quote.expires_on)}`].filter(Boolean).join(" · ")}</p>
+      <p className="hint">{[termsText(quote.terms, reading.restrictions), reference, quote.expires_on && `Expires ${dateText(quote.expires_on)}`].filter(Boolean).join(" · ")}</p>
     </>}
+    {reading.fine_print.length > 0 && <div className="reading-terms">
+      <strong>Check the fine print</strong>
+      <Excerpts excerpts={reading.fine_print}/>
+    </div>}
     {differs && <Alert>The reference differs from your listing. Check the vehicle. Your original reference will stay in place.</Alert>}
     {notes.length > 0 && <ul className="bullet-list">{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>}
     {rows.length > 0 && <p className="hint">Using these figures replaces the worksheet below, including any edits. Check every amount and condition before marking it reviewed.</p>}

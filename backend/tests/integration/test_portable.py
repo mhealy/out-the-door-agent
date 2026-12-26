@@ -33,6 +33,28 @@ def check(path, body):
     return actual["data"]
 
 
+def test_portable_contract_check_preserves_the_extra_cent_on_the_final_payment():
+    result = check(
+        "/buyer/finance/contract",
+        {
+            "price": "30000.00",
+            "down": "2500",
+            "trade_value": "0",
+            "trade_payoff": "0",
+            "additions": "0",
+            "credits": "0",
+            "amount_financed": "27500.00",
+            "finance_charge": "2500.00",
+            "total_of_payments": "30000.00",
+            "payments": [
+                {"count": 59, "amount": "500"},
+                {"count": 1, "amount": "500.01"},
+            ],
+        },
+    )
+    assert result["schedule"]["difference"] == "0.01"
+
+
 def test_portable_checks_match_api_including_expiry_evidence_and_penny_mismatch():
     draft = check("/buyer/read", {"mode": "local", "text": text})
     quote = draft["quote"] | {"reviewed": True}

@@ -25,8 +25,10 @@ WHEELS = (
 SOURCES = (
     "app/portable.py",
     "app/domain/buyer.py",
+    "app/domain/contract.py",
     "app/domain/financing.py",
     "app/services/buyer.py",
+    "app/services/contract.py",
     "app/services/financing.py",
     "app/services/quote_terms.py",
     "app/services/quote_excerpts.py",

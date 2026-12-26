@@ -19,6 +19,7 @@ from app.domain.buyer import (
     ReadRequest,
     SuggestedQuote,
 )
+from app.domain.contract import ContractRequest, ContractReview
 from app.domain.financing import (
     DiscountRequest,
     DiscountResult,
@@ -41,6 +42,7 @@ from app.providers.quote_extraction import (
 )
 from app.providers.sample import SampleQuoteExtractor
 from app.services.buyer import compare
+from app.services.contract import check_contract
 from app.services.evidence_validation import EvidenceValidationError
 from app.services.financing import (
     check_discount,
@@ -98,6 +100,11 @@ def calculate_price_limits(limit: MonthlyLimit) -> PriceLimits:
 @router.post("/finance/discount")
 def financing_discount(request: DiscountRequest) -> DiscountResult:
     return check_discount(request)
+
+
+@router.post("/finance/contract")
+def review_contract(request: ContractRequest) -> ContractReview:
+    return check_contract(request)
 
 
 @router.post("/finance/compare")

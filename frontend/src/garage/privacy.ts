@@ -1,0 +1,61 @@
+import type { Listing } from "./model";
+
+export type Detail = {
+  type: "Email" | "Phone" | "Social Security number";
+  start: number;
+  end: number;
+  value: string;
+};
+
+// Only offer edits for recognizable patterns. A buyer may want to keep the
+// dealership's phone number and remove just one address from a conversation.
+const email = /(?<![\w%+.-])[\w%+.-]{1,64}@(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}(?![\w-])/gi;
+const phone = /(?<![\w$+-])(?:\+?1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-]?[2-9]\d{2}[ .-]?\d{4}(?:[ \t]*(?:x|ext\.?|extension)[ \t]*\d{1,6})?(?![\w%-])/gi;
+const ssn = /(?<![\w-])\d{3}-?\d{2}-?\d{4}(?![\w-])/g;
+const vehicleLabel = /\b(?:stock|stk|vin)\.?\s*(?:no\.?|number)?\s*[:#]?\s*#?\s*$/i;
+const ssnLabel = /\b(?:ssn|social security)(?:\s*(?:no\.?|number))?\s*[:#]?\s*$/i;
+
+export function findDetails(text: string): Detail[] {
+  const hits: Detail[] = [];
+  function scan(pattern: RegExp, type: Detail["type"]) {
+    for (const { 0: value, index: start } of text.matchAll(pattern)) {
+      const end = start + value.length;
+      const prefix = text.slice(Math.max(0, start - 45), start);
+      if (type !== "Email" && (vehicleLabel.test(prefix) || /\$\s*$/.test(prefix))) continue;
+      if (type === "Social Security number" && !ssnLabel.test(prefix)) continue;
+      hits.push({ type, start, end, value });
+    }
+  }
+  scan(email, "Email");
+  scan(phone, "Phone");
+  scan(ssn, "Social Security number");
+  // Keep a complete email address if its local part looks like a phone.
+  hits.sort((a, b) => a.start - b.start || b.end - a.end);
+  const found: Detail[] = [];
+  for (const hit of hits) if (hit.start >= (found.at(-1)?.end ?? 0)) found.push(hit);
+  return found;
+}
+
+export function removeDetails(text: string, chosen: Detail[]) {
+  let from = 0;
+  let result = "";
+  for (const hit of [...chosen].sort((a, b) => a.start - b.start)) {
+    if (from > hit.start || hit.end > text.length || text.slice(hit.start, hit.end) !== hit.value) {
+      throw new Error("The text changed. Review these details again.");
+    }
+    const label = hit.type === "Social Security number" ? "SSN" : hit.type.toLowerCase();
+    result += text.slice(from, hit.start) + "[" + label + " removed]";
+    from = hit.end;
+  }
+  result += text.slice(from);
+  if (result.length > 20_000) throw new Error("Edit the full text instead to stay within 20,000 characters.");
+  return result;
+}
+
+export function clearHistoryText(listing: Listing): Listing {
+  return {
+    ...listing,
+    history: listing.history.map((item) => item.quote.source
+      ? { ...item, quote: { ...item.quote, source: "" } } : item),
+  };
+}

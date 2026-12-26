@@ -14,6 +14,7 @@ import type { Panel } from "./workspace";
 import { changed } from "./worksheet";
 import { useCalendarDay } from "./useCalendarDay";
 import { vinWarning } from "./vehicleReference";
+import { clearHistoryText } from "./privacy";
 
 type Props = {
   panel: Extract<Panel, { kind: "offer" }>;
@@ -74,6 +75,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const [input, setInput] = useState(initial);
   const [withQuote, setWithQuote] = useState(!!listing?.offer.quote || !!panel.quote);
   const [busy, setBusy] = useState(false);
+  const [clearEarlier, setClearEarlier] = useState(false);
   const [checking, setChecking] = useState(false);
   const today = useCalendarDay("utc");
   const [checked, setCheck] = useState<{ day: string; result: Check }>();
@@ -83,6 +85,8 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const last = useRef<HTMLDivElement>(null);
   const hasChanges = input !== initial;
   const quote = input.offer.quote ?? blankQuote();
+  const editedText = !!(withQuote && listing?.offer.quote && quote.source !== listing.offer.quote.source &&
+    (listing.offer.quote.source || listing.history.some((item) => item.quote.source)));
   const worksheet = withQuote ? { ...input, offer: { ...input.offer, quote } } : input;
   const disabled = pending || busy || checking;
   const untouchedRevision = (revision && !input.offer.quote) || (reply && !(
@@ -140,7 +144,8 @@ export default function OfferEditor({ panel, show, commit }: Props) {
       } finally { setChecking(false); }
       return;
     }
-    const updated = updateListing(listing ?? initial, valid);
+    const saved = updateListing(listing ?? initial, valid);
+    const updated = editedText && clearEarlier ? clearHistoryText(saved) : saved;
     if (reply && !currentRequest(updated)) {
       setError("This reply must be for the same dealer and vehicle as your request. Save a different car as a separate offer.");
       return;
@@ -184,10 +189,18 @@ export default function OfferEditor({ panel, show, commit }: Props) {
           <>
             <QuoteSource listing={worksheet} onText={(source) => changeQuote({ source })} onApply={replace}
               busy={disabled} setBusy={setBusy} />
+            {editedText ? <div className="history-option inset">
+              <label className="check-field">
+                <input type="checkbox" checked={clearEarlier} disabled={disabled}
+                  aria-describedby="history-effect" onChange={(event) => setClearEarlier(event.target.checked)}/>
+                Clear text from earlier quotes on save
+              </label>
+              <p className="hint" id="history-effect">Previous versions normally keep the original text, including details you removed.
+                This permanently clears their dealer text for this offer. Figures, notes, messages and existing downloads stay intact.</p>
+            </div> : listing?.offer.quote && <p className="hint">When figures change, we keep up to 20 earlier quotes with this offer.</p>}
             <fieldset className="stack" disabled={disabled}>
               <QuoteFields quote={quote} change={changeQuote} />
             </fieldset>
-            {listing?.offer.quote && <p className="hint">When figures change, we keep up to 20 earlier quotes with this offer.</p>}
           </>}
         <div ref={last} aria-live="polite">
           {check && <ReviewIssues check={check}/>}

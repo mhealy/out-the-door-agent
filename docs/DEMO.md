@@ -151,6 +151,15 @@ Doing so clears the links between the image and the text. The preview clears
 when you close the editor. The original file is never attached to a backup.
 The reviewed text is saved with the offer.
 
+To try privacy controls, paste a reply starting with `For buyer@example.test.
+Call (212) 555-0123.` Review the suggested matches and choose what to remove
+before reading or saving. Check for other sensitive details manually. Edits
+clear pending suggestions and OpenAI consent. If the original was saved,
+choose **Clear text from earlier quotes on save** to remove old dealer wording
+for that offer. You can also use **Clear earlier dealer text** under
+**Previous quotes**. Neither action removes existing downloads or alters
+information already sent.
+
 ## At the dealer
 
 From a reviewed cash offer, open **Dealer visit sheet**. Enter the buyer’s

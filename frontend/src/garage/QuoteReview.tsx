@@ -102,7 +102,7 @@ export function QuoteFigures({ quote, check, proof }: { quote: Quote; check?: Ch
 }
 
 export function WrittenSource({ text, proof }: { text: string; proof?: Proof }) {
-  if (!text) return <p className="hint">Manually entered. No dealer text attached.</p>;
+  if (!text) return <p className="hint">No dealer text attached.</p>;
   const links = proof?.links ?? [];
   // Slice the original text at verified positions. Repeated amounts and
   // untrusted markup elsewhere in a dealer email remain ordinary text.

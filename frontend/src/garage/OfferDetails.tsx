@@ -10,6 +10,7 @@ import DraftMessage from "./DraftMessage";
 import { ContactHistory } from "./ContactHistory";
 import { currentDraft, currentRequest } from "./contact";
 import { visitPath } from "./visit";
+import { clearHistoryText } from "./privacy";
 
 type Props = {
   panel: Extract<Panel, { entry: Entry }>;
@@ -23,6 +24,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const { offer, check } = entry;
   const { quote } = offer;
   const sample = original.id === exampleId;
+  const oldTexts = entry.history.filter((item) => item.quote.source).length;
   const { pending, error, run } = useAction();
   const close = () => show(null);
   if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
@@ -43,7 +45,15 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   </Modal>;
 
   const meta = [entry.color, offer.reference, entry.miles_away !== null ? `${entry.miles_away} mi away` : ""].filter(Boolean);
-  return <Modal title={entry.dealer} eyebrow={sample ? "Sample offer" : `Updated ${dateText(entry.updated)}`} onClose={close} wide>
+  function clearEarlierText() {
+    if (pending || sample || !window.confirm(
+      `Permanently clear dealer text from ${oldTexts} earlier ${oldTexts === 1 ? "quote" : "quotes"} for ${entry.dealer}? ` +
+      "This keeps the current quote, all figures, private notes and messages. It cannot change previous downloads.",
+    )) return;
+    const listings = original.listings.map((item) => item.offer.id === offer.id ? clearHistoryText(item) : item);
+    void run(() => commit({ ...original, listings }, "Earlier dealer text cleared."));
+  }
+  return <Modal title={entry.dealer} eyebrow={sample ? "Sample offer" : `Updated ${dateText(entry.updated)}`} onClose={close} busy={pending} wide>
     <div className="modal-body stack offer-detail">
       <div className="split">
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
@@ -82,6 +92,13 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
             <WrittenSource text={old.source}/>
           </div>
         </details>)}
+        {!sample && oldTexts > 0 && <div>
+          <button type="button" className="text-btn destructive" disabled={pending} onClick={clearEarlierText}>
+            <Trash2/>Clear earlier dealer text
+          </button>
+          <p className="hint">Keep the price history and remove old wording for this offer.</p>
+          {error && <Alert>{error}</Alert>}
+        </div>}
       </section>}
       {check.rank && <Link className="text-btn" to={`/financing?plan=${original.id}&offer=${offer.id}`} onClick={close}>
         <Calculator/>Estimate payments for this quote

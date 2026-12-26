@@ -7,6 +7,7 @@ import { portable } from "./edition";
 import { loadDocument, NeedsScan } from "./document";
 import { Excerpts } from "./QuoteReview";
 import { PhotoProof } from "./PhotoProof";
+import { PersonalDetails } from "./PersonalDetails";
 import { readPhoto } from "./scan";
 import { editNumber, type ScanNumber, type ScanPreview } from "./scanNumbers";
 import { chargeLabels, termsText, type Listing } from "./model";
@@ -100,6 +101,11 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
     // Never try to reattach an old box to the wrong number or restore a value.
     setPhotos((items) => items.map((item) => item.numbers.length ? { ...item, numbers: [] } : item));
   }
+  function editTranscript(next: string) {
+    setMatchedRows(0);
+    clearLinks();
+    onText(next);
+  }
   async function run(action: Activity, selected?: File) {
     if (request.current) return;
     reset();
@@ -173,15 +179,18 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy }: {
             setRejected(true);
             setError(problem);
           } else {
-            setMatchedRows(0);
-            clearLinks();
-            onText(next);
+            editTranscript(next);
           }
         }} />
     </label>
     <p className="hint">{portable
       ? "All reading and checks run on this device. Backups include dealer text, so remove personal details first."
       : "Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote."}</p>
+    <PersonalDetails text={source} disabled={busy || rejected} onApply={(next) => {
+      reset();
+      editTranscript(next);
+      textBox.current?.focus();
+    }}/>
     {activity ? <div className="button-line">
       <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" :
         activity === "photo" || activity === "scanPdf" ? scanStatus : "Reading quote…"}</span>

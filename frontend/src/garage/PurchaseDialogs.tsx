@@ -46,6 +46,7 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
           <>The <Link to="/agent" onClick={close}>agent demo</Link> uses sample dealers and simulated delivery.</>}</p>
         <h3>Where your information goes</h3>
         <p>Photos and PDFs are read in your browser. A scan can miss digits or fine print. Check the original and remove personal details from the text before using it.</p>
+        <p>This device flags some email addresses, U.S. phone numbers and labeled Social Security numbers. Check for other details yourself. Editing a saved quote keeps a previous copy unless you choose to clear earlier text. Old downloads stay unchanged.</p>
         {portable ? <p>Price checks, text recognition and loan calculations run here, even without a connection. The date on this device determines whether an offer is current. A saved listing link opens the dealer’s website if you choose it.</p>
           : <p>Use a trusted, private server. It checks the quote text, vehicle ID and amounts without saving them. For your own quotes, only confirming “Send text to OpenAI” shares the displayed text with OpenAI and uses the server’s paid account.</p>}
         <h3>Keep a private copy</h3>

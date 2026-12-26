@@ -97,6 +97,11 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   The buyer API processes those requests without saving them in the demo database.
   Listing links, private notes, messages and revision history stay in the browser.
   Remove sensitive details from correspondence before using the reader.
+  The browser can help you find email addresses, U.S. phone numbers and
+  labeled Social Security numbers. Check the rest yourself. Editing a saved
+  quote normally keeps earlier text. Use **Clear earlier dealer text** to
+  remove it while keeping the price history. This leaves the current quote,
+  notes, messages and previously downloaded backups intact.
 - A purchase holds 25 offers, each with up to 20 earlier quotes, a draft
   and 20 recorded messages. Follow-up dates use the local calendar. Reminders
   appear in the garage without background notifications. TXT and PDF

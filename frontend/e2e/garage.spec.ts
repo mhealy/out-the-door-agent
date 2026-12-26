@@ -497,6 +497,96 @@ test("extracts selectable text from a PDF locally, with no silent model requests
   expect(reads).toEqual(["local"]);
 });
 
+test("redacts selected details on this device before reading, consent or storage", async ({ page }) => {
+  const posts: string[] = [];
+  await page.route("**/api/capabilities", route => route.fulfill({ json: { demo_mode: "sample", ai_available: true } }));
+  await page.route("**/api/buyer/read", route => route.request().postDataJSON().mode === "local"
+    ? route.continue() : route.abort());
+  page.on("request", (request) => {
+    if (request.method() === "POST") posts.push(request.postData() ?? "");
+  });
+  await start(page);
+  await button(page, "Written quote").click();
+  const text = field(page, "Dealer text (optional)");
+  const raw = "For me@example.test. Phone (212) 555-0123.\nFrom sales@example.test.\n" + quote;
+  await text.fill(raw);
+  const baseline = posts.length;
+  await button(page, "Read with OpenAI").click();
+  await expect(button(page, "Send text to OpenAI")).toBeVisible();
+  const privacy = dialog(page).getByRole("region", { name: "Personal details" });
+  await privacy.locator("summary").click();
+  await expect(privacy.getByRole("checkbox")).toHaveCount(3);
+  await privacy.getByRole("checkbox").last().uncheck();
+  await expect(text).toHaveValue(raw);
+  await expectAccessible(page);
+  await button(page, "Remove 2 selected").click();
+  await expect(text).toHaveValue("For [email removed]. Phone [phone removed].\nFrom sales@example.test.\n" + quote);
+  await expect(button(page, "Send text to OpenAI")).toHaveCount(0);
+  expect(posts).toHaveLength(baseline);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const dl = page.waitForEvent("download");
+  await button(page, "My garage").click();
+  await button(page, "Download backup for Honda Civic Sport").click();
+  const file = await readFile(await (await dl).path(), "utf8");
+  expect(file).toContain("sales@example.test");
+  expect(posts.join("\n")).toContain("sales@example.test");
+  expect([file, ...posts].join("\n")).not.toMatch(/me@example|555-0123|openai/i);
+});
+
+test("clears dealer text from earlier copies while leaving the numbers and current evidence intact", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote + "\nFirst private line.");
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  const review = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await review.click();
+  await button(page, "Edit offer").click();
+  await field(page, "Dealer text (optional)").fill(quote + "\nRevised copy.");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  const erase = page.getByRole("checkbox", { name: "Clear text from earlier quotes on save" });
+  await expect(erase).not.toBeChecked();
+  await erase.check();
+  await button(page, "Save changes").click();
+  await review.click();
+  await expect(dialog(page)).not.toContainText("First private line.");
+  await expect(dialog(page)).toContainText("Revised copy.");
+  await button(page, "Edit offer").click();
+  await field(page, "Dealer text (optional)").fill(quote + "\nCurrent copy.");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await expect(erase).not.toBeChecked();
+  await button(page, "Save changes").click();
+  await review.click();
+  const clear = button(page, "Clear earlier dealer text");
+  page.once("dialog", confirm => confirm.dismiss());
+  await clear.click();
+  await expect(dialog(page)).toContainText("Revised copy.");
+  page.once("dialog", confirm => confirm.accept());
+  await clear.click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await review.click();
+  await expect(clear).toHaveCount(0);
+  await expect(dialog(page)).toContainText("Current copy.");
+  await expect(dialog(page)).not.toContainText("Revised copy.");
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  const dl = page.waitForEvent("download");
+  await button(page, "My garage").click();
+  await button(page, "Download backup for Honda Civic Sport").click();
+  const file = await readFile(await (await dl).path(), "utf8");
+  expect(file).not.toMatch(/First private line|Revised copy/);
+  expect(file).toContain("Current copy.");
+  expect(JSON.parse(file).plan.listings[0].history).toMatchObject([
+    { quote: { source: "", claimed_otd: "27125" } }, { quote: { source: "", claimed_otd: "27125" } },
+  ]);
+});
+
 test("makes AI an explicit, cancellable choice and preserves the worksheet on validation failure", async ({ page }) => {
   // Never use an external service. Both the capability and the failure are synthetic.
   await page.route("**/api/capabilities", (route) => route.fulfill({

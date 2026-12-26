@@ -1,8 +1,8 @@
-import { lazy, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck, Printer, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck, FileSearch, Printer, ShieldCheck } from "lucide-react";
 
-import { CopyButton, dateText, money, MoneyField } from "./ui";
+import { CopyButton, dateText, money, MoneyField, Pending } from "./ui";
 import { orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
 import { auditOrder, type Addition, type Audit, type Mark } from "./order";
 import { OrderBreakdown, OrderLines } from "./OrderReview";
@@ -10,6 +10,7 @@ import { useGarage } from "./workspace";
 import { differingPositions, referenceKey, vinWarning } from "./vehicleReference";
 import "./visit.css";
 
+const OrderCapture = lazy(() => import("./OrderCapture"));
 const LoanContract = lazy(() => import("./LoanContract"));
 
 function jumpTo(id: string) {
@@ -37,22 +38,26 @@ function ReferenceMismatch({ quoted, supplied }: { quoted: string; supplied: str
   </div>;
 }
 
-function OrderCheck({ sheet, audit, amount, setAmount, started }: {
+function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read }: {
   sheet: Sheet; audit: Audit; amount: string; setAmount: (value: string) => void; started: boolean;
+  id: string; setId: (id: string) => void; read: () => void;
 }) {
-  const [id, setId] = useState("");
   const delta = audit.totalChange;
   const reference = orderReference(sheet.reference, id);
   const warning = vinWarning(id, sheet.vehicle);
   return <section className="order-check card stack screen-only">
     <h2 id="order-total" tabIndex={-1}><ClipboardCheck size={22}/>Check the buyer’s order</h2>
     <p>Use the total with taxes and fees, before down payment, trade-in or interest.</p>
+    <div className="button-line">
+      <button className="btn tinted" onClick={read}><FileSearch/>Read an order</button>
+      <span className="hint">Photo, PDF or text · On this device</span>
+    </div>
     <MoneyField label="Buyer’s order total" positive value={amount} onChange={setAmount} placeholder={money(sheet.total, true)}/>
     <div role="status">
       {amount && (delta === null ?
         <p className="visit-notice caution">Enter a positive amount with up to two decimal places.</p>
         : delta === 0 ? (audit.changes.length || audit.remainder ? null :
-          <p className="visit-notice"><BadgeCheck/>Totals match. {audit.incomplete ? "Still check each line." : "All items accounted for."}</p>)
+          <p className="visit-notice"><BadgeCheck/>Totals match. {audit.incomplete ? "Still check each line." : "The entered lines match."}</p>)
           : <p className="visit-notice caution"><CircleAlert/>
               {money(Math.abs(delta) / 100, true)} {delta > 0 ? "above" : "below"} the quote. Ask what changed.
             </p>)}
@@ -79,6 +84,9 @@ function Visit({ sheet, openContract }: { sheet: Sheet; openContract: () => void
   const [marks, setMarks] = useState<Mark[]>(() => sheet.lines.map(() => null));
   const [additions, setAdditions] = useState<Addition[]>([]);
   const [amount, setAmount] = useState("");
+  const [id, setId] = useState("");
+  const [reading, read] = useState(false);
+  const started = marks.some(Boolean) || additions.length > 0;
   const audit = auditOrder(sheet, marks, additions, amount);
   const { link } = useGarage();
   return <div className="visit-page">
@@ -113,8 +121,19 @@ function Visit({ sheet, openContract }: { sheet: Sheet; openContract: () => void
           setMarks={setMarks} setAdditions={setAdditions}/>
       </section>
       <OrderCheck sheet={sheet} amount={amount} setAmount={setAmount} audit={audit}
-        started={marks.some(Boolean) || additions.length > 0}/>
+        id={id} setId={setId} read={() => read(true)} started={started}/>
     </div>
+    {reading && <Suspense fallback={<Pending>Opening the order reader…</Pending>}>
+      <OrderCapture sheet={sheet} replacing={!!(started || id || amount)}
+        close={() => read(false)} apply={(next) => {
+          setMarks(next.marks);
+          setAdditions(next.additions);
+          setAmount(next.amount);
+          setId("");
+          read(false);
+          requestAnimationFrame(() => jumpTo("order-total"));
+        }}/>
+    </Suspense>}
     <section className="card visit-reminders">
       <h2>Before you sign</h2>
       <ol>

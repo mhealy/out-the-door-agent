@@ -93,6 +93,15 @@ and cannot be edited into a personal purchase.
   order total and reference check stay in component state. Only the selected
   quote goes to the clipboard or visit printout. Comparison and finance
   exports are for the buyer and can contain budget and loan information.
+- `DocumentEntry` shares local decoding, OCR and text correction across
+  quotes and orders. Only `QuoteSource` can submit text to a reader.
+  `orderCapture.ts` identifies possible dollar amounts on the current line
+  and suggests a target for unambiguous labels. Each assignment or exclusion
+  requires the buyer's input. After review the visit receives only marks on
+  quoted lines, a total and any additional amounts and buyer-entered names.
+  The original order, dropped figures and page images stay out of storage,
+  network requests, backups and print. Manual and transcribed figures use
+  the same `auditOrder` check.
 
 ### Quote review
 

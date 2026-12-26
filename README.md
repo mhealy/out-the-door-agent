@@ -86,8 +86,9 @@ purchase has a **Check a quote** shortcut on its overview.
    lender** to compare a bank or credit union offer with dealer financing,
    see what you’d owe at any month and save both loan estimates.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
-   vehicle ID and each charge at the dealership. The sheet omits your budget,
-   notes, other offers and original correspondence.
+   vehicle ID and each charge by hand, or choose **Read an order** to match
+   prices from a photo, PDF or text on your device. The printable quote omits
+   order entries, your budget, notes, other offers and correspondence.
 7. **Check a loan contract** from Financing or the visit sheet. Compare
    the disclosed amount financed to the deal, reconcile the finance charge
    and monthly schedule, and check for changes to the APR or term. This

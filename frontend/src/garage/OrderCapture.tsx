@@ -1,0 +1,187 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Check, ChevronRight, FileSearch, ShieldCheck } from "lucide-react";
+
+import { DocumentEntry } from "./DocumentEntry";
+import {
+  allowedTarget, capturePreview, orderAmounts, suggestedLines,
+  type CapturedOrder, type Choice, type PriceToken,
+} from "./orderCapture";
+import { Alert, Modal, money } from "./ui";
+import type { Sheet } from "./visit";
+import "./orderCapture.css";
+
+type Stage = "text" | "matches" | "review";
+const titles = { text: "Read an order", matches: "Match the amounts", review: "Check your choices" };
+
+function Matches({ numbers, sheet, choices, update }: {
+  numbers: PriceToken[]; sheet: Sheet; choices: Choice[]; update: (next: Choice[]) => void;
+}) {
+  const suggestions = suggestedLines(numbers, sheet);
+  const used = new Set(choices.map((c) => c.field));
+  const existing = [
+    { field: "total", label: "Order total", cost: money(sheet.total, true) },
+    ...sheet.lines.map(({ name, cost }, i) => ({ field: String(i), label: name, cost })),
+  ];
+
+  function patch(i: number, change: Partial<Choice>) {
+    update(choices.map((row, j) => i === j ? { ...row, ...change } : row));
+  }
+
+  return <ol className="price-tokens">
+    {numbers.map((token, i) => {
+      const { field, name } = choices[i];
+      const match = existing.find((option) => option.field === suggestions[i] && !used.has(option.field));
+      const skip = field === "skip";
+      const add = field === "credit" || field === "charge";
+      return <li key={token.start} className={skip ? "aside-token" : field ? "chosen-token" : ""}>
+        <div className="token-source">
+          <span className="token-index">{i + 1}</span>
+          <p>{token.before}<mark>{token.raw}</mark>{token.after}</p>
+        </div>
+        <div className="token-choice">
+          <select aria-label={`Use amount ${i + 1}`} aria-describedby={`value-${i}`} value={field}
+            onChange={(e) => patch(i, { field: e.target.value, name: "" })}>
+            <option value="">Choose a line</option>
+            <option value="skip">Leave out</option>
+            <optgroup label="Written quote">
+              {existing.map((item) => <option key={item.field} value={item.field}
+                disabled={!allowedTarget(token, item.field, sheet) || (field !== item.field && used.has(item.field))}>
+                {item.label} · {item.cost}
+              </option>)}
+            </optgroup>
+            <optgroup label="New on the order">
+              <option value="charge" disabled={!allowedTarget(token, "charge", sheet)}>New charge</option>
+              <option value="credit" disabled={!allowedTarget(token, "credit", sheet)}>New discount</option>
+            </optgroup>
+          </select>
+          <span id={`value-${i}`} className="sr-only">{token.raw}</span>
+          {!field && match && <button className="text-btn" onClick={(e) => {
+            e.currentTarget.parentElement?.querySelector("select")?.focus({ preventScroll: true });
+            patch(i, { field: match.field });
+          }}><Check/> Use as {match.label}</button>}
+        </div>
+        {token.negative && !skip && <p className="hint">Looks negative. Use only as a discount or correct the text.</p>}
+        {add && <label className="field">Name for amount {i + 1}
+          <input value={name} autoComplete="off" spellCheck={false} maxLength={80} onChange={(e) => patch(i, { name: e.target.value })}
+            placeholder={field === "charge" ? "e.g. Glass protection" : "e.g. Additional discount"}/>
+        </label>}
+      </li>;
+    })}
+  </ol>;
+}
+
+function Selection({ sheet, order, replacing }: { sheet: Sheet; order: CapturedOrder; replacing: boolean }) {
+  return <>
+    {replacing && <p className="example-note">Applying this replaces your current check, including any amounts and the vehicle ID you typed. Cancel to keep them.</p>}
+    <table className="order-preview" aria-label="Order choices">
+      <thead><tr><th scope="col">Item</th><th scope="col">Quote</th><th scope="col">Order</th></tr></thead>
+      <tbody>
+        {sheet.lines.map((line, i) => {
+          const mark = order.marks[i];
+          return <tr key={i}>
+            <th scope="row">{line.name}</th><td>{line.cost}</td>
+            <td className={mark && mark !== "same" ? "price-edit" : ""}>{mark === "same" ? line.cost :
+              mark ? (line.credit ? "−" : "") + money(mark.amount, true) : <em>Check later</em>}</td>
+          </tr>;
+        })}
+        {order.additions.map((line) => <tr key={line.id}>
+          <th scope="row">{line.name}</th><td>New</td>
+          <td className="price-edit">{line.credit ? "−" : ""}{money(line.amount, true)}</td>
+        </tr>)}
+      </tbody>
+      <tfoot><tr>
+        <th scope="row">Total</th><td>{money(sheet.total, true)}</td>
+        <td>{order.amount ? money(order.amount, true) : <em>Check later</em>}</td>
+      </tr></tfoot>
+    </table>
+    <p className="hint">You can check missing lines and the vehicle ID manually. Check the paper for anything the reader missed. The photo and text will be discarded when you apply these choices.</p>
+  </>;
+}
+
+export default function OrderCapture({ sheet, replacing, apply, close }: {
+  sheet: Sheet; replacing: boolean; apply: (order: CapturedOrder) => void; close: () => void;
+}) {
+  const [source, setSource] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, warn] = useState("");
+  const [stage, go] = useState<Stage>("text");
+  const [numbers, setNumbers] = useState<PriceToken[]>([]);
+  const [choices, update] = useState<Choice[]>([]);
+  const [checked, confirm] = useState(false);
+  const start = useRef<HTMLDivElement>(null);
+  const { problem, result, remaining, count } = capturePreview(sheet, numbers, choices);
+  const dirty = source.length > 0;
+  useEffect(() => {
+    const modal = start.current?.closest("dialog");
+    modal?.scrollTo(0, 0);
+    modal?.focus({ preventScroll: true });
+  }, [stage]);
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty]);
+
+  function find() {
+    try {
+      const next = orderAmounts(source);
+      setNumbers(next);
+      if (!choices.length) update(next.map(() => ({ field: "", name: "" })));
+      go("matches");
+    } catch (reason) {
+      warn(reason instanceof Error ? reason.message : "Check the order text.");
+    }
+  }
+
+  return <Modal title={titles[stage]} eyebrow="Temporary order check" wide busy={busy} onClose={() => {
+    if (!dirty || window.confirm("Discard the order text and these choices?")) close();
+  }}>
+    <div ref={start} hidden={stage !== "text"}>
+      <div className="modal-body stack">
+        <p className="capture-info"><ShieldCheck/>Check itemized prices without uploading your order. Your saved quote won’t change.</p>
+        <DocumentEntry purpose="order" source={source} onReset={() => warn("")} busy={busy} setBusy={setBusy}
+          onText={(value) => { setSource(value); update([]); setNumbers([]); }}>
+          {({ disabled, prepare }) => <>
+            <p className="hint">Look for a $ sign or two decimal places. The reader can miss lines. It won’t check contract terms or identify the vehicle for you.</p>
+            <button type="button" className="btn primary capture-find" disabled={disabled} onClick={() => {
+              prepare(); find();
+            }}><FileSearch/>Find amounts</button>
+          </>}
+        </DocumentEntry>
+        {error && <Alert>{error}</Alert>}
+      </div>
+    </div>
+    {stage === "matches" && <>
+      <div className="modal-body stack">
+        <p>Choose a line for each amount. Use the total before trade, down payment and interest. Leave out loan figures and unrelated amounts.</p>
+        <p className="hint">Suggestions use the printed labels. The menu shows quoted prices for reference. Check every match against the order.</p>
+        <Matches sheet={sheet} numbers={numbers} choices={choices} update={update}/>
+        {problem && <Alert>{problem}</Alert>}
+      </div>
+      <footer className="modal-actions capture-actions">
+        <span role="status" className="hint">{remaining ? `${remaining} of ${numbers.length} to choose` : `${count} selected`}</span>
+        <button className="btn ghost" onClick={() => go("text")}><ArrowLeft/>Back to text</button>
+        <button className="btn primary" disabled={!result} onClick={() => { confirm(false); go("review"); }}>
+          Review choices <ChevronRight/>
+        </button>
+      </footer>
+    </>}
+    {stage === "review" && result && <>
+      <div className="modal-body stack">
+        <h3>{count} selected · {numbers.length - count} left out</h3>
+        <Selection sheet={sheet} order={result} replacing={replacing}/>
+        <label className="check-field">
+          <input type="checkbox" checked={checked} onChange={(e) => confirm(e.target.checked)}/>
+          <span><strong>I checked each selection against the order</strong>Use these amounts for this visit only.</span>
+        </label>
+      </div>
+      <footer className="modal-actions capture-actions">
+        <button className="btn ghost" onClick={() => go("matches")}><ArrowLeft/>Back to matches</button>
+        <button className="btn primary" disabled={!checked} onClick={() => apply(result)}>
+          <Check/>{replacing ? "Replace order check" : "Apply to order check"}
+        </button>
+      </footer>
+    </>}
+  </Modal>;
+}

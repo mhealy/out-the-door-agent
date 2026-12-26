@@ -217,6 +217,31 @@ charges. The app finds $500 unexplained. Add a $500 seat coating. The order
 now adds up, but the price cut and new product offset each other. Open
 **Questions for the dealer** to review the differences before copying.
 
+To try the same check from paperwork, choose **Read an order**. Try a photo,
+a PDF or the following text.
+
+```text
+Selling price $37,450.00
+Doc fee $225
+Tax, title, and license $2,140
+Glass plan $500
+OTD $40,315
+Down payment $2,140
+Amount financed $38,175
+```
+
+Choose **Find amounts**. Match the first three lines against the quote.
+Select **New charge** and name the glass plan. Use **Order total** for the
+$40,315 and **Leave out** for the down payment and loan amount. Confirm
+the figures after reviewing them. A matching total can still hide a change
+in fees. Check any missed lines and the vehicle ID by hand.
+
+The reader looks for a dollar sign or two decimal places. A scan may miss
+amounts or mistake digits, so compare it with the original before applying.
+Applying replaces any order check already in progress, including the vehicle ID.
+Closing without applying preserves the earlier check. The order and its text
+stay on this device and are discarded when you finish or close the reader.
+
 ![A sample dealer visit showing a matching VIN and a buyer’s order $899 above the quote](images/visit.jpg)
 
 The order inputs, questions and checked boxes stay on the page and clear on

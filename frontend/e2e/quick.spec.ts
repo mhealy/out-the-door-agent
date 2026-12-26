@@ -66,6 +66,24 @@ test("check a reply before setup, inspect a claim, and leave without saving", as
   await expect(text).toHaveValue("");
 });
 
+test("a paid deposit and eligibility credit need separate checks even when they have the same amount", async ({ page }) => {
+  await open(page);
+  await field(page, "Dealer text").fill(quote +
+    "\nPrice includes $500 first responder credit.\nWe've deducted your $500 hold deposit.");
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("Check the terms");
+  await expect(dialog(page).getByText("The price may already subtract a down payment or deposit.")).toHaveCount(1);
+  await expect(dialog(page)).toContainText("We've deducted your $500 hold deposit.");
+  await expect(dialog(page)).toContainText("Price includes $500 first responder credit.");
+  await expect(dialog(page)).not.toContainText("without a clear label");
+  await dialog(page).getByText("Questions for the dealer").click();
+  const questions = dialog(page).locator(".disclosure .notes");
+  await expect(questions).toContainText("before any deposit or down payment");
+  await expect(questions).toContainText("without special eligibility");
+  await expect(questions).not.toContainText("$500");
+  await expectAccessible(page);
+});
+
 test("quick check can save to a new purchase and deliberately add a separate second offer", async ({ page }) => {
   await open(page);
   await field(page, "Dealer text").fill(quote);

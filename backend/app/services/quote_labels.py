@@ -4,6 +4,12 @@ import re
 from dataclasses import dataclass
 
 from app.domain.buyer import ChargeKind
+from app.services.quote_adjustments import (
+    BEFORE_CONTRIBUTIONS,
+    BENEFIT_AFTER,
+    CASH_AFTER,
+    FULL_PRICE,
+)
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import (
     BEFORE_COST,
@@ -77,7 +83,7 @@ _QUALIFIERS = {
     "government": r"(?: *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?",
     "selling_price": r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17})?",
     "claimed_otd": (
-        r"(?: shown| (?:with|after) (?:that |the )?"
+        rf"(?: shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
         r"(?:military |college |financing )?(?:incentive|rebate))?"
     ),
 }
@@ -182,6 +188,10 @@ def _fee(
     return Label(kind, name, start, end, "dealer" if kind == "dealer" else "government")
 
 
+def _excluded_total(after: str) -> bool:
+    return bool(_EXCLUSIONS.match(after) and not FULL_PRICE.match(after))
+
+
 def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     start, end = token.span()
     left = max(consumed, start - 192)
@@ -199,7 +209,7 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
                 and CANCELLED_BEFORE.search(before.normal[: match.start()])
             )
             or CANCELLED.match(after)
-            or (kind == "claimed_otd" and _EXCLUSIONS.match(after))
+            or (kind == "claimed_otd" and _excluded_total(after))
         ):
             return excluded
         edge = left + before.original_at(match.start())
@@ -239,9 +249,9 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     if not re.match(r"[^\S\r\n]", after):
         return unlabeled
     line = DealerText(after.splitlines()[0])
-    if _OTHER_AFTER.match(line.normal):
+    if _OTHER_AFTER.match(line.normal) or CASH_AFTER.match(line.normal):
         return excluded
-    if _CREDIT_AFTER.match(line.normal):
+    if _CREDIT_AFTER.match(line.normal) or BENEFIT_AFTER.match(line.normal):
         return Label("credit", "", start, end)
     if not token[0].startswith("$"):
         return unlabeled
@@ -254,7 +264,7 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         if kind == "addon" and CANCELLED_BEFORE.search(before.normal):
             return excluded
         if CANCELLED.match(remaining) or (
-            kind == "claimed_otd" and _EXCLUSIONS.match(remaining)
+            kind == "claimed_otd" and _excluded_total(remaining)
         ):
             return excluded
         if kind in _FEES:

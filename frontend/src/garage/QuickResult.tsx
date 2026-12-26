@@ -12,10 +12,11 @@ export function QuickResult({ item, check, notes }: { item: Listing; check: Chec
   const { reference, quote } = item.offer;
   if (!quote) return null;
   const issues = check.issues.filter((issue) => issue.code !== "review");
+  const remarks = [...new Set(notes)].filter((note) => !issues.some(({ detail }) => detail === note));
   const warning = vinWarning(reference, "");
   const questions = questionsForDealer(issues);
   const balanced = !!reconciledCosts(quote, check);
-  const needsReview = !!issues.length || !!notes.length || warning || !balanced;
+  const needsReview = !!issues.length || !!remarks.length || warning || !balanced;
   const Icon = needsReview ? CircleHelp : CircleCheck;
   return <section className="stack quick-result" aria-label="Quote check">
     <div className="check-headline">
@@ -29,8 +30,8 @@ export function QuickResult({ item, check, notes }: { item: Listing; check: Chec
     {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
     {issues.length > 0 && <ReviewIssues check={{ ...check, issues }}/>}
     {warning && <p className="example-note">{warning}</p>}
-    {!!notes.length && <ul className="bullet-list example-note">
-      {notes.map((note, index) => <li key={index}>{note}</li>)}
+    {!!remarks.length && <ul className="bullet-list example-note">
+      {remarks.map((note, index) => <li key={index}>{note}</li>)}
     </ul>}
     {questions && <details className="disclosure">
       <summary><span><FileQuestion size={17}/> Questions for the dealer</span><ChevronDown size={18}/></summary>

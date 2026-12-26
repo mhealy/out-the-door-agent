@@ -144,7 +144,13 @@ to the dealer's original words. Each warning can show up to three verbatim
 excerpts, each at most 220 characters. Excerpts stay out of generated follow-up
 questions. A detected trade or financing condition still applies if the
 worksheet says cash. Conditions can coexist. The API returns their list and
-a primary condition for older clients. Standalone tax exclusions, estimates and prices that already
+a primary condition for older clients. `quote_adjustments.py` distinguishes
+price deductions and qualifications from examples, explicit zeroes and
+benefits the dealer says were left out. An assumed trade allowance, a lender
+surcharge or a restricted customer credit can disqualify a balanced total.
+Explicitly labeled deposits and program credits cannot support unrelated fees.
+The reader accepts a total stated before a deposit when the qualification is
+otherwise complete. Standalone tax exclusions, estimates and prices that already
 subtract a deposit need clarification. Relative deadlines need an explicit
 calendar date. Missing values remain distinct from zero. An offer can have
 multiple issues and specific suggested follow-ups.

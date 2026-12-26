@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from app.domain.buyer import Terms
+from app.services import quote_adjustments as adjustments
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
 
@@ -141,11 +142,9 @@ _SPECIAL = re.compile(
 )
 
 
-def _conditions(source: DealerText, report: FinePrint) -> None:
+def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     # An explicit surcharge for buying without a trade is not a denial.
-    normalized = _mask(
-        _NO_INCENTIVE, _mask(_PAYMENT_CHOICES, _mask(_OPTIONAL, source.normal))
-    )
+    normalized = _mask(_NO_INCENTIVE, _mask(_PAYMENT_CHOICES, _mask(_OPTIONAL, prices)))
     surcharge = _NO_TRADE_SURCHARGE.search(normalized)
     neither = bool(_NEITHER.search(normalized))
     normalized = _mask(_NEITHER, normalized)
@@ -153,10 +152,13 @@ def _conditions(source: DealerText, report: FinePrint) -> None:
     no_finance = bool(_NO_FINANCING.search(normalized))
     rest = _mask(_NO_FINANCING, _mask(_NO_TRADE, normalized))
     matches: dict[Terms, re.Match[str] | None] = {
-        "trade": surcharge or _TRADE_REQUIRED.search(rest),
+        "trade": surcharge
+        or _TRADE_REQUIRED.search(rest)
+        or adjustments.TRADE_ADJUSTMENT.search(rest),
         "finance": _NO_FINANCE_SURCHARGE.search(normalized)
-        or _FINANCE_REQUIRED.search(rest),
-        "other": _SPECIAL.search(rest),
+        or _FINANCE_REQUIRED.search(rest)
+        or adjustments.LENDER_REQUIREMENT.search(rest),
+        "other": _SPECIAL.search(rest) or adjustments.SPECIAL_PROGRAM.search(rest),
     }
     for kind, match in matches.items():
         if match:
@@ -248,13 +250,6 @@ _DEFERRED = re.compile(
     r"(?:required|mandatory) (?:\$\s*[\d,.]+ )?(?:[\w-]+ ){1,5}(?:is |are )?not included)\b",
     re.IGNORECASE,
 )
-_DEPOSIT = re.compile(
-    r"\b(?:(?:prices?|quote|otd|total)(?: shown| above)? "
-    r"(?:assumes?|includes?|reflects?|after|with|(?:is )?(?:based on|net of))|after deducting|after applying) "
-    r"(?:(?:a |your )?(?:(?:\$\s*[\d,.]+|\d{1,3}(?:\.\d+)?%) )?(?:(?:cash )?down(?: payment)?|deposit))\b|"
-    r"(?:\$\s*[\d,.]+)\s+with\s+\$\s*[\d,.]+\s+down\b",
-    re.IGNORECASE,
-)
 _ESTIMATE = re.compile(
     r"\b(?:(?:otd|out[ -]the[ -]door|quote)(?: (?:total|price))? (?:is )?(?:an )?estimat(?:e|ed)|"
     r"estimat(?:e|ed) only)\b",
@@ -289,7 +284,7 @@ _PURCHASE_REQUIRED = re.compile(
 )
 
 
-def _totals(source: DealerText, report: FinePrint) -> None:
+def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
     text = source.normal
     excluded = next(
         (m for m in _DISCLAIMER.finditer(text) if source.at_clause_start(m.start())),
@@ -297,7 +292,7 @@ def _totals(source: DealerText, report: FinePrint) -> None:
     )
     reasons = [
         (
-            _DEPOSIT.search(text),
+            adjustments.PREPAID.search(prices),
             "The price may already subtract a down payment or deposit.",
         ),
         (
@@ -329,7 +324,8 @@ def _totals(source: DealerText, report: FinePrint) -> None:
 def fine_print(text: str) -> FinePrint:
     report = FinePrint()
     source = DealerText(text)
-    _conditions(source, report)
+    prices = adjustments.without_separate_terms(source.normal)
+    _conditions(source, report, prices)
     _deadlines(source, report)
-    _totals(source, report)
+    _totals(source, report, prices)
     return report

@@ -72,6 +72,22 @@ less overall. With your own quotes, get the outside-financing price in
 writing. You can save both estimates in the purchase and print the
 comparison. Saving terms keeps them as entered even if the quote changes.
 
+### When two $500 figures mean different things
+
+Choose **Use my quotes → Check a quote first** and paste this example.
+
+```text
+Selling price $24,500. Doc fee $225. Tax $2,400.
+No required add-ons. No financing or trade-in required.
+Your cash OTD is $27,125.
+Price includes $500 first responder credit.
+We've deducted your $500 hold deposit.
+```
+
+The items add to $27,125. Open **Questions for the dealer** to request a
+total before any deposit and without a special credit. Each concern points
+to a different sentence. The app leaves the written figures intact.
+
 ## Use your own numbers
 
 1. Choose **New purchase**. For a rehearsal, call it “Civic Sport” and set a

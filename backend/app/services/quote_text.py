@@ -10,6 +10,7 @@ from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
+from app.services.quote_excerpts import excerpt_at
 from app.services.quote_labels import label_amount
 from app.services.quote_terms import FinePrint, fine_print
 from app.services.vehicle_reference import VehicleReferences, find_references
@@ -36,8 +37,8 @@ _PRODUCT_PRICE = r"\$\s*[\d,]{1,10}(?:\.\d{1,2})?"
 _PAIR = re.compile(
     r"\b(?:delivered with|(?:dealer[- ]installed )?(?:add[- ]?ons|accessories|products):)\s+"
     rf"(?P<first>{_PRODUCT}) for (?P<a>{_PRODUCT_PRICE}) and "
-    rf"(?P<second>{_PRODUCT}) for (?P<b>{_PRODUCT_PRICE})[.;,]\s*"
-    r"both(?: accessories| products| add[- ]?ons)? are (?P<terms>mandatory|required|optional|removable)\b",
+    rf"(?P<second>{_PRODUCT}) for (?P<b>{_PRODUCT_PRICE})[.;,]"
+    r"(?:\s*both(?: accessories| products| add[- ]?ons)? are (?P<terms>mandatory|required|optional|removable)\b)?",
     re.IGNORECASE,
 )
 
@@ -86,7 +87,12 @@ def scan_source(text: str) -> SourceFacts:
         identity=find_references(text),
     )
     pairs = {}
+    unconfirmed = set()
     for match in _PAIR.finditer(text):
+        if not match["terms"]:
+            # A familiar product name in a pair is not a term for either.
+            unconfirmed.update((match.start("a"), match.start("b")))
+            continue
         kind = (
             "optional"
             if match["terms"].lower() in ("optional", "removable")
@@ -114,6 +120,9 @@ def scan_source(text: str) -> SourceFacts:
         if _INSTALLMENT.match(text[token.end() : token.end() + 40]):
             continue
         amount = as_decimal(token)
+        if token.start() in unconfirmed:
+            facts.record("unlabeled", amount, token, "", None)
+            continue
         if pair := pairs.get(token.start()):
             consumed = token.end()
             name, kind, excerpt = pair
@@ -124,6 +133,11 @@ def scan_source(text: str) -> SourceFacts:
         consumed = label.end
         group = label.group
         excerpt = text[label.start : label.end]
+        if label.charge == "addon" or label.conflicting:
+            facts.fine_print.product(
+                label.name, excerpt_at(text, label.start, label.end)
+            )
+            facts.fine_print.conflicting_product |= label.conflicting
         if group == "excluded":
             continue
         facts.record(group, amount, token, label.name, label.charge)
@@ -241,7 +255,9 @@ def read_local(text: str) -> SuggestedQuote:
         )
     )
     mandatory = any(item.kind == "addon" for item in quote.charges)
-    if none and (mandatory or "addons" in facts.fine_print.excerpts):
+    if facts.fine_print.conflicting_product or (
+        none and (mandatory or "addons" in facts.fine_print.excerpts)
+    ):
         draft.notes.append(
             "The text has conflicting statements about required products."
         )

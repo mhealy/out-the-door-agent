@@ -990,6 +990,40 @@ test("a lower selling price can hide a new product even when the order matches",
   await expect(page.getByText("0 of 3 checked")).toBeVisible();
 });
 
+test("a required product after a balanced cash total stays visible until the dealer clarifies", async ({ page }) => {
+  await start(page);
+  await button(page, "Written quote").click();
+  const text = field(page, "Dealer text (optional)");
+  await text.fill(quote);
+  await useQuote(page);
+  await text.fill(quote + "\nGPS $899 (required).");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("$899.00");
+  await expect(dialog(page).getByRole("blockquote")).toContainText("GPS $899 (required).");
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toHaveCount(0);
+  const review = page.getByRole("button", { name: /Review Sunnyvale/ });
+  await review.click();
+  await expect(dialog(page)).toContainText("GPS $899 (required).");
+  await expect(dialog(page)).toContainText("$899.00");
+  await expect(dialog(page)).not.toContainText("Dealer visit sheet");
+  await expectAccessible(page);
+  await button(page, "Enter revised quote").click();
+  await text.fill(quote.replace("No required add-ons.", "GPS $899 (required).").replace("27,125", "28,024"));
+  await button(page, "Find figures").click();
+  const preview = page.getByRole("region", { name: "Suggested figures" });
+  await expect(preview).toContainText("GPS · Required add-on");
+  await expect(preview).toContainText("GPS $899 (required)");
+  await button(page, "Use these figures").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save revision").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await review.click();
+  await expect(dialog(page)).toContainText("$899.00 higher");
+  await expect(dialog(page)).toContainText("Dealer visit sheet");
+});
+
 test("a lower revised price cannot hide new conditions or inherit the first review", async ({ page }) => {
   await start(page);
   await button(page, "Written quote").click();

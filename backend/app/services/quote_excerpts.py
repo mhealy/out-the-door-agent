@@ -46,11 +46,16 @@ class DealerText:
         """Include the local sentence for context, stopping at a hard length bound."""
         start = self.original_at(match.start())
         stop = self.original_at((through or match.end()) - 1) + 1
-        left = max(0, start - min(90, max(0, _MAX_EXCERPT - (stop - start))))
-        for boundary in _END.finditer(self.original, left, start):
-            left = boundary.end()
-        right = left + _MAX_EXCERPT
-        boundary = _END.search(self.original, stop, right)
-        if boundary:
-            right = boundary.end()
-        return self.original[left:right].strip().lstrip("*•- ").strip()
+        return excerpt_at(self.original, start, stop)
+
+
+def excerpt_at(text: str, start: int, stop: int) -> str:
+    """Include nearby words when citing an amount in the original source."""
+    left = max(0, start - min(90, max(0, _MAX_EXCERPT - (stop - start))))
+    for boundary in _END.finditer(text, left, start):
+        left = boundary.end()
+    right = left + _MAX_EXCERPT
+    boundary = _END.search(text, stop, right)
+    if boundary:
+        right = boundary.end()
+    return text[left:right].strip().lstrip("*•- ").strip()

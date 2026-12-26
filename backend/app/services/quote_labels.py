@@ -5,6 +5,14 @@ from dataclasses import dataclass
 
 from app.domain.buyer import ChargeKind
 from app.services.quote_excerpts import DealerText
+from app.services.quote_products import (
+    BEFORE_COST,
+    CANCELLED,
+    CANCELLED_BEFORE,
+    LABEL,
+    lead_term,
+    product_status,
+)
 
 _EXCLUSIONS = re.compile(
     r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
@@ -57,18 +65,11 @@ _MARKERS = (
         (
             r"(?:(?:dealer )?(?:doc(?:umentation|ument|umentary)?|processing|admin(?:istrative)?|"
             r"filing|electronic filing|delivery|conveyance|handling)|destination(?: (?:and|&) handling)?|"
-            r"dealer prep|dealer)\.?(?: fees?| charges?| costs?)?"
+            r"freight|reconditioning|(?:dealer )?market adjustment|dealer markup|additional charge|"
+            r"(?:mandatory|required) adjustment|dealer prep|dealer)\.?(?: fees?| charges?| costs?)?"
         ),
     ),
-    (
-        "addon",
-        (
-            r"(?:required|mandatory|optional|removable) (?:[A-Za-z0-9-]{2,22} ){0,3}"
-            r"(?:package|protection|shield|tint|warranty|add[- ]?ons?|accessories|gps|etching|coverage)|"
-            r"(?:(?:required|mandatory|optional|removable) )?(?:wheel locks?|paint protection|ceramic coating)|"
-            r"add[- ]?ons?|accessories|protection package|window tint|warranty"
-        ),
-    ),
+    ("addon", LABEL),
 )
 # Match a short label immediately before a number. Deliberately skip amounts
 # embedded in names, installment terms and qualifiers such as "starting at".
@@ -103,9 +104,6 @@ _DETACHED_NEXT = re.compile(
 _WRAPPED = re.compile(r"[\r\n]\s*$")
 _FEES = ("government", "dealer", "addon")
 _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
-_PRODUCT_STATUS = re.compile(
-    r"^[ \t]*\((required|mandatory|optional|removable)\)", re.IGNORECASE
-)
 
 
 def _name(kind: str, pattern: str) -> str:
@@ -120,8 +118,14 @@ _PREFIX = [
             r"\b"
             + _name(kind, pattern)
             + _QUALIFIERS.get(kind, "")
-            + r"(?: fee| fees| total)?(?: is| of| at| for| comes to)?"
-            + r"\s*(?:[:=]|[.·]{2,}|…+)?\s*$",
+            + r"(?: fee| fees| cost| total)?"
+            + (BEFORE_COST if kind in _FEES else "")
+            + r"(?: is| of| at| for| comes to)?"
+            + (
+                r" *(?:[:=•|]| -|[.·]{2,}|…+)? *\(?$"
+                if kind in _FEES
+                else r"\s*(?:[:=]|[.·]{2,}|…+)?\s*$"
+            ),
             re.IGNORECASE,
         ),
     )
@@ -147,11 +151,6 @@ _SUFFIX = [
     for kind, pattern in _MARKERS
 ]
 _END_OF_FEE = re.compile(r"^\s*(?:$|[.,;!?|•+]|(?:and|plus|with)\b)", re.IGNORECASE)
-_CANCELLED = re.compile(
-    r"^[ \t]*(?:\(\s*)?(?:(?:is|are|was|were|will be|has been|now) )?"
-    r"(?:waived|removed|reversed|voided|refunded|declined)\b",
-    re.IGNORECASE,
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,19 +160,20 @@ class Label:
     start: int
     end: int
     charge: ChargeKind | None = None
+    conflicting: bool = False
 
 
-def _fee(text: str, kind: str, name: str, start: int, end: int) -> Label:
-    status = _PRODUCT_STATUS.match(text[end : end + 40])
-    if status:
-        end += status.end()
-    tags = {name.split()[0].casefold()}
-    if status:
-        tags.add(status[1].casefold())
-    required = bool(tags & {"required", "mandatory"})
-    optional = bool(tags & {"optional", "removable"})
+def _fee(
+    text: str,
+    kind: str,
+    name: str,
+    start: int,
+    end: int,
+    *cues: str | None,
+) -> Label:
+    end, required, optional = product_status(text, end, name.split()[0], *cues)
     if required and optional:
-        return Label("addon", name, start, end, "unknown")
+        return Label("addon", name, start, end, "unknown", conflicting=True)
     if kind == "addon" or optional:
         charge: ChargeKind = (
             "optional" if optional else "addon" if required else "unknown"
@@ -194,7 +194,11 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
             continue
         if (
             _ESTIMATE.search(before.normal[: match.start()])
-            or _CANCELLED.match(after)
+            or (
+                kind == "addon"
+                and CANCELLED_BEFORE.search(before.normal[: match.start()])
+            )
+            or CANCELLED.match(after)
             or (kind == "claimed_otd" and _EXCLUSIONS.match(after))
         ):
             return excluded
@@ -202,7 +206,26 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
             return Label("unlabeled", "", start, end)
         if kind in _FEES:
-            return _fee(text, kind, match["name"], edge, end)
+            lead = (
+                lead_term(before.normal[: match.start()]) if kind == "addon" else None
+            )
+            if lead:
+                edge = left + before.original_at(lead.start())
+            if before.normal.endswith("-") and not text[start - 1].isspace():
+                return Label("credit", "", start, end)
+            if before.normal.endswith("("):
+                if not after.startswith(")") or (kind != "addon" and not match["term"]):
+                    return Label("unlabeled", "", start, end)
+                end += 1
+            return _fee(
+                text,
+                kind,
+                match["name"],
+                edge,
+                end,
+                match["term"],
+                lead[0].strip() if lead else None,
+            )
         return Label(kind, match["name"], edge, end)
 
     if _OTHER_PRICE.search(before.normal) or _ESTIMATE.search(before.normal):
@@ -228,15 +251,26 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
             continue
         edge = end + line.original_at(match.end() - 1) + 1
         remaining = text[edge : edge + 120]
-        if _CANCELLED.match(remaining) or (
+        if kind == "addon" and CANCELLED_BEFORE.search(before.normal):
+            return excluded
+        if CANCELLED.match(remaining) or (
             kind == "claimed_otd" and _EXCLUSIONS.match(remaining)
         ):
             return excluded
         if kind in _FEES:
-            label = _fee(text, kind, match["name"], start, edge)
+            lead = lead_term(before.normal) if kind == "addon" else None
+            first = left + before.original_at(lead.start()) if lead else start
+            label = _fee(
+                text,
+                kind,
+                match["name"],
+                first,
+                edge,
+                lead[0].strip() if lead else None,
+            )
             # "dealer" alone could be a rebate. A fee label must be complete.
             if match["name"].casefold() == "dealer":
-                return unlabeled
+                continue
             if not _END_OF_FEE.match(text[label.end : label.end + 40].split("\n")[0]):
                 return unlabeled
             return label

@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 
 from app.domain.buyer import Terms
 from app.services.quote_excerpts import DealerText
+from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
 
 
 @dataclass
@@ -15,12 +16,34 @@ class FinePrint:
     expires_on: date | None = None
     unclear_deadline: bool = False
     partial_total: str | None = None
+    required_products: set[str] = field(default_factory=set)
+    conflicting_product: bool = False
     excerpts: dict[str, list[str]] = field(default_factory=dict)
 
     def record(self, code: str, excerpt: str) -> None:
         values = self.excerpts.setdefault(code, [])
         if excerpt and excerpt not in values and len(values) < 3:
             values.append(excerpt)
+
+    def product(self, name: str, excerpt: str) -> None:
+        self.record("addons", excerpt)
+        match = _PRODUCT_NAME.search(name)
+        if match:
+            product = (
+                match[0]
+                .lower()
+                .removeprefix("dealer-installed ")
+                .removeprefix("window ")
+            )
+            if product not in {
+                "add-on",
+                "add on",
+                "addons",
+                "add-ons",
+                "accessories",
+                "dealer accessories",
+            }:
+                self.required_products.add(product)
 
 
 def _mask(pattern: re.Pattern[str], text: str) -> str:
@@ -237,18 +260,31 @@ _ESTIMATE = re.compile(
     r"estimat(?:e|ed) only)\b",
     re.IGNORECASE,
 )
+_PRODUCT_NAME = re.compile(rf"\b{PRODUCT}\b", re.IGNORECASE)
 _REQUIRED_PRODUCT = re.compile(
-    r"\b(?:(?:mandatory|required) (?:[\w-]+ ){0,3}"
-    r"(?:wheel locks?|tint|protection(?: package)?|shield|gps|ceramic coating|accessories)|"
-    r"(?:wheel locks?|protection package|tint|add[ -]?ons?|dealer[ -]installed (?:options|accessories)) "
-    r"(?:is |are )?(?:required|mandatory)|"
-    r"(?:paint protection|ceramic coating|tint|wheel locks?|protection package)[: ]+"
-    r"\$\s*[\d,.]+ \(?(?:required|mandatory))\b",
+    rf"\b(?:(?:mandatory|required|must buy|must purchase) (?:[\w-]+ ){{0,3}}"
+    rf"(?:{PRODUCT}|protection|shield)|"
+    rf"(?:{PRODUCT}|dealer[ -]installed options) "
+    r"(?:is |are )?(?:required|mandatory|non[ -]negotiable|cannot be removed)|"
+    rf"{PRODUCT}[: ]+\$\s*[\d,]+(?:\.\d{{1,2}})? \(?(?:required|mandatory))\b",
     re.IGNORECASE,
 )
 _NO_PRODUCTS = re.compile(
-    r"\b(?:no|without) (?:mandatory|required) (?:[\w-]+ ){0,3}"
-    r"(?:wheel locks?|tint|protection(?: package)?|shield|gps|ceramic coating|accessories)\b",
+    r"\b(?:no|without|not) (?:mandatory|required) (?:[\w-]+ ){0,3}"
+    rf"(?:{PRODUCT}|protection|shield)\b",
+    re.IGNORECASE,
+)
+_PRODUCT_EXCEPTION = re.compile(
+    r"\b(?:no|without) (?:mandatory |required )?(?:dealer[ -]installed )?"
+    r"(?:add[ -]?ons?|products|accessories|extras|packages) "
+    r"(?:except(?: for)?|apart from|other than|aside from|besides) "
+    r"(?!(?:(?:a|an|the) )?(?:optional|removable)\b)",
+    re.IGNORECASE,
+)
+_PURCHASE_REQUIRED = re.compile(
+    r"\b(?:only (?:available|valid|applies) with (?:the purchase of )?|"
+    r"requires? (?:the )?purchase of )(?:a |an |the )?"
+    rf"(?:{PRODUCT}|dealer[ -]installed package)\b",
     re.IGNORECASE,
 )
 
@@ -275,9 +311,19 @@ def _totals(source: DealerText, report: FinePrint) -> None:
             report.partial_total = report.partial_total or reason
             report.record("partial_total", source.excerpt(match))
 
-    required = _REQUIRED_PRODUCT.search(_mask(_NO_PRODUCTS, text))
-    if required:
-        report.record("addons", source.excerpt(required))
+    for pattern, subject in (
+        (_REQUIRED_PRODUCT, _mask(_NO_PRODUCTS, text)),
+        (_PRODUCT_EXCEPTION, text),
+        (_PURCHASE_REQUIRED, text),
+    ):
+        for required in pattern.finditer(subject):
+            if CANCELLED_BEFORE.search(
+                text[max(0, required.start() - 36) : required.start()]
+            ):
+                continue
+            edge = source.original_at(required.end() - 1) + 1
+            if not waived(source.original[edge : edge + 90]):
+                report.product(required[0], source.excerpt(required))
 
 
 def fine_print(text: str) -> FinePrint:

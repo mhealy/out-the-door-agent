@@ -139,3 +139,13 @@ def test_out_of_scope_and_invalid_requests_are_local_errors(path, payload):
     result = json.loads(dispatch(path, json.dumps(payload)))
     assert set(result) == {"error"}
     assert result["error"] and "private text" not in result["error"]
+
+
+def test_portable_missing_gps_charge_survives_a_balanced_total():
+    draft = check("/buyer/read", {"mode": "local", "text": text})
+    source = text + " GPS $899 (required)."
+    quote = draft["quote"] | {"source": source, "reviewed": True}
+    report = check("/buyer/compare", {"offers": [{"id": "one", "quote": quote}]})
+    row = report["results"][0]
+    assert row["difference"] == "0" and row["rank"] is None
+    assert "GPS $899 (required)." in row["issues"][0]["excerpts"]

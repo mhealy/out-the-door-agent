@@ -19,6 +19,7 @@ from app.domain.buyer import (
     Quote,
     Subtotals,
 )
+from app.services.quote_excerpts import excerpt_at
 from app.services.quote_text import Occurrence, SourceFacts, scan_source
 
 
@@ -72,6 +73,31 @@ def _subtotal(quote: Quote, kind: ChargeKind) -> Decimal | None:
     return sum((item.amount for item in items if item.amount is not None), Decimal(0))
 
 
+def _omissions(
+    quote: Quote,
+    source: SourceFacts,
+    missing: Counter[tuple[ChargeKind, Decimal | None]],
+) -> tuple[str, list[str]]:
+    """Cite omitted obligations first. Never add disputed amounts to the total."""
+    amounts: list[str] = []
+    excerpts: list[str] = []
+    for line, fragment in source.charges:
+        if (line.kind, line.amount) not in missing or line.amount is None:
+            continue
+        display = f"${line.amount:,.2f}"
+        if display not in amounts:
+            amounts.append(display)
+        start = quote.source.find(fragment)
+        if start >= 0:
+            excerpt = excerpt_at(quote.source, start, start + len(fragment))
+            if excerpt and excerpt not in excerpts:
+                excerpts.append(excerpt)
+    summary = ", ".join(amounts[:3])
+    if len(amounts) > 3:
+        summary += " and others"
+    return summary, excerpts[:3]
+
+
 def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
     quote = offer.quote
     if not quote:
@@ -91,8 +117,13 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
     source = scan_source(quote.source)
     findings = source.fine_print
 
-    def issue(code: str, detail: str, request: str | None = None) -> None:
-        excerpts = findings.excerpts.get(code, [])
+    def issue(
+        code: str,
+        detail: str,
+        request: str | None = None,
+        support: list[str] | None = None,
+    ) -> None:
+        excerpts = support or findings.excerpts.get(code, [])
         if code == "expired" and findings.expires_on != valid_through:
             excerpts = []
         issues.append(
@@ -183,20 +214,33 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "Tax and registration costs are missing or incomplete.",
             "Please itemize sales tax, title, registration and other government charges.",
         )
-    required = Counter(c.amount for c, _ in source.charges if c.kind == "addon")
-    recorded = Counter(c.amount for c in quote.charges if c.kind == "addon")
+    required = Counter(
+        (c.kind, c.amount) for c, _ in source.charges if c.kind == "addon"
+    )
+    recorded = Counter((c.kind, c.amount) for c in quote.charges if c.kind == "addon")
+    missing_products = required - recorded
     if (
         quote.addons == "unknown"
         or (quote.addons == "listed" and subtotals.addon is None)
         or (quote.addons == "none" and any(c.kind == "addon" for c in quote.charges))
         or any(c.kind == "unknown" for c in quote.charges)
         or ("addons" in findings.excerpts and not recorded)
-        or not required <= recorded
+        or findings.conflicting_product
+        or len(findings.required_products) > recorded.total()
+        or missing_products
     ):
+        detail = "Required extras need clarification."
+        support = []
+        if findings.conflicting_product:
+            detail = "A product is described as both optional and required. Ask which terms apply."
+        elif missing_products:
+            prices, support = _omissions(quote, source, missing_products)
+            detail = f"Check the required add-ons. Your worksheet is missing {prices} in this category."
         issue(
             "addons",
-            "Required extras need clarification.",
+            detail,
             "Which products are mandatory? Please list their prices or confirm there are none.",
+            support,
         )
     if any(c.kind == "credit" and c.amount is None for c in quote.charges):
         issue(
@@ -218,11 +262,18 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         }
         expected_fees = Counter((kind, amount) for kind, _, amount in fee_lines)
         entered_fees = Counter((line.kind, line.amount) for line in quote.charges)
-        if missing or source.too_long or not expected_fees <= entered_fees:
+        missing_fees = expected_fees - entered_fees
+        if missing or source.too_long or missing_fees:
+            detail = "Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes."
+            support = []
+            if missing_fees:
+                prices, support = _omissions(quote, source, missing_fees)
+                detail = f"Check the dealer and government charges. Your worksheet is missing a match for {prices}."
             issue(
                 "source",
-                "Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",
+                detail,
                 "Please reconfirm all figures together in a single written quote.",
+                support,
             )
     if source.identity.conflicts(offer.reference):
         detail = (

@@ -95,6 +95,14 @@ Your cash OTD is $27,125.
 7. Go to **My garage** and download a backup. Use **Import backup** and
    **Restore a copy** to test recovery without overwriting the purchase.
 
+As a second check, append “GPS $899 (required).” to the Civic text after
+entering the original figures. Leave the worksheet unchanged and choose
+**Check figures**. The original $27,125 still balances. The warning should
+quote the GPS line and leave the offer unranked. Ask whether the dealer can
+remove it or confirm a revised, itemized total. Try changing “required” to
+“optional” and running **Find figures** again. The GPS should now appear
+as an optional product outside the cash total.
+
 Try adding “Valid today only” to the reply. Confirm the date with the dealer
 and fill in **Valid through** before ranking the offer. The app never assumes
 that a relative deadline starts when you paste or reopen a quote.

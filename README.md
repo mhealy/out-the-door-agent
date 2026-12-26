@@ -54,7 +54,10 @@ configured paid provider.
    complete breakdown and a matching written total can rank. Look for
    excerpts next to warnings about restrictions and deadlines. In **Price
    breakdown**, select an underlined amount to read the exact source line.
-   A missing amount stays unknown. Enter zero only if the dealer confirmed it.
+   If a mandatory product is missing, the warning points to the dealer's
+   wording and amount, even when the other figures add up. Confirm what
+   the price includes before changing your worksheet. A missing amount
+   stays unknown. Enter zero only if the dealer confirmed it.
 5. Use **Compare** to see which fees or discounts explain the price gap.
    Expand a cost to see both itemizations. Print or export the visible offers.
    Choose two revisions to check where the price moved and step through changes

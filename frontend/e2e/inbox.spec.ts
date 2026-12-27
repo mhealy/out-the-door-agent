@@ -192,7 +192,14 @@ test("inbox rejects state, keeps both mail alternatives separate, and never chec
   await expect(text).toHaveValue(/account/);
   await text.fill(payload([first, first]));
   await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("2 messages");
+  await expect(d(page)).toContainText("Same wording");
+  await expect(d(page).getByRole("article", { name: "Message 2 of 2" })).toContainText(first);
+  await b(page, "Remove message").first().click();
   await expect(d(page)).toContainText("1 message");
+  await b(page, "Undo removal").click();
+  await expect(b(page, "Review quote")).toHaveCount(2);
+  await b(page, "Remove message").first().click();
   await b(page, "Remove message").click();
   await expect(d(page)).not.toContainText("PS415");
   const raw = ["Content-type: multipart/alternative; boundary=sep", "", "--sep", "Content-Type: text/plain", "", first,
@@ -206,4 +213,20 @@ test("inbox rejects state, keeps both mail alternatives separate, and never chec
   await b(page, "Back to inbox").click();
   await b(page, "Review plain text").click();
   await expect(f(page, "Dealer text")).toHaveValue(first);
+});
+
+test("separate dealers can share a template and an unsent draft is never a dealer reply", async ({ page }) => {
+  await page.goto("/");
+  await b(page, "Inbox").click();
+  for (const dealer of ["north", "south"]) {
+    await choose(page, dealer + ".eml", "From: " + dealer + "@example.test\r\nSubject: Quote\r\n\r\nSame terms.");
+  }
+  await expect(d(page)).toContainText("2 messages");
+  await expect(b(page, "Review quote")).toHaveCount(2);
+  await expect(d(page)).toContainText("Same wording");
+  await expect(d(page)).not.toContainText("@");
+  await choose(page, "draft.eml", "X-Unsent: 1\r\nSubject: Vehicle quote\r\n\r\nWill you take $26,000?");
+  await expect(d(page).getByRole("alert")).toContainText("unsent draft");
+  await expect(b(page, "Review quote")).toHaveCount(2);
+  await expect(d(page)).not.toContainText("26,000");
 });

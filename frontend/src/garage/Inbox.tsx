@@ -3,7 +3,7 @@ import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Mail, MessagesSquare, 
 import { type Incoming, inboxFiles, inboxPacket, mergeInbox, pastedReply } from "./incoming";
 import type { Commit } from "./actions";
 import { DealerReply } from "./DealerReply";
-import { currentFollowUps, evidenceAlreadySaved, isCurrentMatch, type FollowUp } from "./inboxMatch";
+import { currentFollowUps, evidenceAlreadySaved, inboxClues, isCurrentMatch, type FollowUp } from "./inboxMatch";
 import type { Plan } from "./model";
 import { Alert, CopyButton, dateText, dateTimeText, Modal } from "./ui";
 import "./inbox.css";
@@ -80,6 +80,7 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
   const [error, fail] = useState("");
   const [status, report] = useState("");
   const [removed, undo] = useState<Incoming>();
+  const clues = inboxClues(items);
   const dirty = !!input.trim();
   function leave() {
     if (!dirty || window.confirm("Discard the text you haven’t added to the inbox?")) close();
@@ -91,7 +92,8 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
     block(true);
     try {
       const additions = files ? await inboxFiles(files) : reply ? [pastedReply(input)] : inboxPacket(input);
-      const next = mergeInbox(items, additions);
+      const last = Math.max(0, ...items.map((item) => item.ordinal ?? 0));
+      const next = mergeInbox(items, additions.map((item, i) => ({ ...item, ordinal: last + i + 1 })));
       const count = next.length - items.length;
       change(next);
       undo(undefined);
@@ -161,20 +163,23 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
         <div role="status" className="inbox-status">
           {status}
           {removed && <button className="text-btn" onClick={() => {
-            change(mergeInbox(items, [removed])); undo(undefined); report("Message restored.");
+            change(mergeInbox(items, [removed]).sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0)));
+            undo(undefined); report("Message restored.");
           }}>Undo removal</button>}
         </div>
         {!!items.length && !pasting && <>
           <h3 aria-live="polite">{items.length} {items.length === 1 ? "message" : "messages"} to review</h3>
-          {items.map((item) => <article className="inbox-message" key={item.id}>
+          {items.map((item, i) => <article className="inbox-message" key={item.id} aria-label={"Message " + (i + 1) + " of " + items.length}>
             <div className="split">
               <strong>{item.origin === "email" ? <><Mail size={17}/>Saved email</> :
-                item.origin === "paste" ? <><ClipboardPaste size={17}/>Pasted reply</> : <><MessagesSquare size={17}/>Assistant update</>}</strong>
+                item.origin === "paste" ? <><ClipboardPaste size={17}/>Pasted reply</> : <><MessagesSquare size={17}/>Assistant update</>} #{item.ordinal}</strong>
               <button className="icon-btn" type="button" aria-label="Remove message" onClick={() => {
                 change(items.filter((m) => m.id !== item.id)); undo(item); report("Message removed."); fail("");
               }}><X/></button>
             </div>
             {item.mailDate && <p className="hint">Email date · {dateTimeText(item.mailDate)} · Unverified</p>}
+            {clues[i].repeated ? <p className="example-note">Same wording as another message. Check the date and dealer before using or removing either copy.</p> :
+              clues[i].shared.length > 0 && <p className="example-note">Another message mentions {clues[i].shared.slice(0, 3).join(", ")}. Check which terms are current.</p>}
             {item.origin === "assistant" ?
               <p className="hint">Compare the wording and all conditions with the dealer’s original.</p> : item.origin === "email" &&
               <p className="hint">{item.attachments ? "Attachments omitted. Check them separately." :

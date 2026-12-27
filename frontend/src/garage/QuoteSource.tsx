@@ -53,8 +53,9 @@ function Preview({ reading, listing, apply, cancel }: {
   </div>;
 }
 
-export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant = false }: {
+export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant = false, inbox }: {
   listing: Listing; onText: (value: string) => void; instant?: boolean;
+  inbox?: () => void;
   onApply: (listing: Listing, reading: Reading) => void;
   busy: boolean; setBusy: (value: boolean) => void;
 }) {
@@ -95,7 +96,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant =
     }
   }
 
-  return <DocumentEntry purpose={instant ? "quick" : "quote"} source={source}
+  return <DocumentEntry purpose={instant ? "quick" : "quote"} source={source} inbox={inbox}
     onText={onText} onReset={reset} busy={busy} setBusy={setBusy}>
     {({ disabled, prepare, clearLinks }) => <>
       {activity ? <div className="button-line">

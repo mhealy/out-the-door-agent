@@ -33,6 +33,9 @@ export async function readEmail(data: ArrayBuffer) {
     forceRfc822Attachments: true, maxRfc822NestingDepth: 0, maxPartCount: 120,
     maxHeadersSize: 100_000, maxNestingDepth: 24,
   }).catch(() => { throw new Error("This email couldn’t be decoded. Paste the dealer’s message instead."); });
+  if (email.headers.some(({ key, value }) => key === "x-unsent" && /^(?:1|true|yes)$/i.test(value.trim()))) {
+    throw new Error("This is an unsent draft. Choose a reply from the dealer instead.");
+  }
   const text = email.text?.trim().replace(/\r\n?/g, "\n");
   const html = email.html && plain(email.html);
   if (!email.headers.length || !(text || html)) {

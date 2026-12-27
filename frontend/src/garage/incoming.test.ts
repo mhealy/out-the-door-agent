@@ -82,10 +82,12 @@ it("allows a choice when plain and HTML alternatives differ and never adds the t
   expect(item.alternative).toBe("Different price $30,700");
 });
 
-it("deduplicates exact text across sources, holds limits atomically, and never truncates a footer", async () => {
+it("keeps separate sources with the same wording, holds limits atomically, and never truncates a footer", async () => {
   const first = inboxPacket(packet);
   const both = mergeInbox(first, await inboxFiles([file('Content-Type: text/plain\r\n\r\n' + quote.replace("\n", "\r\n"))]));
-  expect(both).toEqual(first);
+  expect(both.map(({ origin }) => origin)).toEqual(["assistant", "assistant", "email"]);
+  expect(both[0].text).toEqual(both[2].text);
+  expect(mergeInbox(both, first)).toEqual(both);
   expect(first).toHaveLength(2);
   const lots = Array.from({ length: 8 }, (_, i) => ({ ...first[0], id: "n" + i, text: String(i) }));
   expect(() => mergeInbox(first, lots)).toThrow(/8/);

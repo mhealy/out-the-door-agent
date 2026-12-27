@@ -26,6 +26,22 @@ export function differingPositions(first: string, second: string) {
   return before.flatMap((char, i) => char === after[i] ? [] : [i + 1]);
 }
 
+// Clues for private inbox and order review only. No guessing a reference
+// from isolated numbers, no matching on a suffix and no automatic filing.
+export function mentionedReferences(text: string) {
+  const labels = /\b(?:VIN|STOCK|STK\b\.?)(?=[ \t#:])[ \t]*(?:(?:NUMBER|NO\b\.?|IS)(?=[ \t#:])[ \t]*)?(?:[:#][ \t]*){0,2}([A-Z0-9]+(?:[./_-][A-Z0-9]+)*)/g;
+  const ids = new Set<string>();
+  const source = printed(text);
+  for (const match of source.matchAll(labels)) {
+    const raw = match[1];
+    if (/IN[ \t]+$/.test(source.slice(Math.max(0, match.index - 8), match.index)) && /^STOCK\s+\d/.test(match[0])) continue;
+    if (raw.length < 2 || raw.length > 32 || !/\d/.test(raw)) continue;
+    if (/^[,.:]\d/.test(source.slice(match.index + match[0].length)) || /^\d+\.\d{2}$/.test(raw)) continue;
+    ids.add(referenceKey(raw));
+  }
+  return [...ids];
+}
+
 // 49 CFR Part 565. A matching check digit is no guarantee of authenticity.
 // Other markets and stock numbers may intentionally follow different conventions.
 const transliteration: Record<string, number> = {

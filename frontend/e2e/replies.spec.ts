@@ -97,7 +97,7 @@ test("a directly pasted reply stays available when another tab completes that re
   await response(page, /Juniper.*JH-101/).click();
   await response(page, /Same terms/).click();
   await response(second, /Message only/).click();
-  await b(second, "Save message").click();
+  await b(second, "Close without saving text").click();
   await expect(d(second)).toHaveCount(0);
   await expect(d(page)).toContainText("request has changed");
   await expect(b(page, "Record confirmation")).toBeDisabled();
@@ -170,9 +170,10 @@ test("a linked price change needs fresh review, an explicit follow-up decision a
   const answer = page.getByRole("checkbox", { name: /This answers/ });
   await expect(reviewer).not.toBeChecked();
   await expect(answer).not.toBeChecked();
+  await expect(b(page, "Save and keep waiting")).toBeVisible();
   await reviewer.check();
   await answer.check();
-  await b(page, "Save revision").click();
+  await b(page, "Save and close follow-up").click();
   await expect(row(page)).toContainText("27,125");
   await expect(queue(page)).toHaveCount(0);
   await b(page, "Inbox").click();
@@ -180,6 +181,51 @@ test("a linked price change needs fresh review, an explicit follow-up decision a
   await b(page, "Done").click();
   await row(page).click();
   await expect(d(page)).toContainText("$26,975");
+});
+
+test("a different stock number requires a decision and an empty note cannot pose as a saved message", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  const text = "Stock #HH-202. We can hold until noon. Ask for confirmation R742 at the front desk.";
+  await inboxReply(page, text);
+  await b(page, "Log reply").click();
+  await response(page, /Juniper.*JH-101/).click();
+  await expect(d(page)).toContainText("Vehicle ID differs");
+  for (const name of [/Same terms/, /Message only/, /Price withdrawn/, /Vehicle sold/]) {
+    await expect(response(page, name)).toBeDisabled();
+  }
+  await expectAccessible(page);
+  await d(page).getByRole("checkbox", { name: /checked the dealer and car/ }).check();
+  await response(page, /Message only/).click();
+  await expect(note(page)).toBeEmpty();
+  await expect(b(page, "Save message")).toHaveCount(0);
+  await expect(b(page, "Close without saving text")).toBeVisible();
+  await note(page).fill("  ");
+  await expect(b(page, "Save message")).toHaveCount(0);
+  await note(page).clear();
+  await b(page, "Use message as note").click();
+  await b(page, "Save message").click();
+  await expect(d(page)).toHaveCount(0);
+  await page.reload();
+  await row(page).click();
+  await d(page).getByText("Message history (1)").click();
+  await expect(d(page)).toContainText("confirmation R742");
+});
+
+test("the buyer can deliberately close a reminder without retaining a sensitive message", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  await inboxReply(page, "For JH-101. My personal number is private.");
+  await b(page, "Log reply").click();
+  await response(page, /Juniper.*JH-101/).click();
+  await response(page, /Message only/).click();
+  await expect(d(page)).toContainText("without keeping the reply");
+  await b(page, "Close without saving text").click();
+  await expect(d(page)).toHaveCount(0);
+  await expect(queue(page)).toHaveCount(0);
+  await row(page).click();
+  await d(page).getByText("Message history (1)").click();
+  await expect(d(page)).not.toContainText("personal number");
 });
 
 test("long dealer replies stay optional and complete until the buyer records their own note", async ({ page }) => {

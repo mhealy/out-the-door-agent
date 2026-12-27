@@ -1,6 +1,6 @@
 import { Activity, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardCheck, FolderPlus, Mail, Pencil } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, FolderPlus, Pencil } from "lucide-react";
 
 import type { Commit } from "./actions";
 import type { Incoming } from "./incoming";
@@ -145,6 +145,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <p>Check the text against the dealer’s original. Remove private details and keep all price conditions. Saving an offer will remove this message from the inbox.</p>
             </> : <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>}
             <QuoteSource instant listing={{ ...item, offer: { ...item.offer, reference: "" } }}
+              inbox={!incoming && !revision && (!!original.revision || (!original.name && !original.budget && !original.location)) ? inbox : undefined}
               onText={(source) => {
                 setError("");
                 setItem({ ...item, offer: { ...item.offer, reference: "", quote: { ...blankQuote(), source } } });
@@ -156,8 +157,6 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <button className="text-btn" disabled={busy} onClick={() => {
                 if (container.current?.querySelector("textarea")?.reportValidity()) go("figures");
               }}><Pencil/>{revision ? "Edit figures" : "Enter figures manually"}</button>
-              {!incoming && !dirty && (!!original.revision || (!original.name && !original.budget && !original.location)) &&
-                <button className="text-btn" disabled={busy} onClick={inbox}><Mail/>Email or assistant update</button>}
               {revision > 0 && <p className="hint">Checking the text again replaces your worksheet with a fresh reading.</p>}
             </div>
           </div>

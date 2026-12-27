@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Camera, FileUp, LoaderCircle, ScanText } from "lucide-react";
+import { Camera, FileUp, LoaderCircle, Mail, ScanText } from "lucide-react";
 
 import { portable } from "./edition";
 import { loadDocument, NeedsScan } from "./document";
@@ -25,8 +25,9 @@ function textProblem(text: string, order: boolean) {
 
 // File, photo and text editing are on-device. Only the quote-specific
 // controls outside this component can ask for a server reading.
-export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy, children }: {
+export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy, children, inbox }: {
   purpose: "quote" | "quick" | "order"; source: string;
+  inbox?: () => void;
   onText: (text: string) => void; onReset: () => void;
   busy: boolean; setBusy: (busy: boolean) => void;
   children: (controls: Controls) => ReactNode;
@@ -127,6 +128,8 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
       <div className="button-line">
         <button type="button" className="text-btn" disabled={busy} onClick={() => camera.current?.click()}><Camera />Scan photo</button>
         <button type="button" className="text-btn" disabled={busy} onClick={() => file.current?.click()}><FileUp />Import PDF or TXT</button>
+        {inbox && <button type="button" className="text-btn" disabled={busy || !!source}
+          onClick={inbox}><Mail/>Email or assistant update</button>}
       </div>
     </div>
     {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected} order={order}

@@ -78,6 +78,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   const prior = plan.listings.find(({ offer }) => offer.id === selected);
   const undecided = !!prior?.offer.quote && !filing;
   const historical = !!prior?.offer.quote && filing === "earlier";
+  const waiting = prior && currentRequest(prior);
   const full = !prior && plan.listings.length >= offerLimit;
   const { reference, quote } = item.offer;
   const duplicate = otherDealer(plan, reference);
@@ -169,7 +170,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
             <RevisionPreview before={prior.offer.quote} after={quote} incoming/>
             <QuoteChoice saved={prior.offer.quote} incoming={quote} mailDate={mailDate} value={filing} change={chooseFiling}/>
           </>}
-          {!historical && currentRequest(prior) && <label className="check-field">
+          {!historical && waiting && <label className="check-field">
             <input type="checkbox" disabled={undecided} checked={reply} onChange={(event) => { setCopy(undefined); answer(event.target.checked); }}/>
             <span><strong>This answers my last message</strong>Complete this offer’s follow-up when I save.</span>
           </label>}
@@ -223,7 +224,9 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
     <footer className="modal-actions">
       <button className="btn ghost push-left" type="button" disabled={pending} onClick={back}><ArrowLeft/>Back</button>
       <button className="btn primary" disabled={(!prior && (!dealer.trim() || !vehicle.trim())) || pending || full || undecided}>
-        {prior ? <History/> : <FolderPlus/>}{historical ? "File in history" : prior ? "Save revision" : duplicate || conflict ? "Save separate offer" : "Save offer"}
+        {prior ? <History/> : <FolderPlus/>}{historical ? "File in history" : waiting ?
+          (reply ? "Save and close follow-up" : "Save and keep waiting") :
+          prior ? "Save revision" : duplicate || conflict ? "Save separate offer" : "Save offer"}
       </button>
     </footer>
   </form>;

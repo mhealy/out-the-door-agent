@@ -1,8 +1,31 @@
 import { currentRequest } from "./contact";
 import { revisionChoices } from "./identity";
+import type { Incoming } from "./incoming";
+import { mentionedReferences, referenceKey } from "./vehicleReference";
 import { exampleId, hasQuotePrice, type Listing, type Plan, type Sent } from "./model";
 
 export type FollowUp = { plan: Plan; listing: Listing; request: Sent };
+
+function parts(item: Incoming) {
+  return item.alternative ? [item.text, item.alternative] : [item.text];
+}
+
+function identifiers(item: Incoming) {
+  return new Set(parts(item).flatMap(mentionedReferences));
+}
+
+export function inboxClues(items: Incoming[]) {
+  const rows = items.map((item) => ({ words: parts(item), ids: identifiers(item) }));
+  return rows.map(({ words, ids }, i) => ({
+    repeated: rows.some((other, j) => i !== j && words.some((word) => other.words.includes(word))),
+    shared: [...ids].filter((id) => rows.some((other, j) => i !== j && other.ids.has(id))),
+  }));
+}
+
+export function pendingVehicles(items: Incoming[], saved: string[]) {
+  const mentions = new Set(items.flatMap((item) => [...identifiers(item)]));
+  return [...new Set(saved.map(referenceKey))].filter((key) => mentions.has(key));
+}
 
 // Never let an email, an assistant or a stock number pick which request to close.
 export function currentFollowUps(plans: Plan[]): FollowUp[] {

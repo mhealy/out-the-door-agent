@@ -7,6 +7,7 @@ export type Incoming = {
   id: string;
   origin: "email" | "assistant" | "paste";
   mailDate?: string;
+  ordinal?: number;
   text: string;
   alternative?: string;
   html?: boolean;
@@ -54,7 +55,9 @@ export function inboxPacket(input: string): Incoming[] {
 export function mergeInbox(previous: Incoming[], added: Incoming[]) {
   const result = [...previous];
   for (const item of added) {
-    if (result.some((existing) => existing.text === item.text && existing.alternative === item.alternative)) continue;
+    // A template might be used by several dealers. Only an already staged
+    // occurrence (e.g. a repeated undo) has an identity we can trust here.
+    if (result.some((existing) => existing.id === item.id)) continue;
     result.push(item);
     if (result.length > inboxLimit) throw new Error("The inbox holds 8 messages. Review or remove some before adding more.");
   }

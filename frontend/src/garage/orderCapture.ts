@@ -1,5 +1,6 @@
 import { amountSchema, cents } from "./model";
 import type { Addition, Mark } from "./order";
+import { suggestedGroups } from "./orderGrouping";
 import type { Sheet } from "./visit";
 
 export type PriceToken = {
@@ -38,14 +39,14 @@ export function orderAmounts(text: string): PriceToken[] {
       const start = match.index;
       const end = start + raw.length;
       if (!raw.includes("$") && !/\.\d{2}$/.test(amount)) continue;
-      if (!amountSchema.safeParse(amount)) continue;
+      if (!amountSchema.safeParse(amount).success) continue;
       const after = row.slice(end, end + 70);
       const before = row.slice(Math.max(0, start - 70), start);
       if (ambiguousPrice(before, raw, after)) continue;
       // Never strip an accounting sign and then suggest a charge. The
       // buyer can fix the transcript if a dash was a separator.
       const negative = /[-−()]/.test(raw) || /[-−(]\s*$/.test(before) || /^\s*[-−](?:\s|$)/.test(after);
-      const short = hits.length === 1 && row.length <= 140;
+      const short = hits.length === 1 && start === before.length && row.length - end === after.length;
       result.push({
         amount, negative, start: line.index + start, raw, before, after,
         label: short ? normalizeLabel(before + " " + after) : "",
@@ -104,6 +105,7 @@ export function unchangedLines(numbers: PriceToken[], sheet: Sheet, choices: Cho
 export function capturePreview(sheet: Sheet, numbers: PriceToken[], choices: Choice[]) {
   const marks: Mark[] = sheet.lines.map(() => null);
   const additions: Addition[] = [];
+  const groups = suggestedGroups(numbers, sheet);
   let amount = "", problem = "", remaining = 0, count = 0;
   for (const [i, token] of numbers.entries()) {
     const choice = choices[i];
@@ -111,6 +113,16 @@ export function capturePreview(sheet: Sheet, numbers: PriceToken[], choices: Cho
     if (!field) { remaining++; continue; }
     if (field === "skip") continue;
     count++;
+    if (field.startsWith("group:")) {
+      const group = groups.find((entry) => entry.field === field && entry.indexes.includes(i));
+      if (!group || group.indexes.some((j) => choices[j]?.field !== field)) {
+        problem ||= "Check each part of the subtotal together.";
+      } else if (group.indexes[0] === i) {
+        if (marks[group.line]) problem ||= "Use each quoted line only once.";
+        marks[group.line] = { amount: group.amount, parts: group.parts };
+      }
+      continue;
+    }
     if (!allowedTarget(token, field, sheet)) {
       problem ||= "Check the sign and amount for item " + (i + 1) + ".";
       continue;

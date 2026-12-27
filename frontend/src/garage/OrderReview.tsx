@@ -1,6 +1,7 @@
-import { BadgeCheck, ChevronDown, CircleAlert, MinusCircle, Pencil, Plus, RotateCcw, SquarePen } from "lucide-react";
+import { BadgeCheck, ListChecks, ChevronDown, CircleAlert, MinusCircle, Pencil, Plus, RotateCcw, SquarePen } from "lucide-react";
 
 import { dollars, orderQuestions, validAmount, type Addition, type Audit, type Mark } from "./order";
+import { OrderSubtotal } from "./OrderSubtotal";
 import { CopyButton, MoneyField, money } from "./ui";
 import type { Sheet } from "./visit";
 
@@ -35,7 +36,8 @@ export function OrderLines({ titleId = "order-lines", sheet, marks, additions, c
       return <div key={i} className="visit-line">
         <div className="quoted-line">
           <label>
-            {edit ? <SquarePen className="editing-line screen-only" size={20} aria-label="Different amount"/> :
+            {edit?.parts ? <ListChecks className="screen-only" size={20} aria-label="Grouped amounts"/> :
+              edit ? <SquarePen className="editing-line screen-only" size={20} aria-label="Different amount"/> :
               <input type="checkbox" className="screen-only" checked={value === "same"}
                 onChange={(event) => mark(i, event.target.checked ? "same" : null)}/>}
             <span className="print-only blank-check"/>
@@ -48,7 +50,8 @@ export function OrderLines({ titleId = "order-lines", sheet, marks, additions, c
             {edit ? <RotateCcw/> : <Pencil/>}
           </button>
         </div>
-        {edit && <div className="changed-line screen-only">
+        {edit?.parts ? <OrderSubtotal parts={edit.parts} amount={edit.amount}/> :
+          edit && <div className="changed-line screen-only">
           <MoneyField label={`${name} on order`} autoFocus value={edit.amount} positive={i === 0}
             onChange={(amount) => mark(i, { amount })} placeholder="Enter amount" />
           <p className="hint">{edit.amount && !validAmount(edit.amount, i === 0)

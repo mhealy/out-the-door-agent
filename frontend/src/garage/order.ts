@@ -1,9 +1,10 @@
 import { amountSchema, cents } from "./model";
+import { subtotal, type Part } from "./orderGrouping";
 import { money } from "./ui";
 import { orderDifference, orderReference, type Sheet } from "./visit";
 import { vinWarning } from "./vehicleReference";
 
-export type Mark = "same" | { amount: string } | null;
+export type Mark = "same" | { amount: string; parts?: Part[] } | null;
 export type Addition = { id: string; name: string; amount: string; credit: boolean };
 
 export function validAmount(input: string, positive: boolean) {
@@ -18,7 +19,8 @@ export function auditOrder(sheet: Sheet, marks: Mark[], additions: Addition[], t
     const original = sign * cents(amount);
     const mark = marks[i];
     const actual = mark === "same" ? original :
-      mark && validAmount(mark.amount, i === 0) ? sign * cents(mark.amount) : null;
+      mark && validAmount(mark.amount, i === 0) && (!mark.parts || subtotal(mark.parts) === mark.amount)
+        ? sign * cents(mark.amount) : null;
     return { name, original, actual };
   });
   const added = additions.map(({ name, amount, credit }) => ({
@@ -27,8 +29,9 @@ export function auditOrder(sheet: Sheet, marks: Mark[], additions: Addition[], t
   }));
   const lines = [...quoted, ...added];
   const checked = quoted.filter((line) => line.actual !== null).length;
-  const changes = lines.flatMap(({ name, original, actual }) =>
-    actual !== null && actual !== original ? [{ name, original, actual, delta: actual - original }] : []);
+  const changes = lines.flatMap(({ name, original, actual }, i) =>
+    actual !== null && actual !== original
+      ? [{ name, original, actual, delta: actual - original, separate: i >= quoted.length }] : []);
   const incomplete = lines.filter((line) => line.actual === null).length;
   const itemTotal = incomplete ? null : lines.reduce((sum, line) => sum + line.actual!, 0);
   const totalChange = orderDifference(sheet.total, total);
@@ -88,12 +91,14 @@ export function orderQuestions(sheet: Sheet, audit: Audit, vehicleMismatch: bool
       : "My cash quote is " + money(sheet.total, true) + " before trade, down payment or financing.",
   ];
   if (vehicleMismatch) questions.push("The vehicle ID differs. Which vehicle does the order cover?");
-  for (const { name, original, actual } of audit.changes) {
+  for (const { name, original, actual, separate } of audit.changes) {
     const item = name.replace(/\s+/g, " ");
     const nameForSentence = item.charAt(0).toUpperCase() + item.slice(1);
     const changed = nameForSentence + " changed from " + dollars(original) + " to " + dollars(actual) + ".";
-    if (/\b(tax(?:es)?|registration|ttl|tt&l|dmv)\b/i.test(item)) {
-      questions.push(changed + " Which registration address and tax rate did you use?");
+    if (/\b(tax(?:es)?|title|registration|license plates?|ttl|tt&l|dmv)\b/i.test(item)) {
+      questions.push(separate && actual > 0
+        ? nameForSentence + " is listed separately at " + dollars(actual) + ". Was that included in the quoted fees?"
+        : changed + " Which registration address and tax rate did you use?");
     } else if (original === 0 && actual > 0) {
       questions.push(nameForSentence + " adds " + dollars(actual) + ". Is it required? What would the total be without it?");
     } else if (original === 0 && actual < 0) {

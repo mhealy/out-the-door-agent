@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, FileSearch, ShieldCheck } from "lucide-react";
 
 import { DocumentEntry } from "./DocumentEntry";
@@ -6,6 +6,9 @@ import {
   allowedTarget, capturePreview, orderAmounts, suggestedLines, unchangedLines,
   type CapturedOrder, type Choice, type PriceToken,
 } from "./orderCapture";
+import { cents } from "./model";
+import { suggestedGroups, toggleGroup } from "./orderGrouping";
+import { OrderSubtotal } from "./OrderSubtotal";
 import { Alert, Modal, money } from "./ui";
 import type { Sheet } from "./visit";
 import "./orderCapture.css";
@@ -17,7 +20,8 @@ function Matches({ numbers, sheet, choices, update }: {
   numbers: PriceToken[]; sheet: Sheet; choices: Choice[]; update: (next: Choice[]) => void;
 }) {
   const suggestions = suggestedLines(numbers, sheet);
-  const used = new Set(choices.map((c) => c.field));
+  const used = new Set(choices.map((c) => c.field.replace(/^group:/, "")));
+  const groups = suggestedGroups(numbers, sheet);
   const existing = [
     { field: "total", label: "Order total", cost: money(sheet.total, true) },
     ...sheet.lines.map(({ name, cost }, i) => ({ field: String(i), label: name, cost })),
@@ -27,7 +31,22 @@ function Matches({ numbers, sheet, choices, update }: {
     update(choices.map((row, j) => i === j ? { ...row, ...change } : row));
   }
 
-  return <ol className="price-tokens">
+  return <>
+    {groups.map((group) => {
+      const selected = choices[group.indexes[0]].field === group.field;
+      const next = toggleGroup(choices, group);
+      if (next === choices) return null;
+      const line = sheet.lines[group.line];
+      return <div className="order-group" key={group.field}>
+        <h3>{selected ? "Grouped on the order" : "Quoted together?"}</h3>
+        <p>The quote lists <strong>{line.name}</strong> at <strong>{line.cost}</strong>. Check that these lines cover the same fees.</p>
+        <OrderSubtotal parts={group.parts} amount={group.amount}/>
+        <button type="button" className={selected ? "text-btn" : "btn tinted"} onClick={() => update(next)}>
+          {selected ? "Undo grouping" : `Combine ${group.parts.length} amounts`}
+        </button>
+      </div>;
+    })}
+    <ol className="price-tokens">
     {numbers.map((token, i) => {
       const { field, name } = choices[i];
       const match = existing.find((option) => option.field === suggestions[i] && !used.has(option.field));
@@ -38,7 +57,9 @@ function Matches({ numbers, sheet, choices, update }: {
           <span className="token-index">{i + 1}</span>
           <p>{token.before}<mark>{token.raw}</mark>{token.after}</p>
         </div>
-        <div className="token-choice">
+        {field.startsWith("group:") ? <p className="hint">
+          Included in {sheet.lines[Number(field.slice(6))].name}
+        </p> : <div className="token-choice">
           <select aria-label={`Use amount ${i + 1}`} aria-describedby={`value-${i}`} value={field}
             onChange={(e) => patch(i, { field: e.target.value, name: "" })}>
             <option value="">Choose a line</option>
@@ -59,7 +80,7 @@ function Matches({ numbers, sheet, choices, update }: {
             e.currentTarget.parentElement?.querySelector("select")?.focus({ preventScroll: true });
             patch(i, { field: match.field });
           }}><Check/> Use as {match.label}</button>}
-        </div>
+        </div>}
         {token.negative && !skip && <p className="hint">Looks negative. Use only as a discount or correct the text.</p>}
         {add && <label className="field">Name for amount {i + 1}
           <input value={name} autoComplete="off" spellCheck={false} maxLength={80} onChange={(e) => patch(i, { name: e.target.value })}
@@ -67,7 +88,8 @@ function Matches({ numbers, sheet, choices, update }: {
         </label>}
       </li>;
     })}
-  </ol>;
+    </ol>
+  </>;
 }
 
 function Selection({ sheet, order, replacing }: { sheet: Sheet; order: CapturedOrder; replacing: boolean }) {
@@ -78,11 +100,19 @@ function Selection({ sheet, order, replacing }: { sheet: Sheet; order: CapturedO
       <tbody>
         {sheet.lines.map((line, i) => {
           const mark = order.marks[i];
-          return <tr key={i}>
-            <th scope="row">{line.name}</th><td>{line.cost}</td>
-            <td className={mark && mark !== "same" ? "price-edit" : ""}>{mark === "same" ? line.cost :
-              mark ? (line.credit ? "−" : "") + money(mark.amount, true) : <em>Check later</em>}</td>
-          </tr>;
+          const orderLine = mark && mark !== "same" ? mark : null;
+          return <Fragment key={i}>
+            <tr>
+              <th scope="row">{line.name}</th><td>{line.cost}</td>
+              <td className={orderLine && cents(orderLine.amount) !== cents(line.amount) ? "price-edit" : ""}>
+                {mark === "same" ? line.cost :
+                  orderLine ? (line.credit ? "−" : "") + money(orderLine.amount, true) : <em>Check later</em>}
+              </td>
+            </tr>
+            {orderLine?.parts && <tr><td colSpan={3}>
+              <OrderSubtotal parts={orderLine.parts} amount={orderLine.amount}/>
+            </td></tr>}
+          </Fragment>;
         })}
         {order.additions.map((line) => <tr key={line.id}>
           <th scope="row">{line.name}</th><td>New</td>

@@ -43,7 +43,7 @@ describe("prices visible on an order", () => {
       ["1234.50", false], ["300", true], ["10.00", true], ["75.00", true], ["0", false], ["75.21", false],
     ]);
     const invalid = [
-      "$12,34", "$5,000.123", "1,2,3.00", "$1,000,000,000", "543210999.00", "$145,67.89",
+      "$123,456,789.00", "$12,34", "$5,000.123", "1,2,3.00", "$1,000,000,000", "543210999.00", "$145,67.89",
       "APR 4.00%", "4.99 %", "$433.00/mo", "$3e3", "2.00X", "VIN86.70", "01/02/25", "99,00.99",
     ];
     for (const line of invalid) expect(orderAmounts(line + "\nDoc $45").map((a) => a.amount), line).toEqual(["45"]);
@@ -161,4 +161,12 @@ describe("matching is a buyer decision", () => {
     const tooMany = orderAmounts("$250.00\n".repeat(33));
     expect(capturePreview(sheet, tooMany, tooMany.map(() => ({ field: "charge", name: "Fee" }))).result).toBeNull();
   });
+});
+
+it("doesn’t offer a label match when part of its line is outside the snippet", () => {
+  const long = "Refund for Dealer services".padEnd(100, " ") + "Tax $2100";
+  const reverse = "$250 Doc fee".padEnd(80, " ") + "reimbursed";
+  const numbers = orderAmounts(long + "\n" + reverse);
+  expect(numbers).toHaveLength(2);
+  expect(suggestedLines(numbers, sheet)).toEqual(["", ""]);
 });

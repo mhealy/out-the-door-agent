@@ -106,3 +106,64 @@ test("a price excluding tax never becomes the baseline for a temporary order", a
   await expect(b(page, "Check buyer’s order")).toHaveCount(0);
   await expect(b(page, "Save to garage")).toBeVisible();
 });
+
+for (const swap of [false, true]) {
+  test(`an itemized government subtotal ${swap ? "reveals an offsetting product" : "does not create three fictitious changes"}`, async ({ page }) => {
+    await start(page, "Stock #PS415, 2026 Civic Sport. We can do $27,100 selling price, $175 doc fee plus " +
+      "$2,225 for tax, title and registration. No required add-ons. Cash out the door $29,500, no financing or trade required.");
+    await compare(page);
+    const calls: string[] = [];
+    page.on("request", (r) => { if (r.method() !== "GET") calls.push(r.url()); });
+    await b(page, "Read an order").click();
+    await f(page, "Order text").fill("Buyer’s order · Cumberland · Stock #PS415 · 2026 Civic Sport\n" +
+      "Selling price $27,100\nDoc fee $175\nState sales tax " + (swap ? "$1,055" : "$1,950") +
+      "\nTitle fee $100\nRegistration $175\n" + (swap ? "Protection package $895\n" : "") + "Total $29,500");
+    await b(page, "Find amounts").click();
+    const line = (n: number) => page.getByRole("combobox", { name: "Use amount " + n, exact: true });
+    const assertFits = async () => {
+      expect(await dialog(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    };
+    if (swap) await page.setViewportSize({ width: 320, height: 568 });
+    await b(page, "Match 2 unchanged amounts").click();
+    await assertFits();
+    await b(page, "Combine 3 amounts").click();
+    await expect(b(page, "Review choices")).toBeDisabled();
+    await b(page, "Undo grouping").click();
+    await expect(line(3)).toHaveValue("");
+    await expect(line(2)).toHaveValue("1");
+    await b(page, "Combine 3 amounts").click();
+    if (swap) {
+      await line(6).selectOption("charge");
+      await f(page, "Name for amount 6").fill("Protection package");
+    }
+    await line(swap ? 7 : 6).selectOption("total");
+    await b(page, "Review choices").click();
+    await expect(dialog(page)).toContainText("Title fee");
+    await assertFits();
+    await expect(dialog(page)).toContainText(swap ? "$1,330.00" : "$2,225.00");
+    await page.getByRole("checkbox", { name: /I checked each selection/ }).check();
+    await b(page, "Apply to order check").click();
+    await f(page, "VIN or stock number on order").fill("PS415");
+    const result = page.getByRole("region", { name: "Order breakdown" });
+    await expect(result).toContainText("$29,500.00");
+    if (swap) {
+      await expect(result).toContainText("Same total, different charges");
+      await expect(result).toContainText("−$895.00");
+      await expect(result).toContainText("+$895.00");
+      await result.getByText("Questions for the dealer").click();
+      await expect(result.locator("blockquote")).toContainText("Protection package adds $895.00. Is it required?");
+    } else {
+      await expect(dialog(page)).toContainText("The entered lines match");
+      await expect(result).not.toContainText("different charges");
+      await expect(result.getByText("Questions for the dealer")).toHaveCount(0);
+    }
+    await assertFits();
+    await expect(dialog(page)).toContainText("State sales tax");
+    await expect(dialog(page)).toContainText("Title fee");
+    await expectAccessible(page);
+    await b(page, "Reset tax, title and registration on order").click();
+    await expect(dialog(page)).toContainText("2 of 3 checked");
+    await expect(dialog(page)).not.toContainText("State sales tax");
+    expect(calls).toHaveLength(0);
+  });
+}

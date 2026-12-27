@@ -18,6 +18,36 @@ async function onPage(page: Page, original: string) {
   expect(state).not.toMatch(/Private|reply|24444|24,500|27,125|40,300|Dealer name|32111/);
 }
 
+test("Escape restores keyboard focus across rows and chained garage dialogs", async ({ page }) => {
+  await page.goto("/");
+  const houston = page.getByRole("button", { name: /Review Houston Hyundai/ });
+  const next = page.getByRole("button", { name: /Review Katy Hyundai/ });
+  const garage = b(page, "My garage");
+  for (const opener of [houston, garage, b(page, "Help and privacy"), b(page, "Use my quotes")]) {
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await expect(modal(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(modal(page)).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    if (opener === houston) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+    }
+  }
+  await garage.focus();
+  await page.keyboard.press("Enter");
+  await modal(page).getByRole("button", { name: "New purchase" }).click();
+  await f(page, "Purchase name").fill("Keyboard test");
+  await b(page, "Check a quote first").click();
+  await expect(f(page, "Dealer text")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(f(page, "Purchase name")).toHaveValue("Keyboard test");
+  page.once("dialog", (prompt) => void prompt.accept());
+  await page.keyboard.press("Escape");
+  await expect(garage).toBeFocused();
+});
+
 test("Back follows a temporary quote from saving through review to the untouched reply", async ({ page }) => {
   const original = await start(page);
   await b(page, "Check a quote first").click();

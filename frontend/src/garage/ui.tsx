@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { BadgeCheck, Building2, Check, CircleAlert, Copy, LoaderCircle, X } from "lucide-react";
 
@@ -65,7 +65,9 @@ export function Modal({ title, eyebrow, onClose, onBack = onClose, children, wid
 
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Close while the node is still attached. Native dialog focus restoration
+  // no longer runs if cleanup waits for a passive effect after removal.
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     return () => dialog.close();

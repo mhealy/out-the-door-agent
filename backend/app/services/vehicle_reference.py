@@ -11,6 +11,13 @@ _VIN_LABEL = re.compile(
     rf"(?P<value>{_SPACED_VIN}|[A-Z0-9]{{16,18}})\b",
     re.IGNORECASE,
 )
+_LAST = r"(?:last|final)\s+(?:\d{1,2}|four|five|six|seven|eight)(?:\s+(?:digits|characters))?"
+_VIN_END = re.compile(
+    rf"\b(?:{_LAST}\s+of\s+(?:the\s+|your\s+)?vin(?:\s+(?:are|is))?|"
+    rf"vin\b\s*(?:ends?\s+(?:in|with)|ending(?:\s+(?:in|with))?|\(?{_LAST}\)?|"
+    r"[:# ]*(?:\.{2,}|…|\*+|x{4,})))\s*[:#-]?\s*(?P<value>[A-Z0-9]{4,12})\b",
+    re.IGNORECASE,
+)
 _STOCK = re.compile(
     r"\b(?:stock|stk)\b(?=[\s#:.])\.?\s*+"
     r"(?:(?:number|no\b\.?|is)(?=[\s#:.])\s*+)?(?:[:#]\s*+)?(?:#\s*+)?"
@@ -37,13 +44,20 @@ def _resembles_vin(value: str) -> bool:
 class VehicleReferences:
     vins: set[str] = field(default_factory=set)
     stocks: set[str] = field(default_factory=set)
+    endings: set[str] = field(default_factory=set)
     damaged: bool = False
     excerpts: list[str] = field(default_factory=list)
     positions: set[int] = field(default_factory=set)
 
     @property
+    def vin_parts(self) -> set[str]:
+        return self.endings | self.vins | {s for s in self.stocks if _resembles_vin(s)}
+
+    @property
     def multiple(self) -> bool:
-        return len(self.vins) > 1 or len(self.stocks) > 1
+        return (
+            len(self.vins) > 1 or len(self.stocks) > 1 or _inconsistent(self.vin_parts)
+        )
 
     @property
     def references(self) -> list[str]:
@@ -54,13 +68,13 @@ class VehicleReferences:
     def conflicts(self, listing: str) -> bool:
         if self.multiple or self.damaged:
             return True
-        if not listing or not (self.vins or self.stocks):
+        if not listing or not (self.vins or self.stocks or self.endings):
             return False
         # A pasted listing may include printed labels and both identifiers.
         expected = find_references(listing)
         if expected.multiple or expected.damaged:
             return True
-        if not expected.vins and not expected.stocks:
+        if not expected.vins and not expected.stocks and not expected.endings:
             value = listing.strip().translate(_DASHES).removeprefix("#").strip()
             if _resembles_vin(_compact(value)):
                 expected.vins.add(_compact(value))
@@ -68,13 +82,13 @@ class VehicleReferences:
                 expected.stocks.add(value.upper())
         if expected.stocks and self.stocks and expected.stocks != self.stocks:
             return True
-        if expected.vins:
-            # Some dealers use the entire VIN as the stock number. A shorter
-            # stock number alone cannot contradict a VIN or vice versa.
-            choices = self.vins or {s for s in self.stocks if _resembles_vin(s)}
-            if choices and expected.vins != choices:
-                return True
-        return False
+        return _inconsistent(expected.vin_parts | self.vin_parts)
+
+
+def _inconsistent(parts: set[str]) -> bool:
+    # A compatible suffix cannot confirm a match. Only use it to rule one out.
+    longest = max(parts, key=len, default="")
+    return any(not longest.endswith(part) for part in parts)
 
 
 def find_references(original: str) -> VehicleReferences:
@@ -87,7 +101,18 @@ def find_references(original: str) -> VehicleReferences:
         if len(result.excerpts) < 3:
             result.excerpts.append(original[match.start() : match.end()])
 
+    for match in _VIN_END.finditer(text):
+        key = match["value"].upper()
+        if sum(c.isdigit() for c in key) < 3:
+            continue
+        result.positions.update(range(match.start(), match.end()))
+        if key not in result.endings:
+            result.endings.add(key)
+            note(match)
+
     for match in _VIN_LABEL.finditer(text):
+        if match.start() in result.positions:
+            continue
         key = _compact(match["value"])
         digits = sum(c.isdigit() for c in key)
         # A year in ordinary prose ("VIN only for 2026 models") can

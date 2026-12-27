@@ -24,6 +24,37 @@ function trackRequests(page: Page) {
   return calls;
 }
 
+test("matching unchanged labels is reversible and leaves a same-total swap for the buyer", async ({ page }) => {
+  await visit(page);
+  const calls = trackRequests(page);
+  await b(page, "Read an order").click();
+  await field(page, "Order text").fill(paper);
+  await b(page, "Find amounts").click();
+  const match = b(page, "Match 3 unchanged amounts");
+  await match.click();
+  for (const [i, value] of ["", "1", "2", "", "total", "", ""].entries()) await expect(line(page, i + 1)).toHaveValue(value);
+  await expect(b(page, "Review choices")).toBeDisabled();
+  await b(page, "Undo 3 matches").click();
+  for (let i = 1; i <= 7; i++) await expect(line(page, i)).toHaveValue("");
+  await line(page, 6).selectOption("skip");
+  await line(page, 7).selectOption("skip");
+  await match.click();
+  await expect(line(page, 6)).toHaveValue("skip");
+  await expect(dialog(page)).toContainText("2 of 7 to choose");
+  await b(page, "Use as Selling price").click();
+  await expect(b(page, "Undo 3 matches")).toHaveCount(0);
+  await line(page, 4).selectOption("charge");
+  await field(page, "Name for amount 4").fill("Glass plan");
+  await b(page, "Review choices").click();
+  await expect(dialog(page)).toContainText("Glass plan");
+  await expect(dialog(page)).toContainText("$37,450.00");
+  await expect(b(page, "Apply to order check")).toBeDisabled();
+  await page.getByRole("checkbox", { name: /I checked each selection/ }).check();
+  await b(page, "Apply to order check").click();
+  await expect(field(page, "New item 1 amount")).toHaveValue("500");
+  expect(calls).toEqual([]);
+});
+
 test("review order figures on the device and catch a new fee despite matching totals", async ({ page }) => {
   await visit(page);
   const calls = trackRequests(page);

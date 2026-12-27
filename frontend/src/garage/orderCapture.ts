@@ -84,6 +84,23 @@ export function suggestedLines(numbers: PriceToken[], sheet: Sheet) {
     && allowedTarget(numbers[i], key, sheet) ? key : "");
 }
 
+// Only batch lines with a unique printed label and the same signed price.
+// A changed value still needs its own decision, even with an exact label.
+export function unchangedLines(numbers: PriceToken[], sheet: Sheet, choices: Choice[]) {
+  const suggestions = suggestedLines(numbers, sheet);
+  const used = new Set(choices.map((row) => row.field));
+  let count = 0;
+  const next = choices.map((choice, i) => {
+    const field = suggestions[i];
+    if (choice.field || !field || used.has(field)) return choice;
+    const line = field === "total" ? { amount: sheet.total, credit: false } : sheet.lines[Number(field)];
+    if (line.credit !== numbers[i].negative || cents(line.amount) !== cents(numbers[i].amount)) return choice;
+    count++;
+    return { field, name: "" };
+  });
+  return { choices: next, count };
+}
+
 export function capturePreview(sheet: Sheet, numbers: PriceToken[], choices: Choice[]) {
   const marks: Mark[] = sheet.lines.map(() => null);
   const additions: Addition[] = [];

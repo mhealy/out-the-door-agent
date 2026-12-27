@@ -3,7 +3,7 @@ import { ArrowLeft, Check, ChevronRight, FileSearch, ShieldCheck } from "lucide-
 
 import { DocumentEntry } from "./DocumentEntry";
 import {
-  allowedTarget, capturePreview, orderAmounts, suggestedLines,
+  allowedTarget, capturePreview, orderAmounts, suggestedLines, unchangedLines,
   type CapturedOrder, type Choice, type PriceToken,
 } from "./orderCapture";
 import { Alert, Modal, money } from "./ui";
@@ -107,6 +107,8 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
   const [stage, go] = useState<Stage>("text");
   const [numbers, setNumbers] = useState<PriceToken[]>([]);
   const [choices, update] = useState<Choice[]>([]);
+  const [undo, remember] = useState<{ choices: Choice[]; count: number }>();
+  const batch = unchangedLines(numbers, sheet, choices);
   const [checked, confirm] = useState(false);
   const start = useRef<HTMLDivElement>(null);
   const { problem, result, remaining, count } = capturePreview(sheet, numbers, choices);
@@ -137,7 +139,7 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
       <div className="modal-body stack">
         <p className="capture-info"><ShieldCheck/>Check itemized prices without uploading your order. Your quote won’t change.</p>
         <DocumentEntry purpose="order" source={source} onReset={() => warn("")} busy={busy} setBusy={setBusy}
-          onText={(value) => { setSource(value); update([]); setNumbers([]); }}>
+          onText={(value) => { setSource(value); remember(undefined); update([]); setNumbers([]); }}>
           {({ disabled, prepare }) => <>
             <p className="hint">Look for a $ sign or two decimal places. The reader can miss lines. It won’t check contract terms or identify the vehicle for you.</p>
             <button type="button" className="btn primary capture-find" disabled={disabled} onClick={() => {
@@ -152,7 +154,14 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
       <div className="modal-body stack">
         <p>Choose a line for each amount. Use the total before trade, down payment and interest. Leave out loan figures and unrelated amounts.</p>
         <p className="hint">Suggestions use the printed labels. The menu shows quoted prices for reference. Check every match against the order.</p>
-        <Matches sheet={sheet} numbers={numbers} choices={choices} update={update}/>
+        {(undo || batch.count > 1) && <div className="button-line">
+          <button className={undo ? "text-btn" : "btn tinted"} onClick={() => {
+            update(undo ? undo.choices : batch.choices);
+            remember(undo ? undefined : { choices, count: batch.count });
+          }}>{undo ? `Undo ${undo.count} matches` : `Match ${batch.count} unchanged amounts`}</button>
+          <span className="hint">Same label, sign and price only.</span>
+        </div>}
+        <Matches sheet={sheet} numbers={numbers} choices={choices} update={(next) => { remember(undefined); update(next); }}/>
         {problem && <Alert>{problem}</Alert>}
       </div>
       <footer className="modal-actions capture-actions">

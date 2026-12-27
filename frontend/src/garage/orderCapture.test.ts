@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditOrder } from "./order";
-import { capturePreview, orderAmounts, suggestedLines, type Choice } from "./orderCapture";
+import { capturePreview, orderAmounts, suggestedLines, unchangedLines, type Choice } from "./orderCapture";
 import type { Sheet } from "./visit";
 
 const sheet: Sheet = {
@@ -88,6 +88,31 @@ describe("matching is a buyer decision", () => {
     const duplicated = orderAmounts("Tax $20\nTax -$8\nDiscount $10\nDiscount ($6)\nOTD $22,000\nOTD $0");
     expect(suggestedLines(duplicated, sheet)).toEqual(["", "", "", "", "", ""]);
   });
+  it("groups only undecided rows with one matching label, sign and exact amount", () => {
+    const empty = choices(...numbers.map(() => ""));
+    const group = unchangedLines(numbers, sheet, empty);
+    expect(group.count).toBe(5);
+    expect(group.choices).toEqual(choices("", "2", "1", "3", "4", "", "total", ""));
+    expect(empty.every((item) => item.field === "")).toBe(true);
+    expect(capturePreview(sheet, numbers, group.choices).remaining).toBe(3);
+    const manual = choices("1", "", "", "skip", "credit", "charge", "", "");
+    manual[4].name = "My discount";
+    const more = unchangedLines(numbers, sheet, manual);
+    expect(more.count).toBe(2);
+    expect(more.choices).toEqual(manual.map((c, i) => i === 1 ? { field: "2", name: "" } :
+      i === 6 ? { field: "total", name: "" } : c));
+  });
+
+  it("withholds changed cents, duplicate labels, credits without a sign and ambiguous entries from a batch", () => {
+    const candidates = orderAmounts([
+      "Discount $100", "OTD $27,000.01", "Doc fee $250", "Documentation fee $250",
+      "Tax $2,100.01", "Registration ($250)", "Selling price $24500.00", "Monthly payment $250",
+    ].join("\n"));
+    const group = unchangedLines(candidates, sheet, choices(...candidates.map(() => "")));
+    expect(group.count).toBe(1);
+    expect(group.choices.filter((row) => row.field)).toEqual([{ field: "0", name: "" }]);
+  });
+
   it("requires a choice for every number before preparing a new check", () => {
     const review = capturePreview(sheet, numbers, choices("0", "2", "1"));
     expect(review.remaining).toBe(5);

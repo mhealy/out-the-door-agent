@@ -156,6 +156,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
     issues: list[Issue] = []
     source = scan_source(quote.source)
     findings = source.fine_print
+    issues.extend(findings.scope)
 
     def issue(
         code: str,
@@ -234,16 +235,22 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         )
 
     total = quote.claimed_otd
+    multiple_totals = len(source.prices["claimed_otd"]) > 1
+    multiple_prices = len(source.prices["selling_price"]) > 1
     if total is None:
         issue(
             "total",
-            "No written out-the-door total.",
+            "There is more than one out-the-door total. Check the current offer."
+            if multiple_totals
+            else "No written out-the-door total.",
             "Please confirm the full out-the-door total in writing, before any down payment.",
         )
     if quote.selling_price is None:
         issue(
             "price",
-            "Missing selling price.",
+            "There is more than one selling price. Check the current offer."
+            if multiple_prices
+            else "Missing selling price.",
             "Please confirm the selling price after included discounts, before fees.",
         )
 
@@ -346,9 +353,16 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             )
         )
 
+    # No hybrid figures or list of hypothetical omissions when the source
+    # cannot be interpreted as a single USD quote in the first place.
+    separate = any(alert.code in {"currency", "history"} for alert in findings.scope)
+    if separate:
+        issues = list(findings.scope)
     calculated = difference = None
     if (
-        quote.selling_price is not None
+        not separate
+        and not (multiple_totals and total is None)
+        and quote.selling_price is not None
         and subtotals.dealer is not None
         and subtotals.government is not None
         and not any(i.code == "credit" for i in issues)
@@ -369,7 +383,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             difference = calculated - total
             if difference:
                 issues.append(_difference(quote, source, calculated, difference))
-    if not quote.reviewed:
+    if not separate and not quote.reviewed:
         issue(
             "review",
             "Check the figures, vehicle and conditions against the written quote.",

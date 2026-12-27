@@ -4,15 +4,17 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.domain.buyer import Terms
+from app.domain.buyer import Issue, Terms
 from app.services import quote_adjustments as adjustments
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
+from app.services.quote_scope import scope_issues
 from app.services.quote_validity import price_window
 
 
 @dataclass
 class FinePrint:
+    scope: list[Issue] = field(default_factory=list)
     terms: Terms = "unknown"
     restrictions: list[Terms] = field(default_factory=list)
     starts_on: date | None = None
@@ -281,8 +283,11 @@ def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
 
 
 def fine_print(text: str) -> FinePrint:
-    report = FinePrint()
     source = DealerText(text)
+    report = FinePrint(scope=scope_issues(source))
+    for alert in report.scope:
+        for excerpt in alert.excerpts:
+            report.record(alert.code, excerpt)
     prices = adjustments.without_separate_terms(source.normal)
     _conditions(source, report, prices)
     _deadlines(source, report)

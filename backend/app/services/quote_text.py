@@ -180,6 +180,18 @@ def scan_source(text: str) -> SourceFacts:
 def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
     """Use restrictions from the entire message even for a shorter AI citation."""
     quote = draft.quote
+    for alert in facts.fine_print.scope:
+        draft.notes.insert(0, alert.detail)
+        quote.claimed_otd = None
+        draft.evidence.pop("claimed_otd", None)
+        if alert.code in {"currency", "history"}:
+            quote.selling_price = None
+            quote.charges.clear()
+            quote.addons = "unknown"
+            draft.evidence.clear()
+        if alert.code == "history":
+            draft.reference = ""
+            draft.references.clear()
     draft.restrictions = list(facts.fine_print.restrictions)
     if (
         quote.terms in ("finance", "trade", "other")
@@ -220,6 +232,9 @@ def read_local(text: str) -> SuggestedQuote:
     quote = Quote(source=text)
     draft = SuggestedQuote(quote=quote)
     facts = scan_source(text)
+    if any(alert.code in {"currency", "history"} for alert in facts.fine_print.scope):
+        apply_fine_print(draft, facts)
+        return draft
     if facts.identity.multiple:
         draft.notes.append(
             "This text mentions several vehicles. Use one vehicle per offer."
@@ -237,7 +252,6 @@ def read_local(text: str) -> SuggestedQuote:
             "Check the VIN against the original. It should contain 17 characters without I, O or Q."
         )
     quote.terms = facts.fine_print.terms
-    apply_fine_print(draft, facts)
     unassigned = [
         token.text
         for (group, _), tokens in facts.amounts.items()
@@ -305,7 +319,8 @@ def read_local(text: str) -> SuggestedQuote:
         quote.addons = "none"
     elif mandatory:
         quote.addons = "listed"
-    if not draft.evidence:
+    apply_fine_print(draft, facts)
+    if not draft.evidence and not facts.fine_print.scope:
         draft.notes.append(
             "No clear price labels found. Enter the figures from the written quote."
         )

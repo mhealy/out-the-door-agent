@@ -42,6 +42,9 @@ export function sortedEntries(entries: Entry[]) {
 export function primaryAction(issues: Check["issues"]) {
   const actions: Record<string, string> = {
     quote: "Request a written quote",
+    currency: "Request a US dollar quote",
+    history: "Check one current reply",
+    unconfirmed: "Request an approved price",
     terms: "Check purchase conditions",
     expired: "Request a fresh price",
     not_started: "Check when the price starts",

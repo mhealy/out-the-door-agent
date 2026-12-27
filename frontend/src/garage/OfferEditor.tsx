@@ -5,10 +5,11 @@ import { type Commit, useAction } from "./actions";
 import { compare, type Check } from "./api";
 import { closeRequest, currentRequest } from "./contact";
 import { backup, download } from "./library";
-import { blankListing, blankQuote, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
+import { blankListing, blankQuote, hasQuotePrice, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
 import { QuoteFields } from "./QuoteFields";
 import { QuoteSource } from "./QuoteSource";
 import { ReviewIssues } from "./QuoteReview";
+import { RevisionPreview } from "./RevisionPreview";
 import { Alert, Modal, MoneyField } from "./ui";
 import type { Panel } from "./workspace";
 import { changed } from "./worksheet";
@@ -89,17 +90,16 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     (listing.offer.quote.source || listing.history.some((item) => item.quote.source)));
   const worksheet = withQuote ? { ...input, offer: { ...input.offer, quote } } : input;
   const disabled = pending || busy || checking;
-  const untouchedRevision = (revision && !input.offer.quote) || (reply && !(
-    quote.source.trim() || quote.claimed_otd || quote.selling_price || quote.charges.some((line) => line.amount)
-  ));
+  const noFigures = !hasQuotePrice(quote);
+  const untouchedRevision = (revision || !!reply) && noFigures;
 
   useEffect(() => {
     if (check || error) last.current?.scrollIntoView({ block: "nearest" });
   }, [check, error]);
 
-  function close() {
+  function close(back = false) {
     if (hasChanges && !window.confirm("Discard unsaved changes to this offer?")) return;
-    show(null);
+    show(back && reply ? { kind: "reply", original, entry: reply } : null);
   }
 
   function replace(next: Listing) {
@@ -158,7 +158,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     });
   }
 
-  return <Modal eyebrow={original.name} title={reply ? "Enter dealer reply" : revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={close} busy={disabled} dirty={hasChanges} wide>
+  return <Modal eyebrow={original.name} title={reply ? "Enter dealer reply" : revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={() => close()} onBack={() => close(true)} busy={disabled} dirty={hasChanges} wide>
     <form onSubmit={(event) => {
       event.preventDefault();
       void submit(false);
@@ -183,6 +183,10 @@ export default function OfferEditor({ panel, show, commit }: Props) {
           <>
             <QuoteSource listing={worksheet} onText={(source) => changeQuote({ source })} onApply={replace}
               busy={disabled} setBusy={setBusy} />
+            {untouchedRevision && !!quote.source.trim() && <p className="example-note">
+              No new price on the worksheet. Find or enter a selling price or total before saving.
+              {reply && " You can go back to record a message."}
+            </p>}
             {editedText ? <div className="history-option inset">
               <label className="check-field">
                 <input type="checkbox" checked={clearEarlier} disabled={disabled}
@@ -194,6 +198,8 @@ export default function OfferEditor({ panel, show, commit }: Props) {
             </div> : listing?.offer.quote && <p className="hint">When figures change, we keep up to 20 earlier quotes with this offer.</p>}
             <fieldset className="stack" disabled={disabled}>
               <QuoteFields quote={quote} change={changeQuote} />
+              {revision && listing?.offer.quote && !noFigures && listingSchema.safeParse(worksheet).success &&
+                <RevisionPreview before={listing.offer.quote} after={quote}/>}
             </fieldset>
           </>}
         <div ref={last} aria-live="polite">
@@ -210,7 +216,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         </div>
       </div>
       <footer className="modal-actions">
-        <button className="btn ghost push-left" type="button" disabled={disabled} onClick={close}>Cancel</button>
+        <button className="btn ghost push-left" type="button" disabled={disabled} onClick={() => close(true)}>{reply ? "Back" : "Cancel"}</button>
         {withQuote && <button className="btn tinted" type="button" disabled={disabled || untouchedRevision}
           onClick={(e) => { if (e.currentTarget.form?.reportValidity()) void submit(true); }}>
           {checking ? <LoaderCircle className="spin" /> : <ClipboardCheck/>}Check figures</button>}

@@ -81,6 +81,10 @@ it("accepts a newly learned ID on a listing and rejects incompatible or inactive
   expect(save().listings[0].history).toHaveLength(0);
   expect(() => keepRevision(archiveOffer(plan, original.offer.id, "sold"), original.offer.id, item, true)).toThrow(/active/);
   expect(() => keepRevision(plan, original.offer.id, item, true, true)).toThrow(/request/);
+  item.offer.quote = { ...blankQuote(), source: "Yes, we can meet at noon" };
+  expect(save).toThrow(/price/);
+  item.offer.quote = { ...item.offer.quote, charges: [{ name: "Doc", amount: "175", kind: "dealer" }] };
+  expect(save).toThrow(/price/);
   item.offer.quote = null;
   expect(save).toThrow(/quote/);
 });

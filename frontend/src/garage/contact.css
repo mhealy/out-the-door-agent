@@ -52,3 +52,21 @@
   .correspondence .button-line .field { flex: 1; }
   .followup-main > svg { display: none; }
 }
+
+.reply-car { display: grid; gap: 4px; border-radius: 12px; padding: 14px 16px; background: var(--mint); }
+.reply-car span { font-size: 14px; line-height: 1.4; color: #31574e; }
+.response-choices { display: grid; gap: 8px; }
+.response-choices button {
+  display: flex; text-align: left; align-items: center; gap: 12px; padding: 13px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: white;
+}
+.response-choices button:hover { border-color: var(--green); background: var(--soft); }
+.response-choices button > span { flex: 1; color: var(--subtle); font-size: 14px; line-height: 1.42; }
+.response-choices button strong { display: block; color: var(--ink); font-size: 16px; }
+.response-choices svg { width: 20px; height: 20px; color: var(--green); }
+.response-choices button > svg:last-child { width: 16px; }
+@media (max-width: 500px) {
+  .response-choices button { padding: 10px 12px; gap: 9px; }
+  .response-choices button strong { font-size: 15px; }
+  .response-choices button > span { font-size: 13px; }
+}

@@ -174,6 +174,7 @@ test("buyers control their drafts, reminders, replies and counteroffers", async 
   await expect(queue).toBeInViewport();
   await expectAccessible(page);
   await queue.getByRole("button", { name: /Enter reply/ }).click();
+  await page.getByRole("button", { name: /New or revised quote/ }).click();
   await expect(field(page, "Dealer text (optional)")).toHaveValue("");
   await expect(button(page, "Save reply")).toBeDisabled();
   await field(page, "Dealer text (optional)").fill(quote);
@@ -194,10 +195,12 @@ test("buyers control their drafts, reminders, replies and counteroffers", async 
   await button(page, "Record as sent").click();
   await expect(queue).toContainText("$26,500.50");
   await queue.getByRole("button", { name: /Enter reply/ }).click();
+  await page.getByRole("button", { name: /New or revised quote/ }).click();
   await field(page, "Dealer text (optional)").fill(quote.replace("24,500", "24,000").replace("27,125", "26,625"));
   await button(page, "Find figures").click();
   await button(page, "Use these figures").click();
   await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await expect(page.getByRole("region", { name: "Changes before saving" })).toContainText("$500.00 lower");
   await field(page, "Vehicle").fill("A different vehicle");
   await button(page, "Save reply").click();
   await expect(dialog(page)).toContainText("same dealer and vehicle");
@@ -392,6 +395,7 @@ test("a cheaper conditional reply cannot claim a negotiation win", async ({ page
   await page.getByRole("checkbox", { name: /I sent this/ }).check();
   await button(page, "Record as sent").click();
   await page.getByRole("button", { name: /Enter reply from/ }).click();
+  await page.getByRole("button", { name: /New or revised quote/ }).click();
   await field(page, "Dealer text (optional)").fill(quote.replace("24,500", "24,000").replace("27,125", "26,625")
     .replace("No financing or trade-in required.", "Requires dealer financing."));
   await button(page, "Find figures").click();

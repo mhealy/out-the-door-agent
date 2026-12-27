@@ -1,5 +1,6 @@
+import { archiveOffer } from "./archive";
 import {
-  cents, draftSchema, messageLimit, sentSchema,
+  cents, draftSchema, messageLimit, sentSchema, updateListing,
   type Draft, type Listing, type Plan, type Sent,
 } from "./model";
 import { referenceKey } from "./vehicleReference";
@@ -78,6 +79,30 @@ export function closeRequest(
   if (!request) throw new Error("No open request for this vehicle.");
   const closed = replaceLatest(item, { ...request, outcome: { kind, at, note } });
   return kind === "reply" ? { ...closed, quoteAt: undefined } : closed;
+}
+
+export type ResponseKind = "confirmed" | "closed" | "withdrawn" | "sold";
+
+export function canConfirm(item: Listing) {
+  return !!item.offer.quote && currentRequest(item)?.basis === (item.quoteAt ?? item.updated);
+}
+
+// A note is private correspondence. Only the buyer's explicit classification
+// can retire a price or move a car. A confirmation cannot renew an expiry,
+// accept a proposed counteroffer, or promote an unreviewed quote.
+export function recordResponse(plan: Plan, id: string, kind: ResponseKind, note: string, at = new Date().toISOString()) {
+  const item = plan.listings.find(({ offer }) => offer.id === id);
+  if (!item) throw new Error("Choose a current offer.");
+  const message = currentRequest(item);
+  if (!message) throw new Error("No open request for this vehicle.");
+  if ((kind === "confirmed" || kind === "withdrawn") && !item.offer.quote) throw new Error("No current quote.");
+  if (kind === "confirmed" && !canConfirm(item)) throw new Error("This quote changed since the request.");
+  const closed = replaceLatest(item, { ...message, outcome: { kind, at, note: note.trim() } });
+  const updated = kind === "withdrawn"
+    ? updateListing(closed, { ...closed, offer: { ...closed.offer, quote: null } })
+    : closed;
+  const next = withMessage(plan, updated);
+  return kind === "sold" ? archiveOffer(next, id, "sold", at) : next;
 }
 
 export function latestReply(item: Listing) {

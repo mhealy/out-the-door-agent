@@ -77,7 +77,8 @@ export const draftSchema = messageFields.refine(validTarget);
 export const sentSchema = messageFields.extend({
   id: z.uuid(), sentAt: z.iso.datetime(), due: z.iso.date(),
   outcome: z.object({
-    kind: z.enum(["reply", "closed", "replaced"]), at: z.iso.datetime(), note: z.string().max(500),
+    kind: z.enum(["reply", "closed", "replaced", "confirmed", "withdrawn", "sold"]),
+    at: z.iso.datetime(), note: z.string().max(500),
   }).nullable(),
 }).refine(validTarget);
 export const messageLimit = 20;
@@ -172,6 +173,10 @@ export function blankListing(): Listing {
     updated: new Date().toISOString(), history: [],
     offer: { id: crypto.randomUUID(), reference: "", advertised_price: null, quote: null },
   };
+}
+
+export function hasQuotePrice(quote: Quote | null) {
+  return !!(quote?.claimed_otd || quote?.selling_price);
 }
 
 export function blankQuote(): Quote {

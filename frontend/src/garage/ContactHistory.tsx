@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarClock, ChevronDown, MailCheck, MessageSquareReply, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import {
-  closeRequest, currentDraft, currentRequest, latestReply, moveReminder, replyResult, withMessage,
+  currentDraft, currentRequest, latestReply, moveReminder, replyResult, withMessage,
 } from "./contact";
 import type { Listing, Plan, Sent } from "./model";
 import { useCalendarDay } from "./useCalendarDay";
@@ -17,6 +17,9 @@ function outcomeText(message: Sent, active: boolean) {
   switch (message.outcome?.kind) {
     case "reply": return "Reply saved";
     case "closed": return "Closed";
+    case "confirmed": return "Terms confirmed";
+    case "withdrawn": return "Price withdrawn";
+    case "sold": return "Vehicle sold";
     case "replaced": return "Followed up";
     default: return active ? "Waiting for reply" : "Earlier vehicle";
   }
@@ -48,7 +51,6 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
   const open = currentRequest(entry);
   const draft = currentDraft(entry, eligibleTotal(entry.check));
   const [due, setDue] = useState(open?.due ?? "");
-  const [note, setNote] = useState("");
   const { run, pending, error } = useAction();
   const today = useCalendarDay("local");
   if (!entry.draft && !entry.messages?.length) return null;
@@ -70,7 +72,7 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
       <div className="split">
         <h3><CalendarClock size={18}/>Waiting for a reply</h3>
         <button className="text-btn" disabled={pending} onClick={() => show({
-          kind: "offer", listing: entry, original, revision: !!entry.offer.quote, quote: true, reply: true,
+          kind: "reply", entry, original,
         })}><MessageSquareReply/>Enter dealer reply</button>
       </div>
       <p className="hint">Sent {dateText(open.sentAt)}{open.target ? ` · Asked for ${money(open.target, true)} out the door` : ""}</p>
@@ -82,17 +84,7 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
         <button className="btn ghost" disabled={pending || !due || due < today || due === open.due}
           onClick={() => store(moveReminder(entry, due), "Follow-up date updated.")}>Move reminder</button>
       </div>
-      <details className="disclosure">
-        <summary>Close without a new quote <ChevronDown size={16}/></summary>
-        <div className="stack">
-          <label className="field">Private note (optional)
-            <textarea maxLength={500} rows={2} placeholder="For example, the vehicle sold." value={note}
-              onChange={(e) => setNote(e.target.value)}/>
-          </label>
-          <button className="btn ghost" disabled={pending} onClick={() =>
-            store(closeRequest(entry, "closed", new Date().toISOString(), note.trim()), "Follow-up closed.")}>Close follow-up</button>
-        </div>
-      </details>
+      <p className="hint">Use Enter dealer reply to confirm terms, close a reminder or archive a sold vehicle.</p>
     </div>}
     {entry.draft && <details className="disclosure">
       <summary>{draft ? "Saved draft" : "Earlier draft · Offer has changed"} <ChevronDown size={16}/></summary>
@@ -108,6 +100,7 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
         <h4>{dateText(message.sentAt)} · {outcomeText(message, open?.id === message.id)}</h4>
         <p className="hint">{[message.dealer, message.vehicle, message.reference].filter(Boolean).join(" · ")}</p>
         <p className="quote-text">{message.body}</p>
+        {message.outcome && <p className="hint">Recorded {dateText(message.outcome.at)}</p>}
         {message.outcome?.note && <p className="notes">Private note · {message.outcome.note}</p>}
         <button className="text-btn" disabled={pending} onClick={() => remove(message)}><Trash2/>Delete message</button>
       </article>)}</div>

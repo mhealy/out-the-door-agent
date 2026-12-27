@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { restoreOffer } from "./archive";
 import { backup, readBackup } from "./library";
 import { blankListing, blankPlan, blankQuote, listingSchema, updateListing, type Listing } from "./model";
 import {
   addDays, closeRequest, collectFollowUps, currentDraft, currentRequest, draftSnapshot, logSent,
-  moveReminder, replyResult, saveDraft, withMessage,
+  moveReminder, recordResponse, replyResult, saveDraft, withMessage,
 } from "./contact";
 
 const stamp = "2026-09-28T15:01:00.000Z";
@@ -38,6 +39,63 @@ describe("requests the buyer tracks in the garage", () => {
     expect(next.listings[0]).toBe(complete);
     expect(JSON.stringify(next.listings[0].offer)).not.toContain("Can we agree");
     expect(offer.listings[0]).not.toHaveProperty("messages");
+  });
+
+  it("records unchanged terms as correspondence without accepting a counter, changing dates or renewing eligibility", () => {
+    for (const reviewed of [true, false]) {
+      const car = { ...listing, offer: { ...listing.offer, quote: { ...listing.offer.quote, reviewed, expires_on: "2026-09-29" } } };
+      const waiting = logSent(car, draft, due, sent);
+      const plan = withMessage(offer, waiting);
+      const next = recordResponse(plan, "a", "confirmed", "Still available at noon", sent);
+      const [confirmed] = next.listings;
+      expect(confirmed.offer).toEqual(waiting.offer);
+      expect(confirmed.updated).toBe(stamp);
+      expect(confirmed.history).toHaveLength(0);
+      expect(confirmed.messages?.[0].outcome).toEqual({ kind: "confirmed", at: sent, note: "Still available at noon" });
+      expect(currentRequest(confirmed)).toBeUndefined();
+      expect(currentRequest(waiting)).toBeDefined();
+      expect(replyResult(confirmed, "27000")).toBeNull();
+      expect(JSON.parse(backup(next)).version).toBe(4);
+      expect(readBackup(backup(next)).listings).toEqual(next.listings);
+    }
+  });
+
+  it("moves a withdrawn price into history and leaves a listing ready to request a new price", () => {
+    const plan = withMessage(offer, logSent(listing, draft, due, sent));
+    const [next] = recordResponse(plan, "a", "withdrawn", "Rebate ended", sent).listings;
+    expect(next.offer.quote).toBeNull();
+    expect(next.history[0].quote).toEqual(listing.offer.quote);
+    expect(next.offer.advertised_price).toBe("21000");
+    expect(next.messages?.[0].outcome?.kind).toBe("withdrawn");
+    expect(currentRequest(next)).toBeUndefined();
+    expect(offer.listings[0].offer.quote.reviewed).toBe(true);
+    expect(next.notes).toBe(listing.notes);
+  });
+
+  it("archives a sold car with its reply and allows restoring it without a stale reminder", () => {
+    const plan = withMessage(offer, logSent(listing, draft, due, sent));
+    const next = recordResponse(plan, "a", "sold", "Sold yesterday", sent);
+    expect(next.listings).toHaveLength(0);
+    expect(next.archive?.[0]).toMatchObject({ reason: "sold", at: sent });
+    expect(JSON.parse(backup(next)).version).toBe(4);
+    const [copy] = restoreOffer(readBackup(backup(next)), "a").listings;
+    expect(copy.offer).toEqual(listing.offer);
+    expect(copy.messages?.[0].outcome).toEqual({ kind: "sold", at: sent, note: "Sold yesterday" });
+    expect(currentRequest(copy)).toBeUndefined();
+    expect(recordResponse(plan, "a", "closed", "Sold yesterday", sent).listings[0].offer).toEqual(listing.offer);
+  });
+
+  it("never applies a response to a missing request or confirms a price edited since sending", () => {
+    const waiting = logSent(listing, draft, due, sent);
+    const changed = updateListing(waiting, { ...waiting, offer: { ...waiting.offer, quote: blankQuote() } });
+    const plan = withMessage(offer, changed);
+    expect(() => recordResponse(plan, "a", "confirmed", "")).toThrow(/changed/);
+    expect(() => recordResponse(plan, "different", "sold", "")).toThrow(/current/);
+    expect(() => recordResponse(offer, "a", "sold", "")).toThrow(/request/);
+    expect(() => recordResponse(plan, "a", "withdrawn", ".".repeat(501))).toThrow();
+    const noQuote = withMessage(offer, { ...waiting, offer: { ...waiting.offer, quote: null } });
+    expect(() => recordResponse(noQuote, "a", "withdrawn", "")).toThrow(/quote/);
+    expect(() => recordResponse(noQuote, "a", "confirmed", "")).toThrow(/quote/);
   });
 
   it("ties a counteroffer result to a specific, still eligible reply and identity", () => {

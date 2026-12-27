@@ -8,6 +8,7 @@ import { QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./Quo
 import { RevisionReview } from "./RevisionReview";
 import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
+import { DealerReply } from "./DealerReply";
 import DraftMessage from "./DraftMessage";
 import { ContactHistory } from "./ContactHistory";
 import { currentDraft, currentRequest } from "./contact";
@@ -30,6 +31,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const { pending, error, run } = useAction();
   const [reason, setReason] = useState<ArchiveReason>("paused");
   const close = () => show(null);
+  if (panel.kind === "reply") return <DealerReply original={original} entry={entry} show={show} stale={stale} commit={commit}/>;
   if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
   if (panel.kind === "details" && stale) return <Modal title={entry.dealer} onClose={close}>
     <div className="modal-body"><Pending>Rechecking this offer…</Pending></div>

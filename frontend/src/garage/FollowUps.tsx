@@ -38,7 +38,7 @@ export function FollowUps() {
             Resume draft<span className="sr-only"> for {offerName(item, entries)}</span>
           </button>}
           {open && <button className="text-btn" onClick={() => show({
-            kind: "offer", listing: item, original: plan, revision: !!item.offer.quote, quote: true, reply: true,
+            kind: "reply", entry: item, original: plan,
           })}>Enter reply<span className="sr-only"> from {offerName(item, entries)}</span></button>}
         </div>
       </li>;

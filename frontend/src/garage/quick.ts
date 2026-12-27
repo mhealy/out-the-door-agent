@@ -1,4 +1,4 @@
-import { planSchema, updateListing, type Listing, type Plan } from "./model";
+import { hasQuotePrice, planSchema, updateListing, type Listing, type Plan } from "./model";
 import { closeRequest } from "./contact";
 import { revisionChoices } from "./identity";
 import type { Check } from "./review";
@@ -25,6 +25,7 @@ export function keepRevision(
   plan: Plan, id: string, item: Listing, reviewed: boolean, reply = false,
 ) {
   if (!item.offer.quote) throw new Error("Check a quote before saving.");
+  if (!hasQuotePrice(item.offer.quote)) throw new Error("A revision needs a new price.");
   const previous = plan.listings.find((entry) => entry.offer.id === id);
   if (!previous) throw new Error("Choose an active offer to update.");
   if (!revisionChoices([previous], item.offer.reference).length) {

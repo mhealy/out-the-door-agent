@@ -13,8 +13,8 @@ export type Panel =
   | { kind: "delete"; original: Plan }
   | { kind: "archived"; original: Plan }
   | { kind: "quick"; original: Plan }
-  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: boolean }
-  | { kind: "details" | "draft" | "archive" | "remove"; original: Plan; entry: Entry;
+  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: Entry }
+  | { kind: "details" | "draft" | "archive" | "remove" | "reply"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };
 
 export type Garage = {

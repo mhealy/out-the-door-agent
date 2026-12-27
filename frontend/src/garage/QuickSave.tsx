@@ -6,7 +6,7 @@ import { currentRequest } from "./contact";
 import { possibleRevision, revisionChoices } from "./identity";
 import { portable } from "./edition";
 import { backup, download } from "./library";
-import { blankPlan, offerLimit, type Listing, type Plan } from "./model";
+import { blankPlan, hasQuotePrice, offerLimit, type Listing, type Plan } from "./model";
 import { keepQuote, keepRevision, otherDealer } from "./quick";
 import { ReviewField } from "./QuoteFields";
 import { RevisionPreview } from "./RevisionPreview";
@@ -44,7 +44,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
   const duplicate = otherDealer(plan, reference);
   const warning = vinWarning(reference || prior?.offer.reference || "", prior?.vehicle || vehicle);
   const separate = { ...item, dealer, vehicle };
-  const matches = revisionChoices(plan.listings, reference);
+  const matches = hasQuotePrice(quote) ? revisionChoices(plan.listings, reference) : [];
   const likely = matches.filter((other) =>
     (reference && referenceKey(reference) === referenceKey(other.offer.reference)) ||
     (dealer.trim() && possibleRevision(separate, other)));
@@ -117,7 +117,10 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
           </label>}
         </> : <>
           {duplicate && <p role="status" className="example-note">
-            {duplicate} already has this vehicle ID in this purchase.{!likely.length && " Check Archived offers before saving."}
+            {duplicate} already has this vehicle ID in this purchase.{!likely.length && hasQuotePrice(quote) && " Check Archived offers before saving."}
+          </p>}
+          {!hasQuotePrice(quote) && !!plan.listings.length && <p className="example-note">
+            No new price found. To record a message about an existing offer, use Enter reply in Follow-ups.
           </p>}
           {likely.length > 0 && <div className="quick-matches">
             <h3>Is this a new quote for the same car?</h3>

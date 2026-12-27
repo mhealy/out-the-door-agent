@@ -19,9 +19,9 @@ export type Recovery = { candidate: Plan | null; file: string | null };
 
 let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
 function openGarage() {
-  // Prior clients could strip correspondence or archived offers on save.
+  // Prior clients cannot preserve all messages and reply outcomes on save.
   // Keep the records and close writers using an older schema.
-  connection ??= openDB<GarageDB>("out-the-door", 3, {
+  connection ??= openDB<GarageDB>("out-the-door", 4, {
     upgrade(db, old) {
       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
     },
@@ -114,7 +114,10 @@ export async function forget(plan: Plan) {
 export function backup(plan: Plan) {
   // Older releases cannot round-trip the archive or correspondence. Don't let a downgrade
   // appear to restore a complete purchase while silently dropping it.
-  const version = plan.archive?.length ? 3 : plan.listings.some((item) => item.draft || item.messages?.length) ? 2 : 1;
+  const items = [...plan.listings, ...(plan.archive ?? []).map((row) => row.listing)];
+  const responses = items.some((item) => item.messages?.some(({ outcome }) =>
+    outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
+  const version = responses ? 4 : plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;
   return JSON.stringify({
     format: "out-the-door", version, plan: planSchema.parse(plan),
   }, null, 2);
@@ -122,7 +125,7 @@ export function backup(plan: Plan) {
 
 const backupSchema = z.object({
   format: z.literal("out-the-door"),
-  version: z.literal([1, 2, 3]),
+  version: z.literal([1, 2, 3, 4]),
   plan: planSchema,
 });
 

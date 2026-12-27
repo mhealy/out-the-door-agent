@@ -3,7 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { wording, type Passage } from "./wording";
 
-type Texts = { earlier: string; later: string };
+type Texts = { earlier: string; later: string; incoming?: boolean };
 
 function TextPane({ title, parts, current }: { title: string; parts: Passage[]; current: number }) {
   const pane = useRef<HTMLQuoteElement>(null);
@@ -25,7 +25,7 @@ function TextPane({ title, parts, current }: { title: string; parts: Passage[]; 
   </div>;
 }
 
-function WordingChanges({ earlier, later }: Texts) {
+function WordingChanges({ earlier, later, incoming }: Texts) {
   const [current, setCurrent] = useState(1);
   const { before, after, count } = useMemo(() => wording(earlier, later), [earlier, later]);
   const active = (parts: Passage[]) => parts.some((item) => item.change === current);
@@ -40,8 +40,8 @@ function WordingChanges({ earlier, later }: Texts) {
         disabled={current === count} onClick={() => setCurrent(current + 1)}><ChevronRight/></button>
     </div> : <p className="hint">Too many edits to align. Read both originals below.</p>}
     <div className="wording-pair">
-      <TextPane title="Earlier text" current={current} parts={before}/>
-      <TextPane title="Later text" current={current} parts={after}/>
+      <TextPane title={incoming ? "Saved text" : "Earlier text"} current={current} parts={before}/>
+      <TextPane title={incoming ? "Incoming text" : "Later text"} current={current} parts={after}/>
     </div>
   </div>;
 }

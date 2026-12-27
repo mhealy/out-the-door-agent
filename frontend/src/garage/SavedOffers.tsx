@@ -43,8 +43,8 @@ export function SavedDetails({ item, paused = false, compact = false }: { item: 
     </>}
     {notes && <div><h3>Private notes</h3><p className="notes">{notes}</p></div>}
     <SavedMessages item={item} paused={paused}/>
-    {item.history.map(({ at, quote, dealer, vehicle, reference }, index) => <details className="disclosure" key={index}>
-      <summary>Earlier quote · {dateText(at)} · {money(quote.claimed_otd)}<ChevronDown size={16}/></summary>
+    {item.history.map(({ at, quote, dealer, vehicle, reference, filedEarlier }, index) => <details className="disclosure" key={index}>
+      <summary>{filedEarlier ? "Filed as earlier" : "Earlier quote"} · {dateText(at)} · {money(quote.claimed_otd)}<ChevronDown size={16}/></summary>
       <div className="stack">
         <p className="hint">{[dealer, vehicle, reference].filter(Boolean).join(" · ")}</p>
         <QuoteFigures quote={quote}/>

@@ -6,6 +6,7 @@ export const inboxLimit = 8;
 export type Incoming = {
   id: string;
   origin: "email" | "assistant" | "paste";
+  mailDate?: string;
   text: string;
   alternative?: string;
   html?: boolean;

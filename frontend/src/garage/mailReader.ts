@@ -39,7 +39,11 @@ export async function readEmail(data: ArrayBuffer) {
     throw new Error("No readable email body. If the quote is attached, open that file in Check a quote.");
   }
   const subject = email.subject ? email.subject.trim() + "\n\n" : "";
+  const timestamp = email.date ? Date.parse(email.date) : NaN;
   return {
+    // Keep the unverified Date header in this tab only, separate from
+    // evidence and quote terms. It never controls which price wins.
+    mailDate: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined,
     text: subject + (text || html),
     alternative: text && html && text.replace(/\s+/g, " ") !== html.replace(/\s+/g, " ") ? subject + html : undefined,
     html: !!email.html, attachments: email.attachments.length,

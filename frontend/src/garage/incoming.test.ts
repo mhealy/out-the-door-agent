@@ -52,6 +52,17 @@ it("stages a private email body and subject without routing headers, remote cont
   expect(JSON.stringify(item)).not.toMatch(/@|900|Forwarded|other.txt|private/);
 });
 
+it("treats a message date as a local clue outside the checker text, never as proof of a newer quote", async () => {
+  const stamp = "Sat, 26 Dec 2026 14:20:05 -0600";
+  const [first, second] = await inboxFiles([
+    file("Date: " + stamp + "\r\nContent-Type: text/plain\r\n\r\n" + quote),
+    file("Date: Unclear\r\nContent-Type: text/plain\r\n\r\n" + quote + "\r\nNew price."),
+  ]);
+  expect(first.mailDate).toBe("2026-12-26T20:20:05.000Z");
+  expect(first.text).toBe(quote);
+  expect(second.mailDate).toBeUndefined();
+});
+
 it("converts HTML to inert text, separating rows and keeping older messages distinct", async () => {
   const html = '<html><head><title>unused</title><style>.x{}</style></head><body><p>Stock #A</p>' +
     '<table><tr><td>Doc fee</td><td>$225</td></tr></table><script>leak()</script>' +

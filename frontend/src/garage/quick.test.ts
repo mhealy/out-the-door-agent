@@ -2,7 +2,9 @@ import { expect, it } from "vitest";
 import { archiveOffer } from "./archive";
 import { blankListing, blankPlan, blankQuote } from "./model";
 import { currentRequest, draftSnapshot, logSent } from "./contact";
-import { keepRevision, keepQuote, otherDealer, questionsForDealer, shortReply } from "./quick";
+import { fileEarlierQuote, keepRevision, keepQuote, otherDealer, questionsForDealer, shortReply } from "./quick";
+import { versions } from "./revisions";
+import { backup, readBackup } from "./library";
 
 function quote() {
   const draft = blankListing();
@@ -66,6 +68,35 @@ it("keeps the saved listing, correspondence, evidence and history when explicitl
   expect(reply.listings[0].messages?.[0].outcome).toMatchObject({ kind: "reply" });
   expect(currentRequest(reply.listings[0])).toBeUndefined();
   expect(plan).toEqual(unchanged);
+});
+
+it("files an older quote without changing the comparison, revision sequence or a live reminder", () => {
+  const original = quote();
+  original.offer.quote!.reviewed = true;
+  const draft = draftSnapshot(original, "27125", "counter", "Would you accept $27,000?", "27000");
+  const listing = logSent(original, draft, "2099-12-30");
+  const plan = { ...blankPlan(), name: "Civic", listings: [listing] };
+  const old = quote();
+  old.offer.quote = { ...blankQuote(), claimed_otd: "26125", reviewed: true, source: "Older email" };
+  const result = fileEarlierQuote(plan, original.offer.id, old);
+  const kept = result.listings[0];
+  expect({ ...kept, history: [] }).toEqual(listing);
+  expect(kept.history[0]).toMatchObject({ filedEarlier: true, quote: { reviewed: false, source: "Older email" } });
+  expect(versions(kept)).toEqual(versions(listing));
+  expect(currentRequest(kept)).toEqual(currentRequest(listing));
+  expect(plan.listings[0].history).toHaveLength(0);
+  const file = backup(result);
+  expect(JSON.parse(file).version).toBe(5);
+  expect(readBackup(file).listings[0]).toEqual(kept);
+  const newer = quote();
+  newer.offer.quote = { ...blankQuote(), source: "Newer email", claimed_otd: "27150" };
+  const changed = keepRevision(result, original.offer.id, newer, true).listings[0];
+  expect(versions(changed).map((v) => v.quote.claimed_otd)).toEqual(["27125", "27150"]);
+  const full = { ...kept, history: Array(20).fill(kept.history[0]) };
+  expect(() => fileEarlierQuote({ ...plan, listings: [full] }, original.offer.id, old)).toThrow(/history/i);
+  old.offer.reference = "HH-101";
+  expect(() => fileEarlierQuote(plan, original.offer.id, old)).toThrow(/vehicle ID/);
+  expect(() => fileEarlierQuote(plan, "missing", old)).toThrow(/active/);
 });
 
 it("accepts a newly learned ID on a listing and rejects incompatible or inactive destinations", () => {

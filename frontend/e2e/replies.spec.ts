@@ -165,6 +165,7 @@ test("a linked price change needs fresh review, an explicit follow-up decision a
   await b(page, "Save to garage").click();
   await expect(d(page)).toContainText("Updating Juniper");
   await expect(d(page)).toContainText("$150.00 higher");
+  await page.getByRole("radio", { name: /Use the incoming quote/ }).check();
   const reviewer = page.getByRole("checkbox", { name: /I reviewed/ });
   const answer = page.getByRole("checkbox", { name: /This answers/ });
   await expect(reviewer).not.toBeChecked();

@@ -16,11 +16,11 @@ export function ChangedFields({ before, after }: { before: Quote; after: Quote }
       "No changes to the entered prices, terms or dealer text."}</p>;
 }
 
-export function RevisionPreview({ before, after }: { before: Quote; after: Quote }) {
+export function RevisionPreview({ before, after, incoming }: { before: Quote; after: Quote; incoming?: boolean }) {
   return <section className="stack revision-diff" aria-label="Changes before saving">
-    <h3>What would change</h3>
+    <h3>{incoming ? "Saved → incoming" : "What would change"}</h3>
     <ChangedFields before={before} after={after}/>
-    {before.source !== after.source && <RevisionWording earlier={before.source} later={after.source}/>}
-    <p className="hint">Your earlier quote stays in history. Only this new worksheet can enter comparisons after review.</p>
+    {before.source !== after.source && <RevisionWording incoming={incoming} earlier={before.source} later={after.source}/>}
+    {!incoming && <p className="hint">Your earlier quote stays in history. Only this new worksheet can enter comparisons after review.</p>}
   </section>;
 }

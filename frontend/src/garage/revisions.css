@@ -16,6 +16,13 @@
 .revision-net dd { font-variant-numeric: tabular-nums; font-weight: 650; margin: 2px 0 0; font-size: 18px; white-space: nowrap; }
 .revision-net div:last-child dd { color: #daf69f; }
 .revision-wording { background: white; }
+.quote-choice { display: grid; gap: 10px; min-width: 0; }
+.quote-choice legend { padding: 0 0 7px; color: var(--ink); font-size: 17px; font-weight: 680; }
+.quote-choice .check-field { border: 1px solid var(--line); }
+.quote-choice .check-field:has(input:checked) { border-color: var(--green); background: var(--soft); }
+.quote-choice input { width: 19px; height: 19px; accent-color: var(--green); flex: none; }
+.quote-choice .hint { overflow-wrap: anywhere; }
+.quote-choice .check-field strong { overflow-wrap: anywhere; }
 .revision-wording .stack { gap: 12px; }
 .wording-steps { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; font-weight: 620; text-align: center; }
 .wording-steps .icon-btn { background: var(--soft); border: 1px solid var(--line); }

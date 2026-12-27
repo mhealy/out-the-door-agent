@@ -7,19 +7,20 @@ import { currentRequest } from "./contact";
 import { possibleRevision, revisionChoices } from "./identity";
 import { portable } from "./edition";
 import { backup, download } from "./library";
-import { blankPlan, hasQuotePrice, offerLimit, type Listing, type Plan } from "./model";
-import { keepQuote, keepRevision, otherDealer } from "./quick";
+import { blankPlan, hasQuotePrice, offerLimit, type Listing, type Plan, type Quote } from "./model";
+import { fileEarlierQuote, keepQuote, keepRevision, otherDealer } from "./quick";
 import { useVisits } from "./VisitMemory";
 import { carryVisit, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
 import { ReviewField } from "./QuoteFields";
 import { RevisionPreview } from "./RevisionPreview";
-import { Alert, money } from "./ui";
+import { Alert, dateTimeText, money } from "./ui";
 import { referenceKey, vinWarning } from "./vehicleReference";
 
 type Props = {
   item: Listing;
   order?: OrderInputs;
   replyTo?: string;
+  mailDate?: string;
   original: Plan;
   plans: Plan[];
   back: () => void;
@@ -27,7 +28,35 @@ type Props = {
   setBusy: (busy: boolean) => void;
 };
 
-export function QuickSave({ item, original, plans, back, commit, setBusy, order, replyTo }: Props) {
+type Filing = "current" | "earlier";
+
+function QuoteChoice({ saved, incoming, mailDate, value, change }: {
+  saved: Quote; incoming: Quote; mailDate?: string; value?: Filing; change: (choice: Filing) => void;
+}) {
+  // Highlight replacement language without inferring which offer came last.
+  const cue = (quote: Quote) => quote.source.match(/[^.\n!?]{0,45}\b(?:replac(?:es?|ing|ed)|supersed(?:es?|ing|ed)|voids?)\b[^.\n!?]{0,90}/i)?.[0].trim();
+  const savedCue = cue(saved);
+  const incomingCue = cue(incoming);
+  return <fieldset className="quote-choice">
+    <legend>Which quote is current?</legend>
+    <p className="hint">Check dates and terms against the originals. Messages can arrive out of order.</p>
+    {mailDate && <p className="hint">Incoming email · {dateTimeText(mailDate)} · Unverified</p>}
+    {savedCue && <p className="hint">Saved · “{savedCue}”</p>}
+    {incomingCue && <p className="hint">Incoming · “{incomingCue}”</p>}
+    <label className="check-field">
+      <input type="radio" name="filing" checked={value === "current"} onChange={() => change("current")}/>
+      <span><strong>Use the incoming quote · {money(incoming.claimed_otd)}</strong>
+        Move the saved quote to history. Review the new terms before comparing.</span>
+    </label>
+    <label className="check-field">
+      <input type="radio" name="filing" checked={value === "earlier"} onChange={() => change("earlier")}/>
+      <span><strong>Keep the saved quote · {money(saved.claimed_otd)}</strong>
+        File the incoming quote as earlier. Keep the current price, order check and reminders.</span>
+    </label>
+  </fieldset>;
+}
+
+export function QuickSave({ item, original, plans, back, commit, setBusy, order, replyTo, mailDate }: Props) {
   const [visits, setVisits] = useVisits();
   // Keep an immutable snapshot for optimistic concurrency. A different tab
   // changing this purchase must never change which version the buyer saw.
@@ -41,11 +70,14 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   const [reviewed, setReviewed] = useState(false);
   const linked = linkRevision(original, item, replyTo);
   const [selected, choose] = useState(linked);
+  const [filing, setFiling] = useState<Filing>();
   const [reply, answer] = useState(false);
   const target = useRef<HTMLHeadingElement>(null);
   const [copy, setCopy] = useState<Plan>();
   const { error, setError, run, pending } = useAction();
   const prior = plan.listings.find(({ offer }) => offer.id === selected);
+  const undecided = !!prior?.offer.quote && !filing;
+  const historical = !!prior?.offer.quote && filing === "earlier";
   const full = !prior && plan.listings.length >= offerLimit;
   const { reference, quote } = item.offer;
   const duplicate = otherDealer(plan, reference);
@@ -58,10 +90,14 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   const remaining = matches.filter((other) => !likely.includes(other));
   const conflict = likely.some((other) => other.offer.quote && possibleRevision(separate, other));
 
-  function select(id: string) {
+  function chooseFiling(choice?: Filing) {
     changed();
-    choose(id);
+    setFiling(choice);
     answer(false);
+  }
+  function select(id: string) {
+    chooseFiling();
+    choose(id);
     if (id) requestAnimationFrame(() => target.current?.focus());
   }
   function updateButton(entry: Listing) {
@@ -81,18 +117,20 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   }
   return <form onSubmit={(event) => {
     event.preventDefault();
-    if (pending || full) return;
+    if (pending || full || undecided) return;
     void run(async () => {
-      const saved = prior ? keepRevision(plan, selected, item, reviewed, reply) : keepQuote(plan, separate, reviewed);
+      const saved = historical ? fileEarlierQuote(plan, selected, item)
+        : prior ? keepRevision(plan, selected, item, reviewed, reply) : keepQuote(plan, separate, reviewed);
       const added = saved.listings.find((listing) => listing.offer.id === (prior ? selected : item.offer.id));
-      const transfer = order && added ? carryVisit(saved.id, added, item.offer, order) : null;
+      const transfer = !historical && order && added ? carryVisit(saved.id, added, item.offer, order) : null;
       if (order && orderStarted(order) && !transfer &&
           !window.confirm("This order can only follow a reviewed quote for the same vehicle. Save the quote and discard the order entries?")) return;
       if (transfer && sessionFor(visits, saved.id, transfer.offer) &&
           !window.confirm("Replace the order check already in this tab for this offer?")) return;
       setBusy(true);
       try {
-        await commit(saved, reply ? "Dealer reply saved. Follow-up completed." : prior ? "Revision saved." : "Offer saved.");
+        await commit(saved, historical ? "Earlier quote filed. Current price unchanged."
+          : reply ? "Dealer reply saved. Follow-up completed." : prior ? "Revision saved." : "Offer saved.");
         if (transfer) setVisits((current) => updateVisits(current, transfer));
       } catch (reason) {
         setCopy(saved);
@@ -127,9 +165,12 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
           {!prior.offer.reference || !reference ? <p className="example-note">
             One or both quotes lack a vehicle ID. Confirm this is the same dealer and car before updating.
           </p> : null}
-          {prior.offer.quote && quote && <RevisionPreview before={prior.offer.quote} after={quote}/>}
-          {currentRequest(prior) && <label className="check-field">
-            <input type="checkbox" checked={reply} onChange={(event) => { setCopy(undefined); answer(event.target.checked); }}/>
+          {prior.offer.quote && quote && <>
+            <RevisionPreview before={prior.offer.quote} after={quote} incoming/>
+            <QuoteChoice saved={prior.offer.quote} incoming={quote} mailDate={mailDate} value={filing} change={chooseFiling}/>
+          </>}
+          {!historical && currentRequest(prior) && <label className="check-field">
+            <input type="checkbox" disabled={undecided} checked={reply} onChange={(event) => { setCopy(undefined); answer(event.target.checked); }}/>
             <span><strong>This answers my last message</strong>Complete this offer’s follow-up when I save.</span>
           </label>}
         </> : <>
@@ -164,10 +205,13 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
         {warning && <p className="example-note">{warning}</p>}
         {!plan.revision && <p className="hint">{plan.name ? `New purchase · ${plan.name}` :
           "We’ll name the new purchase after this vehicle. You can change it later."}</p>}
-        <ReviewField reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
+        {!historical && <fieldset disabled={undecided}>
+          <ReviewField reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
+        </fieldset>}
       </fieldset>
-      {order && orderStarted(order) && <p className="example-note">Order entries stay in this tab only. Review this same quote to resume the check on its dealer visit sheet.</p>}
-      <p className="hint">You can save before reviewing. Only checked and reviewed cash prices can rank.
+      {order && orderStarted(order) && <p className="example-note">{historical ? "The temporary order check for this earlier quote will be discarded." :
+        "Order entries stay in this tab only. Review this same quote to resume the check on its dealer visit sheet."}</p>}
+      <p className="hint">{historical ? "An earlier quote won’t enter comparisons." : "You can save before reviewing. Only checked and reviewed cash prices can rank."}
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}
       {copy && <div className="inset stack">
@@ -178,8 +222,8 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
     </div>
     <footer className="modal-actions">
       <button className="btn ghost push-left" type="button" disabled={pending} onClick={back}><ArrowLeft/>Back</button>
-      <button className="btn primary" disabled={(!prior && (!dealer.trim() || !vehicle.trim())) || pending || full}>
-        {prior ? <History/> : <FolderPlus/>}{prior ? "Save revision" : duplicate || conflict ? "Save separate offer" : "Save offer"}
+      <button className="btn primary" disabled={(!prior && (!dealer.trim() || !vehicle.trim())) || pending || full || undecided}>
+        {prior ? <History/> : <FolderPlus/>}{historical ? "File in history" : prior ? "Save revision" : duplicate || conflict ? "Save separate offer" : "Save offer"}
       </button>
     </footer>
   </form>;

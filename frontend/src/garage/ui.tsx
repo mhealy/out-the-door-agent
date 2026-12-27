@@ -20,6 +20,12 @@ export function dateText(value: string) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+export function dateTimeText(value: string) {
+  return dateText(value) + " · " + new Date(value).toLocaleTimeString("en-US", {
+    hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+}
+
 export function Status({ check }: { check: OfferCheck }) {
   const labels = {
     listing: "Listing only", conditional: "Conditional", incomplete: "Needs review",

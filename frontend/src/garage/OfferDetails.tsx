@@ -147,9 +147,10 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
       {entry.notes && <section><h3>Private notes</h3><p className="notes">{entry.notes}</p></section>}
       {entry.history.length > 0 && <section className="stack">
         <h3><History size={18}/> Previous quotes</h3>
-        {entry.history.map(({ at, quote: old, dealer, vehicle, reference }, index) => <details className="disclosure" key={index}>
-          <summary>#{entry.history.length - index} · {dateText(at)} · {money(old.claimed_otd)} written total <ChevronDown size={16}/></summary>
+        {entry.history.map(({ at, quote: old, dealer, vehicle, reference, filedEarlier }, index) => <details className="disclosure" key={index}>
+          <summary>{filedEarlier ? "Filed as earlier" : "#" + entry.history.slice(index).filter((row) => !row.filedEarlier).length} · {dateText(at)} · {money(old.claimed_otd)} written total <ChevronDown size={16}/></summary>
           <div className="stack">
+            {filedEarlier && <p className="hint">This date is when you filed the quote. Its exact place in the negotiation is unknown.</p>}
             {dealer && <p className="hint">{[dealer, vehicle, reference].filter(Boolean).join(" · ")}</p>}
             <QuoteFigures quote={old}/>
             <WrittenSource text={old.source}/>

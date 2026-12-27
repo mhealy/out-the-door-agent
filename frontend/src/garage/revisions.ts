@@ -8,7 +8,9 @@ type Difference = { label: string; from: string; to: string; cents: number | nul
 type Amount = string | null | undefined;
 
 export function versions(item: Listing): Revision[] {
-  const earlier = [...item.history].reverse();
+  // A backfilled quote can predate any of the recorded revisions. Do not
+  // invent its position in the history or claim it was the previous price.
+  const earlier = item.history.filter((row) => !row.filedEarlier).reverse();
   if (item.offer.quote) earlier.push({
     at: item.quoteAt ?? item.updated, quote: item.offer.quote, dealer: item.dealer,
     vehicle: item.vehicle, reference: item.offer.reference,

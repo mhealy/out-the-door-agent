@@ -21,9 +21,7 @@ export function keepQuote(destination: Plan, item: Listing, reviewed: boolean): 
 // Revision is an explicit destination, never a lookup by name. The offer
 // retains its own dealer, notes, messages and history. It can gain a newly
 // learned ID, but quick check cannot change an existing one.
-export function keepRevision(
-  plan: Plan, id: string, item: Listing, reviewed: boolean, reply = false,
-) {
+function revisionDestination(plan: Plan, id: string, item: Listing) {
   if (!item.offer.quote) throw new Error("Check a quote before saving.");
   if (!hasQuotePrice(item.offer.quote)) throw new Error("A revision needs a new price.");
   const previous = plan.listings.find((entry) => entry.offer.id === id);
@@ -31,11 +29,32 @@ export function keepRevision(
   if (!revisionChoices([previous], item.offer.reference).length) {
     throw new Error("The vehicle ID differs. Check the car or save a separate offer.");
   }
+  return { previous, quote: item.offer.quote };
+}
+
+// Record the filing time only. No implied dealer date, new review,
+// vehicle ID change, cleared follow-up or change to a live quote.
+export function fileEarlierQuote(plan: Plan, id: string, item: Listing) {
+  const { previous, quote } = revisionDestination(plan, id, item);
+  if (!previous.offer.quote) throw new Error("There is no current quote to keep.");
+  if (previous.history.length >= 20) throw new Error("This offer’s history is full. Keep the earlier message separately.");
+  const record = {
+    at: new Date().toISOString(), filedEarlier: true, dealer: previous.dealer, vehicle: previous.vehicle,
+    reference: item.offer.reference, quote: { ...quote, reviewed: false },
+  };
+  return planSchema.parse({ ...plan, listings: plan.listings.map((entry) => entry === previous
+    ? { ...entry, history: [record, ...entry.history] } : entry) });
+}
+
+export function keepRevision(
+  plan: Plan, id: string, item: Listing, reviewed: boolean, reply = false,
+) {
+  const { previous, quote } = revisionDestination(plan, id, item);
   const updated = updateListing(previous, {
     ...previous,
     offer: {
       ...previous.offer, reference: previous.offer.reference || item.offer.reference,
-      quote: { ...item.offer.quote, reviewed },
+      quote: { ...quote, reviewed },
     },
   });
   const listing = reply ? closeRequest(updated, "reply", updated.updated) : updated;

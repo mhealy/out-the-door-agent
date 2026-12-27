@@ -44,6 +44,8 @@ test("a quick revision keeps history and replaces the old price throughout the p
   await page.getByRole("button", { name: /Update Cumberland/ }).click();
   await expect(d(page)).toContainText("$1,000.00 higher");
   await expect(d(page)).toContainText("Selling price");
+  await expect(b(page, "Save revision")).toBeDisabled();
+  await page.getByRole("radio", { name: /Use the incoming quote/ }).check();
   await expect(review(page)).not.toBeChecked();
   await expectAccessible(page);
   await review(page).check();
@@ -76,6 +78,7 @@ test("same dealer with no vehicle ID prompts before two prices can compete", asy
   await page.getByRole("button", { name: /Update Cumberland/ }).click();
   await expect(d(page)).toContainText("Doc fee");
   await expect(d(page)).toContainText("$350.00 higher");
+  await page.getByRole("radio", { name: /Use the incoming quote/ }).check();
   await review(page).check();
   await b(page, "Save revision").click();
   await expect(page.getByText("1 of 1 comparable")).toBeVisible();

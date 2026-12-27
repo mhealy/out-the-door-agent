@@ -100,6 +100,7 @@ export const listingSchema = listingFields.extend({
   updated: z.iso.datetime(),
   history: z.array(z.object({
     at: z.iso.datetime(), quote: quoteSchema,
+    filedEarlier: z.literal(true).optional(),
     dealer: shortName.optional(), vehicle: shortName.optional(), reference: z.string().max(60).optional(),
   })).max(20),
 });

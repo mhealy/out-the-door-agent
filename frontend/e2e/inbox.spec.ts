@@ -49,6 +49,59 @@ test("an ordinary chat can supply evidence and prepare an unsent reply without a
   expect(posted.join("")).not.toMatch(/28,100|30,500|30,100|check this in person/);
 });
 
+test("filing older mail after a replacement keeps the newer winner even after reload", async ({ page }) => {
+  await page.goto("/");
+  await b(page, "Inbox").click();
+  const replacement = "This replaces the previous quote for this vehicle. " + change;
+  const mail = (stamp: string, text: string) => ["Date: " + stamp, "Content-Type: text/plain", "", text].join("\r\n");
+  await choose(page, "new.eml", mail("Sat, 26 Dec 2026 15:00:00 +0000", replacement));
+  await expect(d(page)).toContainText("Dec 26, 2026");
+  await choose(page, "old.eml", mail("Tue, 22 Dec 2026 14:00:00 +0000", first));
+  await expect(d(page)).toContainText("Dec 22, 2026");
+  const competitor = first.replace("PS415", "MM158").replace("27,100", "27,700").replace("29,500", "30,100");
+  await choose(page, "other.json", payload([competitor]));
+  await expect(d(page)).toContainText("3 messages");
+  await b(page, "Review quote").first().click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await f(page, "Dealer name").fill("Cumberland");
+  await f(page, "Vehicle").fill("Civic");
+  await review(page).check();
+  await b(page, "Save offer").click();
+  await expect(page.getByRole("button", { name: /Review Cumberland/ })).toContainText("30,500");
+  await b(page, "Inbox").click();
+  await b(page, "Review quote").last().click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await f(page, "Dealer name").fill("Evergreen");
+  await review(page).check();
+  await b(page, "Save offer").click();
+  await expect(page.getByRole("button", { name: /Review Evergreen/ })).toContainText("30,100");
+  await b(page, "Inbox").click();
+  await b(page, "Review quote").click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await page.getByRole("button", { name: /Update Cumberland/ }).click();
+  await expect(d(page)).toContainText("Which quote is current?");
+  await expect(d(page)).toContainText("Dec 22, 2026");
+  await expect(d(page)).toContainText("This replaces the previous quote");
+  await expect(b(page, "Save revision")).toBeDisabled();
+  await expect(review(page)).toBeDisabled();
+  await page.getByRole("radio", { name: /Keep the saved quote/ }).check();
+  await expect(review(page)).toHaveCount(0);
+  await expectAccessible(page);
+  await b(page, "File in history").click();
+  await expect(d(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Dealer visit sheet/ })).toContainText("Evergreen");
+  await expect(page.getByRole("heading", { name: "Price gap $400" })).toBeVisible();
+  await page.getByRole("button", { name: /Review Cumberland/ }).click();
+  await expect(d(page)).not.toContainText("Since the previous quote");
+  await d(page).getByText(/Filed as earlier.*29,500/).click();
+  await expect(d(page)).toContainText(first);
+  await expect(d(page)).toContainText("30,500");
+});
+
 test("inbox stages an email and assistant update privately, then revises exactly one car with approval", async ({ page }) => {
   const posted: string[] = [];
   const external: string[] = [];
@@ -96,6 +149,7 @@ test("inbox stages an email and assistant update privately, then revises exactly
   await b(page, "Save to garage").click();
   await page.getByRole("button", { name: /Update Cumberland/ }).click();
   await expect(d(page)).toContainText("$1,000.00 higher");
+  await page.getByRole("radio", { name: /Use the incoming quote/ }).check();
   await expect(review(page)).not.toBeChecked();
   await review(page).check();
   await b(page, "Save revision").click();

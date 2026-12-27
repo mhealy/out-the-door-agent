@@ -117,7 +117,7 @@ export function backup(plan: Plan) {
   const items = [...plan.listings, ...(plan.archive ?? []).map((row) => row.listing)];
   const responses = items.some((item) => item.messages?.some(({ outcome }) =>
     outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
-  const version = items.some((item) => item.draft?.match) ? 5 : responses ? 4 :
+  const version = items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;
   return JSON.stringify({
     format: "out-the-door", version, plan: planSchema.parse(plan),

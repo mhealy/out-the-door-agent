@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { auditOrder, visitFindings, orderQuestions, type Addition, type Mark } from "./order";
-import { assessVisit, linkedIncrease, sessionFor, updateVisits, type Visit } from "./visitSession";
+import { blankListing, blankQuote } from "./model";
+import { carryVisit, assessVisit, linkedIncrease, sessionFor, updateVisits, type Visit } from "./visitSession";
 import type { Sheet } from "./visit";
 
 const sheet: Sheet = {
@@ -47,6 +48,21 @@ describe("continuing a visit on a different screen", () => {
       expect(result.change).toBeNull();
       expect(result.overBudget).toBeNull();
     }
+  });
+
+  it("hands off only a reviewed, matching quote after a successful save", () => {
+    const item = blankListing();
+    item.offer.reference = sheet.reference;
+    item.offer.quote = { ...blankQuote(), reviewed: true, claimed_otd: sheet.total };
+    const original = { ...item.offer, quote: { ...item.offer.quote, reviewed: false } };
+    expect(carryVisit("new", item, original, current.inputs)).toMatchObject({
+      plan: "new", offer: item.offer.id, inputs: current.inputs,
+    });
+    expect(carryVisit("new", item, { ...original, reference: "AB124" }, current.inputs)).toBeNull();
+    expect(carryVisit("new", item, { ...original, quote: { ...original.quote, claimed_otd: "25000.09" } }, current.inputs)).toBeNull();
+    expect(carryVisit("new", item, { ...original, quote: { ...original.quote, charges: [] } }, current.inputs)).toBeNull();
+    item.offer.quote.reviewed = false;
+    expect(carryVisit("new", item, original, current.inputs)).toBeNull();
   });
 
   it("links matching changes in signed cents without claiming a second loss", () => {
@@ -113,6 +129,21 @@ describe("checking the actual order against a written quote", () => {
     expect(questions).toContain("Seat protection");
     expect(questions).toContain("$600.10");
     expect(questions).not.toContain("Optional key cover");
+  });
+
+  it("asks what changed in the tax basis and whether a new charge is required, without alleging an overcharge", () => {
+    const isolated = { ...sheet, vehicle: "", lines: sheet.lines.map((line, i) => i === 2 ?
+      { ...line, name: "Tax and registration" } : line) };
+    const result = auditOrder(isolated, ["same", "same", { amount: "200" }, "same"],
+      [{ ...extra, amount: "150" }], sheet.total);
+    const reply = orderQuestions(isolated, result, false);
+    expect(reply).toContain("this vehicle");
+    expect(reply).toContain("same total");
+    expect(reply).toContain("$350.00 to $200.00");
+    expect(reply).toContain("registration address");
+    expect(reply).toContain("Seat protection");
+    expect(reply).toContain("required");
+    expect(reply).not.toMatch(/overcharge|the \?|instead of \$0\.00/i);
   });
 
   it("accounts for missing discounts, new credits and a one-cent difference in either direction", () => {

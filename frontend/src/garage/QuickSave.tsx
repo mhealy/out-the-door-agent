@@ -8,6 +8,8 @@ import { portable } from "./edition";
 import { backup, download } from "./library";
 import { blankPlan, hasQuotePrice, offerLimit, type Listing, type Plan } from "./model";
 import { keepQuote, keepRevision, otherDealer } from "./quick";
+import { useVisits } from "./VisitMemory";
+import { carryVisit, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
 import { ReviewField } from "./QuoteFields";
 import { RevisionPreview } from "./RevisionPreview";
 import { Alert, money } from "./ui";
@@ -15,6 +17,7 @@ import { referenceKey, vinWarning } from "./vehicleReference";
 
 type Props = {
   item: Listing;
+  order?: OrderInputs;
   original: Plan;
   plans: Plan[];
   back: () => void;
@@ -22,7 +25,8 @@ type Props = {
   setBusy: (busy: boolean) => void;
 };
 
-export function QuickSave({ item, original, plans, back, commit, setBusy }: Props) {
+export function QuickSave({ item, original, plans, back, commit, setBusy, order }: Props) {
+  const [visits, setVisits] = useVisits();
   // Keep an immutable snapshot for optimistic concurrency. A different tab
   // changing this purchase must never change which version the buyer saw.
   const [choices] = useState(() => {
@@ -77,9 +81,16 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
     if (pending || full) return;
     void run(async () => {
       const saved = prior ? keepRevision(plan, selected, item, reviewed, reply) : keepQuote(plan, separate, reviewed);
+      const added = saved.listings.find((listing) => listing.offer.id === (prior ? selected : item.offer.id));
+      const transfer = order && added ? carryVisit(saved.id, added, item.offer, order) : null;
+      if (order && orderStarted(order) && !transfer &&
+          !window.confirm("This order can only follow a reviewed quote for the same vehicle. Save the quote and discard the order entries?")) return;
+      if (transfer && sessionFor(visits, saved.id, transfer.offer) &&
+          !window.confirm("Replace the order check already in this tab for this offer?")) return;
       setBusy(true);
       try {
         await commit(saved, reply ? "Dealer reply saved. Follow-up completed." : prior ? "Revision saved." : "Offer saved.");
+        if (transfer) setVisits((current) => updateVisits(current, transfer));
       } catch (reason) {
         setCopy(saved);
         throw reason;
@@ -149,6 +160,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
           "We’ll name the new purchase after this vehicle. You can change it later."}</p>}
         <ReviewField reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
       </fieldset>
+      {order && orderStarted(order) && <p className="example-note">Order entries stay in this tab only. Review this same quote to resume the check on its dealer visit sheet.</p>}
       <p className="hint">You can save before reviewing. Only checked and reviewed cash prices can rank.
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}

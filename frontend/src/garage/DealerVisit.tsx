@@ -1,90 +1,20 @@
 import { Activity, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck, FileSearch, Printer, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowLeft, ClipboardCheck, Printer, ShieldCheck } from "lucide-react";
 
 import { quoteBasis } from "./continuity";
-import { CopyButton, dateText, money, MoneyField, Pending } from "./ui";
-import { orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
-import { auditOrder, type Addition, type Audit, type Mark } from "./order";
+import { CopyButton, dateText, money, Pending } from "./ui";
+import { prepareSheet, sheetText, type Sheet } from "./visit";
+import { auditOrder, type Addition, type Mark } from "./order";
 import { useVisits } from "./VisitMemory";
 import { emptyOrder, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
-import { OrderBreakdown, OrderLines } from "./OrderReview";
+import { jumpTo, OrderCheck } from "./OrderCheck";
+import { OrderLines } from "./OrderReview";
 import { useGarage } from "./workspace";
-import { differingPositions, referenceKey, vinWarning } from "./vehicleReference";
 import "./visit.css";
 
 const OrderCapture = lazy(() => import("./OrderCapture"));
 const LoanContract = lazy(() => import("./LoanContract"));
-
-function jumpTo(id: string) {
-  const target = document.getElementById(id);
-  target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ block: "start" });
-}
-
-function ReferenceMismatch({ quoted, supplied }: { quoted: string; supplied: string }) {
-  const changed = differingPositions(quoted, supplied);
-  const position = changed.length === 1 ? "Position " + changed[0] + " differs."
-    : changed.length > 1 ? "Positions " + changed.join(", ") + " differ."
-    : "Check the length. Compare VIN to VIN or stock number to stock number.";
-  function marked(value: string) {
-    return Array.from(referenceKey(value), (character, i) =>
-      changed.includes(i + 1) ? <mark key={i}>{character}</mark> : character);
-  }
-  return <div className="id-check" role="group" aria-label="Vehicle ID comparison">
-    <strong>Vehicle ID differs. Confirm the exact car.</strong>
-    <dl>
-      <div><dt>Quote</dt><dd>{marked(quoted)}</dd></div>
-      <div><dt>Order</dt><dd>{marked(supplied)}</dd></div>
-    </dl>
-    <p>{position}</p>
-  </div>;
-}
-
-function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read, clear }: {
-  sheet: Sheet; audit: Audit; amount: string; setAmount: (value: string) => void; started: boolean;
-  id: string; setId: (id: string) => void; read: () => void; clear?: () => void;
-}) {
-  const delta = audit.totalChange;
-  const reference = orderReference(sheet.reference, id);
-  const warning = vinWarning(id, sheet.vehicle);
-  return <section className="order-check card stack screen-only">
-    <h2 id="order-total" tabIndex={-1}><ClipboardCheck size={22}/>Check the buyer’s order</h2>
-    <p>Use the total with taxes and fees, before down payment, trade-in or interest.</p>
-    <div className="button-line">
-      <button className="btn tinted" onClick={read}><FileSearch/>Read an order</button>
-      <span className="hint">Photo, PDF or text · On this device</span>
-    </div>
-    <MoneyField label="Buyer’s order total" positive value={amount} onChange={setAmount} placeholder={money(sheet.total, true)}/>
-    <div role="status">
-      {amount && (delta === null ?
-        <p className="visit-notice caution">Enter a positive amount with up to two decimal places.</p>
-        : delta === 0 ? (audit.changes.length || audit.remainder ? null :
-          <p className="visit-notice"><BadgeCheck/>Totals match. {audit.incomplete ? "Still check each line." : "The entered lines match."}</p>)
-          : <p className="visit-notice caution"><CircleAlert/>
-              {money(Math.abs(delta) / 100, true)} {delta > 0 ? "above" : "below"} the quote. Ask what changed.
-            </p>)}
-    </div>
-    {sheet.reference ? <>
-      <label className="field">VIN or stock number on order
-        <input value={id} onChange={(event) => setId(event.target.value)} autoComplete="off" spellCheck={false}
-          maxLength={60} placeholder={sheet.reference}/>
-      </label>
-      <div role="status">
-        {reference === "same" ? <p className="visit-notice"><BadgeCheck/>Vehicle ID matches.</p>
-          : reference === "different" && <ReferenceMismatch quoted={sheet.reference} supplied={id}/>}
-        {warning && <p className="visit-notice caution"><CircleAlert/>{warning}</p>}
-      </div>
-    </> : <p className="visit-notice caution"><CircleAlert/>No vehicle ID on file. Confirm the VIN on the car and the order.</p>}
-    {(started || reference === "different" || !!delta) && <OrderBreakdown sheet={sheet} audit={audit}
-      mismatch={reference === "different"}/>}
-    <button className="text-btn visit-jump" onClick={() => jumpTo("order-lines")}><ArrowUp/>Review quote items</button>
-    <p className="hint">Order entries stay in this tab until you clear them or reload. The quote copy and printout omit them. Open issues carry into the private contract check.</p>
-    {clear && <button type="button" className="text-btn" onClick={() => {
-      if (window.confirm("Clear these order entries? Your saved quote will stay in the garage.")) clear();
-    }}>Clear order check</button>}
-  </section>;
-}
 
 function useOrder(sheet: Sheet | null, offer: string | undefined, basis: string | undefined) {
   const { plan } = useGarage();

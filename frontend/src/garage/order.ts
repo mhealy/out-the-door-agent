@@ -82,18 +82,30 @@ export function visitFindings(sheet: Sheet, audit: Audit, entered: string): Visi
 
 export function orderQuestions(sheet: Sheet, audit: Audit, vehicleMismatch: boolean) {
   const questions = [
-    `Could we go over the buyer’s order for the ${sheet.vehicle}?`,
-    `My written cash quote is ${money(sheet.total, true)} before any trade, down payment or financing.`,
+    "Could we review the buyer’s order for " + (sheet.vehicle ? "the " + sheet.vehicle : "this vehicle") + "?",
+    audit.changes.length && audit.totalChange === 0 && audit.remainder === 0
+      ? "The quote and order have the same total of " + money(sheet.total, true) + ", but the charges changed."
+      : "My cash quote is " + money(sheet.total, true) + " before trade, down payment or financing.",
   ];
   if (vehicleMismatch) questions.push("The vehicle ID differs. Which vehicle does the order cover?");
   for (const { name, original, actual } of audit.changes) {
     const item = name.replace(/\s+/g, " ");
-    questions.push(`Why does ${item} show ${dollars(actual)} on the order instead of ${dollars(original)}?`);
+    const nameForSentence = item.charAt(0).toUpperCase() + item.slice(1);
+    const changed = nameForSentence + " changed from " + dollars(original) + " to " + dollars(actual) + ".";
+    if (/\b(tax(?:es)?|registration|ttl|tt&l|dmv)\b/i.test(item)) {
+      questions.push(changed + " Which registration address and tax rate did you use?");
+    } else if (original === 0 && actual > 0) {
+      questions.push(nameForSentence + " adds " + dollars(actual) + ". Is it required? What would the total be without it?");
+    } else if (original === 0 && actual < 0) {
+      questions.push(nameForSentence + " reduces the total by " + dollars(-actual) + ". What conditions apply?");
+    } else {
+      questions.push(changed + " What accounts for that difference?");
+    }
   }
   if (audit.remainder) {
     questions.push(`The entered line items are ${dollars(Math.abs(audit.remainder))} ${audit.remainder > 0 ? "below" : "above"} the order total. Can you reconcile them?`);
   } else if (audit.totalChange && audit.incomplete) {
     questions.push(`What accounts for the ${dollars(Math.abs(audit.totalChange))} difference in the total?`);
   }
-  return [...questions, "Please confirm the full itemized cash price in writing."].join("\n\n");
+  return [...questions, "Please confirm the final itemized cash price in writing."].join("\n\n");
 }

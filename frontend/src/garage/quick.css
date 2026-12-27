@@ -1,4 +1,11 @@
 .quick-result { min-width: 0; }
+.order-start { display: flex; gap: 9px 15px; flex-wrap: wrap; align-items: center; }
+.order-start .hint { flex: 1 1 210px; }
+.temporary-order .order-check { padding: 0; background: none; border: 0; box-shadow: none; }
+.temporary-order .visit-lines { padding: 0; }
+.temporary-order .temporary-lines { padding-top: 17px; border-top: 1px solid var(--line); }
+.temporary-lines > .text-btn { margin-top: 8px; }
+.temporary-order :is(#temporary-total, #temporary-lines) { scroll-margin-top: 10px; }
 .quick-matches { display: grid; gap: 10px; }
 .quick-target { line-height: 1.5; }
 .quick-target .text-btn { margin-top: 6px; }

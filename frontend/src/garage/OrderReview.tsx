@@ -5,6 +5,7 @@ import { CopyButton, MoneyField, money } from "./ui";
 import type { Sheet } from "./visit";
 
 type LineProps = {
+  titleId?: string;
   sheet: Sheet;
   marks: Mark[];
   additions: Addition[];
@@ -13,7 +14,7 @@ type LineProps = {
   setAdditions: (items: Addition[]) => void;
 };
 
-export function OrderLines({ sheet, marks, additions, checked, setMarks, setAdditions }: LineProps) {
+export function OrderLines({ titleId = "order-lines", sheet, marks, additions, checked, setMarks, setAdditions }: LineProps) {
   function mark(index: number, next: Mark) {
     setMarks(marks.map((value, i) => i === index ? next : value));
   }
@@ -24,7 +25,7 @@ export function OrderLines({ sheet, marks, additions, checked, setMarks, setAddi
 
   return <div className="visit-lines">
     <div className="split">
-      <h3 id="order-lines" tabIndex={-1}>Match each line</h3>
+      <h3 id={titleId} tabIndex={-1}>Match each line</h3>
       <span className="hint screen-only" role="status">{checked} of {sheet.lines.length} checked</span>
     </div>
     <p className="hint screen-only">Tick a matching price. Use the pencil to enter a different amount.</p>
@@ -90,14 +91,15 @@ export function OrderLines({ sheet, marks, additions, checked, setMarks, setAddi
   </div>;
 }
 
-export function OrderBreakdown({ sheet, audit, mismatch }: {
+export function OrderBreakdown({ sheet, audit, mismatch, temporary }: {
+  temporary?: boolean;
   sheet: Sheet; audit: Audit; mismatch: boolean;
 }) {
   const { changes, itemTotal, incomplete, remainder, totalChange } = audit;
   const offset = changes.length > 0 && totalChange === 0 && remainder === 0;
   const differences = !!(mismatch || changes.length || remainder || totalChange);
   const questions = orderQuestions(sheet, audit, mismatch);
-  return <section className="order-breakdown" aria-label="Order breakdown">
+  return <section className="order-breakdown" aria-label="Order breakdown" id={temporary ? "temporary-result" : undefined} tabIndex={-1}>
     <div aria-live="polite">
       <h3>{offset ? "Same total, different charges" : changes.length ?
         `${changes.length} ${changes.length === 1 ? "change" : "changes"} on the order` : "Order breakdown"}</h3>

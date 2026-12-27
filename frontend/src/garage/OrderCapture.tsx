@@ -135,7 +135,7 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
     }}>
     <div ref={start} hidden={stage !== "text"}>
       <div className="modal-body stack">
-        <p className="capture-info"><ShieldCheck/>Check itemized prices without uploading your order. Your saved quote won’t change.</p>
+        <p className="capture-info"><ShieldCheck/>Check itemized prices without uploading your order. Your quote won’t change.</p>
         <DocumentEntry purpose="order" source={source} onReset={() => warn("")} busy={busy} setBusy={setBusy}
           onText={(value) => { setSource(value); update([]); setNumbers([]); }}>
           {({ disabled, prepare }) => <>

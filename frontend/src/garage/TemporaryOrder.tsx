@@ -1,0 +1,56 @@
+import { lazy, Suspense, useState } from "react";
+import { ArrowLeft, ArrowUp, FolderPlus } from "lucide-react";
+
+import { auditOrder } from "./order";
+import { jumpTo, OrderCheck } from "./OrderCheck";
+import { OrderLines } from "./OrderReview";
+import { Modal, money, Pending } from "./ui";
+import type { Sheet } from "./visit";
+import { orderStarted, type OrderInputs } from "./visitSession";
+
+const OrderCapture = lazy(() => import("./OrderCapture"));
+export type TemporaryCheck = { sheet: Sheet; inputs: OrderInputs };
+
+export default function TemporaryOrder({ order, update, back, close, save }: {
+  order: TemporaryCheck;
+  update: (inputs: OrderInputs) => void;
+  back: () => void;
+  close: () => void;
+  save: () => void;
+}) {
+  const [capturing, capture] = useState(false);
+  const { sheet, inputs } = order;
+  const { marks, additions, amount, id } = inputs;
+  const audit = auditOrder(sheet, marks, additions, amount);
+  const patch = (data: Partial<OrderInputs>) => update({ ...inputs, ...data });
+  if (capturing) return <Suspense fallback={<Pending>Opening order reader…</Pending>}>
+    <OrderCapture sheet={sheet} replacing={orderStarted(inputs)} close={() => capture(false)}
+      apply={(result) => {
+        update({ ...result, id: "" });
+        capture(false);
+      }}/>
+  </Suspense>;
+  return <Modal title="Compare buyer’s order" eyebrow="Temporary check" wide dirty onBack={back} onClose={close}>
+    <div className="modal-body temporary-order stack">
+      <div className="check-headline">
+        <div>
+          <p className="kicker">Reviewed quote{sheet.reference && " · " + sheet.reference}</p>
+          <strong>{money(sheet.total, true)}</strong>
+        </div>
+        <span>{audit.checked} of {sheet.lines.length} checked</span>
+      </div>
+      <OrderCheck temporary sheet={sheet} audit={audit} amount={amount} setAmount={(value) => patch({ amount: value })}
+        id={id} setId={(value) => patch({ id: value })} read={() => capture(true)} started={orderStarted(inputs)}/>
+      <div className="temporary-lines">
+        <OrderLines titleId="temporary-lines" sheet={sheet} marks={marks} additions={additions} checked={audit.checked}
+          setMarks={(value) => patch({ marks: value })} setAdditions={(value) => patch({ additions: value })}/>
+        <button type="button" className="text-btn" onClick={() => jumpTo(document.getElementById("temporary-result") ? "temporary-result" : "temporary-total")}><ArrowUp/>See order check</button>
+      </div>
+      <p className="hint">The order stays in this tab. Closing the check discards these entries. You can keep the quote in your garage.</p>
+    </div>
+    <footer className="modal-actions">
+      <button className="btn ghost push-left" onClick={back}><ArrowLeft/>Back to quote</button>
+      <button className="btn primary" onClick={save}><FolderPlus/>Save quote</button>
+    </footer>
+  </Modal>;
+}

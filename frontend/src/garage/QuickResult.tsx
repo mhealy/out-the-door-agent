@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion } from "lucide-react";
 
 import type { Check } from "./api";
@@ -38,8 +38,8 @@ function QuickIssues({ check }: { check: Check }) {
   </details>;
 }
 
-export function QuickResult({ item, check, notes, message, editMessage }: {
-  item: Listing; check: Check; notes: string[]; message?: string; editMessage: (value?: string) => void;
+export function QuickResult({ item, check, notes, message, editMessage, orderAction }: {
+  orderAction?: ReactNode; item: Listing; check: Check; notes: string[]; message?: string; editMessage: (value?: string) => void;
 }) {
   const replyId = useId();
   const { reference, quote } = item.offer;
@@ -68,6 +68,7 @@ export function QuickResult({ item, check, notes, message, editMessage }: {
     {!!remarks.length && <ul className="bullet-list example-note">
       {remarks.map((note, index) => <li key={index}>{note}</li>)}
     </ul>}
+    {orderAction}
     <div className="quick-reply">
       <div className="button-line">
         <label htmlFor={replyId}>Reply to the dealer</label>

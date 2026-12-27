@@ -321,7 +321,6 @@ function Workspace() {
           </CheckedPage> : !failure && <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
         </main>}
     </div>
-    </VisitMemory>
     <Suspense fallback={<Pending>Opening…</Pending>}>
       {panel && (panel.kind === "offer"
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
@@ -348,6 +347,7 @@ function Workspace() {
               show={show} choose={choose} commit={commit} discard={discard}
               exportPlan={exportPlan} needCopy={needCopy} unreadable={unreadable} />)}
     </Suspense>
+    </VisitMemory>
     {notice && <div className="toast" role="status">{notice}</div>}
   </>;
 }

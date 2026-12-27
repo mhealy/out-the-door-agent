@@ -48,6 +48,14 @@ choose **Check quote**. Inspect any flagged conditions and copy questions
 for the dealer. Closing discards this temporary check. **Save to garage**
 lets you add an offer or review a revision against the earlier quote.
 
+**At the dealership?** When only your review is missing, choose **Check
+buyer’s order** from the quote result. Check the original and confirm. Read
+the order on this device or enter the total, ID, changed lines and new
+items by hand. Comparing each line catches differences even when the total
+stays the same. **Save quote** can carry the order to a dealer visit for
+that reviewed quote in this tab. Reloading drops the order. The purchase
+backup contains the quote only.
+
 **Working from email or ChatGPT?** Open **Inbox** to read saved .eml files,
 or copy a prompt and paste the assistant's reply as an inbox update. Check
 each message before saving. Download a reply as an unsent email draft.

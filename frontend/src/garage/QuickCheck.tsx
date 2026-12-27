@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ClipboardCheck, FolderPlus, Mail, Pencil } from "lucide-react";
 
@@ -6,6 +6,11 @@ import type { Commit } from "./actions";
 import type { Incoming } from "./incoming";
 import { compare } from "./api";
 import { blankListing, blankQuote, quoteSchema, type Listing, type Plan } from "./model";
+import { ConfirmQuote } from "./ConfirmQuote";
+import { needsOnlyReview } from "./review";
+import type { TemporaryCheck } from "./TemporaryOrder";
+import { prepareSheet } from "./visit";
+import { emptyOrder, orderStarted } from "./visitSession";
 import { QuickResult } from "./QuickResult";
 import { QuickSave } from "./QuickSave";
 import { QuoteFields } from "./QuoteFields";
@@ -14,7 +19,11 @@ import { Alert, Modal, Pending } from "./ui";
 import { useCalendarDay } from "./useCalendarDay";
 import "./quick.css";
 
+const TemporaryOrder = lazy(() => import("./TemporaryOrder"));
+
 const titles = {
+  verify: "Review the quote",
+  order: "Compare buyer’s order",
   text: "Check a quote",
   figures: "Check the figures",
   result: "Quote check",
@@ -33,6 +42,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     return listing;
   });
   const [revision, setRevision] = useState(0);
+  const [order, setOrder] = useState<TemporaryCheck>();
   const [message, editMessage] = useState<string>();
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -55,7 +65,13 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     modal?.focus({ preventScroll: true });
   }, [stage]);
 
+  const report = result.data?.results[0];
+  const canCheckOrder = report && !result.error && needsOnlyReview(item.offer, report);
   function go(next: keyof typeof titles) {
+    if ((next === "text" || next === "figures") && order) {
+      if (orderStarted(order.inputs) && !window.confirm("Going back to edit the quote will clear your order check. Continue?")) return;
+      setOrder(undefined);
+    }
     setError("");
     setStage(next);
   }
@@ -75,81 +91,133 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     go("text");
   }
 
+  async function verify() {
+    if (busy || !canCheckOrder) return;
+    setError("");
+    setBusy(true);
+    try {
+      // Send only the quote for a fresh comparison after explicit review.
+      // Keep the original worksheet unreviewed for any later garage save.
+      const verified = { ...item, offer: { ...item.offer, quote: { ...quote, reviewed: true } } };
+      const checked = await compare({ ...original, listings: [verified], budget: null });
+      const sheet = prepareSheet({ ...verified, check: checked.results[0] }, checked.as_of, false);
+      if (!sheet || sheet.asOf !== day) {
+        setError("This price needs a fresh check. Return to the original quote and verify the cash terms and date.");
+        return;
+      }
+      setOrder({ sheet, inputs: order?.inputs ?? emptyOrder(sheet) });
+      go("order");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn’t recheck the quote. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function leave() {
+    if (order && orderStarted(order.inputs)) {
+      if (window.confirm("Close and discard this temporary quote and order check?")) close();
+      return;
+    }
     if (!dirty || window.confirm(incoming
       ? "Discard this check? The original message will stay in the inbox."
       : "Close and discard this temporary quote check?")) close();
   }
-  return <Modal title={titles[stage]} eyebrow={incoming ? "Inbox · Review before saving" : "Temporary check"}
-    busy={busy} dirty={dirty} wide={stage !== "save"}
-    onBack={stage === "text" ? undefined : stage === "save" ? () => go("result") : toSource}
-    onClose={leave}>
-    {/* Keep the original scan and word coordinates available on Back. */}
-    <div ref={container} hidden={stage !== "text"}>
-      <div className="modal-body stack">
-        {incoming ? <>
-          <button className="text-btn" disabled={busy} onClick={leave}><ArrowLeft/>Back to inbox</button>
-          <p>Check the text against the dealer’s original. Remove private details and keep all price conditions. Saving an offer will remove this message from the inbox.</p>
-        </> : <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>}
-        <QuoteSource instant listing={{ ...item, offer: { ...item.offer, reference: "" } }}
-          onText={(source) => {
-            setError("");
-            setItem({ ...item, offer: { ...item.offer, reference: "", quote: { ...blankQuote(), source } } });
-            setNotes([]);
-          }}
-          onApply={(next, reading) => check(next, reading.notes)} busy={busy} setBusy={setBusy}/>
-        {error && <Alert>{error}</Alert>}
-        <div className="button-line">
-          <button className="text-btn" disabled={busy} onClick={() => {
-            if (container.current?.querySelector("textarea")?.reportValidity()) go("figures");
-          }}><Pencil/>{revision ? "Edit figures" : "Enter figures manually"}</button>
-          {!incoming && !dirty && (!!original.revision || (!original.name && !original.budget && !original.location)) &&
-            <button className="text-btn" disabled={busy} onClick={inbox}><Mail/>Email or assistant update</button>}
-          {revision > 0 && <p className="hint">Checking the text again replaces your worksheet with a fresh reading.</p>}
+  const resume = !!order && order.sheet.asOf === day;
+  const comparing = stage === "order" && resume && !!order;
+  const back = stage === "text" ? undefined : stage === "save" || stage === "verify" || stage === "order"
+    ? () => go("result") : toSource;
+  return <>
+    {comparing && <Suspense fallback={<Pending>Opening order check…</Pending>}>
+      <TemporaryOrder order={order} back={() => go("result")} save={() => go("save")} close={leave}
+        update={(inputs) => setOrder({ ...order, inputs })}/>
+    </Suspense>}
+    <Activity mode={comparing ? "hidden" : "visible"}>
+      <Modal title={titles[stage]} eyebrow={incoming ? "Inbox · Review before saving" : "Temporary check"}
+        busy={busy} dirty={dirty} wide={stage !== "save"}
+        onBack={back}
+        onClose={leave}>
+        {/* Keep the original scan and word coordinates available on Back. */}
+        <div ref={container} hidden={stage !== "text"}>
+          <div className="modal-body stack">
+            {incoming ? <>
+              <button className="text-btn" disabled={busy} onClick={leave}><ArrowLeft/>Back to inbox</button>
+              <p>Check the text against the dealer’s original. Remove private details and keep all price conditions. Saving an offer will remove this message from the inbox.</p>
+            </> : <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>}
+            <QuoteSource instant listing={{ ...item, offer: { ...item.offer, reference: "" } }}
+              onText={(source) => {
+                setError("");
+                setItem({ ...item, offer: { ...item.offer, reference: "", quote: { ...blankQuote(), source } } });
+                setNotes([]);
+              }}
+              onApply={(next, reading) => check(next, reading.notes)} busy={busy} setBusy={setBusy}/>
+            {error && <Alert>{error}</Alert>}
+            <div className="button-line">
+              <button className="text-btn" disabled={busy} onClick={() => {
+                if (container.current?.querySelector("textarea")?.reportValidity()) go("figures");
+              }}><Pencil/>{revision ? "Edit figures" : "Enter figures manually"}</button>
+              {!incoming && !dirty && (!!original.revision || (!original.name && !original.budget && !original.location)) &&
+                <button className="text-btn" disabled={busy} onClick={inbox}><Mail/>Email or assistant update</button>}
+              {revision > 0 && <p className="hint">Checking the text again replaces your worksheet with a fresh reading.</p>}
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
-    {stage === "figures" && <form onSubmit={(event) => {
-      event.preventDefault();
-      check(item, notes);
-    }}>
-      <div className="modal-body stack">
-        <label className="field">VIN or stock number (optional)
-          <input maxLength={60} autoComplete="off" value={item.offer.reference}
-            onChange={(event) => setItem({ ...item, offer: { ...item.offer, reference: event.target.value } })}/>
-        </label>
-        <QuoteFields review={false} quote={quote} change={(patch) => {
-          setError("");
-          setItem({ ...item, offer: { ...item.offer, quote: { ...quote, ...patch, reviewed: false } } });
-        }}/>
-        {quote.source && <details className="disclosure">
-          <summary>Dealer text</summary><blockquote className="quote-text">{quote.source}</blockquote>
-        </details>}
-        {error && <Alert>{error}</Alert>}
-      </div>
-      <footer className="modal-actions">
-        <button className="btn ghost push-left" type="button" onClick={toSource}><ArrowLeft/>Back to text</button>
-        <button className="btn primary" disabled={!item.offer.quote}><ClipboardCheck/>Check figures</button>
-      </footer>
-    </form>}
-    {stage === "result" && <>
-      <div className="modal-body stack" aria-live="polite">
-        {result.isPending ? <Pending>Checking this quote…</Pending> : result.error ? <>
-          <Alert>{result.error.message}</Alert>
-          <button className="btn tinted" disabled={result.isFetching} onClick={() => void result.refetch()}>Try again</button>
-        </> : <QuickResult item={item} check={result.data.results[0]} notes={notes}
-            message={message} editMessage={editMessage}/>}
-      </div>
-      <footer className="modal-actions quick-actions">
-        <button className="text-btn push-left" onClick={toSource}><ArrowLeft/>Back to text</button>
-        <button className="btn ghost" onClick={() => go("figures")}>Edit figures</button>
-        {result.data && !result.error &&
-          <button className="btn primary" onClick={() => go("save")}><FolderPlus/>Save to garage</button>}
-      </footer>
-    </>}
-    {revision > 0 && <div hidden={stage !== "save"} key={revision}>
-      <QuickSave item={item} original={original} plans={plans}
-        back={() => go("result")} commit={commit} setBusy={setBusy}/>
-    </div>}
-  </Modal>;
+        {stage === "figures" && <form onSubmit={(event) => {
+          event.preventDefault();
+          check(item, notes);
+        }}>
+          <div className="modal-body stack">
+            <label className="field">VIN or stock number (optional)
+              <input maxLength={60} autoComplete="off" value={item.offer.reference}
+                onChange={(event) => setItem({ ...item, offer: { ...item.offer, reference: event.target.value } })}/>
+            </label>
+            <QuoteFields review={false} quote={quote} change={(patch) => {
+              setError("");
+              setItem({ ...item, offer: { ...item.offer, quote: { ...quote, ...patch, reviewed: false } } });
+            }}/>
+            {quote.source && <details className="disclosure">
+              <summary>Dealer text</summary><blockquote className="quote-text">{quote.source}</blockquote>
+            </details>}
+            {error && <Alert>{error}</Alert>}
+          </div>
+          <footer className="modal-actions">
+            <button className="btn ghost push-left" type="button" onClick={toSource}><ArrowLeft/>Back to text</button>
+            <button className="btn primary" disabled={!item.offer.quote}><ClipboardCheck/>Check figures</button>
+          </footer>
+        </form>}
+        {(stage === "verify" || (stage === "order" && !comparing)) && (canCheckOrder && stage === "verify" ?
+          <ConfirmQuote temporary item={item} check={report} busy={busy} error={error} back={() => go("result")}
+            confirm={() => void verify()}/> :
+          <div className="modal-body stack">
+            <Alert>Check the quote again before continuing. The date or terms may have changed.</Alert>
+            <button className="btn primary" onClick={() => go("result")}>Back to quote</button>
+          </div>)}
+        {stage === "result" && <>
+          <div className="modal-body stack" aria-live="polite">
+            {result.isPending ? <Pending>Checking this quote…</Pending> : result.error ? <>
+              <Alert>{result.error.message}</Alert>
+              <button className="btn tinted" disabled={result.isFetching} onClick={() => void result.refetch()}>Try again</button>
+            </> : <QuickResult item={item} check={result.data.results[0]} notes={notes}
+                message={message} editMessage={editMessage}
+                orderAction={canCheckOrder && <div className="order-start">
+                  <button className="btn tinted" onClick={() => go(resume ? "order" : "verify")}>
+                    <ClipboardCheck/>{resume ? "Resume order check" : "Check buyer’s order"}
+                  </button>
+                  <p className="hint">Compare each line before signing, even if the totals match.</p>
+                </div>}/>}
+          </div>
+          <footer className="modal-actions quick-actions">
+            <button className="text-btn push-left" onClick={toSource}><ArrowLeft/>Back to text</button>
+            <button className="btn ghost" onClick={() => go("figures")}>Edit figures</button>
+            {result.data && !result.error &&
+              <button className="btn primary" onClick={() => go("save")}><FolderPlus/>Save to garage</button>}
+          </footer>
+        </>}
+        {revision > 0 && <div hidden={stage !== "save"} key={revision}>
+          <QuickSave item={item} order={order?.inputs} original={original} plans={plans}
+            back={() => go("result")} commit={commit} setBusy={setBusy}/>
+        </div>}
+      </Modal>
+    </Activity>
+  </>;
 }

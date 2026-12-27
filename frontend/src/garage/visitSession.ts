@@ -1,4 +1,6 @@
-import { cents } from "./model";
+import { cents, quoteSchema, type Listing } from "./model";
+import { quoteBasis } from "./continuity";
+import { referenceKey } from "./vehicleReference";
 import { auditOrder, dollars, visitFindings, type Addition, type Mark, type VisitFinding } from "./order";
 import type { Sheet } from "./visit";
 
@@ -20,6 +22,18 @@ export function sessionFor(visits: Visit[], plan: string, offer?: string) {
 export function updateVisits(previous: Visit[], next: Visit) {
   const rest = previous.filter((row) => row.plan !== next.plan || row.offer !== next.offer);
   return orderStarted(next.inputs) ? [...rest, next] : rest;
+}
+
+// The garage may assign a new offer ID or match a revision. A matching
+// total alone does not tie the order lines to that vehicle and worksheet.
+export function carryVisit(plan: string, saved: Listing, original: Listing["offer"], inputs: OrderInputs): Visit | null {
+  const basis = quoteBasis(saved);
+  const { reference, quote } = saved.offer;
+  if (!basis || !orderStarted(inputs) || !quote?.reviewed || !original.quote ||
+      referenceKey(reference) !== referenceKey(original.reference)) return null;
+  const checked = quoteSchema.parse({ ...original.quote, reviewed: true });
+  if (JSON.stringify(checked) !== JSON.stringify(quoteSchema.parse(quote))) return null;
+  return { plan, offer: saved.offer.id, basis, inputs };
 }
 
 export type OrderSummary = { findings: VisitFinding[]; change: number | null; overBudget: number | null };

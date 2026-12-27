@@ -1,0 +1,22 @@
+.inbox-add { display: grid; gap: 10px; }
+.inbox-local { display: flex; align-items: flex-start; gap: 8px; }
+.inbox-local svg { flex-shrink: 0; margin-top: 2px; color: var(--green); }
+.inbox-status { font-size: 14px; color: var(--green); display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.inbox-status:empty { display: none; }
+.inbox-message { display: grid; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 11px 17px 17px; }
+.inbox-message .split { margin-bottom: -8px; }
+.inbox-message .split strong { display: inline-flex; align-items: center; gap: 9px; color: var(--green); }
+.inbox-message .split button { margin-right: -7px; }
+.inbox-summary { grid-column: 1 / -1; font-size: 15px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.inbox-version { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.inbox-version + .inbox-version { border-top: 1px solid var(--line); padding-top: 12px; }
+.inbox-version .disclosure { border: none; }
+.inbox-version .disclosure summary { justify-content: start; padding: 10px 0; }
+.inbox-version .disclosure[open] { grid-column: 1 / -1; }
+.inbox-version .btn { justify-self: start; }
+.inbox-version:has(.disclosure[open]) .inbox-summary { display: none; }
+@media (max-width: 380px) {
+  .inbox-version { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .inbox-message { padding-inline: 14px; }
+  .inbox-add .btn { padding-inline: 12px; }
+}

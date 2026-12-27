@@ -16,6 +16,9 @@ export default defineConfig(({ mode }) => {
   return {
     envDir: "..",
     plugins: [react()],
+    // Discover lazy email readers before a developer opens a file. A
+    // dependency rebundle in the middle of a review would clear its tab.
+    optimizeDeps: { include: ["postal-mime", "htmlparser2"] },
     // This package exports its JS entry only. Serve the two WASM assets
     // locally for the scan worker, independent of the deployment origin.
     resolve: { alias: {

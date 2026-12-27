@@ -1,0 +1,90 @@
+import { expect, it } from "vitest";
+import { draftEmail, inboxFiles, inboxPacket, mergeInbox } from "./incoming";
+
+const encoder = new TextEncoder();
+const quote = "Stock #A-2218\nOur cash total is $30,100.05.";
+const second = "No trade required.";
+const file = (text: string, name = "reply.eml") => {
+  const bytes = encoder.encode(text);
+  return { size: bytes.length, name, arrayBuffer: async () => bytes.buffer };
+};
+const packet = JSON.stringify({ format: "out-the-door-inbox", version: 1, messages: [quote, second] });
+
+it("accepts only the narrow assistant handoff and imports one message at a time", async () => {
+  const updates = inboxPacket(packet);
+  expect(updates.map((m) => m.text)).toEqual([quote, second]);
+  expect(updates[0].id).not.toBe(updates[1].id);
+  expect(updates[0].origin).toBe("assistant");
+  expect((await inboxFiles([file(packet, "replies.json")]))[0].text).toBe(quote);
+  expect(inboxPacket("```json\n" + packet + "\n```")[0].text).toBe(quote);
+  for (const patch of [
+    { format: "out-the-door" }, { version: 2 }, { messages: [""] }, { messages: [] },
+    { messages: [{ text: quote, reviewed: true, rank: 1 }] }, { messages: [quote, 3] },
+    { messages: [quote, "x".repeat(20001)] }, { messages: Array(9).fill(quote) },
+    { purchase: "mine" }, { reviewed: true }, { action: "send" },
+    { messages: ["a\u0000b"] }, { messages: ["a\u202e100"] }, { messages: ["\ud800"] },
+  ]) expect(() => inboxPacket(JSON.stringify({ ...JSON.parse(packet), ...patch }))).toThrow();
+  expect(() => inboxPacket("")).toThrow();
+  expect(() => inboxPacket("text\n" + packet)).toThrow();
+});
+
+it("stages a private email body and subject without routing headers, remote content or attachments", async () => {
+  const raw = [
+    "From: Alex <private@example.test>", "To: me@example.test", "Subject: =?UTF-8?Q?Offer_=C2=B7_A-2218?=",
+    "Content-type: multipart/mixed; boundary=sep","", "--sep", "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: quoted-printable", "", "My price=3A $30,100.05", "--sep",
+    "Content-Type: text/plain", "Content-Disposition: attachment; filename=other.txt", "", "Other price $900",
+    "--sep", "Content-Type: message/rfc822", "", "From: someone@example.test", "", "Forwarded $10",
+    "--sep--",
+  ].join("\r\n");
+  const [item] = await inboxFiles([file(raw)]);
+  expect(item).toMatchObject({ origin: "email", attachments: 2, text: "Offer · A-2218\n\nMy price: $30,100.05" });
+  expect(JSON.stringify(item)).not.toMatch(/@|900|Forwarded|other.txt|private/);
+});
+
+it("converts HTML to inert text, separating rows and keeping older messages distinct", async () => {
+  const html = '<html><head><title>unused</title><style>.x{}</style></head><body><p>Stock #A</p>' +
+    '<table><tr><td>Doc fee</td><td>$225</td></tr></table><script>leak()</script>' +
+    '<a href="https://example.test">Tax &amp; title</a><img src="https://example.test/image">' +
+    '<blockquote>Old quote: $19,000</blockquote></body></html>';
+  const [item] = await inboxFiles([file("Content-type: text/html; charset=utf-8\r\n\r\n" + html)]);
+  expect(item.text).toMatch(/Stock #A\n+Doc fee\s+\$225\n+Tax & title\n+> Old quote/);
+  expect(JSON.stringify(item)).not.toMatch(/unused|\.x|leak|example\.test|<img/);
+  expect(item.html).toBe(true);
+});
+
+it("allows a choice when plain and HTML alternatives differ and never adds the two quotes together", async () => {
+  const raw = ["Content-type: multipart/alternative; boundary=sep", "", "--sep", "Content-Type: text/plain", "", quote,
+    "--sep", "Content-Type: text/html", "", "<p>Different price $30,700</p>", "--sep--"].join("\r\n");
+  const [item] = await inboxFiles([file(raw)]);
+  expect(item.text).toBe(quote);
+  expect(item.alternative).toBe("Different price $30,700");
+});
+
+it("deduplicates exact text across sources, holds limits atomically, and never truncates a footer", async () => {
+  const first = inboxPacket(packet);
+  const both = mergeInbox(first, await inboxFiles([file('Content-Type: text/plain\r\n\r\n' + quote.replace("\n", "\r\n"))]));
+  expect(both).toEqual(first);
+  expect(first).toHaveLength(2);
+  const lots = Array.from({ length: 8 }, (_, i) => ({ ...first[0], id: "n" + i, text: String(i) }));
+  expect(() => mergeInbox(first, lots)).toThrow(/8/);
+  expect(first).toHaveLength(2);
+  for (const bad of [file("Content-Type: text/plain\n\n" + "x".repeat(20001)), file("raw", "unsafe.zip"),
+    file("Content-Type: text/plain\n\n"), file("x".repeat(2100000)), file("not an email")]) {
+    await expect(inboxFiles([file(packet, "one.json"), bad])).rejects.toThrow();
+  }
+});
+
+it("roundtrips a Unicode unsent mail draft as plain text with no recipient and no injected header", async () => {
+  const body = "Hello!\nBcc: private@example.test\n\nI’m asking for $27,125.10.\n" + "Vehicle ✓ ".repeat(120);
+  const eml = draftEmail(body);
+  const header = eml.split("\r\n\r\n")[0];
+  expect(header).toContain("X-Unsent: 1");
+  expect(header).toContain("Content-Type: text/plain");
+  expect(header).not.toMatch(/(?:^|\n)(?:From|To|Cc|Bcc|Reply-To|Sender):|private/i);
+  expect(eml.split("\r\n").every((line) => line.length <= 78)).toBe(true);
+  const { default: PostalMime } = await import("postal-mime");
+  const result = await PostalMime.parse(eml);
+  expect(result.text?.trim().replace(/\r\n/g, "\n")).toBe(body.trim());
+  expect(result.attachments).toHaveLength(0);
+});

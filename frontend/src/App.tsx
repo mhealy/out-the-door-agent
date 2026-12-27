@@ -3,11 +3,12 @@ import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-quer
 import { createBrowserRouter, createHashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
   Calculator, CarFront, ChevronDown, CircleHelp, Columns3, LayoutDashboard,
-  Download, FolderOpen, Plus, Route, ShieldCheck,
+  Download, FolderOpen, Inbox as InboxIcon, Plus, Route, ShieldCheck,
 } from "lucide-react";
 
 import { compare, getExample } from "./garage/api";
 import { reviewBasis } from "./garage/continuity";
+import type { Incoming } from "./garage/incoming";
 import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
@@ -26,6 +27,7 @@ const TradeComparison = lazy(() => import("./garage/TradeComparison"));
 const FinanceDiscount = lazy(() => import("./garage/FinanceDiscount"));
 const DealerVisit = lazy(() => import("./garage/DealerVisit"));
 const QuickCheck = lazy(() => import("./garage/QuickCheck"));
+const Inbox = lazy(() => import("./garage/Inbox"));
 const ArchiveDialog = lazy(() => import("./garage/ArchiveDialog"));
 const OfferEditor = lazy(() => import("./garage/OfferEditor"));
 const OfferDetails = lazy(() => import("./garage/OfferDetails"));
@@ -77,6 +79,8 @@ function Workspace() {
   const isDiscount = pathname === "/financing/discount";
   const isAgent = !portable && (pathname === "/agent" || !!params.get("purchase"));
   const [panel, show] = useState<Panel | null>(null);
+  const [inbox, setInbox] = useState<Incoming[]>([]);
+  const openInbox = () => show({ kind: "inbox" });
   const [notice, notify] = useState("");
   const [remembered, setRemembered] = useState(rememberedPlan);
   const library = useQuery({
@@ -253,6 +257,12 @@ function Workspace() {
             <NavLink to={link(path)} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
         </nav>
         <div className="nav-tools">
+          {!isAgent && <button className="icon-btn inbox-btn" aria-label="Inbox" title="Review email or assistant updates"
+            aria-describedby={inbox.length ? "inbox-count" : undefined}
+            disabled={library.isPending} onClick={openInbox}>
+            <InboxIcon/>
+            {!!inbox.length && <span id="inbox-count">{inbox.length}<span className="sr-only"> waiting for review</span></span>}
+          </button>}
           <button className="icon-btn help-btn" aria-label="Help and privacy" onClick={() => show({ kind: "help" })}>
             <CircleHelp />
           </button>
@@ -310,8 +320,16 @@ function Workspace() {
     <Suspense fallback={<Pending>Opening…</Pending>}>
       {panel && (panel.kind === "offer"
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
+        : panel.kind === "inbox"
+          ? <Inbox items={inbox} change={setInbox} close={() => show(null)}
+              review={(incoming) => show({ kind: "quick", original: personal ?? blankPlan(), incoming })}/>
         : panel.kind === "quick"
-          ? <QuickCheck original={panel.original} plans={plans} commit={commit} close={() => closeQuick(panel.original)} />
+          ? <QuickCheck original={panel.original} plans={plans} incoming={panel.incoming}
+              inbox={openInbox} close={() => panel.incoming ? openInbox() : closeQuick(panel.original)}
+              commit={async (input, message) => {
+                await commit(input, message);
+                if (panel.incoming) setInbox((list) => list.filter((m) => m.id !== panel.incoming?.id));
+              }}/>
         : panel.kind === "archived"
           ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
         : "entry" in panel

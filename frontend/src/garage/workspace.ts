@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 import type { Check, Report } from "./api";
 import type { Commit } from "./actions";
+import type { Incoming } from "./incoming";
 import { amountSchema, cents, type Draft, type Listing, type Plan } from "./model";
 import { money } from "./ui";
 
@@ -12,7 +13,8 @@ export type Panel =
   | { kind: "settings"; original: Plan; suggestedBudget?: string }
   | { kind: "delete"; original: Plan }
   | { kind: "archived"; original: Plan }
-  | { kind: "quick"; original: Plan }
+  | { kind: "inbox" }
+  | { kind: "quick"; original: Plan; incoming?: Incoming }
   | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: Entry }
   | { kind: "details" | "draft" | "archive" | "remove" | "reply"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardCheck, FolderPlus, Pencil } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, FolderPlus, Mail, Pencil } from "lucide-react";
 
 import type { Commit } from "./actions";
+import type { Incoming } from "./incoming";
 import { compare } from "./api";
 import { blankListing, blankQuote, quoteSchema, type Listing, type Plan } from "./model";
 import { QuickResult } from "./QuickResult";
@@ -19,19 +20,27 @@ const titles = {
   result: "Quote check",
   save: "Save to garage",
 };
-type Props = { original: Plan; plans: Plan[]; close: () => void; commit: Commit };
+type Props = {
+  original: Plan; plans: Plan[]; close: () => void; commit: Commit; inbox: () => void; incoming?: Incoming;
+};
 
-export default function QuickCheck({ original, plans, close, commit }: Props) {
+export default function QuickCheck({ original, plans, close, commit, inbox, incoming }: Props) {
   const [stage, setStage] = useState<keyof typeof titles>("text");
   const [busy, setBusy] = useState(false);
-  const [item, setItem] = useState(blankListing);
+  const [item, setItem] = useState(() => {
+    const listing = blankListing();
+    if (incoming) listing.offer.quote = { ...blankQuote(), source: incoming.text };
+    return listing;
+  });
   const [revision, setRevision] = useState(0);
   const [message, editMessage] = useState<string>();
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState("");
   const container = useRef<HTMLDivElement>(null);
   const quote = item.offer.quote ?? blankQuote();
-  const dirty = !!(item.offer.quote || item.offer.reference);
+  const dirty = incoming
+    ? !!revision || !!item.offer.reference || item.offer.quote?.source !== incoming.text || stage === "figures"
+    : !!(item.offer.quote || item.offer.reference);
   const day = useCalendarDay("utc");
   // Use a random ID and counter instead of dealer text as the cache key.
   const result = useQuery({
@@ -66,15 +75,22 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
     go("text");
   }
 
-  return <Modal title={titles[stage]} eyebrow="Temporary check" busy={busy} dirty={dirty} wide={stage !== "save"}
+  function leave() {
+    if (!dirty || window.confirm(incoming
+      ? "Discard this check? The original message will stay in the inbox."
+      : "Close and discard this temporary quote check?")) close();
+  }
+  return <Modal title={titles[stage]} eyebrow={incoming ? "Inbox · Review before saving" : "Temporary check"}
+    busy={busy} dirty={dirty} wide={stage !== "save"}
     onBack={stage === "text" ? undefined : stage === "save" ? () => go("result") : toSource}
-    onClose={() => {
-      if (!dirty || window.confirm("Close and discard this temporary quote check?")) close();
-    }}>
+    onClose={leave}>
     {/* Keep the original scan and word coordinates available on Back. */}
     <div ref={container} hidden={stage !== "text"}>
       <div className="modal-body stack">
-        <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>
+        {incoming ? <>
+          <button className="text-btn" disabled={busy} onClick={leave}><ArrowLeft/>Back to inbox</button>
+          <p>Check the text against the dealer’s original. Remove private details and keep all price conditions. Saving an offer will remove this message from the inbox.</p>
+        </> : <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>}
         <QuoteSource instant listing={{ ...item, offer: { ...item.offer, reference: "" } }}
           onText={(source) => {
             setError("");
@@ -87,6 +103,8 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
           <button className="text-btn" disabled={busy} onClick={() => {
             if (container.current?.querySelector("textarea")?.reportValidity()) go("figures");
           }}><Pencil/>{revision ? "Edit figures" : "Enter figures manually"}</button>
+          {!incoming && !dirty && (!!original.revision || (!original.name && !original.budget && !original.location)) &&
+            <button className="text-btn" disabled={busy} onClick={inbox}><Mail/>Email or assistant update</button>}
           {revision > 0 && <p className="hint">Checking the text again replaces your worksheet with a fresh reading.</p>}
         </div>
       </div>

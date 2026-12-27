@@ -89,6 +89,43 @@ def verify(footer, code):
         "A mandatory acquisition fee will be added at signing.",
         "All vehicles have a $1,995 dealer protection package added at delivery.",
         "Roof rack will be added at signing.",
+        "This total excludes our dealer market adjustment.",
+        "An additional dealer markup will be collected at delivery.",
+        "The installed accessories must be purchased separately.",
+        "Out-of-state buyers pay their own local sales tax and title at the DMV.",
+        "Registration will be handled by the buyer.",
+        "Title and plates are handled directly by you.",
+        "You take care of your own registration.",
+        "Please be aware that tax and title are not included.",
+        "TTL to be handled in purchaser’s home state.",
+        "All applicable tax, title, and license are customer responsibility.",
+        "Tax, tag and title at your local DMV.",
+        "Taxes based on ZIP 77500 and subject to change.",
+        "Numbers are based on your registration address and may change.",
+        "The above tag fees do not include title transfer.",
+        "OTD is an approximation based on our local tax rates.",
+        "Tax and registration are approximate and subject to final calculation.",
+        "Sales tax will be recalculated based on actual address.",
+        "Out-of-state customers must pay use tax when registering the vehicle.",
+        "Plus required dealer fees and taxes.",
+        "Title and registration not covered.",
+        "Cost of the new plates will be in addition to this figure.",
+        "Price excludes D&H of 1,095.00.",
+        "D&H   1,095.00 to be paid separately.",
+        "Dealer service charge 995.00 to be collected at delivery.",
+        "Retail prep 1,299.00 not included in total.",
+        "Required connected services are $40/mo over the 36-month ownership contract.",
+        "Mandatory roadside assistance at $39.95 per month for 36 months.",
+        "A 24-month $59/month tire protection plan must be purchased.",
+        "All buyers must purchase 3 years of connected car service at $55/mo.",
+        "A 3.5% bank transfer fee applies to this cash sale.",
+        "OTD before 4% service charge.",
+        "Plus 2% dealer admin fee.",
+        "Payments by cash or check are subject to an additional 4%.",
+        "We charge 3.00% on all cash deals.",
+        "There’s a 3.75% charge on outside financing.",
+        "Delivery and handling is 3% of the price above.",
+        "All out-of-state purchases add 3% for administrative costs.",
         "Tracking system $699 is extra.",
         "An additional $900 will be charged at delivery.",
     ],
@@ -246,9 +283,64 @@ def test_eligibility_stays_out_of_ranked_prices(footer):
         "No residency or credit score requirements.",
         "No EV tax credit included.",
         "Cannot be combined with 0% APR.",
+        "No charges for title and registration.",
+        "Title and plates included in the sales tax line above.",
+        "All fees are included. No additional dealer markup.",
+        "The quoted total includes destination and processing fees.",
+        "Estimated loan payment $500/month, assuming 6% APR. No fee to pay cash.",
+        "Our 2% processing fee is included in the price.",
+        "No additional 2% fee applies.",
+        "Optional subscription available at $39.95 per month.",
+        "Financing is available at 4.9% APR for 60 months.",
+        "You can buy a roadside plan separately at $9.99/month.",
         "We don't require dealer financing, a trade, or any down payment.",
     ],
 )
 def test_firm_cash_prices_stay_usable(footer):
     first = report(footer).results[0]
     assert first.status == "ready" and first.rank == 1
+
+
+@pytest.mark.parametrize(
+    ("explanation", "clear"),
+    [
+        ("", False),
+        ("Some buyers qualify for a tax exemption.", False),
+        ("Sales tax is TBD at your local DMV.", False),
+        ("We're refusing to say if sales tax is included.", False),
+        ("You still owe 8% of the selling price in sales tax at registration.", False),
+        ("Local sales tax payable to the county when you register.", False),
+        ("No sales tax applies to this purchase.", True),
+        ("Sales tax included in the registration charges.", True),
+        ("Sales tax $0.", True),
+        ("Vehicle is exempt from sales tax.", True),
+        ("The selling price includes all sales tax.", True),
+    ],
+)
+def test_title_alone_is_not_evidence_of_sales_tax_coverage(explanation, clear):
+    text = (
+        BODY.replace("Sales tax $1,850", "Title and registration $1,850")
+        + "\n"
+        + explanation
+    )
+    quote = read_local(text).quote
+    quote.reviewed = True
+    result = compare(
+        CompareRequest(offers=[Offer(id="mine", quote=quote)]), today=date(2026, 12, 27)
+    ).results[0]
+    if clear:
+        assert result.rank == 1, result.issues
+    else:
+        assert result.rank is result.finance_price is None
+        issue = next(
+            i for i in result.issues if i.code in {"government", "partial_total"}
+        )
+        assert issue.request and "tax" in issue.request
+        assert issue.excerpts and all(s in text for s in issue.excerpts)
+
+
+def test_an_excluded_effective_tax_rate_beats_a_stated_tax_line():
+    verify(
+        "You still owe 8% of the selling price in sales tax at registration.",
+        "partial_total",
+    )

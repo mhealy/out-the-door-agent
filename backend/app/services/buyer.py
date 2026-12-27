@@ -20,6 +20,7 @@ from app.domain.buyer import (
     Quote,
     Subtotals,
 )
+from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_prompts import deposit_request, payment_pitch
@@ -125,11 +126,12 @@ def _unassigned(
         (
             (hit.start, hit.text, value)
             for (group, value), hits in source.amounts.items()
-            if value > 0 and group in {"unlabeled", "addon"}
+            if value > 0 and group in {"unlabeled", "addon", "unresolved"}
             for hit in hits
             if hit.start not in used
             and (
                 (group == "unlabeled" and hit.text.startswith("$"))
+                or group == "unresolved"
                 or hit.kind == "unknown"
             )
         )
@@ -264,7 +266,7 @@ def _check(
         issue(
             "partial_total",
             findings.partial_total,
-            "Please confirm the price with all taxes and required fees before any trade allowance, payoff, deposit or down payment.",
+            "Please confirm the price with all taxes and required fees before any deposit or down payment, trade allowance or payoff.",
         )
     restrictions = list(findings.restrictions)
     if quote.terms in ("trade", "finance", "other") and quote.terms not in restrictions:
@@ -341,6 +343,22 @@ def _check(
             "government",
             "Tax and registration costs are missing or incomplete.",
             "Please itemize sales tax, title, registration and other government charges.",
+        )
+    elif not findings.partial_total and (
+        uncovered := missing_tax(
+            quote.source,
+            [
+                (c.name, fragment)
+                for c, fragment in source.charges
+                if c.kind == "government"
+            ],
+        )
+    ):
+        issue(
+            "government",
+            "Title or registration is listed, but sales tax isn’t accounted for.",
+            "Does this total include all sales and use tax for my address? Please show the amount or confirm why none is due.",
+            [uncovered],
         )
     evidence = amount_evidence(quote, source)
     required = Counter(

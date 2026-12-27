@@ -151,6 +151,18 @@ def scan_source(text: str) -> SourceFacts:
             continue
         if group == "excluded":
             continue
+        # A dash can be a column separator, minus sign or bullet. An
+        # unexplained signed amount is neither a supported credit nor
+        # evidence for another field with coincidentally matching digits.
+        if (
+            group == "credit"
+            and (token[0].startswith("$") or re.fullmatch(r"[\d,]+\.\d{2}", token[0]))
+            and re.search(
+                r"[-−–—]\s*$", text[max(0, token.start() - 12) : token.start()]
+            )
+        ):
+            facts.record("unresolved", amount, token, "", None)
+            continue
         facts.record(group, amount, token, label.name, label.charge)
         if group in ("unlabeled", "credit"):
             continue
@@ -274,9 +286,9 @@ def read_local(text: str) -> SuggestedQuote:
     unassigned = [
         token.text
         for (group, _), tokens in facts.amounts.items()
-        if group == "unlabeled"
+        if group in {"unlabeled", "unresolved"}
         for token in tokens
-        if token.text.startswith("$")
+        if token.text.startswith("$") or group == "unresolved"
     ]
     if unassigned:
         examples = ", ".join(unassigned[:4])

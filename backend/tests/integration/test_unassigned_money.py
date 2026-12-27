@@ -44,6 +44,22 @@ def checked(quote):
         "Redwood Essential Plan $250.",
         "$293 Customer Care.",
         "Delivery Plus\n$249",
+        "Electronic title service - $895.00",
+        "Balance due on pickup for required equipment - $1,495.",
+        "Mandatory setup - $995.00.",
+        "Dealer-installed navigation - $1,295.00.",
+        "Transport to your ZIP - $795.00.",
+        "Title transfer - $135.00.",
+        "State tax surcharge - $880.00 billed separately.",
+        "New tires - $895 (required to purchase).",
+        "Additional charge for Cashier’s Check - $600.",
+        "Non-optional dealership charge - $1,495.",
+        "Dealership closing cost - $899.00 additional.",
+        "Extra state charge - $1,000.",
+        "Mandatory shipping – $1,495.00",
+        "Delivery Plus –$1,495.00",
+        "Priority order — $120",
+        "Premium plan - 1,299.00",
     ],
 )
 def test_omitted_price_is_a_question_even_when_the_worksheet_balances(footer):
@@ -67,6 +83,31 @@ def test_recognized_fee_has_the_specific_fee_warning_instead():
     row = checked(q)
     assert row.rank is None and [issue.code for issue in row.issues] == ["source"]
     assert row.issues[0].excerpts == ["Additional processing $250."]
+
+
+@pytest.mark.parametrize(
+    "delivery",
+    [
+        "Optional home delivery is $995 if you need it.",
+        "Transport to your home (optional) - $995.00.",
+        "Optional delivery - $995.00.",
+    ],
+)
+def test_optional_shipping_is_labeled_and_does_not_inflate_the_price(delivery):
+    draft = read_local(BODY + "\n" + delivery)
+    assert draft.quote.charges[-1].kind == "optional"
+    assert draft.quote.charges[-1].amount == 995
+    assert "$995" in draft.evidence["charges.2"]
+    draft.quote.reviewed = True
+    result = checked(draft.quote)
+    assert result.rank == 1 and result.calculated_total == 30100
+    assert result.subtotals.optional == 995
+
+
+def test_an_unknown_signed_amount_cannot_support_an_unrelated_written_total():
+    quote = written("")
+    quote.source = BODY.replace("OTD $30,100.", "Transport - $30,100.")
+    assert "claimed_otd" not in checked(quote).evidence
 
 
 def test_buyer_can_identify_an_unlabeled_amount_once_and_only_once():
@@ -112,6 +153,8 @@ def test_omitted_product_with_no_written_status_needs_an_explicit_choice():
         "Estimated payment after a $5,000 trade-in $399.",
         "Additional $250 employee discount is available separately.",
         "Optional cargo mat $199, sold separately.",
+        "Optional home delivery is $995 if you need it.",
+        "Transport to your home (optional) - $895.00.",
         "Clear shield $800 waived.",
         "Value of trade $2,800, separate from the quote.",
         "OTD total $30,100.",

@@ -36,8 +36,12 @@ _OTHER_PRICE = re.compile(
     r"payment|cash down|total due (?:today|at signing)|deposit|loan balance|"
     r"trade(?:[ -]?in)? (?:value|allowance|payoff)|value of (?:your |the )?trade|interest charge|"
     r"(?:blue book|insurance|market|resale|appraised) value|starting bid|target(?: price)?|"
-    r"payoff|loan amount|balance due|(?:would|could|will) finance|sticker|model year|reference(?: number)?|"
-    r"mileage|(?:zip|postal)(?: code)?|stock(?: number)?|phone)\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
+    r"payoff|loan amount|balance due|(?:would|could|will) finance|sticker)\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
+    re.IGNORECASE,
+)
+_IDENTIFIER = re.compile(
+    r"\b(?:model year|reference(?: number)?|mileage|(?:zip|postal)(?: code)?|stock(?: number)?|phone)"
+    r"\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
     re.IGNORECASE,
 )
 _CREDIT = re.compile(
@@ -72,7 +76,7 @@ _MARKERS = (
         "dealer",
         (
             r"(?:(?:dealer )?(?:doc(?:umentation|ument|umentary)?|processing|admin(?:istrative)?|"
-            r"filing|electronic filing|delivery|conveyance|handling)|destination(?: (?:and|&) handling)?|"
+            r"filing|electronic filing|(?:home )?delivery|transport to your home|conveyance|handling)|destination(?: (?:and|&) handling)?|"
             r"freight|reconditioning|(?:dealer )?market adjustment|dealer markup|additional charge|"
             r"(?:mandatory|required) adjustment|dealer prep|dealer)\.?(?: fees?| charges?| costs?)?"
         ),
@@ -252,6 +256,12 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
 
     if _OTHER_PRICE.search(before.normal) or _ESTIMATE.search(before.normal):
         return excluded
+    if _IDENTIFIER.search(before.normal):
+        return (
+            Label("unresolved", "", start, end)
+            if token[0].startswith("$")
+            else excluded
+        )
     if _CREDIT.search(before.normal):
         return Label("credit", "", start, end)
 

@@ -159,7 +159,7 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
           <AssistantGuide/>
         </div>}
         {error && <Alert>{error}</Alert>}
-        <p className="inbox-local hint"><ShieldCheck size={17}/>Messages stay in this tab until you check or save one. Reloading clears the inbox.{!items.length && " No mailbox connection or automatic sending."}</p>
+        <p className="inbox-local hint"><ShieldCheck size={17}/>Messages stay in this tab until you check or save one. Reloading clears the inbox. A saved offer may keep a reminder if another message mentions its vehicle ID.{!items.length && " No mailbox connection or automatic sending."}</p>
         <div role="status" className="inbox-status">
           {status}
           {removed && <button className="text-btn" onClick={() => {

@@ -8,6 +8,9 @@ import {
 
 import { compare, getExample } from "./garage/api";
 import { reviewBasis } from "./garage/continuity";
+import { useReplyReview } from "./garage/useReplyReview";
+import { ReplyReminder } from "./garage/ReplyReminder";
+import { savedFromInbox } from "./garage/pendingReplies";
 import type { Incoming } from "./garage/incoming";
 import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
@@ -94,14 +97,14 @@ function Workspace() {
   const needCopy = portable ? plans.filter((item) => copies[item.id] !== item.revision) : [];
   const unsaved = needCopy.length > 0;
   useEffect(() => {
-    if (!unsaved) return;
+    if (!unsaved && !inbox.length) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  }, [unsaved, inbox.length]);
 
   function exportPlan(item: Plan) {
     const filename = `outthedoor-${item.updated.slice(0, 10)}-${item.id.slice(0, 8)}.json`;
@@ -121,6 +124,7 @@ function Workspace() {
   });
   const plan = personal ?? example.data;
   const offerView = useOfferView(plan);
+  const replies = useReplyReview(library.data?.plans, plan, inbox);
   const reviewDay = useCalendarDay("utc");
   const preserveForm = isTrade || isContract || isDiscount || pathname === "/financing" || pathname === "/visit";
   const revision = useReviewRevision(plan);
@@ -221,7 +225,9 @@ function Workspace() {
 
   function saveIncoming(id: string) {
     return async (input: Plan, message: string) => {
-      await commit(input, message);
+      const original = plans.find((item) => item.id === input.id);
+      const updated = savedFromInbox(input, original, inbox, id);
+      await commit(updated, message);
       setInbox((list) => list.filter((m) => m.id !== id));
     };
   }
@@ -245,7 +251,7 @@ function Workspace() {
 
   const failure = (sample && example.error) || report.error;
   const checked = plan && !library.isPending && report.data && !failure ? {
-    plan, report: report.data, sample, show, link, commit, ...offerView,
+    plan, report: report.data, sample, show, link, commit, replies, ...offerView,
     entries: plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })),
   } : null;
   const selected = params.get("offer");
@@ -268,12 +274,14 @@ function Workspace() {
             <NavLink to={link(path) + (visitOffer && path === "/financing" ? "&offer=" + encodeURIComponent(visitOffer) : "")} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
         </nav>
         <div className="nav-tools">
-          {!isAgent && <button className="icon-btn inbox-btn" aria-label="Inbox" title="Review email or assistant updates"
-            aria-describedby={inbox.length ? "inbox-count" : undefined}
-            disabled={library.isPending} onClick={openInbox}>
-            <InboxIcon/>
+          {!isAgent && <div className="inbox-control">
+            <button className="icon-btn inbox-btn" aria-label="Inbox" title="Review email or assistant updates"
+              aria-describedby={inbox.length ? "inbox-count" : undefined}
+              disabled={library.isPending} onClick={openInbox}>
+              <InboxIcon/>
+            </button>
             {!!inbox.length && <span id="inbox-count">{inbox.length}<span className="sr-only"> waiting for review</span></span>}
-          </button>}
+          </div>}
           <button className="icon-btn help-btn" aria-label="Help and privacy" onClick={() => show({ kind: "help" })}>
             <CircleHelp />
           </button>
@@ -323,6 +331,7 @@ function Workspace() {
             </button>
           </section> : null}
           {checked || preserveForm ? <CheckedPage key={plan?.id + pathname} current={checked} failure={!!failure}>
+            <ReplyReminder/>
             {isTrade ? <TradeComparison /> : isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={selected} /> :
               pathname === "/visit" ? <DealerVisit key={selected} /> : pathname === "/compare" ? <Comparison /> :
               pathname === "/financing" ? <Financing /> : <Overview />}
@@ -338,13 +347,13 @@ function Workspace() {
                 kind: "quick", original: match?.plan ?? personal ?? blankPlan(), incoming, replyTo: match?.listing.offer.id,
               })}/>
         : panel.kind === "quick"
-          ? <QuickCheck original={panel.original} plans={plans} incoming={panel.incoming}
+          ? <QuickCheck original={panel.original} plans={plans} messages={inbox} incoming={panel.incoming}
               inbox={openInbox} close={() => panel.incoming ? openInbox() : closeQuick(panel.original)}
               replyTo={panel.replyTo} commit={panel.incoming ? saveIncoming(panel.incoming.id) : commit}/>
         : panel.kind === "archived"
           ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
         : "entry" in panel
-          ? <OfferDetails panel={panel} show={show} commit={commit} entries={checked?.entries ?? []} asOf={checked?.report.as_of}
+          ? <OfferDetails panel={panel} show={show} commit={commit} affected={replies.affected} entries={checked?.entries ?? []} asOf={checked?.report.as_of}
               stale={!!report.error || !report.data || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
                 (!!panel.priceMatch && !report.data?.results.some((check) => check.id === panel.priceMatch?.id &&
                   eligibleTotal(check) === panel.priceMatch.total)) ||

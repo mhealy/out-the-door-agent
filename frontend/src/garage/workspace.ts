@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from "react";
 
 import type { Check, Report } from "./api";
 import type { Commit } from "./actions";
+import type { useReplyReview } from "./useReplyReview";
 import type { Incoming } from "./incoming";
 import type { Filter } from "./discovery";
 import { amountSchema, cents, type Draft, type Listing, type Plan } from "./model";
@@ -40,6 +41,7 @@ export function useOfferView(plan?: Plan) {
 export type Garage = ReturnType<typeof useOfferView> & {
   plan: Plan;
   report: Report;
+  replies: ReturnType<typeof useReplyReview>;
   entries: Entry[];
   sample: boolean;
   commit: Commit;

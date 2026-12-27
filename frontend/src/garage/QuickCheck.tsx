@@ -1,9 +1,11 @@
-import { Activity, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ClipboardCheck, FolderPlus, Pencil } from "lucide-react";
 
 import type { Commit } from "./actions";
 import type { Incoming } from "./incoming";
+import { pendingVehicles } from "./inboxMatch";
+import { mentionedReferences } from "./vehicleReference";
 import { compare } from "./api";
 import { blankListing, blankQuote, quoteSchema, type Listing, type Plan } from "./model";
 import { ConfirmQuote } from "./ConfirmQuote";
@@ -30,10 +32,11 @@ const titles = {
   save: "Save to garage",
 };
 type Props = {
+  messages: Incoming[];
   original: Plan; plans: Plan[]; close: () => void; commit: Commit; inbox: () => void; incoming?: Incoming; replyTo?: string;
 };
 
-export default function QuickCheck({ original, plans, close, commit, inbox, incoming, replyTo }: Props) {
+export default function QuickCheck({ original, plans, close, commit, inbox, incoming, messages, replyTo }: Props) {
   const [stage, setStage] = useState<keyof typeof titles>("text");
   const [busy, setBusy] = useState(false);
   const [item, setItem] = useState(() => {
@@ -66,7 +69,12 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
   }, [stage]);
 
   const report = result.data?.results[0];
-  const canCheckOrder = report && !result.error && needsOnlyReview(item.offer, report);
+  const related = useMemo(() => {
+    const others = messages.filter((item) => item.id !== incoming?.id);
+    if (!others.length) return false;
+    return !!pendingVehicles(others, [item.offer.reference, ...mentionedReferences(quote.source)]).length;
+  }, [item.offer.reference, quote.source, incoming, messages]);
+  const canCheckOrder = !related && report && !result.error && needsOnlyReview(item.offer, report);
   function go(next: keyof typeof titles) {
     if ((next === "text" || next === "figures") && order) {
       if (orderStarted(order.inputs) && !window.confirm("Going back to edit the quote will clear your order check. Continue?")) return;
@@ -198,7 +206,8 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <button className="btn tinted" disabled={result.isFetching} onClick={() => void result.refetch()}>Try again</button>
             </> : <QuickResult item={item} check={result.data.results[0]} notes={notes} asOf={result.data.as_of}
                 message={message} editMessage={editMessage}
-                orderAction={canCheckOrder && <div className="order-start">
+                orderAction={related ? <p className="example-note"><strong>Another reply mentions this vehicle.</strong> Check the latest terms before comparing an order. You can save this version and continue reviewing.</p>
+                  : canCheckOrder && <div className="order-start">
                   <button className="btn tinted" onClick={() => go(resume ? "order" : "verify")}>
                     <ClipboardCheck/>{resume ? "Resume order check" : "Check buyer’s order"}
                   </button>

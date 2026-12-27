@@ -59,7 +59,7 @@ function useSources(visitId?: string) {
 export default function LoanContract({ visitId, onBack }: {
   visitId?: string; onBack?: () => void;
 }) {
-  const { plan, entries, sample, link, report } = useGarage();
+  const { plan, entries, sample, link, report, replies } = useGarage();
   const [visits] = useVisits();
   const [params] = useSearchParams();
   const preferred = visitId ?? (plan.id === params.get("plan") ? params.get("offer") : null);
@@ -84,7 +84,13 @@ export default function LoanContract({ visitId, onBack }: {
   const sheet = entry && prepareSheet(entry, report.as_of, sample);
   const session = sessionFor(visits, plan.id, entry?.offer.id);
   const order = sheet && source?.basis && !changed ? assessVisit(sheet, source.basis, session, plan.budget) : null;
-  const findings = order?.findings ?? [];
+  const findings = [...order?.findings ?? []];
+  if (replies.affected.some((id) => source?.id === "quote:" + id)) {
+    findings.unshift({
+      detail: "A reply may change this price. Check the latest written offer.",
+      question: "Can you confirm the latest itemized total and all price conditions?",
+    });
+  }
   const backPath = link("/financing") + (entry ? "&offer=" + encodeURIComponent(entry.offer.id) : "");
   // Disclosure checks are explicit submissions. A resuming tab, reconnect
   // or purchase recheck must never submit these figures a second time.

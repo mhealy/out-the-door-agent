@@ -109,7 +109,7 @@ function Visit({ sheet, openContract, order }: {
 }
 
 export default function DealerVisit() {
-  const { plan, entries, report, sample, link } = useGarage();
+  const { plan, entries, report, sample, link, replies } = useGarage();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -142,6 +142,11 @@ export default function DealerVisit() {
   const basis = quoteBasis(entry ?? undefined);
   const [original, accept] = useState(basis);
   const order = useOrder(sheet, entry?.offer.id, basis);
+  if (entry && replies.affected.includes(entry.offer.id)) return <section className="card empty-offers">
+    <h1>Check the latest price before your visit</h1>
+    <p>The sheet and order check will be available after you check the outstanding reply.</p>
+    <Link className="btn primary" to={link("/")}>Back to offers</Link>
+  </section>;
   const unavailable = <section className="card empty-offers">
     <h1>No current visit sheet</h1>
     <p>Choose a current, reviewed cash quote in this browser. Expired and incomplete offers need a fresh review.</p>

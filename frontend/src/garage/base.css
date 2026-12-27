@@ -81,8 +81,9 @@ svg.lucide { stroke-width: 1.9; }
   border-radius: 2px 2px 0 0; position: absolute; inset: auto 0 -1px;
 }
 .nav-tools { gap: 10px; }
-.inbox-btn { position: relative; }
-.inbox-btn > span {
+.inbox-control { position: relative; }
+.inbox-control > span {
+  pointer-events: none;
   position: absolute; top: 0; right: 0; display: grid; place-content: center;
   font-size: 11px; font-weight: 700; border-radius: 10px; color: white; background: var(--green);
   min-width: 18px; height: 18px; box-shadow: 0 0 0 2px white;

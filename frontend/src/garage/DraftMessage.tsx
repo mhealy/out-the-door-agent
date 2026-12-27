@@ -14,10 +14,11 @@ type Props = {
   entries: Entry[];
   show: (panel: Panel | null) => void;
   commit: Commit;
+  affected: string[];
   stale: boolean;
 };
 
-export default function DraftMessage({ panel, show, stale, commit, entries }: Props) {
+export default function DraftMessage({ panel, show, stale, commit, entries, affected }: Props) {
   const { entry, original } = panel;
   const sample = original.id === exampleId;
   const total = eligibleTotal(entry.check);
@@ -45,7 +46,8 @@ export default function DraftMessage({ panel, show, stale, commit, entries }: Pr
   const candidate = counter ? counterAmount(body, total) : null;
   const mismatch = counter && !!template && !!body.trim() && (!candidate || cents(candidate) !== cents(target));
   const matching = !own && counter && !!reference && amountSchema.safeParse(target).success && cents(target) === cents(initialTarget);
-  const recheck = matching && savedMatchCurrent(entry, entries, original.budget) === false;
+  const pendingReply = affected.includes(entry.offer.id) || !!(reference && affected.includes(reference.id));
+  const recheck = matching && (pendingReply || savedMatchCurrent(entry, entries, original.budget) === false);
   const valid = !!template && !!body.trim() && body.length <= 6000 && !mismatch && !recheck;
   const full = entry.messages?.length === messageLimit;
 
@@ -96,13 +98,14 @@ export default function DraftMessage({ panel, show, stale, commit, entries }: Pr
               if (resetTemplate()) setTarget(amount);
             }}/>}
         </div>}
+      {pendingReply && <p className="example-note">A reply may affect these figures. Review it before using this message.</p>}
       {counter && !mismatch && !recheck && <p className="hint">{matching
         ? (existing ? "This still matches the other written price." : "This matches the other written price.") +
           " You can change it. The draft leaves out the other dealer and your budget."
         : `Enter an amount below the reviewed total of ${money(total, true)}. Your budget stays out of the draft.`}</p>}
       {recheck && !stale && !mismatch && <section className="inset stack" role="status">
         <h3>Recheck this price match</h3>
-        <p>The competing quote changed or no longer qualifies. Your draft is intact. Compare the latest offers, enter a different amount or keep this as your own proposal.</p>
+        <p>{pendingReply ? "Check the outstanding reply before matching prices." : "The competing quote changed or no longer qualifies."} Your draft is intact. Compare the latest offers, enter a different amount or keep this as your own proposal.</p>
         <button type="button" className="btn tinted" disabled={pending}
           onClick={() => { detach(true); setSent(false); }}>Use {money(target, true)} as my own offer</button>
       </section>}

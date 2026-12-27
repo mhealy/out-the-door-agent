@@ -13,10 +13,11 @@ import { useGarage, type Entry } from "./workspace";
 import "./discovery.css";
 
 function OfferRow({ entry }: { entry: Entry }) {
-  const { plan, show, report, sample } = useGarage();
+  const { plan, show, report, sample, replies } = useGarage();
   const { offer, check } = entry;
   const over = Number(check.budget_remaining) < 0;
-  const best = !over && check.rank === 1 && report.savings !== null;
+  const pending = replies.affected.includes(offer.id);
+  const best = !replies.affected.length && !over && check.rank === 1 && report.savings !== null;
   const ending = deadline(check, report.as_of);
   const code = sample ? "" : referenceHint(offer.reference);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
@@ -39,7 +40,8 @@ function OfferRow({ entry }: { entry: Entry }) {
         <span className="sr-only">Out-the-door price </span>
         {offer.quote?.claimed_otd ? money(offer.quote.claimed_otd) : "—"}
       </span>
-      <span className="offer-state">{over ? <span className="status status-conditional">Over budget</span> : best
+      <span className="offer-state">{pending ? <span className="status status-conditional">Check reply</span> :
+        over ? <span className="status status-conditional">Over budget</span> : best
         ? <span className="status status-best"><BadgeCheck size={14}/>{report.best_ids.length > 1 ? "Tied lowest" : "Lowest cash"}</span>
         : <Status check={check} />}</span>
       <ChevronRight className="row-caret" size={18} />

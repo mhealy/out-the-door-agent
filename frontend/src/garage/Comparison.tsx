@@ -42,9 +42,9 @@ function csv(entries: Entry[]) {
 }
 
 function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: boolean }) {
-  const { show, plan, report } = useGarage();
+  const { show, plan, report, replies } = useGarage();
   const rows = (printing ? exportPrices : prices).filter((r) => r.style === "written" || r.style === "calculated" || entries.some((entry) => r.value(entry) != null));
-  const best = (e: Entry) => e.check.rank === 1 && report.savings !== null && (printing || Number(e.check.budget_remaining) >= 0);
+  const best = (e: Entry) => !replies.affected.length && e.check.rank === 1 && report.savings !== null && (printing || Number(e.check.budget_remaining) >= 0);
   return <table className="price-table">
     <caption className="sr-only">Itemized dealer offers in US dollars</caption>
     <thead><tr>
@@ -74,7 +74,7 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
       <tr className="checks"><th scope="row">Cash comparison</th>
         {entries.map((e) => <td key={e.offer.id}>
           {e.check.rank
-            ? <strong>{best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
+            ? <strong>{replies.affected.includes(e.offer.id) ? "Check reply" : best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
                 !printing && Number(e.check.budget_remaining) < 0 ? "Over budget" : report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
             : <ul>{e.check.issues.map((item) => <li key={item.code}>{item.detail}</li>)}</ul>}
         </td>)}
@@ -91,7 +91,7 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
 }
 
 export default function Comparison() {
-  const { entries, plan, report, sample, link, show, view: { hide, pair }, changeView } = useGarage();
+  const { entries, plan, report, sample, link, show, replies, view: { hide, pair }, changeView } = useGarage();
   const mobile = useNarrowScreen(700);
   const ranked = sortedEntries(entries);
   const selected = ranked.filter((e) => !hide.includes(e.offer.id));
@@ -110,7 +110,8 @@ export default function Comparison() {
   const gap = priceGap(first, second, plan.budget);
   const pending = context.find((entry) => !eligibleTotal(entry.check));
   const many = visible.length > 3;
-  const visit = comparable.find((item) => Number(item.check.budget_remaining) >= 0);
+  const provisional = visible.some((row) => replies.affected.includes(row.offer.id));
+  const visit = !provisional && comparable.find((item) => Number(item.check.budget_remaining) >= 0);
   return <div className="compare-page">
     <div className="page-heading">
       <div>
@@ -118,8 +119,8 @@ export default function Comparison() {
         <h1>Compare offers</h1>
       </div>
       {entries.length > 0 && <div className="button-line screen-only">
-        <button className="btn ghost" onClick={() => download(csv(visible), `outthedoor-${report.as_of}.csv`, "text/csv;charset=utf-8")}><Download />Export CSV</button>
-        <button className="btn ghost" onClick={() => window.print()}><Printer/>Print</button>
+        {!provisional && <><button className="btn ghost" onClick={() => download(csv(visible), `outthedoor-${report.as_of}.csv`, "text/csv;charset=utf-8")}><Download />Export CSV</button>
+        <button className="btn ghost" onClick={() => window.print()}><Printer/>Print</button></>}
         {!sample && <button className="btn primary" disabled={entries.length >= offerLimit}
           onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>}
       </div>}
@@ -161,7 +162,7 @@ export default function Comparison() {
               "Check the itemization before comparing totals"}</h2>
             <p>Choose two reviewed cash quotes to see the price difference.</p>
           </div>
-          {pending ? <button className="btn primary screen-only" onClick={() =>
+          {provisional ? <p>These are saved figures. Check recent replies before planning a visit.</p> : pending ? <button className="btn primary screen-only" onClick={() =>
             show({ kind: "details", original: plan, entry: pending })}>Review {pending.dealer} <ArrowRight/></button>
             : first && Number(first.check.budget_remaining) < 0 ?
               <button className="btn primary screen-only" onClick={() => show({ kind: "details", original: plan, entry: first })}>

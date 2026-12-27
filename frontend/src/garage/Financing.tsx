@@ -117,12 +117,12 @@ function Alternatives({ result, input, select }: { result: PaymentPlan; input: L
 }
 
 export default function Financing() {
-  const { plan, entries, link, sample } = useGarage();
+  const { plan, entries, link, sample, replies } = useGarage();
   const [params] = useSearchParams();
   const ready = sortedEntries(entries).filter((entry) => entry.check.rank);
   const requested = params.get("offer");
   const navigation = useLocation().key;
-  const preferred = requested || ready[0]?.offer.id || "";
+  const preferred = requested || (!replies.affected.length && ready[0]?.offer.id) || "";
   const choice = (id: string) => ({ id, basis: quoteBasis(ready.find((item) => item.offer.id === id)) });
   const [route, follow] = useState(navigation);
   const [selected, choose] = useState(() => choice(preferred));
@@ -240,7 +240,7 @@ export default function Financing() {
           }}>
             {changed && <option value="_changed:" disabled>Review updated quote</option>}
             {ready.map((e) => <option key={e.offer.id} value={e.offer.id}>
-              {e.dealer} · {e.offer.reference || e.vehicle} · {money(e.check.calculated_total)}
+              {e.dealer} · {e.offer.reference || e.vehicle} · {money(e.check.calculated_total)}{replies.affected.includes(e.offer.id) ? " · Check reply" : ""}
             </option>)}
             <option value="">Enter a different price</option>
           </select>

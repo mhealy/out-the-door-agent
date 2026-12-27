@@ -192,21 +192,22 @@ function NextSteps() {
 }
 
 export function Overview() {
-  const { sample, entries } = useGarage();
+  const { sample, entries, replies } = useGarage();
   const narrow = useNarrowScreen(1010);
   const briefFirst = narrow && !sample && entries.length > 0;
+  const current = !replies.affected.length;
   return <>
     {sample ? <SampleIntro/> : <PurchaseHero />}
     <PossibleRevisions/>
-    <div className={sample || !entries.length ? "overview-grid" : "overview-grid active-purchase"}>
-      {briefFirst && <BuyingBrief />}
+    <div className={current ? (sample || !entries.length ? "overview-grid" : "overview-grid active-purchase") : "stack"}>
+      {briefFirst && current && <BuyingBrief />}
       <div className="stack">
         <OfferList />
         <FollowUps />
       </div>
       <div className="overview-side">
-        {!briefFirst && <BuyingBrief />}
-        <NextSteps />
+        {!briefFirst && current && <BuyingBrief />}
+        {current && <NextSteps />}
         {sample && !portable && <Link className="demo-entry" to="/agent">
           <span><strong>Agent demo</strong>
             <span>Try a guided search with simulated dealers.</span>

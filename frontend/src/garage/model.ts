@@ -93,6 +93,7 @@ export const listingSchema = listingFields.extend({
   url: link,
   notes: z.string().max(3000),
   quoteAt: z.iso.datetime().optional(),
+  checkLatest: z.literal(true).optional(),
   draft: draftSchema.optional(),
   messages: z.array(sentSchema).max(messageLimit).refine((items) =>
     items.slice(1).every((item) => !!item.outcome) &&

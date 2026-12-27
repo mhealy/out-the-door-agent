@@ -25,13 +25,15 @@ type Props = {
   asOf?: string;
   show: (panel: Panel | null) => void;
   commit: Commit;
+  affected: string[];
   stale: boolean;
 };
 
-export default function OfferDetails({ panel, show, commit, stale, entries, asOf }: Props) {
+export default function OfferDetails({ panel, show, commit, stale, entries, asOf, affected }: Props) {
   const { entry, original } = panel;
   const { offer, check } = entry;
   const { quote } = offer;
+  const pendingReply = affected.includes(offer.id);
   const sample = original.id === exampleId;
   const oldTexts = entry.history.filter((item) => item.quote.source).length;
   const { pending, error, run } = useAction();
@@ -41,7 +43,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     commit={commit} enterQuote={() => show({
       kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
     })}/>;
-  if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} entries={entries} stale={stale} commit={commit}/>;
+  if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} affected={affected} entries={entries} stale={stale} commit={commit}/>;
   const finish = !sample && needsOnlyReview(offer, check);
   if ((panel.kind === "details" || panel.kind === "verify") && stale) return <Modal title={entry.dealer} onClose={close}>
     <div className="modal-body stack"><Pending>Rechecking this offer…</Pending>
@@ -106,6 +108,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   }
   return <Modal title={entry.dealer} eyebrow={sample ? "Sample offer" : `Updated ${dateText(entry.updated)}`} onClose={close} busy={pending} wide>
     <div className="modal-body stack offer-detail">
+      {pendingReply && <p className="example-note"><strong>Check recent replies.</strong> A reply mentions this vehicle ID. Check the original before relying on the saved price.</p>}
       <div className="split">
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
         <Status check={check} />
@@ -164,10 +167,10 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
           {error && <Alert>{error}</Alert>}
         </div>}
       </section>}
-      {check.rank && <Link className="text-btn" to={`/financing?plan=${original.id}&offer=${offer.id}`} onClick={close}>
+      {check.rank && !pendingReply && <Link className="text-btn" to={`/financing?plan=${original.id}&offer=${offer.id}`} onClick={close}>
         <Calculator/>Estimate payments for this quote
       </Link>}
-      {check.rank && <Link className="text-btn" to={visitPath(original.id, offer.id)} onClick={close}>
+      {check.rank && !pendingReply && <Link className="text-btn" to={visitPath(original.id, offer.id)} onClick={close}>
         <ClipboardCheck/>Dealer visit sheet
       </Link>}
     </div>

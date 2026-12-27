@@ -28,7 +28,8 @@ export function PriceDifference({ gap }: { gap: Gap }) {
   const { lower, higher, rows, difference, caution } = gap;
   const [checked, confirm] = useState(false);
   const target = matchingTarget(gap, checked);
-  const { show, plan, link } = useGarage();
+  const { show, plan, link, replies } = useGarage();
+  const provisional = [lower, higher].some((entry) => replies.affected.includes(entry.offer.id));
   const [open, select] = useState<Part["kind"] | null>(null);
   const sharedDealer = sameDealer(lower, higher);
   function name(entry: Entry) {
@@ -44,7 +45,7 @@ export function PriceDifference({ gap }: { gap: Gap }) {
 
   return <section aria-label="Price difference" className="card price-gap">
     <div className="gap-summary">
-      <p className="kicker">Two reviewed cash quotes</p>
+      <p className="kicker">{provisional ? "Saved prices · Check recent replies" : "Two reviewed cash quotes"}</p>
       <h2 aria-live="polite" aria-atomic="true">{difference ?
         <><em>{money(difference / 100)}</em> less at {name(lower)}</>
         : <>Tied at <em>{money(lower.check.calculated_total)}</em></>}</h2>
@@ -55,11 +56,11 @@ export function PriceDifference({ gap }: { gap: Gap }) {
       </dl>
       {caution && <p className="gap-warning">{cautionText[caution]}</p>}
       {over && <p className="gap-warning screen-only">Both prices exceed your budget. Even the lower price is <strong>{money(-remaining / 100)} over budget</strong>.</p>}
-      {gap.canMatch && <label className="gap-check screen-only">
+      {!provisional && gap.canMatch && <label className="gap-check screen-only">
         <input type="checkbox" checked={checked} onChange={(event) => confirm(event.target.checked)}/>
         <span>I checked the trim, mileage, condition and registration terms. These cars are comparable for a price match.</span>
       </label>}
-      <div className="button-line screen-only">
+      {!provisional && <div className="button-line screen-only">
         {!over && (target || resume) && <button className="btn" onClick={() =>
           show({ kind: "draft", original: plan, entry: higher, priceMatch: draft })}>
           <MessageSquareText/>
@@ -70,7 +71,7 @@ export function PriceDifference({ gap }: { gap: Gap }) {
         })}>
           <MessageSquareText/>{lower.draft || currentRequest(lower) ? "Review messages" : "Ask for a lower price"}
         </button> : <Link className="text-btn" to={link("/financing") + "&offer=" + lower.offer.id}><Calculator/>Estimate payments</Link>}
-      </div>
+      </div>}
     </div>
     <div className="gap-chart">
       <h3>{name(higher)} vs. {name(lower)}</h3>

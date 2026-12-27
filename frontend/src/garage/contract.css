@@ -8,6 +8,7 @@
 .contract-form .stack { gap: 19px; }
 .contract-label p { margin-top: 7px; }
 .contract-form select { text-overflow: ellipsis; }
+.contract-form .example-note { display: block; }
 .contract-form .example-note p { margin-top: 5px; }
 .contract-form .field + .contract-label { padding-top: 20px; border-top: 1px solid var(--line); }
 .contract-toggle { display: flex; align-items: center; gap: 10px; font-weight: 590; font-size: 14px; cursor: pointer; min-height: 26px; }
@@ -25,6 +26,15 @@
 .contract-context { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-block: -4px 19px; color: #435f56; }
 .contract-context strong { white-space: nowrap; color: var(--green); }
 .contract-result { gap: 0; overflow: hidden; margin-bottom: 22px; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
+.contract-order {
+  margin: 0 0 18px; padding: 17px var(--inset); background: #fff6e6;
+  border: 1px solid #e8cda6; border-radius: 16px; color: #703a0e; break-inside: avoid;
+}
+.contract-order h2 { display: flex; gap: 8px; align-items: center; font-size: 18px; }
+.contract-order h2 svg { flex: none; }
+.contract-order ul { margin: 9px 0; padding-left: 1.15em; line-height: 1.5; font-size: 15px; }
+.contract-order p { font-size: 14px; line-height: 1.45; font-weight: 560; }
+.contract-summary .rate-alert { margin-top: 10px; padding: 12px; border-radius: 10px; background: #ffffff14; }
 .contract-timeline, .contract-summary { display: flex; flex-direction: column; justify-content: center; }
 .contract-summary { color: white; background: radial-gradient(ellipse at bottom left, #176457, transparent 80%), #073d37; }
 .contract-summary .kicker { color: #c6e6dc; }
@@ -96,6 +106,10 @@
 }
 @media print {
   .contract-page { --inset: 8pt; }
+  .contract-order { color: var(--ink); padding: 6pt 9pt; margin-bottom: 5pt; border-color: #9e8b65; }
+  .contract-order h2 { font-size: 12pt; }
+  .contract-order ul, .contract-order p { margin: 3pt 0; font-size: 9pt; line-height: 1.35; }
+  .contract-summary .rate-alert { margin-top: 4pt; padding: 0; }
   .contract-page .contract-context { font-size: 9pt; margin: 0 0 7pt; }
   .contract-page svg { display: none; }
   .contract-result, .contract-grid { gap: 10pt; padding: 0; align-items: start; margin-bottom: 10pt; }

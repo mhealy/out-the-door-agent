@@ -67,6 +67,7 @@ export type ContractInput = ReturnType<typeof contractInput>;
 const dollars = z.string().regex(/^-?\d{1,12}(\.\d{1,2})?$/);
 const comparison = z.object({ expected: dollars, actual: dollars, difference: dollars });
 const response = z.object({
+  rate_issue: z.enum(["zero_apr", "zero_charge"]).nullish(),
   trade_equity: dollars, borrowing: comparison, disclosure: comparison, schedule: comparison,
   periods: z.array(z.object({
     start: z.number().int(), end: z.number().int(), amount: dollars, subtotal: dollars, change: dollars.nullable(),
@@ -110,6 +111,9 @@ export function readContract(raw: unknown, input: ContractInput): ContractCheck 
       !matches(result.disclosure, financed + cents(input.finance_charge), total) ||
       !matches(result.schedule, total, payments)) invalid();
   const terms = input.terms;
+  const rateIssue = terms && Number(terms.actual_apr) === 0 && cents(input.finance_charge) > 0 ? "zero_apr"
+    : terms && Number(terms.actual_apr) > 0 && !cents(input.finance_charge) ? "zero_charge" : null;
+  if (rateIssue !== (result.rate_issue ?? null)) invalid();
   const thousandths = (rate: string) => Math.round(Number(rate) * 1000);
   if (terms ? !result.terms || result.terms.month_change !== count - terms.expected_months ||
       thousandths(result.terms.apr_change) !== thousandths(terms.actual_apr) - thousandths(terms.expected_apr)
@@ -120,6 +124,11 @@ export function readContract(raw: unknown, input: ContractInput): ContractCheck 
 export function contractQuestions(result: ContractCheck, input: ContractInput) {
   const { borrowing, disclosure, schedule, periods, terms } = result;
   const lines: string[] = [];
+  if (result.rate_issue === "zero_apr") {
+    lines.push(`Could you explain the ${money(input.finance_charge, true)} finance charge on a contract showing 0% APR?`);
+  } else if (result.rate_issue === "zero_charge") {
+    lines.push(`How does the ${input.terms?.actual_apr}% APR fit with a zero finance charge?`);
+  }
   const delta = cents(borrowing.difference);
   if (delta) {
     lines.push(`The amount financed is ${money(Math.abs(delta) / 100, true)} ${delta > 0 ? "higher" : "lower"} than I expected. Could you show each fee, product, credit and adjustment in the itemization?`);

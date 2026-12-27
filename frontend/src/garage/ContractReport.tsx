@@ -3,32 +3,55 @@ import { ArrowUpRight, BadgeCheck, CircleAlert, MessageSquareText, ShieldCheck }
 
 import { contractQuestions, type ContractCheck, type ContractInput } from "./contract";
 import { cents } from "./model";
+import type { VisitFinding } from "./order";
 import { CopyButton, dateText, money } from "./ui";
 
-type Figures = { input: ContractInput; check: ContractCheck };
+type Figures = { input: ContractInput; check: ContractCheck; quoted: boolean; findings: VisitFinding[] };
 type Props = Figures & { asOf: string; description: string; practice: boolean };
 const exact = (value: string | number) => money(value, true);
 
-function Summary({ check }: Figures) {
+export function OrderWarnings({ findings, quoted }: Pick<Figures, "findings" | "quoted">) {
+  if (!findings.length) return null;
+  return <section className="contract-order" aria-label="Order still needs review">
+    <h2><CircleAlert size={20}/>Order still needs review</h2>
+    <ul>{findings.map(({ detail }) => <li key={detail}>{detail}</li>)}</ul>
+    <p>{quoted ? "Loan math uses your reviewed quote. Resolve the order before signing." :
+      "These checks come from the visit. Verify the price you entered against the final order."}</p>
+  </section>;
+}
+
+function Summary({ check, input, quoted, findings }: Figures) {
   const { borrowing, disclosure, schedule, terms } = check;
   const first = [borrowing, disclosure, schedule].find((item) => cents(item.difference) !== 0);
   const change = first ? cents(first.difference) : 0;
   const direction = change > 0 ? "more" : "less";
   const type = first === borrowing ? "financed" : first === disclosure ? "in the stated total" : "in scheduled payments";
   const rate = Number(terms?.apr_change);
+  const rateAlert = check.rate_issue === "zero_apr" ? "Check the 0% APR" :
+    check.rate_issue === "zero_charge" ? "Check the zero finance charge" : null;
+  const changedTerms = !!(rate || terms?.month_change);
   return <div className="contract-summary">
     <p className="kicker">{first ? "Difference to explain" : "Disclosure math"}</p>
     <h2>{first
       ? <><em>{money(Math.abs(change) / 100)}</em> {direction} {type}</>
-      : "All three totals agree"}</h2>
+      : rateAlert ?? (findings.length ? "Math matches, order unresolved"
+        : changedTerms ? "Loan terms changed" : "All three totals agree")}</h2>
     {first ? <p>{first === borrowing
-      ? <>Based on the order, you’d finance <strong>{exact(borrowing.expected)}</strong>. The contract shows <strong>{exact(borrowing.actual)}</strong>.</>
+      ? <>Based on {quoted ? "the quote" : "your figures"}, you’d finance <strong>{exact(borrowing.expected)}</strong>. The contract shows <strong>{exact(borrowing.actual)}</strong>.</>
       : first === disclosure
         ? <>Amount financed plus the finance charge comes to <strong>{exact(disclosure.expected)}</strong>. The disclosed total is <strong>{exact(disclosure.actual)}</strong>.</>
         : <>The schedule adds up to <strong>{exact(schedule.actual)}</strong> against a disclosed total of <strong>{exact(schedule.expected)}</strong>.</>}</p>
-      : <p>Borrowing, finance charge and payments reconcile. Review due dates, products and payoff conditions before signing.</p>}
+      : <p>{changedTerms && !rateAlert && !findings.length ? "All three totals agree. " : ""}
+        Borrowing, finance charge and scheduled payments add up using {quoted ? "the quoted price" : "your figures"}.</p>}
+    {rateAlert && <p className="rate-alert">
+      {first && <strong>{rateAlert}. </strong>}
+      {check.rate_issue === "zero_apr"
+        ? <>The disclosure shows <strong>{exact(input.finance_charge)}</strong> in finance charges at 0% APR.</>
+        : <>The disclosure shows <strong>{input.terms?.actual_apr}% APR</strong> with no finance charge.</>}
+      {" "}Ask the lender to explain both figures before signing.
+    </p>}
     {terms && <div className="contract-terms">
-      <p>{rate ? `${Math.abs(rate)} percentage point${Math.abs(rate) === 1 ? "" : "s"} ${rate > 0 ? "higher" : "lower"} APR` : "APR unchanged"}</p>
+      {!rateAlert && <p>{rate ? `${Math.abs(rate)} percentage point${Math.abs(rate) === 1 ? "" : "s"} ${rate > 0 ? "higher" : "lower"} APR` : "APR unchanged"}</p>}
       <p>{terms.month_change ? `${Math.abs(terms.month_change)} month${Math.abs(terms.month_change) === 1 ? "" : "s"} ${terms.month_change > 0 ? "longer" : "shorter"}` : "Term unchanged"}</p>
     </div>}
   </div>;
@@ -73,7 +96,7 @@ function Reconciliation({ label, check, children }: {
   </li>;
 }
 
-function Numbers({ check, input }: Figures) {
+function Numbers({ check, input, quoted }: Figures) {
   const { borrowing, disclosure, schedule } = check;
   const adjustments = [
     ["Cash down", input.down, "−"], ["Trade allowance", input.trade_value, "−"],
@@ -85,7 +108,7 @@ function Numbers({ check, input }: Figures) {
     <ul>
       <Reconciliation label="Amount financed" check={borrowing}>
         <dl className="contract-ledger">
-          <div className="split"><dt>Agreed price</dt><dd>{exact(input.price)}</dd></div>
+          <div className="split"><dt>{quoted ? "Reviewed quote" : "Starting price"}</dt><dd>{exact(input.price)}</dd></div>
           {adjustments.filter(([label, amount]) => label === "Cash down" || cents(amount)).map(([label, amount, sign]) =>
             <div key={label} className="split"><dt>{label}</dt><dd>{cents(amount) ? sign : ""}{exact(amount)}</dd></div>)}
           <div className="split"><dt>Expected</dt><dd>{exact(borrowing.expected)}</dd></div>
@@ -109,22 +132,24 @@ function Numbers({ check, input }: Figures) {
   </section>;
 }
 
-export function ContractReport({ input, check, description, asOf, practice }: Props) {
-  const questions = contractQuestions(check, input);
+export function ContractReport({ input, check, description, asOf, practice, quoted, findings }: Props) {
+  const figures = { input, check, quoted, findings };
+  const questions = [...findings.map((finding) => finding.question), ...contractQuestions(check, input)];
   return <section role="region" aria-label="Contract findings" className="contract-report">
     <p className="contract-context">
       <ShieldCheck size={16}/><strong>Private copy</strong> · {practice && !description.startsWith("Practice") && "Sample · "}{description} · {dateText(asOf)}
     </p>
+    <OrderWarnings quoted={quoted} findings={findings}/>
     <div className="card contract-result">
-      <Summary input={input} check={check}/>
-      <PaymentTimeline input={input} check={check}/>
+      <Summary {...figures}/>
+      <PaymentTimeline {...figures}/>
     </div>
     <div className="contract-grid">
-      <Numbers input={input} check={check}/>
+      <Numbers {...figures}/>
       <section className="card contract-questions">
         <h2><MessageSquareText/>What to ask before signing</h2>
         <ol>{questions.map((text, i) => <li key={i}>{text}</li>)}</ol>
-        {questions.length <= 5 && check.periods.length <= 5 && <div className="print-only contract-response">
+        {findings.length === 0 && questions.length <= 5 && check.periods.length <= 5 && <div className="print-only contract-response">
           <strong>Notes from the finance office</strong>
           <span/><span/><span/><span/>
         </div>}

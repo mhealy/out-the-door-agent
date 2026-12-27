@@ -5,7 +5,8 @@ import { ArrowLeft, FilePenLine, Printer, RotateCcw } from "lucide-react";
 import { quoteBasis } from "./continuity";
 import { checkContract } from "./api";
 import { contractInput, emptyContract, exampleContract, readContract, type ContractFields, type ContractInput } from "./contract";
-import { ContractReport } from "./ContractReport";
+import { ContractReport, OrderWarnings } from "./ContractReport";
+import type { VisitFinding } from "./order";
 import { DisclosureForm } from "./DisclosureForm";
 import { Alert, dateText, money } from "./ui";
 import { eligibleTotal, sortedEntries, useGarage } from "./workspace";
@@ -53,7 +54,9 @@ function useSources(visitId?: string) {
   return sources;
 }
 
-export default function LoanContract({ visitId, onBack }: { visitId?: string; onBack?: () => void }) {
+export default function LoanContract({ visitId, onBack, findings = [] }: {
+  visitId?: string; onBack?: () => void; findings?: VisitFinding[];
+}) {
   const { sample, link, report } = useGarage();
   const sources = useSources(visitId);
   const [original, select] = useState(() => {
@@ -137,6 +140,7 @@ export default function LoanContract({ visitId, onBack }: { visitId?: string; on
         </> : <button className="btn ghost" onClick={() => switchTo("custom")}><RotateCcw/>Start blank</button>}
       </div>
     </div>
+    {!data && !changed && <OrderWarnings findings={findings} quoted={source?.kind === "cash"}/>}
     {changed || !source ? <section className="card pause">
       <Alert>The starting point changed or is no longer available. Recheck the price and terms before comparing this contract.</Alert>
       {modified && <button className="btn primary" onClick={detach}>
@@ -145,6 +149,7 @@ export default function LoanContract({ visitId, onBack }: { visitId?: string; on
       {source && <button className="btn ghost" onClick={() => switchTo(source.id)}>Start from the current offer</button>}
     </section> : submitted && data ?
       <ContractReport input={submitted.input} check={data} asOf={report.as_of} description={source.description}
+        findings={findings} quoted={source.kind === "cash" || source.kind === "finance"}
         practice={source.kind === "practice" || (sample && source.kind !== "custom")} /> :
       <DisclosureForm fields={fields} update={(patch) => { markModified(true); edit({ ...fields, ...patch }); }}
         option={source.kind === "option"} fixed={fixed}
@@ -159,7 +164,7 @@ export default function LoanContract({ visitId, onBack }: { visitId?: string; on
         {(source.kind === "cash" || source.kind === "finance") && <div className="example-note">
           <strong>{source.description}</strong>
           <p>{source.kind === "cash" ? "Confirm the cash price also applies with financing." : "Confirm the exact financing conditions."}
-            {" "}This starts from the reviewed quote{visitId && ", before any changes you noted on the visit sheet"}.</p>
+            {" "}This starts from the reviewed quote.</p>
         </div>}
       </DisclosureForm>}
   </div>;

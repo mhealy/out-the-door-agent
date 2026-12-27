@@ -53,7 +53,7 @@ export type Sheet = NonNullable<ReturnType<typeof prepareSheet>>;
 
 export function sheetText(sheet: Sheet) {
   return [
-    `${sheet.sample ? "Sample · " : ""}Written cash quote · ${dateText(sheet.asOf)}`,
+    `${sheet.sample ? "Sample · " : ""}Written cash quote · Checked ${dateText(sheet.asOf)}`,
     sheet.dealer,
     [sheet.vehicle, sheet.color, sheet.reference].filter(Boolean).join(" · "),
     "",

@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck, FileSearch, Printer, ShieldCheck } from "lucide-react";
 
 import { quoteBasis } from "./continuity";
 import { CopyButton, dateText, money, MoneyField, Pending } from "./ui";
 import { orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
-import { auditOrder, type Addition, type Audit, type Mark } from "./order";
+import { auditOrder, visitFindings, type Addition, type Audit, type Mark } from "./order";
 import { OrderBreakdown, OrderLines } from "./OrderReview";
 import { useGarage } from "./workspace";
 import { differingPositions, referenceKey, vinWarning } from "./vehicleReference";
@@ -77,15 +77,28 @@ function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read 
     {(started || reference === "different" || !!delta) && <OrderBreakdown sheet={sheet} audit={audit}
       mismatch={reference === "different"}/>}
     <button className="text-btn visit-jump" onClick={() => jumpTo("order-lines")}><ArrowUp/>Review quote items</button>
-    <p className="hint">These checks stay on this page. They don’t edit your quote or appear on the printout.</p>
+    <p className="hint">Order entries stay on this device. The quote copy and printout omit them. Open issues carry into the private contract check.</p>
   </section>;
 }
 
-function Visit({ sheet, openContract }: { sheet: Sheet; openContract: () => void }) {
-  const [marks, setMarks] = useState<Mark[]>(() => sheet.lines.map(() => null));
+function useOrder(sheet: Sheet | null) {
+  const [marks, setMarks] = useState<Mark[]>(() => sheet?.lines.map(() => null) ?? []);
   const [additions, setAdditions] = useState<Addition[]>([]);
   const [amount, setAmount] = useState("");
   const [id, setId] = useState("");
+  function reset(current: Sheet) {
+    setMarks(current.lines.map(() => null));
+    setAdditions([]);
+    setAmount("");
+    setId("");
+  }
+  return { marks, setMarks, additions, setAdditions, amount, setAmount, id, setId, reset };
+}
+
+function Visit({ sheet, openContract, order }: {
+  sheet: Sheet; openContract: () => void; order: ReturnType<typeof useOrder>;
+}) {
+  const { marks, setMarks, additions, setAdditions, amount, setAmount, id, setId } = order;
   const [reading, read] = useState(false);
   const started = marks.some(Boolean) || additions.length > 0;
   const audit = auditOrder(sheet, marks, additions, amount);
@@ -105,7 +118,7 @@ function Visit({ sheet, openContract }: { sheet: Sheet; openContract: () => void
       <section className="card visit-quote">
         <div className="visit-banner">
           <div>
-            <p className="kicker">{sheet.sample && "Sample · "}As of {dateText(sheet.asOf)}</p>
+            <p className="kicker">{sheet.sample && "Sample · "}Checked {dateText(sheet.asOf)}</p>
             <h2>{sheet.dealer}</h2>
             <p>{[sheet.vehicle, sheet.color].filter(Boolean).join(" · ")}</p>
             {sheet.reference && <p className="visit-id">VIN or stock · {sheet.reference}</p>}
@@ -156,6 +169,7 @@ export default function DealerVisit() {
   const location = useLocation();
   const navigate = useNavigate();
   const contract = params.get("step") === "loan";
+  const [loanOpened, setLoanOpened] = useState(contract);
   const returning = useRef(false);
   useEffect(() => {
     const restore = returning.current && !contract;
@@ -167,6 +181,7 @@ export default function DealerVisit() {
   function openContract() {
     const next = new URLSearchParams(params);
     next.set("step", "loan");
+    setLoanOpened(true);
     setParams(next, { state: { fromVisit: true } });
   }
   function back() {
@@ -178,9 +193,13 @@ export default function DealerVisit() {
     }
   }
   const entry = plan.id === params.get("plan") ? entries.find((e) => e.offer.id === params.get("offer")) : null;
-  const sheet = entry && prepareSheet(entry, report.as_of, sample);
+  const sheet = entry ? prepareSheet(entry, report.as_of, sample) : null;
   const basis = quoteBasis(entry ?? undefined);
   const [original, accept] = useState(basis);
+  const order = useOrder(sheet);
+  const findings = sheet && original === basis && contract
+    ? visitFindings(sheet, auditOrder(sheet, order.marks, order.additions, order.amount), order.id)
+    : [];
   const unavailable = <section className="card empty-offers">
     <h1>No current visit sheet</h1>
     <p>Choose a current, reviewed cash quote in this browser. Expired and incomplete offers need a fresh review.</p>
@@ -189,17 +208,19 @@ export default function DealerVisit() {
   // Keep transient order marks mounted through both browser and in-app
   // navigation. Never put figures, entered IDs or contract details in history.
   return <>
-    {contract && <LoanContract visitId={params.get("offer") ?? "unavailable"} onBack={back}/>}
+    {(loanOpened || contract) && <Activity mode={contract ? "visible" : "hidden"}>
+      <LoanContract visitId={entry?.offer.id ?? "unavailable"} onBack={back} findings={findings}/>
+    </Activity>}
     <div hidden={contract}>
       {!sheet ? unavailable : original !== basis ? <section className="card empty-offers">
         <h1>This quote changed</h1>
         <p>Check the updated quote before comparing your order. Earlier checks don’t apply to this version.</p>
         <p>{sheet.dealer} · {sheet.vehicle} · {money(sheet.total, true)}</p>
         <div className="button-line">
-          <button className="btn primary" onClick={() => accept(basis)}>Start a new visit</button>
+          <button className="btn primary" onClick={() => { order.reset(sheet); setLoanOpened(false); accept(basis); }}>Start a new visit</button>
           <Link className="btn ghost" to={link("/")}>Back to offers</Link>
         </div>
-      </section> : <Visit sheet={sheet} openContract={openContract}/>}
+      </section> : <Visit sheet={sheet} order={order} openContract={openContract}/>}
     </div>
   </>;
 }

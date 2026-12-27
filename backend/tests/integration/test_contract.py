@@ -30,6 +30,38 @@ def check(**changes):
     return response.json()
 
 
+@pytest.mark.parametrize(
+    ("apr", "charge", "payment", "total", "warning"),
+    [
+        ("0", "3000", "550", "33000", "zero_apr"),
+        ("0.000", "3000.00", "550", "33000", "zero_apr"),
+        ("5.75", "0", "500", "30000", "zero_charge"),
+        ("0", "0", "500", "30000", None),
+        ("4.5", "3000", "550", "33000", None),
+        (None, "3000", "550", "33000", None),
+    ],
+)
+def test_zero_rate_or_charge_disagreement_is_independent_of_balanced_disclosures(
+    apr, charge, payment, total, warning
+):
+    result = check(
+        price="30000",
+        down="0",
+        trade_value="0",
+        trade_payoff="0",
+        amount_financed="30000",
+        finance_charge=charge,
+        total_of_payments=total,
+        payments=[{"count": 60, "amount": payment}],
+        terms={"expected_apr": apr, "actual_apr": apr, "expected_months": 60}
+        if apr
+        else None,
+    )
+    for group in ("borrowing", "disclosure", "schedule"):
+        assert Decimal(result[group]["difference"]) == 0
+    assert result["rate_issue"] == warning
+
+
 def test_contract_keeps_three_independent_checks_and_exposes_last_increase():
     result = check()
     assert result["trade_equity"] == "-2000"

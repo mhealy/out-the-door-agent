@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditOrder, orderQuestions, type Addition, type Mark } from "./order";
+import { auditOrder, visitFindings, orderQuestions, type Addition, type Mark } from "./order";
 import type { Sheet } from "./visit";
 
 const sheet: Sheet = {
@@ -28,6 +28,37 @@ describe("checking the actual order against a written quote", () => {
     expect(auditOrder(sheet, same, [{ ...extra, name: " " }], sheet.total).itemTotal).toBeNull();
     expect(auditOrder(sheet, same, [], "").remainder).toBeNull();
     expect(auditOrder(sheet, same, [], "1.234").remainder).toBeNull();
+  });
+
+  it("passes only differences and questions, never IDs or private order details, to the loan check", () => {
+    const findings = visitFindings(sheet, auditOrder(sheet, same, [], "26000.10"), "PRIVATE-STOCK");
+    const text = JSON.stringify(findings);
+    expect(text).toMatch(/Vehicle ID differs/);
+    expect(text).toContain("$1,000.00 above");
+    expect(text).toMatch(/unexplained/);
+    expect(text).not.toMatch(/PRIVATE|AB123|Civic|Test Motors|26,000/);
+    expect(findings.every((finding) => finding.question.endsWith("?"))).toBe(true);
+    const withoutTotal = visitFindings(sheet, auditOrder(sheet, [], [], ""), "PRIVATE-STOCK");
+    expect(JSON.stringify(withoutTotal)).toContain("Vehicle ID differs");
+    expect(JSON.stringify(withoutTotal)).toMatch(/total|order/i);
+    expect(visitFindings(sheet, auditOrder(sheet, same, [], sheet.total), sheet.reference)).toEqual([]);
+    const sampleVin = "KM8JCDD10SU000001";
+    const invalid = visitFindings({ ...sheet, reference: sampleVin }, auditOrder(sheet, same, [], sheet.total), sampleVin);
+    expect(JSON.stringify(invalid)).toContain("Check the VIN");
+    expect(JSON.stringify(invalid)).not.toContain(sampleVin);
+  });
+
+  it("warns when changes cancel out, or when the order is still incomplete", () => {
+    const item = { ...extra, name: "Private item", amount: "500" };
+    const audit = auditOrder(sheet, [{ amount: "24000" }, ...same.slice(1)], [item], sheet.total);
+    const text = JSON.stringify(visitFindings(sheet, audit, sheet.reference));
+    expect(text).toContain("2 changed items");
+    expect(text).not.toContain("Private item");
+    const missing = JSON.stringify(visitFindings(sheet, auditOrder(sheet, ["same"], [], sheet.total), ""));
+    expect(missing).toContain("3 unchecked");
+    expect(missing).toContain("vehicle ID");
+    const changed = JSON.stringify(visitFindings(sheet, auditOrder(sheet, same, [], "25000.09"), sheet.reference));
+    expect(changed).toContain("$0.01 below");
   });
 
   it("catches offsetting fees even when the bottom lines match exactly", () => {

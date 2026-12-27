@@ -1,6 +1,7 @@
 import { amountSchema, cents } from "./model";
 import { money } from "./ui";
-import { orderDifference, type Sheet } from "./visit";
+import { orderDifference, orderReference, type Sheet } from "./visit";
+import { vinWarning } from "./vehicleReference";
 
 export type Mark = "same" | { amount: string } | null;
 export type Addition = { id: string; name: string; amount: string; credit: boolean };
@@ -37,6 +38,47 @@ export function auditOrder(sheet: Sheet, marks: Mark[], additions: Addition[], t
 
 export type Audit = ReturnType<typeof auditOrder>;
 export const dollars = (value: number) => money(value / 100, true);
+
+export type VisitFinding = { detail: string; question: string };
+
+// Only these differences travel from the local order check to the contract
+// screen and its private printout. Never attach an entered ID or a line label.
+export function visitFindings(sheet: Sheet, audit: Audit, entered: string): VisitFinding[] {
+  const findings: VisitFinding[] = [];
+  const id = orderReference(sheet.reference, entered);
+  const warning = vinWarning(entered, sheet.vehicle);
+  if (id !== "same" || warning) findings.push({
+    detail: id === "different" ? "Vehicle ID differs between the order and quote."
+      : warning ? "Check the VIN on the order against the car."
+      : "The vehicle ID hasn’t been matched to the order.",
+    question: "Can we match the vehicle ID on the quote, order and contract to the car?",
+  });
+  const { totalChange, changes, incomplete, remainder } = audit;
+  if (totalChange) {
+    const gap = dollars(Math.abs(totalChange));
+    const direction = totalChange > 0 ? "above" : "below";
+    findings.push({
+      detail: `The order is ${gap} ${direction} the quote.${remainder === totalChange ? " The difference is unexplained by the checked lines." : ""}`,
+      question: `Why is the order total ${gap} ${direction} the written quote?`,
+    });
+  } else if (totalChange == null) findings.push({
+    detail: "The order total hasn’t been checked.",
+    question: "What is the total on the order before down payment, trade and financing?",
+  });
+  if (remainder && remainder !== totalChange) findings.push({
+    detail: `The order lines leave ${dollars(Math.abs(remainder))} unexplained.`,
+    question: "Could you reconcile the itemized costs with the order total?",
+  });
+  if (changes.length) findings.push({
+    detail: `${changes.length} changed item${changes.length === 1 ? "" : "s"}${totalChange === 0 ? " despite matching totals" : " on the order"}.`,
+    question: "Could you explain every changed fee, product and credit on the order?",
+  });
+  if (incomplete) findings.push({
+    detail: `${incomplete} unchecked order item${incomplete === 1 ? "" : "s"}.`,
+    question: "Can we review the remaining order items against the quote?",
+  });
+  return findings;
+}
 
 export function orderQuestions(sheet: Sheet, audit: Audit, vehicleMismatch: boolean) {
   const questions = [

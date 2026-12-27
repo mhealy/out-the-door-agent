@@ -93,6 +93,82 @@ test("disclosure entry from a visit keeps order notes out of the calculation and
   await expect(page.getByRole("heading", { name: "Check the buyer’s order" })).toBeFocused();
 });
 
+test("a matching disclosure cannot conceal the order gap or a different vehicle", async ({ page }) => {
+  await page.goto("/");
+  await button(page, "Use my quotes").click();
+  await button(page, "Check a quote first").click();
+  await field(page, "Dealer text").fill("Stock #EV-240. Selling price $37,950. Doc fee $225. " +
+    "Tax, title and license $2,140. No add-ons, financing or trade required. OTD $40,315.");
+  await button(page, "Check quote").click();
+  await button(page, "Save to garage").click();
+  await field(page, "Dealer name").fill("River Motors");
+  await field(page, "Vehicle").fill("2026 Electric SUV");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save offer").click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  const checks = page.locator(".quoted-line input");
+  await expect(checks).toHaveCount(3);
+  for (const line of await checks.all()) await line.check();
+  await field(page, "Buyer’s order total").fill("41315");
+  const id = field(page, "VIN or stock number on order");
+  const vin = await id.getAttribute("placeholder");
+  await id.fill("PRIVATE-ORDER-ID");
+  await button(page, "Check a loan contract").click();
+  const alert = page.getByRole("region", { name: "Order still needs review" });
+  await expect(alert).toContainText("Vehicle ID differs");
+  await expect(alert).toContainText("$1,000.00 above");
+  await expect(alert).toContainText("unexplained");
+  expect(page.url()).not.toContain("PRIVATE");
+  await expect(field(page, "Out-the-door price")).toHaveValue("40315");
+  await field(page, "Cash down").fill("10315");
+  await enterDisclosure(page);
+  const request = page.waitForRequest(path);
+  await button(page, "Check these figures").click();
+  expect((await request).postData()).not.toMatch(/41315|PRIVATE|1000|Baytown/);
+  await expect(result(page)).toContainText("Vehicle ID differs");
+  await expect(result(page)).toContainText("$1,000.00 above");
+  await expect(result(page)).toContainText("Reviewed quote");
+  await expect(result(page)).not.toContainText("All three totals agree");
+  await expect(result(page)).not.toContainText("Agreed price");
+  await expect(result(page).locator("ol")).toContainText("vehicle");
+  await expect(result(page).locator("ol")).toContainText("$1,000.00");
+  await expect(result(page).locator("ol")).not.toContainText("PRIVATE");
+  await expectAccessible(page);
+  const pdf = await printedText(page, 1);
+  expect(pdf).toContain("Vehicle ID differs");
+  expect(pdf).toContain("$1,000.00");
+  expect(pdf).not.toMatch(/41,315|PRIVATE-ORDER|10,315.*budget/);
+  await button(page, "Back to visit").click();
+  await expect(id).toHaveValue("PRIVATE-ORDER-ID");
+  await id.fill(vin!);
+  await field(page, "Buyer’s order total").fill("40315");
+  await button(page, "Check a loan contract").click();
+  await expect(result(page)).toContainText("All three totals agree");
+  await expect(alert).toHaveCount(0);
+});
+
+test("question a zero APR with a finance charge even when all totals match", async ({ page }) => {
+  await page.goto("/financing/contract");
+  await button(page, "Start blank").click();
+  await field(page, "Out-the-door price").fill("30000");
+  await field(page, "Cash down").fill("0");
+  await page.getByRole("checkbox", { name: "Compare APR and term" }).check();
+  await field(page, "Expected APR (%)").fill("0");
+  await field(page, "Contract APR (%)").fill("0");
+  await page.getByRole("spinbutton", { name: "Expected term (months)" }).fill("60");
+  await enterDisclosure(page);
+  await button(page, "Check these figures").click();
+  await expect(result(page)).not.toContainText("All three totals agree");
+  await expect(result(page)).not.toContainText("APR unchanged");
+  await expect(result(page).locator(".contract-summary")).toContainText("Check the 0% APR");
+  await expect(result(page).locator(".contract-summary")).toContainText("$3,000.00");
+  await expect(result(page).locator("ol")).toContainText("0% APR");
+  await expectAccessible(page);
+  const pdf = await printedText(page, 1);
+  expect(pdf).toContain("0% APR");
+  expect(pdf).toContain("$3,000.00");
+});
+
 test("a manual agreement can change rate and term without an arithmetic discrepancy", async ({ page }) => {
   await page.goto("/financing/contract");
   await button(page, "Start blank").click();

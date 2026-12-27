@@ -1,6 +1,7 @@
 """Written monthly installment disclosures. No dealer or borrower identity."""
 
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -68,6 +69,7 @@ class TermCheck(BuyerModel):
 
 
 class ContractReview(BuyerModel):
+    rate_issue: Literal["zero_apr", "zero_charge"] | None
     trade_equity: Decimal
     borrowing: AmountCheck
     disclosure: AmountCheck

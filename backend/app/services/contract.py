@@ -39,7 +39,16 @@ def check_contract(contract: ContractRequest) -> ContractReview:
         months += group.count
 
     terms = contract.terms
+    # Flag an apparent contradiction for the buyer to ask about. We don't
+    # know payment dates or fees and cannot reconstruct the disclosed APR.
+    rate_issue = None
+    if terms:
+        if Decimal(terms.actual_apr) == 0 and contract.finance_charge > 0:
+            rate_issue = "zero_apr"
+        elif Decimal(terms.actual_apr) > 0 and contract.finance_charge == 0:
+            rate_issue = "zero_charge"
     return ContractReview(
+        rate_issue=rate_issue,
         trade_equity=equity,
         borrowing=_compare(planned, contract.amount_financed),
         disclosure=_compare(

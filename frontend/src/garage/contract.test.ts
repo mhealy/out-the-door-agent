@@ -92,6 +92,19 @@ describe("monthly installment disclosures", () => {
     expect(questions.join(" ")).toMatch(/11 increases/);
   });
 
+  it("requires agreement on rate warnings and includes a question when the APR is zero", () => {
+    const terms = { expected_apr: "0", actual_apr: "0.000", expected_months: 60 };
+    const input = { ...contractInput(exampleContract), terms };
+    const result = { ...sample, terms: { apr_change: "0", month_change: 0 } };
+    expect(() => readContract(result, input)).toThrow(/verify/i);
+    expect(() => readContract({ ...result, rate_issue: "zero_charge" }, input)).toThrow(/verify/i);
+    const report = readContract({ ...result, rate_issue: "zero_apr" }, input);
+    const questions = contractQuestions(report, input);
+    expect(questions[0]).toMatch(/0% APR/);
+    expect(questions[0]).toContain("$6,790.00");
+    expect(() => readContract({ ...sample, rate_issue: "zero_apr" }, contractInput(exampleContract))).toThrow(/verify/i);
+  });
+
   it("distinguishes a lower APR and a longer term without inventing a rate", () => {
     const terms = { expected_months: 48, expected_apr: "5.125", actual_apr: "5.1" };
     const input = { ...contractInput(exampleContract), terms };

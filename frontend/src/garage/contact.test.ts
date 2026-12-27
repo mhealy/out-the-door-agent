@@ -5,7 +5,7 @@ import { backup, readBackup } from "./library";
 import { blankListing, blankPlan, blankQuote, listingSchema, updateListing, type Listing } from "./model";
 import {
   addDays, closeRequest, collectFollowUps, currentDraft, currentRequest, draftSnapshot, logSent,
-  moveReminder, recordResponse, replyResult, saveDraft, withMessage,
+  moveReminder, recordResponse, replyResult, saveDraft, withMessage, counterAmount, trackedTarget,
 } from "./contact";
 
 const stamp = "2026-09-28T15:01:00.000Z";
@@ -20,6 +20,32 @@ const draft = draftSnapshot(listing, "27000", "counter", "Can we agree on $26,90
 const offer = { ...blankPlan(), name: "Family", listings: [listing], budget: "30000" };
 
 describe("requests the buyer tracks in the garage", () => {
+  it("only tracks one explicit dollar offer below the original total, preserving exact cents", () => {
+    for (const value of ["$26,900.00", "$26900", "$ 26,900", "$26,900.00."]) {
+      const body = "Thanks for the $27,000 quote. Can you do " + value + " out the door?";
+      expect(trackedTarget({ ...draft, body })).toBe("26900");
+    }
+    for (const body of ["Maybe $26,500?", "No amount", "$26,900.234", "$26,900 or $26,500?",
+      "$26,900k", "$26,900/mo", "$26,900+tax", "$26,900.00–$29,900", "CAD$26,900", "$26900.00%"]) {
+      expect(trackedTarget({ ...draft, body })).toBeNull();
+    }
+    expect(counterAmount("Thanks. $26,500.19 out the door?", "27000")).toBe("26500.19");
+  });
+
+  it("checks the actual message when logging an edit and withholds misleading comparisons in old backups", () => {
+    const body = "Could you do $26,500 out the door?";
+    const changed = { ...draft, body };
+    expect(() => logSent(listing, changed, due)).toThrow(/amount/i);
+    const item = logSent(listing, draft, due);
+    const legacy = { ...item, messages: [{ ...item.messages![0], body }] };
+    const received = closeRequest({ ...legacy, updated: sent }, "reply", sent);
+    expect(replyResult(received, "26700")).toEqual({ priceChange: -30000, targetGap: null });
+    expect(currentRequest(legacy)?.body).toBe(body);
+    const corrected = logSent(listing, { ...changed, target: "26500" }, due);
+    const updated = closeRequest({ ...corrected, updated: sent }, "reply", sent);
+    expect(replyResult(updated, "26700")?.targetGap).toBe(20000);
+  });
+
   it("distinguishes unsent drafts, open requests, a reminder and a closed conversation", () => {
     const prepared = saveDraft(listing, draft);
     expect(currentRequest(prepared)).toBeUndefined();
@@ -149,12 +175,12 @@ describe("requests the buyer tracks in the garage", () => {
 
   it("keeps an exact local record through a backup, including a replaced request, without multiple open requests", () => {
     const first = logSent(listing, draft, due, sent);
-    const next = logSent(first, { ...draft, body: "Following up" }, "2026-10-03", "2026-10-01T12:00:00.000Z");
+    const next = logSent(first, { ...draft, goal: "followup", target: null, body: "Following up" }, "2026-10-03", "2026-10-01T12:00:00.000Z");
     const plan = withMessage(offer, next);
     expect(JSON.parse(backup(offer)).version).toBe(1);
     expect(JSON.parse(backup(plan)).version).toBe(2);
     const restored = readBackup(backup(plan)).listings[0];
-    expect(restored.messages?.[0].body).toBe("Following up");
+    expect(restored.messages?.[0]).toMatchObject({ body: "Following up", target: null, goal: "followup" });
     expect(restored.messages?.[1]).toMatchObject({ body: draft.body, outcome: { kind: "replaced" } });
     expect(() => listingSchema.parse({ ...restored, messages: [...restored.messages!, ...first.messages!] })).toThrow();
     expect(() => saveDraft(listing, { ...draft, body: " " })).toThrow();

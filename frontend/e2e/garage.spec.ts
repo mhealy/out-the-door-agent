@@ -140,6 +140,54 @@ test("amount-first rows link to the exact source occurrence, including repeated 
   await expect(full).toContainText(source);
 });
 
+test("editing a counteroffer cannot reverse the result of a dealer reply", async ({ page }) => {
+  await start(page);
+  await field(page, "Dealer name").fill("Hilltop");
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(quote);
+  await useQuote(page);
+  await button(page, "Save offer").click();
+  const row = page.getByRole("button", { name: /Review Hilltop/ });
+  await row.click();
+  await button(page, "Draft message").click();
+  await field(page, "Message goal").selectOption("counter");
+  await field(page, "My out-the-door offer").fill("26975");
+  const draft = field(page, "Your draft");
+  const body = "Hello Hilltop, can you do $26,500 out the door on this exact car?";
+  await draft.fill(body);
+  await expect(button(page, "Copy message")).toHaveCount(0);
+  await expect(button(page, "Save draft")).toHaveCount(0);
+  await expect(dialog(page)).toContainText("Check the amount");
+  await button(page, "Track $26,500.00").click();
+  await expect(draft).toHaveValue(body);
+  await expect(field(page, "My out-the-door offer")).toHaveValue("26500");
+  await expectAccessible(page);
+  const sent = page.getByRole("checkbox", { name: /I sent this/ });
+  await sent.check();
+  await draft.fill(body + " Or maybe $26,000?");
+  await expect(button(page, "Record as sent")).toHaveCount(0);
+  await expect(button(page, "Track $26,000.00")).toHaveCount(0);
+  await expect(button(page, "Keep text without tracking a price")).toBeVisible();
+  await draft.fill(body);
+  await expect(sent).not.toBeChecked();
+  await sent.check();
+  await button(page, "Record as sent").click();
+  const queue = page.getByRole("region", { name: "Follow-ups" });
+  await expect(queue).toContainText("Asked for $26,500.00");
+  await queue.getByRole("button", { name: /Enter reply/ }).click();
+  await page.getByRole("button", { name: /New or revised quote/ }).click();
+  await field(page, "Dealer text (optional)").fill(quote.replace("24,500", "24,075").replace("27,125", "26,700"));
+  await button(page, "Find figures").click();
+  await button(page, "Use these figures").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save reply").click();
+  await expect(row).toContainText("26,700");
+  await page.reload();
+  await row.click();
+  await expect(dialog(page)).toContainText("$200.00 above your offer");
+  await expect(dialog(page)).not.toContainText("below your offer");
+});
+
 test("buyers control their drafts, reminders, replies and counteroffers", async ({ page }) => {
   const transmitted: string[] = [];
   page.on("request", (r) => { if (r.method() === "POST") transmitted.push(r.postData() ?? ""); });

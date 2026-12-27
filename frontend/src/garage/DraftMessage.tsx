@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarCheck, ChevronLeft, Save } from "lucide-react";
 import { useAction, type Commit } from "./actions";
-import { addDays, currentDraft, currentRequest, dayHere, draftSnapshot, logSent, saveDraft, withMessage } from "./contact";
+import { addDays, counterAmount, currentDraft, currentRequest, dayHere, draftSnapshot, logSent, saveDraft, withMessage } from "./contact";
 import { amountSchema, cents, exampleId, messageLimit, type Draft } from "./model";
 import { useCalendarDay } from "./useCalendarDay";
 import { Alert, CopyButton, Modal, MoneyField, money } from "./ui";
@@ -35,8 +35,10 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   const counter = purpose === "counter";
   const template = dealerMessage(entry, purpose, target);
   const body = edited ?? template;
-  const dirty = edited !== existing?.body || target !== initialTarget;
-  const valid = !!template && !!body.trim() && body.length <= 6000;
+  const dirty = edited !== existing?.body || target !== initialTarget || purpose !== (existing?.goal ?? goal);
+  const candidate = counter ? counterAmount(body, total) : null;
+  const mismatch = counter && !!template && !!body.trim() && (!candidate || cents(candidate) !== cents(target));
+  const valid = !!template && !!body.trim() && body.length <= 6000 && !mismatch;
   const full = entry.messages?.length === messageLimit;
 
 
@@ -86,15 +88,30 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
               if (resetTemplate()) setTarget(amount);
             }}/>}
         </div>}
-      {counter && <p className="hint">{match && target === match.total
+      {counter && !mismatch && <p className="hint">{match && target === match.total
         ? "This matches the other written price. You can change it. The draft leaves out the other dealer and your budget."
         : `Enter an amount below the reviewed total of ${money(total, true)}. Your budget stays out of the draft.`}</p>}
-      {counter && original.budget && amountSchema.safeParse(target).success && cents(target) > cents(original.budget) &&
+      {counter && existing && <p className="example-note">Saved counteroffers keep your chosen amount. Recheck any price you were matching against the latest quotes.</p>}
+      {counter && !mismatch && original.budget && amountSchema.safeParse(target).success && cents(target) > cents(original.budget) &&
         <p className="example-note">This counteroffer would still be {money((cents(target) - cents(original.budget)) / 100)} over your budget.</p>}
       {template && <label className="field">Your draft
         <textarea rows={12} value={body} maxLength={6000} readOnly={pending || stale}
           onChange={(event) => { setEdited(event.target.value); setSent(false); }} />
       </label>}
+      {mismatch && <section className="inset stack" role="status" id="draft-amount" tabIndex={-1}>
+        <h3>Check the amount</h3>
+        <p>The amount to track is {money(target, true)}. {candidate
+          ? "The draft shows a different price. Choose which amount to use or edit the message."
+          : "Use one clear dollar amount below the quote, or keep the message without tracking a price."}</p>
+        <div className="button-line">
+          {candidate && <button type="button" className="btn tinted" disabled={pending || stale}
+            onClick={() => { setTarget(candidate); setSent(false); }}>Track {money(candidate, true)}</button>}
+          <button type="button" className="text-btn" disabled={pending || stale}
+            onClick={() => { setEdited(body); setPurpose("negotiate"); setSent(false); }}>
+            Keep text without tracking a price
+          </button>
+        </div>
+      </section>}
       <p className="hint">Edit and copy the message to your own email or texts. OutTheDoor never sends it.{!sample && " Saved messages are private to this purchase and its backups."}</p>
       {!sample && full && <p className="example-note">This offer has {messageLimit} recorded messages. Delete an old message in its history to record another.</p>}
       {!sample && !stale && valid && !full && <>
@@ -114,6 +131,11 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
     </div>
     <footer className="modal-actions">
       <button className="btn ghost push-left" disabled={pending} onClick={() => exit(true)}><ChevronLeft />Offer</button>
+      {!stale && mismatch && <button className="btn primary" onClick={() => {
+        const notice = document.getElementById("draft-amount");
+        notice?.focus({ preventScroll: true });
+        notice?.scrollIntoView({ block: "center" });
+      }}>Check amount</button>}
       {!stale && valid && <>
         {!sample && <button className={sent ? "btn primary" : "btn tinted"} disabled={pending || (sent && (!due || due < today || full))} onClick={store}>
           {sent ? <><CalendarCheck/>Record as sent</> : <><Save/>Save draft</>}

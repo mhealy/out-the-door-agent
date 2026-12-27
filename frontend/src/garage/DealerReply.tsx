@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Archive, CalendarClock, Check, ChevronRight, FilePenLine, MessageSquare, PauseCircle } from "lucide-react";
 
 import { useAction, type Commit } from "./actions";
-import { canConfirm, currentRequest, recordResponse, type ResponseKind } from "./contact";
+import { canConfirm, currentRequest, recordResponse, trackedTarget, type ResponseKind } from "./contact";
 import { offerLimit, type Plan } from "./model";
 import { Alert, Modal, money } from "./ui";
 import type { Entry, Panel } from "./workspace";
@@ -59,7 +59,7 @@ export function DealerReply({ original, entry, show, commit, stale }: Props) {
       <div className="reply-car">
         <strong>{[entry.vehicle, entry.color, reference].filter(Boolean).join(" · ")}</strong>
         <span>{current ? `Current written total · ${money(current)}` : "No written total yet"}</span>
-        {request?.target && <span>You asked for {money(request.target)}. A new price needs a revised quote.</span>}
+        {trackedTarget(request) && <span>You asked for {money(request?.target)}. A new price needs a revised quote.</span>}
       </div>
       {changed && <Alert>This request has changed. Reopen the offer before recording the reply.</Alert>}
       {kind && result ? <>

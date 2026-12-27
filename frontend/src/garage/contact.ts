@@ -1,6 +1,6 @@
 import { archiveOffer } from "./archive";
 import {
-  cents, draftSchema, messageLimit, sentSchema, updateListing,
+  amountSchema, cents, draftSchema, messageLimit, sentSchema, updateListing,
   type Draft, type Listing, type Plan, type Sent,
 } from "./model";
 import { referenceKey } from "./vehicleReference";
@@ -47,8 +47,36 @@ export function currentRequest(item: Listing) {
   if (last && !last.outcome && matches(item, last)) return last;
 }
 
+// The editor may contain the dealer's starting price and one proposed
+// dollar amount. Never guess which of several new prices was offered, and
+// never change the tracked amount without the buyer choosing it.
+export function counterAmount(body: string, base: string | null) {
+  if (!base) return null;
+  const values = new Set<number>();
+  for (const token of body.matchAll(/\$/g)) {
+    const before = body.slice(0, token.index);
+    if (/[\w+\-−–]$/.test(before)) return null;
+    const match = /^\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?![\w/%+\-–]|[.,]\d)/.exec(body.slice(token.index));
+    if (!match) return null;
+    const value = match[1].replaceAll(",", "");
+    if (!amountSchema.safeParse(value).success) return null;
+    if (cents(value) !== cents(base)) values.add(cents(value));
+  }
+  const [amount] = values;
+  return values.size === 1 && amount > 0 && amount < cents(base) ? String(amount / 100) : null;
+}
+
+// Older copies can contain a target that no longer appears in the message.
+// Keep their text and reminder, but withhold the claim and any reply verdict.
+export function trackedTarget(message?: Draft) {
+  if (!message?.target) return null;
+  const found = counterAmount(message.body, message.basePrice);
+  return found && cents(found) === cents(message.target) ? message.target : null;
+}
+
 export function saveDraft(item: Listing, draft: Draft): Listing {
   if (!fresh(item, draft, draft.basePrice)) throw new Error("This draft refers to an earlier offer.");
+  if (draft.target && !trackedTarget(draft)) throw new Error("Check the amount in your counteroffer.");
   return { ...item, draft: draftSchema.parse(draft) };
 }
 
@@ -59,6 +87,7 @@ function replaceLatest(item: Listing, message: Sent): Listing {
 export function logSent(item: Listing, draft: Draft, due: string, sentAt = new Date().toISOString()): Listing {
   if ((item.messages?.length ?? 0) >= messageLimit) throw new Error("Message history is full.");
   if (!fresh(item, draft, draft.basePrice)) throw new Error("This draft refers to an earlier offer.");
+  if (draft.target && !trackedTarget(draft)) throw new Error("Check the amount in your counteroffer.");
   const recorded = sentSchema.parse({ ...draft, id: crypto.randomUUID(), sentAt, due, outcome: null });
   const [first, ...others] = item.messages ?? [];
   const prior = first && !first.outcome
@@ -113,9 +142,10 @@ export function latestReply(item: Listing) {
 export function replyResult(item: Listing, total: string | null) {
   const last = latestReply(item);
   if (!last?.basePrice || total === null) return null;
+  const target = trackedTarget(last);
   return {
     priceChange: cents(total) - cents(last.basePrice),
-    targetGap: last.target === null ? null : cents(total) - cents(last.target),
+    targetGap: target === null ? null : cents(total) - cents(target),
   };
 }
 

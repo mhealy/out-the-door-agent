@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarClock, ChevronDown, MailCheck, MessageSquareReply, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import {
-  currentDraft, currentRequest, latestReply, moveReminder, replyResult, withMessage,
+  currentDraft, currentRequest, latestReply, moveReminder, replyResult, trackedTarget, withMessage,
 } from "./contact";
 import type { Listing, Plan, Sent } from "./model";
 import { useCalendarDay } from "./useCalendarDay";
@@ -37,7 +37,7 @@ function ReplySummary({ entry }: { entry: Entry }) {
     <h3><MailCheck size={18}/>Dealer reply</h3>
     <div className="detail-metrics">
       <span>Previous total<strong>{money(last.basePrice, true)}</strong></span>
-      {last.target && <span>You offered<strong>{money(last.target, true)}</strong></span>}
+      {targetGap !== null && <span>You offered<strong>{money(last.target, true)}</strong></span>}
       <span>New total<strong>{money(entry.check.calculated_total, true)}</strong></span>
     </div>
     <p>{priceChange === 0 ? "Same total" :
@@ -75,7 +75,7 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
           kind: "reply", entry, original,
         })}><MessageSquareReply/>Enter dealer reply</button>
       </div>
-      <p className="hint">Sent {dateText(open.sentAt)}{open.target ? ` · Asked for ${money(open.target, true)} out the door` : ""}</p>
+      <p className="hint">Sent {dateText(open.sentAt)}{trackedTarget(open) ? ` · Asked for ${money(open.target, true)} out the door` : ""}</p>
       <div className="button-line">
         <label className="field">Follow-up date
           <input type="date" value={due} min={today} max="9999-12-31" disabled={pending}

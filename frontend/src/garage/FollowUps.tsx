@@ -1,5 +1,5 @@
 import { CalendarClock, ChevronRight, FilePenLine, MessageSquareReply } from "lucide-react";
-import { collectFollowUps, currentDraft, currentRequest } from "./contact";
+import { collectFollowUps, currentDraft, currentRequest, trackedTarget } from "./contact";
 import { offerName } from "./discovery";
 import { useCalendarDay } from "./useCalendarDay";
 import { dateText, money } from "./ui";
@@ -22,7 +22,7 @@ export function FollowUps() {
       const draft = currentDraft(item, eligibleTotal(item.check));
       const stale = item.draft && !draft;
       const Icon = kind === "draft" ? FilePenLine : kind === "waiting" ? MessageSquareReply : CalendarClock;
-      const meta = open ? [open.target ? `Asked for ${money(open.target, true)}` : null,
+      const meta = open ? [trackedTarget(open) ? `Asked for ${money(open.target, true)}` : null,
         "Follow up " + dateText(open.due)] : [item.vehicle];
       return <li key={item.offer.id}>
         <button className="followup-main" onClick={() => show({ kind: "details", entry: item, original: plan })}>

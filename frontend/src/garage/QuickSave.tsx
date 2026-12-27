@@ -1,14 +1,17 @@
-import { useState } from "react";
-import { ArrowLeft, Download, FolderPlus } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowLeft, Download, FolderPlus, History } from "lucide-react";
 
 import { useAction, type Commit } from "./actions";
+import { currentRequest } from "./contact";
+import { possibleRevision, revisionChoices } from "./identity";
 import { portable } from "./edition";
 import { backup, download } from "./library";
 import { blankPlan, offerLimit, type Listing, type Plan } from "./model";
-import { keepQuote, otherDealer } from "./quick";
+import { keepQuote, keepRevision, otherDealer } from "./quick";
 import { ReviewField } from "./QuoteFields";
+import { RevisionPreview } from "./RevisionPreview";
 import { Alert, money } from "./ui";
-import { vinWarning } from "./vehicleReference";
+import { referenceKey, vinWarning } from "./vehicleReference";
 
 type Props = {
   item: Listing;
@@ -30,12 +33,39 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
   const [dealer, setDealer] = useState("");
   const [vehicle, setVehicle] = useState(original.name);
   const [reviewed, setReviewed] = useState(false);
+  const [selected, choose] = useState("");
+  const [reply, answer] = useState(false);
+  const target = useRef<HTMLHeadingElement>(null);
   const [copy, setCopy] = useState<Plan>();
   const { error, setError, run, pending } = useAction();
-  const full = plan.listings.length >= offerLimit;
+  const prior = plan.listings.find(({ offer }) => offer.id === selected);
+  const full = !prior && plan.listings.length >= offerLimit;
   const { reference, quote } = item.offer;
   const duplicate = otherDealer(plan, reference);
-  const warning = vinWarning(reference, vehicle);
+  const warning = vinWarning(reference || prior?.offer.reference || "", prior?.vehicle || vehicle);
+  const separate = { ...item, dealer, vehicle };
+  const matches = revisionChoices(plan.listings, reference);
+  const likely = matches.filter((other) =>
+    (reference && referenceKey(reference) === referenceKey(other.offer.reference)) ||
+    (dealer.trim() && possibleRevision(separate, other)));
+  const remaining = matches.filter((other) => !likely.includes(other));
+  const conflict = likely.some((other) => other.offer.quote && possibleRevision(separate, other));
+
+  function select(id: string) {
+    changed();
+    choose(id);
+    answer(false);
+    if (id) requestAnimationFrame(() => target.current?.focus());
+  }
+  function updateButton(entry: Listing) {
+    return <button key={entry.offer.id} className="quick-update" type="button" onClick={() => select(entry.offer.id)}>
+      <History size={18}/>
+      <span><strong>Update {entry.dealer}</strong>
+        <span>{[entry.vehicle, entry.color, entry.offer.reference].filter(Boolean).join(" · ")}</span>
+      </span>
+      <strong>{entry.offer.quote ? money(entry.offer.quote.claimed_otd) : "Listing"}</strong>
+    </button>;
+  }
 
   function changed() {
     setError("");
@@ -46,10 +76,10 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
     event.preventDefault();
     if (pending || full) return;
     void run(async () => {
-      const saved = keepQuote(plan, { ...item, dealer, vehicle }, reviewed);
+      const saved = prior ? keepRevision(plan, selected, item, reviewed, reply) : keepQuote(plan, separate, reviewed);
       setBusy(true);
       try {
-        await commit(saved, "Offer saved.");
+        await commit(saved, reply ? "Dealer reply saved. Follow-up completed." : prior ? "Revision saved." : "Offer saved.");
       } catch (reason) {
         setCopy(saved);
         throw reason;
@@ -63,7 +93,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
           <select value={plan.id} onChange={(event) => {
             const chosen = choices.find((option) => option.id === event.target.value)!;
             if (!vehicle || vehicle === plan.name) setVehicle(chosen.name);
-            changed();
+            select("");
             setPlan(chosen);
           }}>
             {choices.map((option) => <option key={option.id} value={option.id}>
@@ -71,21 +101,47 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
             </option>)}
           </select>
         </label>}
-        {full && <Alert>This purchase has {offerLimit} active offers. Choose another purchase or start a new one.</Alert>}
-        <div className="fields two">
-          <label className="field">Dealer name
-            <input required maxLength={120} pattern=".*\S.*" placeholder="Dealership" value={dealer}
-              onChange={(event) => { changed(); setDealer(event.target.value); }}/>
-          </label>
-          <label className="field">Vehicle
-            <input required maxLength={120} pattern=".*\S.*" placeholder="Year, make, model and trim" value={vehicle}
-              onChange={(event) => { changed(); setVehicle(event.target.value); }}/>
-          </label>
-        </div>
+        {prior ? <>
+          <div className="quick-target">
+            <h3 ref={target} tabIndex={-1}>Updating {prior.dealer}</h3>
+            <p>{[prior.vehicle, prior.color, prior.offer.reference].filter(Boolean).join(" · ")}</p>
+            <button className="text-btn" type="button" onClick={() => select("")}>Choose another offer</button>
+          </div>
+          {!prior.offer.reference || !reference ? <p className="example-note">
+            One or both quotes lack a vehicle ID. Confirm this is the same dealer and car before updating.
+          </p> : null}
+          {prior.offer.quote && quote && <RevisionPreview before={prior.offer.quote} after={quote}/>}
+          {currentRequest(prior) && <label className="check-field">
+            <input type="checkbox" checked={reply} onChange={(event) => { setCopy(undefined); answer(event.target.checked); }}/>
+            <span><strong>This answers my last message</strong>Complete this offer’s follow-up when I save.</span>
+          </label>}
+        </> : <>
+          {duplicate && <p role="status" className="example-note">
+            {duplicate} already has this vehicle ID in this purchase.{!likely.length && " Check Archived offers before saving."}
+          </p>}
+          {likely.length > 0 && <div className="quick-matches">
+            <h3>Is this a new quote for the same car?</h3>
+            {likely.map(updateButton)}
+          </div>}
+          {remaining.length > 0 && <details className="disclosure">
+            <summary>Update an existing offer</summary>
+            <div className="quick-matches">{remaining.map(updateButton)}</div>
+          </details>}
+          {full && <Alert>This purchase has {offerLimit} active offers. Update an existing offer or choose another purchase.</Alert>}
+          {likely.length > 0 && <h3>Or add a separate offer</h3>}
+          <div className="fields two">
+            <label className="field">Dealer name
+              <input required maxLength={120} pattern=".*\S.*" placeholder="Dealership" value={dealer}
+                onChange={(event) => { changed(); setDealer(event.target.value); }}/>
+            </label>
+            <label className="field">Vehicle
+              <input required maxLength={120} pattern=".*\S.*" placeholder="Year, make, model and trim" value={vehicle}
+                onChange={(event) => { changed(); setVehicle(event.target.value); }}/>
+            </label>
+          </div>
+          {conflict && <p role="status" className="example-note">If saved separately, both prices stay out of comparisons until you archive the old offer or correct the vehicle IDs.</p>}
+        </>}
         {warning && <p className="example-note">{warning}</p>}
-        {duplicate && <p role="status" className="example-note">
-          {duplicate} already has this vehicle ID in this purchase. Saving adds a separate offer and keeps the original.
-        </p>}
         {!plan.revision && <p className="hint">{plan.name ? `New purchase · ${plan.name}` :
           "We’ll name the new purchase after this vehicle. You can change it later."}</p>}
         <ReviewField reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
@@ -101,8 +157,8 @@ export function QuickSave({ item, original, plans, back, commit, setBusy }: Prop
     </div>
     <footer className="modal-actions">
       <button className="btn ghost push-left" type="button" disabled={pending} onClick={back}><ArrowLeft/>Back</button>
-      <button className="btn primary" disabled={!dealer.trim() || !vehicle.trim() || pending || full}>
-        <FolderPlus/>{duplicate ? "Save separate offer" : "Save offer"}
+      <button className="btn primary" disabled={(!prior && (!dealer.trim() || !vehicle.trim())) || pending || full}>
+        {prior ? <History/> : <FolderPlus/>}{prior ? "Save revision" : duplicate || conflict ? "Save separate offer" : "Save offer"}
       </button>
     </footer>
   </form>;

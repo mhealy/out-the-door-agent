@@ -58,6 +58,17 @@ describe("the boundary between saved offers and their current checks", () => {
     expect(() => readReport({ ...review, results: [{ ...verified, ...patch }, listing] }, offers)).toThrow(/verify/i);
   });
 
+  it("rejects an older comparison that ignores a known conflict", () => {
+    const quotes = [offers[0], { ...offers[0], id: "west" }];
+    const both = { ...review, best_ids: ["east", "west"], savings: "0", results: [verified, { ...verified, id: "west" }] };
+    expect(() => readReport(both, quotes, null, ["east", "west"])).toThrow(/verify/i);
+    const held = both.results.map((row) => ({ ...row, status: "mismatch", rank: null, issues: [
+      { code: "duplicate", request: null, detail: "Possible revisions" },
+    ] }));
+    const report = { ...review, best_ids: [], results: held };
+    expect(readReport(report, quotes, null, ["east", "west"])).toEqual(report);
+  });
+
   it("binds a recommendation to the actual buyer review and written amount", () => {
     for (const changed of [{ ...quote, reviewed: false }, { ...quote, expires_on: "2026-09-07" },
       { ...quote, claimed_otd: "22201" }, { ...quote, terms: "finance" as const }, null]) {

@@ -1,3 +1,17 @@
+.possible-revisions {
+  background: #fff6e5; border: 1px solid #f0ddbb; border-radius: 16px;
+  padding: 18px 20px; color: #633e12; margin-block: 16px;
+}
+.possible-revisions h2 { font-size: 19px; display: flex; gap: 8px; align-items: center; }
+.possible-revisions p { font-size: 14px; line-height: 1.5; margin-top: 6px; }
+.possible-revisions > div { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.possible-revisions button {
+  display: flex; align-items: center; text-align: left; gap: 8px; flex: 1 1 290px; overflow-wrap: anywhere;
+  border-radius: 11px; border: 1px solid #e6d2af; background: white; padding: 12px; font-size: 15px;
+}
+.possible-revisions button:hover { border-color: #9c6c22; }
+.possible-revisions button > span { flex: 1; }
+.possible-revisions button > span > span { display: block; font-size: 13px; color: var(--subtle); margin-top: 3px; }
 .page-heading { display: flex; gap: 14px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; margin: 2px 0 25px; }
 .page-heading > div { min-width: 0; }
 .crumb { display: inline-flex; align-items: center; gap: 7px; color: var(--green); font-size: 14px; font-weight: 610; margin-bottom: 10px; }

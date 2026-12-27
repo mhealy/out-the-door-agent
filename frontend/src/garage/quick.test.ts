@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { archiveOffer } from "./archive";
 import { blankListing, blankPlan, blankQuote } from "./model";
-import { keepQuote, otherDealer, questionsForDealer } from "./quick";
+import { currentRequest, draftSnapshot, logSent } from "./contact";
+import { keepRevision, keepQuote, otherDealer, questionsForDealer } from "./quick";
 
 function quote() {
   const draft = blankListing();
@@ -39,6 +40,49 @@ it("never silently replaces a quote or activates an archived car with the same I
   expect(kept.archive).toEqual(closed.archive);
   expect(kept.name).toBe(plan.name);
   expect(kept.budget).toBe(plan.budget);
+});
+
+it("keeps the saved listing, correspondence, evidence and history when explicitly updating it", () => {
+  const original = { ...quote(), notes: "Private", color: "Blue" };
+  original.offer.quote!.reviewed = true;
+  original.offer.advertised_price = "24500";
+  const draft = draftSnapshot(original, "27125", "counter", "Would you accept $27,000?", "27000");
+  const listing = logSent(original, draft, "2026-12-30");
+  const plan = { ...blankPlan(), name: "Civic", listings: [listing] };
+  const item = blankListing();
+  item.offer.quote = { ...blankQuote(), source: "New text", claimed_otd: "27100", reviewed: true };
+  const unchanged = structuredClone(plan);
+  const [entry] = keepRevision(plan, original.offer.id, item, false).listings;
+  expect(entry).toMatchObject({
+    dealer: "Silver Honda", vehicle: "Civic Sport", notes: "Private", color: "Blue",
+    offer: { id: original.offer.id, reference: "Stock #SS-345", advertised_price: "24500",
+      quote: { reviewed: false, claimed_otd: "27100", source: "New text" } },
+  });
+  expect(entry.history).toHaveLength(1);
+  expect(entry.history[0].quote).toMatchObject({ reviewed: true, source: "My reply", claimed_otd: "27125" });
+  expect(currentRequest(entry)).toBeDefined();
+  const reply = keepRevision(plan, original.offer.id, item, true, true);
+  expect(reply.listings).toHaveLength(1);
+  expect(reply.listings[0].messages?.[0].outcome).toMatchObject({ kind: "reply" });
+  expect(currentRequest(reply.listings[0])).toBeUndefined();
+  expect(plan).toEqual(unchanged);
+});
+
+it("accepts a newly learned ID on a listing and rejects incompatible or inactive destinations", () => {
+  const original = quote();
+  const item = quote();
+  item.offer.reference = "STOCK #SECOND";
+  const plan = { ...blankPlan(), name: "Civic", listings: [original] };
+  const save = () => keepRevision(plan, original.offer.id, item, false);
+  expect(save).toThrow(/vehicle ID/);
+  original.offer.reference = "";
+  original.offer.quote = null;
+  expect(save().listings[0].offer.reference).toBe("STOCK #SECOND");
+  expect(save().listings[0].history).toHaveLength(0);
+  expect(() => keepRevision(archiveOffer(plan, original.offer.id, "sold"), original.offer.id, item, true)).toThrow(/active/);
+  expect(() => keepRevision(plan, original.offer.id, item, true, true)).toThrow(/request/);
+  item.offer.quote = null;
+  expect(save).toThrow(/quote/);
 });
 
 it("only uses clarification requests, leaving out private notes, source, and the buyer's review step", () => {

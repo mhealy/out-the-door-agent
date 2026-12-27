@@ -2,10 +2,10 @@ import { useState } from "react";
 import { ArrowRight, History } from "lucide-react";
 
 import type { Listing } from "./model";
-import { changes, revisionMovement, sameVehicle, versions, type Revision } from "./revisions";
+import { revisionMovement, sameVehicle, versions, type Revision } from "./revisions";
 import { RevisionWording } from "./RevisionWording";
 import { dateText, money } from "./ui";
-import "./revisions.css";
+import { ChangedFields } from "./RevisionPreview";
 
 function describe(item: Revision) {
   return [item.dealer, item.vehicle, item.reference].filter(Boolean).join(" · ") || "Vehicle details unavailable";
@@ -25,7 +25,6 @@ function VersionChanges({ earlier, later }: { earlier: Revision; later: Revision
 
   const a = earlier.quote;
   const b = later.quote;
-  const rows = changes(a, b);
   const movement = revisionMovement(a, b);
   const textChanged = a.source !== b.source;
   return <>
@@ -34,13 +33,7 @@ function VersionChanges({ earlier, later }: { earlier: Revision; later: Revision
       <dl>{[["Selling price", movement.selling], ["Other costs", movement.other], ["Net change", movement.total]]
         .map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{signed(Number(value))}</dd></div>)}</dl>
     </div>}
-    {rows.length ? <ul>{rows.map(({ label, from, to, cents }, i) => <li key={i}>
-      <span><strong>{label}</strong>
-        <span>{from} <span aria-hidden>→</span><span className="sr-only">to</span> {to}</span>
-      </span>
-      {cents != null && <strong>{money(Math.abs(cents) / 100, true)} {cents > 0 ? "higher" : "lower"}</strong>}
-    </li>)}</ul> : <p>{textChanged ? "Only the dealer text changed. Check the wording below." :
-      "No changes to the entered prices, terms or dealer text."}</p>}
+    <ChangedFields before={a} after={b}/>
     {textChanged && <RevisionWording earlier={a.source} later={b.source}/>}
     <p className="hint">
       {!a.reviewed || !b.reviewed ? "At least one worksheet was unreviewed. " : ""}

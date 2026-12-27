@@ -60,6 +60,7 @@ export function primaryAction(issues: Check["issues"]) {
     source: "Check numbers against the quote",
     unassigned: "Check unexplained amounts",
     identity: "Check the vehicle",
+    duplicate: "Resolve possible revisions",
     math: "Resolve a discrepancy",
     review: "Review the written quote",
   };

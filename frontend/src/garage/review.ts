@@ -140,7 +140,9 @@ function matches(row: Check, offer: Listing["offer"], asOf: string, budget: stri
     row.finance_price != null && cents(row.finance_price) === cents(quote.claimed_otd);
 }
 
-export function readReport(data: unknown, offers: Listing["offer"][], budget: string | null = null): Report {
+export function readReport(
+  data: unknown, offers: Listing["offer"][], budget: string | null = null, conflicts: string[] = [],
+): Report {
   const parsed = report.safeParse(data);
   if (!parsed.success) invalid();
   const { results, best_ids, savings, as_of } = parsed.data;
@@ -149,6 +151,8 @@ export function readReport(data: unknown, offers: Listing["offer"][], budget: st
   const ordered = offers.map((offer) => {
     const row = byId.get(offer.id);
     if (!row || !byId.delete(offer.id) || !matches(row, offer, as_of, budget)) invalid();
+    if (conflicts.includes(row.id) && (row.status !== "mismatch" || row.finance_price != null ||
+        !row.issues.some(({ code }) => code === "duplicate"))) invalid();
     return row.rank === null ? { ...row, budget_remaining: null } : row;
   });
 

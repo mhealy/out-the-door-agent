@@ -27,7 +27,7 @@ export function Status({ check }: { check: OfferCheck }) {
   };
   const Icon = check.status === "ready" ? BadgeCheck : check.status === "listing" ? Building2 : CircleAlert;
   return <span className={`status status-${check.status}`}>
-    <Icon size={14} aria-hidden />{labels[check.status]}
+    <Icon size={14} aria-hidden />{check.issues[0]?.code === "duplicate" ? "Check versions" : labels[check.status]}
   </span>;
 }
 

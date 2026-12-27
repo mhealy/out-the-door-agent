@@ -1,4 +1,6 @@
-import { planSchema, type Listing, type Plan } from "./model";
+import { planSchema, updateListing, type Listing, type Plan } from "./model";
+import { closeRequest } from "./contact";
+import { revisionChoices } from "./identity";
 import type { Check } from "./review";
 import { referenceKey } from "./vehicleReference";
 
@@ -14,6 +16,29 @@ export function keepQuote(destination: Plan, item: Listing, reviewed: boolean): 
     ...destination, name: destination.name.trim() || saved.vehicle,
     listings: [...destination.listings, saved],
   });
+}
+
+// Revision is an explicit destination, never a lookup by name. The offer
+// retains its own dealer, notes, messages and history. It can gain a newly
+// learned ID, but quick check cannot change an existing one.
+export function keepRevision(
+  plan: Plan, id: string, item: Listing, reviewed: boolean, reply = false,
+) {
+  if (!item.offer.quote) throw new Error("Check a quote before saving.");
+  const previous = plan.listings.find((entry) => entry.offer.id === id);
+  if (!previous) throw new Error("Choose an active offer to update.");
+  if (!revisionChoices([previous], item.offer.reference).length) {
+    throw new Error("The vehicle ID differs. Check the car or save a separate offer.");
+  }
+  const updated = updateListing(previous, {
+    ...previous,
+    offer: {
+      ...previous.offer, reference: previous.offer.reference || item.offer.reference,
+      quote: { ...item.offer.quote, reviewed },
+    },
+  });
+  const listing = reply ? closeRequest(updated, "reply", updated.updated) : updated;
+  return planSchema.parse({ ...plan, listings: plan.listings.map((entry) => entry === previous ? listing : entry) });
 }
 
 export function otherDealer(destination: Plan, reference: string) {

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printer } from "lucide-react";
 
 import { download } from "./library";
+import { PossibleRevisions } from "./PossibleRevisions";
 import { ArchiveButton } from "./ArchiveButton";
 import { offerLimit, termsText } from "./model";
 import { priceGap, sameDealer } from "./priceGap";
@@ -139,6 +140,7 @@ export default function Comparison() {
           onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>}
       </div>}
     </div>
+    <PossibleRevisions/>
     {entries.length ? <>
       <p className="print-only kicker">
         {visible.length < entries.length ? "Selected offers" : "All offers"} · {dateText(report.as_of)}

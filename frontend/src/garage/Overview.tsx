@@ -5,6 +5,7 @@ import {
   CircleHelp, MapPin, Pencil, Plus, ScanLine, Sparkles, Wallet,
 } from "lucide-react";
 
+import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
 import { deadline, nextOffers, offerName } from "./discovery";
 import { offerLimit } from "./model";
@@ -91,7 +92,7 @@ function NextSteps() {
     <ul>
       {visible.map((entry) => {
         const ending = deadline(entry.check, report.as_of);
-        const review = entry.check.issues[0]?.code === "review" || entry.check.rank !== null;
+        const review = ["review", "duplicate"].includes(entry.check.issues[0]?.code) || entry.check.rank !== null;
         return <li key={entry.offer.id}>
           <button className="next-action" onClick={() => show({
             kind: review ? "details" : "draft", entry, original: plan,
@@ -138,6 +139,7 @@ function NextSteps() {
 export function Overview() {
   return <>
     <PurchaseHero />
+    <PossibleRevisions/>
     <div className="overview-grid">
       <div className="stack">
         <OfferList />

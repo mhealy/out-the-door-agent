@@ -8,6 +8,7 @@ import {
 export type {
   DiscountInput, DiscountResult, LoanSummary, MonthlyLimit, PaymentPlan, PriceLimits, TermLimit,
 } from "./financeReport";
+import { possibleRevisions } from "./identity";
 import { readReport } from "./review";
 export type { Check, Report } from "./review";
 
@@ -55,7 +56,9 @@ export async function compare(plan: Plan, signal?: AbortSignal) {
   // Limit the request to current figures and their written source. Personal notes,
   // bookmarks, quote history, dealer names and location stay in this browser.
   const offers = plan.listings.map(({ offer }) => offer);
-  return readReport(await request("/buyer/compare", { offers, budget: plan.budget }, signal), offers, plan.budget);
+  const conflicts = possibleRevisions(plan.listings);
+  const body = { offers, budget: plan.budget, possible_revisions: conflicts.length ? conflicts : undefined };
+  return readReport(await request("/buyer/compare", body, signal), offers, plan.budget, conflicts);
 }
 
 const suggestion = z.object({

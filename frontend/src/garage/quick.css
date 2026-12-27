@@ -1,4 +1,16 @@
 .quick-result { min-width: 0; }
+.quick-matches { display: grid; gap: 10px; }
+.quick-target { line-height: 1.5; }
+.quick-target .text-btn { margin-top: 6px; }
+.quick-update {
+  display: flex; gap: 10px; align-items: center; padding: 12px 13px; font-size: 15px;
+  color: var(--deep); text-align: left; background: var(--mint); border-radius: 12px;
+  border: 1px solid #baded2; min-width: 0; overflow-wrap: anywhere;
+}
+.quick-update > svg { flex-shrink: 0; }
+.quick-update > span { flex: 1; }
+.quick-update > span > span { display: block; color: #385851; margin-top: 4px; font-size: 13px; }
+.quick-update:hover { border-color: var(--green); }
 .check-headline {
   display: flex; color: white; background: var(--deep);
   padding: 20px; border-radius: 15px; gap: 12px; flex-wrap: wrap; align-items: center;

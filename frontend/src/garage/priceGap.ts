@@ -1,7 +1,8 @@
 import { currentRequest } from "./contact";
 import { cents } from "./model";
 import { reconciledCosts } from "./review";
-import { referenceKey } from "./vehicleReference";
+import { possibleRevision, sameDealer, sameDescription } from "./identity";
+export { sameDealer } from "./identity";
 import { eligibleTotal, type Entry } from "./workspace";
 
 const components = [
@@ -23,19 +24,9 @@ function breakdown(entry?: Entry) {
   return costs && { entry, total, ...costs };
 }
 
-function identity(text: string) {
-  return text.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-export function sameDealer(a: Entry, b: Entry) {
-  return identity(a.dealer) === identity(b.dealer);
-}
-
 export function pairCaution(a: Entry, b: Entry) {
-  const reference = referenceKey(a.offer.reference);
-  const sameReference = reference && reference === referenceKey(b.offer.reference);
-  if (sameReference && (/^[A-HJ-NPR-Z0-9]{17}$/.test(reference) || sameDealer(a, b))) return "duplicate";
-  if (identity(a.vehicle) !== identity(b.vehicle)) return "vehicles";
+  if (possibleRevision(a, b)) return "duplicate";
+  if (!sameDescription(a, b)) return "vehicles";
   return null;
 }
 

@@ -24,6 +24,16 @@ describe("keeping the current review across private edits", () => {
     expect(reviewBasis(next, original)).toBe(original);
     expect(JSON.stringify(reviewBasis(next))).not.toMatch(/private reminder|Town car|Loan/);
   });
+  it("rechecks when editing a dealer name introduces or resolves a revision conflict", () => {
+    const other = { ...listing, dealer: "Bayside", offer: { ...listing.offer, id: "bay" } };
+    const entries = { ...plan, listings: [listing, other] };
+    const old = reviewBasis(entries);
+    const conflict = { ...entries, revision: 2, listings: [listing, { ...other, dealer: "river" }] };
+    const paused = reviewBasis(conflict, old);
+    expect(paused).not.toBe(old);
+    expect(JSON.stringify(paused)).not.toMatch(/Bayside|"River"/);
+    expect(reviewBasis({ ...entries, revision: 3 }, paused)).not.toBe(paused);
+  });
   it("never pairs new, missing or reordered quote data with prior results", () => {
     for (const edit of [
       { budget: "29500" }, { id: crypto.randomUUID() }, { listings: [listing] },

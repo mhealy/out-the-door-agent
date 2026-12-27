@@ -62,6 +62,95 @@ def test_zero_rate_or_charge_disagreement_is_independent_of_balanced_disclosures
     assert result["rate_issue"] == warning
 
 
+def level_schedule(**changes):
+    return check(
+        **{
+            "price": "32000",
+            "down": "2000",
+            "trade_value": "0",
+            "trade_payoff": "0",
+            "amount_financed": "30000",
+            "finance_charge": "9000",
+            "total_of_payments": "39000",
+            "payments": [{"count": 60, "amount": "650"}],
+            "terms": {
+                "actual_apr": "0.9",
+                "expected_apr": "0.9",
+                "expected_months": 60,
+            },
+            **changes,
+        }
+    )
+
+
+def test_contract_can_add_up_but_exceed_a_monthly_estimate_by_thousands():
+    result = level_schedule()
+    for line in ("borrowing", "disclosure", "schedule"):
+        assert Decimal(result[line]["difference"]) == 0
+    assert result["terms"] == {"apr_change": "0.0", "month_change": 0}
+    assert result["rate_estimate"] == {
+        "regular_payment": "511.52",
+        "expected": "30691.31",
+        "actual": "39000",
+        "difference": "8308.69",
+        "flagged": True,
+    }
+
+
+def test_contract_apr_alone_is_useful_without_an_earlier_promise():
+    result = level_schedule(terms={"actual_apr": "12"})
+    assert result["terms"] is None
+    assert result["rate_estimate"] == {
+        "regular_payment": "667.33",
+        "expected": "40040.08",
+        "actual": "39000",
+        "difference": "-1040.08",
+        "flagged": True,
+    }
+    assert level_schedule(terms={"actual_apr": "0"})["rate_issue"] == "zero_apr"
+
+
+@pytest.mark.parametrize(
+    ("total", "last", "flag"),
+    [
+        ("30691.31", "511.63", False),
+        ("31202.82", "520.46", False),
+        ("31202.83", "520.47", True),
+    ],
+)
+def test_only_call_out_at_least_one_full_estimated_payment(total, last, flag):
+    amount = "511.52" if total == "30691.31" else "520.04"
+    result = level_schedule(
+        payments=[{"count": 59, "amount": amount}, {"count": 1, "amount": last}],
+        finance_charge=str(Decimal(total) - 30000),
+        total_of_payments=total,
+        terms={"actual_apr": "0.9", "expected_apr": "9.9", "expected_months": 48},
+    )
+    assert result["rate_estimate"]["flagged"] is flag
+    assert result["rate_estimate"]["expected"] == "30691.31"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"terms": None},
+        {"terms": {"actual_apr": "0"}},
+        {"total_of_payments": "39000.01"},
+        {"finance_charge": "8999.99"},
+        {"payments": [{"count": 1, "amount": "39000"}]},
+        {"payments": [{"count": 59, "amount": "600"}, {"count": 1, "amount": "3600"}]},
+        {
+            "payments": [
+                {"count": 30, "amount": "649.99"},
+                {"count": 30, "amount": "650.01"},
+            ]
+        },
+    ],
+)
+def test_skip_a_rate_estimate_when_we_cannot_assume_regular_payments(changes):
+    assert level_schedule(**changes)["rate_estimate"] is None
+
+
 def test_contract_keeps_three_independent_checks_and_exposes_last_increase():
     result = check()
     assert result["trade_equity"] == "-2000"
@@ -175,6 +264,9 @@ def test_equally_sized_steps_and_a_smaller_last_bill_keep_the_actual_cents():
         {"payments": [{"count": 120, "amount": "400"}, {"count": 1, "amount": "1"}]},
         {"payments": [{"count": 1, "amount": "2"}] * 13},
         {"terms": {"expected_apr": "3", "expected_months": 48}},
+        {"terms": {"actual_apr": "3", "expected_apr": "3"}},
+        {"terms": {"actual_apr": "3", "expected_months": 48}},
+        {"terms": {"actual_apr": "3", "rate_estimate": {"flagged": False}}},
         {"terms": {"expected_apr": "1.0001", "actual_apr": "2", "expected_months": 60}},
         {"terms": {"expected_apr": "1", "actual_apr": "100", "expected_months": 60}},
         {"vin": "PRIVATE"},

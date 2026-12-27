@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { installment, ledger, rateFor } from "./loanProof";
 import { amountSchema, cents } from "./model";
 import { money } from "./ui";
 
@@ -31,7 +32,7 @@ function amount(value: string, label: string, positive = false) {
 }
 
 function apr(value: string) {
-  if (!/^\d{1,2}(\.\d{1,3})?$/.test(value)) throw new Error("Enter both APRs below 100% with up to three decimal places.");
+  if (!/^\d{1,2}(\.\d{1,3})?$/.test(value)) throw new Error("Enter an APR below 100% with up to three decimal places.");
   return value;
 }
 
@@ -58,7 +59,7 @@ export function contractInput(fields: ContractFields) {
   const terms = fields.compare ? {
     expected_apr: apr(fields.expected_apr), expected_months: months(fields.expected_months, "the expected term"),
     actual_apr: apr(fields.actual_apr),
-  } : null;
+  } : fields.actual_apr ? { actual_apr: apr(fields.actual_apr) } : null;
   return { price, down, trade_value, trade_payoff, additions, credits, amount_financed, finance_charge,
     total_of_payments, payments, terms };
 }
@@ -68,6 +69,7 @@ const dollars = z.string().regex(/^-?\d{1,12}(\.\d{1,2})?$/);
 const comparison = z.object({ expected: dollars, actual: dollars, difference: dollars });
 const response = z.object({
   rate_issue: z.enum(["zero_apr", "zero_charge"]).nullish(),
+  rate_estimate: comparison.extend({ regular_payment: dollars, flagged: z.boolean() }).nullish(),
   trade_equity: dollars, borrowing: comparison, disclosure: comparison, schedule: comparison,
   periods: z.array(z.object({
     start: z.number().int(), end: z.number().int(), amount: dollars, subtotal: dollars, change: dollars.nullable(),
@@ -115,9 +117,22 @@ export function readContract(raw: unknown, input: ContractInput): ContractCheck 
     : terms && Number(terms.actual_apr) > 0 && !cents(input.finance_charge) ? "zero_charge" : null;
   if (rateIssue !== (result.rate_issue ?? null)) invalid();
   const thousandths = (rate: string) => Math.round(Number(rate) * 1000);
-  if (terms ? !result.terms || result.terms.month_change !== count - terms.expected_months ||
+  if (terms?.expected_apr != null ? !result.terms || result.terms.month_change !== count - terms.expected_months ||
       thousandths(result.terms.apr_change) !== thousandths(terms.actual_apr) - thousandths(terms.expected_apr)
     : result.terms != null) invalid();
+  const estimate = result.rate_estimate;
+  const regular = input.payments.every(({ amount, count }, index, all) => {
+    const diff = Math.abs(cents(amount) - cents(all[0].amount));
+    return diff === 0 || (index === all.length - 1 && count === 1 && diff <= 100);
+  });
+  if (terms && !rateIssue && Number(terms.actual_apr) > 0 && regular && count >= 2 &&
+      total === payments && total === financed + cents(input.finance_charge)) {
+    const rate = rateFor(terms.actual_apr);
+    const payment = installment(financed, rate, count);
+    const expected = financed + ledger(financed, rate, count, payment).accrued;
+    if (!estimate || !matches(estimate, expected, payments) || payment !== cents(estimate.regular_payment) ||
+        estimate.flagged !== (Math.abs(payments - expected) >= payment)) invalid();
+  } else if (estimate != null) invalid();
   return result;
 }
 
@@ -128,6 +143,11 @@ export function contractQuestions(result: ContractCheck, input: ContractInput) {
     lines.push(`Could you explain the ${money(input.finance_charge, true)} finance charge on a contract showing 0% APR?`);
   } else if (result.rate_issue === "zero_charge") {
     lines.push(`How does the ${input.terms?.actual_apr}% APR fit with a zero finance charge?`);
+  }
+  const estimate = result.rate_estimate;
+  if (estimate?.flagged && input.terms) {
+    const gap = cents(estimate.difference);
+    lines.push(`The schedule is ${money(Math.abs(gap) / 100, true)} ${gap > 0 ? "higher" : "lower"} than a standard monthly estimate at ${input.terms.actual_apr}% APR. Could you walk me through the payment dates, fees and how the rate applies?`);
   }
   const delta = cents(borrowing.difference);
   if (delta) {

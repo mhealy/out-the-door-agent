@@ -201,6 +201,30 @@ test("a matching disclosure cannot conceal the order gap or a different vehicle"
   await expect(alert).toHaveCount(0);
 });
 
+test("a balanced schedule far above the APR estimate prompts a lender question without an earlier quote", async ({ page }) => {
+  await page.goto("/financing/contract");
+  await button(page, "Start blank").click();
+  await field(page, "Out-the-door price").fill("32000");
+  await field(page, "Cash down").fill("2000");
+  await field(page, "Contract APR (%)").fill("0.9");
+  await enterDisclosure(page);
+  await field(page, "Finance charge").fill("9000");
+  await field(page, "Total of payments").fill("39000");
+  await field(page, "Payment amount 1").fill("650");
+  await button(page, "Check these figures").click();
+  const summary = result(page).locator(".contract-summary");
+  await expect(summary).toContainText("$8,308.69 higher");
+  await expect(summary).toContainText("$30,691.31");
+  await expect(summary).toContainText("$39,000.00");
+  await expect(summary).not.toContainText("All three totals agree");
+  await expect(result(page).locator("ol")).toContainText("0.9% APR");
+  await expect(result(page)).not.toContainText("APR unchanged");
+  await expectAccessible(page);
+  const pdf = await printedText(page, 1);
+  expect(pdf).toContain("8,308.69");
+  expect(pdf).toContain("0.9% APR");
+});
+
 test("question a zero APR with a finance charge even when all totals match", async ({ page }) => {
   await page.goto("/financing/contract");
   await button(page, "Start blank").click();

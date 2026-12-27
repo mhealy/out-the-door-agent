@@ -92,6 +92,33 @@ describe("monthly installment disclosures", () => {
     expect(questions.join(" ")).toMatch(/11 increases/);
   });
 
+  it("verifies the APR estimate to the cent even without an expected rate or term", () => {
+    const input = contractInput({
+      ...emptyContract, price: "32000", down: "2000", amount_financed: "30000", actual_apr: "0.9",
+      total_of_payments: "39000", finance_charge: "9000", payments: [{ count: "60", amount: "650" }],
+    });
+    expect(input.terms).toEqual({ actual_apr: "0.9" });
+    const same = (value: string) => ({ expected: value, actual: value, difference: "0" });
+    const estimate = {
+      regular_payment: "511.52", expected: "30691.31", actual: "39000", difference: "8308.69", flagged: true,
+    };
+    const report = {
+      ...sample, trade_equity: "0", highest_payment: "650", cash_outlay: "41000", borrowing: same("30000"),
+      disclosure: same("39000"), schedule: same("39000"),
+      periods: [{ start: 1, end: 60, amount: "650", subtotal: "39000", change: null }],
+      rate_estimate: estimate,
+    };
+    const check = readContract(report, input);
+    expect(contractQuestions(check, input)[0]).toMatch(/\$8,308.69.*higher.*0.9% APR/);
+    for (const patch of [{ flagged: false }, { regular_payment: "511.53" }, { expected: "30691.30" },
+      { actual: "39001" }, { difference: "8308.68" }]) {
+      expect(() => readContract({ ...report, rate_estimate: { ...estimate, ...patch } }, input)).toThrow(/verify/);
+    }
+    expect(() => readContract({ ...report, rate_estimate: null }, input)).toThrow(/verify/);
+    expect(() => readContract(report, { ...input, terms: null })).toThrow(/verify/);
+    expect(() => readContract(report, { ...input, terms: { actual_apr: "0.91" } })).toThrow(/verify/);
+  });
+
   it("requires agreement on rate warnings and includes a question when the APR is zero", () => {
     const terms = { expected_apr: "0", actual_apr: "0.000", expected_months: 60 };
     const input = { ...contractInput(exampleContract), terms };

@@ -16,7 +16,7 @@ function RateFields({ fields, update, option }: Editor & { option: boolean }) {
       <input type="checkbox" checked={fields.compare} disabled={option} onChange={(e) => update({ compare: e.target.checked })}/>
       Compare APR and term
     </label>
-    {fields.compare && <div className="contract-rates fields">
+    {fields.compare && <div className="fields two">
       <label className="field">Expected APR (%)
         <input required inputMode="decimal" value={fields.expected_apr} maxLength={8} disabled={option}
           placeholder="Quoted" onChange={(e) => update({ expected_apr: e.target.value.replace(/%$/, "") })}/>
@@ -24,10 +24,6 @@ function RateFields({ fields, update, option }: Editor & { option: boolean }) {
       <label className="field">Expected term
         <input type="number" min="1" max="120" required disabled={option} inputMode="numeric" aria-label="Expected term (months)"
           placeholder="Months" value={fields.expected_months} onChange={(e) => update({ expected_months: e.target.value })}/>
-      </label>
-      <label className="field">Contract APR (%)
-        <input required inputMode="decimal" value={fields.actual_apr} maxLength={8} placeholder="Disclosed"
-          onChange={(e) => update({ actual_apr: e.target.value.replace(/%$/, "") })}/>
       </label>
     </div>}
   </>;
@@ -121,8 +117,16 @@ export function DisclosureForm({ children, fields, update, option, fixed, pendin
           <MoneyField label="Finance charge" required value={fields.finance_charge}
             placeholder="Cost of credit" onChange={(finance_charge) => update({ finance_charge })}/>
         </div>
-        <MoneyField label="Total of payments" required positive value={fields.total_of_payments}
-          placeholder="Sum of scheduled payments" onChange={(total_of_payments) => update({ total_of_payments })}/>
+        <div className="fields two">
+          <MoneyField label="Total of payments" required positive value={fields.total_of_payments}
+            placeholder="Total due" onChange={(total_of_payments) => update({ total_of_payments })}/>
+          <label className="field">Contract APR (%)
+            <input required={fields.compare} inputMode="decimal" value={fields.actual_apr} maxLength={8}
+              aria-describedby="disclosed-rate-tip" placeholder={fields.compare ? "Disclosed" : "Optional"}
+              onChange={(e) => update({ actual_apr: e.target.value.replace(/%$/, "") })}/>
+          </label>
+        </div>
+        <p className="hint" id="disclosed-rate-tip">{!fields.compare && "Optional. "}Use the APR on the disclosure to check equal monthly payments against an estimate.</p>
         <ScheduleFields fields={fields} update={update}/>
         {error && <Alert>{error}</Alert>}
         <button className="btn primary" type="submit" disabled={pending}>

@@ -14,10 +14,13 @@ class PaymentGroup(BuyerModel):
     amount: Price
 
 
-class QuotedTerms(BuyerModel):
+class DisclosedRate(BuyerModel):
+    actual_apr: APR
+
+
+class QuotedTerms(DisclosedRate):
     expected_months: Months
     expected_apr: APR
-    actual_apr: APR
 
 
 class ContractRequest(BuyerModel):
@@ -33,7 +36,7 @@ class ContractRequest(BuyerModel):
     finance_charge: Money
     total_of_payments: Price
     payments: list[PaymentGroup] = Field(min_length=1, max_length=12)
-    terms: QuotedTerms | None = None
+    terms: QuotedTerms | DisclosedRate | None = None
 
     @model_validator(mode="after")
     def check_inputs(self) -> "ContractRequest":
@@ -55,6 +58,11 @@ class AmountCheck(BuyerModel):
     difference: Decimal
 
 
+class RateEstimate(AmountCheck):
+    regular_payment: Decimal
+    flagged: bool
+
+
 class PaymentPeriod(BuyerModel):
     start: int
     end: int
@@ -70,6 +78,7 @@ class TermCheck(BuyerModel):
 
 class ContractReview(BuyerModel):
     rate_issue: Literal["zero_apr", "zero_charge"] | None
+    rate_estimate: RateEstimate | None
     trade_equity: Decimal
     borrowing: AmountCheck
     disclosure: AmountCheck

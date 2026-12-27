@@ -15,7 +15,6 @@
 .contract-toggle input { flex: none; }
 .contract-privacy { display: flex; align-items: start; gap: 8px; padding: 13px; border-radius: 12px; background: var(--canvas); margin-top: auto; }
 .contract-privacy svg { color: var(--green); width: 18px; }
-.contract-rates { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; }
 .contract-groups { display: grid; gap: 12px; }
 .contract-group { display: grid; grid-template-columns: minmax(65px, 1fr) auto minmax(135px, 2fr) auto; gap: 11px; align-items: end; }
 .contract-group > span { line-height: 44px; color: var(--subtle); }
@@ -93,8 +92,6 @@
   .contract-grid h2 { font-size: 20px; }
   .contract-grid .fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 10px; }
   .contract-form .stack { gap: 15px; }
-  .contract-rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .contract-rates label:last-child { grid-column: span 2; }
   .contract-group { gap: 6px; }
   .contract-timeline > .split { gap: 3px 10px; }
   .contract-timeline h2 { font-size: 19px; }

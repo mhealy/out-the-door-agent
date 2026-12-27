@@ -8,7 +8,7 @@ import {
 import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
 import { deadline, nextOffers, offerName } from "./discovery";
-import { blankPlan, offerLimit } from "./model";
+import { offerLimit } from "./model";
 import { portable } from "./edition";
 import { collectFollowUps, currentRequest } from "./contact";
 import { useCalendarDay } from "./useCalendarDay";
@@ -18,36 +18,37 @@ import { dateText, money } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage } from "./workspace";
 
+export function CheckIntro({ start }: { start: () => void }) {
+  return <section className="hero hero-example welcome">
+    <div className="hero-content">
+      <h1>Is that the full price?</h1>
+      <p>Check a dealer’s math, spot missing fees and get a reply you can send back.</p>
+      <div className="hero-cta">
+        <button className="btn primary" onClick={start}>
+          <ScanLine/>Check a quote
+        </button>
+        <span>Text, photo or PDF</span>
+      </div>
+    </div>
+  </section>;
+}
+
 function SampleIntro() {
   const { plan, show, link } = useGarage();
-  return <>
-    <section className="hero hero-example welcome">
-      <div className="hero-content">
-        <h1>Is that the full price?</h1>
-        <p>Check a dealer’s math, spot missing fees and get a reply you can send back.</p>
-        <div className="hero-cta">
-          <button className="btn primary" onClick={() => show({ kind: "quick", original: blankPlan() })}>
-            <ScanLine/>Check a quote
-          </button>
-          <span>Text, photo or PDF</span>
-        </div>
+  return <section className="sample-intro">
+    <div>
+      <button className="sample-label" onClick={() => show({ kind: "help" })}>Sample purchase <CircleHelp size={14}/></button>
+      <h2>{plan.name}</h2>
+      <div className="hero-meta">
+        {plan.location && <span><MapPin/>{plan.location}</span>}
+        {plan.budget && <span><Wallet/>{money(plan.budget)} budget</span>}
       </div>
-    </section>
-    <section className="sample-intro">
-      <div>
-        <button className="sample-label" onClick={() => show({ kind: "help" })}>Sample purchase <CircleHelp size={14}/></button>
-        <h2>{plan.name}</h2>
-        <div className="hero-meta">
-          {plan.location && <span><MapPin/>{plan.location}</span>}
-          {plan.budget && <span><Wallet/>{money(plan.budget)} budget</span>}
-        </div>
-      </div>
-      <div className="button-line">
-        <Link className="btn tinted" to={link("/compare")}>Compare offers <ArrowRight /></Link>
-        <button className="btn ghost" onClick={() => show({ kind: "create" })}>Use my quotes</button>
-      </div>
-    </section>
-  </>;
+    </div>
+    <div className="button-line">
+      <Link className="btn tinted" to={link("/compare")}>Compare offers <ArrowRight /></Link>
+      <button className="btn ghost" onClick={() => show({ kind: "create" })}>Use my quotes</button>
+    </div>
+  </section>;
 }
 
 function PurchaseHero() {
@@ -55,29 +56,29 @@ function PurchaseHero() {
   const today = useCalendarDay("local");
   const due = collectFollowUps(entries, today).filter(({ kind }) => kind === "today" || kind === "overdue");
   return <section className={entries.length ? "hero hero-road working" : "hero hero-road"}>
-    <div className="hero-content">
-      <div className="hero-label">
-        <button onClick={() => show({ kind: "settings", original: plan })}>Edit purchase <Pencil size={13}/></button>
-      </div>
-      <h1 className={plan.name.length > 30 ? "long-title" : ""}>{plan.name}</h1>
-      <div className="hero-meta">
-        {plan.location && <span><MapPin/>{plan.location}</span>}
-        {plan.budget ? <span><Wallet/>{money(plan.budget)} budget</span> :
-          <button className="text-btn" onClick={() => show({ kind: "settings", original: plan })}><Plus />Set budget</button>}
-      </div>
-      <div className="hero-cta">
-        <button className="btn primary" onClick={() => show({ kind: "quick", original: plan })}><ScanLine/>Check a quote</button>
-        <button className="btn light" disabled={entries.length >= offerLimit}
-          onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>
-        {!!due.length && <button className="due-jump" onClick={() => {
-          const destination = document.getElementById("followups-title");
-          destination?.focus({ preventScroll: true });
-          destination?.scrollIntoView({ block: "start" });
-        }}>
-          <CalendarClock size={17}/>{due.length} follow-up{due.length === 1 ? "" : "s"} due <ArrowRight size={16}/>
-        </button>}
-      </div>
+  <div className="hero-content">
+    <div className="hero-label">
+      <button onClick={() => show({ kind: "settings", original: plan })}>Edit purchase <Pencil size={13}/></button>
     </div>
+    <h1 className={plan.name.length > 30 ? "long-title" : ""}>{plan.name}</h1>
+    <div className="hero-meta">
+      {plan.location && <span><MapPin/>{plan.location}</span>}
+      {plan.budget ? <span><Wallet/>{money(plan.budget)} budget</span> :
+        <button className="text-btn" onClick={() => show({ kind: "settings", original: plan })}><Plus />Set budget</button>}
+    </div>
+    <div className="hero-cta">
+      <button className="btn primary" onClick={() => show({ kind: "quick", original: plan })}><ScanLine/>Check a quote</button>
+      <button className="btn light" disabled={entries.length >= offerLimit}
+        onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>
+      {!!due.length && <button className="due-jump" onClick={() => {
+        const destination = document.getElementById("followups-title");
+        destination?.focus({ preventScroll: true });
+        destination?.scrollIntoView({ block: "start" });
+      }}>
+        <CalendarClock size={17}/>{due.length} follow-up{due.length === 1 ? "" : "s"} due <ArrowRight size={16}/>
+      </button>}
+    </div>
+  </div>
   </section>;
 }
 

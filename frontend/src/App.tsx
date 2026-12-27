@@ -14,7 +14,7 @@ import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, 
 import { blankPlan, exampleId, type Plan } from "./garage/model";
 import { eligibleTotal, GarageContext, type Garage, type Panel } from "./garage/workspace";
 import { Alert, Pending } from "./garage/ui";
-import { Overview } from "./garage/Overview";
+import { CheckIntro, Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 import { SavedOffers } from "./garage/SavedOffers";
 
@@ -290,10 +290,12 @@ function Workspace() {
           </div>}
           {explicitId && explicitId !== exampleId && !library.isPending && !personal &&
             <Alert>That purchase isn’t saved in this browser. This is the example garage.</Alert>}
+          {sample && !library.isPending && pathname === "/" &&
+            <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}/>}
           {failure && personal && pathname !== "/visit" ?
             <SavedOffers plan={personal} loading={report.isFetching} retry={() => void report.refetch()} />
           : failure ? <section className="load-failure">
-            <Alert>{failure.message}</Alert>
+            <Alert>{sample && pathname === "/" ? "Couldn’t load the sample. " : ""}{failure.message}</Alert>
             <button className="btn primary" onClick={() => void (example.error && sample ? example : report).refetch()}>
               Try again
             </button>

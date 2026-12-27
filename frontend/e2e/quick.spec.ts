@@ -68,6 +68,35 @@ test("one tap leads to an editable dealer-safe reply before setup", async ({ pag
   await expect(dialog(page).getByRole("button", { name: /Download backup for/ })).toHaveCount(0);
 });
 
+test("a slow or broken sample cannot block or erase a personal quote check", async ({ page }) => {
+  let finish!: () => void;
+  const held = new Promise<void>((done) => { finish = done; });
+  await page.route("**/api/buyer/example", async (route) => {
+    await held;
+    await route.fulfill({ status: 500, body: "" });
+  });
+  await page.goto("/");
+  const start = button(page, "Check a quote");
+  try {
+    await expect(start).toBeVisible();
+    await start.click();
+    await field(page, "Dealer text").fill(quote);
+  } finally {
+    finish();
+  }
+  await expect(page.getByText(/couldn’t load the sample/i)).toBeAttached();
+  await expect(field(page, "Dealer text")).toHaveValue(quote);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("Figures add up");
+  await button(page, "Save to garage").click();
+  await field(page, "Dealer name").fill("Silver Honda");
+  await field(page, "Vehicle").fill("2026 Civic Sport");
+  await button(page, "Save offer").click();
+  await expect(page.getByRole("heading", { name: "2026 Civic Sport" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("Sample purchase")).toHaveCount(0);
+});
+
 test("the demo link opens a fresh personal check without reusing a simulated purchase", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Agent demo" }).click();

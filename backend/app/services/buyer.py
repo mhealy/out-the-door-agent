@@ -294,6 +294,13 @@ def _check(
             else f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
         )
 
+    if "finance_terms" in findings.excerpts:
+        issue(
+            "finance_terms",
+            "The financing offer has specific borrowing or payoff terms. A standard loan comparison could miss them.",
+            "Please confirm the required amount financed, down payment, APR, term, minimum payments and any early payoff costs.",
+        )
+
     total = quote.claimed_otd
     multiple_totals = len(source.prices["claimed_otd"]) > 1
     multiple_prices = len(source.prices["selling_price"]) > 1
@@ -362,7 +369,18 @@ def _check(
             "Which products are mandatory? Please list their prices or confirm there are none.",
             support,
         )
-    if credit := credit_issue(source.discounts, quote.charges):
+    credit = credit_issue(source.discounts, quote.charges)
+    if "credit" in findings.excerpts and (
+        any(d.treatment == "additional" for d in source.discounts)
+        or any(c.kind == "credit" for c in quote.charges)
+    ):
+        credit = Issue(
+            code="credit",
+            detail="A written discount may not apply. Check the cash price before subtracting it.",
+            request="Which discounts are approved for a cash purchase? Please show the total without any conditional credits.",
+            excerpts=findings.excerpts["credit"],
+        )
+    if credit:
         issues.append(credit)
 
     if quote.source:

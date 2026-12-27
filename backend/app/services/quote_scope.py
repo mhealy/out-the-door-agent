@@ -20,12 +20,16 @@ _REFUSAL = re.compile(
     r"not (?:valid|available|approved)|(?:falls |is )?below (?:our |my )?cost)|"
     rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE}|"
     r"(?:car|vehicle|truck|unit|suv) (?:is |was |has )?(?:already )?(?:been )?"
-    r"(?:sold(?! as[ -]is)|no longer available))",
+    r"(?:sold(?! as[ -]is)|no longer available)|"
+    r"(?:it(?:'s| is| has| was)|that one(?:'s| is| has| was)) (?:already )?(?:been )?sold\b(?! as[ -]is)|"
+    r"(?:^|(?<=\. )|(?<=! )|(?<=; )|(?<=sorry, )|(?<=sorry ))"
+    r"(?:already |just )?sold(?=[.!;,]|$))",
     re.IGNORECASE,
 )
 _PENDING = re.compile(
-    r"\b(?:(?<!no longer )(?<!not )(?:pending|needs?|requires?|subject to|contingent (?:on|upon)|waiting (?:on|for)) "
-    r"(?:(?:a |the |my |our )?(?:final |written )?(?:manager'?s?|management|dealer|owner|gm) )?approval|"
+    r"\b(?:(?<!no longer )(?<!not )(?:pending|needs?|requires?|subject to|contingent (?:on|upon)|awaiting|waiting (?:on|for)) "
+    r"(?:(?:a |the |my |our )?(?:final |written )?(?:(?:general |sales )?manager'?s?|management|dealer|owner|gm) )?approval|"
+    r"(?<!credit )(?<!loan )(?<!no )(?<!no manager )(?<!no dealer )approval (?:is )?(?:still )?(?:pending|outstanding)|"
     r"(?:manager|gm|owner) (?:still )?(?:needs to|must|has to) approve|"
     rf"(?:can|will|would|could) you (?:do|match|take|accept|offer|sell|agree to) {_OBJECT}|"
     r"(?:your|you) (?:requested|proposed|offered|asked for) (?:an? )?(?:otd|out[ -]the[ -]door|\$ *\d+))\b",

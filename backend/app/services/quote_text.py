@@ -162,6 +162,10 @@ def scan_source(text: str) -> SourceFacts:
             facts.charges.append((charge, excerpt))
     seen: set[Decimal] = set()
     for discount in facts.discounts:
+        if "credit" in facts.fine_print.excerpts:
+            # A later qualification may change which discount is owed.
+            # Leave the written amount in evidence, out of suggested charges.
+            break
         if discount.treatment == "additional" and discount.amount not in seen:
             seen.add(discount.amount)
             facts.charges.append(
@@ -277,7 +281,11 @@ def read_local(text: str) -> SuggestedQuote:
             f"Left out amounts without a clear label ({examples}{more}). Check for additional charges or discounts."
         )
     extra = [d.amount for d in facts.discounts if d.treatment == "additional"]
-    if extra:
+    if "credit" in facts.fine_print.excerpts:
+        draft.notes.append(
+            "A discount may need approval or special eligibility. Confirm which discounts apply to cash buyers."
+        )
+    elif extra:
         if len(set(extra)) < len(extra):
             draft.notes.append(
                 "A discount amount is repeated. Check whether it applies more than once."

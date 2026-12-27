@@ -97,11 +97,13 @@ _OPTIONAL = re.compile(
 # These options describe ways to pay, without conditioning the written price.
 _PAYMENT_CHOICES = re.compile(
     r"\b(?:cash or (?:dealer )?financing only|"
+    r"(?:same price (?:if|when) you|you (?:may|can)) finance (?:through|with) "
+    r"(?:(?:your|an?) (?:own )?)?(?:bank|credit union|lender)(?= (?:or pay cash|at the same price)|[.!;,]|$)|"
     r"(?:(?:pay )?cash or|no need to) finance (?:through|with) (?:us|a credit union|a bank|the dealer)|"
     r"finance (?:through|with) us or (?:pay cash|bring your own check)|"
     r"can arrange financing with us|with (?:dealer )?financing available|"
     r"prefer (?:that )?you finance with us,? but (?:the )?cash price is (?:the same|identical|unchanged)|"
-    r"no (?:minimum amount financed|minimum financing|discount for financing with us)|"
+    r"no (?:minimum amount financed|minimum financing(?: or trade[ -]?in required)?|discount for financing with us)|"
     r"not contingent (?:on|upon) (?:dealer )?financing|"
     r"no (?:military|loyalty)(?: or (?:military|loyalty))? discounts? (?:required|included)|"
     r"(?:can|may) (?:pay|purchase) with (?:your )?own financing)\b",
@@ -163,6 +165,9 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     report.no_trade = neither or no_trade
     report.no_financing = neither or no_finance
     rest = _mask(_NO_FINANCING, _mask(_NO_TRADE, normalized))
+    benefit = adjustments.DISPUTED_BENEFIT.search(rest)
+    if benefit:
+        report.record("credit", source.excerpt(benefit))
     matches: dict[Terms, re.Match[str] | None] = {
         "trade": surcharge
         or _TRADE_REQUIRED.search(rest)
@@ -171,7 +176,9 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         or _NO_FINANCE_SURCHARGE.search(normalized)
         or _FINANCE_REQUIRED.search(rest)
         or adjustments.LENDER_REQUIREMENT.search(rest),
-        "other": _SPECIAL.search(rest) or adjustments.SPECIAL_PROGRAM.search(rest),
+        "other": benefit
+        or _SPECIAL.search(rest)
+        or adjustments.SPECIAL_PROGRAM.search(rest),
     }
     for kind, match in matches.items():
         if match:
@@ -181,6 +188,10 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         report.terms = report.restrictions[0]
     elif neither or (no_trade and no_finance):
         report.terms = "cash"
+    if "finance" in report.restrictions and (
+        commitment := adjustments.loan_commitment(prices)
+    ):
+        report.record("finance_terms", source.excerpt(commitment))
 
 
 def _deadlines(source: DealerText, report: FinePrint) -> None:

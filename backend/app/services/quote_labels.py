@@ -32,7 +32,7 @@ _EXCLUSIONS = re.compile(
     re.IGNORECASE,
 )
 _OTHER_PRICE = re.compile(
-    r"\b(?:msrp|sticker price|list price|monthly payment|amount financed|"
+    r"\b(?:msrp|sticker price|list price|advertised price|monthly payment|amount financed|"
     r"payment|cash down|total due (?:today|at signing)|deposit|loan balance|"
     r"trade(?:[ -]?in)? (?:value|allowance|payoff)|value of (?:your |the )?trade|interest charge|"
     r"(?:blue book|insurance|market|resale|appraised) value|starting bid|target(?: price)?|"
@@ -96,7 +96,7 @@ _CREDIT_AFTER = re.compile(
     re.IGNORECASE,
 )
 _OTHER_AFTER = re.compile(
-    r"^(?:msrp|sticker price|list price|(?:monthly |down |initial )?payments?|"
+    r"^(?:msrp|sticker price|list price|advertised price|(?:monthly |down |initial )?payments?|"
     r"(?:refundable |non-?refundable |holding )?deposit|cash down|loan balance|"
     r"trade(?:[ -]?in)?(?: value| allowance| equity)?|offered for (?:a |your )?trade|"
     r"(?:total )?due (?:today|at signing|at delivery)|interest|finance charge|amount financed)\b",

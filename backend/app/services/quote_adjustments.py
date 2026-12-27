@@ -110,11 +110,14 @@ TRADE_ADJUSTMENT = re.compile(
 )
 # A surcharge leaves the exact financed price ambiguous. Don't pass it on to
 # the finance-only tool, even when no other issue survives the worksheet.
-_CASH = r"(?:cash(?: purchases?| buyers?| transactions?| purchase price| price)?|paying cash|price if paid in cash)"
+_CASH = r"(?:cash(?: purchases?| buyers?| transactions?| deals?| purchase price| price)?|paying cash|price if paid in cash)"
 LENDER_SURCHARGE = re.compile(
-    rf"\b(?:{_CASH},? (?:add|adds|pay (?:an )?extra|pay more|costs? (?:more|an additional)|"
+    rf"\b(?:(?<!no )(?:extra|additional) {_NUMBER} (?:applies |is (?:charged|added) )?(?:to|for|on) {_CASH}|"
+    rf"{_CASH},? (?:(?:carry|carries|incur|incurs|include|require) (?:a |an )?{_NUMBER} (?:processing |additional |extra )?(?:fee|charge|surcharge)|"
+    r"add|adds|pay (?:an )?extra|pay more|costs? (?:more|an additional)|"
     rf"(?:is )?{_NUMBER} (?:higher|more)|(?:is |are )?subject to (?:a |an )?(?:{_NUMBER} )?surcharge)|"
     rf"(?:price (?:goes up|increases) {_NUMBER} for|(?<!no )surcharge (?:applies )?(?:for|on)) {_CASH}|"
+    rf"(?:add|lose|pay an extra) {_NUMBER} (?:if |for |on )(?:a |you (?:pay |use )?)?{_CASH}|"
     rf"(?:add|lose) {_NUMBER} if (?:you )?(?:use (?:your own|an outside) (?:bank|lender|financing)|finance elsewhere)|"
     r"(?:without financing|if (?:you )?(?:do not|don't) finance),? (?:the )?(?:price |total )?(?:goes up|increases|add)|"
     r"surcharge applies if (?:you )?(?:do not|don't) finance|outside lender fee applies|"
@@ -132,16 +135,69 @@ LENDER_REQUIREMENT = re.compile(
     r"only for (?:customers|buyers) financing (?:through|with))\b",
     re.IGNORECASE,
 )
+
+# A simple down payment, APR and term can't represent arbitrary eligibility
+# conditions or penalties. Keep that offer out of automatic loan comparisons.
+LOAN_COMMITMENT = re.compile(
+    rf"\b(?:(?:min(?:imum)?|max(?:imum)?)\.? (?:loan(?: amount)?|(?:amount )?financed|financing|down payment|cash down|term|"
+    r"(?:of )?(?:\d+|[a-z]{3,8}) (?:monthly )?(?:payments?|months?))|"
+    rf"(?:must finance|financing (?:is )?required|finance for|finance at|borrow at least) "
+    rf"(?:(?:for|at|at least|a minimum of) )?{_NUMBER}|"
+    r"(?:at least )?\d+ (?:payments? (?:required|before)|months? (?:required|to qualify))|"
+    r"(?:must|have to) (?:keep|carry|retain|hold|maintain) (?:the |your |a )?(?:loan|financing|contract)|"
+    r"(?:early pay[ -]?off|prepayment) (?:fees?|penalt(?:y|ies))|"
+    r"(?:required|mandatory|minimum) (?:apr|interest rate)|"
+    r"(?:apr|interest rate) (?:is )?(?:required|mandatory))\b",
+    re.IGNORECASE,
+)
+
+
+def loan_commitment(text: str) -> re.Match[str] | None:
+    for match in LOAN_COMMITMENT.finditer(text):
+        before = text[max(0, match.start() - 28) : match.start()]
+        after = text[match.end() : match.end() + 30]
+        if re.search(
+            r"\b(?:no|without|there (?:isn't|aren't)(?: a| any)?) $",
+            before,
+            re.IGNORECASE,
+        ):
+            continue
+        if re.match(
+            r" (?:is |are )?(?:waived|not required|none)\b", after, re.IGNORECASE
+        ):
+            continue
+        return match
+    return None
+
+
 SPECIAL_PROGRAM = re.compile(
     rf"\b(?:{_PROGRAM} {_BENEFIT}|"
     r"(?:current owners|existing (?:lessees|customers)|returning customers|members|first[ -]responders) only|"
     r"(?:requires?|limited to (?:customers|buyers) with) (?:a )?(?:credit score (?:of )?\d{3}|\d{3} (?:or higher )?credit score)|"
     r"(?:bonus cash|credit) for (?:current |qualifying |existing )?(?:[\w-]+ ){0,3}(?:teachers?|owners?|members?|lessees)|"
     r"residents qualify for (?:the )?(?:price|discount|offer)|"
-    r"(?:valid|good|available) (?:only )?for residents of|(?:proof of residency (?:required|needed)|requires? proof of residency)|"
+    r"(?:valid|good|available|applies) (?:only )?(?:for|to) residents of|"
+    r"(?:[\w-]+ ){1,3}residents only|(?:proof of residency (?:required|needed)|requires? proof of residency)|"
+    r"(?:must have|requires?) (?:an? )?(?:[\w-]+ ){0,3}(?:membership|current lease)|"
+    r"(?<!no )(?<!without )(?:current|existing|active) (?:[\w-]+ )?lease (?:is )?required|"
+    r"(?:lease (?:price|deal|offer)|for lease) only|no cash (?:sales?|purchases?|transactions?)|"
+    r"cash (?:buyers|purchases|transactions) (?:are )?not (?:eligible|allowed|accepted)|"
     r"(?:based on [\w-]+(?: [\w-]+)? registration|(?:sales )?tax for [\w-]+(?: [\w-]+)?) only|"
-    r"only (?:valid |available )?(?:to|for) (?:current owners|existing lessees|returning customers|members)|"
+    r"only (?:valid |available )?(?:to|for) (?:current owners|existing lessees|returning customers|members|lease return customers)|"
     r"must be (?:a |an )?(?:member|recent grad(?:uate)?|first[ -]responder|current owner)|"
     r"(?:based on|requires?) (?:top[ -]tier|tier (?:1|one)) credit|residency restrictions?)\b",
+    re.IGNORECASE,
+)
+
+# A benefit can be qualified in a later sentence, beyond the range of an
+# amount's label. Don't assume the reduction applies or infer a loan price.
+DISPUTED_BENEFIT = re.compile(
+    r"\b(?:discounts?|credits?|rebates?|incentives?|bonuses|bonus|savings) "
+    r"(?:(?:of )?\$?[\d,.]+ )?(?:(?:is|are) )?"
+    r"(?:not (?:available|valid|applicable|offered) (?:to|for|on|with|if)|"
+    r"do(?:es)?(?: not|n't) apply|"
+    r"(?:requires?|needs?) (?=\w)(?!no\b|neither\b)|"
+    r"(?:(?:only )?appl(?:y|ies)|valid|available|offered|good) (?:only |if |when |for (?:financ\w*|lease)|to (?:members|residents))|"
+    r"(?:subject to|pending|contingent (?:on|upon)|awaiting) |(?:only |valid )?(?:if|when) )",
     re.IGNORECASE,
 )

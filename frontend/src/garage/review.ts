@@ -110,6 +110,16 @@ export function reconciledCosts(quote: Quote, row: Check) {
   return { amounts: costs.amounts, sum: costs.sum };
 }
 
+// A shortcut to human review is appropriate only when that is the
+// remaining check. The next comparison still decides eligibility.
+export function needsOnlyReview(offer: Listing["offer"], row: Check) {
+  const { quote } = offer;
+  return row.id === offer.id && !!quote && !quote.reviewed && !!quote.claimed_otd &&
+    quote.terms === "cash" && row.effective_terms === "cash" && !row.restrictions?.length &&
+    row.status === "incomplete" && row.issues.length === 1 && row.issues[0].code === "review" &&
+    !!reconciledCosts(quote, row);
+}
+
 // The service decides eligibility. A result can only be used for the saved
 // quote and amount it describes, even if an older API or proxy misbehaves.
 function matches(row: Check, offer: Listing["offer"], asOf: string, budget: string | null) {

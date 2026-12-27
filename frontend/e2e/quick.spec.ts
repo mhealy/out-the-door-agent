@@ -20,6 +20,43 @@ async function open(page: Page) {
   await expect(field(page, "Dealer name")).toHaveCount(0);
 }
 
+test("finish a saved review against the source without editing or repeating the dealer outreach", async ({ page }) => {
+  await page.goto("/");
+  await button(page, "Check a quote").click();
+  await field(page, "Dealer text").fill(quote);
+  await button(page, "Check quote").click();
+  await button(page, "Save to garage").click();
+  await field(page, "Dealer name").fill("Foundry Motors");
+  await field(page, "Vehicle").fill("Civic Sport");
+  const checkbox = page.getByRole("checkbox", { name: /I reviewed/ });
+  await expect(checkbox).not.toBeChecked();
+  await button(page, "Save offer").click();
+  const row = page.getByRole("button", { name: /Review Foundry/ });
+  await expect(row).toContainText("Needs review");
+  await row.click();
+  await button(page, "Review and confirm").click();
+  await expect(dialog(page)).toContainText("SS-345");
+  await expect(dialog(page)).toContainText("Written source");
+  await expect(dialog(page)).toContainText("Your cash OTD is $27,125.");
+  const confirm = button(page, "Confirm review");
+  await expect(checkbox).not.toBeChecked();
+  await expect(confirm).toBeDisabled();
+  await expectAccessible(page);
+  await checkbox.check();
+  await button(page, "Back to offer").click();
+  await button(page, "Review and confirm").click();
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.check();
+  await confirm.click();
+  await expect(row).toContainText("Reviewed");
+  await page.reload();
+  await row.click();
+  await expect(dialog(page)).toContainText("Ready to compare");
+  await expect(dialog(page)).not.toContainText("Previous quotes");
+  await expect(button(page, "Review and confirm")).toHaveCount(0);
+  await expect(button(page, "Edit offer")).toBeVisible();
+});
+
 test("one tap leads to an editable dealer-safe reply before setup", async ({ page }) => {
   await page.goto("/");
   const start = button(page, "Check a quote");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blankListing, blankQuote, type Listing } from "./model";
-import { readReport } from "./review";
+import { needsOnlyReview, readReport, type Check } from "./review";
 
 const quote = {
   ...blankQuote(), reviewed: true, terms: "cash" as const, addons: "none" as const,
@@ -31,6 +31,20 @@ const listing = {
 const review = { as_of: "2026-09-08", best_ids: ["east"], savings: null, results: [verified, listing] };
 
 describe("the boundary between saved offers and their current checks", () => {
+  it("only offers direct confirmation for the unreviewed matching worksheet", () => {
+    const offer = { ...offers[0], quote: { ...quote, reviewed: false } };
+    const issues = [{ code: "review", detail: "Check figures", request: "Please confirm." }];
+    const check: Check = { ...verified, status: "incomplete", effective_terms: "cash", rank: null, issues };
+    expect(needsOnlyReview(offer, check)).toBe(true);
+    expect(needsOnlyReview(offers[0], check)).toBe(false);
+    expect(needsOnlyReview(offers[1], check)).toBe(false);
+    expect(needsOnlyReview(offer, { ...check, id: "west" })).toBe(false);
+    expect(needsOnlyReview(offer, { ...check, effective_terms: "finance" })).toBe(false);
+    expect(needsOnlyReview(offer, { ...check, issues: [...issues, { ...issues[0], code: "duplicate" }] })).toBe(false);
+    expect(needsOnlyReview(offer, { ...check, difference: "0.01" })).toBe(false);
+    expect(needsOnlyReview(offer, { ...check, calculated_total: "22200.51" })).toBe(false);
+  });
+
   it("joins by identifier and preserves the buyer’s order", () => {
     const incoming = { ...review, results: [listing, verified] };
     expect(readReport(incoming, offers)).toEqual(review);

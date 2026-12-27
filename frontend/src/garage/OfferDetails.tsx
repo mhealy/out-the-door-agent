@@ -3,8 +3,10 @@ import { Link } from "react-router";
 import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { archiveOffer } from "./archive";
-import { archiveReasons, exampleId, offerLimit, type ArchiveReason } from "./model";
+import { archiveReasons, exampleId, offerLimit, updateListing, type ArchiveReason } from "./model";
 import { QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
+import { ConfirmQuote } from "./ConfirmQuote";
+import { needsOnlyReview } from "./review";
 import { RevisionReview } from "./RevisionReview";
 import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
@@ -33,9 +35,24 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const close = () => show(null);
   if (panel.kind === "reply") return <DealerReply original={original} entry={entry} show={show} stale={stale} commit={commit}/>;
   if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
-  if (panel.kind === "details" && stale) return <Modal title={entry.dealer} onClose={close}>
-    <div className="modal-body"><Pending>Rechecking this offer…</Pending></div>
+  const finish = !sample && needsOnlyReview(offer, check);
+  if ((panel.kind === "details" || panel.kind === "verify") && stale) return <Modal title={entry.dealer} onClose={close}>
+    <div className="modal-body stack"><Pending>Rechecking this offer…</Pending>
+      <p>Close and reopen the offer if you changed it in another tab.</p>
+      <button className="btn ghost" onClick={close}>Back to offers</button>
+    </div>
   </Modal>;
+  if (panel.kind === "verify" && finish && quote) {
+    const back = () => show({ ...panel, kind: "details" });
+    return <Modal title="Review the quote" eyebrow={entry.dealer} onClose={close} onBack={back} busy={pending} wide>
+      <ConfirmQuote item={entry} check={check} busy={pending} error={error} back={back}
+        confirm={() => void run(() => {
+          const listings = original.listings.map((item) => item.offer.id !== offer.id ? item :
+            updateListing(item, { ...item, offer: { ...item.offer, quote: { ...quote, reviewed: true } } }));
+          return commit({ ...original, listings }, "Review saved. Rechecking the offer.");
+        })}/>
+    </Modal>;
+  }
   if (panel.kind === "archive") {
     const full = (original.archive?.length ?? 0) >= offerLimit;
     return <Modal title={`Archive ${entry.dealer}?`} eyebrow={entry.vehicle} onClose={close} busy={pending}>
@@ -102,7 +119,13 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
           <strong>{check.budget_remaining == null ? "—" : money(Math.abs(Number(check.budget_remaining)))}</strong>
         </span>
       </div>
-      <ReviewIssues check={check}/>
+      {finish ? <section className="inset stack">
+        <h3>One check left</h3>
+        <p>The figures add up. Check the original quote before including this price in comparisons.</p>
+        <button className="btn primary" onClick={() => show({ ...panel, kind: "verify" })}>
+          <ClipboardCheck/>Review and confirm
+        </button>
+      </section> : <ReviewIssues check={check}/>}
       {!sample && <ContactHistory entry={entry} original={original} show={show} commit={commit} key={original.revision}/> }
       {check.finance_price && <Link className="text-btn" to={`/financing/discount?plan=${original.id}&offer=${offer.id}`} onClick={close}>
         <Tag/>Check the financing discount

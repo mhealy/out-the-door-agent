@@ -10,6 +10,9 @@ from tests.integration.test_vehicle_reference import QUOTE, VIN, check
     "reference",
     [
         "VIN ending in 004352",
+        "VIN: 004352",
+        "VIN #: 3A004352",
+        "VIN No. 004352",
         "VIN ending A004352",
         "VIN ends with 4352",
         "VIN ending in 004352 for a customer",
@@ -47,3 +50,16 @@ def test_conflicting_suffixes_in_one_email_remain_blocked_with_no_listing_id():
 def test_partial_vin_cannot_supply_an_unrelated_price():
     source = scan_source("VIN ending in 004352")
     assert not source.amounts
+
+
+@pytest.mark.parametrize("label", ["Stock #:", "Stock# :", "Stk #:", "STOCK No. # :"])
+def test_punctuation_cannot_hide_a_different_stock(label):
+    assert check("A2217", f"{label} A2218").status == "mismatch"
+    assert check("A2217", f"{label} A2217").rank == 1
+    assert read_local(f"{label} A2217. {QUOTE}").reference == "A2217"
+
+
+def test_a_grouped_vin_is_not_also_a_suffix():
+    grouped = "VIN: 1HGCM826 33A004352"
+    assert check(VIN, grouped).rank == 1
+    assert read_local(grouped + ". " + QUOTE).reference == VIN

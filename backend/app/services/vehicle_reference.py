@@ -7,7 +7,7 @@ _DASHES = str.maketrans({char: "-" for char in "‑‐–—−"})
 _VIN = re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b", re.IGNORECASE | re.ASCII)
 _SPACED_VIN = r"[A-Z0-9](?:[\s-]{0,3}[A-Z0-9]){16}"
 _VIN_LABEL = re.compile(
-    rf"\bVIN\b(?:\s+(?:number|no\b\.?|is))?\s*+(?:[:#.-]\s*+)?(?:#\s*+)?"
+    rf"\bVIN\b(?:\s+(?:number|no\b\.?|is))?\s*+(?:[:#.-]\s*+){{0,2}}"
     rf"(?P<value>{_SPACED_VIN}|[A-Z0-9]{{16,18}})\b",
     re.IGNORECASE,
 )
@@ -15,12 +15,12 @@ _LAST = r"(?:last|final)\s+(?:\d{1,2}|four|five|six|seven|eight)(?:\s+(?:digits|
 _VIN_END = re.compile(
     rf"\b(?:{_LAST}\s+of\s+(?:the\s+|your\s+)?vin(?:\s+(?:are|is))?|"
     rf"vin\b\s*(?:ends?\s+(?:in|with)|ending(?:\s+(?:in|with))?|\(?{_LAST}\)?|"
-    r"[:# ]*(?:\.{2,}|…|\*+|x{4,})))\s*[:#-]?\s*(?P<value>[A-Z0-9]{4,12})\b",
+    r"[:# ]*(?:\.{2,}|…|\*+|x{4,})|(?P<short>[:#]|number|no\b\.?)))\s*[:#-]?\s*(?P<value>[A-Z0-9]{4,12})\b",
     re.IGNORECASE,
 )
 _STOCK = re.compile(
     r"\b(?:stock|stk)\b(?=[\s#:.])\.?\s*+"
-    r"(?:(?:number|no\b\.?|is)(?=[\s#:.])\s*+)?(?:[:#]\s*+)?(?:#\s*+)?"
+    r"(?:(?:number|no\b\.?|is)(?=[\s#:.])\s*+)?(?:[:#]\s*+){0,2}"
     r"(?P<value>[A-Z0-9](?:[A-Z0-9]|[./_-](?=[A-Z0-9])){0,59})(?![\w/-]|\.\w)",
     re.IGNORECASE,
 )
@@ -102,6 +102,10 @@ def find_references(original: str) -> VehicleReferences:
             result.excerpts.append(original[match.start() : match.end()])
 
     for match in _VIN_END.finditer(text):
+        # A full VIN may be split across groups. Don't treat the first
+        # group after "VIN:" as the last characters of that same VIN.
+        if match["short"] and _VIN_LABEL.match(text, match.start()):
+            continue
         key = match["value"].upper()
         if sum(c.isdigit() for c in key) < 3:
             continue

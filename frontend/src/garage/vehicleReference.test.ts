@@ -10,7 +10,7 @@ describe("vehicle identifiers on buyer paperwork", () => {
       expect(referenceKey(input)).toBe(vin);
       expect(orderReference(vin, input)).toBe("same");
     }
-    for (const input of ["stk. no. Q‑937", "Stock #Q-937", "#q-937", "Stock: #Q-937"]) {
+    for (const input of ["stk. no. Q‑937", "Stock #Q-937", "#q-937", "Stock: #Q-937", "Stock #: Q-937", "STK No. # : Q-937"]) {
       expect(orderReference("Q-937", input)).toBe("same");
     }
     expect(orderReference("STK-301", "Stock STK-301")).toBe("same");

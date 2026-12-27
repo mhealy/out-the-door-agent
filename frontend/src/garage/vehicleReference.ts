@@ -1,7 +1,7 @@
 // Normalize only a single pasted field. The server evaluates the full dealer
 // correspondence and owns the decision to include the quote in comparisons.
-const vinLabel = /^VIN\b(?:\s+(?:NUMBER|NO\b\.?|IS))?\s*[:#.-]?\s*#?\s*/;
-const stockLabel = /^(?:STOCK|STK)\b(?=[\s#:.])\.?\s*(?:(?:NUMBER|NO\b\.?|IS)(?=[\s#:.])\s*)?[:#]?\s*#?\s*/;
+const vinLabel = /^VIN\b(?:\s+(?:NUMBER|NO\b\.?|IS))?\s*(?:[:#.-]\s*){0,2}/;
+const stockLabel = /^(?:STOCK|STK)\b(?=[\s#:.])\.?\s*(?:(?:NUMBER|NO\b\.?|IS)(?=[\s#:.])\s*)?(?:[:#]\s*){0,2}/;
 
 function printed(value: string) {
   return value.trim().replace(/[‑‐–—−]/g, "-").replace(/[a-z]/g, (c) => c.toUpperCase());

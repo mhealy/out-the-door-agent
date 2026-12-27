@@ -39,3 +39,22 @@
 @media (max-width: 375px) {
   .quick-actions .text-btn svg { display: none; }
 }
+
+.quick-gaps { padding: 0; border: none; }
+.quick-gaps summary { font-weight: 450; color: inherit; line-height: 1.5; }
+.quick-gaps summary strong { font-weight: 670; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 15px; }
+.quick-gaps summary > svg { flex-shrink: 0; }
+.quick-gaps .bullet-list { margin: 0 15px 15px; }
+.quick-reply { display: grid; gap: 9px; }
+.quick-reply .button-line { justify-content: space-between; }
+.quick-reply .button-line label { font-size: 17px; font-weight: 650; }
+.quick-reply textarea { field-sizing: content; min-height: 5em; max-height: 14em; font-size: 16px; line-height: 1.45; font-weight: 400; }
+.quick-reply .btn { min-height: 40px; }
+.quick-reply .hint { font-size: 13px; }
+@media (max-width: 375px) {
+  .quick-reply .btn { padding-inline: 10px; font-size: 13px; }
+  .quick-reply .btn svg { display: none; }
+  .quick-reply .button-line label { font-size: 15px; }
+  .check-headline { padding: 12px; gap: 6px; }
+  .check-headline > span { padding-inline: 7px; }
+}

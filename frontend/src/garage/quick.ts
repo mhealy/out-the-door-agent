@@ -52,3 +52,29 @@ export function otherDealer(destination: Plan, reference: string) {
 export function questionsForDealer(issues: Check["issues"]) {
   return [...new Set(issues.flatMap(({ code, request }) => code !== "review" && request ? [request] : []))].join("\n\n");
 }
+
+// A first message should still be useful if all the buyer has is one text.
+// Build it from fixed questions, never excerpts, prices, or arbitrary dealer
+// prose. Longer follow-ups for each issue remain available in the breakdown.
+export function shortReply(reference: string, issues: string[]) {
+  const codes = new Set(issues.filter((code) => code !== "review"));
+  const key = referenceKey(reference);
+  const certain = !codes.has("identity") && !codes.has("history") && !codes.has("unconfirmed");
+  const stock = /^(?=.{2,22}$)(?=.*\d)[A-Z0-9]+(?:[._/-][A-Z0-9]+)*$/.test(key) &&
+    (/[A-Z]/.test(key) || key.replace(/\D/g, "").length <= 8);
+  const car = certain && stock ? "vehicle " + key : "this vehicle";
+  const id = car === "this vehicle" ? " Please include the VIN or stock number." : "";
+  const end = " What registration area did you use, and when does the price expire?";
+  if (codes.has("unconfirmed")) return "Is this vehicle still available? If so, could you send the approved, itemized cash out-the-door price?" + id + end;
+  if (codes.has("history")) return "Could you send the current, itemized cash out-the-door quote in a new message, without the earlier replies?" + id + end;
+  if (!codes.size) return "Could you confirm the cash total for " + car + " still stands with no extra fees or conditions? Please send the itemized buyer’s order for review." + id + end;
+  const start = "Could you send the itemized cash out-the-door price for " + car +
+    (codes.has("currency") ? " in US dollars" : "") + "?";
+  const request = codes.has("math") ? " Please reconcile the listed items with the written total."
+    : codes.has("partial_total") ? " Please show the total before any deposit, trade or down payment."
+    : codes.has("conditional") ? " What would I pay without dealer financing, trade-in or special incentives, including any surcharge?"
+    : codes.has("unassigned") ? " Please label each charge and separate optional products from required costs."
+    : " Please show the selling price, fees, required add-ons, tax, title and registration.";
+  const terms = codes.has("terms") ? " Does it require financing, a trade or rebate eligibility?" : "";
+  return start + id + request + terms + end;
+}

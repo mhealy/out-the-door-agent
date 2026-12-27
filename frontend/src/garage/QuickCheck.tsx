@@ -26,6 +26,7 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
   const [busy, setBusy] = useState(false);
   const [item, setItem] = useState(blankListing);
   const [revision, setRevision] = useState(0);
+  const [message, editMessage] = useState<string>();
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState("");
   const container = useRef<HTMLDivElement>(null);
@@ -57,6 +58,7 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
     }
     setItem({ ...next, offer: { ...next.offer, quote: { ...parsed.data, reviewed: false } } });
     setNotes(remarks);
+    editMessage(undefined);
     setRevision((current) => current + 1);
     go("result");
   }
@@ -117,7 +119,8 @@ export default function QuickCheck({ original, plans, close, commit }: Props) {
         {result.isPending ? <Pending>Checking this quote…</Pending> : result.error ? <>
           <Alert>{result.error.message}</Alert>
           <button className="btn tinted" disabled={result.isFetching} onClick={() => void result.refetch()}>Try again</button>
-        </> : <QuickResult item={item} check={result.data.results[0]} notes={notes}/>}
+        </> : <QuickResult item={item} check={result.data.results[0]} notes={notes}
+            message={message} editMessage={editMessage}/>}
       </div>
       <footer className="modal-actions quick-actions">
         <button className="text-btn push-left" onClick={toSource}><ArrowLeft/>Back to text</button>

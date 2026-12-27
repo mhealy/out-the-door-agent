@@ -11,7 +11,7 @@ import { reviewBasis } from "./garage/continuity";
 import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
-import { exampleId, type Plan } from "./garage/model";
+import { blankPlan, exampleId, type Plan } from "./garage/model";
 import { eligibleTotal, GarageContext, type Garage, type Panel } from "./garage/workspace";
 import { Alert, Pending } from "./garage/ui";
 import { Overview } from "./garage/Overview";
@@ -68,7 +68,7 @@ function CheckedPage({ current, failure, children }: {
 }
 
 function Workspace() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   const cache = useQueryClient();
   const params = new URLSearchParams(search);
@@ -133,6 +133,12 @@ function Workspace() {
       setRemembered(plan.id);
     }
   }, [isAgent, plan, library.isPending]);
+
+  useEffect(() => {
+    if (pathname !== "/" || !state?.startQuote || library.isPending) return;
+    show({ kind: "quick", original: personal ?? blankPlan() });
+    void navigate("/", { replace: true, state: null });
+  }, [pathname, state, library.isPending, personal, navigate]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -243,7 +249,7 @@ function Workspace() {
           <img width="36" height="36" src={markUrl} alt="" />OutTheDoor
         </Link>
         <nav className="main-nav" aria-label="Main">
-          {pages.map(({ path, name, icon: Icon }) =>
+          {pages.filter(({ path }) => path !== "/agent" || isAgent).map(({ path, name, icon: Icon }) =>
             <NavLink to={link(path)} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
         </nav>
         <div className="nav-tools">

@@ -8,7 +8,8 @@ import {
 import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
 import { deadline, nextOffers, offerName } from "./discovery";
-import { offerLimit } from "./model";
+import { blankPlan, offerLimit } from "./model";
+import { portable } from "./edition";
 import { collectFollowUps, currentRequest } from "./contact";
 import { useCalendarDay } from "./useCalendarDay";
 import { FollowUps } from "./FollowUps";
@@ -17,15 +18,46 @@ import { dateText, money } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage } from "./workspace";
 
+function SampleIntro() {
+  const { plan, show, link } = useGarage();
+  return <>
+    <section className="hero hero-example welcome">
+      <div className="hero-content">
+        <h1>Is that the full price?</h1>
+        <p>Check a dealer’s math, spot missing fees and get a reply you can send back.</p>
+        <div className="hero-cta">
+          <button className="btn primary" onClick={() => show({ kind: "quick", original: blankPlan() })}>
+            <ScanLine/>Check a quote
+          </button>
+          <span>Text, photo or PDF</span>
+        </div>
+      </div>
+    </section>
+    <section className="sample-intro">
+      <div>
+        <button className="sample-label" onClick={() => show({ kind: "help" })}>Sample purchase <CircleHelp size={14}/></button>
+        <h2>{plan.name}</h2>
+        <div className="hero-meta">
+          {plan.location && <span><MapPin/>{plan.location}</span>}
+          {plan.budget && <span><Wallet/>{money(plan.budget)} budget</span>}
+        </div>
+      </div>
+      <div className="button-line">
+        <Link className="btn tinted" to={link("/compare")}>Compare offers <ArrowRight /></Link>
+        <button className="btn ghost" onClick={() => show({ kind: "create" })}>Use my quotes</button>
+      </div>
+    </section>
+  </>;
+}
+
 function PurchaseHero() {
-  const { plan, sample, entries, show, link } = useGarage();
+  const { plan, entries, show } = useGarage();
   const today = useCalendarDay("local");
   const due = collectFollowUps(entries, today).filter(({ kind }) => kind === "today" || kind === "overdue");
-  return <section className={sample ? "hero hero-example" : entries.length ? "hero hero-road working" : "hero hero-road"}>
+  return <section className={entries.length ? "hero hero-road working" : "hero hero-road"}>
     <div className="hero-content">
       <div className="hero-label">
-        {sample ? <button onClick={() => show({ kind: "help" })}>Sample purchase <CircleHelp size={14}/></button>
-          : <button onClick={() => show({ kind: "settings", original: plan })}>Edit purchase <Pencil size={13}/></button>}
+        <button onClick={() => show({ kind: "settings", original: plan })}>Edit purchase <Pencil size={13}/></button>
       </div>
       <h1 className={plan.name.length > 30 ? "long-title" : ""}>{plan.name}</h1>
       <div className="hero-meta">
@@ -34,11 +66,9 @@ function PurchaseHero() {
           <button className="text-btn" onClick={() => show({ kind: "settings", original: plan })}><Plus />Set budget</button>}
       </div>
       <div className="hero-cta">
-        {sample ? <Link className="btn primary" to={link("/compare")}>Compare offers <ArrowRight /></Link>
-          : <button className="btn primary" disabled={entries.length >= offerLimit}
-            onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>}
-        {sample ? <button className="btn light" onClick={() => show({ kind: "create" })}>Use my quotes</button>
-          : <button className="btn light" onClick={() => show({ kind: "quick", original: plan })}><ScanLine />Check a quote</button>}
+        <button className="btn primary" onClick={() => show({ kind: "quick", original: plan })}><ScanLine/>Check a quote</button>
+        <button className="btn light" disabled={entries.length >= offerLimit}
+          onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>
         {!!due.length && <button className="due-jump" onClick={() => {
           const destination = document.getElementById("followups-title");
           destination?.focus({ preventScroll: true });
@@ -162,7 +192,7 @@ function NextSteps() {
 export function Overview() {
   const { sample, entries } = useGarage();
   return <>
-    <PurchaseHero />
+    {sample ? <SampleIntro/> : <PurchaseHero />}
     <PossibleRevisions/>
     <div className={sample || !entries.length ? "overview-grid" : "overview-grid active-purchase"}>
       <div className="stack">
@@ -172,6 +202,12 @@ export function Overview() {
       <div className="overview-side">
         <BuyingBrief />
         <NextSteps />
+        {sample && !portable && <Link className="demo-entry" to="/agent">
+          <span><strong>Agent demo</strong>
+            <span>Try a guided search with simulated dealers.</span>
+          </span>
+          <ArrowRight size={18} aria-hidden/>
+        </Link>}
       </div>
     </div>
   </>;

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { archiveOffer } from "./archive";
 import { blankListing, blankPlan, blankQuote } from "./model";
 import { currentRequest, draftSnapshot, logSent } from "./contact";
-import { keepRevision, keepQuote, otherDealer, questionsForDealer } from "./quick";
+import { keepRevision, keepQuote, otherDealer, questionsForDealer, shortReply } from "./quick";
 
 function quote() {
   const draft = blankListing();
@@ -94,4 +94,31 @@ it("only uses clarification requests, leaving out private notes, source, and the
   const issue = { code: "government", detail: "Private note", request, excerpts: ["Dealer wrote"] };
   expect(questionsForDealer([issue, { ...issue }, { ...issue, code: "review", request: "Review step" }])).toBe(request);
   expect(questionsForDealer([{ ...issue, request: null }])).toBe("");
+});
+
+it("turns a bare total into one short request for the exact car without quoting private data", () => {
+  const reply = shortReply("Stock #PS-415", ["terms", "price", "dealer", "government", "addons", "review"]);
+  expect(reply.length).toBeLessThan(340);
+  for (const term of ["PS-415", "cash", "selling price", "fees", "required", "tax", "title", "registration",
+    "financing", "trade", "rebate", "expire"]) expect(reply.toLowerCase()).toContain(term.toLowerCase());
+  expect(reply).not.toMatch(/\$|budget|review/i);
+});
+
+it("requests approval on declined quotes and never echoes unsafe or disputed identifiers", () => {
+  for (const raw of ["Jamie@example.com", "512-555-0101", "SSN 000-00-0000", "Next year\nPS123", "000000000", ""]) {
+    const note = shortReply(raw, ["unconfirmed", "identity"]);
+    expect(note).toMatch(/available/i);
+    expect(note).toMatch(/approved/);
+    expect(note).toMatch(/VIN/);
+    if (raw) expect(note).not.toContain(raw);
+  }
+  expect(shortReply("512-555-0101", ["review"])).not.toContain("512");
+  expect(shortReply("VIN 1HGCM82633A004352", ["identity"])).not.toContain("1HGC");
+  expect(shortReply("VIN 1HGCM82633A004352", [])).toContain("1HGCM82633A004352");
+  expect(shortReply("PS415", ["history"])).not.toContain("PS415");
+  expect(shortReply("PS415", ["math", "review"])).toMatch(/reconcile/);
+  expect(shortReply("PS415", ["partial_total"])).toMatch(/before.*down payment/);
+  expect(shortReply("PS415", ["currency"])).toMatch(/US dollars/);
+  expect(shortReply("PS415", ["conditional"])).toMatch(/without.*financing/);
+  expect(shortReply("PS415", ["review"])).toMatch(/buyer’s order/);
 });

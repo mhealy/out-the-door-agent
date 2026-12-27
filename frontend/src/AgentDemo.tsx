@@ -352,7 +352,7 @@ export default function AgentDemo() {
         <div><ListChecks/><p><strong>Pick your shortlist</strong>Check the results against your requirements.</p></div>
         <div><Inbox/><p><strong>Review each request</strong>Approve or reject the exact message, then release a sample reply.</p></div>
         <div><FileSearch/><p><strong>Check the evidence</strong>Compare verified totals and investigate required add-ons.</p></div>
-        <Link to="/">Work with your own quotes <ArrowRight size={16}/></Link>
+        <Link to="/" state={{ startQuote: true }}>Work with your own quotes <ArrowRight size={16}/></Link>
       </aside>
     </div>
     {searchMutation.isError && <p className="error" role="alert">{searchMutation.error.message}</p>}

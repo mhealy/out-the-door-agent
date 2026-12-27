@@ -20,6 +20,67 @@ async function open(page: Page) {
   await expect(field(page, "Dealer name")).toHaveCount(0);
 }
 
+test("one tap leads to an editable dealer-safe reply before setup", async ({ page }) => {
+  await page.goto("/");
+  const start = button(page, "Check a quote");
+  await expect(start).toBeInViewport();
+  await expectAccessible(page);
+  await start.click();
+  const text = field(page, "Dealer text");
+  await expect(text).toBeVisible();
+  await expect(button(page, "Scan photo")).toBeVisible();
+  await expect(button(page, "Import PDF or TXT")).toBeVisible();
+  await text.fill("Stock #PS415. We can do $29,500 out the door. Can you come in at 6?");
+  const bodies: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") bodies.push(r.postData() ?? ""); });
+  await button(page, "Check quote").click();
+  const reply = field(page, "Reply to the dealer");
+  await expect(reply).toBeInViewport();
+  const gaps = dialog(page).getByText("Before comparing", { exact: true });
+  await expect(gaps).toBeVisible();
+  await expect(button(page, "Copy reply")).toBeInViewport();
+  await expect(dialog(page).getByText("Cash purchase terms are unclear.")).toBeHidden();
+  await gaps.click();
+  await expect(dialog(page).getByText("Cash purchase terms are unclear.")).toBeVisible();
+  await gaps.click();
+  await expect(reply).toHaveValue(/PS415/);
+  await expect(reply).toHaveValue(/registration/);
+  await expect(reply).toHaveValue(/expire/);
+  await expect(reply).not.toHaveValue(/29,500|6\?|budget|Tucson/i);
+  await expectAccessible(page);
+  await reply.fill("My own private reply");
+  await button(page, "Save to garage").click();
+  await expect(field(page, "Dealer name")).toBeEmpty();
+  await button(page, "Back").click();
+  await expect(reply).toHaveValue("My own private reply");
+  await button(page, "Back to text").click();
+  await text.fill(quote);
+  await button(page, "Check quote").click();
+  await expect(reply).toHaveValue(/SS-345/);
+  await expect(reply).not.toHaveValue(/PS415|private reply/);
+  expect(bodies.join("")).not.toMatch(/private reply|Tucson|Houston|42000/);
+  page.once("dialog", (prompt) => void prompt.accept());
+  await page.keyboard.press("Escape");
+  await expect(text).toHaveValue(quote);
+  await page.keyboard.press("Escape");
+  await expect(start).toBeFocused();
+  await button(page, "My garage").click();
+  await expect(dialog(page).getByRole("button", { name: /Download backup for/ })).toHaveCount(0);
+});
+
+test("the demo link opens a fresh personal check without reusing a simulated purchase", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Agent demo" }).click();
+  await page.getByRole("link", { name: "Work with your own quotes" }).click();
+  await expect(field(page, "Dealer text")).toBeEmpty();
+  await expect(page).toHaveURL(/\/$/);
+  await button(page, "Close").click();
+  await expect(button(page, "Check a quote")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Check a quote")).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+});
+
 test("isolate one current reply locally and never combine or send the quoted history", async ({ page }) => {
   await open(page);
   const messages: string[] = [];

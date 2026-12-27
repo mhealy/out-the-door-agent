@@ -184,6 +184,18 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "The written quote has expired.",
             "Please confirm a current total and how long it is valid.",
         )
+    elif findings.starts_on and today < findings.starts_on:
+        issue(
+            "not_started",
+            f"The written price starts on {findings.starts_on.isoformat()}.",
+            "Does this price apply today, or only during the stated offer period?",
+        )
+    elif findings.unclear_start:
+        issue(
+            "deadline",
+            "The written start date is unclear. Ask for a dated offer before comparing.",
+            "What are the exact start and end dates for this price?",
+        )
     elif findings.unclear_deadline and quote.expires_on is None:
         issue(
             "deadline",

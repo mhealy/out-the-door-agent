@@ -2,18 +2,21 @@
 
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date
 
 from app.domain.buyer import Terms
 from app.services import quote_adjustments as adjustments
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
+from app.services.quote_validity import price_window
 
 
 @dataclass
 class FinePrint:
     terms: Terms = "unknown"
     restrictions: list[Terms] = field(default_factory=list)
+    starts_on: date | None = None
+    unclear_start: bool = False
     expires_on: date | None = None
     unclear_deadline: bool = False
     partial_total: str | None = None
@@ -170,61 +173,17 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         report.terms = "cash"
 
 
-_DEADLINE = re.compile(
-    r"\b(?:(?<!not )(?<!n't )expires?|(?<!no )expiration date|(?:offer|price|quote) ends|"
-    r"(?:must (?:take delivery|purchase|buy|sign|be purchased|be signed)|"
-    r"delivery must (?:occur|be taken)) (?:by|before)|"
-    r"valid to|(?:valid|good) (?:until|through|thru|today|tonight|for (?:\d+|today|tonight)))\b",
-    re.IGNORECASE,
-)
-_CALENDAR = re.compile(
-    r"\s*(?:at (?:noon|midnight|\d{1,2}(?::\d\d)? ?[ap]\.?m\.?)(?: [a-z]{2,4})? )?"
-    r"(?:(?:on\b|[:=-])\s*)?"
-    r"(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-/]\d{1,2}[-/](?:\d{4}|\d{2})|"
-    r"[a-z]{3,9}\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4})\b",
-    re.IGNORECASE,
-)
-
-
-def _day(raw: str) -> date | None:
-    if raw[0].isdigit():
-        formats = (
-            ("%Y-%m-%d",) if re.match(r"^\d{4}-", raw) else ("%m-%d-%Y", "%m-%d-%y")
-        )
-        raw = raw.replace("/", "-")
-    else:
-        formats = ("%B %d %Y", "%b %d %Y")
-        raw = re.sub(r"(?<=\d)(?:st|nd|rd|th)|[.,]", "", raw, flags=re.IGNORECASE)
-    for fmt in formats:
-        try:
-            return datetime.strptime(raw, fmt).date()
-        except ValueError:
-            continue
-    return None
-
-
-_PRODUCT_DATE = re.compile(
-    r"\b(?:warranty|coverage|roadside assistance|registration) (?:is )?$",
-    re.IGNORECASE,
-)
-
-
 def _deadlines(source: DealerText, report: FinePrint) -> None:
-    """Don't anchor 'today' or '48 hours' to the day of a later review."""
-    for cue in _DEADLINE.finditer(source.normal):
-        if _PRODUCT_DATE.search(source.normal[max(0, cue.start() - 50) : cue.start()]):
-            continue
-        match = _CALENDAR.match(source.normal, cue.end())
-        day = _day(match[1]) if match else None
-        if day and cue[0].lower().endswith("before"):
-            day = day - timedelta(days=1) if day > date.min else None
-        if day and match:
-            if report.expires_on is None or day < report.expires_on:
-                report.expires_on = day
-                report.excerpts["expired"] = [source.excerpt(cue, match.end())]
-        else:
-            report.unclear_deadline = True
-            report.record("deadline", source.excerpt(cue))
+    window = price_window(source)
+    report.starts_on, report.expires_on = window.start, window.end
+    report.unclear_start = window.unclear_start
+    if window.start:
+        report.record("not_started", window.first_excerpt)
+    if window.end:
+        report.record("expired", window.last_excerpt)
+    for text in window.unclear:
+        report.unclear_deadline = True
+        report.record("deadline", text)
 
 
 # A selling price alone normally excludes tax. Restrict general exclusions to

@@ -204,7 +204,9 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
     if facts.fine_print.unclear_deadline:
         quote.expires_on = None
         draft.notes.append(
-            "Confirm the expiration date and enter it under Valid through."
+            "Ask for a written quote with exact start and end dates."
+            if facts.fine_print.unclear_start
+            else "Confirm the expiration date and enter it under Valid through."
         )
     elif facts.fine_print.expires_on and (
         not quote.expires_on or quote.expires_on > facts.fine_print.expires_on

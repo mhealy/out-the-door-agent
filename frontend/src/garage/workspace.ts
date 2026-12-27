@@ -44,6 +44,7 @@ export function primaryAction(issues: Check["issues"]) {
     quote: "Request a written quote",
     terms: "Check purchase conditions",
     expired: "Request a fresh price",
+    not_started: "Check when the price starts",
     deadline: "Confirm when the offer expires",
     partial_total: "Confirm the all-in price",
     conditional: "Ask for a cash price",

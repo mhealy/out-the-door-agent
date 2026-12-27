@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printer } from "lucide-react";
 
@@ -10,31 +9,11 @@ import { priceGap, sameDealer } from "./priceGap";
 import { PriceDifference } from "./PriceDifference";
 import { dateText, money, Status } from "./ui";
 import { eligibleTotal, sortedEntries, useGarage, type Entry } from "./workspace";
+import { useNarrowScreen } from "./useNarrowScreen";
 import { visitPath } from "./visit";
 import { exportRows } from "./worksheet";
 
 type Row = { label: string; value: (e: Entry) => string | null; style?: string; private?: boolean };
-
-function useNarrowScreen() {
-  const query = "(max-width: 700px)";
-  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false);
-  useEffect(() => {
-    const width = window.matchMedia?.(query);
-    const print = window.matchMedia?.("print");
-    const refresh = () => {
-      // Paper width can differ from the screen. Keep the buyer's selected
-      // phone pair or desktop columns for the entire print operation.
-      if (width && !print?.matches) setNarrow(width.matches);
-    };
-    width?.addEventListener("change", refresh);
-    print?.addEventListener("change", refresh);
-    return () => {
-      width?.removeEventListener("change", refresh);
-      print?.removeEventListener("change", refresh);
-    };
-  }, []);
-  return narrow;
-}
 
 const prices: Row[] = [
   { label: "Listed price", value: ({ offer }) => offer.advertised_price, style: "listed" },
@@ -112,23 +91,24 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
 }
 
 export default function Comparison() {
-  const { entries, plan, report, sample, link, show } = useGarage();
-  const [hide, setHide] = useState<string[]>([]);
-  const mobile = useNarrowScreen();
-  const [pair, setPair] = useState<string[]>([]);
+  const { entries, plan, report, sample, link, show, view: { hide, pair }, changeView } = useGarage();
+  const mobile = useNarrowScreen(700);
   const ranked = sortedEntries(entries);
   const selected = ranked.filter((e) => !hide.includes(e.offer.id));
   const shown = selected.length ? selected : ranked;
   // On a phone the pair also chooses the two table columns. Wider tables
   // can show all offers, with any two shown cash quotes in the chart.
-  const options = mobile ? ranked : shown.filter((entry) => eligibleTotal(entry.check));
+  // Keep a buyer-selected vehicle in the picker even if its terms change.
+  // Substituting another car could silently change the chart or visit link.
+  const options = mobile ? ranked : shown.filter((entry) => pair.includes(entry.offer.id) || eligibleTotal(entry.check));
   const first = options.find((e) => e.offer.id === pair[0]) ?? options[0];
   const second = options.find((e) => e !== first && e.offer.id === pair[1]) ?? options.find((e) => e !== first);
   const focus = first && second ? [first, second] : [];
   const visible = mobile ? focus.length ? focus : ranked : shown;
-  const comparable = visible.filter((entry) => eligibleTotal(entry.check));
+  const context = pair.length ? sortedEntries(focus) : visible;
+  const comparable = context.filter((entry) => eligibleTotal(entry.check));
   const gap = priceGap(first, second, plan.budget);
-  const pending = visible.find((entry) => !eligibleTotal(entry.check));
+  const pending = context.find((entry) => !eligibleTotal(entry.check));
   const many = visible.length > 3;
   const visit = comparable.find((item) => Number(item.check.budget_remaining) >= 0);
   return <div className="compare-page">
@@ -152,13 +132,19 @@ export default function Comparison() {
     </div>}
     <PossibleRevisions/>
     {entries.length ? <>
+      {pair.length > 0 && <div className="split screen-only pair-status">
+        <p className="hint">Your selected pair · Rankings use all {entries.length} offers.</p>
+        <button className="text-btn" onClick={() => changeView({ hide: [], pair: [] })}>Reset comparison</button>
+      </div>}
       <p className="print-only kicker">
         {visible.length < entries.length ? "Selected offers" : "All offers"} · {dateText(report.as_of)}
       </p>
       {options.length > 2 && <div className="pair-picker screen-only">
         {focus.map((item, index) => <label key={index} className="field">Offer {index + 1}
-          <select value={item.offer.id} onChange={(event) => setPair(focus.map((e, i) =>
-            i === index ? event.target.value : e.offer.id))}>
+          <select value={item.offer.id} onChange={(event) => changeView({
+            pair: focus.map((e, i) => i === index ? event.target.value : e.offer.id),
+            hide: mobile ? [] : hide,
+          })}>
             {options.map((e) => <option value={e.offer.id} key={e.offer.id} disabled={e === focus[1-index]}>
               {[e.dealer, e.offer.reference, e.vehicle, e.color].filter(Boolean).join(" · ")}
             </option>)}
@@ -193,11 +179,14 @@ export default function Comparison() {
           const repeated = ranked.some((other) => other !== e && sameDealer(e, other));
           return <label key={id}>
             <input type="checkbox" checked={checked} disabled={checked && visible.length === 1}
-              onChange={() => setHide(checked ? [...hide, id] : hide.filter((item) => item !== id))} />
+              onChange={() => changeView({
+                hide: checked ? [...hide, id] : hide.filter((item) => item !== id),
+                pair: pair.includes(id) ? [] : pair,
+              })} />
             {e.dealer}{repeated && " · " + (e.offer.reference || e.color || e.vehicle)}
           </label>;
         })}
-        {hide.length > 0 && <button className="text-btn" onClick={() => setHide([])}>Show all</button>}
+        {hide.length > 0 && !pair.length && <button className="text-btn" onClick={() => changeView({ hide: [] })}>Show all</button>}
       </div>}
       <div className="card table-scroll screen-only" role="region" aria-label="Side-by-side costs" tabIndex={0}>
         <ComparisonTable entries={visible}/>

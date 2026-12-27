@@ -225,7 +225,6 @@
 #followups-title { scroll-margin-top: 80px; }
 @media (max-width: 1010px) {
   .active-purchase .overview-side { display: contents; }
-  .active-purchase .brief { order: -1; }
   .working .hero-content { width: 75%; }
 }
 @media (max-width: 700px) {

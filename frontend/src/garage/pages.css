@@ -25,6 +25,8 @@
 .compare-intro p:last-child { font-size: 14px; color: #38574c; }
 .pair-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .pair-picker .field select { text-overflow: ellipsis; }
+.pair-status { margin-bottom: 10px; flex-wrap: wrap; gap: 3px 14px; }
+.pair-status .text-btn { font-size: 14px; }
 .comparison-privacy {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 3px 18px; margin: -7px 0 17px;

@@ -1,8 +1,9 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 
 import type { Check, Report } from "./api";
 import type { Commit } from "./actions";
 import type { Incoming } from "./incoming";
+import type { Filter } from "./discovery";
 import { amountSchema, cents, type Draft, type Listing, type Plan } from "./model";
 import { money } from "./ui";
 
@@ -19,7 +20,24 @@ export type Panel =
   | { kind: "details" | "verify" | "draft" | "archive" | "remove" | "reply"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };
 
-export type Garage = {
+type OfferView = {
+  filter: Filter; sort: string; text: string; expanded: boolean; pair: string[]; hide: string[];
+};
+const initialView: OfferView = { filter: "all", sort: "rank", text: "", expanded: false, pair: [], hide: [] };
+
+// Remember navigation in this tab only. Changing purchases or adding,
+// removing or restoring an offer starts a fresh view with every row shown.
+export function useOfferView(plan?: Plan) {
+  const key = JSON.stringify([plan?.id, plan?.listings.map(({ offer }) => offer.id).sort()]);
+  const [saved, keep] = useState({ key, view: initialView });
+  const view = saved.key === key ? saved.view : initialView;
+  function changeView(patch: Partial<OfferView>) {
+    keep((current) => ({ key, view: { ...(current.key === key ? current.view : initialView), ...patch } }));
+  }
+  return { view, changeView };
+}
+
+export type Garage = ReturnType<typeof useOfferView> & {
   plan: Plan;
   report: Report;
   entries: Entry[];

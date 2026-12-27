@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { useNavigate } from "react-router";
 import {
-  ArrowDownUp, BadgeCheck, CalendarClock, ChevronDown, ChevronRight, CircleHelp, FilePlus2,
+  ArrowDownUp, BadgeCheck, CalendarClock, ChevronDown, ChevronRight, CircleHelp, Columns3, FilePlus2,
   ListFilter, Plus, Search, X,
 } from "lucide-react";
 
@@ -47,20 +48,23 @@ function OfferRow({ entry }: { entry: Entry }) {
 }
 
 export function OfferList() {
-  const { entries, sample, show, plan, report } = useGarage();
-  const [sort, setSort] = useState("rank");
-  const [filter, choose] = useState<Filter>("all");
-  const [text, search] = useState("");
-  const [expanded, expand] = useState(false);
+  const { entries, sample, show, plan, report, view, changeView, link } = useGarage();
+  const navigate = useNavigate();
+  const { sort, filter, text, expanded } = view;
   const input = useRef<HTMLInputElement>(null);
   const filtering = !!text.trim() || filter !== "all";
   const compact = entries.length < 5;
   const opened = (!compact || expanded || filtering) && !sample;
   const { visible, counts } = findOffers(entries, report.as_of, { text, filter, sort });
 
+  function compareBoth() {
+    const pair = visible.map((entry) => entry.offer.id);
+    changeView({ pair, hide: entries.map((entry) => entry.offer.id).filter((id) => !pair.includes(id)) });
+    void navigate(link("/compare"));
+  }
+
   function clear() {
-    search("");
-    choose("all");
+    changeView({ text: "", filter: "all", expanded: true });
     input.current?.focus();
   }
 
@@ -70,16 +74,12 @@ export function OfferList() {
       <div className="offer-tools">
         {compact && !sample && (entries.length > 1 || filtering) && <button aria-expanded={opened}
           className="toggle-lookup" aria-label="Find or filter offers" title="Find or filter offers" onClick={() => {
-            if (opened) {
-              search("");
-              choose("all");
-            }
-            expand(!opened);
+            changeView({ text: "", filter: "all", expanded: !opened });
             if (!opened) requestAnimationFrame(() => input.current?.focus());
           }}>{opened ? <X size={18}/> : <Search size={17}/>}</button>}
         {entries.length > 1 && <label className="sort">
           <ArrowDownUp size={15}/>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort offers">
+          <select value={sort} onChange={(event) => changeView({ sort: event.target.value })} aria-label="Sort offers">
             <option value="rank">Lowest cash</option>
             <option value="listed">Listed price</option>
             <option value="distance">Distance</option>
@@ -97,11 +97,11 @@ export function OfferList() {
           <label>
             <Search size={17}/>
             <input type="search" value={text} maxLength={160} ref={input} autoComplete="off" spellCheck={false}
-              aria-label="Find an offer" placeholder="Dealer, car, VIN or stock #" onChange={(e) => search(e.target.value)}/>
+              aria-label="Find an offer" placeholder="Dealer, car, VIN or stock #" onChange={(e) => changeView({ text: e.target.value })}/>
           </label>
           <label>
             <ListFilter size={16}/>
-            <select aria-label="Filter offers" value={filter} onChange={(event) => choose(event.target.value as Filter)}>
+            <select aria-label="Filter offers" value={filter} onChange={(event) => changeView({ filter: event.target.value as Filter })}>
               {(Object.keys(offerFilters) as Filter[]).map((key) =>
                 (key !== "budget" || plan.budget || filter === key) &&
                 <option key={key} value={key}>{offerFilters[key]} ({counts[key]})</option>)}
@@ -111,6 +111,7 @@ export function OfferList() {
         </div>
         <div className="lookup-summary">
           <p role="status">{filtering && <>{visible.length} shown · Rankings use all {entries.length} {entries.length === 1 ? "offer" : "offers"}.</>}</p>
+          {filtering && visible.length === 2 && <button className="text-btn" onClick={compareBoth}><Columns3/>Compare these two</button>}
           {filtering && <button className="text-btn" onClick={clear}>Clear filters</button>}
         </div>
       </div>}

@@ -59,6 +59,24 @@ async function inboxReply(page: Page, text: string) {
   await expect(d(page)).toContainText("1 message to review");
 }
 
+test("keyboard order follows the brief above long offer lists on phones and tablets", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  const link = page.getByRole("link", { name: "See price breakdown" });
+  for (const width of [390, 980, 1200, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(link).toBeVisible();
+    await b(page, "1 follow-up due").focus();
+    await page.keyboard.press("Tab");
+    if (width <= 1010) {
+      await expect(link).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(visit(page)).toBeFocused();
+    } else await expect(page.getByRole("combobox", { name: "Sort offers" })).toBeFocused();
+  }
+});
+
 test("a directly pasted reply stays available when another tab completes that reminder first", async ({ page, context }) => {
   await setup(page);
   await b(page, "Keep waiting").click();

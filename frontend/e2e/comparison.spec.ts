@@ -76,17 +76,45 @@ test("a selected pair keeps the global ranking, dollar precision and financing s
   await gap.getByRole("link", { name: "Estimate payments" }).click();
   await expect(page.getByRole("combobox", { name: "Start with a price" })).toHaveValue("Oak");
   await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(gap).toContainText("$100.09 less at Oak");
+  await expect(comparable(page)).not.toBeChecked();
+  await button(page, "Reset comparison").click();
+  await expect(gap).toContainText("$100.01 less at Elm");
   await comparable(page).check();
   await button(page, "Draft a $24,999.99 offer For Oak").click();
   const draft = page.getByRole("textbox", { name: "Your draft" });
   await expect(draft).toHaveValue(/Hello Oak/);
   await expect(draft).not.toHaveValue(/Elm|Cherry|inspection|28,999/);
   await draft.fill("Buyer’s revised draft");
+  await expect(button(page, "Save draft")).toHaveCount(0);
+  await button(page, "Keep text without tracking a price").click();
+  await expect(draft).toHaveValue("Buyer’s revised draft");
   await button(page, "Save draft").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(button(page, "Draft a $24,999.99 offer For Oak")).toHaveCount(0);
   await gap.getByRole("button", { name: "Resume draft For Oak" }).click();
   await expect(draft).toHaveValue("Buyer’s revised draft");
+});
+
+test("the chosen pair keeps its context if a quote loses eligibility", async ({ page }) => {
+  await restore(page);
+  await offer(page, 1).selectOption("Cherry");
+  await expect(region(page)).toContainText("$100.09 less at Oak");
+  await expect(page.getByRole("link", { name: /Single quote sheet/ })).toContainText("Oak");
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /Review Cherry/ }).click();
+  await button(page, "Edit offer").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).uncheck();
+  await button(page, "Save changes").click();
+  await expect(page.getByText("2 of 3 comparable")).toBeVisible();
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(offer(page, 1)).toHaveValue("Cherry");
+  await expect(offer(page, 2)).toHaveValue("Oak");
+  await expect(region(page)).toHaveCount(0);
+  await expect(button(page, "Review Cherry")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Single quote sheet/ })).toContainText("Oak");
+  await button(page, "Reset comparison").click();
+  await expect(region(page)).toContainText("$100.01 less at Elm");
 });
 
 test("the overview warns about a different trim before calling the gap savings", async ({ page }) => {

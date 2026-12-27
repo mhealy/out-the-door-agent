@@ -13,7 +13,7 @@ import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
 import { blankPlan, exampleId, type Plan } from "./garage/model";
-import { eligibleTotal, GarageContext, type Garage, type Panel } from "./garage/workspace";
+import { eligibleTotal, GarageContext, useOfferView, type Garage, type Panel } from "./garage/workspace";
 import { VisitMemory } from "./garage/VisitMemory";
 import { Alert, Pending } from "./garage/ui";
 import { CheckIntro, Overview } from "./garage/Overview";
@@ -120,6 +120,7 @@ function Workspace() {
     enabled: !isAgent && sample && !library.isPending,
   });
   const plan = personal ?? example.data;
+  const offerView = useOfferView(plan);
   const reviewDay = useCalendarDay("utc");
   const preserveForm = isTrade || isContract || isDiscount || pathname === "/financing" || pathname === "/visit";
   const revision = useReviewRevision(plan);
@@ -244,7 +245,7 @@ function Workspace() {
 
   const failure = (sample && example.error) || report.error;
   const checked = plan && !library.isPending && report.data && !failure ? {
-    plan, report: report.data, sample, show, link, commit,
+    plan, report: report.data, sample, show, link, commit, ...offerView,
     entries: plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })),
   } : null;
   const selected = params.get("offer");

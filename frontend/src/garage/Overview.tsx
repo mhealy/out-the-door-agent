@@ -12,6 +12,7 @@ import { offerLimit } from "./model";
 import { portable } from "./edition";
 import { collectFollowUps, currentRequest } from "./contact";
 import { useCalendarDay } from "./useCalendarDay";
+import { useNarrowScreen } from "./useNarrowScreen";
 import { FollowUps } from "./FollowUps";
 import { cautionText, pairCaution } from "./priceGap";
 import { dateText, money } from "./ui";
@@ -192,16 +193,19 @@ function NextSteps() {
 
 export function Overview() {
   const { sample, entries } = useGarage();
+  const narrow = useNarrowScreen(1010);
+  const briefFirst = narrow && !sample && entries.length > 0;
   return <>
     {sample ? <SampleIntro/> : <PurchaseHero />}
     <PossibleRevisions/>
     <div className={sample || !entries.length ? "overview-grid" : "overview-grid active-purchase"}>
+      {briefFirst && <BuyingBrief />}
       <div className="stack">
         <OfferList />
         <FollowUps />
       </div>
       <div className="overview-side">
-        <BuyingBrief />
+        {!briefFirst && <BuyingBrief />}
         <NextSteps />
         {sample && !portable && <Link className="demo-entry" to="/agent">
           <span><strong>Agent demo</strong>

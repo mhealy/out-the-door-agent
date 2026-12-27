@@ -91,6 +91,63 @@ test("find two similar vehicles without changing the comparison or sending searc
   await expect(page.getByRole("table")).toContainText("Juniper");
 });
 
+test("take exactly two filtered offers to Compare without changing the global ranking", async ({ page }) => {
+  await setup(page);
+  const shortcut = button(page, "Compare these two");
+  await expect(shortcut).toHaveCount(0);
+  await filter(page).selectOption("soon");
+  await expect(rows(page)).toHaveCount(2);
+  await shortcut.click();
+  const table = page.getByRole("table");
+  await expect(table).toContainText("Lakeview Honda");
+  await expect(table).toContainText("JH-044");
+  await expect(table).not.toContainText("JH-204");
+  await expect(table).toContainText("Ranked #2");
+  await expect(table).toContainText("Over budget");
+  await expect(table).not.toContainText("Lowest price");
+  await button(page, "Reset comparison").click();
+  await expect(table).toContainText("JH-204");
+  await expect(table).toContainText("Lowest price");
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(filter(page)).toHaveValue("soon");
+  await expect(rows(page)).toHaveCount(2);
+  await expectAccessible(page);
+});
+
+test("a private offer search and comparison pair survive switching pages but clear for a new vehicle", async ({ page }) => {
+  await setup(page);
+  const search = page.getByRole("searchbox", { name: "Find an offer" });
+  const sort = page.getByRole("combobox", { name: "Sort offers" });
+  const compare = page.getByRole("link", { name: "Compare", exact: true });
+  const overview = page.getByRole("link", { name: "Overview", exact: true });
+  const first = page.getByRole("combobox", { name: "Offer 1" });
+  await search.fill("juniper blue JH044");
+  await filter(page).selectOption("soon");
+  await sort.selectOption("deadline");
+  await expect(rows(page)).toHaveCount(1);
+  await compare.click();
+  await first.selectOption("test-2");
+  await expect(first).toHaveValue("test-2");
+  await overview.click();
+  await expect(search).toHaveValue("juniper blue JH044");
+  await expect(filter(page)).toHaveValue("soon");
+  await expect(sort).toHaveValue("deadline");
+  expect(page.url()).not.toMatch(/JH044|juniper|soon|deadline/i);
+  await compare.click();
+  await expect(first).toHaveValue("test-2");
+  await overview.click();
+  await button(page, "Add offer").click();
+  await page.getByRole("textbox", { name: "Dealer name" }).fill("New dealer");
+  await page.getByRole("textbox", { name: "Listed price (optional)" }).fill("23500");
+  await button(page, "Save listing").click();
+  await expect(search).toHaveValue("");
+  await expect(filter(page)).toHaveValue("all");
+  await expect(rows(page)).toHaveCount(8);
+  await search.fill("JH-044");
+  await page.reload();
+  await expect(search).toHaveValue("");
+});
+
 test("surface expiring prices before unresolved listings and keep worded conditions visible", async ({ page }) => {
   await setup(page);
   await filter(page).selectOption("soon");

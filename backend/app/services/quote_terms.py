@@ -6,6 +6,7 @@ from datetime import date
 
 from app.domain.buyer import Issue, Terms
 from app.services import quote_adjustments as adjustments
+from app.services.quote_coverage import coverage_questions
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
 from app.services.quote_scope import scope_issues
@@ -22,6 +23,7 @@ class FinePrint:
     expires_on: date | None = None
     unclear_deadline: bool = False
     partial_total: str | None = None
+    surcharge: bool = False
     required_products: set[str] = field(default_factory=set)
     conflicting_product: bool = False
     excerpts: dict[str, list[str]] = field(default_factory=dict)
@@ -96,6 +98,7 @@ _PAYMENT_CHOICES = re.compile(
     r"(?:(?:pay )?cash or|no need to) finance (?:through|with) (?:us|a credit union|a bank|the dealer)|"
     r"finance (?:through|with) us or (?:pay cash|bring your own check)|"
     r"can arrange financing with us|with (?:dealer )?financing available|"
+    r"prefer (?:that )?you finance with us,? but (?:the )?cash price is (?:the same|identical|unchanged)|"
     r"no (?:minimum amount financed|minimum financing|discount for financing with us)|"
     r"not contingent (?:on|upon) (?:dealer )?financing|"
     r"no (?:military|loyalty)(?: or (?:military|loyalty))? discounts? (?:required|included)|"
@@ -112,14 +115,13 @@ _TRADE_REQUIRED = re.compile(
     re.IGNORECASE,
 )
 _NO_TRADE_SURCHARGE = re.compile(
-    rf"\b(?:without {_TRADE},? (?:pay|add|price increases|the price increases)|"
+    r"\b(?:without (?:(?:your|a) )?trade(?:[ -]?in)?,? (?:pay|add|(?:the )?(?:price|total) (?:increases|goes up|is \$?\d+))|"
     rf"{_UNAVAILABLE} {_TRADE})\b",
     re.IGNORECASE,
 )
 _NO_FINANCE_SURCHARGE = re.compile(
     rf"\b(?:{_UNAVAILABLE} {_FINANCE}|"
-    r"(?:cash price|price if paid in cash) (?:is )?\$\s*[\d,.]+ (?:higher|more)|"
-    r"(?:if )?paying cash,? (?:add|costs more))\b",
+    r"not available for cash)\b",
     re.IGNORECASE,
 )
 _FINANCE_REQUIRED = re.compile(
@@ -129,7 +131,6 @@ _FINANCE_REQUIRED = re.compile(
     r"must use (?:(?:a |the |our )?(?:dealer's )?(?:preferred |participating )?)"
     r"(?:bank|lender|credit union)|"
     r"with approved (?:credit|financing)|financ(?:e|ing) (?:discount|bonus|credit)|"
-    r"cash buyers (?:pay (?:an )?extra|pay more|add)|"
     r"(?:not available (?:on|for)|excludes) cash (?:buyers|purchases|transactions)|"
     r"(?:dealer |dealership )?financing (?:is )?(?:required|mandatory|only)|"
     r"finance through|financ(?:e|ing) with us|for financing (?:with|through)|"
@@ -151,6 +152,8 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     # An explicit surcharge for buying without a trade is not a denial.
     normalized = _mask(_NO_INCENTIVE, _mask(_PAYMENT_CHOICES, _mask(_OPTIONAL, prices)))
     surcharge = _NO_TRADE_SURCHARGE.search(normalized)
+    cash_charge = adjustments.LENDER_SURCHARGE.search(normalized)
+    report.surcharge = bool(cash_charge)
     neither = bool(_NEITHER.search(normalized))
     normalized = _mask(_NEITHER, normalized)
     no_trade = bool(_NO_TRADE.search(normalized))
@@ -160,7 +163,8 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         "trade": surcharge
         or _TRADE_REQUIRED.search(rest)
         or adjustments.TRADE_ADJUSTMENT.search(rest),
-        "finance": _NO_FINANCE_SURCHARGE.search(normalized)
+        "finance": cash_charge
+        or _NO_FINANCE_SURCHARGE.search(normalized)
         or _FINANCE_REQUIRED.search(rest)
         or adjustments.LENDER_REQUIREMENT.search(rest),
         "other": _SPECIAL.search(rest) or adjustments.SPECIAL_PROGRAM.search(rest),
@@ -188,34 +192,6 @@ def _deadlines(source: DealerText, report: FinePrint) -> None:
         report.record("deadline", text)
 
 
-# A selling price alone normally excludes tax. Restrict general exclusions to
-# the start of a clause or an explicit reference to the all-in price.
-_CHARGE = (
-    r"(?:(?:state and local |sales |state |local |final (?:sales )?)?tax(?:es)?|"
-    r"freight|destination(?: charge| fee)?|(?:dealer |admin |processing |doc(?:umentation)?\.? )?fees?|"
-    r"title|registration|license|tag|ttl|tt&l|dmv charges?|dealer[ -]installed (?:options|accessories|gps))"
-)
-_DISCLAIMER = re.compile(
-    r"\b(?:(?:the |this |your |all )?(?:otd|out[ -]the[ -]door|total|quote|prices?) "
-    r"(?:listed |shown |advertised )?)?"
-    rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)? not include|before|plus) (?:\$\s*[\d,.]+ )?{_CHARGE}|"
-    rf"{_CHARGE}(?:(?:,? (?:and |& )?){_CHARGE}){{0,5}} "
-    r"(?:(?:is|are) )?(?:extra|excluded|additional|not included|pending|tbd|to be determined))\b",
-    re.IGNORECASE,
-)
-_DEFERRED = re.compile(
-    rf"\b(?:{_CHARGE} (?:will be |to be |is |are )added (?:at|on|to)|"
-    rf"{_CHARGE} due (?:on|at|upon) (?:delivery|signing)|"
-    rf"(?:buyer|customer|you) (?:also )?pay(?:s)? (?:for )?{_CHARGE}(?: separately)?|"
-    r"will be added for (?:[\w-]+ ){0,2}(?:wheel locks?|tint|gps|accessories|protection|coverage)|"
-    r"(?:required|mandatory) (?:\$\s*[\d,.]+ )?(?:[\w-]+ ){1,5}(?:is |are )?not included)\b",
-    re.IGNORECASE,
-)
-_ESTIMATE = re.compile(
-    r"\b(?:(?:otd|out[ -]the[ -]door|quote)(?: (?:total|price))? (?:is )?(?:an )?estimat(?:e|ed)|"
-    r"estimat(?:e|ed) only)\b",
-    re.IGNORECASE,
-)
 _PRODUCT_NAME = re.compile(rf"\b{PRODUCT}\b", re.IGNORECASE)
 _REQUIRED_PRODUCT = re.compile(
     rf"\b(?:(?:mandatory|required|must buy|must purchase) (?:[\w-]+ ){{0,3}}"
@@ -247,25 +223,14 @@ _PURCHASE_REQUIRED = re.compile(
 
 def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
     text = source.normal
-    excluded = next(
-        (m for m in _DISCLAIMER.finditer(text) if source.at_clause_start(m.start())),
-        None,
-    )
-    reasons = [
-        (
-            adjustments.PREPAID.search(prices),
-            "The price may already subtract a down payment or deposit.",
-        ),
-        (
-            excluded or _DEFERRED.search(text),
-            "The fine print may exclude taxes, fees or other required costs.",
-        ),
-        (_ESTIMATE.search(text), "The written total is described as an estimate."),
-    ]
-    for match, reason in reasons:
-        if match:
-            report.partial_total = report.partial_total or reason
-            report.record("partial_total", source.excerpt(match))
+    if prepaid := adjustments.PREPAID.search(prices):
+        report.partial_total = (
+            "The price may already subtract a down payment or deposit."
+        )
+        report.record("partial_total", source.excerpt(prepaid))
+    for reason, excerpt in coverage_questions(source):
+        report.partial_total = report.partial_total or reason
+        report.record("partial_total", excerpt)
 
     for pattern, subject in (
         (_REQUIRED_PRODUCT, _mask(_NO_PRODUCTS, text)),

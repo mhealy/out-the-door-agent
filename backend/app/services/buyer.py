@@ -230,8 +230,12 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         exclusions = ", ".join(conditions)
         issue(
             "conditional",
-            f"This price depends on {condition}.",
-            f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
+            "Paying cash or using your own lender may increase this price."
+            if findings.surcharge and restrictions == ["finance"]
+            else f"This price depends on {condition}.",
+            "What is the full itemized price if I pay cash, including any surcharge?"
+            if findings.surcharge and restrictions == ["finance"]
+            else f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
         )
 
     total = quote.claimed_otd
@@ -426,6 +430,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         if (
             codes == {"conditional"}
             and restrictions == ["finance"]
+            and not findings.surcharge
             and result.difference == 0
             and all(len(prices) <= 1 for prices in source.prices.values())
         ):

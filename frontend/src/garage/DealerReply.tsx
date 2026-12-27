@@ -3,12 +3,12 @@ import { ArrowLeft, Archive, CalendarClock, Check, ChevronRight, FilePenLine, Me
 
 import { useAction, type Commit } from "./actions";
 import { canConfirm, currentRequest, recordResponse, trackedTarget, type ResponseKind } from "./contact";
-import { offerLimit, type Plan } from "./model";
+import { offerLimit, type Listing, type Plan } from "./model";
 import { Alert, Modal, money } from "./ui";
-import type { Entry, Panel } from "./workspace";
 
 type Props = {
-  original: Plan; entry: Entry; show: (panel: Panel | null) => void; commit: Commit; stale: boolean;
+  original: Plan; entry: Listing; commit: Commit; stale: boolean;
+  enterQuote: () => void; exit: () => void; incoming?: string;
 };
 
 const options = {
@@ -30,7 +30,7 @@ const options = {
   },
 };
 
-export function DealerReply({ original, entry, show, commit, stale }: Props) {
+export function DealerReply({ original, entry, enterQuote, exit, incoming, commit, stale }: Props) {
   const [kind, choose] = useState<ResponseKind>();
   const [note, edit] = useState("");
   const { run, pending, error, setError } = useAction();
@@ -46,7 +46,7 @@ export function DealerReply({ original, entry, show, commit, stale }: Props) {
       edit("");
       setError("");
       choose(undefined);
-    } else show(null);
+    } else exit();
   }
   function save() {
     if (!kind || changed || pending || full) return;
@@ -61,6 +61,18 @@ export function DealerReply({ original, entry, show, commit, stale }: Props) {
         <span>{current ? `Current written total · ${money(current)}` : "No written total yet"}</span>
         {trackedTarget(request) && <span>You asked for {money(request?.target)}. A new price needs a revised quote.</span>}
       </div>
+      {incoming && <>
+        <div className="stack reply-evidence">
+          <div>
+            <strong>Incoming message</strong>
+            <blockquote className="quote-text">{incoming}</blockquote>
+          </div>
+          {request && <details className="disclosure"><summary>Your request</summary>
+            <blockquote className="quote-text">{request.body}</blockquote>
+          </details>}
+        </div>
+        {!kind && <p className="hint">Check the original and confirm the dealer and vehicle. Use a revised quote for any change in price, dates, fees or conditions.</p>}
+      </>}
       {changed && <Alert>This request has changed. Reopen the offer before recording the reply.</Alert>}
       {kind && result ? <>
         <p>{result.effect} This completes your follow-up.</p>
@@ -68,14 +80,16 @@ export function DealerReply({ original, entry, show, commit, stale }: Props) {
         {kind === "sold" && <p className="hint">Your quote and messages stay together. You can undo this from Archived offers.</p>}
         {kind === "withdrawn" && <p className="hint">The price leaves all comparisons, estimates and visit sheets. Request a new written price before using it again.</p>}
         {full && <Alert>The archive holds {offerLimit} vehicles. Free a spot in Archived offers first.</Alert>}
+        {incoming && (!note && incoming.length <= 500 ?
+          <button type="button" className="text-btn" disabled={pending}
+            onClick={() => edit(incoming)}>Use message as note</button> :
+          incoming.length > 500 && <p className="hint">This message is longer than 500 characters. Write a short note if needed. We won’t save a partial copy.</p>)}
         <label className="field">Private reply or note (optional)
           <textarea rows={4} maxLength={500} value={note} disabled={pending} onChange={(event) => edit(event.target.value)}/>
         </label>
         <p className="hint">Saved in message history and private backups. This note stays on your device. {note.length} of 500 characters.</p>
       </> : <div className="response-choices">
-        <button disabled={changed} onClick={() => show({
-          kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
-        })}>
+        <button disabled={changed} onClick={enterQuote}>
           <FilePenLine/><span><strong>New or revised quote</strong>Check a written price and its conditions.</span><ChevronRight/>
         </button>
         {(Object.keys(options) as ResponseKind[]).map((value) => {
@@ -92,7 +106,7 @@ export function DealerReply({ original, entry, show, commit, stale }: Props) {
       {result ? <>
         <button className="btn ghost push-left" disabled={pending} onClick={() => close(true)}><ArrowLeft/>Back</button>
         <button className="btn primary" disabled={pending || changed || full} onClick={save}>{result.action}</button>
-      </> : <button className="btn ghost" onClick={() => close(false)}><CalendarClock/>Keep waiting</button>}
+      </> : <button className="btn ghost" onClick={() => close(false)}>{incoming ? <><ArrowLeft/>Back to inbox</> : <><CalendarClock/>Keep waiting</>}</button>}
     </footer>
   </Modal>;
 }

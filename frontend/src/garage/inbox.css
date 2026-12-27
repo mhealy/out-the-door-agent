@@ -13,7 +13,13 @@
 .inbox-version .disclosure { border: none; }
 .inbox-version .disclosure summary { justify-content: start; padding: 10px 0; }
 .inbox-version .disclosure[open] { grid-column: 1 / -1; }
-.inbox-version .btn { justify-self: start; }
+.inbox-version > .example-note { grid-column: 1 / -1; }
+.inbox-version > .button-line { gap: 8px; }
+.reply-evidence .quote-text { margin-top: 7px; }
+@media (max-width: 650px) {
+  .inbox-version:has(.btn.ghost) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .inbox-version .button-line { justify-content: flex-end; }
+}
 .inbox-version:has(.disclosure[open]) .inbox-summary { display: none; }
 @media (max-width: 380px) {
   .inbox-version { grid-template-columns: minmax(0, 1fr); gap: 5px; }

@@ -33,7 +33,10 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
   const { pending, error, run } = useAction();
   const [reason, setReason] = useState<ArchiveReason>("paused");
   const close = () => show(null);
-  if (panel.kind === "reply") return <DealerReply original={original} entry={entry} show={show} stale={stale} commit={commit}/>;
+  if (panel.kind === "reply") return <DealerReply original={original} entry={entry} exit={close} stale={stale}
+    commit={commit} enterQuote={() => show({
+      kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
+    })}/>;
   if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
   const finish = !sample && needsOnlyReview(offer, check);
   if ((panel.kind === "details" || panel.kind === "verify") && stale) return <Modal title={entry.dealer} onClose={close}>

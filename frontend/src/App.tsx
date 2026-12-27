@@ -218,6 +218,13 @@ function Workspace() {
     notify(message);
   }
 
+  function saveIncoming(id: string) {
+    return async (input: Plan, message: string) => {
+      await commit(input, message);
+      setInbox((list) => list.filter((m) => m.id !== id));
+    };
+  }
+
   async function discard(original: Plan) {
     await forget(original);
     const others = plans.filter((item) => item.id !== original.id);
@@ -325,15 +332,14 @@ function Workspace() {
       {panel && (panel.kind === "offer"
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
         : panel.kind === "inbox"
-          ? <Inbox items={inbox} change={setInbox} close={() => show(null)}
-              review={(incoming) => show({ kind: "quick", original: personal ?? blankPlan(), incoming })}/>
+          ? <Inbox items={inbox} change={setInbox} plans={plans} save={saveIncoming} close={() => show(null)}
+              review={(incoming, match) => show({
+                kind: "quick", original: match?.plan ?? personal ?? blankPlan(), incoming, replyTo: match?.listing.offer.id,
+              })}/>
         : panel.kind === "quick"
           ? <QuickCheck original={panel.original} plans={plans} incoming={panel.incoming}
               inbox={openInbox} close={() => panel.incoming ? openInbox() : closeQuick(panel.original)}
-              commit={async (input, message) => {
-                await commit(input, message);
-                if (panel.incoming) setInbox((list) => list.filter((m) => m.id !== panel.incoming?.id));
-              }}/>
+              replyTo={panel.replyTo} commit={panel.incoming ? saveIncoming(panel.incoming.id) : commit}/>
         : panel.kind === "archived"
           ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
         : "entry" in panel

@@ -49,6 +49,110 @@ async function setup(page: Page) {
   await expect(d(page)).toContainText("What did the dealer say?");
 }
 
+async function inboxReply(page: Page, text: string) {
+  await b(page, "Inbox").click();
+  await b(page, "Paste update").click();
+  await page.getByRole("textbox", { name: "Assistant update" }).fill(JSON.stringify({
+    format: "out-the-door-inbox", version: 1, messages: [text],
+  }));
+  await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("1 message to review");
+}
+
+test("a private inbox reply can close one chosen reminder without rechecking the quote or retaining unselected text", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  await inboxReply(page, active);
+  await b(page, "Log reply").click();
+  await expect(d(page)).toContainText(active);
+  await expect(d(page)).toContainText("Choose a follow-up");
+  await response(page, /Juniper.*JH-101/).click();
+  await expect(d(page)).toContainText("Are we still on?");
+  await expect(d(page)).toContainText(active);
+  await expectAccessible(page);
+  await response(page, /Same terms/).click();
+  await expect(note(page)).toBeEmpty();
+  await b(page, "Back").click();
+  await b(page, "Back to inbox").click();
+  await expect(d(page)).toContainText("1 message to review");
+  await b(page, "Log reply").click();
+  await response(page, /Juniper.*JH-101/).click();
+  await response(page, /Same terms/).click();
+  await b(page, "Use message as note").click();
+  await expect(note(page)).toHaveValue(active);
+  await expectAccessible(page);
+  await b(page, "Record confirmation").click();
+  await expect(d(page)).toHaveCount(0);
+  await expect(row(page)).toContainText("26,975");
+  await expect(queue(page)).toHaveCount(0);
+  expect(posts).toEqual([]);
+  await b(page, "Inbox").click();
+  await expect(d(page)).not.toContainText(active);
+  await b(page, "Done").click();
+  await page.reload();
+  await row(page).click();
+  await expect(d(page)).toContainText("Terms confirmed");
+  await expect(d(page)).toContainText("2099");
+  await d(page).getByText("Message history (1)").click();
+  await expect(d(page).getByText(active, { exact: false }).last()).toBeVisible();
+  await b(page, "Close").click();
+  await inboxReply(page, active);
+  await expect(d(page)).toContainText("Already saved");
+  await expect(b(page, "Log reply")).toHaveCount(0);
+  expect(posts.join("")).not.toContain(active);
+});
+
+test("a linked price change needs fresh review, an explicit follow-up decision and successful save", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  const changed = "Stock #JH-101. Selling price $24,500. Doc fee $225. Tax and registration $2,400. No required extras. Cash OTD $27,125. No financing or trade required.";
+  await inboxReply(page, changed);
+  await b(page, "Log reply").click();
+  await response(page, /Juniper.*JH-101/).click();
+  await response(page, /New or revised quote/).click();
+  await expect(d(page).getByRole("textbox", { name: "Dealer text", exact: true })).toHaveValue(changed);
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await expect(d(page)).toContainText("Updating Juniper");
+  await expect(d(page)).toContainText("$150.00 higher");
+  const reviewer = page.getByRole("checkbox", { name: /I reviewed/ });
+  const answer = page.getByRole("checkbox", { name: /This answers/ });
+  await expect(reviewer).not.toBeChecked();
+  await expect(answer).not.toBeChecked();
+  await reviewer.check();
+  await answer.check();
+  await b(page, "Save revision").click();
+  await expect(row(page)).toContainText("27,125");
+  await expect(queue(page)).toHaveCount(0);
+  await b(page, "Inbox").click();
+  await expect(d(page)).not.toContainText("27,125");
+  await b(page, "Done").click();
+  await row(page).click();
+  await expect(d(page)).toContainText("$26,975");
+});
+
+test("long dealer replies stay optional and complete until the buyer records their own note", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  const message = "Yes, still the same. ".repeat(31) + "Actually this car was sold.";
+  await inboxReply(page, message);
+  await b(page, "Log reply").click();
+  await response(page, /Juniper.*JH-101/).click();
+  await response(page, /Vehicle sold/).click();
+  await expect(d(page)).toContainText("Actually this car was sold.");
+  await expect(d(page)).toContainText("longer than 500");
+  await expect(b(page, "Use message as note")).toHaveCount(0);
+  await expect(note(page)).toBeEmpty();
+  await note(page).fill("Sold this morning.");
+  await b(page, "Archive sold vehicle").click();
+  await expect(d(page)).toHaveCount(0);
+  await expect(row(page)).toHaveCount(0);
+  await b(page, "Inbox").click();
+  await expect(d(page)).not.toContainText("Actually this car was sold.");
+});
+
 test("a confirmation keeps the original quote, expiry and visit with no disclosure of the response", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (r) => { if (r.method() === "POST") sent.push(r.postData() ?? ""); });

@@ -1,7 +1,11 @@
 import { useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
 import { type Incoming, inboxFiles, inboxPacket, mergeInbox } from "./incoming";
-import { Alert, CopyButton, Modal } from "./ui";
+import type { Commit } from "./actions";
+import { DealerReply } from "./DealerReply";
+import { currentFollowUps, evidenceAlreadySaved, isCurrentMatch, type FollowUp } from "./inboxMatch";
+import type { Plan } from "./model";
+import { Alert, CopyButton, dateText, Modal } from "./ui";
 import "./inbox.css";
 
 // Safe to copy from any purchase. Nothing from the garage or inbox is interpolated.
@@ -31,24 +35,42 @@ function AssistantGuide() {
 type Props = {
   items: Incoming[];
   change: (items: Incoming[]) => void;
-  review: (item: Incoming) => void;
+  plans: Plan[];
+  save: (id: string) => Commit;
+  review: (item: Incoming, match?: FollowUp) => void;
   close: () => void;
 };
 
-function Version({ text, label, use }: { text: string; label?: string; use: () => void }) {
+function Version({ text, label, use, previous, log }: {
+  text: string; label?: string; use: () => void; previous: string | null; log?: () => void;
+}) {
   return <div className="inbox-version">
+    {previous && <p className="example-note">Already saved · {previous}. Check the date and dealer before using this message again.</p>}
     <p className="inbox-summary">{text}</p>
     <details className="disclosure">
       <summary>Full {label ?? "message"}<ChevronDown size={16}/></summary>
       <blockquote className="quote-text">{text}</blockquote>
     </details>
-    <button type="button" className="btn tinted" onClick={use}>
-      Review {label ?? "quote"}<ArrowRight/>
-    </button>
+    <div className="button-line">
+      {log && <button type="button" className="btn ghost" onClick={log}>
+        {label ? "Log " + label + " reply" : "Log reply"}
+      </button>}
+      <button type="button" className="btn tinted" onClick={use}>
+        Review {label ?? "quote"}<ArrowRight/>
+      </button>
+    </div>
   </div>;
 }
 
-export default function Inbox({ items, change, review, close }: Props) {
+export default function Inbox({ items, change, plans, save, review, close }: Props) {
+  const [message, link] = useState<Incoming>();
+  const [match, choose] = useState<FollowUp>();
+  const requests = currentFollowUps(plans);
+  function returnToInbox() { link(undefined); choose(undefined); }
+  function version(item: Incoming, label?: string) {
+    return <Version text={item.text} label={label} previous={evidenceAlreadySaved(plans, item.text)}
+      use={() => review(item)} log={requests.length ? () => link(item) : undefined}/>;
+  }
   const file = useRef<HTMLInputElement>(null);
   const [pasting, paste] = useState(false);
   const [input, edit] = useState("");
@@ -79,7 +101,29 @@ export default function Inbox({ items, change, review, close }: Props) {
     } finally { block(false); }
   }
 
-  return <Modal title="Review inbox" eyebrow="Private · This tab only" wide busy={busy} dirty={dirty} onClose={leave}>
+  if (message && match) return <DealerReply original={match.plan} entry={match.listing}
+    incoming={message.text} commit={save(message.id)} stale={!isCurrentMatch(match, plans)}
+    enterQuote={() => review(message, match)} exit={returnToInbox}/>;
+  if (message) return <Modal key="match" title="Choose a follow-up" eyebrow="Private · Match this reply" onClose={returnToInbox}>
+    <div className="modal-body stack">
+      <blockquote className="quote-text">{message.text}</blockquote>
+      <p>Which request does this answer? You’ll review the change before saving.</p>
+      {requests.length ? <div className="response-choices">
+        {requests.map((target) => {
+          const { listing, request, plan } = target;
+          return <button key={plan.id + ":" + listing.offer.id} onClick={() => choose(target)}>
+            <MessagesSquare/>
+            <span><strong>{[listing.dealer, listing.offer.reference].filter(Boolean).join(" · ")}</strong>
+              {plan.name} · {listing.vehicle} · Sent {dateText(request.sentAt)}</span>
+            <ArrowRight/>
+          </button>;
+        })}
+      </div> : <Alert>No open request remains. Check the offer before recording this message.</Alert>}
+    </div>
+    <footer className="modal-actions"><button className="btn ghost" onClick={returnToInbox}>Back to inbox</button></footer>
+  </Modal>;
+
+  return <Modal key="inbox" title="Review inbox" eyebrow="Private · This tab only" wide busy={busy} dirty={dirty} onClose={leave}>
     <div className="modal-body stack">
       {!items.length && <p>Open saved emails or bring in an update from an assistant. Review one message at a time before changing your garage.</p>}
       <fieldset className="stack" disabled={busy}>
@@ -130,9 +174,9 @@ export default function Inbox({ items, change, review, close }: Props) {
                 item.html ? "HTML converted to text. Check all fine print." : "Sender and recipient headers omitted."}</p>}
             {item.alternative ? <>
               <p className="example-note">This email contains two versions. Check both against the original before choosing one.</p>
-              <Version text={item.text} label="plain text" use={() => review(item)}/>
-              <Version text={item.alternative} label="HTML as text" use={() => review({ ...item, text: item.alternative! })}/>
-            </> : <Version text={item.text} use={() => review(item)}/>}
+              {version(item, "plain text")}
+              {version({ ...item, text: item.alternative }, "HTML as text")}
+            </> : version(item)}
           </article>)}
         </>}
         {!items.length && !pasting && <details className="disclosure">

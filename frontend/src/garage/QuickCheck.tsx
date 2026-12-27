@@ -30,10 +30,10 @@ const titles = {
   save: "Save to garage",
 };
 type Props = {
-  original: Plan; plans: Plan[]; close: () => void; commit: Commit; inbox: () => void; incoming?: Incoming;
+  original: Plan; plans: Plan[]; close: () => void; commit: Commit; inbox: () => void; incoming?: Incoming; replyTo?: string;
 };
 
-export default function QuickCheck({ original, plans, close, commit, inbox, incoming }: Props) {
+export default function QuickCheck({ original, plans, close, commit, inbox, incoming, replyTo }: Props) {
   const [stage, setStage] = useState<keyof typeof titles>("text");
   const [busy, setBusy] = useState(false);
   const [item, setItem] = useState(() => {
@@ -214,7 +214,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
           </footer>
         </>}
         {revision > 0 && <div hidden={stage !== "save"} key={revision}>
-          <QuickSave item={item} order={order?.inputs} original={original} plans={plans}
+          <QuickSave replyTo={replyTo} item={item} order={order?.inputs} original={original} plans={plans}
             back={() => go("result")} commit={commit} setBusy={setBusy}/>
         </div>}
       </Modal>

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ArrowLeft, Download, FolderPlus, History } from "lucide-react";
 
 import { useAction, type Commit } from "./actions";
+import { linkRevision } from "./inboxMatch";
 import { currentRequest } from "./contact";
 import { possibleRevision, revisionChoices } from "./identity";
 import { portable } from "./edition";
@@ -18,6 +19,7 @@ import { referenceKey, vinWarning } from "./vehicleReference";
 type Props = {
   item: Listing;
   order?: OrderInputs;
+  replyTo?: string;
   original: Plan;
   plans: Plan[];
   back: () => void;
@@ -25,7 +27,7 @@ type Props = {
   setBusy: (busy: boolean) => void;
 };
 
-export function QuickSave({ item, original, plans, back, commit, setBusy, order }: Props) {
+export function QuickSave({ item, original, plans, back, commit, setBusy, order, replyTo }: Props) {
   const [visits, setVisits] = useVisits();
   // Keep an immutable snapshot for optimistic concurrency. A different tab
   // changing this purchase must never change which version the buyer saw.
@@ -37,7 +39,8 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order 
   const [dealer, setDealer] = useState("");
   const [vehicle, setVehicle] = useState(original.name);
   const [reviewed, setReviewed] = useState(false);
-  const [selected, choose] = useState("");
+  const linked = linkRevision(original, item, replyTo);
+  const [selected, choose] = useState(linked);
   const [reply, answer] = useState(false);
   const target = useRef<HTMLHeadingElement>(null);
   const [copy, setCopy] = useState<Plan>();
@@ -112,6 +115,9 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order 
             </option>)}
           </select>
         </label>}
+        {replyTo && !linked && plan.id === original.id && !prior && <p className="example-note">
+          This reply has no new price or its vehicle ID differs from the chosen follow-up. Check the original. No reminder will close automatically.
+        </p>}
         {prior ? <>
           <div className="quick-target">
             <h3 ref={target} tabIndex={-1}>Updating {prior.dealer}</h3>

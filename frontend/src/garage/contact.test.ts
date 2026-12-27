@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { currentFollowUps, isCurrentMatch, evidenceAlreadySaved, linkRevision } from "./inboxMatch";
 import { restoreOffer } from "./archive";
 import { backup, readBackup } from "./library";
 import { blankListing, blankPlan, blankQuote, listingSchema, updateListing, type Listing } from "./model";
@@ -20,6 +21,37 @@ const draft = draftSnapshot(listing, "27000", "counter", "Can we agree on $26,90
 const offer = { ...blankPlan(), name: "Family", listings: [listing], budget: "30000" };
 
 describe("requests the buyer tracks in the garage", () => {
+  it("matches a reply only to a buyer-selected open request in the same version of a personal purchase", () => {
+    const entry = logSent(listing, draft, due);
+    const waiting = { ...offer, listings: [entry] };
+    const other = { ...waiting, id: crypto.randomUUID() };
+    const closed = recordResponse(waiting, "a", "closed", "Thursday at 3.");
+    const all = currentFollowUps([{ ...waiting, id: "sample" }, waiting, other]);
+    expect(all.map((match) => match.plan.id)).toEqual([waiting.id, other.id]);
+    expect(currentFollowUps([closed])).toEqual([]);
+    expect(isCurrentMatch(all[0], [waiting])).toBe(true);
+    expect(isCurrentMatch(all[0], [other])).toBe(false);
+    expect(isCurrentMatch(all[0], [closed])).toBe(false);
+    expect(isCurrentMatch(all[0], [{ ...waiting, revision: 9 }])).toBe(false);
+    expect(linkRevision(waiting, listing, "a")).toBe("a");
+    expect(linkRevision(closed, listing, "a")).toBe("");
+    expect(linkRevision(waiting, { ...listing, offer: { ...listing.offer, reference: "AB124" } }, "a")).toBe("");
+    expect(linkRevision(waiting, { ...listing, offer: { ...listing.offer, quote: blankQuote() } }, "a")).toBe("");
+    expect(evidenceAlreadySaved([closed], "Thursday at 3.")).toBe("Hilltop");
+    expect(evidenceAlreadySaved([closed], "Thursday at 3. Price changed.")).toBeNull();
+    expect(evidenceAlreadySaved([closed], listing.notes)).toBeNull();
+    expect(evidenceAlreadySaved([closed], "")).toBeNull();
+  });
+
+  it("recognizes a previous exact source even after a new revision, without matching a fragment", () => {
+    const quote = { ...listing.offer.quote, source: "Cash OTD $27,000.\nNo add-ons." };
+    const first = { ...listing, offer: { ...listing.offer, quote } };
+    const revised = updateListing(first, listing);
+    expect(evidenceAlreadySaved([{ ...offer, listings: [revised] }], quote.source)).toBe("Hilltop");
+    expect(evidenceAlreadySaved([{ ...offer, listings: [first] }], "Cash OTD $27,000.")).toBeNull();
+    expect(evidenceAlreadySaved([{ ...offer, listings: [first] }], quote.source)).toBe("Hilltop");
+  });
+
   it("only tracks one explicit dollar offer below the original total, preserving exact cents", () => {
     for (const value of ["$26,900.00", "$26900", "$ 26,900", "$26,900.00."]) {
       const body = "Thanks for the $27,000 quote. Can you do " + value + " out the door?";

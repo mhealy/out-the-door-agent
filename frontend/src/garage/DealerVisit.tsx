@@ -5,6 +5,7 @@ import { ArrowDown, ArrowLeft, ClipboardCheck, Printer, ShieldCheck } from "luci
 import { quoteBasis } from "./continuity";
 import { CopyButton, dateText, money, Pending } from "./ui";
 import { prepareSheet, sheetText, type Sheet } from "./visit";
+import { PocketButton } from "./Pocket";
 import { auditOrder, type Addition, type Mark } from "./order";
 import { useVisits } from "./VisitMemory";
 import { emptyOrder, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
@@ -51,7 +52,8 @@ function Visit({ sheet, openContract, order }: {
         <Link className="crumb screen-only" to={link("/")}><ArrowLeft/>Back to offers</Link>
         <h1>Dealer visit</h1>
       </div>
-      <div className="button-line screen-only">
+      <div className="button-line visit-actions screen-only">
+        <PocketButton sheet={sheet}/>
         <CopyButton label="Copy quote" value={sheetText(sheet)} className="btn ghost" />
         <button className="btn primary" onClick={() => window.print()}><Printer/>Print sheet</button>
       </div>

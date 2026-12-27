@@ -1,0 +1,12 @@
+.pocket { width: 100%; min-width: 0; }
+.pocket .button-line { gap: 8px; }
+.pocket .btn { text-align: center; }
+.pocket-image { display: block; width: 100%; max-width: 420px; margin-inline: auto; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+.pocket .quote-text { font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 500px) {
+  .pocket .button-line { display: grid; grid-template-columns: 1fr 1fr; }
+  .pocket .btn { padding-inline: 7px; }
+}
+@media (max-width: 378px) {
+  .pocket .btn svg { display: none; }
+}

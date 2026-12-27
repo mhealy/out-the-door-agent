@@ -3,6 +3,8 @@ import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion } from 
 
 import type { Check } from "./api";
 import { DraftDownload } from "./DraftDownload";
+import { PocketDisclosure } from "./Pocket";
+import { questionCard } from "./pocket";
 import type { Listing } from "./model";
 import { questionsForDealer, shortReply } from "./quick";
 import { DealerRequests, QuoteBreakdown, ReviewIssues } from "./QuoteReview";
@@ -41,7 +43,8 @@ function QuickIssues({ check }: { check: Check }) {
   </details>;
 }
 
-export function QuickResult({ item, check, notes, message, editMessage, orderAction }: {
+export function QuickResult({ item, check, notes, message, editMessage, orderAction, asOf }: {
+  asOf: string;
   orderAction?: ReactNode; item: Listing; check: Check; notes: string[]; message?: string; editMessage: (value?: string) => void;
 }) {
   const replyId = useId();
@@ -99,6 +102,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
         <div className="button-line"><CopyButton value={questions} label="Copy questions" className="btn tinted"/></div>
       </div>
     </details>}
+    <PocketDisclosure card={questionCard(false, asOf, check)}/>
     <QuoteBreakdown quote={quote} check={check} revision={null}/>
   </section>;
 }

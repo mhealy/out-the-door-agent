@@ -16,16 +16,19 @@ import { ContactHistory } from "./ContactHistory";
 import { currentDraft, currentRequest } from "./contact";
 import { visitPath } from "./visit";
 import { clearHistoryText } from "./privacy";
+import { PocketDisclosure } from "./Pocket";
+import { questionCard } from "./pocket";
 
 type Props = {
   panel: Extract<Panel, { entry: Entry }>;
   entries: Entry[];
+  asOf?: string;
   show: (panel: Panel | null) => void;
   commit: Commit;
   stale: boolean;
 };
 
-export default function OfferDetails({ panel, show, commit, stale, entries }: Props) {
+export default function OfferDetails({ panel, show, commit, stale, entries, asOf }: Props) {
   const { entry, original } = panel;
   const { offer, check } = entry;
   const { quote } = offer;
@@ -132,6 +135,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries }: Pr
         </button>
       </section> : <ReviewIssues check={check}/>}
       {!sample && <ContactHistory entry={entry} original={original} show={show} commit={commit} key={original.revision}/> }
+      {!check.rank && asOf && <PocketDisclosure card={questionCard(sample, asOf, check)}/>}
       {check.finance_price && <Link className="text-btn" to={`/financing/discount?plan=${original.id}&offer=${offer.id}`} onClick={close}>
         <Tag/>Check the financing discount
       </Link>}

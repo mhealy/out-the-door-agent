@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blankListing, blankQuote } from "./model";
+import { pocketText, questionCard, quoteCard, splitLines } from "./pocket";
 import { orderDifference, orderReference, prepareSheet, sheetText } from "./visit";
 import { dealerMessage, type Entry } from "./workspace";
 
@@ -29,6 +30,45 @@ const current: Entry = {
 };
 
 describe("taking a quote to the dealer", () => {
+  it("takes only relevant details of a dated quote including excluded products onto a phone", () => {
+    const sheet = prepareSheet(current, "2026-09-20", true)!;
+    const card = quoteCard({ ...sheet, validity: "Valid through Sep 26, 2026" });
+    const text = pocketText(card);
+    for (const mention of ["Sample", "Sep 20, 2026", "STK-301", "Corner Motors", "2025 Touring",
+      "Teal", "$38,400.05", "−$100.00", "Warranty ($750.00)", "Sep 26, 2026", "excluded",
+      "even when the total matches", "won’t update"]) expect(text).toContain(mention);
+    expect(JSON.stringify(card)).not.toMatch(/budget|44,000|5599|private|39950|Internal email|notes|https|source/i);
+    expect(card.lines).toHaveLength(4);
+    expect(card.lines.map((line) => line.name)).not.toContain("Warranty");
+  });
+
+  it("turns unresolved terms into questions without copying any dealer text, figures or identifiers", () => {
+    const card = questionCard(false, "2026-09-20", {
+      ...current.check,
+      issues: ["conditional", "math", "identity", "deadline"].map((code) => ({
+        code, detail: "Private stock number. $38,400.05", request: "Call Alex",
+      })),
+      deposit_request: "PRIVATE ask for a $500 hold",
+    });
+    const text = pocketText(card);
+    expect(text).toMatch(/Questions only/i);
+    expect(text).toMatch(/deposit.*refund/i);
+    expect(text).toMatch(/discounts/i);
+    expect(text).toMatch(/reconcile/i);
+    expect(text).toMatch(/VIN/);
+    expect(JSON.stringify(card)).not.toMatch(/\$|38,400|38400|500|Alex|stock number|Corner Motors|Teal|PRIVATE|STK-301/i);
+    expect(card.lines).toEqual([]);
+  });
+
+  it("wraps unusually long identifiers and words without losing their characters or splitting emoji", () => {
+    const measure = (text: string) => Array.from(text).length;
+    const vin = "1HGCM82633A004352";
+    expect(splitLines(vin, 5, measure)).toEqual(["1HGCM", "82633", "A0043", "52"]);
+    expect(splitLines("Short  names\nfit here", 11, measure)).toEqual(["Short names", "fit here"]);
+    const family = "👨‍👩‍👧‍👧";
+    expect(splitLines("hi" + family + "car", 7, measure)).toEqual(["hi", family, "car"]);
+  });
+
   it("requires a lower explicit target on an eligible offer and leaves out other personal figures", () => {
     const request = dealerMessage(current, "counter", "38000.04");
     expect(request).toContain("$38,000.04");

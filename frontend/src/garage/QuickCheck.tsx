@@ -197,7 +197,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
             {result.isPending ? <Pending>Checking this quote…</Pending> : result.error ? <>
               <Alert>{result.error.message}</Alert>
               <button className="btn tinted" disabled={result.isFetching} onClick={() => void result.refetch()}>Try again</button>
-            </> : <QuickResult item={item} check={result.data.results[0]} notes={notes}
+            </> : <QuickResult item={item} check={result.data.results[0]} notes={notes} asOf={result.data.as_of}
                 message={message} editMessage={editMessage}
                 orderAction={canCheckOrder && <div className="order-start">
                   <button className="btn tinted" onClick={() => go(resume ? "order" : "verify")}>

@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowUp, FolderPlus } from "lucide-react";
 import { auditOrder } from "./order";
 import { jumpTo, OrderCheck } from "./OrderCheck";
 import { OrderLines } from "./OrderReview";
+import { PocketDisclosure } from "./Pocket";
+import { quoteCard } from "./pocket";
 import { Modal, money, Pending } from "./ui";
 import type { Sheet } from "./visit";
 import { orderStarted, type OrderInputs } from "./visitSession";
@@ -47,6 +49,7 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
         <button type="button" className="text-btn" onClick={() => jumpTo(document.getElementById("temporary-result") ? "temporary-result" : "temporary-total")}><ArrowUp/>See order check</button>
       </div>
       <p className="hint">The order stays in this tab. Closing the check discards these entries. You can keep the quote in your garage.</p>
+      <PocketDisclosure card={quoteCard(sheet)}/>
     </div>
     <footer className="modal-actions">
       <button className="btn ghost push-left" onClick={back}><ArrowLeft/>Back to quote</button>

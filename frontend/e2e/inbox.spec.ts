@@ -16,6 +16,39 @@ const choose = async (p: Page, name: string, data: string) => {
   await (await next).setFiles({ name, mimeType: name.endsWith(".eml") ? "message/rfc822" : "application/json", buffer: Buffer.from(data) });
 };
 
+test("an ordinary chat can supply evidence and prepare an unsent reply without a connected account", async ({ page }) => {
+  await page.goto("/");
+  await expect(b(page, "Use my quotes")).toBeVisible();
+  const posted: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posted.push(r.postData() ?? ""); });
+  await b(page, "Inbox").click();
+  await d(page).getByText("Use ChatGPT or another assistant", { exact: true }).click();
+  await expect(b(page, "Copy prompt")).toBeVisible();
+  const guide = f(page, "Prompt for your assistant");
+  await expect(guide).toHaveValue(/out-the-door-inbox/);
+  await expect(guide).toHaveValue(/verbatim/);
+  await expect(guide).not.toHaveValue(/PS415|Cumberland|29,500|Juniper|@/);
+  await expectAccessible(page);
+  const fixture = await readFile("../demo/inbox/assistant-update.json", "utf8");
+  await b(page, "Paste update").click();
+  await f(page, "Assistant update").fill("```json\n" + fixture + "\n```");
+  await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("3 messages to review");
+  await b(page, "Review quote").first().click();
+  await expect(f(page, "Dealer text")).toHaveValue(first);
+  expect(posted).toEqual([]);
+  await b(page, "Check quote").click();
+  const draft = "Can we check this in person?\nBcc: just an example";
+  await f(page, "Reply to the dealer").fill(draft);
+  const download = page.waitForEvent("download");
+  await b(page, "Download email draft").click();
+  const eml = await readFile(await (await download).path(), "utf8");
+  expect(eml).toContain("X-Unsent: 1");
+  expect(eml).not.toMatch(/^To:|^Cc:|^Bcc:|^From:/im);
+  expect(Buffer.from(eml.split("\r\n\r\n")[1], "base64").toString().replace(/\r\n/g, "\n")).toBe(draft);
+  expect(posted.join("")).not.toMatch(/28,100|30,500|30,100|check this in person/);
+});
+
 test("inbox stages an email and assistant update privately, then revises exactly one car with approval", async ({ page }) => {
   const posted: string[] = [];
   const external: string[] = [];

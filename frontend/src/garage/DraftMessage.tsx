@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { CalendarCheck, ChevronLeft, Download, Save } from "lucide-react";
+import { CalendarCheck, ChevronLeft, Save } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { addDays, counterAmount, currentDraft, currentRequest, dayHere, draftSnapshot, logSent, saveDraft, withMessage } from "./contact";
 import { amountSchema, cents, exampleId, messageLimit, type Draft } from "./model";
-import { download } from "./library";
-import { draftEmail } from "./incoming";
+import { DraftDownload } from "./DraftDownload";
 import { useCalendarDay } from "./useCalendarDay";
 import { Alert, CopyButton, Modal, MoneyField, money } from "./ui";
 import { dealerMessage, eligibleTotal, type Entry, type Panel } from "./workspace";
@@ -115,13 +114,7 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
         </div>
       </section>}
       <p className="hint">Edit and copy the message to your own email or texts. OutTheDoor never sends it.{!sample && " Saved messages are private to this purchase and its backups."}</p>
-      {valid && !stale && !sent && <div>
-        <button className="text-btn" disabled={pending} type="button"
-          onClick={() => download(draftEmail(body), "outthedoor-draft.eml", "message/rfc822")}>
-          <Download/>Download email draft
-        </button>
-        <p className="hint">An .eml file with no recipient. Some mail apps open it as a message you can forward.</p>
-      </div>}
+      {valid && !stale && !sent && <DraftDownload body={body} disabled={pending}/>}
       {!sample && full && <p className="example-note">This offer has {messageLimit} recorded messages. Delete an old message in its history to record another.</p>}
       {!sample && !stale && valid && !full && <>
         <label className="check-field">

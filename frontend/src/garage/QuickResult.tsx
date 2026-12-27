@@ -2,6 +2,7 @@ import { useId } from "react";
 import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion } from "lucide-react";
 
 import type { Check } from "./api";
+import { DraftDownload } from "./DraftDownload";
 import type { Listing } from "./model";
 import { questionsForDealer, shortReply } from "./quick";
 import { QuoteBreakdown, ReviewIssues } from "./QuoteReview";
@@ -75,9 +76,10 @@ export function QuickResult({ item, check, notes, message, editMessage }: {
       <div className="field">
         <textarea id={replyId} rows={6} value={reply} maxLength={2000} onChange={(event) => editMessage(event.target.value)}/>
       </div>
-      <p className="hint">Edit and copy to keep it. This reply isn’t sent or saved.
+      <p className="hint">OutTheDoor won’t send or save this reply.
         {reply !== suggestion && <> <button className="text-btn" type="button" onClick={() => editMessage()}>Reset reply</button></>}
       </p>
+      {!!reply.trim() && <DraftDownload body={reply}/>}
     </div>
     {questions && <details className="disclosure">
       <summary><span><FileQuestion size={17}/> Questions for the dealer</span><ChevronDown size={18}/></summary>

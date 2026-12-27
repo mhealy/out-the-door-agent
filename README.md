@@ -42,12 +42,17 @@ configured paid provider.
 
 ## Take it shopping
 
-**Have one reply already?** Choose **Use my quotes → Check a quote first**.
+**Have one reply already?** Choose **Check a quote** on the opening screen.
 Paste the reply, scan a photo or import a document, review the text and
 choose **Check quote**. Inspect any flagged conditions and copy questions
 for the dealer. Closing discards this temporary check. **Save to garage**
-lets you keep a separate offer in a new or existing purchase. A personal
-purchase has a **Check a quote** shortcut on its overview.
+lets you add an offer or review a revision against the earlier quote.
+
+**Working from email or ChatGPT?** Open **Inbox** to read saved .eml files,
+or copy a prompt and paste the assistant's reply as an inbox update. Check
+each message before saving. Download a reply as an unsent email draft.
+The [assistant and email guide](docs/ASSISTANT.md) includes a practice
+update, the optional local MCP tools and their privacy boundaries.
 
 1. Choose **Use my quotes** or **New purchase**. Enter a vehicle or shortlist
    name, an optional location, and your out-the-door budget.

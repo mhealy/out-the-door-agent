@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseExample, quoteSchema, type Loan, type Plan } from "./model";
+import { readTrade, type TradeInput } from "./trade";
 import type { ContractInput } from "./contract";
 import {
   readDiscount, readLimits, readLoanComparison, readPayments, type DiscountInput, type MonthlyLimit,
@@ -82,6 +83,10 @@ export async function readQuote(text: string, mode: "local" | "openai", signal?:
 
 export async function estimate(input: Loan, signal?: AbortSignal) {
   return readPayments(await request("/buyer/finance", input, signal), input);
+}
+
+export async function checkTrade(input: TradeInput, signal?: AbortSignal) {
+  return readTrade(await request("/buyer/finance/trade", input, signal), input);
 }
 
 export function checkContract(input: ContractInput, signal?: AbortSignal) {

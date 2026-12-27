@@ -193,6 +193,33 @@ test("private edits preserve lender details and a quote revision invalidates the
   await expect(loan.getByText("2026 Accord · RR01", { exact: true })).toBeVisible();
 });
 
+test("a trade comparison survives budget changes but cannot be reused on a different vehicle", async ({ page }) => {
+  const trade = await open(page, "/financing/trade");
+  const source = trade.getByRole("combobox", { name: "Starting point" });
+  await source.selectOption("river");
+  await f(trade, "With trade").fill("31000");
+  await f(trade, "Trade allowance").fill("15000");
+  await f(trade, "Outside offer").fill("15200");
+  await f(trade, "Selling costs").fill("0");
+  await f(trade, "Loan payoff").fill("0");
+  await b(trade, "Compare offers").click();
+  const result = trade.getByRole("heading", { name: "Trading in costs $300.00 less" });
+  await expect(result).toBeVisible();
+  const checked = trade.waitForResponse(report);
+  await revise(page, "budget");
+  await checked;
+  await expect(result).toBeVisible();
+  await revise(page, "car");
+  await expect(trade.getByText(/starting quote changed/)).toBeVisible();
+  await expect(result).toHaveCount(0);
+  await expect(b(trade, "Print comparison")).toBeDisabled();
+  expect(await printedText(trade)).not.toMatch(/31,000|31,500|15,200|RR01/);
+  await b(trade, "Use updated quote").click();
+  await expect(f(trade, "With trade")).toBeEmpty();
+  await expect(f(trade, "Without trade")).toHaveValue(/31500/);
+  await expect(f(trade, "Outside offer")).toBeEmpty();
+});
+
 test("an estimate stays with its original quote until the buyer chooses another", async ({ page }) => {
   const loan = await open(page, "/financing");
   await expect(price(loan)).toHaveValue("river");

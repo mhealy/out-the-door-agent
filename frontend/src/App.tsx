@@ -22,6 +22,7 @@ const AgentDemo = portable ? null : lazy(() => import("./AgentDemo"));
 const Comparison = lazy(() => import("./garage/Comparison"));
 const Financing = lazy(() => import("./garage/Financing"));
 const LoanContract = lazy(() => import("./garage/LoanContract"));
+const TradeComparison = lazy(() => import("./garage/TradeComparison"));
 const FinanceDiscount = lazy(() => import("./garage/FinanceDiscount"));
 const DealerVisit = lazy(() => import("./garage/DealerVisit"));
 const QuickCheck = lazy(() => import("./garage/QuickCheck"));
@@ -71,6 +72,7 @@ function Workspace() {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const params = new URLSearchParams(search);
+  const isTrade = pathname === "/financing/trade";
   const isContract = pathname === "/financing/contract";
   const isDiscount = pathname === "/financing/discount";
   const isAgent = !portable && (pathname === "/agent" || !!params.get("purchase"));
@@ -114,7 +116,7 @@ function Workspace() {
   });
   const plan = personal ?? example.data;
   const reviewDay = useCalendarDay("utc");
-  const preserveForm = isContract || isDiscount || pathname === "/financing" || pathname === "/visit";
+  const preserveForm = isTrade || isContract || isDiscount || pathname === "/financing" || pathname === "/visit";
   const revision = useReviewRevision(plan);
   const report = useQuery({
     queryKey: ["review", plan?.id, revision, reviewDay],
@@ -135,11 +137,11 @@ function Workspace() {
   useEffect(() => {
     window.scrollTo(0, 0);
     const checking = isContract || (pathname === "/visit" && new URLSearchParams(search).get("step") === "loan");
-    const name = isAgent ? "Agent demo" : checking ? "Loan contract" : isDiscount ? "Dealer discount" :
+    const name = isAgent ? "Agent demo" : isTrade ? "Trade in or sell?" : checking ? "Loan contract" : isDiscount ? "Dealer discount" :
       pathname === "/visit" ? "Dealer visit" :
       pages.find((item) => item.path === pathname)?.name ?? "Garage";
     document.title = `${name} · OutTheDoor`;
-  }, [pathname, isAgent, isContract, isDiscount, search]);
+  }, [pathname, isAgent, isContract, isDiscount, isTrade, search]);
 
   useEffect(() => {
     if (!notice) return;
@@ -219,7 +221,7 @@ function Workspace() {
     notify(portable ? "Purchase removed from this tab." : "Purchase removed from this browser.");
   }
 
-  if (!isContract && !isDiscount && pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
+  if (!isTrade && !isContract && !isDiscount && pathname !== "/visit" && !pages.some((page) => page.path === pathname)) return <Navigate to="/" replace />;
   if (isAgent && pathname !== "/agent") return <Navigate to={"/agent" + search} replace />;
 
   const failure = (sample && example.error) || report.error;
@@ -291,7 +293,7 @@ function Workspace() {
             </button>
           </section> : null}
           {checked || preserveForm ? <CheckedPage key={plan?.id + pathname} current={checked} failure={!!failure}>
-            {isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={selected} /> :
+            {isTrade ? <TradeComparison /> : isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={selected} /> :
               pathname === "/visit" ? <DealerVisit key={selected} /> : pathname === "/compare" ? <Comparison /> :
               pathname === "/financing" ? <Financing /> : <Overview />}
           </CheckedPage> : !failure && <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}

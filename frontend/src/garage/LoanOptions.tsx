@@ -116,6 +116,7 @@ export function LoanOptions({ input, valid, load }: {
         <div className="trade-difference">
           <strong>Trade figures differ</strong>
           <p>Compare total cash only if you’re giving up the same vehicle and using the same payoff date. Check each allowance, payoff and tax amount first.</p>
+          <Link className="text-btn screen-only" to={link("/financing/trade")}>Compare a trade with selling separately</Link>
         </div>}
       <div className="scenario-cards">
         {options.map(({ id, name, loan, saved }, i) => <article key={id} aria-label={name}>

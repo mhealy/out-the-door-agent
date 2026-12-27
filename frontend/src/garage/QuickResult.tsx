@@ -1,12 +1,12 @@
-import { useId, type ReactNode } from "react";
-import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion, Plus, Undo2 } from "lucide-react";
 
 import type { Check } from "./api";
 import { DraftDownload } from "./DraftDownload";
 import { PocketDisclosure } from "./Pocket";
 import { questionCard } from "./pocket";
 import type { Listing } from "./model";
-import { questionsForDealer, shortReply } from "./quick";
+import { questionsForDealer, shortReply, withDeposit } from "./quick";
 import { DealerRequests, QuoteBreakdown, ReviewIssues } from "./QuoteReview";
 import { reconciledCosts } from "./review";
 import { CopyButton, money } from "./ui";
@@ -48,6 +48,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   orderAction?: ReactNode; item: Listing; check: Check; notes: string[]; message?: string; editMessage: (value?: string) => void;
 }) {
   const replyId = useId();
+  const [beforeDeposit, remember] = useState<string>();
   const { reference, quote } = item.offer;
   if (!quote) return null;
   const issues = check.issues.filter((issue) => issue.code !== "review");
@@ -55,12 +56,16 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   const deferGaps = hasRequest && routineGaps(issues);
   const missing = "No clear price labels found. Enter the figures from the written quote.";
   const remarks = [...new Set(notes)].filter((note) =>
-    !(deferGaps && note === missing) && !issues.some(({ detail }) => detail === note));
+    !(deferGaps && note === missing) && !issues.some(({ detail, code }) =>
+      detail === note || (code === "unassigned" && note.startsWith("Left out amounts without a clear label"))));
   const warning = vinWarning(reference, "");
   const questions = questionsForDealer(issues);
   const suggestion = shortReply(reference, issues.map(({ code }) => code),
-    check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined);
+    check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined,
+    issues.find(({ topic }) => topic)?.topic);
   const reply = message ?? suggestion;
+  const added = withDeposit(reply);
+  const removable = beforeDeposit !== undefined && reply === withDeposit(beforeDeposit);
   const balanced = !!reconciledCosts(quote, check);
   const needsReview = !!issues.length || !!remarks.length || warning || !balanced;
   const Icon = needsReview ? CircleHelp : CircleCheck;
@@ -92,6 +97,14 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
       <p className="hint">OutTheDoor won’t send or save this reply.
         {reply !== suggestion && <> <button className="text-btn" type="button" onClick={() => editMessage()}>Reset reply</button></>}
       </p>
+      {!check.deposit_request && (added || removable) && <div>
+        {removable ? <button type="button" className="text-btn" onClick={() => {
+          editMessage(beforeDeposit);
+          remember(undefined);
+        }}><Undo2/>Remove deposit question</button> : <button type="button" className="text-btn" onClick={() => {
+          if (added) { remember(reply); editMessage(added); }
+        }}><Plus/>Ask about a deposit</button>}
+      </div>}
       {!!reply.trim() && <DraftDownload body={reply}/>}
     </div>
     {deferGaps && <QuickIssues check={{ ...check, issues }}/>}

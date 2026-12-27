@@ -293,6 +293,27 @@ test("a paid deposit and eligibility credit need separate checks even when they 
   await expectAccessible(page);
 });
 
+test("a separate shipping charge has one citation and a specific editable reply", async ({ page }) => {
+  await open(page);
+  const clause = "Not included in this price: mandatory shipping - $1,495";
+  await field(page, "Dealer text").fill(quote + "\n" + clause);
+  await button(page, "Check quote").click();
+  await expect(dialog(page).locator(".issues blockquote").filter({ hasText: clause })).toHaveCount(1);
+  await expect(dialog(page)).toContainText("$1,495.00");
+  await expect(dialog(page)).not.toContainText("Left out amounts");
+  const reply = field(page, "Reply to the dealer");
+  await expect(reply).toHaveValue(/delivery|shipping/);
+  await expect(reply).not.toHaveValue(/1,495/);
+  await expect(button(page, "Check buyer’s order")).toHaveCount(0);
+  await reply.fill("Please hold the blue one.");
+  await button(page, "Ask about a deposit").click();
+  await expect(reply).toHaveValue(/^Please hold the blue one\.\n\n.*refund/i);
+  await expect(button(page, "Ask about a deposit")).toHaveCount(0);
+  await button(page, "Remove deposit question").click();
+  await expect(reply).toHaveValue("Please hold the blue one.");
+  await expectAccessible(page);
+});
+
 test("a $500 discrepancy is a clue, and an explicit extra discount has its own source", async ({ page }) => {
   await open(page);
   const text = field(page, "Dealer text");

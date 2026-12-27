@@ -41,10 +41,16 @@ export function DealerRequests({ check }: { check: Check }) {
 }
 
 export function ReviewIssues({ check }: { check: Check }) {
+  // Two checks can point at the same line. Keep both reasons and show the
+  // evidence once, next to the first reason it supports.
+  const shown = new Set<string>();
   return check.issues.length ? <section className="issues">
     <h3><CircleAlert size={18}/>Before comparing</h3>
-    <ul className="bullet-list">{check.issues.map(({ code, detail, excerpts }) =>
-      <li key={code}>{detail}<Excerpts excerpts={excerpts}/></li>)}</ul>
+    <ul className="bullet-list">{check.issues.map(({ code, detail, excerpts }) => {
+      const cited = excerpts?.filter((text) => !shown.has(text));
+      cited?.forEach((text) => shown.add(text));
+      return <li key={code}>{detail}<Excerpts excerpts={cited}/></li>;
+    })}</ul>
   </section> : <div className="positive callout">
     <BadgeCheck /><div><strong>Ready to compare</strong>
     <p>The itemized costs match the written cash total. The vehicle and terms are marked as reviewed.</p></div>

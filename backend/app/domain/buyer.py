@@ -92,11 +92,15 @@ class CompareRequest(BuyerModel):
         return self
 
 
+CostTopic = Literal["tax", "delivery", "trade_basis", "recurring", "percentage"]
+
+
 class Issue(BuyerModel):
     code: str
     detail: str
     request: str | None = None
     excerpts: list[str] = Field(default_factory=list, max_length=3)
+    topic: CostTopic | None = None
 
 
 class Subtotals(BuyerModel):

@@ -7,6 +7,7 @@ const money = amount.nullable();
 const signed = z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/).nullable();
 const issue = z.object({
   code: z.string(), detail: z.string(), request: z.string().nullable(), excerpts: z.array(z.string()).optional(),
+  topic: z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage"]).nullish(),
 });
 const excerpt = z.string().min(1).max(220);
 const pitch = z.strictObject({

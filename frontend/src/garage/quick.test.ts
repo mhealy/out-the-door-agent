@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { archiveOffer } from "./archive";
 import { blankListing, blankPlan, blankQuote } from "./model";
 import { currentRequest, draftSnapshot, logSent } from "./contact";
-import { fileEarlierQuote, keepRevision, keepQuote, otherDealer, questionsForDealer, shortReply } from "./quick";
+import { depositQuestion, fileEarlierQuote, keepRevision, keepQuote, otherDealer, questionsForDealer, shortReply, withDeposit } from "./quick";
 import { versions } from "./revisions";
 import { backup, readBackup } from "./library";
 
@@ -14,6 +14,28 @@ function quote() {
   draft.offer.quote = { ...blankQuote(), claimed_otd: "27125", source: "My reply" };
   return draft;
 }
+
+it("keeps a reply specific without passing raw dealer wording into the draft", () => {
+  for (const [topic, phrase] of [
+    ["delivery", /shipping|delivery/], ["tax", /where I register/], ["recurring", /recurring/],
+    ["trade_basis", /trade.*payoff/], ["percentage", /percentage/],
+  ] as const) {
+    const reply = shortReply("CR-718", ["partial_total", "unassigned"], undefined, topic);
+    expect(reply).toMatch(phrase);
+    expect(reply).toContain("CR-718");
+    expect(reply.length).toBeLessThan(360);
+  }
+  expect(shortReply("", ["government"], undefined, "tax")).toMatch(/where I register/);
+});
+
+it("can add deposit questions without overwriting or silently trimming an edited draft", () => {
+  const reply = "Our private draft.\nDo you have it in red?  ";
+  expect(withDeposit(reply)).toBe(reply + "\n\n" + depositQuestion);
+  expect(withDeposit("")).toBe(depositQuestion);
+  expect(withDeposit(reply + depositQuestion)).toBeNull();
+  expect(withDeposit("x".repeat(1900))).toBeNull();
+  expect(depositQuestion).toMatch(/refund/i);
+});
 
 it("uses the actual car to name a new purchase and never inherits review", () => {
   const original = blankPlan();

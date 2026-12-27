@@ -45,6 +45,37 @@ def test_decision_on_reviewed_pair(case):
     assert_decision(case)
 
 
+@pytest.mark.parametrize(
+    ("key", "topic", "word"),
+    [
+        ("trade_net", "trade_basis", "trade"),
+        ("tax_excluded", "tax", "tax"),
+        ("excluded_shipping", "delivery", "delivery"),
+        ("mandatory_subscription", "recurring", "recurring"),
+    ],
+)
+def test_replies_focus_on_the_excluded_cost(key, topic, word):
+    case = next(row for row in CASES if row["id"] == key)
+    row = decision(case["input"]).results[0]
+    issue = next(issue for issue in row.issues if issue.code == "partial_total")
+    assert issue.topic == topic
+    assert word in issue.request.lower()
+    assert "$" not in issue.request and not any(
+        e in issue.request for e in issue.excerpts
+    )
+
+
+def test_a_markup_due_at_delivery_is_not_a_shipping_charge():
+    pair = decision(
+        CASES[0]["input"]
+        + "\nAn additional dealer markup will be collected at delivery."
+    )
+    issue = next(
+        item for item in pair.results[0].issues if item.code == "partial_total"
+    )
+    assert issue.topic != "delivery" and "pickup" not in issue.request
+
+
 def assert_decision(case):
     pair = decision(case["input"])
     row, control = pair.results

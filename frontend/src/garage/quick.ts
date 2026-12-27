@@ -72,10 +72,26 @@ export function questionsForDealer(issues: Check["issues"]) {
   return [...new Set(issues.flatMap(({ code, request }) => code !== "review" && request ? [request] : []))].join("\n\n");
 }
 
+export const depositQuestion = "Before I pay a deposit, how long will you hold the car at this price, when is it refundable and where will it be credited on the order?";
+
+export function withDeposit(reply: string) {
+  const next = reply ? reply + "\n\n" + depositQuestion : depositQuestion;
+  return reply.includes(depositQuestion) || next.length > 2000 ? null : next;
+}
+
+type Topic = Check["issues"][number]["topic"];
+const costQuestion: Record<NonNullable<Topic>, string> = {
+  delivery: "Is delivery required? Please include shipping and handling, and show the price for pickup if different.",
+  tax: "Does that include sales tax, title and fees where I register the car? What will I owe later?",
+  trade_basis: "What is the price before my trade? Please show the allowance, payoff and equity separately.",
+  recurring: "What recurring charges are required, for how long, and what would it cost to cancel?",
+  percentage: "What dollar amount does the percentage fee add and is it included?",
+};
+
 // A first message should still be useful if all the buyer has is one text.
 // Build it from fixed questions, never excerpts, prices, or arbitrary dealer
 // prose. Longer follow-ups for each issue remain available in the breakdown.
-export function shortReply(reference: string, issues: string[], context?: "deposit" | "payments") {
+export function shortReply(reference: string, issues: string[], context?: "deposit" | "payments", topic?: Topic) {
   const codes = new Set(issues.filter((code) => code !== "review"));
   const key = referenceKey(reference);
   const certain = !codes.has("identity") && !codes.has("history") && !codes.has("unconfirmed");
@@ -95,6 +111,7 @@ export function shortReply(reference: string, issues: string[], context?: "depos
   const start = "Could you send the itemized cash out-the-door price for " + car +
     (codes.has("currency") ? " in US dollars" : "") + "?";
   const request = codes.has("math") ? " Please reconcile the listed items with the written total."
+    : topic ? " " + costQuestion[topic]
     : codes.has("partial_total") ? " Please include all tax, title and registration, plus any costs due later, before any deposit, trade or down payment."
     : codes.has("finance_terms") ? " Please list the minimum amount financed, APR and term required for any discount separately."
     : codes.has("credit") ? " What would I pay without conditional credits? Please list eligible discounts separately."

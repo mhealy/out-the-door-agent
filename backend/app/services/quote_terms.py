@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from app.domain.buyer import Issue, Terms
+from app.domain.buyer import CostTopic, Issue, Terms
 from app.services import quote_adjustments as adjustments
 from app.services.quote_coverage import coverage_questions
 from app.services.quote_eligibility import (
@@ -30,6 +30,7 @@ class FinePrint:
     expires_on: date | None = None
     unclear_deadline: bool = False
     partial_total: str | None = None
+    cost_topic: CostTopic | None = None
     surcharge: bool = False
     loan_condition: str | None = None
     required_products: set[str] = field(default_factory=set)
@@ -246,6 +247,7 @@ _PURCHASE_REQUIRED = re.compile(
 def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
     text = source.normal
     if equity := adjustments.trade_basis(prices):
+        report.cost_topic = "trade_basis"
         report.partial_total = (
             "Check whether trade equity or a payoff is already in this price. "
             "Applying it again could count the same trade twice."
@@ -263,8 +265,10 @@ def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
             "A deposit or down payment may be extra. Check what you will pay in total."
         )
         report.record("partial_total", source.excerpt(extra))
-    for reason, excerpt in coverage_questions(source):
-        report.partial_total = report.partial_total or reason
+    for reason, excerpt, topic in coverage_questions(source):
+        if not report.partial_total:
+            report.partial_total = reason
+            report.cost_topic = topic
         report.record("partial_total", excerpt)
 
     for pattern, subject in (

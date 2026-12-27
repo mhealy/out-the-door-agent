@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterator
 
+from app.domain.buyer import CostTopic
 from app.services.quote_excerpts import DealerText
 
 _AMOUNT = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?"
@@ -119,7 +120,9 @@ def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
     )
 
 
-def coverage_questions(source: DealerText) -> Iterator[tuple[str, str]]:
+def coverage_questions(
+    source: DealerText,
+) -> Iterator[tuple[str, str, CostTopic | None]]:
     """Keep evidence as written. Never add an estimated charge to the worksheet."""
     for pattern in (
         _EXCLUDED,
@@ -140,11 +143,26 @@ def coverage_questions(source: DealerText) -> Iterator[tuple[str, str]]:
             if _DENIAL.search(prefix):
                 continue
             detail = "The fine print may exclude taxes, fees or other required costs."
+            topic: CostTopic | None = None
             if pattern is _ESTIMATE:
                 detail = "The written total is described as an estimate."
             elif pattern is _PERCENT_CHARGE:
+                topic = "percentage"
                 detail = "A percentage fee may be extra. Confirm its dollar amount and whether the total includes it."
             elif pattern is _RECURRING:
+                topic = "recurring"
                 detail = "A required membership or subscription may add ongoing costs. Ask for the total commitment and cancellation terms."
-            yield detail, source.excerpt(match)
+            elif re.search(
+                r"\b(?:tax(?:es)?|title|registration|plates?|ttl|tt&l|dmv)\b",
+                match[0],
+                re.IGNORECASE,
+            ):
+                topic = "tax"
+            elif re.search(
+                r"\b(?:shipping|freight|(?<!at )(?<!upon )(?<!on )delivery|d&h)\b",
+                match[0],
+                re.IGNORECASE,
+            ):
+                topic = "delivery"
+            yield detail, source.excerpt(match), topic
             break

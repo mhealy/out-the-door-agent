@@ -15,6 +15,7 @@ from app.domain.buyer import (
     CheckedOffer,
     CompareRequest,
     Comparison,
+    CostTopic,
     Issue,
     Offer,
     Quote,
@@ -26,6 +27,14 @@ from app.services.quote_excerpts import excerpt_at
 from app.services.quote_prompts import deposit_request, payment_pitch
 from app.services.quote_text import Occurrence, SourceFacts, scan_source
 from app.services.vehicle_reference import find_references
+
+_COST_QUESTIONS: dict[CostTopic, str] = {
+    "trade_basis": "What is the all-in price before my trade? Please show the allowance, loan payoff and net equity separately.",
+    "tax": "Please include all sales and use tax, title and registration for my address. What will I still owe at registration?",
+    "delivery": "Is delivery required? Please show all shipping and handling in the total and the pickup price if different.",
+    "percentage": "What dollar amount does the percentage fee add, what is it based on and is it in the total?",
+    "recurring": "Please list all required recurring charges, how long I must pay and any cancellation fees.",
+}
 
 
 def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
@@ -222,12 +231,19 @@ def _check(
         detail: str,
         request: str | None = None,
         support: list[str] | None = None,
+        topic: CostTopic | None = None,
     ) -> None:
         excerpts = support or findings.excerpts.get(code, [])
         if code == "expired" and findings.expires_on != valid_through:
             excerpts = []
         issues.append(
-            Issue(code=code, detail=detail, request=request, excerpts=excerpts)
+            Issue(
+                code=code,
+                detail=detail,
+                request=request,
+                excerpts=excerpts,
+                topic=topic,
+            )
         )
 
     valid_through = min(
@@ -266,7 +282,10 @@ def _check(
         issue(
             "partial_total",
             findings.partial_total,
-            "Please confirm the price with all taxes and required fees before any deposit or down payment, trade allowance or payoff.",
+            _COST_QUESTIONS[findings.cost_topic]
+            if findings.cost_topic
+            else "Please confirm the price with all taxes and required fees before any deposit or down payment, trade allowance or payoff.",
+            topic=findings.cost_topic,
         )
     restrictions = list(findings.restrictions)
     if quote.terms in ("trade", "finance", "other") and quote.terms not in restrictions:
@@ -359,6 +378,7 @@ def _check(
             "Title or registration is listed, but sales tax isn’t accounted for.",
             "Does this total include all sales and use tax for my address? Please show the amount or confirm why none is due.",
             [uncovered],
+            topic="tax",
         )
     evidence = amount_evidence(quote, source)
     required = Counter(

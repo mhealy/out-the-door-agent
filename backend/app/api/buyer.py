@@ -31,6 +31,7 @@ from app.domain.financing import (
     PriceLimits,
 )
 from app.domain.message import DealerMessage
+from app.domain.trade import TradeRequest, TradeReview
 from app.providers.dealer_messages import (
     DEMO_RESPONSE_FIXTURE_IDS,
     FixtureDealerMessageProvider,
@@ -52,6 +53,7 @@ from app.services.financing import (
 )
 from app.services.quote_reader import from_extraction
 from app.services.quote_text import read_local
+from app.services.trade import compare_trade
 
 
 class BuyerRoute(APIRoute):
@@ -100,6 +102,11 @@ def calculate_price_limits(limit: MonthlyLimit) -> PriceLimits:
 @router.post("/finance/discount")
 def financing_discount(request: DiscountRequest) -> DiscountResult:
     return check_discount(request)
+
+
+@router.post("/finance/trade")
+def trade_comparison(request: TradeRequest) -> TradeReview:
+    return compare_trade(request)
 
 
 @router.post("/finance/contract")

@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from app.domain.buyer import CompareRequest, ReadRequest
 from app.domain.contract import ContractRequest
 from app.domain.financing import DiscountRequest, Loan, LoanComparison, MonthlyLimit
+from app.domain.trade import TradeRequest
 from app.services.buyer import compare
 from app.services.contract import check_contract
 from app.services.financing import (
@@ -21,6 +22,7 @@ from app.services.financing import (
     price_limits,
 )
 from app.services.quote_text import read_local
+from app.services.trade import compare_trade
 
 
 def dispatch(path: str, payload: str) -> str:
@@ -41,6 +43,8 @@ def dispatch(path: str, payload: str) -> str:
             result = price_limits(MonthlyLimit.model_validate(body))
         elif path == "/buyer/finance/discount":
             result = check_discount(DiscountRequest.model_validate(body))
+        elif path == "/buyer/finance/trade":
+            result = compare_trade(TradeRequest.model_validate(body))
         elif path == "/buyer/finance/contract":
             result = check_contract(ContractRequest.model_validate(body))
         elif path == "/buyer/finance/compare":

@@ -228,6 +228,17 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
         draft.notes.append(facts.fine_print.partial_total)
 
 
+_NO_PRODUCTS = re.compile(
+    r"\bno (?:mandatory |required )?(?:dealer(?:[ -]installed)? )?(?:products|add[ -]?ons?|accessories)"
+    r"(?=(?: (?:are )?(?:required|needed|included|installed)| (?:or|and|except)\b|[.,;!?]|$))",
+    re.IGNORECASE,
+)
+
+
+def denies_products(text: str) -> bool:
+    return bool(_NO_PRODUCTS.search(" ".join(text.split())))
+
+
 def read_local(text: str) -> SuggestedQuote:
     quote = Quote(source=text)
     draft = SuggestedQuote(quote=quote)
@@ -301,13 +312,7 @@ def read_local(text: str) -> SuggestedQuote:
                 f"There is more than one {description}. Check the current offer."
             )
 
-    none = bool(
-        re.search(
-            r"\bno (?:mandatory |required )?(?:dealer(?:-installed)? )?(?:products|add[ -]?ons?|accessories)\b",
-            text,
-            re.IGNORECASE,
-        )
-    )
+    none = denies_products(text)
     mandatory = any(item.kind == "addon" for item in quote.charges)
     if facts.fine_print.conflicting_product or (
         none and (mandatory or "addons" in facts.fine_print.excerpts)

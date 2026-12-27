@@ -17,6 +17,8 @@ from app.services.quote_validity import price_window
 class FinePrint:
     scope: list[Issue] = field(default_factory=list)
     terms: Terms = "unknown"
+    no_trade: bool = False
+    no_financing: bool = False
     restrictions: list[Terms] = field(default_factory=list)
     starts_on: date | None = None
     unclear_start: bool = False
@@ -62,7 +64,7 @@ def _mask(pattern: re.Pattern[str], text: str) -> str:
 def _denial(requirement: str) -> re.Pattern[str]:
     return re.compile(
         rf"\b(?:(?:no|without|does not require|do not require|don't require) {requirement}"
-        rf"(?: (?:is |are )?(?:required|needed))?|"
+        r"(?: (?:is |are )?(?:required|needed|necessary)|(?=\s*(?:[.,;!?]|$)))|"
         rf"{requirement} (?:is |are )?not (?:required|needed))\b",
         re.IGNORECASE,
     )
@@ -88,7 +90,7 @@ _OPTIONAL = re.compile(
     r"finance(?: (?:with|through) (?:us|the dealer))?|"
     r"financing (?:is )?(?:available|optional)[, ]+subject to credit approval|"
     rf"no (?:{_TRADE}|finance|{_FINANCE})(?: or (?:finance|{_TRADE}))? "
-    r"(?:credits?|discounts?|bonuses?)(?: included)?)"
+    r"(?:credits?|discounts?|bonus(?:es)?)(?: or deductions?)?(?: included)?)"
     r"(?=\s*(?:[.,;!]|or\b|and\b|$))",
     re.IGNORECASE,
 )
@@ -158,6 +160,8 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     normalized = _mask(_NEITHER, normalized)
     no_trade = bool(_NO_TRADE.search(normalized))
     no_finance = bool(_NO_FINANCING.search(normalized))
+    report.no_trade = neither or no_trade
+    report.no_financing = neither or no_finance
     rest = _mask(_NO_FINANCING, _mask(_NO_TRADE, normalized))
     matches: dict[Terms, re.Match[str] | None] = {
         "trade": surcharge

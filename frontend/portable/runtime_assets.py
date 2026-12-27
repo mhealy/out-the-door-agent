@@ -38,6 +38,7 @@ SOURCES = (
     "app/services/quote_coverage.py",
     "app/services/quote_validity.py",
     "app/services/quote_adjustments.py",
+    "app/services/quote_eligibility.py",
     "app/services/quote_discounts.py",
     "app/services/quote_excerpts.py",
     "app/services/quote_labels.py",

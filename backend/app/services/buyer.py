@@ -295,11 +295,12 @@ def _check(
             else f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
         )
 
-    if "finance_terms" in findings.excerpts:
+    if "finance" in restrictions and findings.loan_condition:
         issue(
             "finance_terms",
             "The financing offer has specific borrowing or payoff terms. A standard loan comparison could miss them.",
             "Please confirm the required amount financed, down payment, APR, term, minimum payments and any early payoff costs.",
+            [findings.loan_condition],
         )
 
     total = quote.claimed_otd

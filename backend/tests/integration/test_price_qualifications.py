@@ -58,6 +58,34 @@ def withheld(start: str, footer: str, code: str):
         "Discount is subject to manager approval.",
         "These savings require dealer approval.",
         "Discount doesn't apply if paying cash.",
+        "Proof of current ownership is needed for the discount.",
+        "Proof of current registration required to get that discount.",
+        "This includes a returning customer discount. You’ll need to show an active account.",
+        "The above credit is available exclusively to members of our partner credit union.",
+        "To qualify for this discount you must be trading in a vehicle.",
+        "To get the discount you need to finance at least 75% through our bank.",
+        "The $1,000 discount would be lost if you pay by cash.",
+        "Price assumes this discount will be approved.",
+        "Discount can’t be combined with 0% interest.",
+        "I’ve applied the savings, subject to verification.",
+        "Dealer discount: must hold an active lease.",
+        "Discount for recent grads only.",
+        "Discount for active duty personnel, proof required.",
+        "That discount is for our commercial customers only.",
+        "Discount is provisional until lender verification.",
+        "If you don’t qualify for the discount, the full selling price applies.",
+        "To receive the discount, you must show your Costco card.",
+        "Full price applies if you choose to pay cash.",
+        "Paying with cash forfeits this discount.",
+        "Only financing customers receive the discount.",
+        "This credit is excluded on cash sales.",
+        "Above total reflects a tentative discount, pending verification.",
+        "Your application for the credit was denied.",
+        "Discount amount subject to approval.",
+        "This credit isn’t approved yet.",
+        "Dealer discount for financing customers. Cash sales at list price.",
+        "Cash buyers lose this rebate.",
+        "You forfeit the savings when paying cash.",
     ],
 )
 def test_do_not_auto_apply_disputed_discounts_even_after_review(footer):
@@ -92,6 +120,18 @@ def test_do_not_auto_apply_disputed_discounts_even_after_review(footer):
         "For lease only.",
         "Cash buyers are not eligible for this price.",
         "No cash sales.",
+        "Price shown for current or retired GM employees.",
+        "You must be a first-time buyer to qualify.",
+        "Proof of graduation required.",
+        "This is for employees only.",
+        "Must show proof of an active Ford lease to receive this pricing.",
+        "Returning owners with a valid registration qualify for this price.",
+        "This assumes your vehicle meets our minimum age and mileage requirements.",
+        "Price quoted presumes proof of college enrollment.",
+        "The coupon code must be presented at signing.",
+        "The OTD above is subject to a 3% cash processing fee.",
+        "A 3% processing fee applies to cash buyers.",
+        "If you pay cash, you lose the discount.",
     ],
 )
 def test_restricted_price_does_not_become_a_cash_or_financing_baseline(footer):
@@ -149,6 +189,13 @@ def test_payments_outside_the_written_total(footer):
         "Advertised price $28,000, MSRP $29,200.",
         "Discount applies to all buyers. No proof needed.",
         "No minimum financing or trade-in required.",
+        "Your discount is already approved. No verification required.",
+        "You won't lose this discount for paying cash.",
+        "Discount is for all customers, including cash buyers.",
+        "No proof of ownership needed for the discount.",
+        "We accept cash. Our finance team can provide a separate example.",
+        "No fee for using your own lender.",
+        "No cash processing fee. Taxes included.",
     ],
 )
 def test_benign_terms_and_unconditional_discounts_remain_usable(footer):
@@ -181,6 +228,31 @@ FINANCE = BASE.replace(
         "Maximum down payment is $6,000.",
         "Early payoff penalty applies.",
         "A prepayment penalty applies.",
+        "Amount financed $25,000 minimum.",
+        "Amount financed: $25,000 min.",
+        "At least 80% of the purchase price must be financed.",
+        "At least 80% financed through Dealer Finance.",
+        "No less than 80% of the purchase price may be financed.",
+        "80% minimum to be financed.",
+        "Maximum of 15% down.",
+        "No more than 10% down.",
+        "Requires 72 months at 8.99% APR.",
+        "Valid only at 9.99% APR for 72 months.",
+        "Price valid at 8.99% APR x 72 months only.",
+        "Offer based on 9.99% APR over 72 months.",
+        "Financed price assumes 84 months.",
+        "Dealer finance discount cannot be combined with the promotional APR.",
+        "Six payments must be made to keep this price.",
+        "Customer must make at least six scheduled payments.",
+        "No payoff within 90 days.",
+        "Early payoff requires repayment of the discount.",
+        "First 6 payments must clear before you can refinance.",
+        "Can only be paid in full after 90 days.",
+        "Price shown for FICO 740 or better.",
+        "This is restricted to Tier 1+ credit.",
+        "Only available to those approved for Tier 1 at our bank.",
+        "Additional origination fee equal to 1.5% of the amount financed.",
+        "Loan processing surcharge of 2% payable directly to lender.",
     ],
 )
 def test_specific_finance_commitments_are_not_unrestricted_inputs(footer):
@@ -196,9 +268,45 @@ def test_specific_finance_commitments_are_not_unrestricted_inputs(footer):
         "No early payoff penalty.",
         "No prepayment penalties.",
         "No minimum down payment.",
+        "No loan origination fee, no minimum amount financed and no prepayment penalty.",
+        "Your credit union preapproval has no effect on the price.",
+        "There is no required APR.",
+        "No restrictions on early payoff.",
+        "Prepayment penalty waived.",
+        "No loan processing surcharge.",
         "No trade-in required.",
     ],
 )
 def test_no_extra_finance_commitment(footer):
     row = decision(FINANCE, footer).results[0]
     assert row.finance_price == 30100 and row.rank is None
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "At least 80% of the purchase price must be financed.",
+        "Valid only at 9.99% APR for 72 months.",
+        "You must make at least six scheduled payments.",
+        "Offer valid with FICO 740 or higher.",
+    ],
+)
+def test_unambiguous_loan_conditions_cannot_be_hidden_by_a_cash_claim(clause):
+    row = decision(BASE, clause).results[0]
+    assert row.rank is row.budget_remaining is row.finance_price is None
+    assert any(clause in item.excerpts for item in row.issues)
+
+
+def test_manually_identified_financing_quote_rechecks_restrictions_in_evidence():
+    quote = read_local(BASE).quote
+    quote.source = (
+        BASE.replace("No trade or financing required.", "")
+        + " Amount financed $18,000 minimum."
+    )
+    quote.reviewed = True
+    quote.terms = "finance"
+    row = compare(
+        CompareRequest(offers=[Offer(id="q", quote=quote)]), today=date(2026, 12, 27)
+    ).results[0]
+    assert row.rank is row.finance_price is None
+    assert any(i.code == "finance_terms" for i in row.issues)

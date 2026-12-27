@@ -7,6 +7,11 @@ from datetime import date
 from app.domain.buyer import Issue, Terms
 from app.services import quote_adjustments as adjustments
 from app.services.quote_coverage import coverage_questions
+from app.services.quote_eligibility import (
+    REQUIRED_LOAN,
+    disputed_benefit,
+    loan_commitment,
+)
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
 from app.services.quote_scope import scope_issues
@@ -26,6 +31,7 @@ class FinePrint:
     unclear_deadline: bool = False
     partial_total: str | None = None
     surcharge: bool = False
+    loan_condition: str | None = None
     required_products: set[str] = field(default_factory=set)
     conflicting_product: bool = False
     excerpts: dict[str, list[str]] = field(default_factory=dict)
@@ -165,7 +171,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     report.no_trade = neither or no_trade
     report.no_financing = neither or no_finance
     rest = _mask(_NO_FINANCING, _mask(_NO_TRADE, normalized))
-    benefit = adjustments.DISPUTED_BENEFIT.search(rest)
+    benefit = disputed_benefit(rest)
     if benefit:
         report.record("credit", source.excerpt(benefit))
     matches: dict[Terms, re.Match[str] | None] = {
@@ -175,7 +181,8 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         "finance": cash_charge
         or _NO_FINANCE_SURCHARGE.search(normalized)
         or _FINANCE_REQUIRED.search(rest)
-        or adjustments.LENDER_REQUIREMENT.search(rest),
+        or adjustments.LENDER_REQUIREMENT.search(rest)
+        or REQUIRED_LOAN.search(rest),
         "other": benefit
         or _SPECIAL.search(rest)
         or adjustments.SPECIAL_PROGRAM.search(rest),
@@ -188,10 +195,10 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         report.terms = report.restrictions[0]
     elif neither or (no_trade and no_finance):
         report.terms = "cash"
-    if "finance" in report.restrictions and (
-        commitment := adjustments.loan_commitment(prices)
-    ):
-        report.record("finance_terms", source.excerpt(commitment))
+    if commitment := loan_commitment(prices):
+        report.loan_condition = source.excerpt(commitment)
+        if "finance" in report.restrictions:
+            report.record("finance_terms", report.loan_condition)
 
 
 def _deadlines(source: DealerText, report: FinePrint) -> None:

@@ -7,6 +7,7 @@ import { PhotoProof } from "./PhotoProof";
 import { PersonalDetails } from "./PersonalDetails";
 import { readPhoto } from "./scan";
 import { editNumber, type ScanNumber, type ScanPreview } from "./scanNumbers";
+import { replyAtTop } from "./thread";
 import { Alert } from "./ui";
 
 type Activity = "file" | "photo" | "scanPdf";
@@ -33,6 +34,8 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
   const order = purpose === "order";
   const instant = purpose === "quick";
   const textBox = useRef<HTMLTextAreaElement>(null);
+  const top = order ? null : replyAtTop(source);
+  const [thread, setThread] = useState<{ original: string; kept: string } | null>(null);
   const [rejected, setRejected] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -56,6 +59,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     try {
       const next = editNumber(source, photos, target, value);
       reset();
+      setThread(null);
       setPhotos(next.photos);
       onText(next.text);
     } catch (err) {
@@ -68,6 +72,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     setPhotos((items) => items.map((item) => item.numbers.length ? { ...item, numbers: [] } : item));
   }
   function editTranscript(next: string) {
+    setThread(null);
     setMatchedRows(0);
     clearLinks();
     onText(next);
@@ -87,6 +92,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
         ? await readPhoto(selected, current.signal, setScanStatus)
         : await loadDocument(selected, current.signal, action === "scanPdf" ? setScanStatus : undefined);
       if (!current.signal.aborted) {
+        setThread(null);
         setMatchedRows(rows);
         setPhotos(photos);
         onText(text);
@@ -150,6 +156,31 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
       : portable
         ? "All reading and checks run on this device. Backups include dealer text, so remove personal details first."
         : "Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote."}</p>
+    {top !== null && <div className="inset stack" role="region" aria-label="Choose one dealer reply">
+      <strong>Choose one dealer reply</strong>
+      <p>Older messages can contain outdated prices or your own offer. Keep one current reply with all its terms.</p>
+      {top ? <>
+        <details className="disclosure">
+          <summary>Preview top reply</summary>
+          <blockquote className="quote-text">{top}</blockquote>
+        </details>
+        <div className="button-line">
+          <button type="button" className="btn tinted" disabled={busy || rejected} onClick={() => {
+            reset();
+            editTranscript(top);
+            setThread({ original: source, kept: top });
+          }}>Keep top reply</button>
+          <span className="hint">Or edit the text above.</span>
+        </div>
+      </> : <p className="hint">Paste the dealer’s latest reply on its own, without the email header or quote marks.</p>}
+    </div>}
+    {thread?.kept === source && <div className="button-line" role="status">
+      <span className="hint">Only the top reply remains. You can undo this until you edit it.</span>
+      <button type="button" disabled={busy || rejected} className="text-btn" onClick={() => {
+        reset();
+        editTranscript(thread.original);
+      }}>Restore full thread</button>
+    </div>}
     <PersonalDetails text={source} disabled={busy || rejected} onApply={(next) => {
       reset();
       editTranscript(next);
@@ -158,7 +189,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     {activity ? <div className="button-line">
       <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" : scanStatus}</span>
       <button type="button" className="text-btn" onClick={() => request.current?.abort()}>Stop</button>
-    </div> : children({ disabled: !source.trim() || busy || rejected, prepare: reset, clearLinks })}
+    </div> : children({ disabled: !source.trim() || busy || rejected || top !== null, prepare: reset, clearLinks })}
     {error && <Alert>{error}</Alert>}
     {scanCandidate && <div className="button-line">
       <button type="button" className="btn tinted" disabled={busy} onClick={() => void run("scanPdf", scanCandidate)}>

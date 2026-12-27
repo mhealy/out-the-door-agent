@@ -20,6 +20,42 @@ async function open(page: Page) {
   await expect(field(page, "Dealer name")).toHaveCount(0);
 }
 
+test("isolate one current reply locally and never combine or send the quoted history", async ({ page }) => {
+  await open(page);
+  const messages: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") messages.push(request.postData() ?? "");
+  });
+  const text = field(page, "Dealer text");
+  const older = quote.replace("24,500", "24,000").replace("27,125", "26,625");
+  const thread = quote + "\n\nOn Monday, Sender wrote:\n> Private Buyer\n> " + older;
+  await text.fill(thread);
+  await expect(button(page, "Check quote")).toBeDisabled();
+  await expect(dialog(page)).toContainText("Choose one dealer reply");
+  await expectAccessible(page);
+  await button(page, "Keep top reply").click();
+  await expect(text).toHaveValue(quote);
+  await expect(button(page, "Check quote")).toBeEnabled();
+  await button(page, "Restore full thread").click();
+  await expect(text).toHaveValue(thread);
+  await button(page, "Keep top reply").click();
+  expect(messages).toEqual([]);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("Figures add up");
+  await expect(dialog(page)).toContainText("$27,125");
+  expect(messages).toHaveLength(2);
+  expect(messages.join("")).not.toMatch(/Private Buyer|26,625|wrote:/);
+  await button(page, "Back to text").click();
+  await button(page, "Restore full thread").click();
+  await text.fill("> " + older);
+  await expect(button(page, "Check quote")).toBeDisabled();
+  await expect(button(page, "Keep top reply")).toHaveCount(0);
+  await text.fill(thread);
+  await button(page, "Keep top reply").click();
+  await text.fill("No longer available.");
+  await expect(button(page, "Restore full thread")).toHaveCount(0);
+});
+
 test("check a reply before setup, inspect a claim, and leave without saving", async ({ page }) => {
   await open(page);
   const messages: string[] = [];

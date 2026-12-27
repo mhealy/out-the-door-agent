@@ -41,19 +41,20 @@ function Summary({ check, input, quoted, findings }: Figures) {
   const rate = Number(terms?.apr_change);
   const rateAlert = check.rate_issue === "zero_apr" ? "Check the 0% APR" :
     check.rate_issue === "zero_charge" ? "Check the zero finance charge" : null;
+  const skipped = !rateAlert && !estimate && Number(input.terms?.actual_apr) > 0;
   const changedTerms = !!(rate || terms?.month_change);
   return <div className="contract-summary">
     <p className="kicker">{first ? "Difference to explain" : gap ? "Check the rate and payments" : "Disclosure math"}</p>
     <h2>{first
       ? <><em>{money(Math.abs(change) / 100)}</em> {direction} {type}</>
       : gapLabel || rateAlert || (findings.length ? "Math matches, order unresolved"
-        : changedTerms ? "Loan terms changed" : "All three totals agree")}</h2>
+        : changedTerms ? "Loan terms changed" : skipped ? "Math matches, rate unchecked" : "All three totals agree")}</h2>
     {first ? <p>{first === borrowing
       ? <>Based on {quoted ? "the quote" : "your figures"}, you’d finance <strong>{exact(borrowing.expected)}</strong>. The contract shows <strong>{exact(borrowing.actual)}</strong>.</>
       : first === disclosure
         ? <>Amount financed plus the finance charge comes to <strong>{exact(disclosure.expected)}</strong>. The disclosed total is <strong>{exact(disclosure.actual)}</strong>.</>
         : <>The schedule adds up to <strong>{exact(schedule.actual)}</strong> against a disclosed total of <strong>{exact(schedule.expected)}</strong>.</>}</p>
-      : gap ? null : <p>{changedTerms && !rateAlert && !findings.length ? "All three totals agree. " : ""}
+      : gap ? null : <p>{changedTerms && !rateAlert && !findings.length && !skipped ? "All three totals agree. " : ""}
         Borrowing, finance charge and scheduled payments add up using {quoted ? "the quoted price" : "your figures"}.</p>}
     {estimate?.flagged && input.terms && <>
       <p>{first && <strong>{gapLabel}. </strong>}
@@ -69,8 +70,13 @@ function Summary({ check, input, quoted, findings }: Figures) {
         : <>The disclosure shows <strong>{input.terms?.actual_apr}% APR</strong> with no finance charge.</>}
       {" "}Ask the lender to explain both figures before signing.
     </p>}
+    {skipped && <p className="rate-alert"><strong>Rate estimate skipped. </strong>
+      {cents(disclosure.difference) || cents(schedule.difference)
+        ? "Resolve the disclosure and payment totals first."
+        : "This schedule doesn’t fit the standard monthly estimate."}
+      {" "}Ask how the payments, dates and fees relate to the {input.terms?.actual_apr}% APR.</p>}
     {terms && <div className="contract-terms">
-      {!rateAlert && (!!rate || !gap) && <p>{rate ? `${Math.abs(rate)} percentage point${Math.abs(rate) === 1 ? "" : "s"} ${rate > 0 ? "higher" : "lower"} APR` : "APR unchanged"}</p>}
+      {!rateAlert && (!!rate || (!gap && !skipped)) && <p>{rate ? `${Math.abs(rate)} percentage point${Math.abs(rate) === 1 ? "" : "s"} ${rate > 0 ? "higher" : "lower"} APR` : "APR unchanged"}</p>}
       <p>{terms.month_change ? `${Math.abs(terms.month_change)} month${Math.abs(terms.month_change) === 1 ? "" : "s"} ${terms.month_change > 0 ? "longer" : "shorter"}` : "Term unchanged"}</p>
     </div>}
   </div>;
@@ -152,7 +158,7 @@ function Numbers({ check, input, quoted }: Figures) {
       At that rate, a standard monthly estimate is {exact(check.rate_estimate.regular_payment)} per payment with a final adjustment for rounding,
       {" "}{exact(check.rate_estimate.expected)} total. We highlight gaps of at least one estimated payment.
     </p> : input.terms && !check.rate_issue && Number(input.terms.actual_apr) > 0 &&
-      <p>Rate estimate skipped. It needs a balanced disclosure with equal monthly payments apart from final rounding.</p>}
+      <p>The estimate requires balanced totals and at least two equal monthly payments. The last can vary by $1 or 1% of the regular payment, whichever is greater.</p>}
     <div className="contract-cash">
       <div className="split"><span>Payments + cash down</span><strong>{exact(check.cash_outlay)}</strong></div>
       <p>Excludes the value of your trade and separate upfront costs.</p>

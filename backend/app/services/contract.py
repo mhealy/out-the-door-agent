@@ -23,8 +23,9 @@ def _rate_estimate(
     contract: ContractRequest, months: int, total: Decimal
 ) -> RateEstimate | None:
     # Never fit an APR from a schedule. Only illustrate the rate supplied on
-    # a reconciled, level monthly schedule. Allow a final rounding adjustment
-    # up to one dollar, excluding balloons and step payments.
+    # a reconciled, nearly level schedule. A small last installment adjustment
+    # shouldn't suppress a large discrepancy. This is a screening heuristic,
+    # not a threshold for determining whether the disclosure complies with law.
     if (
         not contract.terms
         or Decimal(contract.terms.actual_apr) <= 0
@@ -35,13 +36,14 @@ def _rate_estimate(
     ):
         return None
     groups = contract.payments
+    last_adjustment = max(Decimal(1), groups[0].amount / 100)
     for index, group in enumerate(groups[1:], 1):
         if group.amount == groups[0].amount:
             continue
         if (
             index != len(groups) - 1
             or group.count != 1
-            or abs(group.amount - groups[0].amount) > 1
+            or abs(group.amount - groups[0].amount) > last_adjustment
         ):
             return None
     # This principal already incorporates down payments, products and trades.

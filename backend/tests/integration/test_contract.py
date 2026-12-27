@@ -131,6 +131,33 @@ def test_only_call_out_at_least_one_full_estimated_payment(total, last, flag):
 
 
 @pytest.mark.parametrize(
+    "last,expected",
+    [
+        ("648", True),
+        ("648.99", True),
+        ("643.50", True),
+        ("656.50", True),
+        ("643.49", False),
+        ("656.51", False),
+        ("2200", False),
+    ],
+)
+def test_a_small_final_adjustment_does_not_hide_an_apr_gap(last, expected):
+    total = Decimal(last) + 59 * 650
+    report = level_schedule(
+        payments=[{"count": 59, "amount": "650"}, {"count": 1, "amount": last}],
+        total_of_payments=str(total),
+        finance_charge=str(total - 30000),
+    )
+    estimate = report["rate_estimate"]
+    if not expected:
+        assert estimate is None
+    else:
+        assert estimate["flagged"] is True
+        assert Decimal(estimate["difference"]) == total - Decimal("30691.31")
+
+
+@pytest.mark.parametrize(
     "changes",
     [
         {"terms": None},

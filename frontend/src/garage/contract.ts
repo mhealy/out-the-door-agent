@@ -122,8 +122,10 @@ export function readContract(raw: unknown, input: ContractInput): ContractCheck 
     : result.terms != null) invalid();
   const estimate = result.rate_estimate;
   const regular = input.payments.every(({ amount, count }, index, all) => {
-    const diff = Math.abs(cents(amount) - cents(all[0].amount));
-    return diff === 0 || (index === all.length - 1 && count === 1 && diff <= 100);
+    const first = cents(all[0].amount);
+    const diff = Math.abs(cents(amount) - first);
+    // Compare in whole cents. The allowance is $1 or 1% of the regular payment.
+    return diff === 0 || (index === all.length - 1 && count === 1 && diff * 100 <= Math.max(10000, first));
   });
   if (terms && !rateIssue && Number(terms.actual_apr) > 0 && regular && count >= 2 &&
       total === payments && total === financed + cents(input.finance_charge)) {
@@ -161,6 +163,9 @@ export function contractQuestions(result: ContractCheck, input: ContractInput) {
   }
   if (input.terms && terms && (Number(terms.apr_change) || terms.month_change)) {
     lines.push(`I expected ${input.terms.expected_apr}% APR over ${input.terms.expected_months} months. What changed to ${input.terms.actual_apr}% over ${result.months} months?`);
+  }
+  if (!estimate && !result.rate_issue && input.terms && Number(input.terms.actual_apr) > 0) {
+    lines.push(`Can you show how the payment amounts, dates and fees relate to the disclosed ${input.terms.actual_apr}% APR?`);
   }
   const rises = periods.map((period, i) => ({ period, i }))
     .filter(({ period }) => period.change && cents(period.change) > 0)

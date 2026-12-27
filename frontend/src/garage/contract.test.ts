@@ -132,6 +132,34 @@ describe("monthly installment disclosures", () => {
     expect(() => readContract({ ...sample, rate_issue: "zero_apr" }, contractInput(exampleContract))).toThrow(/verify/i);
   });
 
+  it.each([[64800, true], [64350, true], [65650, true], [64349, false], [65651, false], [220000, false]])(
+    "requires the same near-level decision for a final payment of %i cents", (last, level) => {
+      const total = 59 * 65000 + last;
+      const amount = (value: number) => (value / 100).toFixed(2);
+      const same = (value: number) => ({ expected: amount(value), actual: amount(value), difference: "0" });
+      const input = contractInput({
+        ...emptyContract, price: "30000", down: "0", amount_financed: "30000", actual_apr: "0.9",
+        total_of_payments: amount(total), finance_charge: amount(total - 3000000),
+        payments: [{ count: "59", amount: "650" }, { count: "1", amount: amount(last) }],
+      });
+      const report = {
+        ...sample, trade_equity: "0", highest_payment: amount(Math.max(last, 65000)), cash_outlay: amount(total),
+        borrowing: same(3000000), disclosure: same(total), schedule: same(total),
+        periods: [
+          { start: 1, end: 59, amount: "650", subtotal: "38350", change: null },
+          { start: 60, end: 60, amount: amount(last), subtotal: amount(last), change: amount(last - 65000) },
+        ],
+      };
+      const estimate = {
+        expected: "30691.31", regular_payment: "511.52", actual: amount(total),
+        difference: amount(total - 3069131), flagged: true,
+      };
+      const validated = readContract({ ...report, rate_estimate: level ? estimate : null }, input);
+      expect(() => readContract({ ...report, rate_estimate: level ? null : estimate }, input)).toThrow(/verify/);
+      expect(contractQuestions(validated, input).join(" ")).toContain("0.9% APR");
+    },
+  );
+
   it("distinguishes a lower APR and a longer term without inventing a rate", () => {
     const terms = { expected_months: 48, expected_apr: "5.125", actual_apr: "5.1" };
     const input = { ...contractInput(exampleContract), terms };

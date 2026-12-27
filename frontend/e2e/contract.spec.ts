@@ -225,6 +225,37 @@ test("a balanced schedule far above the APR estimate prompts a lender question w
   expect(pdf).toContain("0.9% APR");
 });
 
+test("a small final adjustment keeps the rate warning and a balloon makes the skipped check visible", async ({ page }) => {
+  await page.goto("/financing/contract");
+  await button(page, "Start blank").click();
+  await field(page, "Out-the-door price").fill("30000");
+  await field(page, "Cash down").fill("0");
+  await page.getByRole("checkbox", { name: "Compare APR and term" }).check();
+  await field(page, "Expected APR (%)").fill("0.9");
+  await field(page, "Contract APR (%)").fill("0.9");
+  await page.getByRole("spinbutton", { name: "Expected term (months)" }).fill("60");
+  await enterDisclosure(page);
+  await count(page, 1).fill("59");
+  await field(page, "Payment amount 1").fill("650");
+  await button(page, "Add payment group").click();
+  await count(page, 2).fill("1");
+  const summary = result(page).locator(".contract-summary");
+  for (const last of [648, 2200]) {
+    await field(page, "Payment amount 2").fill(String(last));
+    await field(page, "Finance charge").fill(String(8350 + last));
+    await field(page, "Total of payments").fill(String(38350 + last));
+    await button(page, "Check these figures").click();
+    await expect(summary).toContainText(last === 648 ? "$8,306.69 higher" : "Rate estimate skipped");
+    await expect(summary).not.toContainText(/APR unchanged|All three totals agree/);
+    await expect(result(page).locator("ol")).toContainText("0.9% APR");
+    await expectAccessible(page);
+    if (last === 648) await button(page, "Edit figures").click();
+  }
+  const pdf = await printedText(page, 1);
+  expect(pdf).toContain("Rate estimate skipped");
+  expect(pdf).toContain("2,200.00");
+});
+
 test("question a zero APR with a finance charge even when all totals match", async ({ page }) => {
   await page.goto("/financing/contract");
   await button(page, "Start blank").click();

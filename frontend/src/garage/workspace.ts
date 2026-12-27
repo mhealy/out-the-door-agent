@@ -58,6 +58,7 @@ export function primaryAction(issues: Check["issues"]) {
     addons: "Check required add-ons",
     credit: "Confirm discounts",
     source: "Check numbers against the quote",
+    unassigned: "Check unexplained amounts",
     identity: "Check the vehicle",
     math: "Resolve a discrepancy",
     review: "Review the written quote",

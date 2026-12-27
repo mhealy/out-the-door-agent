@@ -63,12 +63,22 @@ def test_reads_complete_identifiers_and_matches_labels(dealer, key):
         "VIN available on request.",
         "VIN ending in 004352",
         "Stocked 12 days ago.",
-        "VIN etching $225.",
+        "Optional VIN etching $225.",
     ],
 )
 def test_ordinary_prose_is_not_a_vehicle_number(text):
     assert read_local(text).reference == ""
     assert check("NY-123", text).status == "ready"
+
+
+def test_vin_etching_is_a_charge_question_and_never_a_vehicle_number():
+    # The worksheet already has a $225 doc fee. It cannot silently account
+    # for a different product with that same amount and no written status.
+    text = "VIN etching $225."
+    assert read_local(text).reference == ""
+    row = check("NY-123", text)
+    assert row.status == "incomplete" and row.rank is None
+    assert [issue.code for issue in row.issues] == ["unassigned"]
 
 
 @pytest.mark.parametrize(

@@ -38,7 +38,7 @@ _DENIED = re.compile(
 )
 _SEPARATE = re.compile(
     r"\b(?:(?:example|illustration) (?:payment )?if (?:you )?finance for \d{1,3} months|"
-    rf"additional {_QUALIFIER} {_BENEFIT} (?:is |are )?available separately|"
+    rf"additional (?:{_NUMBER} )?{_QUALIFIER} {_BENEFIT} (?:is |are )?available separately|"
     r"(?:ask (?:us )?about|(?:you )?may (?:also )?qualify for|optional) "
     rf"(?:(?:a|an) )?(?:(?:further|additional) )?(?:{_NUMBER} )?{_QUALIFIER} {_BENEFIT})\b",
     re.IGNORECASE,

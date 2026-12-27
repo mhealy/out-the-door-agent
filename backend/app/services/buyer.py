@@ -4,6 +4,7 @@ No listing, partial total or estimated payment can become a ranked offer. This
 policy is intentionally stricter than the separate guided negotiation workflow.
 """
 
+import re
 from collections import Counter
 from datetime import date
 from decimal import Decimal
@@ -80,12 +81,24 @@ def _omissions(
     quote: Quote,
     source: SourceFacts,
     missing: Counter[tuple[ChargeKind, Decimal | None]],
+    evidence: dict[str, Occurrence],
 ) -> tuple[str, list[str]]:
     """Cite omitted obligations first. Never add disputed amounts to the total."""
     amounts: list[str] = []
     excerpts: list[str] = []
+    covered = Counter(
+        (hit.kind, hit.name.casefold(), line.amount)
+        for i, line in enumerate(quote.charges)
+        if (hit := evidence.get(f"charges.{i}")) and hit.labeled
+    )
     for line, fragment in source.charges:
         if (line.kind, line.amount) not in missing or line.amount is None:
+            continue
+        # Two similarly priced charges may have different names. An amount
+        # match alone can't tell a buyer which of the two is missing.
+        key = (line.kind, line.name.casefold(), line.amount)
+        if covered[key] > 0:
+            covered[key] -= 1
             continue
         display = f"${line.amount:,.2f}"
         if display not in amounts:
@@ -99,6 +112,46 @@ def _omissions(
     if len(amounts) > 3:
         summary += " and others"
     return summary, excerpts[:3]
+
+
+def _unassigned(
+    quote: Quote, source: SourceFacts, evidence: dict[str, Occurrence]
+) -> Issue | None:
+    """Keep unmatched dollar amounts visible when suggestions become a saved quote."""
+    used = {hit.start for hit in evidence.values()}
+    items = sorted(
+        (
+            (hit.start, hit.text, value)
+            for (group, value), hits in source.amounts.items()
+            if value > 0 and group in {"unlabeled", "addon"}
+            for hit in hits
+            if hit.start not in used
+            and (
+                (group == "unlabeled" and hit.text.startswith("$"))
+                or hit.kind == "unknown"
+            )
+        )
+    )
+    if not items:
+        return None
+    excerpts = []
+    for start, token, _ in items[:3]:
+        # Include a wrapped label if a PDF put the price on its own line.
+        previous = quote.source[max(0, start - 70) : start]
+        wrapped = re.search(r"(?:^|(?<=\n))[^$\d.\r\n]{1,55}\r?\n[ \t]*$", previous)
+        first = start - len(wrapped[0]) if wrapped else start
+        excerpt = excerpt_at(quote.source, first, start + len(token))
+        if excerpt and excerpt not in excerpts:
+            excerpts.append(excerpt)
+    values = ", ".join(f"${value:,.2f}" for _, _, value in items[:3])
+    if len(items) > 3:
+        values += " and others"
+    return Issue(
+        code="unassigned",
+        detail=f"The worksheet leaves out {values}. Check what each amount covers and whether it’s required.",
+        request="Could you label each amount and confirm which items are required, optional or already included in the price?",
+        excerpts=excerpts,
+    )
 
 
 def _difference(
@@ -277,6 +330,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             "Tax and registration costs are missing or incomplete.",
             "Please itemize sales tax, title, registration and other government charges.",
         )
+    evidence = amount_evidence(quote, source)
     required = Counter(
         (c.kind, c.amount) for c, _ in source.charges if c.kind == "addon"
     )
@@ -297,7 +351,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         if findings.conflicting_product:
             detail = "A product is described as both optional and required. Ask which terms apply."
         elif missing_products:
-            prices, support = _omissions(quote, source, missing_products)
+            prices, support = _omissions(quote, source, missing_products, evidence)
             detail = f"Check the required add-ons. Your worksheet is missing {prices} in this category."
         issue(
             "addons",
@@ -308,8 +362,9 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
     if credit := credit_issue(source.discounts, quote.charges):
         issues.append(credit)
 
-    evidence = amount_evidence(quote, source)
     if quote.source:
+        if unassigned := _unassigned(quote, source, evidence):
+            issues.append(unassigned)
         missing = amount_fields(quote).keys() - evidence.keys()
         if credit:
             # One specific discount warning is clearer than repeating a
@@ -334,7 +389,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
             detail = "Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes."
             support = []
             if missing_fees:
-                prices, support = _omissions(quote, source, missing_fees)
+                prices, support = _omissions(quote, source, missing_fees, evidence)
                 detail = f"Check the dealer and government charges. Your worksheet is missing a match for {prices}."
             issue(
                 "source",

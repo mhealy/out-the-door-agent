@@ -34,8 +34,10 @@ _EXCLUSIONS = re.compile(
 _OTHER_PRICE = re.compile(
     r"\b(?:msrp|sticker price|list price|monthly payment|amount financed|"
     r"payment|cash down|total due (?:today|at signing)|deposit|loan balance|"
-    r"trade[ -]?in (?:value|allowance)|interest charge|"
-    r"mileage|zip(?: code)?|stock(?: number)?|phone)\s*(?:is|of)?\s*[#:=-]?\s*$",
+    r"trade(?:[ -]?in)? (?:value|allowance|payoff)|value of (?:your |the )?trade|interest charge|"
+    r"(?:blue book|insurance|market|resale|appraised) value|starting bid|target(?: price)?|"
+    r"payoff|loan amount|balance due|(?:would|could|will) finance|sticker|model year|reference(?: number)?|"
+    r"mileage|(?:zip|postal)(?: code)?|stock(?: number)?|phone)\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
     re.IGNORECASE,
 )
 _CREDIT = re.compile(
@@ -108,6 +110,16 @@ _DETACHED_NEXT = re.compile(
     r"[\s)*†‡]*?(?=$|[\r\n])"
 )
 _WRAPPED = re.compile(r"[\r\n]\s*$")
+_CALENDAR = re.compile(
+    r"(?:\d[-/]|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z.]* \d{1,2},? )$",
+    re.IGNORECASE,
+)
+_ILLUSTRATION = re.compile(
+    r"\b(?:estimated payment|(?:remaining )?balance(?: due)?) (?:after|with) (?:your |a )?"
+    r"\$?[\d,.]+ (?:trade[ -]?in|down(?: payment)?|deposit)(?: (?:is|will be))?$",
+    re.IGNORECASE,
+)
+_SIMPLY_OPTIONAL = re.compile(r"\boptional (?:[\w-]+ ){0,4}[\w-]+:?$", re.IGNORECASE)
 _FEES = ("government", "dealer", "addon")
 _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
 
@@ -246,6 +258,23 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     # An amount-first label needs a currency sign and sits on the same row.
     # A newline can introduce a different field, e.g. "$25,000\nTax $900".
     unlabeled = Label("unlabeled", "", start, end)
+    # Do not let an ID, date or separate payment supply a missing field merely
+    # because it happens to have the same digits as a worksheet amount.
+    if not token[0].startswith("$") and (
+        _CALENDAR.search(text[max(0, start - 24) : start])
+        or (
+            re.fullmatch(r"(?:19|20)\d{2}", token[0])
+            and re.match(r" [A-Za-z]{2,}", after)
+        )
+    ):
+        return excluded
+    if (
+        _ILLUSTRATION.search(DealerText(text[max(0, start - 100) : start]).normal)
+        or CANCELLED.match(after)
+        or _SIMPLY_OPTIONAL.search(before.normal)
+        and re.match(r"[, ]*sold separately\b", after, re.IGNORECASE)
+    ):
+        return excluded
     if not re.match(r"[^\S\r\n]", after):
         return unlabeled
     line = DealerText(after.splitlines()[0])

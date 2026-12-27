@@ -18,15 +18,22 @@ function Figures({ row, loan, compare }: { row: LoanSummary; loan: Loan; compare
     <dl className="figure-list">
       <div><dt>Vehicle price</dt><dd>{money(loan.price)}</dd></div>
       <div><dt>Cash down</dt><dd>{money(loan.down)}</dd></div>
+      {row.trade_basis_differs && <>
+        <div><dt>Trade allowance</dt><dd>{money(loan.trade_value, true)}</dd></div>
+        <div><dt>Loan payoff</dt><dd>{money(loan.trade_payoff, true)}</dd></div>
+      </>}
       <div><dt>Trade equity</dt><dd>{money(row.trade_equity)}</dd></div>
       <div><dt>Extra / mo</dt><dd>{money(loan.extra)}</dd></div>
       <div><dt>Interest</dt><dd>{money(row.interest, true)}</dd></div>
       <div><dt>Total cash</dt><dd>{money(row.total_cash, true)}</dd></div>
       <div className="total"><dt>Price + interest</dt><dd>{money(row.total_cost, true)}</dd></div>
     </dl>
-    {compare && <p className={Number(row.premium) ? "premium" : "premium low"}>
-      {Number(row.premium) ? `${money(row.premium, true)} more` : "Lowest cost"}
-    </p>}
+    {compare && (row.trade_basis_differs ? <div className="premium premiums">
+      <span>{Number(row.cash_premium) ? `${money(row.cash_premium, true)} more cash` : "Lowest total cash"}</span>
+      <span>{Number(row.premium) ? `${money(row.premium, true)} more in price + interest` : "Lowest price + interest"}</span>
+    </div> : <p className={Number(row.premium) ? "premium" : "premium low"}>
+      {Number(row.premium) ? `${money(row.premium, true)} more in price + interest` : "Lowest cost by price + interest"}
+    </p>)}
   </>;
 }
 
@@ -105,6 +112,11 @@ export function LoanOptions({ input, valid, load }: {
         <Alert>{figures.error.message}</Alert>
         <button className="btn ghost" onClick={() => void figures.refetch()}>Retry comparison</button>
       </div>}
+      {!figures.error && !figures.isFetching && figures.data?.[0]?.trade_basis_differs &&
+        <div className="trade-difference">
+          <strong>Trade figures differ</strong>
+          <p>Compare total cash only if you’re giving up the same vehicle and using the same payoff date. Check each allowance, payoff and tax amount first.</p>
+        </div>}
       <div className="scenario-cards">
         {options.map(({ id, name, loan, saved }, i) => <article key={id} aria-label={name}>
           <h3>{name}</h3>
@@ -124,7 +136,7 @@ export function LoanOptions({ input, valid, load }: {
           </div>
         </article>)}
       </div>
-      <p className="hint">Cost compares vehicle price plus interest. Total cash is your down payment and loan payments, including any old debt rolled in. Trade equity reduces cash paid.</p>
+      <p className="hint">Total cash includes your down payment and loan payments. Trade equity reduces the cash you pay. Price + interest excludes your trade and old loan balance. Each difference is measured from the lowest figure in that category.</p>
     </>}
   </section>;
 }

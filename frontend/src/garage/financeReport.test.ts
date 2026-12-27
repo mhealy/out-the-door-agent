@@ -123,15 +123,28 @@ describe("the price ceiling used for a purchase budget", () => {
 
 const options = [loan, { ...loan, price: "1500" }];
 const first = { trade_equity: "-20", total_cash: "1220", total_cost: "1200", interest: "0",
-  premium: "0", first_payment: "900", payoff_months: 2 };
-const second = { ...first, premium: "300", total_cost: "1500", total_cash: "1520", first_payment: "1050" };
+  premium: "0", cash_premium: "0", trade_basis_differs: false, first_payment: "900", payoff_months: 2 };
+const second = { ...first, premium: "300", cash_premium: "300", total_cost: "1500", total_cash: "1520", first_payment: "1050" };
 
 describe("loan option order and cost", () => {
+  it("checks cash differences separately from price when the allowance changes", async () => {
+    const secondChoice = { ...options[1], trade_value: "510" };
+    const a = { ...first, cash_premium: "200", trade_basis_differs: true };
+    const b = { ...second, trade_equity: "480", total_cash: "1020", first_payment: "800",
+      cash_premium: "0", trade_basis_differs: true };
+    supply([a, b]);
+    expect(await compareLoans([loan, secondChoice])).toEqual([a, b]);
+    supply([{ ...a, cash_premium: "0" }, b]);
+    await expect(compareLoans([loan, secondChoice])).rejects.toThrow(/verify/i);
+    supply([{ ...a, trade_basis_differs: false }, b]);
+    await expect(compareLoans([loan, secondChoice])).rejects.toThrow(/verify/i);
+  });
   it("compares actual car costs while retaining prior debt in cash paid", async () => {
     supply([first, second]);
     expect(await compareLoans(options)).toEqual([first, second]);
   });
   it.each([
+    [[first, { ...second, cash_premium: "299.99" }]], [[{ ...first, trade_basis_differs: true }, second]],
     [[first]], [[first, first]], [[second, first]], [[first, { ...second, premium: "0" }]],
     [[{ ...first, first_payment: "900.01" }, second]], [[{ ...first, total_cash: "1200" }, second]], [[first, { ...second, payoff_months: 1 }]],
   ])("rejects a mismatched loan comparison (%#)", async (rows) => {

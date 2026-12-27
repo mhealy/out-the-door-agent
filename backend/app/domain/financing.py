@@ -150,3 +150,5 @@ class LoanSummary(BuyerModel):
     total_cash: Decimal
     total_cost: Decimal
     premium: Decimal
+    cash_premium: Decimal
+    trade_basis_differs: bool

@@ -795,6 +795,36 @@ test("uses only comparable quotes for financing and handles payments, payoff and
   await expect(page.getByRole("heading", { name: /788\.81/ })).toBeVisible();
 });
 
+test("changing trade allowances can flip cash paid without changing the price plus interest leader", async ({ page }) => {
+  await page.goto("/financing");
+  await page.getByRole("combobox", { name: "Start with a price" }).selectOption("");
+  await field(page, "Cash down").fill("0");
+  await field(page, "APR (%)").fill("6");
+  await field(page, "Trade loan payoff").fill("6000");
+  await button(page, "60").click();
+  for (const [name, price, allowance] of [["Lake", "30000", "10000"], ["Ridge", "31000", "13000"]]) {
+    await field(page, "Out-the-door price").fill(price);
+    await field(page, "Trade-in value").fill(allowance);
+    await field(page, "Option name").fill(name);
+    await button(page, "Add option").click();
+    await expect(page.getByRole("article", { name })).toBeVisible();
+  }
+  const saved = page.getByRole("region", { name: "Saved financing options" });
+  await expect(saved).toContainText("Trade figures differ");
+  await expect(saved).not.toContainText("Lowest cost");
+  const lake = saved.getByRole("article", { name: "Lake" });
+  const ridge = saved.getByRole("article", { name: "Ridge" });
+  await expect(lake).toContainText("$2,319.94 more cash");
+  await expect(ridge).toContainText("$680.06 more in price + interest");
+  await expect(lake).toContainText("$30,159.17");
+  await expect(ridge).toContainText("$27,839.23");
+  await expectAccessible(page);
+  await button(page, "Remove Lake").click();
+  await button(page, "Remove option").click();
+  await expect(lake).toHaveCount(0);
+  await expect(saved).not.toContainText("Trade figures differ");
+});
+
 test("compares saved financing choices and reopens the original numbers after a reload", async ({ page }) => {
   const data: string[] = [];
   page.on("request", (request) => {

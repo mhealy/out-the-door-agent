@@ -188,6 +188,53 @@ def test_cash_outlay_accounts_for_trade_equity_without_counting_it_as_savings():
         assert row["payoff_months"] == len(plan.schedule)
 
 
+def test_the_price_and_interest_leader_can_take_more_cash_with_a_different_trade():
+    choices = [
+        loan(price="30000", down="0", trade_value="10000", trade_payoff="6000"),
+        loan(price="31000", down="0", trade_value="13000", trade_payoff="6000"),
+    ]
+    response = TestClient(app).post(
+        "/buyer/finance/compare",
+        json={"loans": [item.model_dump(mode="json") for item in choices]},
+    )
+    a, b = response.json()
+    assert a["total_cash"] == "30159.17" and b["total_cash"] == "27839.23"
+    assert a["trade_basis_differs"] and b["trade_basis_differs"]
+    assert a["premium"] == "0.00" and b["premium"] == "680.06"
+    assert a["cash_premium"] == "2319.94" and b["cash_premium"] == "0.00"
+
+
+@pytest.mark.parametrize(
+    ("value", "payoff", "differs"),
+    [
+        ("10000", "14000", False),
+        ("10000.00", "14000.00", False),
+        ("11000", "15000", True),
+        ("10000", "15000", True),
+        ("0", "0", True),
+    ],
+)
+def test_even_offsetting_changes_in_a_trade_are_not_comparable_by_price_alone(
+    value, payoff, differs
+):
+    choices = [
+        loan(trade_value="10000", trade_payoff="14000"),
+        loan(trade_value=value, trade_payoff=payoff),
+    ]
+    result = (
+        TestClient(app)
+        .post(
+            "/buyer/finance/compare",
+            json={"loans": [item.model_dump(mode="json") for item in choices]},
+        )
+        .json()
+    )
+    low = min(Decimal(row["total_cash"]) for row in result)
+    for row in result:
+        assert row["trade_basis_differs"] is differs
+        assert Decimal(row["cash_premium"]) == Decimal(row["total_cash"]) - low
+
+
 @pytest.mark.parametrize("count", [0, 5])
 def test_scenario_comparison_is_bounded(count):
     response = TestClient(app).post(

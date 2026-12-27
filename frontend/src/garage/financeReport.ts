@@ -23,7 +23,7 @@ const plan = z.object({
 });
 const summary = z.object({
   trade_equity: signed, interest: amount, first_payment: amount, payoff_months: z.number().int().min(0).max(120),
-  total_cash: amount, total_cost: amount, premium: amount,
+  total_cash: amount, total_cost: amount, premium: amount, cash_premium: amount, trade_basis_differs: z.boolean(),
 });
 const comparison = z.array(summary).min(1).max(maxScenarios);
 const termLimit = z.object({
@@ -92,12 +92,16 @@ export function readLoanComparison(data: unknown, inputs: Loan[]) {
   requireMatch(results.length === inputs.length);
   const loans = inputs.map(loanTerms);
   const cheapest = Math.min(...loans.map(({ cost }) => cost));
+  const leastCash = Math.min(...loans.map(({ cost, equity }) => cost - equity));
+  const differentTrade = inputs.some((loan) =>
+    cents(loan.trade_value) !== cents(inputs[0].trade_value) || cents(loan.trade_payoff) !== cents(inputs[0].trade_payoff));
   results.forEach((row, i) => {
     const { actual, equity, cost } = loans[i];
     requireMatch(cents(row.first_payment) === actual.first && row.payoff_months === actual.rows.length &&
       cents(row.trade_equity) === equity && cents(row.interest) === actual.accrued &&
       cents(row.total_cost) === cost && cents(row.total_cash) === cost - equity &&
-      cents(row.premium) === cost - cheapest);
+      cents(row.premium) === cost - cheapest && cents(row.cash_premium) === cost - equity - leastCash &&
+      row.trade_basis_differs === differentTrade);
   });
   return results;
 }

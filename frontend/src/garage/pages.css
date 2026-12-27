@@ -259,6 +259,9 @@
 .scenario-cards .figure-list > div { padding-block: 6px; font-size: 13.5px; }
 .scenario-cards .figure-list dd { text-align: right; }
 .scenario-cards .premium { margin: 9px 0; padding: 7px 12px; color: var(--subtle); font-weight: 650; font-size: 14px; border-radius: 8px; background: var(--soft); }
+.scenario-cards .premiums { display: grid; gap: 5px; color: #364f4b; line-height: 1.4; }
+.trade-difference { padding: 15px 18px; border: 1px solid #e8cda6; color: #703a0e; background: #fff6e6; border-radius: 12px; }
+.trade-difference p { font-size: 14px; margin: 5px 0 0; }
 .scenario-cards .low { color: var(--green); background: var(--mint); }
 .scenario-cards .split { margin-top: 6px; align-items: center; min-height: 40px; }
 .scenario-cards .text-btn { min-height: 40px; padding-inline: 4px; }

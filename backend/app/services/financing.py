@@ -234,6 +234,12 @@ def compare_loans(options: LoanComparison) -> list[LoanSummary]:
     """Preserve input order and distinguish cash paid from vehicle cost."""
     plans = [plan_payments(loan) for loan in options.loans]
     lowest = min(plan.total_cost for plan in plans)
+    lowest_cash = min(plan.total_cost - plan.trade_equity for plan in plans)
+    # Compare both inputs. A different allowance can be hidden by a matching
+    # change in debt. The buyer may also be trading two different cars.
+    different_trade = (
+        len({(loan.trade_value, loan.trade_payoff) for loan in options.loans}) > 1
+    )
     return [
         LoanSummary(
             first_payment=plan.schedule[0].payment if plan.schedule else ZERO,
@@ -244,6 +250,8 @@ def compare_loans(options: LoanComparison) -> list[LoanSummary]:
             total_cash=plan.total_cost - plan.trade_equity,
             total_cost=plan.total_cost,
             premium=plan.total_cost - lowest,
+            cash_premium=plan.total_cost - plan.trade_equity - lowest_cash,
+            trade_basis_differs=different_trade,
         )
         for plan in plans
     ]

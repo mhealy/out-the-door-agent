@@ -14,6 +14,7 @@ import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
 import { blankPlan, exampleId, type Plan } from "./garage/model";
 import { eligibleTotal, GarageContext, type Garage, type Panel } from "./garage/workspace";
+import { VisitMemory } from "./garage/VisitMemory";
 import { Alert, Pending } from "./garage/ui";
 import { CheckIntro, Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
@@ -240,6 +241,8 @@ function Workspace() {
     entries: plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })),
   } : null;
   const selected = params.get("offer");
+  const visitOffer = pathname === "/visit" && explicitId === plan?.id && selected &&
+    plan.listings.some((item) => item.offer.id === selected) ? selected : null;
   return <>
     <a className="skip" href="#main" onClick={(event) => {
       event.preventDefault();
@@ -254,7 +257,7 @@ function Workspace() {
         </Link>
         <nav className="main-nav" aria-label="Main">
           {pages.filter(({ path }) => path !== "/agent" || isAgent).map(({ path, name, icon: Icon }) =>
-            <NavLink to={link(path)} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
+            <NavLink to={link(path) + (visitOffer && path === "/financing" ? "&offer=" + encodeURIComponent(visitOffer) : "")} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
         </nav>
         <div className="nav-tools">
           {!isAgent && <button className="icon-btn inbox-btn" aria-label="Inbox" title="Review email or assistant updates"
@@ -287,6 +290,7 @@ function Workspace() {
         </div>
       </div>}
     </header>
+    <VisitMemory plans={library.data?.plans}>
     <div id="main" tabIndex={-1}>
       {isAgent && AgentDemo ? <Suspense fallback={<Pending />}>
         <div className="agent-root"><AgentDemo /></div>
@@ -317,6 +321,7 @@ function Workspace() {
           </CheckedPage> : !failure && <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
         </main>}
     </div>
+    </VisitMemory>
     <Suspense fallback={<Pending>Opening…</Pending>}>
       {panel && (panel.kind === "offer"
         ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />

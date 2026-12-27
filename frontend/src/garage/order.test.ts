@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditOrder, visitFindings, orderQuestions, type Addition, type Mark } from "./order";
+import { assessVisit, linkedIncrease, sessionFor, updateVisits, type Visit } from "./visitSession";
 import type { Sheet } from "./visit";
 
 const sheet: Sheet = {
@@ -15,6 +16,48 @@ const sheet: Sheet = {
 };
 const same: Mark[] = ["same", "same", "same", "same"];
 const extra: Addition = { id: "extra", name: "Seat protection", amount: "899", credit: false };
+
+describe("continuing a visit on a different screen", () => {
+  const current: Visit = {
+    plan: "p", offer: "a", basis: "version-one",
+    inputs: { marks: same, additions: [extra], id: "PRIVATE-STOCK", amount: "25899.10" },
+  };
+
+  it("isolates visits by purchase and vehicle, clears only one and never mutates the previous entries", () => {
+    const other = { ...current, plan: "q" };
+    const visits = updateVisits([current], other);
+    expect(sessionFor(visits, "p", "b")).toBeUndefined();
+    expect(sessionFor(visits, "p", "a")).toBe(current);
+    expect(sessionFor(visits, "q", "a")).toBe(other);
+    expect(updateVisits(visits, { ...current, inputs: { marks: [null], additions: [], amount: "", id: "" } })).toEqual([other]);
+    expect(visits).toHaveLength(2);
+  });
+
+  it("keeps the exact checked lines and a private budget delta with the current version", () => {
+    const audit = assessVisit(sheet, "version-one", current, "25500");
+    expect(audit.overBudget).toBe(39910);
+    expect(audit.change).toBe(89900);
+    expect(JSON.stringify(audit.findings)).toContain("1 changed item");
+    expect(JSON.stringify(audit.findings)).not.toMatch(/PRIVATE|Seat protection|399|25,899/);
+    expect(assessVisit(sheet, "version-one", current, "26000").overBudget).toBeNull();
+    for (const old of [undefined, { ...current, basis: "version-zero" }]) {
+      const result = assessVisit(sheet, "version-one", old, "23000");
+      expect(result.findings).toHaveLength(1);
+      expect(result.findings[0].detail).toMatch(/No order checked|earlier quote/);
+      expect(result.change).toBeNull();
+      expect(result.overBudget).toBeNull();
+    }
+  });
+
+  it("links matching changes in signed cents without claiming a second loss", () => {
+    expect(linkedIncrease(89900, "899.00")).toContain("same change");
+    expect(linkedIncrease(-89900, "-899.00")).toContain("same change");
+    expect(linkedIncrease(89900, "-899.00")).toBeNull();
+    expect(linkedIncrease(89900, "899.01")).toBeNull();
+    expect(linkedIncrease(0, "0.00")).toBeNull();
+    expect(linkedIncrease(null, "1.00")).toBeNull();
+  });
+});
 
 describe("checking the actual order against a written quote", () => {
   it("needs a decision on every quoted item and a complete description for each new cost", () => {

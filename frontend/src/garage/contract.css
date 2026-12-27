@@ -34,6 +34,10 @@
 .contract-order h2 svg { flex: none; }
 .contract-order ul { margin: 9px 0; padding-left: 1.15em; line-height: 1.5; font-size: 15px; }
 .contract-order p { font-size: 14px; line-height: 1.45; font-weight: 560; }
+.contract-page .order-budget { color: #6f390c; font-size: 14px; font-weight: 720; margin: 9px 0; }
+.contract-page > .order-budget, .contract-report > .order-budget {
+  background: #fff6e6; padding: 13px var(--inset); border-radius: 12px; margin: 0 0 16px;
+}
 .contract-summary .rate-alert { margin-top: 10px; padding: 12px; border-radius: 10px; background: #ffffff14; }
 .contract-timeline, .contract-summary { display: flex; flex-direction: column; justify-content: center; }
 .contract-summary { color: white; background: radial-gradient(ellipse at bottom left, #176457, transparent 80%), #073d37; }

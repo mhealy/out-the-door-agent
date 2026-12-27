@@ -10,6 +10,8 @@ import { download } from "./library";
 import { amountSchema, type Loan } from "./model";
 import { LoanOptions } from "./LoanOptions";
 import { Alert, money, MoneyField, Pending } from "./ui";
+import { useVisits } from "./VisitMemory";
+import { sessionFor } from "./visitSession";
 import { sortedEntries, useGarage } from "./workspace";
 import { exportRows } from "./worksheet";
 
@@ -140,6 +142,10 @@ export default function Financing() {
   const offer = ready.find((e) => e.offer.id === selected.id);
   const changed = !!offer && selected.basis !== quoteBasis(offer);
   const unavailable = !!selected.id && !offer;
+  const [visits] = useVisits();
+  const hasOrder = !!sessionFor(visits, plan.id, selected.id);
+  const carryOffer = !byLimit && offer && !changed && (!sample || requested || hasOrder);
+  const contractPath = link("/financing/contract") + (carryOffer ? "&offer=" + encodeURIComponent(selected.id) : "");
   const price = offer?.check.calculated_total ?? (unavailable ? "" : loan.price);
   const input: Loan = {
     ...loan, price, down: loan.down || "0", extra: loan.extra || "0",
@@ -216,7 +222,7 @@ export default function Financing() {
     <nav className="finance-tools screen-only" aria-label="Financing tools">
       <Link to={link("/financing/trade")}><ArrowRightLeft/>Trade in or sell?</Link>
       <Link to={link("/financing/discount")} aria-label="Check a dealer discount"><Tag/>Dealer discount</Link>
-      <Link to={link("/financing/contract")} aria-label="Check a loan contract"><FileCheck2/>Loan contract</Link>
+      <Link to={contractPath} aria-label="Check a loan contract"><FileCheck2/>Loan contract</Link>
     </nav>
     <div className="finance-grid">
       <section className="card loan-inputs stack">

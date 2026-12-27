@@ -3,18 +3,27 @@ import { ArrowUpRight, BadgeCheck, CircleAlert, MessageSquareText, ShieldCheck }
 
 import { contractQuestions, type ContractCheck, type ContractInput } from "./contract";
 import { cents } from "./model";
-import type { VisitFinding } from "./order";
+import { dollars, type VisitFinding } from "./order";
+import { linkedIncrease } from "./visitSession";
 import { CopyButton, dateText, money } from "./ui";
 
 type Figures = { input: ContractInput; check: ContractCheck; quoted: boolean; findings: VisitFinding[] };
-type Props = Figures & { asOf: string; description: string; practice: boolean };
+type Props = Figures & {
+  asOf: string; description: string; practice: boolean;
+  orderChange?: number | null; overBudget?: number | null;
+};
 const exact = (value: string | number) => money(value, true);
 
-export function OrderWarnings({ findings, quoted }: Pick<Figures, "findings" | "quoted">) {
-  if (!findings.length) return null;
+export function OrderWarnings({ findings, quoted, overBudget, related }: Pick<Props, "findings" | "quoted" | "overBudget"> & {
+  related?: string | null;
+}) {
+  const budget = overBudget ? <p className="screen-only order-budget">Private · Order is {dollars(overBudget)} over budget.</p> : null;
+  if (!findings.length) return budget;
   return <section className="contract-order" aria-label="Order still needs review">
     <h2><CircleAlert size={20}/>Order still needs review</h2>
     <ul>{findings.map(({ detail }) => <li key={detail}>{detail}</li>)}</ul>
+    {related && <p>{related}</p>}
+    {budget}
     <p>{quoted ? "Loan math uses your reviewed quote. Resolve the order before signing." :
       "These checks come from the visit. Verify the price you entered against the final order."}</p>
   </section>;
@@ -132,14 +141,15 @@ function Numbers({ check, input, quoted }: Figures) {
   </section>;
 }
 
-export function ContractReport({ input, check, description, asOf, practice, quoted, findings }: Props) {
+export function ContractReport({ input, check, description, asOf, practice, quoted, findings, overBudget, orderChange }: Props) {
   const figures = { input, check, quoted, findings };
   const questions = [...findings.map((finding) => finding.question), ...contractQuestions(check, input)];
   return <section role="region" aria-label="Contract findings" className="contract-report">
     <p className="contract-context">
       <ShieldCheck size={16}/><strong>Private copy</strong> · {practice && !description.startsWith("Practice") && "Sample · "}{description} · {dateText(asOf)}
     </p>
-    <OrderWarnings quoted={quoted} findings={findings}/>
+    <OrderWarnings quoted={quoted} findings={findings} overBudget={overBudget}
+      related={linkedIncrease(orderChange ?? null, check.borrowing.difference)}/>
     <div className="card contract-result">
       <Summary {...figures}/>
       <PaymentTimeline {...figures}/>

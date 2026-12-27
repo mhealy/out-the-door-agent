@@ -1,0 +1,55 @@
+import { cents } from "./model";
+import { auditOrder, dollars, visitFindings, type Addition, type Mark, type VisitFinding } from "./order";
+import type { Sheet } from "./visit";
+
+export type OrderInputs = { marks: Mark[]; additions: Addition[]; id: string; amount: string };
+export type Visit = { plan: string; offer: string; basis: string; inputs: OrderInputs };
+
+export function emptyOrder(sheet: Sheet | null): OrderInputs {
+  return { marks: sheet?.lines.map(() => null) ?? [], additions: [], id: "", amount: "" };
+}
+
+export function orderStarted({ marks, additions, id, amount }: OrderInputs) {
+  return marks.some(Boolean) || !!(additions.length || id || amount);
+}
+
+export function sessionFor(visits: Visit[], plan: string, offer?: string) {
+  return visits.find((item) => item.plan === plan && item.offer === offer);
+}
+
+export function updateVisits(previous: Visit[], next: Visit) {
+  const rest = previous.filter((row) => row.plan !== next.plan || row.offer !== next.offer);
+  return orderStarted(next.inputs) ? [...rest, next] : rest;
+}
+
+export type OrderSummary = { findings: VisitFinding[]; change: number | null; overBudget: number | null };
+
+// Only derive findings from the exact document checked in this tab. The
+// private budget delta stays separate from copyable questions and print.
+export function assessVisit(sheet: Sheet, basis: string, visit: Visit | undefined, budget: string | null): OrderSummary {
+  if (!visit || visit.basis !== basis) {
+    return {
+      findings: [{
+        detail: visit ? "Order entries belong to an earlier quote. Check the revised order." :
+          "No order checked against this quote in this tab.",
+        question: "Can we match the vehicle, itemization and total on the order to the quote?",
+      }],
+      change: null, overBudget: null,
+    };
+  }
+  const { marks, additions, amount, id } = visit.inputs;
+  const audit = auditOrder(sheet, marks, additions, amount);
+  const gap = budget && audit.totalChange !== null ? cents(amount) - cents(budget) : 0;
+  return {
+    findings: visitFindings(sheet, audit, id), change: audit.totalChange,
+    overBudget: gap > 0 ? gap : null,
+  };
+}
+
+// A matching loan discrepancy may be the same change flowing through to
+// principal. The arithmetic alone cannot establish its cause.
+export function linkedIncrease(change: number | null, difference: string) {
+  if (!change || cents(difference) !== change) return null;
+  return "The order and amount financed both moved " + (change > 0 ? "up " : "down ") + dollars(Math.abs(change)) +
+    ". This could be the same change. Match the itemizations before counting it twice.";
+}

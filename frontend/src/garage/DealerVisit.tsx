@@ -5,7 +5,9 @@ import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, CircleAlert, ClipboardCheck,
 import { quoteBasis } from "./continuity";
 import { CopyButton, dateText, money, MoneyField, Pending } from "./ui";
 import { orderReference, prepareSheet, sheetText, type Sheet } from "./visit";
-import { auditOrder, visitFindings, type Addition, type Audit, type Mark } from "./order";
+import { auditOrder, type Addition, type Audit, type Mark } from "./order";
+import { useVisits } from "./VisitMemory";
+import { emptyOrder, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
 import { OrderBreakdown, OrderLines } from "./OrderReview";
 import { useGarage } from "./workspace";
 import { differingPositions, referenceKey, vinWarning } from "./vehicleReference";
@@ -39,9 +41,9 @@ function ReferenceMismatch({ quoted, supplied }: { quoted: string; supplied: str
   </div>;
 }
 
-function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read }: {
+function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read, clear }: {
   sheet: Sheet; audit: Audit; amount: string; setAmount: (value: string) => void; started: boolean;
-  id: string; setId: (id: string) => void; read: () => void;
+  id: string; setId: (id: string) => void; read: () => void; clear?: () => void;
 }) {
   const delta = audit.totalChange;
   const reference = orderReference(sheet.reference, id);
@@ -77,22 +79,32 @@ function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read 
     {(started || reference === "different" || !!delta) && <OrderBreakdown sheet={sheet} audit={audit}
       mismatch={reference === "different"}/>}
     <button className="text-btn visit-jump" onClick={() => jumpTo("order-lines")}><ArrowUp/>Review quote items</button>
-    <p className="hint">Order entries stay on this device. The quote copy and printout omit them. Open issues carry into the private contract check.</p>
+    <p className="hint">Order entries stay in this tab until you clear them or reload. The quote copy and printout omit them. Open issues carry into the private contract check.</p>
+    {clear && <button type="button" className="text-btn" onClick={() => {
+      if (window.confirm("Clear these order entries? Your saved quote will stay in the garage.")) clear();
+    }}>Clear order check</button>}
   </section>;
 }
 
-function useOrder(sheet: Sheet | null) {
-  const [marks, setMarks] = useState<Mark[]>(() => sheet?.lines.map(() => null) ?? []);
-  const [additions, setAdditions] = useState<Addition[]>([]);
-  const [amount, setAmount] = useState("");
-  const [id, setId] = useState("");
-  function reset(current: Sheet) {
-    setMarks(current.lines.map(() => null));
-    setAdditions([]);
-    setAmount("");
-    setId("");
+function useOrder(sheet: Sheet | null, offer: string | undefined, basis: string | undefined) {
+  const { plan } = useGarage();
+  const [visits, update] = useVisits();
+  const saved = sessionFor(visits, plan.id, offer);
+  const inputs = saved?.basis === basis && saved ? saved.inputs : emptyOrder(sheet);
+  function change(patch: Partial<OrderInputs>) {
+    if (!sheet || !offer || !basis) return;
+    update((previous) => {
+      const current = sessionFor(previous, plan.id, offer);
+      const base = current?.basis === basis ? current.inputs : emptyOrder(sheet);
+      return updateVisits(previous, { plan: plan.id, offer, basis, inputs: { ...base, ...patch } });
+    });
   }
-  return { marks, setMarks, additions, setAdditions, amount, setAmount, id, setId, reset };
+  return {
+    ...inputs, stale: !!saved && saved.basis !== basis,
+    setAmount: (amount: string) => change({ amount }), setId: (id: string) => change({ id }),
+    setMarks: (marks: Mark[]) => change({ marks }), setAdditions: (additions: Addition[]) => change({ additions }),
+    reset: () => change(emptyOrder(sheet)),
+  };
 }
 
 function Visit({ sheet, openContract, order }: {
@@ -135,7 +147,8 @@ function Visit({ sheet, openContract, order }: {
           setMarks={setMarks} setAdditions={setAdditions}/>
       </section>
       <OrderCheck sheet={sheet} amount={amount} setAmount={setAmount} audit={audit}
-        id={id} setId={setId} read={() => read(true)} started={started}/>
+        id={id} setId={setId} read={() => read(true)} started={started}
+        clear={orderStarted(order) ? order.reset : undefined}/>
     </div>
     {reading && <Suspense fallback={<Pending>Opening the order reader…</Pending>}>
       <OrderCapture sheet={sheet} replacing={!!(started || id || amount)}
@@ -196,10 +209,7 @@ export default function DealerVisit() {
   const sheet = entry ? prepareSheet(entry, report.as_of, sample) : null;
   const basis = quoteBasis(entry ?? undefined);
   const [original, accept] = useState(basis);
-  const order = useOrder(sheet);
-  const findings = sheet && original === basis && contract
-    ? visitFindings(sheet, auditOrder(sheet, order.marks, order.additions, order.amount), order.id)
-    : [];
+  const order = useOrder(sheet, entry?.offer.id, basis);
   const unavailable = <section className="card empty-offers">
     <h1>No current visit sheet</h1>
     <p>Choose a current, reviewed cash quote in this browser. Expired and incomplete offers need a fresh review.</p>
@@ -209,15 +219,15 @@ export default function DealerVisit() {
   // navigation. Never put figures, entered IDs or contract details in history.
   return <>
     {(loanOpened || contract) && <Activity mode={contract ? "visible" : "hidden"}>
-      <LoanContract visitId={entry?.offer.id ?? "unavailable"} onBack={back} findings={findings}/>
+      <LoanContract visitId={entry?.offer.id ?? "unavailable"} onBack={back}/>
     </Activity>}
     <div hidden={contract}>
-      {!sheet ? unavailable : original !== basis ? <section className="card empty-offers">
+      {!sheet ? unavailable : order.stale || original !== basis ? <section className="card empty-offers">
         <h1>This quote changed</h1>
         <p>Check the updated quote before comparing your order. Earlier checks don’t apply to this version.</p>
         <p>{sheet.dealer} · {sheet.vehicle} · {money(sheet.total, true)}</p>
         <div className="button-line">
-          <button className="btn primary" onClick={() => { order.reset(sheet); setLoanOpened(false); accept(basis); }}>Start a new visit</button>
+          <button className="btn primary" onClick={() => { order.reset(); setLoanOpened(false); accept(basis); }}>Start a new visit</button>
           <Link className="btn ghost" to={link("/")}>Back to offers</Link>
         </div>
       </section> : <Visit sheet={sheet} order={order} openContract={openContract}/>}

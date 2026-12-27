@@ -117,6 +117,44 @@ test("the chosen pair keeps its context if a quote loses eligibility", async ({ 
   await expect(region(page)).toContainText("$100.01 less at Elm");
 });
 
+test("a saved match asks the buyer what to do when the original competitor is gone", async ({ page }) => {
+  await restore(page);
+  await comparable(page).check();
+  await button(page, "Draft a $24,999.99 offer For Oak").click();
+  await button(page, "Save draft").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await button(page, "Resume draft For Oak").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("still matches");
+  await expect(button(page, "Copy message")).toBeVisible();
+  await button(page, "Close").click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /Review Elm/ }).click();
+  await button(page, "Archive offer").click();
+  await page.getByRole("combobox", { name: "Reason" }).selectOption("sold");
+  await button(page, "Move to archive").click();
+  await page.getByRole("button", { name: /Review Oak/ }).click();
+  await button(page, "Resume draft").click();
+  await expect(dialog).toContainText("Recheck this price match");
+  await expect(button(page, "Copy message")).toHaveCount(0);
+  await expect(button(page, "Download email draft")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /I sent this/ })).toHaveCount(0);
+  await expectAccessible(page);
+  await button(page, "Use $24,999.99 as my own offer").click();
+  await expect(button(page, "Copy message")).toBeVisible();
+  await button(page, "Save draft").click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: /Review Oak/ }).click();
+  await button(page, "Resume draft").click();
+  await expect(dialog).not.toContainText("Recheck this price match");
+  await expect(button(page, "Copy message")).toBeVisible();
+  const draft = page.getByRole("textbox", { name: "Your draft" });
+  await expect(draft).toHaveValue(/\$24,999.99/);
+  await expect(draft).not.toHaveValue(/Elm|Cherry|budget|inspection/i);
+});
+
 test("the overview warns about a different trim before calling the gap savings", async ({ page }) => {
   await restore(page, { trim: "2025 Civic LX", last: "24900" });
   await expect(region(page)).toContainText("Different vehicle descriptions");

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { blankListing, blankQuote, type Charge } from "./model";
-import { matchingTarget, priceGap } from "./priceGap";
+import { blankListing, blankPlan, blankQuote, type Charge } from "./model";
+import { matchingTarget, priceGap, savedMatchCurrent } from "./priceGap";
+import { draftSnapshot, logSent, saveDraft } from "./contact";
+import { backup, readBackup } from "./library";
 import type { Entry } from "./workspace";
 
 function vehicle(id: string, price: string, dealer: string, tax: string, total: string,
@@ -121,6 +123,32 @@ describe("why two cash prices differ", () => {
     expect(matchingTarget(gap, false)).toBeNull();
     expect(matchingTarget(gap, true)).toBe("40315");
     expect(matchingTarget(null, true)).toBeNull();
+  });
+
+  it("keeps the matching quote reference private, round-trips it and detects changed or retired evidence", () => {
+    const snapshot = draftSnapshot(high, "41780", "counter", "Would you take $40,315?", "40315");
+    const match = { id: low.offer.id, basis: low.updated };
+    const attached = { ...high, ...saveDraft(high, { ...snapshot, match }) };
+    const plan = { ...blankPlan(), name: "Civic", listings: [low, attached] };
+    const copy = backup(plan);
+    expect(JSON.parse(copy).version).toBe(5);
+    const draft = readBackup(copy).listings[1].draft!;
+    expect(draft.match).toEqual(match);
+    expect(savedMatchCurrent(attached, [low, attached], null)).toBe(true);
+    expect(savedMatchCurrent(attached, [{ ...low, quoteAt: low.updated, updated: "2020-01-01T00:00:00Z" }], null)).toBe(true);
+    for (const other of [
+      { ...low, updated: "2000-01-01T00:00:00Z" },
+      { ...low, check: { ...low.check, rank: null, status: "expired" as const } },
+      { ...low, vehicle: "2025 Civic" },
+      vehicle("Another", "37950", "225", "2140", "40315"),
+      { ...vehicle("Baytown", "37949", "225", "2140", "40314"), updated: low.updated },
+    ]) expect(savedMatchCurrent(attached, [other], null)).toBe(false);
+    expect(savedMatchCurrent(attached, [low], "39500")).toBe(false);
+    expect(savedMatchCurrent(attached, [], null)).toBe(false);
+    expect(savedMatchCurrent({ ...high, draft: snapshot }, [], null)).toBeNull();
+    const sent = logSent(attached, draft, "2099-01-01").messages![0];
+    expect(sent).not.toHaveProperty("match");
+    expect(JSON.stringify(sent)).not.toContain("Baytown");
   });
 
   it("never silently replaces a buyer’s draft with a new target", () => {

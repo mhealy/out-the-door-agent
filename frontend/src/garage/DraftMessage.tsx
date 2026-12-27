@@ -4,23 +4,28 @@ import { useAction, type Commit } from "./actions";
 import { addDays, counterAmount, currentDraft, currentRequest, dayHere, draftSnapshot, logSent, saveDraft, withMessage } from "./contact";
 import { amountSchema, cents, exampleId, messageLimit, type Draft } from "./model";
 import { DraftDownload } from "./DraftDownload";
+import { savedMatchCurrent } from "./priceGap";
 import { useCalendarDay } from "./useCalendarDay";
 import { Alert, CopyButton, Modal, MoneyField, money } from "./ui";
 import { dealerMessage, eligibleTotal, type Entry, type Panel } from "./workspace";
 
 type Props = {
   panel: Extract<Panel, { entry: Entry }>;
+  entries: Entry[];
   show: (panel: Panel | null) => void;
   commit: Commit;
   stale: boolean;
 };
 
-export default function DraftMessage({ panel, show, stale, commit }: Props) {
+export default function DraftMessage({ panel, show, stale, commit, entries }: Props) {
   const { entry, original } = panel;
   const sample = original.id === exampleId;
   const total = eligibleTotal(entry.check);
   const existing = currentDraft(entry, total);
   const match = entry.draft ? undefined : panel.priceMatch;
+  const source = match && original.listings.find(({ offer }) => offer.id === match.id);
+  const reference = existing?.match ?? (source && { id: source.offer.id, basis: source.quoteAt ?? source.updated });
+  const [own, detach] = useState(false);
   const waiting = currentRequest(entry);
   const initial = !entry.offer.quote;
   const goal = match ? "counter" : waiting ? "followup" : initial || entry.check.issues.length ? "clarify" :
@@ -36,12 +41,13 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   const counter = purpose === "counter";
   const template = dealerMessage(entry, purpose, target);
   const body = edited ?? template;
-  const dirty = edited !== existing?.body || target !== initialTarget || purpose !== (existing?.goal ?? goal);
+  const dirty = own || edited !== existing?.body || target !== initialTarget || purpose !== (existing?.goal ?? goal);
   const candidate = counter ? counterAmount(body, total) : null;
   const mismatch = counter && !!template && !!body.trim() && (!candidate || cents(candidate) !== cents(target));
-  const valid = !!template && !!body.trim() && body.length <= 6000 && !mismatch;
+  const matching = !own && counter && !!reference && amountSchema.safeParse(target).success && cents(target) === cents(initialTarget);
+  const recheck = matching && savedMatchCurrent(entry, entries, original.budget) === false;
+  const valid = !!template && !!body.trim() && body.length <= 6000 && !mismatch && !recheck;
   const full = entry.messages?.length === messageLimit;
-
 
   function exit(back: boolean) {
     if (dirty && !window.confirm("Discard unsaved edits to this draft?")) return;
@@ -59,7 +65,8 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
     if (entry.draft && !existing && !window.confirm("Replace the draft saved for the earlier offer?")) return;
     void run(async () => {
       const snapshot = draftSnapshot(entry, total, purpose, body, counter ? target : null);
-      const updated = sent ? logSent(entry, snapshot, due) : saveDraft(entry, snapshot);
+      const updated = sent ? logSent(entry, snapshot, due) : saveDraft(entry,
+        matching ? { ...snapshot, match: reference } : snapshot);
       await commit(withMessage(original, updated), sent ? "Message recorded. Follow-up added." : "Draft saved.");
     });
   }
@@ -89,10 +96,17 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
               if (resetTemplate()) setTarget(amount);
             }}/>}
         </div>}
-      {counter && !mismatch && <p className="hint">{match && target === match.total
-        ? "This matches the other written price. You can change it. The draft leaves out the other dealer and your budget."
+      {counter && !mismatch && !recheck && <p className="hint">{matching
+        ? (existing ? "This still matches the other written price." : "This matches the other written price.") +
+          " You can change it. The draft leaves out the other dealer and your budget."
         : `Enter an amount below the reviewed total of ${money(total, true)}. Your budget stays out of the draft.`}</p>}
-      {counter && existing && <p className="example-note">Saved counteroffers keep your chosen amount. Recheck any price you were matching against the latest quotes.</p>}
+      {recheck && !stale && !mismatch && <section className="inset stack" role="status">
+        <h3>Recheck this price match</h3>
+        <p>The competing quote changed or no longer qualifies. Your draft is intact. Compare the latest offers, enter a different amount or keep this as your own proposal.</p>
+        <button type="button" className="btn tinted" disabled={pending}
+          onClick={() => { detach(true); setSent(false); }}>Use {money(target, true)} as my own offer</button>
+      </section>}
+      {counter && existing && !reference && <p className="example-note">Saved counteroffers keep your chosen amount. Recheck any price you were matching against the latest quotes.</p>}
       {counter && !mismatch && original.budget && amountSchema.safeParse(target).success && cents(target) > cents(original.budget) &&
         <p className="example-note">This counteroffer would still be {money((cents(target) - cents(original.budget)) / 100)} over your budget.</p>}
       {template && <label className="field">Your draft

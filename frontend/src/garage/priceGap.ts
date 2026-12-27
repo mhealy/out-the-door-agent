@@ -1,4 +1,4 @@
-import { currentRequest } from "./contact";
+import { currentDraft, currentRequest, trackedTarget } from "./contact";
 import { cents } from "./model";
 import { reconciledCosts } from "./review";
 import { possibleRevision, sameDealer, sameDescription } from "./identity";
@@ -60,4 +60,18 @@ export type Gap = NonNullable<ReturnType<typeof priceGap>>;
 // reconciled worksheet tell us nothing about mileage or registration scope.
 export function matchingTarget(gap: Gap | null, buyerChecked: boolean) {
   return gap?.canMatch && buyerChecked ? eligibleTotal(gap.lower.check) : null;
+}
+
+// A saved target alone is never enough. Recheck the exact competing
+// revision, its eligibility and the buyer's budget against today's report.
+export function savedMatchCurrent(entry: Entry, entries: Entry[], budget: string | null) {
+  const draft = currentDraft(entry, eligibleTotal(entry.check));
+  const match = draft?.match;
+  if (!match) return null;
+  const source = entries.find((other) => other.offer.id === match.id);
+  if (!source || (source.quoteAt ?? source.updated) !== match.basis) return false;
+  const gap = priceGap(source, { ...entry, draft: undefined }, budget);
+  const target = trackedTarget(draft);
+  const total = eligibleTotal(source.check);
+  return !!target && !!total && !!gap?.canMatch && gap.lower === source && cents(total) === cents(target);
 }

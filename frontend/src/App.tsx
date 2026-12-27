@@ -344,7 +344,7 @@ function Workspace() {
         : panel.kind === "archived"
           ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
         : "entry" in panel
-          ? <OfferDetails panel={panel} show={show} commit={commit}
+          ? <OfferDetails panel={panel} show={show} commit={commit} entries={checked?.entries ?? []}
               stale={!!report.error || !report.data || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
                 (!!panel.priceMatch && !report.data?.results.some((check) => check.id === panel.priceMatch?.id &&
                   eligibleTotal(check) === panel.priceMatch.total)) ||

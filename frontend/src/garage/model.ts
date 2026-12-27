@@ -73,7 +73,11 @@ function validTarget(value: z.infer<typeof messageFields>) {
     ? !!value.basePrice && !!value.target && cents(value.target) < cents(value.basePrice)
     : value.target === null;
 }
-export const draftSchema = messageFields.refine(validTarget);
+// Only a private, unsent draft needs to know what quote it was matching.
+// No dealer name, message or copy of the other car's terms travels with it.
+export const draftSchema = messageFields.extend({
+  match: z.object({ id, basis: z.iso.datetime() }).optional(),
+}).refine(validTarget).refine((draft) => !draft.match || draft.goal === "counter");
 export const sentSchema = messageFields.extend({
   id: z.uuid(), sentAt: z.iso.datetime(), due: z.iso.date(),
   outcome: z.object({

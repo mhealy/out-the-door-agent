@@ -19,12 +19,13 @@ import { clearHistoryText } from "./privacy";
 
 type Props = {
   panel: Extract<Panel, { entry: Entry }>;
+  entries: Entry[];
   show: (panel: Panel | null) => void;
   commit: Commit;
   stale: boolean;
 };
 
-export default function OfferDetails({ panel, show, commit, stale }: Props) {
+export default function OfferDetails({ panel, show, commit, stale, entries }: Props) {
   const { entry, original } = panel;
   const { offer, check } = entry;
   const { quote } = offer;
@@ -37,7 +38,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
     commit={commit} enterQuote={() => show({
       kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
     })}/>;
-  if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} stale={stale} commit={commit}/>;
+  if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} entries={entries} stale={stale} commit={commit}/>;
   const finish = !sample && needsOnlyReview(offer, check);
   if ((panel.kind === "details" || panel.kind === "verify") && stale) return <Modal title={entry.dealer} onClose={close}>
     <div className="modal-body stack"><Pending>Rechecking this offer…</Pending>

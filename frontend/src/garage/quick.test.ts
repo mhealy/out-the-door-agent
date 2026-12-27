@@ -104,6 +104,23 @@ it("turns a bare total into one short request for the exact car without quoting 
   expect(reply).not.toMatch(/\$|budget|review/i);
 });
 
+it("addresses deposits, excluded costs and borrowing conditions without copying dealer instructions", () => {
+  const hold = shortReply("PS415", ["terms", "total"], "deposit");
+  expect(hold).toMatch(/PS415/);
+  expect(hold).toMatch(/refund/);
+  expect(hold).toMatch(/credit/);
+  expect(hold).toMatch(/how long/);
+  expect(hold).toMatch(/in writing/);
+  expect(hold).not.toMatch(/agree|authorize|I'll pay/i);
+  const payment = shortReply("", ["total"], "payments");
+  expect(payment).toMatch(/APR/);
+  expect(payment).toMatch(/amount financed/);
+  expect(payment).toMatch(/cash/);
+  expect(shortReply("", ["partial_total"])).toMatch(/tax, title and registration/);
+  expect(shortReply("", ["credit"])).toMatch(/without.*credit/);
+  expect(shortReply("", ["conditional", "finance_terms"])).toMatch(/minimum.*APR.*term/);
+});
+
 it("requests approval on declined quotes and never echoes unsafe or disputed identifiers", () => {
   for (const raw of ["Jamie@example.com", "512-555-0101", "SSN 000-00-0000", "Next year\nPS123", "000000000", ""]) {
     const note = shortReply(raw, ["unconfirmed", "identity"]);

@@ -22,6 +22,7 @@ from app.domain.buyer import (
 )
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
+from app.services.quote_prompts import deposit_request, payment_pitch
 from app.services.quote_text import Occurrence, SourceFacts, scan_source
 from app.services.vehicle_reference import find_references
 
@@ -489,6 +490,13 @@ def _check(
         if budget is not None and total is not None and not issues
         else None,
         issues=issues,
+        deposit_request=None
+        if codes & {"history", "unconfirmed"}
+        else deposit_request(quote.source),
+        payment_pitch=None
+        if total is not None
+        or codes & {"history", "identity", "unconfirmed", "currency", "expired"}
+        else payment_pitch(quote.source),
         evidence={key: hit.text for key, hit in evidence.items()},
         evidence_locations={
             key: AmountLocation(start=hit.start, labeled=hit.labeled)

@@ -4,7 +4,7 @@ import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileTex
 import { useAction, type Commit } from "./actions";
 import { archiveOffer } from "./archive";
 import { archiveReasons, exampleId, offerLimit, updateListing, type ArchiveReason } from "./model";
-import { QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
+import { DealerRequests, QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { ConfirmQuote } from "./ConfirmQuote";
 import { needsOnlyReview } from "./review";
 import { RevisionReview } from "./RevisionReview";
@@ -119,6 +119,7 @@ export default function OfferDetails({ panel, show, commit, stale }: Props) {
           <strong>{check.budget_remaining == null ? "—" : money(Math.abs(Number(check.budget_remaining)))}</strong>
         </span>
       </div>
+      <DealerRequests check={check}/>
       {finish ? <section className="inset stack">
         <h3>One check left</h3>
         <p>The figures add up. Check the original quote before including this price in comparisons.</p>

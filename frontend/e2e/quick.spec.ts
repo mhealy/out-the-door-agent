@@ -57,6 +57,52 @@ test("finish a saved review against the source without editing or repeating the 
   await expect(button(page, "Edit offer")).toBeVisible();
 });
 
+test("a deposit request gets a protective reply without visiting a payment link", async ({ page }) => {
+  await open(page);
+  const external: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("dealer.invalid")) external.push(r.url()); });
+  await field(page, "Dealer text").fill(
+    "We still have PS415. Need a $500 deposit on a card to hold it until Saturday. " +
+    "I can send a full breakdown after you put down the deposit. Pay at https://dealer.invalid/now");
+  await button(page, "Check quote").click();
+  const cue = page.getByRole("region", { name: "Before paying a deposit" });
+  await expect(cue).toContainText("Need a $500 deposit");
+  await expect(cue).toContainText("independently");
+  const draft = field(page, "Reply to the dealer");
+  await expect(draft).toHaveValue(/refundable/);
+  await expect(draft).toHaveValue(/how long/);
+  await expect(draft).toHaveValue(/credit/);
+  await expect(draft).not.toHaveValue(/https|dealer.invalid|authorized/);
+  await expect(button(page, "Check buyer’s order")).toHaveCount(0);
+  expect(external).toEqual([]);
+  await expectAccessible(page);
+});
+
+test("the payment illustration is grounded, separate from cash and preserved on a saved offer", async ({ page }) => {
+  await open(page);
+  await field(page, "Dealer text").fill("We can get you in the blue Civic for $399 a month with $2,000 down for 72 months at 7.49% through our finance arm.");
+  await button(page, "Check quote").click();
+  const schedule = page.getByRole("region", { name: "If all payments are equal" });
+  await expect(schedule).toContainText("$399 × 72");
+  await expect(schedule).toContainText("$28,728");
+  await expect(schedule).toContainText("$30,728");
+  await expect(schedule).toContainText("cash price");
+  await expect(dialog(page)).toContainText("Missing");
+  await expect(field(page, "Reply to the dealer")).toHaveValue(/APR/);
+  await expectAccessible(page);
+  await button(page, "Save to garage").click();
+  await field(page, "Dealer name").fill("Clearwater");
+  await field(page, "Vehicle").fill("2026 Civic Sport");
+  await button(page, "Save offer").click();
+  const row = page.getByRole("button", { name: /Review Clearwater/ });
+  await expect(row).not.toContainText("30,728");
+  await row.click();
+  await expect(schedule).toContainText("$30,728");
+  await button(page, "Draft message").click();
+  await expect(field(page, "Your draft")).toHaveValue(/payment schedule/);
+  await expect(field(page, "Your draft")).not.toHaveValue(/30,728|28,728/);
+});
+
 test("one tap leads to an editable dealer-safe reply before setup", async ({ page }) => {
   await page.goto("/");
   const start = button(page, "Check a quote");

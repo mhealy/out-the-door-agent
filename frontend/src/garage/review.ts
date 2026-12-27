@@ -8,7 +8,14 @@ const signed = z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/).nullable();
 const issue = z.object({
   code: z.string(), detail: z.string(), request: z.string().nullable(), excerpts: z.array(z.string()).optional(),
 });
+const excerpt = z.string().min(1).max(220);
+const pitch = z.strictObject({
+  monthly: amount, months: z.number().int().min(1).max(120), down: money,
+  scheduled: amount, with_down: money, evidence: excerpt,
+});
 const check = z.object({
+  payment_pitch: pitch.nullish(),
+  deposit_request: excerpt.nullish(),
   id: z.string(),
   status: z.enum(["listing", "incomplete", "expired", "conditional", "mismatch", "ready"]),
   effective_terms: quoteSchema.shape.terms,
@@ -120,10 +127,27 @@ export function needsOnlyReview(offer: Listing["offer"], row: Check) {
     !!reconciledCosts(quote, row);
 }
 
+// Treat even optional calculations as claims. Require an exact source span,
+// matching dollar amounts and months, and recompute every displayed sum.
+function supportedPitch(terms: z.infer<typeof pitch>, quote: Quote | null) {
+  if (!quote || quote.claimed_otd != null || !quote.source.includes(terms.evidence)) return false;
+  const { monthly, months, scheduled, down, with_down } = terms;
+  const evidence = terms.evidence.replace(/\s+/g, " ");
+  const values = [...evidence.matchAll(/\$\s*([0-9,]+(?:\.[0-9]{1,2})?)/g)].map((m) => cents(m[1].replaceAll(",", "")));
+  const count = evidence.match(/\b(\d+) months?\b/i);
+  const total = cents(monthly) * months;
+  if (!count || Number(count[1]) !== months || cents(monthly) <= 0 || cents(monthly) >= 10_000_000 ||
+      values[0] !== cents(monthly) || total !== cents(scheduled)) return false;
+  if (down === null) return values.length === 1 && with_down === null;
+  return values.length === 2 && values[1] === cents(down) && with_down !== null && cents(with_down) === total + cents(down);
+}
+
 // The service decides eligibility. A result can only be used for the saved
 // quote and amount it describes, even if an older API or proxy misbehaves.
 function matches(row: Check, offer: Listing["offer"], asOf: string, budget: string | null) {
   const { quote } = offer;
+  if (row.deposit_request && !quote?.source.includes(row.deposit_request)) return false;
+  if (row.payment_pitch && !supportedPitch(row.payment_pitch, quote)) return false;
   if (row.issues.some((issue) => issue.excerpts?.some((line) => !line || !quote?.source.includes(line)))) return false;
   const links = anchors(quote?.source ?? "", row.evidence, row.evidence_locations);
   if (!links || links.some(({ field }) => !supports(quote, field, row.evidence[field]))) return false;

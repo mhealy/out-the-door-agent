@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, type RefObject, useRef, useState } from "react";
+import { Fragment, useId, type ReactNode, type RefObject, useRef, useState } from "react";
 import { ArrowDown, BadgeCheck, CircleAlert, CornerLeftUp, TextQuote } from "lucide-react";
 import type { Check } from "./api";
 import type { Quote } from "./model";
@@ -11,6 +11,33 @@ export function Excerpts({ excerpts }: { excerpts?: string[] }) {
   return <div className="clause-excerpts">
     {excerpts.map((text) => <blockquote key={text}><span className="sr-only">Dealer text </span>“{text}”</blockquote>)}
   </div>;
+}
+
+export function DealerRequests({ check }: { check: Check }) {
+  const { payment_pitch: terms, deposit_request: hold } = check;
+  const id = useId();
+  return <>
+    {hold && <section className="deposit-note" aria-labelledby={id + "-deposit"}>
+      <h3 id={id + "-deposit"}><CircleAlert size={18}/>Before paying a deposit</h3>
+      <blockquote>“{hold}”</blockquote>
+      <p>Confirm the hold, refund rules and credit toward the price in writing. Verify the dealer independently before using a payment link.</p>
+    </section>}
+    {terms && <section className="payment-pitch" aria-labelledby={id + "-payments"}>
+      <h3 id={id + "-payments"}>If all payments are equal</h3>
+      <blockquote>“{terms.evidence}”</blockquote>
+      <dl>
+        <div className="split">
+          <dt>{money(terms.monthly)} × {terms.months} months</dt>
+          <dd>{money(terms.scheduled)}</dd>
+        </div>
+        {terms.down !== null && <div className="split">
+          <dt>Including {money(terms.down)} down</dt>
+          <dd>{money(terms.with_down)}</dd>
+        </div>}
+      </dl>
+      <p>The cash price is still missing. Confirm the full schedule, the last payment and any other costs.</p>
+    </section>}
+  </>;
 }
 
 export function ReviewIssues({ check }: { check: Check }) {

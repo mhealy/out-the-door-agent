@@ -56,7 +56,7 @@ export function questionsForDealer(issues: Check["issues"]) {
 // A first message should still be useful if all the buyer has is one text.
 // Build it from fixed questions, never excerpts, prices, or arbitrary dealer
 // prose. Longer follow-ups for each issue remain available in the breakdown.
-export function shortReply(reference: string, issues: string[]) {
+export function shortReply(reference: string, issues: string[], context?: "deposit" | "payments") {
   const codes = new Set(issues.filter((code) => code !== "review"));
   const key = referenceKey(reference);
   const certain = !codes.has("identity") && !codes.has("history") && !codes.has("unconfirmed");
@@ -67,11 +67,18 @@ export function shortReply(reference: string, issues: string[]) {
   const end = " What registration area did you use, and when does the price expire?";
   if (codes.has("unconfirmed")) return "Is this vehicle still available? If so, could you send the approved, itemized cash out-the-door price?" + id + end;
   if (codes.has("history")) return "Could you send the current, itemized cash out-the-door quote in a new message, without the earlier replies?" + id + end;
+  if (context === "deposit") return "Before I pay, please confirm in writing the itemized cash price for " +
+    car + " and how long you’ll hold it at that price." + id +
+    " Is the deposit refundable, under what conditions, and where will you credit it on the order?";
+  if (context === "payments") return "Could you send the itemized cash out-the-door price for " + car + "?" + id +
+    " Separately, please confirm the amount financed, APR, term, cash due at signing and the full payment schedule, including the last payment.";
   if (!codes.size) return "Could you confirm the cash total for " + car + " still stands with no extra fees or conditions? Please send the itemized buyer’s order for review." + id + end;
   const start = "Could you send the itemized cash out-the-door price for " + car +
     (codes.has("currency") ? " in US dollars" : "") + "?";
   const request = codes.has("math") ? " Please reconcile the listed items with the written total."
-    : codes.has("partial_total") ? " Please show the total before any deposit, trade or down payment."
+    : codes.has("partial_total") ? " Please include all tax, title and registration, plus any costs due later, before any deposit, trade or down payment."
+    : codes.has("finance_terms") ? " Please list the minimum amount financed, APR and term required for any discount separately."
+    : codes.has("credit") ? " What would I pay without conditional credits? Please list eligible discounts separately."
     : codes.has("conditional") ? " What would I pay without dealer financing, trade-in or special incentives, including any surcharge?"
     : codes.has("unassigned") ? " Please label each charge and separate optional products from required costs."
     : " Please show the selling price, fees, required add-ons, tax, title and registration.";

@@ -59,6 +59,7 @@ export function primaryAction(issues: Check["issues"]) {
     government: "Confirm taxes and registration",
     addons: "Check required add-ons",
     credit: "Confirm discounts",
+    finance_terms: "Check the borrowing requirements",
     source: "Check numbers against the quote",
     unassigned: "Check unexplained amounts",
     identity: "Check the vehicle",
@@ -122,6 +123,12 @@ export function dealerMessage(entry: Entry, task: Draft["goal"], target: string 
     ];
   } else {
     lines = questions;
+  }
+  if (check.deposit_request) {
+    lines.unshift("Before any deposit, what vehicle and price will you hold, and for how long? Please confirm refund conditions and where the deposit will be credited on the order.");
+  }
+  if (check.payment_pitch) {
+    lines.unshift("Could you send the itemized cash price separately from financing? Please include the amount financed, APR, cash due at signing and full payment schedule, including the last payment.");
   }
   if (lines !== questions || !check.issues.some((i) => i.code === "deadline" || i.code === "expired")) {
     lines.push("How long is the offer valid?");

@@ -114,6 +114,17 @@ class AmountLocation(BuyerModel):
     labeled: bool
 
 
+class PaymentPitch(BuyerModel):
+    """Illustration for one explicitly stated series of equal payments."""
+
+    evidence: str = Field(min_length=1, max_length=220)
+    monthly: Price
+    months: int = Field(ge=1, le=120)
+    scheduled: Decimal
+    down: Money | None = None
+    with_down: Decimal | None = None
+
+
 class CheckedOffer(BuyerModel):
     id: str
     status: Status
@@ -126,6 +137,8 @@ class CheckedOffer(BuyerModel):
     delta_from_listing: Decimal | None = None
     budget_remaining: Decimal | None = None
     finance_price: Decimal | None = None
+    payment_pitch: PaymentPitch | None = None
+    deposit_request: str | None = None
     subtotals: Subtotals = Field(default_factory=Subtotals)
     issues: list[Issue] = Field(default_factory=list)
     evidence: dict[str, str] = Field(default_factory=dict)

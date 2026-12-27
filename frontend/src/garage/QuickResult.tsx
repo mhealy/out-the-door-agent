@@ -5,7 +5,7 @@ import type { Check } from "./api";
 import { DraftDownload } from "./DraftDownload";
 import type { Listing } from "./model";
 import { questionsForDealer, shortReply } from "./quick";
-import { QuoteBreakdown, ReviewIssues } from "./QuoteReview";
+import { DealerRequests, QuoteBreakdown, ReviewIssues } from "./QuoteReview";
 import { reconciledCosts } from "./review";
 import { CopyButton, money } from "./ui";
 import { vinWarning } from "./vehicleReference";
@@ -21,9 +21,12 @@ const gaps = new Map([
   ["Required extras need clarification.", "required extras"],
 ]);
 
+function routineGaps(issues: Check["issues"]) {
+  return issues.length >= 3 && issues.every(({ detail, excerpts }) => gaps.has(detail) && !excerpts?.length);
+}
+
 function QuickIssues({ check }: { check: Check }) {
-  const compact = check.issues.length >= 3 && check.issues.every(({ detail, excerpts }) =>
-    gaps.has(detail) && !excerpts?.length);
+  const compact = routineGaps(check.issues);
   if (!compact) return <ReviewIssues check={check}/>;
   const labels = check.issues.map(({ detail }) => gaps.get(detail)!);
   return <details className="issues disclosure quick-gaps">
@@ -45,10 +48,15 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   const { reference, quote } = item.offer;
   if (!quote) return null;
   const issues = check.issues.filter((issue) => issue.code !== "review");
-  const remarks = [...new Set(notes)].filter((note) => !issues.some(({ detail }) => detail === note));
+  const hasRequest = !!(check.payment_pitch || check.deposit_request);
+  const deferGaps = hasRequest && routineGaps(issues);
+  const missing = "No clear price labels found. Enter the figures from the written quote.";
+  const remarks = [...new Set(notes)].filter((note) =>
+    !(deferGaps && note === missing) && !issues.some(({ detail }) => detail === note));
   const warning = vinWarning(reference, "");
   const questions = questionsForDealer(issues);
-  const suggestion = shortReply(reference, issues.map(({ code }) => code));
+  const suggestion = shortReply(reference, issues.map(({ code }) => code),
+    check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined);
   const reply = message ?? suggestion;
   const balanced = !!reconciledCosts(quote, check);
   const needsReview = !!issues.length || !!remarks.length || warning || !balanced;
@@ -63,7 +71,8 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
           "Totals differ" : "Needs review"}</span>
     </div>
     {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
-    {issues.length > 0 && <QuickIssues check={{ ...check, issues }}/>}
+    <DealerRequests check={check}/>
+    {issues.length > 0 && !deferGaps && <QuickIssues check={{ ...check, issues }}/>}
     {warning && <p className="example-note">{warning}</p>}
     {!!remarks.length && <ul className="bullet-list example-note">
       {remarks.map((note, index) => <li key={index}>{note}</li>)}
@@ -82,6 +91,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
       </p>
       {!!reply.trim() && <DraftDownload body={reply}/>}
     </div>
+    {deferGaps && <QuickIssues check={{ ...check, issues }}/>}
     {questions && <details className="disclosure">
       <summary><span><FileQuestion size={17}/> Questions for the dealer</span><ChevronDown size={18}/></summary>
       <div className="stack">

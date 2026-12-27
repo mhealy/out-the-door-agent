@@ -45,6 +45,24 @@ describe("the boundary between saved offers and their current checks", () => {
     expect(needsOnlyReview(offer, { ...check, calculated_total: "22200.51" })).toBe(false);
   });
 
+  it("requires evidence and exact installment math even for a payment-only pitch", () => {
+    const evidence = "$399.05 a month with $2,000 down for 72 months";
+    const deposit = "Need a $500 deposit to hold the car.";
+    const offer = { ...offers[1], quote: { ...blankQuote(), charges: [], source: evidence + ". " + deposit } };
+    const payment_pitch = { monthly: "399.05", down: "2000", months: 72, scheduled: "28731.60", with_down: "30731.60", evidence };
+    const row = { ...listing, status: "incomplete", deposit_request: deposit, payment_pitch };
+    const input = { ...review, results: [row], best_ids: [] };
+    const read = (override = {}) => readReport({ ...input, results: [{ ...row, ...override }] }, [offer]);
+    expect(read().results[0]).toMatchObject(row);
+    expect(() => read({ deposit_request: "Put down $100." })).toThrow();
+    for (const invalid of [
+      { monthly: "399", scheduled: "28728", with_down: "30728" },
+      { scheduled: "28731.59" }, { with_down: null }, { evidence: "$399" },
+      { evidence: "$398 a month with $2,000 down for 72 months" },
+      { down: "0", with_down: "28731.60" }, { months: 60, scheduled: "23943.00", with_down: "25943.00" },
+    ]) expect(() => read({ payment_pitch: { ...payment_pitch, ...invalid } })).toThrow();
+  });
+
   it("joins by identifier and preserves the buyer’s order", () => {
     const incoming = { ...review, results: [listing, verified] };
     expect(readReport(incoming, offers)).toEqual(review);

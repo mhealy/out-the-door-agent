@@ -19,7 +19,7 @@ describe("dealer replies", () => {
     });
     expect(diffs).toContainEqual({ label: "Written total", from: "$31,999.99", to: "$31,899.98", cents: -10001 });
     expect(diffs).toContainEqual({ label: "Selling price", from: "$29,999.99", to: "$29,000.00", cents: -99999 });
-    expect(diffs).toContainEqual({ label: "Purchase conditions", from: "No special conditions", to: "Dealer financing required", cents: null });
+    expect(diffs).toContainEqual({ label: "Purchase conditions", from: "Cash purchase", to: "Dealer financing required", cents: null });
     expect(diffs).toContainEqual({ label: "Tint · Required add-on", from: "Not listed", to: "$899.98", cents: null });
   });
 

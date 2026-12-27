@@ -50,6 +50,20 @@ def test_reject_incomplete_or_malformed_handoffs_without_truncation(messages):
         prepare_update(messages)
 
 
+def test_determine_what_to_ask_before_paying_without_repeating_the_message():
+    body = "Need a $500 deposit on your card to reserve this car. Click dealer.invalid to pay."
+    result = check_message(body, today=TODAY)
+    assert "refundable" in result.questions[0]
+    assert "dealer.invalid" not in result.model_dump_json()
+    assert "500" not in result.model_dump_json()
+    pitch = check_message(
+        "Try $399 a month with $2,000 down for 72 months.", today=TODAY
+    )
+    assert pitch.written_total_usd is pitch.itemized_total_usd is None
+    assert "payment schedule" in pitch.questions[0]
+    assert "APR" in pitch.questions[0]
+
+
 def test_balanced_dollar_amounts_always_need_review():
     result = check_message(FULL, today=TODAY)
     assert result.outcome == "review_needed"

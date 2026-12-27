@@ -22,7 +22,7 @@ export const chargeLabels = {
 };
 export const termsLabels = {
   unknown: "Not confirmed",
-  cash: "No special conditions",
+  cash: "Cash purchase",
   finance: "Dealer financing required",
   trade: "Trade-in required",
   other: "Other eligibility required",

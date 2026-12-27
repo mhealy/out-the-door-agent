@@ -240,7 +240,11 @@ _NO_PRODUCTS = re.compile(
 
 
 def denies_products(text: str) -> bool:
-    return bool(_NO_PRODUCTS.search(" ".join(text.split())))
+    # PDF and email line endings often carry the only punctuation. Preserve
+    # them when a complete declaration is followed by another itemized row.
+    return bool(_NO_PRODUCTS.search(" ".join(text.split()))) or any(
+        _NO_PRODUCTS.search(" ".join(line.split())) for line in text.splitlines()
+    )
 
 
 def read_local(text: str) -> SuggestedQuote:

@@ -264,7 +264,7 @@ def _check(
         issue(
             "partial_total",
             findings.partial_total,
-            "Please confirm the final price with all taxes and fees before any deposit or down payment.",
+            "Please confirm the price with all taxes and required fees before any trade allowance, payoff, deposit or down payment.",
         )
     restrictions = list(findings.restrictions)
     if quote.terms in ("trade", "finance", "other") and quote.terms not in restrictions:

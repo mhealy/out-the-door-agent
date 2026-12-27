@@ -11,7 +11,7 @@ import re
 _PROGRAM = (
     r"(?:first[ -]responder|recent (?:grad(?:uate)?|college grad(?:uate)?)|"
     r"(?:new |college )grad(?:uate)?|(?:current |returning )?(?:owner|lessee)|"
-    r"conquest|employee|supplier|regional|costco(?: member)?|membership|"
+    r"conquest|employee|supplier|regional|college|costco(?: member)?|membership|"
     r"veteran|healthcare worker|educator|teacher|(?:ev|electric vehicle) tax)"
 )
 _BENEFIT = r"(?:discounts?|bonus(?:es)?|benefits?|cash|credits?|incentives?|rebates?|pricing|savings)"
@@ -28,7 +28,7 @@ _NUMBER = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?%?"
 _DENIED = re.compile(
     rf"\b(?:no|without|(?:do|does)(?: not|n't) (?:include|require|assume|use|apply)) "
     rf"(?:(?:a|any|the) )?(?:{_LIST}|residency restrictions?) "
-    r"(?:(?:is|are) )?(?:included|assumed|applied|required|needed|taken)\b|"
+    r"(?:(?:is|are|has been|have been) )?(?:included|assumed|applied|required|needed|taken)\b|"
     rf"\b(?:no|without|(?:do|does)(?: not|n't) (?:include|require|assume|use|apply)) "
     rf"(?:(?:a|any|the) )?(?:{_LIST}(?: of {_NUMBER})?|residency restrictions?|membership)"
     r"(?= *[.!?;,]|$)|"
@@ -47,6 +47,9 @@ _SEPARATE = re.compile(
 _DOWN = r"(?:(?:customer )?(?:cash )?down(?:[ -]?payment)?|(?:(?:hold|holding|cash|refundable|non[ -]?refundable) )?deposit|cash or trade)"
 CASH_AFTER = re.compile(rf"^{_DOWN}\b", re.IGNORECASE)
 _TRADE = r"trade(?:[ -]?in)?(?: (?:allowance|equity|value))?"
+_EQUITY = (
+    rf"(?:{_TRADE}|(?:(?:negative|positive|net) )?equity|trade(?:[ -]?in)? payoff)"
+)
 _ZERO_AMOUNT = r"(?:\$ *)?0+(?:\.00?)?(?!\d|[.,]\d)%?"
 _CONTRIBUTION = rf"(?:(?:a|your|any) )?(?:{_DOWN}|{_TRADE})"
 BEFORE_CONTRIBUTIONS = rf"before {_CONTRIBUTION}(?:(?:, (?:(?:or|and) )?| (?:or|and) ){_CONTRIBUTION}){{0,2}}"
@@ -63,8 +66,14 @@ _ZERO = re.compile(
     rf"\b(?:{_DOWN}|{_TRADE}) *[:=]? *(?:- *)?\(?{_ZERO_AMOUNT}",
     re.IGNORECASE,
 )
+_NOT_APPLIED = re.compile(
+    rf"\b(?:no|without) (?:{_DOWN}|{_EQUITY}) (?:(?:is|was|has been) )?"
+    r"(?:applied|deducted|subtracted|included|credited|assumed|reflected)\b",
+    re.IGNORECASE,
+)
 _SEPARATE_BALANCE = re.compile(
-    rf"\b(?:{_DOWN} (?:was |is )?applied to (?:the |your )?(?:balance|loan)|"
+    rf"\b(?:(?:{_DOWN}|{_EQUITY}) (?:(?:was|is|has been|will be) )?(?:already )?"
+    r"(?:applied|credited) (?:only )?(?:to|against) (?:the |your )?(?:balance|loan|amount financed)|"
     r"payments? based on approved credit|"
     rf"(?:payments?|amount financed|loan amount|(?:loan )?balance(?: due)?) (?:(?:is |of )?{_NUMBER} )?"
     r"(?:after|with|based on|assumes|includes) "
@@ -75,7 +84,7 @@ _SEPARATE_BALANCE = re.compile(
 
 def without_separate_terms(text: str) -> str:
     """Preserve offsets for citations, even across wrapped program names."""
-    for pattern in (_DENIED, _SEPARATE, _ZERO, _SEPARATE_BALANCE):
+    for pattern in (_DENIED, _SEPARATE, _ZERO, _NOT_APPLIED, _SEPARATE_BALANCE):
         text = pattern.sub(lambda m: " " * len(m[0]), text)
     return text
 
@@ -90,6 +99,57 @@ _APPLIED = (
     r"less|net of|after deducting|after applying|deducted|subtracted|assumes|includes|reflects|based on)"
 )
 _DEDUCTION = rf" *[:=]? *(?:- *{_NUMBER}|\( *{_NUMBER} *\))"
+
+
+def _offset(item: str) -> re.Pattern[str]:
+    """Statements in either direction, e.g. 'reduced price by X' or 'X was credited'."""
+    value = rf"{_OBJECT}(?:initial )?(?:{_NUMBER} (?:in )?)?{item}"
+    return re.compile(
+        rf"\b(?:(?:reduced|lowered|adjusted|discounted) (?:the |your )?(?:selling )?{_PRICE} by|"
+        r"(?:after|by) (?:crediting|applying|deducting|subtracting)|"
+        rf"{_PRICE} (?:(?:has been|is|was) )?(?:reduced by|includes)|"
+        r"took off|included|credited|applied|rolled|factors? in|accounts? for|reflects?) "
+        rf"{value}\b|"
+        rf"\b(?:took|taking) {value} (?:off|out)\b|"
+        rf"\b{item}(?: of {_NUMBER})? (?:(?:is|was|has) )?(?:already )?(?:been )?"
+        r"(?:factored in|added to|rolled into|reflected in|included in|credited (?:to|against)|"
+        r"applied|deducted|subtracted|taken (?:off|out))\b",
+        re.IGNORECASE,
+    )
+
+
+DOWN_OFFSET = _offset(_DOWN)
+_TRADE_OFFSET = _offset(_EQUITY)
+_TRADE_AMOUNT = re.compile(
+    rf"\btrade(?:[ -]?in)? (?:allowance|value|equity) *[:=]? *{_NUMBER}", re.IGNORECASE
+)
+_PAYOFF = re.compile(
+    rf"\b(?:trade(?:[ -]?in)? )?payoff *[:=]? *{_NUMBER}", re.IGNORECASE
+)
+_GROSS = re.compile(
+    rf"\b(?:{BEFORE_CONTRIBUTIONS}|(?:does not|doesn't) include (?:your |a )?{_EQUITY}|"
+    r"trade(?:[ -]?in)?(?: and loan)? (?:is |are )?(?:both )?separate|pre[ -]trade)\b",
+    re.IGNORECASE,
+)
+
+
+def trade_basis(text: str) -> re.Match[str] | None:
+    """An amount and payoff on the same quote need a clear pre-trade basis."""
+    if applied := _TRADE_OFFSET.search(text):
+        return applied
+    if _PAYOFF.search(text) and not any(
+        "trade" in match[0].casefold() for match in _GROSS.finditer(text)
+    ):
+        return _TRADE_AMOUNT.search(text)
+    return None
+
+
+EXTRA_PAYMENT = re.compile(
+    rf"\b(?:{_DOWN}|(?:booking|reservation|hold) (?:fee|payment)|{_NUMBER} due (?:now|today)) "
+    r"(?:(?:is|will be) )?(?:extra|additional|in addition to|separate from (?:this|the) (?:amount|price|total)|"
+    r"(?:does not|doesn't) (?:count toward|reduce))\b",
+    re.IGNORECASE,
+)
 PREPAID = re.compile(
     rf"\b(?:{_APPLIED}|after) +{_OBJECT}(?:(?:initial )?payment of |applied )?(?:{_NUMBER} )?"
     rf"(?:{_DOWN}|initial payment|(?:cash )?due at (?:signing|delivery))\b|"

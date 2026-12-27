@@ -40,6 +40,16 @@ def test_deposit_request_cites_the_hold_without_inventing_refund_rights():
         "We'll need a $500 hold on your card.",
         "To reserve it, pay the deposit here.",
         "Deposit of $500 required to lock the price.",
+        "A $1,000 deposit must be paid today to hold the car.",
+        "We need a $1,500 nonrefundable deposit in addition to this total, no refunds.",
+        "Send a $1,000 deposit now — no refunds, no exceptions.",
+        "Please make your $1,000 deposit now.",
+        "Can you put $500 down now to lock in this price?",
+        "I can place this on hold with a $500 reservation fee.",
+        "Send $500 on your card to take this car off the market.",
+        "A non-refundable reservation fee - $1,000.00 due today.",
+        "A $500 deposit is due now, no later than 4 pm.",
+        "No credit card required, but please send a $500 deposit to reserve.",
     ],
 )
 def test_asks_about_deposits_even_when_dealer_calls_them_refundable(text):
@@ -57,6 +67,15 @@ def test_asks_about_deposits_even_when_dealer_calls_them_refundable(text):
         "Please hold while we confirm your credit.",
         "We have your card on file.",
         "OTD $20,000 before any deposit.",
+        "You already paid the deposit to hold it.",
+        "Your deposit has been paid.",
+        "We don't need any deposit to hold the car.",
+        "The reservation fee has been waived.",
+        "Please do not send a deposit.",
+        "We require no deposit to reserve.",
+        "Put $500 down now on your monthly financing example.",
+        "No obligation to pay a deposit.",
+        "Send your ID to hold the car.",
     ],
 )
 def test_does_not_infer_a_request_from_mentioning_a_deposit(text):

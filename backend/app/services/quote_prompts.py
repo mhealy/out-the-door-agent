@@ -10,24 +10,34 @@ from decimal import Decimal
 from app.domain.buyer import PaymentPitch
 from app.services.quote_excerpts import DealerText
 
+_DOLLARS = r"\$\s*(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,8})(?:\.\d{1,2})?"
+_HOLD = r"(?:deposit|(?:hold|reservation|booking) (?:payment|fee)|hold on (?:your |a |the )?(?:credit )?card)"
 _DEPOSIT = re.compile(
-    r"\bdeposit\b|\bhold on (?:your |a |the )?(?:credit )?card\b", re.IGNORECASE
+    rf"\b{_HOLD}\b|"
+    rf"\b(?:put|pay|send|charge) {_DOLLARS} (?:[\w-]+ ){{0,6}}"
+    r"(?:lock in|hold|reserve|secure|take (?:the |this |it )?(?:car |vehicle )?off the market)\b",
+    re.IGNORECASE,
 )
 _ASK = re.compile(
     r"\b(?:need|require[ds]?|take|reserve|place|request(?:ing)?|want|accept|send|pay|put down|"
-    r"lock in|secure|hold|card|due(?: today| now)|to order)\b",
+    r"lock in|secure|hold|card|due(?: today| now)|to order|make|must be paid)\b",
     re.IGNORECASE,
 )
+# Scope refusals to the payment. “No refunds” or “no exceptions” are reasons
+# to ask before paying. Neither cancels a request in the same sentence.
 _PAID_OR_WAIVED = re.compile(
-    r"\b(?:no|never|doesn'?t|don'?t|not required|not needed|unnecessary|waived?|"
-    r"received|already|previously|deducted|returned|paid|refunded|return of|nothing due)\b",
+    rf"\b(?:no (?:obligation to pay )?(?:(?:a|any|refundable) )?{_HOLD}|"
+    r"(?:doesn'?t|don'?t|do not|does not|never) (?:need|require|send|pay|request|take|place)|"
+    r"not (?:required|needed|necessary)|unnecessary|waived?|received|"
+    r"(?:already|previously|was|been|you) (?:paid|sent|made)|"
+    r"deducted|returned|refunded|return of|nothing due)\b",
     re.IGNORECASE,
 )
 
 
 def deposit_request(text: str) -> str | None:
     """Cite one specific request. Never infer the amount or refund rights."""
-    if not _DEPOSIT.search(text):
+    if not text:
         return None
     source = DealerText(text)
     for match in _DEPOSIT.finditer(source.normal):
@@ -38,7 +48,6 @@ def deposit_request(text: str) -> str | None:
     return None
 
 
-_DOLLARS = r"\$\s*(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,8})(?:\.\d{1,2})?"
 _PITCH = re.compile(
     rf"(?<![\w$−-])(?P<monthly>{_DOLLARS}) *(?:(?:a |per )month|/ *(?:month|mo)|monthly) *"
     rf"(?:with (?P<before>{_DOLLARS}) down )?"

@@ -238,11 +238,24 @@ _PURCHASE_REQUIRED = re.compile(
 
 def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
     text = source.normal
-    if prepaid := adjustments.PREPAID.search(prices):
+    if equity := adjustments.trade_basis(prices):
         report.partial_total = (
+            "Check whether trade equity or a payoff is already in this price. "
+            "Applying it again could count the same trade twice."
+        )
+        report.record("partial_total", source.excerpt(equity))
+    if prepaid := adjustments.PREPAID.search(prices) or adjustments.DOWN_OFFSET.search(
+        prices
+    ):
+        report.partial_total = report.partial_total or (
             "The price may already subtract a down payment or deposit."
         )
         report.record("partial_total", source.excerpt(prepaid))
+    if extra := adjustments.EXTRA_PAYMENT.search(prices):
+        report.partial_total = report.partial_total or (
+            "A deposit or down payment may be extra. Check what you will pay in total."
+        )
+        report.record("partial_total", source.excerpt(extra))
     for reason, excerpt in coverage_questions(source):
         report.partial_total = report.partial_total or reason
         report.record("partial_total", excerpt)

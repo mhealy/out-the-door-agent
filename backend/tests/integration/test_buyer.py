@@ -28,12 +28,13 @@ WRITTEN = {
 }
 
 
-def offer(identifier="one", **overrides) -> Offer:
+def offer(identifier="one", *, vin="KM8JCDD10SU000001", **overrides) -> Offer:
+    written = WRITTEN | {"source": WRITTEN["source"].replace("KM8JCDD10SU000001", vin)}
     return Offer(
         id=identifier,
-        reference="KM8JCDD10SU000001",
+        reference=vin,
         advertised_price="27999",
-        quote=Quote(**(WRITTEN | overrides)),
+        quote=Quote(**(written | overrides)),
     )
 
 
@@ -43,10 +44,16 @@ def result(*offers):
 
 def test_only_current_reviewed_written_cash_offers_enter_savings_and_ranking():
     report = result(
-        offer("no-trade", terms="trade"),
+        offer("no-trade", vin="KM8JCDD11SU000002", terms="trade"),
         Offer(id="listing", advertised_price="16000"),
-        offer("expired", expires_on="2026-08-31"),
-        offer("higher", selling_price="29000.50", claimed_otd="31200.50", source=""),
+        offer("expired", vin="KM8JCDD12SU000003", expires_on="2026-08-31"),
+        offer(
+            "higher",
+            vin="KM8JCDD13SU000004",
+            selling_price="29000.50",
+            claimed_otd="31200.50",
+            source="",
+        ),
         offer(expires_on="2026-09-01"),
     )
     assert report.best_ids == ["one"]
@@ -66,7 +73,7 @@ def test_only_current_reviewed_written_cash_offers_enter_savings_and_ranking():
 
 
 def test_rank_ties_share_first_place_and_never_claim_savings():
-    report = result(offer("a"), offer("b"))
+    report = result(offer("a"), offer("b", vin="KM8JCDD11SU000002"))
     assert report.best_ids == ["a", "b"]
     assert [item.rank for item in report.results] == [1, 1]
     assert report.savings == 0

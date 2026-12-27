@@ -23,6 +23,7 @@ from app.domain.buyer import (
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_text import Occurrence, SourceFacts, scan_source
+from app.services.vehicle_reference import find_references
 
 
 def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
@@ -191,7 +192,9 @@ def _difference(
     return Issue(code="math", detail=detail, request=request, excerpts=support)
 
 
-def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
+def _check(
+    offer: Offer, budget: Decimal | None, today: date, source: SourceFacts | None
+) -> CheckedOffer:
     quote = offer.quote
     if not quote:
         return CheckedOffer(
@@ -207,7 +210,7 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
         )
 
     issues: list[Issue] = []
-    source = scan_source(quote.source)
+    assert source is not None
     findings = source.fine_print
     issues.extend(findings.scope)
 
@@ -494,7 +497,36 @@ def _check(offer: Offer, budget: Decimal | None, today: date) -> CheckedOffer:
 
 
 def compare(request: CompareRequest, *, today: date) -> Comparison:
-    rows = [_check(item, request.budget, today) for item in request.offers]
+    rows: list[CheckedOffer] = []
+    first_seen: dict[str, str] = {}
+    conflicts = set(request.possible_revisions)
+    for item in request.offers:
+        source = scan_source(item.quote.source) if item.quote else None
+        rows.append(_check(item, request.budget, today, source))
+        if source is None:
+            continue
+        # Unlike a stock number or a VIN suffix, a full VIN identifies a
+        # vehicle across dealers. Check the text too, even if unreviewed.
+        for vin in source.identity.vins | find_references(item.reference).vins:
+            prior = first_seen.setdefault(vin, item.id)
+            if prior != item.id:
+                conflicts.update((prior, item.id))
+
+    for row in rows:
+        if row.id in conflicts:
+            row.status = "mismatch"
+            row.budget_remaining = row.finance_price = None
+            row.issues.insert(
+                0,
+                Issue(
+                    code="duplicate",
+                    detail=(
+                        "Another active quote may be for this car. Archive the outdated offer "
+                        "or correct the vehicle IDs before comparing."
+                    ),
+                ),
+            )
+
     ranked = sorted(
         row.calculated_total
         for row in rows

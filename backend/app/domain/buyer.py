@@ -73,11 +73,22 @@ class Offer(BuyerModel):
 class CompareRequest(BuyerModel):
     offers: list[Offer] = Field(max_length=25)
     budget: Price | None = None
+    # The browser can spot likely revisions using private dealer and vehicle
+    # names. Send just the affected quote IDs, never the names themselves.
+    possible_revisions: list[Identifier] = Field(default_factory=list, max_length=25)
 
     @model_validator(mode="after")
     def distinct_offers(self) -> "CompareRequest":
         if len({item.id for item in self.offers}) != len(self.offers):
             raise ValueError("Offer identifiers must be unique.")
+        revisions = set(self.possible_revisions)
+        quoted = {item.id for item in self.offers if item.quote}
+        if (
+            len(revisions) == 1
+            or len(revisions) != len(self.possible_revisions)
+            or not revisions <= quoted
+        ):
+            raise ValueError("Possible revisions must be distinct current quote IDs.")
         return self
 
 

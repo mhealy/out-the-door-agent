@@ -1,10 +1,11 @@
 import { dateText, money } from "./ui";
 import type { Check } from "./review";
-import type { Sheet } from "./visit";
+import { versionLabel, type Sheet } from "./visit";
 
 export type PocketCard = {
   sample: boolean;
   asOf: string;
+  recorded?: string;
   kind: "quote" | "questions";
   dealer: string;
   car: string;
@@ -19,7 +20,7 @@ export type PocketCard = {
 export function quoteCard(sheet: Sheet): PocketCard {
   return {
     sample: sheet.sample, asOf: sheet.asOf, kind: "quote",
-    dealer: sheet.dealer,
+    dealer: sheet.dealer, recorded: sheet.recorded,
     car: [sheet.vehicle, sheet.color].filter(Boolean).join(" · "),
     id: sheet.reference,
     heading: money(sheet.total, true),
@@ -62,11 +63,19 @@ export function questionCard(sample: boolean, asOf: string, check: Check): Pocke
     heading: "Ask before you agree", detail: "Get the full price in writing.", lines: [], outside: [], checks };
 }
 
+export function pocketFile(card: PocketCard) {
+  const file = "outthedoor-" + card.kind + "-" + card.asOf;
+  if (!card.recorded) return file;
+  const iso = new Date(card.recorded).toISOString();
+  return file + "-" + iso.slice(0, 10).replaceAll("-", "") + "-" + iso.slice(11).replace(/\D/g, "");
+}
+
 export function pocketText(card: PocketCard) {
   const quote = card.kind === "quote";
   return [
     (card.sample ? "Sample · " : "") + (quote ? "Written cash quote" : "Questions only · Price not verified"),
     "OutTheDoor · Snapshot · " + dateText(card.asOf) + " UTC",
+    versionLabel(card.recorded),
     card.dealer, card.car, card.id && "VIN or stock · " + card.id, card.heading, card.detail,
     ...card.lines.map(({ name, cost }) => name + "    " + cost),
     ...(card.outside.length ? ["Optional items excluded", ...card.outside] : []),

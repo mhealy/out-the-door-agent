@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeft, ClipboardCheck, Printer, ShieldCheck } from "luci
 
 import { quoteBasis } from "./continuity";
 import { CopyButton, dateText, money, Pending } from "./ui";
-import { prepareSheet, sheetText, type Sheet } from "./visit";
+import { prepareSheet, sheetText, versionLabel, type Sheet } from "./visit";
 import { PocketButton } from "./Pocket";
 import { auditOrder, type Addition, type Mark } from "./order";
 import { useVisits } from "./VisitMemory";
@@ -64,6 +64,7 @@ function Visit({ sheet, openContract, order }: {
           <div>
             <p className="kicker">{sheet.sample && "Sample · "}Checked {dateText(sheet.asOf)}</p>
             <h2>{sheet.dealer}</h2>
+            {sheet.recorded && <p>{versionLabel(sheet.recorded)}</p>}
             <p>{[sheet.vehicle, sheet.color].filter(Boolean).join(" · ")}</p>
             {sheet.reference && <p className="visit-id">VIN or stock · {sheet.reference}</p>}
           </div>

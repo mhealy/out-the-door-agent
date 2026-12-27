@@ -138,3 +138,20 @@ describe("negotiating a reviewed offer", () => {
     expect(dealerMessage(unresolved, "negotiate")).not.toContain("$38,900.05");
   });
 });
+
+it("distinguishes prices recorded the same day without putting an amount, ID or dealer in the filename", async () => {
+  const { pocketFile } = await import("./pocket");
+  const morning = "2026-09-18T14:31:55.022Z";
+  const afternoon = "2026-09-18T16:31:55.022Z";
+  const copy = (quoteAt: string, updated: string) => {
+    const sheet = prepareSheet({ ...current, quoteAt, updated }, "2026-09-20", false)!;
+    return { text: sheetText(sheet), card: quoteCard(sheet) };
+  };
+  const before = copy(morning, afternoon), after = copy(afternoon, afternoon);
+  expect(pocketText(before.card)).toContain("Recorded Sep 18, 2026 · 14:31:55 UTC");
+  expect(before.text).toContain("Recorded Sep 18, 2026 · 14:31:55 UTC");
+  expect(pocketText(after.card)).toContain("Recorded Sep 18, 2026 · 16:31:55 UTC");
+  expect(pocketFile(before.card)).toBe("outthedoor-quote-2026-09-20-20260918-143155022");
+  expect(pocketFile(after.card)).not.toEqual(pocketFile(before.card));
+  expect(pocketFile(copy(morning, "2026-09-20T00:00:00.001Z").card)).toEqual(pocketFile(before.card));
+});

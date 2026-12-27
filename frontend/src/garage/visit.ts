@@ -45,15 +45,25 @@ export function prepareSheet(entry: Entry, asOf: string, sample: boolean) {
   // leave out the budget, other offers, quote text, and the buyer's notes.
   return {
     dealer, vehicle, color, reference, sample, asOf, lines, excluded, total: quote.claimed_otd,
+    ...(!sample && (entry.quoteAt || entry.updated) ? { recorded: entry.quoteAt || entry.updated } : {}),
     validity: check.valid_through ? `Valid through ${dateText(check.valid_through)}` : "Confirm when this price expires.",
   };
 }
 
 export type Sheet = NonNullable<ReturnType<typeof prepareSheet>>;
 
+// This identifies the buyer's saved version. It says nothing about when
+// the dealer issued, revised or last confirmed the terms.
+export function versionLabel(recorded?: string) {
+  if (!recorded) return "";
+  const iso = new Date(recorded).toISOString();
+  return "Recorded " + dateText(iso.slice(0, 10)) + " · " + iso.slice(11, 19) + " UTC";
+}
+
 export function sheetText(sheet: Sheet) {
   return [
     `${sheet.sample ? "Sample · " : ""}Written cash quote · Checked ${dateText(sheet.asOf)}`,
+    ...(sheet.recorded ? [versionLabel(sheet.recorded)] : []),
     sheet.dealer,
     [sheet.vehicle, sheet.color, sheet.reference].filter(Boolean).join(" · "),
     "",

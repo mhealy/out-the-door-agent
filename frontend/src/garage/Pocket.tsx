@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Download, FileText, Smartphone } from "lucide-react";
-import { pocketText, quoteCard, type PocketCard } from "./pocket";
+import { pocketFile, pocketText, quoteCard, type PocketCard } from "./pocket";
 import { pocketImage } from "./pocketImage";
 import { Modal } from "./ui";
 import type { Sheet } from "./visit";
@@ -29,7 +29,7 @@ function Card({ card: initial }: { card: PocketCard }) {
     };
   }, [card, text]);
 
-  const file = `outthedoor-${card.kind}-${card.asOf}`;
+  const file = pocketFile(card);
   return <div className="pocket stack">
     <p>{card.kind === "quote"
       ? "Save the original quote with the vehicle and item details shown below. Your budget, notes and order entries stay out."

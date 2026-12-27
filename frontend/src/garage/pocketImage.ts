@@ -1,3 +1,4 @@
+import { versionLabel } from "./visit";
 import { type PocketCard, splitLines } from "./pocket";
 import { dateText } from "./ui";
 
@@ -68,6 +69,7 @@ function layout(ctx: CanvasRenderingContext2D, card: PocketCard, paint: boolean)
   if (card.dealer) paragraph(card.dealer, 21, 700, "#ffffff", 28);
   if (card.car) paragraph(card.car, 16, 560, "#eef9f7", 22);
   if (card.id) paragraph("VIN or stock · " + card.id, 15, 560, "#eef9f7", 21);
+  if (card.recorded) paragraph(versionLabel(card.recorded), 14, 540, "#dcf3ec", 20);
   y += 10;
   paragraph(card.detail, 15, 620, "#ddf5cc", 21);
   y += 21;

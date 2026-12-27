@@ -106,7 +106,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     try {
       // Send only the quote for a fresh comparison after explicit review.
       // Keep the original worksheet unreviewed for any later garage save.
-      const verified = { ...item, offer: { ...item.offer, quote: { ...quote, reviewed: true } } };
+      const verified = { ...item, quoteAt: new Date().toISOString(), offer: { ...item.offer, quote: { ...quote, reviewed: true } } };
       const checked = await compare({ ...original, listings: [verified], budget: null });
       const sheet = prepareSheet({ ...verified, check: checked.results[0] }, checked.as_of, false);
       if (!sheet || sheet.asOf !== day) {

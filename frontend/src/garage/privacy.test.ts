@@ -1,7 +1,38 @@
 import { describe, expect, it } from "vitest";
 
-import { blankListing, blankQuote, type Listing } from "./model";
-import { clearHistoryText, findDetails, removeDetails } from "./privacy";
+import { blankListing, blankPlan, blankQuote, type Listing } from "./model";
+import { clearHistoryText, findDetails, removeDetails, restoreSelection } from "./privacy";
+
+describe("reviewing an import on the current device", () => {
+  const updated = "2026-05-01T12:00:00Z";
+  const quote = { ...blankQuote(), reviewed: true, source: "Email buyer@example.org. OTD $40,000", claimed_otd: "40000" };
+  const saved = { ...blankListing(), vehicle: "Atlas", dealer: "One", updated, quoteAt: updated,
+    offer: { id: "car", reference: "ABC123", advertised_price: "37500", quote } };
+  const alternative = { ...saved, dealer: "Two", offer: { ...saved.offer, id: "two" } };
+  const archived = { ...saved, dealer: "Old", offer: { ...saved.offer, id: "archived" } };
+  const plan = { ...blankPlan(), name: "My car", budget: "41000", listings: [saved, alternative],
+    archive: [{ listing: archived, at: updated, reason: "sold" as const }] };
+  it("leaves the original intact and omits selected records from the new copy", () => {
+    const changed = restoreSelection(plan, { excluded: ["two"], omitBudget: true, text: new Map([["car", "OTD $40,000"]]) });
+    expect(changed.budget).toBeNull();
+    expect(changed.listings).toHaveLength(1);
+    const [car] = changed.listings;
+    expect(car.offer.quote).toEqual({ ...quote, reviewed: false, source: "OTD $40,000" });
+    expect(car.quoteAt ?? car.updated).not.toBe(updated);
+    expect(JSON.stringify(car)).not.toContain("buyer@");
+    expect(car.history).toHaveLength(0);
+    expect(changed.archive).toEqual(plan.archive);
+    expect(plan.listings[0]).toEqual(saved);
+    expect(plan.listings).toHaveLength(2);
+    expect(plan.budget).toBe("41000");
+  });
+  it("does not demote or edit intact quotes, even if their text was viewed", () => {
+    const same = restoreSelection(plan, { excluded: [], omitBudget: false, text: new Map([["car", quote.source]]) });
+    expect(same).toEqual(plan);
+    expect(restoreSelection(plan, { excluded: [], omitBudget: true, text: new Map([["car", ""]]) })
+      .listings[0].offer.quote).toMatchObject({ source: "", reviewed: false });
+  });
+});
 
 describe("redacting a local transcript", () => {
   const original = "📋 Email t.buyer+dad@example.test or T.Buyer+dad@example.test.\n" +

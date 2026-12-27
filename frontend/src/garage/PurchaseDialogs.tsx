@@ -7,6 +7,7 @@ import { markUrl, portable } from "./edition";
 import { download, readBackup, readRecovery, type Recovery } from "./library";
 import { blankPlan, exampleId, type Plan } from "./model";
 import { Alert, dateText, Modal, money, MoneyField } from "./ui";
+import { RestoreCopy } from "./RestoreCopy";
 import type { Panel } from "./workspace";
 
 type Props = {
@@ -71,6 +72,18 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
   }
 
   if (panel.kind === "library") {
+    function cancel() {
+      setRestore(null);
+      setError("");
+    }
+    if (restore) return <Modal key={restore.id} title={`Restore ${restore.name}?`} eyebrow="Review backup"
+      onClose={close} onBack={cancel} busy={pending}>
+      <div className="modal-body stack">
+        <RestoreCopy source={restore} pending={pending} cancel={cancel} onRestore={(copy) =>
+          void run(() => commit(copy, "Purchase restored."))}/>
+        {error && <Alert>{error}</Alert>}
+      </div>
+    </Modal>;
     const importFile = async (selected: File) => {
       setError("");
       setRestore(null);
@@ -103,8 +116,8 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
                     download(file, `outthedoor-recovery-${index + 1}.json`, "application/json")}>
                     <Download/>Save recovery file
                   </button> : <p className="hint">This record can’t be saved to a JSON file.</p>}
-                  {candidate && <button className="btn primary" disabled={pending} onClick={() =>
-                    void run(() => commit(candidate, "Recovered a copy. Review each offer before comparing."))}>Recover a copy</button>}
+                  {candidate && <RestoreCopy source={candidate} pending={pending} onRestore={(copy) =>
+                    void run(() => commit(copy, "Recovered a copy. Review each offer before comparing."))}/>}
                 </div>;
               })}
             </>}
@@ -135,11 +148,6 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
           if (selected) void importFile(selected);
         }} />
         {error && <Alert>{error}</Alert>}
-        {restore && <div className="inset stack">
-          <strong>Restore {restore.name}?</strong>
-          <p>A new copy with {savedCount(restore)} will be added to this {portable ? "tab" : "browser"}.</p>
-          <button className="btn primary" disabled={pending} onClick={() => void run(() => commit(restore, "Purchase restored."))}>Restore a copy</button>
-        </div>}
       </div>
       <footer className="modal-actions split">
         <button type="button" className="btn ghost" onClick={() => file.current?.click()} disabled={pending}><Upload />Import backup</button>

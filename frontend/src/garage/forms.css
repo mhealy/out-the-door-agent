@@ -218,3 +218,14 @@ html:has(dialog.modal[open]) { overflow: hidden; }
   .detail-metrics strong { font-size: 15px; }
   .line-item { grid-template-columns: minmax(0, 1.5fr) minmax(0, .75fr) 36px; gap: 8px; }
 }
+
+.restore-disclosure { display: grid; gap: 9px; padding: 17px; border-radius: 12px; background: var(--mint); }
+.restore-disclosure h3 { display: flex; gap: 7px; align-items: center; }
+.restore-disclosure p, .restore-item p { line-height: 1.5; font-size: 14px; }
+.restore-copy { gap: 15px; }
+.restore-copy button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.restore-copy .button-line { justify-content: flex-end; }
+.restore-options { border: 0; margin: 0; padding: 0; min-width: 0; }
+.restore-item { gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.restore-item .check-field { background: transparent; padding: 0; }
+.restore-item .disclosure { font-size: 14px; }

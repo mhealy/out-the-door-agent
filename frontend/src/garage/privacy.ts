@@ -1,4 +1,4 @@
-import type { Listing } from "./model";
+import { updateListing, type Listing, type Plan } from "./model";
 
 export type Detail = {
   type: "Email" | "Phone" | "Social Security number";
@@ -58,4 +58,20 @@ export function clearHistoryText(listing: Listing): Listing {
     history: listing.history.map((item) => item.quote.source
       ? { ...item, quote: { ...item.quote, source: "" } } : item),
   };
+}
+
+export type ImportEdits = { excluded: string[]; omitBudget: boolean; text: Map<string, string> };
+
+// Make edits before a new record exists. Never copy the original transcript
+// into the new quote's history or inherit buyer review on altered evidence.
+export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
+  const listings = plan.listings.filter(({ offer }) => !edits.excluded.includes(offer.id)).map((item) => {
+    const { offer } = item;
+    const source = edits.text.get(offer.id);
+    if (source == null || !offer.quote || source === offer.quote.source) return item;
+    const edited = { ...offer, quote: { ...offer.quote, source, reviewed: false } };
+    const updated = updateListing(item, { ...item, offer: edited });
+    return { ...updated, history: item.history };
+  });
+  return { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
 }

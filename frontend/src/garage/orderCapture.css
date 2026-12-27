@@ -56,3 +56,14 @@
   padding: 15px; font-size: 14px;
 }
 .order-group button { justify-self: start; }
+
+.order-identity { display: grid; gap: 14px; }
+.order-identity legend { font-size: 16px; font-weight: 650; padding: 0; }
+.order-identity fieldset { min-inline-size: 0; }
+.order-identity p.hint { margin: 4px 0 8px; }
+.order-identity label {
+  display: flex; align-items: center; gap: 10px; padding: 11px 13px; margin-top: 7px;
+  overflow-wrap: anywhere; cursor: pointer; border: 1px solid #c4d1ca; border-radius: 11px;
+}
+.order-identity input { flex-shrink: 0; accent-color: var(--green); width: 18px; height: 18px; margin: 0; }
+.order-identity label:has(input:checked) { border-color: var(--green); background: var(--soft); }

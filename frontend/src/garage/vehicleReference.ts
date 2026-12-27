@@ -29,17 +29,24 @@ export function differingPositions(first: string, second: string) {
 // Clues for private inbox and order review only. No guessing a reference
 // from isolated numbers, no matching on a suffix and no automatic filing.
 export function mentionedReferences(text: string) {
+  return orderIdentifiers(text).ids;
+}
+
+export function orderIdentifiers(text: string) {
   const labels = /\b(?:VIN|STOCK|STK\b\.?)(?=[ \t#:])[ \t]*(?:(?:NUMBER|NO\b\.?|IS)(?=[ \t#:])[ \t]*)?(?:[:#][ \t]*){0,2}([A-Z0-9]+(?:[./_-][A-Z0-9]+)*)/g;
   const ids = new Set<string>();
+  let incomplete = false;
   const source = printed(text);
   for (const match of source.matchAll(labels)) {
     const raw = match[1];
     if (/IN[ \t]+$/.test(source.slice(Math.max(0, match.index - 8), match.index)) && /^STOCK\s+\d/.test(match[0])) continue;
     if (raw.length < 2 || raw.length > 32 || !/\d/.test(raw)) continue;
     if (/^[,.:]\d/.test(source.slice(match.index + match[0].length)) || /^\d+\.\d{2}$/.test(raw)) continue;
-    ids.add(referenceKey(raw));
+    const key = referenceKey(raw);
+    if (match[0].startsWith("VIN") && !looksLikeVin(key)) incomplete = true;
+    ids.add(key);
   }
-  return [...ids];
+  return { ids: [...ids], incomplete };
 }
 
 // 49 CFR Part 565. A matching check digit is no guarantee of authenticity.

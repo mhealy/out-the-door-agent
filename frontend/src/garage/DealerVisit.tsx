@@ -84,11 +84,11 @@ function Visit({ sheet, openContract, order }: {
     </div>
     {reading && <Suspense fallback={<Pending>Opening the order reader…</Pending>}>
       <OrderCapture sheet={sheet} replacing={!!(started || id || amount)}
-        close={() => read(false)} apply={(next) => {
+        close={() => read(false)} apply={(next, reference) => {
           setMarks(next.marks);
           setAdditions(next.additions);
           setAmount(next.amount);
-          setId("");
+          setId(reference);
           read(false);
           requestAnimationFrame(() => jumpTo("order-total"));
         }}/>

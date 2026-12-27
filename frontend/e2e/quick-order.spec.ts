@@ -141,9 +141,10 @@ for (const swap of [false, true]) {
     await expect(dialog(page)).toContainText("Title fee");
     await assertFits();
     await expect(dialog(page)).toContainText(swap ? "$1,330.00" : "$2,225.00");
+    await dialog(page).getByRole("radio", { name: "Use order ID PS415" }).check();
     await page.getByRole("checkbox", { name: /I checked each selection/ }).check();
     await b(page, "Apply to order check").click();
-    await f(page, "VIN or stock number on order").fill("PS415");
+    await expect(f(page, "VIN or stock number on order")).toHaveValue("PS415");
     const result = page.getByRole("region", { name: "Order breakdown" });
     await expect(result).toContainText("$29,500.00");
     if (swap) {

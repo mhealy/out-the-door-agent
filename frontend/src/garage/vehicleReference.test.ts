@@ -48,3 +48,13 @@ describe("vehicle identifiers on buyer paperwork", () => {
     expect(vinWarning(vin, "Accord")).toBeNull();
   });
 });
+
+it("keeps incomplete VINs and visibly split numbers out of one-click order ID choices", async () => {
+  const { orderIdentifiers } = await import("./vehicleReference");
+  expect(orderIdentifiers("Buyer order VIN #1HGCM82633A004352\nOTD $40000")).toEqual({ ids: [vin], incomplete: false });
+  expect(orderIdentifiers("Buyer order VIN: 1HGCM8263 3A004352\nTotal $123")).toMatchObject({ incomplete: true });
+  expect(orderIdentifiers("VIN: 004352. Selling price $20,000.")).toMatchObject({ incomplete: true });
+  expect(orderIdentifiers("Manufacturer VIN: #JT123\nRegistration fee $125")).toMatchObject({ incomplete: true });
+  expect(orderIdentifiers("Stock #PS415\nRegistration $3")).toEqual({ ids: ["PS415"], incomplete: false });
+  expect(orderIdentifiers("Stock #PS415 and other stock PS416.")).toEqual({ ids: ["PS415", "PS416"], incomplete: false });
+});

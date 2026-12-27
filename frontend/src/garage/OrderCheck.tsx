@@ -13,7 +13,7 @@ export function jumpTo(id: string) {
   target?.scrollIntoView({ block: "start" });
 }
 
-function ReferenceMismatch({ quoted, supplied }: { quoted: string; supplied: string }) {
+export function ReferenceMismatch({ quoted, supplied }: { quoted: string; supplied: string }) {
   const changed = differingPositions(quoted, supplied);
   const position = changed.length === 1 ? "Position " + changed[0] + " differs."
     : changed.length > 1 ? "Positions " + changed.join(", ") + " differ."
@@ -47,7 +47,7 @@ export function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId
       <button className="btn tinted" onClick={read}><FileSearch/>Read an order</button>
       <span className="hint">Photo, PDF or text · On this device</span>
     </div>
-    <MoneyField label="Buyer’s order total" positive value={amount} onChange={setAmount} placeholder={money(sheet.total, true)}/>
+    <MoneyField label="Buyer’s order total" positive value={amount} onChange={setAmount} placeholder="Enter total from order"/>
     <div role="status">
       {amount && (delta === null ?
         <p className="visit-notice caution">Enter a positive amount with up to two decimal places.</p>
@@ -62,7 +62,7 @@ export function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId
     {sheet.reference ? <>
       <label className="field">VIN or stock number on order
         <input value={id} onChange={(event) => setId(event.target.value)} autoComplete="off" spellCheck={false}
-          maxLength={60} placeholder={sheet.reference}/>
+          maxLength={60} placeholder="Enter ID from order"/>
       </label>
       <div role="status">
         {reference === "same" ? <p className="visit-notice"><BadgeCheck/>Vehicle ID matches.</p>

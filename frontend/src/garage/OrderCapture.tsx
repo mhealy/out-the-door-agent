@@ -8,6 +8,8 @@ import {
 } from "./orderCapture";
 import { cents } from "./model";
 import { suggestedGroups, toggleGroup } from "./orderGrouping";
+import { OrderIdentity, type OrderIdChoice } from "./OrderIdentity";
+import { orderIdentifiers } from "./vehicleReference";
 import { OrderSubtotal } from "./OrderSubtotal";
 import { Alert, Modal, money } from "./ui";
 import type { Sheet } from "./visit";
@@ -129,7 +131,7 @@ function Selection({ sheet, order, replacing }: { sheet: Sheet; order: CapturedO
 }
 
 export default function OrderCapture({ sheet, replacing, apply, close }: {
-  sheet: Sheet; replacing: boolean; apply: (order: CapturedOrder) => void; close: () => void;
+  sheet: Sheet; replacing: boolean; apply: (order: CapturedOrder, reference: string) => void; close: () => void;
 }) {
   const [source, setSource] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,6 +141,9 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
   const [choices, update] = useState<Choice[]>([]);
   const [undo, remember] = useState<{ choices: Choice[]; count: number }>();
   const batch = unchangedLines(numbers, sheet, choices);
+  const [identity, choose] = useState<OrderIdChoice>("");
+  const { ids, incomplete } = orderIdentifiers(stage !== "text" && sheet.reference ? source : "");
+  const singleId = !incomplete && ids.length === 1;
   const [checked, confirm] = useState(false);
   const start = useRef<HTMLDivElement>(null);
   const { problem, result, remaining, count } = capturePreview(sheet, numbers, choices);
@@ -169,9 +174,9 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
       <div className="modal-body stack">
         <p className="capture-info"><ShieldCheck/>Check itemized prices without uploading your order. Your quote won’t change.</p>
         <DocumentEntry purpose="order" source={source} onReset={() => warn("")} busy={busy} setBusy={setBusy}
-          onText={(value) => { setSource(value); remember(undefined); update([]); setNumbers([]); }}>
+          onText={(value) => { setSource(value); choose(""); remember(undefined); update([]); setNumbers([]); }}>
           {({ disabled, prepare }) => <>
-            <p className="hint">Look for a $ sign or two decimal places. The reader can miss lines. It won’t check contract terms or identify the vehicle for you.</p>
+            <p className="hint">Look for a $ sign or two decimal places. The reader can miss lines. Verify the vehicle and contract terms yourself.</p>
             <button type="button" className="btn primary capture-find" disabled={disabled} onClick={() => {
               prepare(); find();
             }}><FileSearch/>Find amounts</button>
@@ -182,6 +187,7 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
     </div>
     {stage === "matches" && <>
       <div className="modal-body stack">
+        <OrderIdentity quoted={sheet.reference} ids={ids} incomplete={incomplete} choice={identity}/>
         <p>Choose a line for each amount. Use the total before trade, down payment and interest. Leave out loan figures and unrelated amounts.</p>
         <p className="hint">Suggestions use the printed labels. The menu shows quoted prices for reference. Check every match against the order.</p>
         {(undo || batch.count > 1) && <div className="button-line">
@@ -205,15 +211,18 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
     {stage === "review" && result && <>
       <div className="modal-body stack">
         <h3>{count} selected · {numbers.length - count} left out</h3>
+        <OrderIdentity quoted={sheet.reference} ids={ids} incomplete={incomplete} choice={identity}
+          onChoose={(next) => { choose(next); confirm(false); }}/>
         <Selection sheet={sheet} order={result} replacing={replacing}/>
         <label className="check-field">
           <input type="checkbox" checked={checked} onChange={(e) => confirm(e.target.checked)}/>
-          <span><strong>I checked each selection against the order</strong>Use these amounts for this visit only.</span>
+          <span><strong>I checked each selection against the order</strong>Use these choices for this visit only.</span>
         </label>
       </div>
       <footer className="modal-actions capture-actions">
         <button className="btn ghost" onClick={() => go("matches")}><ArrowLeft/>Back to matches</button>
-        <button className="btn primary" disabled={!checked} onClick={() => apply(result)}>
+        <button className="btn primary" disabled={!checked || (singleId && !identity)}
+          onClick={() => apply(result, identity === "use" && singleId ? ids[0] : "")}>
           <Check/>{replacing ? "Replace order check" : "Apply to order check"}
         </button>
       </footer>

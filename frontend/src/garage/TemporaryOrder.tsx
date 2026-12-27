@@ -27,8 +27,8 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
   const patch = (data: Partial<OrderInputs>) => update({ ...inputs, ...data });
   if (capturing) return <Suspense fallback={<Pending>Opening order reader…</Pending>}>
     <OrderCapture sheet={sheet} replacing={orderStarted(inputs)} close={() => capture(false)}
-      apply={(result) => {
-        update({ ...result, id: "" });
+      apply={(result, id) => {
+        update({ ...result, id });
         capture(false);
       }}/>
   </Suspense>;
@@ -39,7 +39,7 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
           <p className="kicker">Reviewed quote{sheet.reference && " · " + sheet.reference}</p>
           <strong>{money(sheet.total, true)}</strong>
         </div>
-        <span>{audit.checked} of {sheet.lines.length} checked</span>
+        <span>{audit.checked} of {sheet.lines.length} prices checked</span>
       </div>
       <OrderCheck temporary sheet={sheet} audit={audit} amount={amount} setAmount={(value) => patch({ amount: value })}
         id={id} setId={(value) => patch({ id: value })} read={() => capture(true)} started={orderStarted(inputs)}/>

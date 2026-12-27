@@ -165,7 +165,8 @@ test("a matching disclosure cannot conceal the order gap or a different vehicle"
   for (const line of await checks.all()) await line.check();
   await field(page, "Buyer’s order total").fill("41315");
   const id = field(page, "VIN or stock number on order");
-  const vin = await id.getAttribute("placeholder");
+  await expect(page.locator(".visit-id")).toContainText("EV-240");
+  await expect(id).toBeEmpty();
   await id.fill("PRIVATE-ORDER-ID");
   await button(page, "Check a loan contract").click();
   const alert = page.getByRole("region", { name: "Order still needs review" });
@@ -194,7 +195,7 @@ test("a matching disclosure cannot conceal the order gap or a different vehicle"
   expect(pdf).not.toMatch(/41,315|PRIVATE-ORDER|10,315.*budget/);
   await button(page, "Back to visit").click();
   await expect(id).toHaveValue("PRIVATE-ORDER-ID");
-  await id.fill(vin!);
+  await id.fill("EV-240");
   await field(page, "Buyer’s order total").fill("40315");
   await button(page, "Check a loan contract").click();
   await expect(result(page)).toContainText("All three totals agree");

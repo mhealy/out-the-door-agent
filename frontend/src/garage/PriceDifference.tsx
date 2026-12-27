@@ -54,7 +54,7 @@ export function PriceDifference({ gap }: { gap: Gap }) {
         </div>)}
       </dl>
       {caution && <p className="gap-warning">{cautionText[caution]}</p>}
-      {over && <p className="gap-warning">Both prices exceed your budget. Even the lower price is <strong>{money(-remaining / 100)} over budget</strong>.</p>}
+      {over && <p className="gap-warning screen-only">Both prices exceed your budget. Even the lower price is <strong>{money(-remaining / 100)} over budget</strong>.</p>}
       {gap.canMatch && <label className="gap-check screen-only">
         <input type="checkbox" checked={checked} onChange={(event) => confirm(event.target.checked)}/>
         <span>I checked the trim, mileage, condition and registration terms. These cars are comparable for a price match.</span>

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expectAccessible, printedText } from "./inspection";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -95,6 +96,21 @@ test("the overview warns about a different trim before calling the gap savings",
   await expect(page.getByRole("heading", { name: /Save .99.99/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Price gap.*99.99/ })).toBeVisible();
   await expect(page.getByText(/Different vehicle descriptions/)).toBeVisible();
+});
+
+test("personal budget stays visible on screen and out of both comparison exports", async ({ page }) => {
+  await restore(page, { budget: "20499.99" });
+  await expect(page.getByRole("table")).toContainText("Budget left");
+  await expect(region(page)).toContainText("$4,500 over budget");
+  const copy = await printedText(page, 1);
+  expect(copy).toContain("Elm");
+  expect(copy).not.toMatch(/budget|4,500|4,600|20,499|Private inspection/i);
+  const download = page.waitForEvent("download");
+  await button(page, "Export CSV").click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  expect(csv).toContain("Elm");
+  expect(csv).not.toMatch(/budget|4500|4600|20499|Private inspection/i);
+  await expect(page.getByText(/Print and CSV leave out your budget/)).toBeVisible();
 });
 
 test("a budget shortfall leads to a private price request and suppresses the visit and price match shortcuts", async ({ page }) => {

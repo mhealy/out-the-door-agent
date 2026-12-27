@@ -18,6 +18,35 @@ async function onPage(page: Page, original: string) {
   expect(state).not.toMatch(/Private|reply|24444|24,500|27,125|40,300|Dealer name|32111/);
 }
 
+test("keyboard focus stays visible above the fold at 400 percent zoom", async ({ page, isMobile }) => {
+  // Short viewports represent a keyboard user at high zoom on both form factors.
+  await page.setViewportSize({ width: 320, height: isMobile ? 256 : 180 });
+  await page.goto("/");
+  await b(page, "Check a quote").click();
+  await f(page, "Dealer text").fill(evidence);
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await f(page, "Dealer name").fill("Zoom Motors");
+  await f(page, "Vehicle").fill("Civic");
+  await b(page, "Save offer").click();
+  await page.getByRole("button", { name: /Review Zoom Motors/ }).click();
+  await b(page, "Draft message").click();
+  const checkbox = page.getByRole("checkbox", { name: /I sent this message/ });
+  await b(page, "Close").focus();
+  for (let index = 0; index < 14; index++) {
+    await page.keyboard.press("Tab");
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    if (await checkbox.evaluate((el) => document.activeElement === el)) break;
+  }
+  await expect(checkbox).toBeFocused();
+  expect(await checkbox.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    return document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) === el;
+  })).toBe(true);
+  await page.keyboard.press("Space");
+  await expect(checkbox).toBeChecked();
+});
+
 test("Escape restores keyboard focus across rows and chained garage dialogs", async ({ page }) => {
   await page.goto("/");
   const houston = page.getByRole("button", { name: /Review Houston Hyundai/ });

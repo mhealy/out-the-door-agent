@@ -208,6 +208,11 @@ html:has(dialog.modal[open]) { overflow: hidden; }
   .offer-detail { gap: 18px; }
   .modal-head .kicker { max-height: 34px; overflow: auto; }
 }
+/* At high zoom a sticky header and footer can cover the focused control. */
+@media screen and (max-height: 420px) {
+  .modal { scroll-padding-block: 12px; }
+  .modal-head, .modal-actions { position: static; }
+}
 @media (max-width: 390px) {
   .modal { --gutter: 15px; }
   .modal-actions { gap: 6px; }

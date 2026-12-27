@@ -10,9 +10,10 @@ import { priceGap, sameDealer } from "./priceGap";
 import { PriceDifference } from "./PriceDifference";
 import { dateText, money, Status } from "./ui";
 import { eligibleTotal, sortedEntries, useGarage, type Entry } from "./workspace";
+import { visitPath } from "./visit";
 import { exportRows } from "./worksheet";
 
-type Row = { label: string; value: (e: Entry) => string | null; style?: string };
+type Row = { label: string; value: (e: Entry) => string | null; style?: string; private?: boolean };
 
 function useNarrowScreen() {
   const query = "(max-width: 700px)";
@@ -45,24 +46,26 @@ const prices: Row[] = [
   { label: "Calculated total", value: ({ check }) => check.calculated_total, style: "calculated" },
   { label: "Written total", value: ({ offer }) => offer.quote?.claimed_otd ?? null, style: "written" },
   { label: "Change vs. listing", value: ({ check }) => check.delta_from_listing },
-  { label: "Budget left", value: ({ check }) => check.budget_remaining },
+  { label: "Budget left", private: true, value: ({ check }) => check.budget_remaining },
   { label: "Optional · excluded", value: ({ check }) => check.subtotals.optional },
 ];
 
+const exportPrices = prices.filter((row) => !row.private);
+
 function csv(entries: Entry[]) {
   return exportRows([
-    ["Dealer", "Vehicle", "Color", "VIN or stock", "Status", "Cash rank", ...prices.map((r) => r.label), "Terms", "Valid through", "Checks"],
+    ["Dealer", "Vehicle", "Color", "VIN or stock", "Status", "Cash rank", ...exportPrices.map((r) => r.label), "Terms", "Valid through", "Checks"],
     ...entries.map((e) => [e.dealer, e.vehicle, e.color, e.offer.reference, e.check.status,
-      e.check.rank ? String(e.check.rank) : null, ...prices.map((r) => r.value(e)),
+      e.check.rank ? String(e.check.rank) : null, ...exportPrices.map((r) => r.value(e)),
       termsText(e.check.effective_terms, e.check.restrictions), e.check.valid_through,
       e.check.issues.map((issue) => issue.detail).join(" ")]),
   ]);
 }
 
-function ComparisonTable({ entries }: { entries: Entry[] }) {
+function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: boolean }) {
   const { show, plan, report } = useGarage();
-  const rows = prices.filter((r) => r.style === "written" || r.style === "calculated" || entries.some((entry) => r.value(entry) != null));
-  const best = (e: Entry) => e.check.rank === 1 && report.savings !== null && Number(e.check.budget_remaining) >= 0;
+  const rows = (printing ? exportPrices : prices).filter((r) => r.style === "written" || r.style === "calculated" || entries.some((entry) => r.value(entry) != null));
+  const best = (e: Entry) => e.check.rank === 1 && report.savings !== null && (printing || Number(e.check.budget_remaining) >= 0);
   return <table className="price-table">
     <caption className="sr-only">Itemized dealer offers in US dollars</caption>
     <thead><tr>
@@ -93,7 +96,7 @@ function ComparisonTable({ entries }: { entries: Entry[] }) {
         {entries.map((e) => <td key={e.offer.id}>
           {e.check.rank
             ? <strong>{best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
-                Number(e.check.budget_remaining) < 0 ? "Over budget" : report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
+                !printing && Number(e.check.budget_remaining) < 0 ? "Over budget" : report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
             : <ul>{e.check.issues.map((item) => <li key={item.code}>{item.detail}</li>)}</ul>}
         </td>)}
       </tr>
@@ -127,6 +130,7 @@ export default function Comparison() {
   const gap = priceGap(first, second, plan.budget);
   const pending = visible.find((entry) => !eligibleTotal(entry.check));
   const many = visible.length > 3;
+  const visit = comparable.find((item) => Number(item.check.budget_remaining) >= 0);
   return <div className="compare-page">
     <div className="page-heading">
       <div>
@@ -140,6 +144,12 @@ export default function Comparison() {
           onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>}
       </div>}
     </div>
+    {entries.length > 0 && <div className="comparison-privacy screen-only hint">
+      <span>Print and CSV leave out your budget. They include dealer names and vehicle IDs.</span>
+      {visit && <Link className="text-btn" to={visitPath(plan.id, visit.offer.id)}>
+        Single quote sheet for {visit.dealer} <ArrowRight size={15}/>
+      </Link>}
+    </div>}
     <PossibleRevisions/>
     {entries.length ? <>
       <p className="print-only kicker">
@@ -194,7 +204,7 @@ export default function Comparison() {
       </div>
       <div className="print-only">
         {Array.from({ length: Math.ceil(visible.length / 3) }, (_, i) =>
-          <section key={i} className="print-group"><ComparisonTable entries={visible.slice(i * 3, i * 3 + 3)}/></section>)}
+          <section key={i} className="print-group"><ComparisonTable printing entries={visible.slice(i * 3, i * 3 + 3)}/></section>)}
       </div>
       <div className="comparison-foot">
         <ArchiveButton/>

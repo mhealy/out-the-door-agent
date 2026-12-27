@@ -25,6 +25,11 @@
 .compare-intro p:last-child { font-size: 14px; color: #38574c; }
 .pair-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .pair-picker .field select { text-overflow: ellipsis; }
+.comparison-privacy {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 3px 18px; margin: -7px 0 17px;
+}
+.comparison-privacy .text-btn { font-size: inherit; text-align: left; }
 .price-table .vehicle-reference { font-size: 12px; }
 .selection { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 22px; padding-block: 5px 22px; font-size: 14px; }
 .selection label { display: inline-flex; gap: 8px; align-items: center; color: #314c46; cursor: pointer; font-weight: 540; }

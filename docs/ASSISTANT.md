@@ -12,9 +12,10 @@ The review inbox accepts saved .eml messages and a small versioned file from an 
 
 1. Choose a dealer email or select one or more messages in an assistant that already has access to them. Confirm what the assistant is allowed to read or share.
 2. Save the message as .eml, or ask the assistant to use the OutTheDoor tool to prepare an inbox update. Use the dealer's complete words, including eligibility limits, deadlines and footnotes.
-3. In OutTheDoor open Inbox. Choose the files or paste the update. If the email presents two versions, compare them before choosing. Treat any differences as a reason to check the original.
-4. Review the message for the right vehicle. Keep the latest reply separate. Check the math and read the dealer's conditions. Use Save to garage and choose Update on the right dealer to see the change before saving. Record whether it answers a follow-up. Leave the review box clear when unsure.
-5. Prepare a response. Copy it or download an unsent email draft with no recipient. Mail app support for unsent .eml varies. Address it yourself in your trusted mail app. Record the exact message sent, if any.
+3. In OutTheDoor open **Inbox**. Choose **Paste reply** for a single text or email, **Choose files** for .eml or .json, or **Paste update** for assistant JSON. If the email presents two versions, compare them before choosing. Treat any differences as a reason to check the original.
+4. For an open reminder, use **Log reply** and select the request yourself. You can record a confirmation, a message, a withdrawn price or a sold vehicle after checking the outcome. A confirmation preserves the original expiry. The optional note stays in message history and private backups. The app keeps the incoming message available until you save, remove it or reload. A repeat of saved text displays a reminder to check the date and dealer.
+5. For a price change, use **New or revised quote** from a linked reply or **Review quote** from the inbox. Keep the latest reply separate. Check the math and read the dealer’s conditions. Use **Save to garage** and check the dealer and vehicle. For updates, read the changes and choose whether the quote answers a follow-up. Leave the review box clear when unsure.
+6. Prepare a response. Copy it or download an unsent email draft with no recipient. Mail app support for unsent .eml varies. Address it yourself in your trusted mail app. Record the exact message sent, if any.
 
 ## Try this in an ordinary chat
 

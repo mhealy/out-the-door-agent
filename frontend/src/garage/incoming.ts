@@ -5,7 +5,7 @@ import { z } from "zod";
 export const inboxLimit = 8;
 export type Incoming = {
   id: string;
-  origin: "email" | "assistant";
+  origin: "email" | "assistant" | "paste";
   text: string;
   alternative?: string;
   html?: boolean;
@@ -26,6 +26,16 @@ function readable(text: string) {
   }
   if (clean.length > 20_000) throw new Error("A message is over 20,000 characters. Paste one complete reply with all its terms.");
   return clean;
+}
+
+export function pastedReply(input: string): Incoming {
+  // A pasted backup or assistant packet can contain several private messages.
+  // Keep it out of the plain-text checker, even if it is incomplete.
+  const text = input.trim();
+  if (/^(?:\{|```|\[\s*["{\[])/.test(text) || /"format"\s*:\s*"out-the-door/.test(text)) {
+    throw new Error("For JSON, choose Paste update. Purchase backups belong in My garage.");
+  }
+  return { id: crypto.randomUUID(), origin: "paste", text: readable(text) };
 }
 
 export function inboxPacket(input: string): Incoming[] {

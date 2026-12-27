@@ -59,6 +59,36 @@ async function inboxReply(page: Page, text: string) {
   await expect(d(page)).toContainText("1 message to review");
 }
 
+test("a directly pasted reply stays available when another tab completes that reminder first", async ({ page, context }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await queue(second).getByRole("button", { name: /Enter reply/ }).click();
+  await b(page, "Inbox").click();
+  await b(page, "Paste reply").click();
+  const text = d(page).getByRole("textbox", { name: "Dealer reply" });
+  await expect(text).toBeFocused();
+  await text.fill('{"format":"out-the-door","version":4}');
+  await b(page, "Add to inbox").click();
+  await expect(d(page).getByRole("alert")).toContainText("JSON");
+  await text.fill(active);
+  await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("Pasted reply");
+  await b(page, "Log reply").click();
+  await response(page, /Juniper.*JH-101/).click();
+  await response(page, /Same terms/).click();
+  await response(second, /Message only/).click();
+  await b(second, "Save message").click();
+  await expect(d(second)).toHaveCount(0);
+  await expect(d(page)).toContainText("request has changed");
+  await expect(b(page, "Record confirmation")).toBeDisabled();
+  await b(page, "Close").click();
+  await expect(d(page)).toContainText(active);
+  await expect(b(page, "Log reply")).toHaveCount(0);
+  await second.close();
+});
+
 test("a private inbox reply can close one chosen reminder without rechecking the quote or retaining unselected text", async ({ page }) => {
   await setup(page);
   await b(page, "Keep waiting").click();

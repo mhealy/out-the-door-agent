@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
-import { type Incoming, inboxFiles, inboxPacket, mergeInbox } from "./incoming";
+import { type Incoming, inboxFiles, inboxPacket, mergeInbox, pastedReply } from "./incoming";
 import type { Commit } from "./actions";
 import { DealerReply } from "./DealerReply";
 import { currentFollowUps, evidenceAlreadySaved, isCurrentMatch, type FollowUp } from "./inboxMatch";
@@ -72,7 +72,8 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
       use={() => review(item)} log={requests.length ? () => link(item) : undefined}/>;
   }
   const file = useRef<HTMLInputElement>(null);
-  const [pasting, paste] = useState(false);
+  const [pasting, paste] = useState<"reply" | "assistant">();
+  const reply = pasting === "reply";
   const [input, edit] = useState("");
   const [busy, block] = useState(false);
   const [error, fail] = useState("");
@@ -88,14 +89,14 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
     report("");
     block(true);
     try {
-      const additions = files ? await inboxFiles(files) : inboxPacket(input);
+      const additions = files ? await inboxFiles(files) : reply ? [pastedReply(input)] : inboxPacket(input);
       const next = mergeInbox(items, additions);
       const count = next.length - items.length;
       change(next);
       undo(undefined);
       report(count ? "" : "Already in your inbox.");
       edit("");
-      paste(false);
+      paste(undefined);
     } catch (err) {
       fail(err instanceof Error ? err.message : "Couldn’t read these messages. Try one file at a time.");
     } finally { block(false); }
@@ -125,7 +126,7 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
 
   return <Modal key="inbox" title="Review inbox" eyebrow="Private · This tab only" wide busy={busy} dirty={dirty} onClose={leave}>
     <div className="modal-body stack">
-      {!items.length && <p>Open saved emails or bring in an update from an assistant. Review one message at a time before changing your garage.</p>}
+      {!items.length && !pasting && <p>Paste a dealer reply, open saved emails or bring in an update from an assistant. Review each message before changing your garage.</p>}
       <fieldset className="stack" disabled={busy}>
         <input hidden ref={file} type="file" accept=".eml,message/rfc822,.json,application/json" multiple
           onChange={(event) => {
@@ -134,19 +135,22 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
             if (selected.length) void stage(selected);
           }}/>
         {pasting ? <>
-          <label className="field">Assistant update
-            <textarea value={input} rows={6} autoComplete="off" spellCheck={false} placeholder="Paste the complete OutTheDoor inbox JSON"
+          <label className="field">{reply ? "Dealer reply" : "Assistant update"}
+            <textarea value={input} autoFocus rows={6} autoComplete="off" spellCheck={false}
+              placeholder={reply ? "Paste one email or text message" : "Paste the complete OutTheDoor inbox JSON"}
               onChange={(e) => { edit(e.target.value); fail(""); }}/>
           </label>
-          <p className="hint">Paste the complete JSON response. For a single dealer message, you can also paste its text straight into Check a quote.</p>
+          <p className="hint">{reply ? "Keep all conditions and deadlines. Remove personal details and earlier replies first." :
+            "Paste the complete JSON response. For a single message, choose Paste reply."}</p>
           <div className="button-line">
             <button className="btn primary" disabled={!dirty} onClick={() => void stage()}>Add to inbox</button>
-            <button className="text-btn" onClick={() => { paste(false); edit(""); fail(""); }}>Cancel</button>
+            <button className="text-btn" onClick={() => { paste(undefined); edit(""); fail(""); }}>Cancel</button>
           </div>
         </> : <div className="inbox-add">
           <div className="button-line">
-            <button className="btn primary" onClick={() => file.current?.click()}><FileUp/>Choose files</button>
-            <button className="btn ghost" onClick={() => { paste(true); fail(""); report(""); }}><ClipboardPaste/>Paste update</button>
+            <button className="btn primary" onClick={() => { paste("reply"); fail(""); report(""); }}><ClipboardPaste/>Paste reply</button>
+            <button className="btn ghost" onClick={() => file.current?.click()}><FileUp/>Choose files</button>
+            <button className="text-btn" onClick={() => { paste("assistant"); fail(""); report(""); }}><MessagesSquare/>Paste update</button>
           </div>
           {!items.length && <p className="hint">Email (.eml) or inbox (.json) · Up to 8 messages</p>}
           <AssistantGuide/>
@@ -163,13 +167,14 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
           <h3 aria-live="polite">{items.length} {items.length === 1 ? "message" : "messages"} to review</h3>
           {items.map((item) => <article className="inbox-message" key={item.id}>
             <div className="split">
-              <strong>{item.origin === "email" ? <><Mail size={17}/>Saved email</> : <><MessagesSquare size={17}/>Assistant update</>}</strong>
+              <strong>{item.origin === "email" ? <><Mail size={17}/>Saved email</> :
+                item.origin === "paste" ? <><ClipboardPaste size={17}/>Pasted reply</> : <><MessagesSquare size={17}/>Assistant update</>}</strong>
               <button className="icon-btn" type="button" aria-label="Remove message" onClick={() => {
                 change(items.filter((m) => m.id !== item.id)); undo(item); report("Message removed."); fail("");
               }}><X/></button>
             </div>
             {item.origin === "assistant" ?
-              <p className="hint">Compare the wording and all conditions with the dealer’s original.</p> :
+              <p className="hint">Compare the wording and all conditions with the dealer’s original.</p> : item.origin === "email" &&
               <p className="hint">{item.attachments ? "Attachments omitted. Check them separately." :
                 item.html ? "HTML converted to text. Check all fine print." : "Sender and recipient headers omitted."}</p>}
             {item.alternative ? <>
@@ -183,7 +188,7 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
           <summary>How do I import an email?<ChevronDown size={16}/></summary>
           <div className="stack">
             <p>In your mail app, download a single dealer email as an .eml file. Attachments stay separate. Open a photo or PDF directly in Check a quote.</p>
-            <p>You can also copy a dealer’s text straight into Check a quote. No assistant is needed.</p>
+            <p>On your phone, copy one reply from your mail app or messages and choose Paste reply here. No assistant is needed.</p>
           </div>
         </details>}
       </fieldset>

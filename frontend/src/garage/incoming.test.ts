@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { draftEmail, inboxFiles, inboxPacket, mergeInbox } from "./incoming";
+import { draftEmail, inboxFiles, inboxPacket, mergeInbox, pastedReply } from "./incoming";
 
 const encoder = new TextEncoder();
 const quote = "Stock #A-2218\nOur cash total is $30,100.05.";
@@ -9,6 +9,16 @@ const file = (text: string, name = "reply.eml") => {
   return { size: bytes.length, name, arrayBuffer: async () => bytes.buffer };
 };
 const packet = JSON.stringify({ format: "out-the-door-inbox", version: 1, messages: [quote, second] });
+
+it("keeps one pasted text intact, disallows backups and directs JSON to assistant review", () => {
+  const text = "Friday at noon?\nWe can do $29,500.\nOnly with financing.";
+  expect(pastedReply(" " + text.replaceAll("\n", "\r\n"))).toMatchObject({ origin: "paste", text });
+  expect(pastedReply("[Dealer] Back in stock!").text).toContain("Back in stock!");
+  for (const invalid of [packet, "{ \"format\":\"out-the-door\"", "```json\n" + packet + "\n```", '["hello"]']) {
+    expect(() => pastedReply(invalid)).toThrow(/JSON/);
+  }
+  for (const invalid of [" ", "x".repeat(20001), "a\u202E123"]) expect(() => pastedReply(invalid)).toThrow();
+});
 
 it("accepts only the narrow assistant handoff and imports one message at a time", async () => {
   const updates = inboxPacket(packet);

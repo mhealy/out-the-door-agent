@@ -51,7 +51,13 @@ export function priceGap(a?: Entry, b?: Entry, budget: string | null = null) {
   const caution = pairCaution(lower, higher);
   const canMatch = difference > 0 && !caution && !sameDealer(lower, higher) &&
     !higher.draft && !currentRequest(higher) && (!budget || low.sum <= cents(budget));
-  return { lower, higher, difference, rows, caution, target: canMatch ? low.total : null } as const;
+  return { lower, higher, difference, rows, caution, canMatch } as const;
 }
 
 export type Gap = NonNullable<ReturnType<typeof priceGap>>;
+
+// Matching labels (often both defaulted from the purchase title) and a
+// reconciled worksheet tell us nothing about mileage or registration scope.
+export function matchingTarget(gap: Gap | null, buyerChecked: boolean) {
+  return gap?.canMatch && buyerChecked ? eligibleTotal(gap.lower.check) : null;
+}

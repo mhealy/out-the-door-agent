@@ -205,3 +205,46 @@
   .offer-footer { justify-content: center; }
   .sort select { font-size: 12px; }
 }
+
+.brief-context { display: grid; margin-top: 10px; }
+.brief-context span { font-size: 13px; }
+.brief-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 18px; margin-top: 10px; }
+.brief-actions .brief-link { margin-top: 0; min-height: 40px; }
+.brief-link:hover { text-decoration: underline; }
+.brief-link:focus-visible { outline-color: white; }
+.hero.working { min-height: 0; }
+.working .hero-content { padding-block: 22px; width: 67%; }
+.working .hero-cta { margin-top: 18px; }
+.working h1 { font-size: clamp(28px, 3vw, 37px); }
+.due-jump {
+  display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 640;
+  color: #6e410a; background: #fff7e7; border-radius: 11px; border: 1px solid #d9bd8b;
+  padding-inline: 12px; min-height: 44px;
+}
+.due-jump:hover { background: white; }
+#followups-title { scroll-margin-top: 80px; }
+@media (max-width: 1010px) {
+  .active-purchase .overview-side { display: contents; }
+  .active-purchase .brief { order: -1; }
+  .working .hero-content { width: 75%; }
+}
+@media (max-width: 700px) {
+  .hero.working { padding: 0; }
+  .hero.working::before { inset: 0; height: 100%; background-position: right center; }
+  .hero.working::after { background: linear-gradient(90deg, #fbedda 18%, #fbeddae8 47%, #fbedda50 85%); }
+  .working .hero-content { padding-block: 16px; width: 100%; }
+  .working h1 { margin-block: 7px; font-size: 26px; }
+  .working .hero-meta {
+    color: #24382f; gap: 6px; padding: 4px 7px; width: fit-content; max-width: 100%;
+    border-radius: 7px; background: #fff3dfd9;
+  }
+  .working .hero-cta { margin-top: 13px; }
+  .working .hero-cta .btn.light { background: #fffaf1; }
+  .working .due-jump { font-size: 13px; min-height: 39px; }
+  .active-purchase .brief { padding: 18px 20px 12px; }
+  .active-purchase .brief h3 { margin-block: 9px 6px; }
+  .active-purchase .brief p { line-height: 1.47; }
+  .active-purchase .brief-actions { margin-top: 6px; }
+  .brief-actions { gap: 0 14px; }
+  .brief-actions .brief-link { font-size: 13px; gap: 5px; }
+}

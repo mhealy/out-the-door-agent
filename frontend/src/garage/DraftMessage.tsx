@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarCheck, ChevronLeft, Save } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { addDays, currentDraft, currentRequest, dayHere, draftSnapshot, logSent, saveDraft, withMessage } from "./contact";
-import { exampleId, messageLimit, type Draft } from "./model";
+import { amountSchema, cents, exampleId, messageLimit, type Draft } from "./model";
 import { useCalendarDay } from "./useCalendarDay";
 import { Alert, CopyButton, Modal, MoneyField, money } from "./ui";
 import { dealerMessage, eligibleTotal, type Entry, type Panel } from "./workspace";
@@ -23,7 +23,7 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
   const waiting = currentRequest(entry);
   const initial = !entry.offer.quote;
   const goal = match ? "counter" : waiting ? "followup" : initial || entry.check.issues.length ? "clarify" :
-    Number(entry.check.subtotals.addon) ? "negotiate" : "confirm";
+    Number(entry.check.subtotals.addon) || Number(entry.check.budget_remaining) < 0 ? "negotiate" : "confirm";
   const [purpose, setPurpose] = useState<Draft["goal"]>(existing?.goal ?? goal);
   const initialTarget = existing?.target ?? match?.total ?? "";
   const [target, setTarget] = useState(initialTarget);
@@ -89,6 +89,8 @@ export default function DraftMessage({ panel, show, stale, commit }: Props) {
       {counter && <p className="hint">{match && target === match.total
         ? "This matches the other written price. You can change it. The draft leaves out the other dealer and your budget."
         : `Enter an amount below the reviewed total of ${money(total, true)}. Your budget stays out of the draft.`}</p>}
+      {counter && original.budget && amountSchema.safeParse(target).success && cents(target) > cents(original.budget) &&
+        <p className="example-note">This counteroffer would still be {money((cents(target) - cents(original.budget)) / 100)} over your budget.</p>}
       {template && <label className="field">Your draft
         <textarea rows={12} value={body} maxLength={6000} readOnly={pending || stale}
           onChange={(event) => { setEdited(event.target.value); setSent(false); }} />

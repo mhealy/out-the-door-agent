@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankListing, blankQuote, type Charge } from "./model";
-import { priceGap } from "./priceGap";
+import { matchingTarget, priceGap } from "./priceGap";
 import type { Entry } from "./workspace";
 
 function vehicle(id: string, price: string, dealer: string, tax: string, total: string,
@@ -47,7 +47,8 @@ describe("why two cash prices differ", () => {
       ["government", 2000], ["credit", 0],
     ]);
     expect(gap.rows.reduce((sum, row) => sum + row.change, 0)).toBe(gap.difference);
-    expect(gap.target).toBe("40315");
+    expect(matchingTarget(gap, false)).toBeNull();
+    expect(matchingTarget(gap, true)).toBe("40315");
     expect(priceGap(low, high)).toEqual(gap);
   });
 
@@ -61,7 +62,7 @@ describe("why two cash prices differ", () => {
     const gap = priceGap(first, other)!;
     expect(gap.difference).toBe(1);
     expect(gap.rows.map((v) => v.change)).toEqual([1, 1000, 0, 1, -1001]);
-    expect(gap.target).toBe("1060.09");
+    expect(matchingTarget(gap, true)).toBe("1060.09");
   });
 
   it("can explain a tie with different components and never suggests a price match", () => {
@@ -69,7 +70,7 @@ describe("why two cash prices differ", () => {
     const gap = priceGap(low, tie)!;
     expect(gap.difference).toBe(0);
     expect(gap.rows.map((r) => r.change)).toEqual([-2500, 2500, 0, 0, 0]);
-    expect(gap.target).toBeNull();
+    expect(matchingTarget(gap, true)).toBeNull();
     expect(priceGap(low, { ...tie, offer: { ...low.offer, id: "different" } })).toBeNull();
   });
 
@@ -91,28 +92,35 @@ describe("why two cash prices differ", () => {
   });
 
   it("keeps target offers within the buyer’s budget, without substituting it", () => {
-    expect(priceGap(low, high, "40314.99")?.target).toBeNull();
-    expect(priceGap(low, high, "40315.00")?.target).toBe("40315");
-    expect(priceGap(low, high, "42200")?.target).toBe("40315");
+    expect(matchingTarget(priceGap(low, high, "40314.99"), true)).toBeNull();
+    expect(matchingTarget(priceGap(low, high, "40315.00"), true)).toBe("40315");
+    expect(matchingTarget(priceGap(low, high, "42200"), true)).toBe("40315");
   });
 
   it("flags vehicle differences and possible duplicate quotes for the buyer", () => {
     const other = { ...high, vehicle: "2025 Civic LX" };
     expect(priceGap(low, other)?.caution).toBe("vehicles");
-    expect(priceGap(low, other)?.target).toBeNull();
+    expect(matchingTarget(priceGap(low, other), true)).toBeNull();
     expect(priceGap(low, { ...high, vehicle: "2026   CIVIC sport" })?.caution).toBeNull();
     const sameDealer = { ...high, dealer: "BAYTOWN " };
-    expect(priceGap(low, sameDealer)?.target).toBeNull();
+    expect(matchingTarget(priceGap(low, sameDealer), true)).toBeNull();
     expect(priceGap(low, { ...sameDealer, offer: { ...high.offer, reference: "s-baytown" } })?.caution).toBe("duplicate");
     const vin = "KM8JCDD10SU000001";
     const duplicate = priceGap({ ...low, offer: { ...low.offer, reference: vin } },
       { ...high, offer: { ...high.offer, reference: vin.toLowerCase() } });
     expect(duplicate?.caution).toBe("duplicate");
-    expect(duplicate?.target).toBeNull();
+    expect(matchingTarget(duplicate, true)).toBeNull();
     const formatted = priceGap({ ...low, offer: { ...low.offer, reference: vin } },
       { ...high, offer: { ...high.offer, reference: "VIN: KM8 JCDD1 0SU000001" } });
     expect(formatted?.caution).toBe("duplicate");
-    expect(formatted?.target).toBeNull();
+    expect(matchingTarget(formatted, true)).toBeNull();
+  });
+
+  it("never suggests a price match from the purchase name or vehicle fields alone", () => {
+    const gap = priceGap({ ...low, vehicle: "Family car" }, { ...high, vehicle: "Family car" });
+    expect(matchingTarget(gap, false)).toBeNull();
+    expect(matchingTarget(gap, true)).toBe("40315");
+    expect(matchingTarget(null, true)).toBeNull();
   });
 
   it("never silently replaces a buyer’s draft with a new target", () => {
@@ -120,8 +128,8 @@ describe("why two cash prices differ", () => {
       goal: "confirm" as const, body: "My own note.", at: high.updated, basis: high.updated,
       dealer: high.dealer, vehicle: high.vehicle, target: null, basePrice: "41780", reference: high.offer.reference,
     };
-    expect(priceGap(low, { ...high, draft })?.target).toBeNull();
+    expect(matchingTarget(priceGap(low, { ...high, draft }), true)).toBeNull();
     const sent = { ...draft, due: "2030-05-01", sentAt: draft.at, id: "M1", outcome: null };
-    expect(priceGap(low, { ...high, messages: [sent] })?.target).toBeNull();
+    expect(matchingTarget(priceGap(low, { ...high, messages: [sent] }), true)).toBeNull();
   });
 });

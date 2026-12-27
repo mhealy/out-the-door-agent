@@ -62,7 +62,7 @@ function csv(entries: Entry[]) {
 function ComparisonTable({ entries }: { entries: Entry[] }) {
   const { show, plan, report } = useGarage();
   const rows = prices.filter((r) => r.style === "written" || r.style === "calculated" || entries.some((entry) => r.value(entry) != null));
-  const best = (e: Entry) => e.check.rank === 1 && report.savings !== null;
+  const best = (e: Entry) => e.check.rank === 1 && report.savings !== null && Number(e.check.budget_remaining) >= 0;
   return <table className="price-table">
     <caption className="sr-only">Itemized dealer offers in US dollars</caption>
     <thead><tr>
@@ -93,7 +93,7 @@ function ComparisonTable({ entries }: { entries: Entry[] }) {
         {entries.map((e) => <td key={e.offer.id}>
           {e.check.rank
             ? <strong>{best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
-                report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
+                Number(e.check.budget_remaining) < 0 ? "Over budget" : report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
             : <ul>{e.check.issues.map((item) => <li key={item.code}>{item.detail}</li>)}</ul>}
         </td>)}
       </tr>
@@ -155,7 +155,7 @@ export default function Comparison() {
           </select>
         </label>)}
       </div>}
-      {gap ? <PriceDifference gap={gap} key={gap.lower.offer.id + ":" + gap.higher.offer.id}/> :
+      {gap ? <PriceDifference gap={gap} key={[gap.lower.offer.id, gap.higher.offer.id, plan.revision, report.as_of].join(":")}/> :
         <div className="compare-intro">
           <div>
             <p className="kicker">{
@@ -167,6 +167,10 @@ export default function Comparison() {
           </div>
           {pending ? <button className="btn primary screen-only" onClick={() =>
             show({ kind: "details", original: plan, entry: pending })}>Review {pending.dealer} <ArrowRight/></button>
+            : first && Number(first.check.budget_remaining) < 0 ?
+              <button className="btn primary screen-only" onClick={() => show({ kind: "details", original: plan, entry: first })}>
+                Review price <ArrowRight/>
+              </button>
             : <Link className="btn primary screen-only" to={link("/financing") + (first ? "&offer=" + first.offer.id : "")}>
               <Calculator/>Estimate payments
             </Link>}

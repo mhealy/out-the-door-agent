@@ -14,7 +14,8 @@ import "./discovery.css";
 function OfferRow({ entry }: { entry: Entry }) {
   const { plan, show, report, sample } = useGarage();
   const { offer, check } = entry;
-  const best = check.rank === 1 && report.savings !== null;
+  const over = Number(check.budget_remaining) < 0;
+  const best = !over && check.rank === 1 && report.savings !== null;
   const ending = deadline(check, report.as_of);
   const code = sample ? "" : referenceHint(offer.reference);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
@@ -37,8 +38,8 @@ function OfferRow({ entry }: { entry: Entry }) {
         <span className="sr-only">Out-the-door price </span>
         {offer.quote?.claimed_otd ? money(offer.quote.claimed_otd) : "—"}
       </span>
-      <span className="offer-state">{best
-        ? <span className="status status-best"><BadgeCheck size={14}/>{report.best_ids.length > 1 ? "Tied lowest" : "Best price"}</span>
+      <span className="offer-state">{over ? <span className="status status-conditional">Over budget</span> : best
+        ? <span className="status status-best"><BadgeCheck size={14}/>{report.best_ids.length > 1 ? "Tied lowest" : "Lowest cash"}</span>
         : <Status check={check} />}</span>
       <ChevronRight className="row-caret" size={18} />
     </button>
@@ -79,7 +80,7 @@ export function OfferList() {
         {entries.length > 1 && <label className="sort">
           <ArrowDownUp size={15}/>
           <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort offers">
-            <option value="rank">Best price</option>
+            <option value="rank">Lowest cash</option>
             <option value="listed">Listed price</option>
             <option value="distance">Distance</option>
             <option value="dealer">Dealer A–Z</option>

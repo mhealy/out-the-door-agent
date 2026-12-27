@@ -62,7 +62,7 @@ test("the help dialog explains data sharing before a buyer uses the garage or ag
 test("sample ranking, dealer evidence, two-way comparison and safe export", async ({ page, isMobile }) => {
   await page.goto("/");
   await expect(page.getByText("2 of 3 comparable")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Save.*1,465/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Price gap.*1,465/ })).toBeVisible();
   await expect(page.locator(".offer-list button").first()).toContainText("Baytown");
   await field(page, "Sort offers").selectOption("listed");
   await expect(page.locator(".offer-list button").first()).toContainText("Houston");
@@ -167,6 +167,11 @@ test("buyers control their drafts, reminders, replies and counteroffers", async 
   await date.fill(await date.getAttribute("min") ?? "");
   await button(page, "Move reminder").click();
   await expect(queue).toContainText("Due today");
+  const jump = button(page, "1 follow-up due");
+  await expect(jump).toBeInViewport();
+  await jump.click();
+  await expect(queue.getByRole("heading", { name: "Follow-ups" })).toBeFocused();
+  await expect(queue).toBeInViewport();
   await expectAccessible(page);
   await queue.getByRole("button", { name: /Enter reply/ }).click();
   await expect(field(page, "Dealer text (optional)")).toHaveValue("");

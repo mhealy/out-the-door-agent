@@ -69,7 +69,7 @@ test("find two similar vehicles without changing the comparison or sending searc
   await expect(rows(page)).toContainText("JH-044");
   await expect(rows(page)).toContainText("$26,600.01");
   await expect(rows(page)).not.toContainText("Best price");
-  await expect(page.getByRole("heading", { name: "Save $500" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Price gap $500" })).toBeVisible();
   await filter(page).selectOption("budget");
   await expect(list(page)).toContainText("No matching offers");
   await expect(list(page)).toContainText("Rankings use all 7 offers");

@@ -9,16 +9,19 @@ import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
 import { deadline, nextOffers, offerName } from "./discovery";
 import { offerLimit } from "./model";
-import { currentRequest } from "./contact";
+import { collectFollowUps, currentRequest } from "./contact";
+import { useCalendarDay } from "./useCalendarDay";
 import { FollowUps } from "./FollowUps";
 import { cautionText, pairCaution } from "./priceGap";
-import { money } from "./ui";
+import { dateText, money } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage } from "./workspace";
 
 function PurchaseHero() {
   const { plan, sample, entries, show, link } = useGarage();
-  return <section className={`hero ${sample ? "hero-example" : "hero-road"}`}>
+  const today = useCalendarDay("local");
+  const due = collectFollowUps(entries, today).filter(({ kind }) => kind === "today" || kind === "overdue");
+  return <section className={sample ? "hero hero-example" : entries.length ? "hero hero-road working" : "hero hero-road"}>
     <div className="hero-content">
       <div className="hero-label">
         {sample ? <button onClick={() => show({ kind: "help" })}>Sample purchase <CircleHelp size={14}/></button>
@@ -36,6 +39,13 @@ function PurchaseHero() {
             onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>}
         {sample ? <button className="btn light" onClick={() => show({ kind: "create" })}>Use my quotes</button>
           : <button className="btn light" onClick={() => show({ kind: "quick", original: plan })}><ScanLine />Check a quote</button>}
+        {!!due.length && <button className="due-jump" onClick={() => {
+          const destination = document.getElementById("followups-title");
+          destination?.focus({ preventScroll: true });
+          destination?.scrollIntoView({ block: "start" });
+        }}>
+          <CalendarClock size={17}/>{due.length} follow-up{due.length === 1 ? "" : "s"} due <ArrowRight size={16}/>
+        </button>}
       </div>
     </div>
   </section>;
@@ -46,7 +56,10 @@ function BuyingBrief() {
   const [first, second] = sortedEntries(entries).filter((entry) => entry.check.rank);
   const tied = report.best_ids.length > 1;
   const forReview = entries.find((e) => !e.check.rank);
-  const savings = report.savings;
+  const remaining = first?.check.budget_remaining;
+  const over = Number(remaining) < 0;
+  const gap = report.savings;
+  const ask = over && !(first.draft || currentRequest(first));
   const caution = second && pairCaution(first, second);
   return <section className="brief">
     <svg aria-hidden viewBox="0 0 270 200" className="contours" fill="none" stroke="currentColor">
@@ -55,13 +68,17 @@ function BuyingBrief() {
     </svg>
     <div className="brief-content">
       <h2><Sparkles size={20} />Buyer brief</h2>
-      {second ? <>
+      {over ? <>
+        <h3><em>{money(Math.abs(Number(remaining)))}</em> over budget</h3>
+        <p><strong>{offerName(first, entries)}</strong> has the lowest reviewed cash total at <strong>{money(first.check.calculated_total)}</strong>.
+          {" "}Ask for a lower written price before planning a visit.</p>
+      </> : second ? <>
         <h3>{tied ? <>A tie at <em>{money(first.check.calculated_total)}</em></>
-          : <>{caution ? "Price gap" : "Save"} <em>{money(savings)}</em></>}</h3>
+          : <>Price gap <em>{money(gap)}</em></>}</h3>
         <p>{caution ? <><strong>{offerName(first, entries)}</strong> quoted {money(first.check.calculated_total)}.
           {" "}{offerName(second, entries)} quoted {money(second.check.calculated_total)}. {cautionText[caution]}</>
           : tied ? `${report.best_ids.length} reviewed quotes share the lowest cash price. Compare their vehicles and terms before you choose.`
-          : <><strong>{offerName(first, entries)}</strong> comes in at <strong>{money(first.check.calculated_total)}</strong> out the door, ahead of {offerName(second, entries)} at {money(second.check.calculated_total)}{Number(second.check.subtotals.addon) > 0
+          : <><strong>{offerName(first, entries)}</strong> quoted <strong>{money(first.check.calculated_total)}</strong> out the door, compared with {offerName(second, entries)} at {money(second.check.calculated_total)}{Number(second.check.subtotals.addon) > 0
             ? ` with ${money(second.check.subtotals.addon)} in required add-ons.` : "."}</>}</p>
       </> : first ? <>
         <h3><em>{money(first.check.calculated_total)}</em> total</h3>
@@ -71,7 +88,19 @@ function BuyingBrief() {
         <p>{entries.length ? "No comparable cash quotes yet. Check the figures and confirm the terms to get a reliable comparison."
           : "A low advertised price can hide expensive extras. Start with a listing and ask the dealer for an itemized cash quote."}</p>
       </>}
-      {first ? <Link className="brief-link" to={link("/compare")}>See price breakdown <ArrowRight /></Link>
+      {first && !over && <p className="brief-context">
+        {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
+        {!tied && <span>{first.check.valid_through ? "Valid through " + dateText(first.check.valid_through) : "Confirm when this price expires."}</span>}
+      </p>}
+      {first ? <div className="brief-actions">
+        {over && <button className="brief-link" onClick={() => show({ kind: ask ? "draft" : "details", original: plan, entry: first })}>
+          {ask ? "Ask for a lower price" : "Review messages"} <ArrowRight/>
+        </button>}
+        <Link className="brief-link" to={link("/compare")}>See price breakdown <ArrowRight /></Link>
+        {!over && !tied && <Link className="brief-link" to={visitPath(plan.id, first.offer.id)}>
+          Dealer visit sheet<span className="sr-only"> for {offerName(first, entries)}</span> <ClipboardCheck/>
+        </Link>}
+      </div>
         : forReview ? <button className="brief-link" onClick={() => show({ kind: "details", original: plan, entry: forReview })}>Review offer <ArrowRight /></button>
           : <button className="brief-link" onClick={() => show({ kind: "help" })}>How it works <ArrowRight /></button>}
     </div>
@@ -86,7 +115,8 @@ function NextSteps() {
   const visible = expanded ? unresolved : unresolved.slice(0, 3);
   const addon = sortedEntries(unasked).find(({ check }) => check.rank && !deadline(check, report.as_of) && Number(check.subtotals.addon) > 0);
   const first = sortedEntries(entries).find(({ check }) => check.rank);
-  if (!entries.length) return null;
+  const over = Number(first?.check.budget_remaining) < 0;
+  if (!entries.length || (over && !visible.length && !addon)) return null;
   return <section className="card next-steps" aria-labelledby="next-title">
     <div className="card-heading"><h2 id="next-title">Next steps</h2></div>
     <ul>
@@ -118,17 +148,10 @@ function NextSteps() {
           <ChevronRight/>
         </button>
       </li>}
-      <li>
+      {!over && <li>
         <Link className="next-action" to={link("/financing")}>
           <span className="step-icon"><Calculator/></span>
           <span><strong>Estimate monthly payments</strong><span>{first ? offerName(first, entries) : "Choose a price and term"}</span></span>
-          <ChevronRight/>
-        </Link>
-      </li>
-      {first && <li>
-        <Link className="next-action" to={visitPath(plan.id, first.offer.id)}>
-          <span className="step-icon"><ClipboardCheck/></span>
-          <span><strong>Dealer visit sheet</strong><span>{offerName(first, entries)} · Check the buyer’s order</span></span>
           <ChevronRight/>
         </Link>
       </li>}
@@ -137,10 +160,11 @@ function NextSteps() {
 }
 
 export function Overview() {
+  const { sample, entries } = useGarage();
   return <>
     <PurchaseHero />
     <PossibleRevisions/>
-    <div className="overview-grid">
+    <div className={sample || !entries.length ? "overview-grid" : "overview-grid active-purchase"}>
       <div className="stack">
         <OfferList />
         <FollowUps />

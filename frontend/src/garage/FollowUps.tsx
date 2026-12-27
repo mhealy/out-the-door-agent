@@ -14,7 +14,7 @@ export function FollowUps() {
   if (!rows.length) return null;
   return <section aria-labelledby="followups-title" className="card followups">
     <div className="card-heading">
-      <h2 id="followups-title">Follow-ups</h2>
+      <h2 id="followups-title" tabIndex={-1}>Follow-ups</h2>
       <span className="hint">Only in your garage</span>
     </div>
     <ul>{rows.map(({ item, kind }) => {

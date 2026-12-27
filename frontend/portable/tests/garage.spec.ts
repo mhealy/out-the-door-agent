@@ -26,7 +26,7 @@ async function openFile(page: Page) {
     if (req.url() !== url && /^https?:/.test(req.url())) requests.push(req.url().slice(0, 100));
   });
   await page.goto(url);
-  await expect(page.getByRole("heading", { name: /Save.*1,465/ })).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole("heading", { name: /Price gap.*1,465/ })).toBeVisible({ timeout: 40_000 });
   const verify = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(requests).toEqual([]);

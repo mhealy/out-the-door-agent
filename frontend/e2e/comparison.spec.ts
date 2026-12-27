@@ -2,6 +2,7 @@ import { expectAccessible, printedText } from "./inspection";
 import { expect, test, type Page } from "@playwright/test";
 
 const region = (page: Page) => page.getByRole("region", { name: "Price difference" });
+const comparable = (page: Page) => region(page).getByRole("checkbox", { name: /I checked/ });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const offer = (page: Page, number: number) => page.getByRole("combobox", { name: "Offer " + number, exact: true });
 
@@ -43,6 +44,8 @@ test("a lower selling price loses to required extras, with an editable private c
   await gap.getByRole("button", { name: /Required add-ons/ }).click();
   await expect(gap).toContainText("Ceramic Shield");
   await expect(gap).toContainText("SecureTrack");
+  await expect(button(page, "Draft a $40,315 offer For Houston Hyundai")).toHaveCount(0);
+  await comparable(page).check();
   await button(page, "Draft a $40,315 offer For Houston Hyundai").click();
   const draft = page.getByRole("textbox", { name: "Your draft" });
   await expect(page.getByRole("textbox", { name: "My out-the-door offer" })).toHaveValue("40315");
@@ -63,13 +66,16 @@ test("a selected pair keeps the global ranking, dollar precision and financing s
   await restore(page);
   const gap = region(page);
   await expect(gap).toContainText("$100.01 less at Elm");
+  await comparable(page).check();
   await offer(page, 1).selectOption("Cherry");
+  await expect(comparable(page)).not.toBeChecked();
   await expect(gap).toContainText("$100.09 less at Oak");
   await expect(gap).not.toContainText("Elm");
   await expect(page.getByRole("table")).toContainText("Ranked #2");
   await gap.getByRole("link", { name: "Estimate payments" }).click();
   await expect(page.getByRole("combobox", { name: "Start with a price" })).toHaveValue("Oak");
   await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await comparable(page).check();
   await button(page, "Draft a $24,999.99 offer For Oak").click();
   const draft = page.getByRole("textbox", { name: "Your draft" });
   await expect(draft).toHaveValue(/Hello Oak/);
@@ -89,6 +95,34 @@ test("the overview warns about a different trim before calling the gap savings",
   await expect(page.getByRole("heading", { name: /Save .99.99/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Price gap.*99.99/ })).toBeVisible();
   await expect(page.getByText(/Different vehicle descriptions/)).toBeVisible();
+});
+
+test("a budget shortfall leads to a private price request and suppresses the visit and price match shortcuts", async ({ page }) => {
+  await restore(page, { budget: "20499.99" });
+  const gap = region(page);
+  await expect(gap).toContainText("$4,500 over budget");
+  await expect(gap).toContainText("$100.01 less at Elm");
+  await expect(comparable(page)).toHaveCount(0);
+  await expect(gap.getByRole("link", { name: "Estimate payments" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  const heading = page.getByRole("heading", { name: "$4,500 over budget" });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeInViewport();
+  await expect(page.getByRole("link", { name: /Dealer visit sheet|Estimate monthly payments/ })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Save $");
+  await expect(page.getByRole("button", { name: /Review Elm/ })).toContainText("Over budget");
+  await button(page, "Ask for a lower price").click();
+  const text = page.getByRole("textbox", { name: "Your draft" });
+  await expect(text).toHaveValue(/Hello Elm/);
+  await expect(text).toHaveValue(/reduce the selling price/);
+  await expect(text).not.toHaveValue(/4,500|20,499|inspection|budget|Oak|Cherry/);
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await button(page, "Edit purchase").click();
+  await page.getByRole("textbox", { name: "Out-the-door budget (optional)" }).fill("24999.99");
+  await button(page, "Save changes").click();
+  await expect(page.getByText(/Exactly at your budget/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Dealer visit sheet/ })).toBeVisible();
 });
 
 test("different descriptions, a tie or a price beyond budget do not suggest a matching target", async ({ page }) => {
@@ -124,7 +158,7 @@ test("a sold car cannot keep winning, reach a visit sheet, appear on a printout 
   await button(page, "Move to archive").click();
   await expect(page.getByText("2 of 2 comparable")).toBeVisible();
   await expect(page.locator(".offer-list button").first()).toContainText("Oak");
-  await expect(page.getByRole("heading", { name: "Save $100.09" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Price gap $100.09" })).toBeVisible();
   await expect(sheet.getByRole("heading", { name: "No current visit sheet" })).toBeVisible();
   await sheet.close();
   await page.reload();

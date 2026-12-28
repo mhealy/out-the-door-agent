@@ -3,16 +3,17 @@ import { quoteBasis } from "./continuity";
 import { referenceKey } from "./vehicleReference";
 import { auditOrder, dollars, visitFindings, type Addition, type Mark, type VisitFinding } from "./order";
 import type { Sheet } from "./visit";
+import { deliveryFinding, type DeliveryConcern } from "./deliveryTerms";
 
-export type OrderInputs = { marks: Mark[]; additions: Addition[]; id: string; amount: string };
+export type OrderInputs = { marks: Mark[]; additions: Addition[]; id: string; amount: string; delivery?: DeliveryConcern };
 export type Visit = { plan: string; offer: string; basis: string; inputs: OrderInputs };
 
 export function emptyOrder(sheet: Sheet | null): OrderInputs {
   return { marks: sheet?.lines.map(() => null) ?? [], additions: [], id: "", amount: "" };
 }
 
-export function orderStarted({ marks, additions, id, amount }: OrderInputs) {
-  return marks.some(Boolean) || !!(additions.length || id || amount);
+export function orderStarted({ marks, additions, id, amount, delivery }: OrderInputs) {
+  return marks.some(Boolean) || !!(additions.length || id || amount || delivery);
 }
 
 export function sessionFor(visits: Visit[], plan: string, offer?: string) {
@@ -51,11 +52,13 @@ export function assessVisit(sheet: Sheet, basis: string, visit: Visit | undefine
       change: null, overBudget: null,
     };
   }
-  const { marks, additions, amount, id } = visit.inputs;
+  const { marks, additions, amount, id, delivery } = visit.inputs;
   const audit = auditOrder(sheet, marks, additions, amount);
   const gap = budget && audit.totalChange !== null ? cents(amount) - cents(budget) : 0;
+  const findings = visitFindings(sheet, audit, id);
+  if (delivery) findings.unshift(deliveryFinding(delivery));
   return {
-    findings: visitFindings(sheet, audit, id), change: audit.totalChange,
+    findings, change: audit.totalChange,
     overBudget: gap > 0 ? gap : null,
   };
 }

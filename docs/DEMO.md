@@ -242,6 +242,12 @@ Applying replaces any order check already in progress, including the vehicle ID.
 Closing without applying preserves the earlier check. The order and its text
 stay on this device and are discarded when you finish or close the reader.
 
+For a funding check, add “If funding fails, purchaser must return the vehicle.”
+The reader quotes the clause before you apply the amounts. The visit keeps
+the type of warning in this tab. The printed quote, garage record and backup
+omit the order and its text. Recognition covers some common US wording.
+Read the whole agreement even if the app finds no condition.
+
 ![A sample dealer visit showing a matching VIN and a buyer’s order $899 above the quote](images/visit.jpg)
 
 The order inputs, questions and checked boxes stay on the page and clear on
@@ -270,6 +276,15 @@ you finance. Enter the exact installment groups, including any different
 last payment. **Print private copy** includes your loan and trade details.
 **Copy questions** copies only the displayed questions. The visit sheet also
 opens this check and keeps your order entries when you go back.
+
+Switching to a saved loan or manual figures leaves the visit separate. A
+matching price does not identify a car. Look for **Order and vehicle ID not
+compared**, then return to the relevant visit to check the paperwork.
+
+Answer **Is financing final in writing?** from the approval you have. An
+approval and a return clause can conflict. Ask the lender and dealer to
+resolve them in writing before taking delivery or handing over a trade.
+The app cannot confirm funding or judge the legal effect of the agreement.
 
 ## Run the approval simulation
 

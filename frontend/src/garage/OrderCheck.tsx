@@ -4,6 +4,8 @@ import { money, MoneyField } from "./ui";
 import { orderReference, type Sheet } from "./visit";
 import { type Audit } from "./order";
 import { OrderBreakdown } from "./OrderReview";
+import { DeliveryNotice } from "./DeliveryNotice";
+import type { DeliveryConcern } from "./deliveryTerms";
 import { differingPositions, referenceKey, vinWarning } from "./vehicleReference";
 import "./visit.css";
 
@@ -32,9 +34,10 @@ export function ReferenceMismatch({ quoted, supplied }: { quoted: string; suppli
   </div>;
 }
 
-export function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read, clear, temporary, reportFirst }: {
+export function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read, clear, temporary, reportFirst, delivery }: {
   sheet: Sheet; audit: Audit; amount: string; setAmount: (value: string) => void; started: boolean;
   id: string; setId: (id: string) => void; read: () => void; clear?: () => void; temporary?: boolean; reportFirst?: boolean;
+  delivery?: DeliveryConcern;
 }) {
   const delta = audit.totalChange;
   const reference = orderReference(sheet.reference, id);
@@ -64,6 +67,7 @@ export function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId
     mismatch={reference === "different"}/>;
   return <section className="order-check card stack screen-only">
     <h2 id={temporary ? "temporary-total" : "order-total"} tabIndex={-1}><ClipboardCheck size={22}/>{temporary ? "Order details" : "Check the buyer’s order"}</h2>
+    {delivery && <DeliveryNotice kind={delivery}/>}
     {sheet.financingRequired && <p className="example-note">This price assumes dealer financing. Verify the required lender, APR, term and payoff rules separately.</p>}
     {reportFirst && <>
       {allMatch ? <div className="order-match" role="status">

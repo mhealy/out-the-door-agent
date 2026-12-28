@@ -10,6 +10,8 @@ import { prepareSheet, visitPath } from "./visit";
 import { useVisits } from "./VisitMemory";
 import { assessVisit, sessionFor } from "./visitSession";
 import { DisclosureForm } from "./DisclosureForm";
+import { DetachedOrders } from "./DetachedOrders";
+import { beforeDelivery, type FundingStatus } from "./deliveryTerms";
 import { Alert, dateText, money } from "./ui";
 import { eligibleTotal, sortedEntries, useGarage } from "./workspace";
 import "./contract.css";
@@ -84,7 +86,13 @@ export default function LoanContract({ visitId, onBack }: {
   const entry = quoted ? entries.find((e) => "quote:" + e.offer.id === source.id) : null;
   const sheet = entry && prepareSheet(entry, report.as_of, sample, source?.kind === "finance" ? "finance" : "cash");
   const session = sessionFor(visits, plan.id, entry?.offer.id);
+  // Never reuse a statement of approval for a different loan or revised order.
+  const [approval, record] = useState<{ status: FundingStatus; visit: typeof session }>();
+  const funding = approval?.visit === session && approval ? approval.status : "unknown";
   const order = sheet && source?.basis && !changed ? assessVisit(sheet, source.basis, session, plan.budget) : null;
+  const separate = !quoted && source?.kind !== "practice";
+  const openVisits = separate ? visits.filter((v) => v.plan === plan.id && (!visitId || v.offer === visitId)) : [];
+  const detached = separate && <DetachedOrders visits={openVisits} modified={modified} onBack={onBack}/>;
   const findings = [...order?.findings ?? []];
   if (replies.affected.some((id) => source?.id === "quote:" + id)) {
     findings.unshift({
@@ -108,6 +116,7 @@ export default function LoanContract({ visitId, onBack }: {
     if (!next) return;
     if (modified && !window.confirm("Clear these figures and start again?")) return;
     edit(next.fields);
+    record(undefined);
     markModified(false);
     select(next);
   }
@@ -119,6 +128,7 @@ export default function LoanContract({ visitId, onBack }: {
       compare: false, expected_apr: "", expected_months: "",
     } : {};
     edit({ ...fields, ...reset, price: "" });
+    record(undefined);
     select(sources.find((s) => s.kind === "custom"));
   }
   async function run() {
@@ -158,7 +168,7 @@ export default function LoanContract({ visitId, onBack }: {
         </> : <button className="btn ghost" onClick={() => switchTo("custom")}><RotateCcw/>Start blank</button>}
       </div>
     </div>
-    {!data && !changed && <OrderWarnings findings={findings} quoted={quoted} overBudget={order?.overBudget}/>}
+    {!data && !changed && (detached || <OrderWarnings findings={findings} quoted={quoted} overBudget={order?.overBudget}/>)}
     {changed || !source ? <section className="card pause">
       <Alert>The starting point changed or is no longer available. Recheck the price and terms before comparing this contract.</Alert>
       {modified && <button className="btn primary" onClick={detach}>
@@ -168,6 +178,8 @@ export default function LoanContract({ visitId, onBack }: {
     </section> : submitted && data ?
       <ContractReport input={submitted.input} check={data} asOf={report.as_of} description={source.description}
         findings={findings} orderChange={order?.change} overBudget={order?.overBudget} quoted={quoted}
+        detached={detached} otherVisit={openVisits.length > 0}
+        funding={funding} delivery={session?.basis === source.basis ? session?.inputs.delivery : undefined}
         practice={source.kind === "practice" || (sample && source.kind !== "custom")} /> :
       <DisclosureForm fields={fields} update={(patch) => { markModified(true); edit({ ...fields, ...patch }); }}
         option={source.kind === "option"} fixed={fixed}
@@ -177,6 +189,19 @@ export default function LoanContract({ visitId, onBack }: {
             {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>
+        <label className="field">Is financing final in writing?
+          <select value={funding} onChange={(event) => {
+            const value = event.target.value;
+            if (value !== "unknown" && value !== "pending" && value !== "final") return;
+            markModified(true);
+            record({ status: value, visit: session });
+          }}>
+            <option value="unknown">I haven’t confirmed</option>
+            <option value="pending">Pending or conditional</option>
+            <option value="final">Final approval in writing</option>
+          </select>
+        </label>
+        {funding === "pending" && <p className="example-note">{beforeDelivery}</p>}
         {source.kind === "practice" && <p className="example-note">Practice figures · Try the filled example or start blank.</p>}
         {source.kind === "option" && <p className="example-note">{source.description}. This uses the saved price and original term. Extra payments are voluntary and excluded.</p>}
         {(source.kind === "cash" || source.kind === "finance") && <div className="example-note">

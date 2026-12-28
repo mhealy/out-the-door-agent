@@ -1,5 +1,8 @@
 .contract-page { --inset: clamp(20px, 2.3vw, 31px); font-variant-numeric: tabular-nums; }
 .contract-page h1:focus { outline: none; }
+.contract-independent { margin-bottom: 16px; color: var(--subtle); font-size: 14px; line-height: 1.5; }
+.contract-order li + li { margin-top: 3px; }
+.contract-order li .text-btn { font-size: inherit; text-decoration: underline; }
 .contract-grid, .contract-result { display: grid; gap: 22px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .contract-form fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
 .contract-grid > .card, .contract-summary, .contract-timeline { padding: var(--inset); min-width: 0; }
@@ -45,6 +48,7 @@
 .contract-summary em { color: #def5ae; font-style: normal; }
 .contract-summary p:not(.kicker) { color: #e2f1eb; line-height: 1.6; }
 .contract-summary strong { color: white; }
+.contract-summary .funding-status { margin-top: 10px; font-size: 14px; }
 .contract-terms { border-top: 1px solid #588d81; padding-top: 12px; margin-top: 18px; font-weight: 620; }
 .contract-timeline h2 { font-size: 21px; }
 .contract-timeline > .split span { color: var(--subtle); font-size: 14px; }
@@ -106,15 +110,20 @@
   .contract-group .icon-btn { min-width: 30px; width: 30px; }
 }
 @media print {
-  .contract-page { --inset: 8pt; }
+  .contract-page { --inset: 6pt; }
+  .contract-page .page-heading { margin-block: 2pt 4pt; }
+  .contract-independent { font-size: 9pt; margin-bottom: 5pt; }
+  .contract-page .contract-summary p:not(.kicker) { font-size: 9pt; line-height: 1.34; }
+  .contract-summary .funding-status { margin-top: 3pt; }
   .contract-order { color: var(--ink); padding: 6pt 9pt; margin-bottom: 5pt; border-color: #9e8b65; }
   .contract-order h2 { font-size: 12pt; }
   .contract-order ul, .contract-order p { margin: 3pt 0; font-size: 9pt; line-height: 1.35; }
   .contract-summary .rate-alert { margin-top: 4pt; padding: 0; }
   .contract-page .contract-context { font-size: 9pt; margin: 0 0 7pt; }
   .contract-page svg { display: none; }
-  .contract-result, .contract-grid { gap: 10pt; padding: 0; align-items: start; margin-bottom: 10pt; }
-  .contract-result { overflow: visible; }
+  .contract-result, .contract-grid { gap: 6pt; padding: 0; align-items: start; margin-bottom: 5pt; }
+  .contract-page .contract-result { grid-template-columns: 1.35fr 1fr; overflow: visible; padding: 0; }
+  .contract-page .contract-grid { grid-template-columns: 1.07fr 1fr; }
   .contract-summary { color: var(--ink); background: none; }
   .contract-summary h2 { margin: 5pt 0; font-size: 16pt; }
   .contract-summary :is(strong, .kicker), .contract-summary p:not(.kicker), .contract-terms p { color: var(--ink); font-size: 10pt; }
@@ -127,12 +136,12 @@
   .contract-math h3, .contract-math li strong, .contract-cash strong { font-size: 10pt; }
   .contract-ledger { font-size: 9pt; }
   .contract-ledger div { padding: 1pt 0; }
-  .contract-math li { margin-top: 7pt; padding-bottom: 6pt; }
+  .contract-math li { margin-top: 5pt; padding-bottom: 4pt; }
   .contract-math p, .contract-math .contract-rate-detail, .contract-questions li, .contract-foot { font-size: 9pt; line-height: 1.42; }
-  .contract-cash { margin-top: 7pt; }
+  .contract-math .contract-rate-detail, .contract-cash { margin-top: 5pt; }
   .contract-questions ol { gap: 8pt; margin: 8pt 0 0; }
   .contract-report .contract-grid { break-inside: avoid; }
   .contract-questions .contract-response { break-inside: avoid; margin-top: 13pt; }
   .contract-response span { display: block; border-bottom: 1px solid #bac9c3; height: 21pt; }
-  .contract-foot { margin-top: 10pt; }
+  .contract-foot { margin-top: 5pt; }
 }

@@ -119,3 +119,17 @@
   .visit-reminders { margin-top: 12pt; padding: 15pt; break-inside: avoid; }
   .visit-reminders ol { grid-template-columns: 1fr; gap: 8pt; }
 }
+
+.delivery-notice {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #edce98;
+  border-radius: 14px;
+  color: #67451e;
+  background: #fff6e5;
+  line-height: 1.5;
+  font-size: 15px;
+}
+.delivery-notice > strong { display: flex; align-items: center; gap: 8px; }
+.delivery-notice blockquote { margin: 0; border-left: 3px solid #e0ac5c; padding: 6px 12px; background: #fffcf6; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -34,7 +34,8 @@ function useOrder(sheet: Sheet | null, offer: string | undefined, basis: string 
     ...inputs, stale: !!saved && saved.basis !== basis,
     setAmount: (amount: string) => change({ amount }), setId: (id: string) => change({ id }),
     setMarks: (marks: Mark[]) => change({ marks }), setAdditions: (additions: Addition[]) => change({ additions }),
-    reset: () => change(emptyOrder(sheet)),
+    replace: (next: OrderInputs) => change({ ...next, delivery: next.delivery }),
+    reset: () => change({ ...emptyOrder(sheet), delivery: undefined }),
   };
 }
 
@@ -85,16 +86,14 @@ function Visit({ sheet, openContract, order }: {
           setMarks={setMarks} setAdditions={setAdditions}/>
       </section>
       <OrderCheck reportFirst={reportFirst} sheet={sheet} amount={amount} setAmount={setAmount} audit={audit}
+        delivery={order.delivery}
         id={id} setId={setId} read={() => read(true)} started={started}
         clear={orderStarted(order) ? () => { order.reset(); showReport(false); } : undefined}/>
     </div>
     {reading && <Suspense fallback={<Pending>Opening the order reader…</Pending>}>
       <OrderCapture sheet={sheet} replacing={!!(started || id || amount)}
-        close={() => read(false)} apply={(next, reference) => {
-          setMarks(next.marks);
-          setAdditions(next.additions);
-          setAmount(next.amount);
-          setId(reference);
+        close={() => read(false)} apply={(next, reference, delivery) => {
+          order.replace({ ...next, id: reference, delivery });
           showReport(true);
           read(false);
           requestAnimationFrame(() => jumpTo("order-total"));
@@ -106,6 +105,7 @@ function Visit({ sheet, openContract, order }: {
         <li>Match the VIN, trim, equipment and mileage on the car to the order.</li>
         <li>Check for added products and changed fees. Get every new condition in writing.</li>
         <li>Review trade value, payoff, APR and total payments separately. Keep a copy of every signed page.</li>
+        <li>If financing, get final approval in writing before taking delivery or handing over your trade.</li>
       </ol>
       <button className="text-btn screen-only" onClick={openContract}>
         <ClipboardCheck/>Check a loan contract

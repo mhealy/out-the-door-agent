@@ -3,14 +3,19 @@ import { ArrowUpRight, BadgeCheck, CircleAlert, MessageSquareText, ShieldCheck }
 
 import { contractQuestions, type ContractCheck, type ContractInput } from "./contract";
 import { cents } from "./model";
+import { beforeDelivery, fundingQuestion, type DeliveryConcern, type FundingStatus } from "./deliveryTerms";
 import { dollars, type VisitFinding } from "./order";
 import { linkedIncrease } from "./visitSession";
 import { CopyButton, dateText, money } from "./ui";
 
-type Figures = { input: ContractInput; check: ContractCheck; quoted: boolean; findings: VisitFinding[] };
+type Figures = {
+  input: ContractInput; check: ContractCheck; quoted: boolean; findings: VisitFinding[];
+  otherVisit?: boolean; funding: FundingStatus; delivery?: DeliveryConcern;
+};
 type Props = Figures & {
   asOf: string; description: string; practice: boolean;
   orderChange?: number | null; overBudget?: number | null;
+  detached?: ReactNode;
 };
 const exact = (value: string | number) => money(value, true);
 
@@ -29,7 +34,7 @@ export function OrderWarnings({ findings, quoted, overBudget, related }: Pick<Pr
   </section>;
 }
 
-function Summary({ check, input, quoted, findings }: Figures) {
+function Summary({ check, input, quoted, findings, otherVisit, funding, delivery }: Figures) {
   const { borrowing, disclosure, schedule, terms } = check;
   const estimate = check.rate_estimate;
   const gap = estimate?.flagged ? cents(estimate.difference) : 0;
@@ -48,14 +53,22 @@ function Summary({ check, input, quoted, findings }: Figures) {
     <h2>{first
       ? <><em>{money(Math.abs(change) / 100)}</em> {direction} {type}</>
       : gapLabel || rateAlert || (findings.length ? "Math matches, order unresolved"
+        : funding === "pending" ? "Math matches, funding pending"
+        : otherVisit ? "Math matches, order unchecked"
         : changedTerms ? "Loan terms changed" : skipped ? "Math matches, rate unchecked" : "All three totals agree")}</h2>
     {first ? <p>{first === borrowing
       ? <>Based on {quoted ? "the quote" : "your figures"}, you’d finance <strong>{exact(borrowing.expected)}</strong>. The contract shows <strong>{exact(borrowing.actual)}</strong>.</>
       : first === disclosure
         ? <>Amount financed plus the finance charge comes to <strong>{exact(disclosure.expected)}</strong>. The disclosed total is <strong>{exact(disclosure.actual)}</strong>.</>
         : <>The schedule adds up to <strong>{exact(schedule.actual)}</strong> against a disclosed total of <strong>{exact(schedule.expected)}</strong>.</>}</p>
-      : gap ? null : <p>{changedTerms && !rateAlert && !findings.length && !skipped ? "All three totals agree. " : ""}
+      : gap ? null : <p>{changedTerms && !rateAlert && !findings.length && !otherVisit && funding !== "pending" && !skipped ? "All three totals agree. " : ""}
         Borrowing, finance charge and scheduled payments add up using {quoted ? "the quoted price" : "your figures"}.</p>}
+    {delivery ? <p className="rate-alert"><strong>Resolve the delivery condition.</strong>{" "}
+      {funding === "final" ? "Ask the lender and dealer to reconcile the approval with the order in writing before taking delivery." : beforeDelivery}</p>
+      : funding === "pending" ? <p className="rate-alert"><strong>Financing is still conditional.</strong> {beforeDelivery}</p>
+      : <p className="funding-status">{funding === "final"
+        ? "You marked financing final in writing. Keep a copy of the approval."
+        : "Is financing final? " + beforeDelivery}</p>}
     {estimate?.flagged && input.terms && <>
       <p>{first && <strong>{gapLabel}. </strong>}
         At <strong>{input.terms.actual_apr}% APR</strong>, a standard {check.months}-month loan on {exact(input.amount_financed)} would total about <strong>{exact(estimate.expected)}</strong>.
@@ -166,15 +179,18 @@ function Numbers({ check, input, quoted }: Figures) {
   </section>;
 }
 
-export function ContractReport({ input, check, description, asOf, practice, quoted, findings, overBudget, orderChange }: Props) {
-  const figures = { input, check, quoted, findings };
-  const questions = [...findings.map((finding) => finding.question), ...contractQuestions(check, input)];
+export function ContractReport({ input, check, description, asOf, practice, quoted, findings, overBudget, orderChange,
+  detached, otherVisit, funding, delivery }: Props) {
+  const figures = { input, check, quoted, findings, otherVisit, funding, delivery };
+  const questions = [...findings.map((finding) => finding.question),
+    ...(!delivery && funding !== "final" ? [fundingQuestion] : []), ...contractQuestions(check, input)];
   return <section role="region" aria-label="Contract findings" className="contract-report">
     <p className="contract-context">
       <ShieldCheck size={16}/><strong>Private copy</strong> · {practice && !description.startsWith("Practice") && "Sample · "}{description} · {dateText(asOf)}
     </p>
     <OrderWarnings quoted={quoted} findings={findings} overBudget={overBudget}
       related={linkedIncrease(orderChange ?? null, check.borrowing.difference)}/>
+    {detached}
     <div className="card contract-result">
       <Summary {...figures}/>
       <PaymentTimeline {...figures}/>

@@ -325,3 +325,36 @@ test("original eligibility and cost clauses survive offline without ranking a ne
   await expect(button("Check buyer’s order")).toBeVisible();
   await verify();
 });
+
+
+test("a funding condition follows an order from a temporary check without retaining its text", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, review, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill("Stock #AB321\n" + quote);
+  await button("Check quote").click();
+  await button("Check buyer’s order").click();
+  await review.check();
+  await button("Continue to order").click();
+  await button("Read an order").click();
+  await field("Order text").fill("Buyer’s order · Stock #AB321\nOut the door $27,125\nLoan approval is still pending.\nPrivate note 55984");
+  await button("Find amounts").click();
+  await expect(dialog.getByRole("group", { name: "Delivery terms" })).toContainText("Loan approval is still pending.");
+  await button("Use as Order total").click();
+  await button("Review choices").click();
+  await dialog.getByRole("radio", { name: "Use order ID AB321" }).check();
+  await dialog.getByRole("checkbox", { name: /I checked each selection/ }).check();
+  await button("Apply to order check").click();
+  await expect(dialog).toContainText("financing may still need approval");
+  await button("Save quote").click();
+  await field("Dealer name").fill("Green Valley");
+  await field("Vehicle").fill("Civic");
+  await review.check();
+  await button("Save offer").click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await button("Check a loan contract").click();
+  await expect(page.getByRole("region", { name: "Order still needs review" })).toContainText("financing may still need approval");
+  await expect(page.locator("main")).not.toContainText("Private note");
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toMatch(/55984|approval is still pending/);
+  await verify();
+});

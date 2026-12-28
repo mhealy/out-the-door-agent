@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, FileSearch, ShieldCheck } from "lucide-react";
 
 import { DocumentEntry } from "./DocumentEntry";
+import { deliveryTerms, type DeliveryConcern } from "./deliveryTerms";
+import { DeliveryNotice } from "./DeliveryNotice";
 import {
   allowedTarget, capturePreview, orderAmounts, suggestedLines, unchangedLines,
   type CapturedOrder, type Choice, type PriceToken,
@@ -132,7 +134,7 @@ function Selection({ sheet, order, replacing }: { sheet: Sheet; order: CapturedO
 }
 
 export default function OrderCapture({ sheet, replacing, apply, close }: {
-  sheet: Sheet; replacing: boolean; apply: (order: CapturedOrder, reference: string) => void; close: () => void;
+  sheet: Sheet; replacing: boolean; apply: (order: CapturedOrder, reference: string, delivery?: DeliveryConcern) => void; close: () => void;
 }) {
   const [source, setSource] = useState("");
   const [busy, setBusy] = useState(false);
@@ -148,7 +150,8 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
   const [checked, confirm] = useState(false);
   const start = useRef<HTMLDivElement>(null);
   const { problem, result, remaining, count } = capturePreview(sheet, numbers, choices);
-  const proposal = stage === "matches" && singleId && remaining === numbers.length &&
+  const delivery = stage !== "text" && deliveryTerms(source);
+  const proposal = stage === "matches" && !delivery && singleId && remaining === numbers.length &&
     !vinWarning(ids[0], sheet.vehicle) ? proposeOrder(sheet, source, numbers) : null;
   const dirty = source.length > 0;
   useEffect(() => {
@@ -191,6 +194,7 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
     {stage === "matches" && <>
       <div className="modal-body stack">
         <OrderIdentity quoted={sheet.reference} ids={ids} incomplete={incomplete} choice={identity}/>
+        {delivery && <DeliveryNotice {...delivery}/>}
         {proposal ? <div className="order-suggestions">
           <h3>Suggestions for all {numbers.length} amounts</h3>
           <p>Review them together, or match each line yourself below. Check the total before trade, down payment and interest.</p>
@@ -231,6 +235,7 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
         </div> : <h3>{count} selected · {numbers.length - count} left out</h3>}
         <OrderIdentity quoted={sheet.reference} ids={ids} incomplete={incomplete} choice={identity}
           onChoose={(next) => { choose(next); confirm(false); }}/>
+        {delivery && <DeliveryNotice {...delivery}/>}
         <Selection sheet={sheet} order={result} replacing={replacing}/>
         <details className="disclosure screen-only">
           <summary>Original order text <ChevronRight size={16}/></summary>
@@ -244,7 +249,7 @@ export default function OrderCapture({ sheet, replacing, apply, close }: {
       <footer className="modal-actions capture-actions">
         <button className="btn ghost" onClick={() => go("matches")}><ArrowLeft/>Back to matches</button>
         <button className="btn primary" disabled={!checked || (singleId && !identity)}
-          onClick={() => apply(result, identity === "use" && singleId ? ids[0] : "")}>
+          onClick={() => apply(result, identity === "use" && singleId ? ids[0] : "", delivery ? delivery.kind : undefined)}>
           <Check/>{replacing ? "Replace order check" : "Apply to order check"}
         </button>
       </footer>

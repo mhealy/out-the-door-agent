@@ -28,8 +28,8 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
   const patch = (data: Partial<OrderInputs>) => update({ ...inputs, ...data });
   if (capturing) return <Suspense fallback={<Pending>Opening order reader…</Pending>}>
     <OrderCapture sheet={sheet} replacing={orderStarted(inputs)} close={() => capture(false)}
-      apply={(result, id) => {
-        update({ ...result, id });
+      apply={(result, id, delivery) => {
+        update({ ...result, id, delivery });
         showReport(true);
         capture(false);
       }}/>
@@ -44,6 +44,7 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
         <span>{audit.checked} of {sheet.lines.length} prices checked</span>
       </div>
       <OrderCheck temporary reportFirst={reportFirst} sheet={sheet} audit={audit} amount={amount} setAmount={(value) => patch({ amount: value })}
+        delivery={inputs.delivery}
         id={id} setId={(value) => patch({ id: value })} read={() => capture(true)} started={orderStarted(inputs)}/>
       <div className="temporary-lines">
         <OrderLines titleId="temporary-lines" sheet={sheet} marks={marks} additions={additions} checked={audit.checked}

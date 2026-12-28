@@ -80,8 +80,12 @@ export function withDeposit(reply: string) {
 }
 
 type Topic = Check["issues"][number]["topic"];
-const costQuestion: Record<NonNullable<Topic>, string> = {
-  delivery: "Is delivery required? Please include shipping and handling, and show the price for pickup if different.",
+export const costQuestion: Record<NonNullable<Topic>, string> = {
+  delivery: "Is delivery required? Please include freight, shipping and handling, and show the pickup price if different.",
+  deposit_basis: "Please show the total before any deposit or down payment, then each credit and the balance due.",
+  inspection: "Is the inspection required? Please include its cost and show any charges due later.",
+  membership: "What would I pay without a membership or any conditional discounts?",
+  private_offer: "What would I pay without a private offer or code? Please list any conditional discounts separately.",
   tax: "Does that include sales tax, title and fees where I register the car? What will I owe later?",
   trade_basis: "What is the price before my trade? Please show the allowance, payoff and equity separately.",
   recurring: "What recurring charges are required, for how long, and what would it cost to cancel?",
@@ -102,10 +106,10 @@ export function shortReply(reference: string, issues: string[], context?: "depos
   const end = " What registration area did you use, and when does the price expire?";
   if (codes.has("unconfirmed")) return "Is this vehicle still available? If so, could you send the approved, itemized cash out-the-door price?" + id + end;
   if (codes.has("history")) return "Could you send the current, itemized cash out-the-door quote in a new message, without the earlier replies?" + id + end;
-  if (context === "deposit") return "Before I pay, please confirm in writing the itemized cash price for " +
+  if (context === "deposit" && topic !== "deposit_basis") return "Before I pay, please confirm in writing the itemized cash price for " +
     car + " and how long you’ll hold it at that price." + id +
     " Is the deposit refundable, under what conditions, and where will you credit it on the order?";
-  if (context === "payments") return "Could you send the itemized cash out-the-door price for " + car + "?" + id +
+  if (context === "payments" && !topic) return "Could you send the itemized cash out-the-door price for " + car + "?" + id +
     " Separately, please confirm the amount financed, APR, term, cash due at signing and the full payment schedule, including the last payment.";
   if (!codes.size) return "Could you confirm the cash total for " + car + " still stands with no extra fees or conditions? Please send the itemized buyer’s order for review." + id + end;
   const start = "Could you send the itemized cash out-the-door price for " + car +

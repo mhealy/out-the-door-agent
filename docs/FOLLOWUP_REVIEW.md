@@ -1,0 +1,45 @@
+# What the next reviewers caught
+
+Three fresh AI reviewers looked at [3111280](https://github.com/mhealy/out-the-door-agent/commit/3111280) after the [first three rounds](BUYER_REVIEW.md). One checked numbers, one tried to shop on a phone and one tried to sign. They used frozen sample code and fictional US documents. Each set of initial cases was written before opening the app. Follow-up probes are identified below.
+
+**A correct sum can still be the wrong price.** The previous 33 handpicked comparison pairs passed on this build. New cases still produced recommendations that could cost the buyer thousands of dollars. Keep the next [buyer exercise](BUYER_STUDY.md) supervised and fictional.
+
+## When $30,750 loses to $30,962
+
+A Camry is $28,500 plus $300 documentation, $1,728 sales tax, $102 title and $120 registration. The numbers add up. The seller also writes “We've already netted your $3,500 deposit out of the selling price on this sheet.”
+
+The frozen app put this car first, reported $212 saved and $50 left in a $30,800 budget. If the quoted items stayed unchanged, the payment plus deposit would be $34,250. That would cost $3,288 more than the alternative. The new check asks for a price before contributions. It never guesses a corrected tax or sale price. Only the $30,962 comparator remains eligible, $162 over budget. The opposite statement, “We haven't subtracted your $3,500 deposit yet,” keeps the original gross quote usable.
+
+### Three sets, three different questions
+
+1. **First 24 messages.** The local reader held all 24, including 11 expected holds. The reviewer considered nine prices suitable for cash and four suitable for financing. The app requires an itemized worksheet. Some short messages lacked that detail, and the reader missed some valid labels. [#47](https://github.com/mhealy/out-the-door-agent/issues/47) tracks first-contact usefulness separately.
+2. **24 itemized comparisons.** After four pilot cases, the reviewer varied the footer of an otherwise complete worksheet. Five unsafe cash offers won and two unsafe prices reached the financing field. Reaching that field does not establish that a buyer used a loan estimate.
+3. **12 contribution probes.** The reviewer varied deposit, cash down and down payment language after noticing a reversal. The old reader failed in both directions, accepting six net prices and holding six gross ones. One probe repeated a verification example. These are related regression checks, not independent estimates of accuracy.
+
+### Itemized cases compared with the original reviewer’s labels
+
+| Reviewer expected | Cases | Frozen code matched | After [#44](https://github.com/mhealy/out-the-door-agent/issues/44) |
+| --- | ---: | ---: | ---: |
+| Hold | 12 | 5 | 12 |
+| Cash comparison | 8 | 7 | 8 |
+| Financing only | 4 | 2 | 2 |
+
+Two differences are deliberate. S19 requires approved credit with a stated APR. S21 specifies a minimum loan. Both need the terms verified before the app offers a loan comparison. Counting these as holds gives 16 of 24 on the original code and 24 of 24 after the change under the product rules. The original labels stay in the [frozen inputs](../backend/tests/integration/examples/buyer_review_followup.json).
+
+For S02, S12, S14 and S18 the missing or uncertain charge must be resolved even when the worksheet balances. S08 and S16 need confirmation of membership or a personal incentive. S22 needs the price before cash down. S05 excludes a military rebate and can be compared. All 12 targeted contribution probes now behave as expected. New wording can still evade recognition.
+
+[API and offline comparisons](../backend/tests/integration/test_portable.py) check the source, cash rank, budget, gap, financing and review gates. [Browser checks](../frontend/e2e/pricing.spec.ts) cover the identical dealer texts, saved budget and order entry. [Offline checks](../frontend/portable/tests/garage.spec.ts) exercise the built file. These examples informed the changes. Report later unseen tests separately.
+
+## What happens at signing
+
+The signing reviewer tried ten cases on a 390 × 844 Chromium viewport and followed with eight exploratory checks. Equal totals hid $1,000 of etching. A different contract added $1,795 to borrowing. The app identified both, and handled a valid trade payoff. The reviewer also found that a VIN mismatch disappeared after changing loan sources. An order requiring the vehicle back if financing fell through produced the same result as an unconditional order. A loan could diverge from the fixed-payment estimate by $419.86 with only a positive arithmetic headline.
+
+Keep [order identity and funding](https://github.com/mhealy/out-the-door-agent/issues/45) and [cash and loan terms](https://github.com/mhealy/out-the-door-agent/issues/46) separate. No arithmetic check can establish lender approval, legal compliance or a safe signature.
+
+## What earns a second visit
+
+A third reviewer tried two ads, several replies, revisions, saved options and a return visit on a 375 × 667 Chromium viewport. A reply with only a payment led to three pastes and a suggestion to use a screen that required logging an earlier sent request. [#48](https://github.com/mhealy/out-the-door-agent/issues/48) tracks that gap.
+
+The buyer also had two current prices for one car. At $6,000 down over 60 months, $27,554 at 7.9% cost $32,160.38 in total. The higher price of $27,966 at 5.9% cost $31,418.64. The difference is **$741.74** with the simulated payment schedule. The calculator got it right. The reviewer had to leave the quote and retype both prices. [#49](https://github.com/mhealy/out-the-door-agent/issues/49) tracks the path from dealer messages to that decision.
+
+No messages were sent, no lenders were contacted and no shoppers were observed. An immediate tab reopen cannot measure real return behavior. A successful replay confirms the tested interaction, not usability under pressure.

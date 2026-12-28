@@ -2,6 +2,8 @@
 
 **Recommendation from three rounds of adversarial review**
 
+Read the [fourth round](FOLLOWUP_REVIEW.md) alongside this report. New synthetic messages exposed more pricing errors on a build that passed the earlier examples.
+
 Test the quote-to-signing workflow with fictional paperwork and a facilitator. Hold off on an unsupervised trial that directs real purchases. The remaining question is whether buyers can make a better decision with this app than with their messages, notes and calculator.
 
 ## A job worth testing

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { loadArtifact } from "./offline";
+import { pricingCase } from "../../e2e/pricingCases";
 
 const quote = [
   "Selling price $24,500.",
@@ -299,5 +300,28 @@ test("review selected messages and download a draft without a connection", async
   expect(eml).toMatch(/X-Unsent: 1/);
   expect(eml).not.toMatch(/^(?:To|From|Cc|Bcc):/mi);
   expect(Buffer.from(eml.split("\r\n\r\n")[1], "base64").toString()).toBe(draft);
+  await verify();
+});
+
+
+test("original eligibility and cost clauses survive offline without ranking a net price", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  for (const [key, question] of [
+    ["D09", /before any deposit/], ["S12", /freight/], ["S14", /inspection/],
+    ["S18", /sales tax/], ["S08", /membership/], ["S16", /offer or code/],
+  ] as const) {
+    await field("Dealer text").fill(pricingCase(key));
+    await button("Check quote").click();
+    await expect(field("Reply to the dealer")).toHaveValue(question);
+    await expect(dialog.locator(".issues blockquote").first()).toBeVisible();
+    await expect(button("Check buyer’s order")).toHaveCount(0);
+    await expect(button("Check financing-only order")).toHaveCount(0);
+    await button("Back to text").click();
+  }
+  await field("Dealer text").fill(pricingCase("D10"));
+  await button("Check quote").click();
+  await expect(button("Check buyer’s order")).toBeVisible();
   await verify();
 });

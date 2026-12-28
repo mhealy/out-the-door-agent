@@ -1,5 +1,6 @@
 import { dateText, money } from "./ui";
 import type { Check } from "./review";
+import { costQuestion } from "./quick";
 import { versionLabel, type Sheet } from "./visit";
 
 export type PocketCard = {
@@ -38,7 +39,9 @@ export function quoteCard(sheet: Sheet): PocketCard {
 
 // A missing or conditional price should not be promoted to a quote by
 // exporting it. Keep the checklist useful without carrying a dollar amount.
-type QuestionSource = Pick<Check, "deposit_request" | "payment_pitch"> & { issues: { code: string }[] };
+type QuestionSource = Pick<Check, "deposit_request" | "payment_pitch"> & {
+  issues: Pick<Check["issues"][number], "code" | "topic">[];
+};
 
 export function questionCard(sample: boolean, asOf: string, check: QuestionSource): PocketCard {
   const codes = new Set(check.issues.map((issue) => issue.code));
@@ -55,7 +58,11 @@ export function questionCard(sample: boolean, asOf: string, check: QuestionSourc
   if (codes.has("credit") || codes.has("conditional") || codes.has("finance_terms")) {
     checks.push("Which discounts need special approval, financing, a trade or other qualifications? What is the price without them?");
   }
-  if (codes.has("partial_total")) checks.push("Are any costs due later? Is this before all deposits and down payments?");
+  const topics = new Set(check.issues.flatMap(({ topic }) => topic ? [topic] : []));
+  for (const topic of topics) checks.push(costQuestion[topic]);
+  if (check.issues.some(({ code, topic }) => code === "partial_total" && !topic)) {
+    checks.push("Are any costs due later? Is this before all deposits and down payments?");
+  }
   checks.push(
     "Can I see the VIN, trim, equipment and mileage for the exact car?",
     "What is the itemized price in US dollars without dealer financing, before trade or down payment?",

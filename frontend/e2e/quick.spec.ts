@@ -283,6 +283,8 @@ test("a paid deposit and eligibility credit need separate checks even when they 
   await expect(dialog(page)).toContainText("Check the terms");
   await expect(dialog(page).getByText("The price may already subtract a down payment or deposit.")).toHaveCount(1);
   await expect(dialog(page)).toContainText("We've deducted your $500 hold deposit.");
+  await expect(button(page, "Ask about a deposit")).toHaveCount(0);
+  await expect(field(page, "Reply to the dealer")).toHaveValue(/before any deposit.*credit/);
   await expect(dialog(page)).toContainText("Price includes $500 first responder credit.");
   await expect(dialog(page)).not.toContainText("without a clear label");
   await dialog(page).getByText("Questions for the dealer").click();

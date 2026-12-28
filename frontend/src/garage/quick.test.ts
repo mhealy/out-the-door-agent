@@ -19,6 +19,8 @@ it("keeps a reply specific without passing raw dealer wording into the draft", (
   for (const [topic, phrase] of [
     ["delivery", /shipping|delivery/], ["tax", /where I register/], ["recurring", /recurring/],
     ["trade_basis", /trade.*payoff/], ["percentage", /percentage/],
+    ["deposit_basis", /before.*deposit.*credit/i], ["inspection", /inspection/],
+    ["private_offer", /without.*code/i], ["membership", /membership/i],
   ] as const) {
     const reply = shortReply("CR-718", ["partial_total", "unassigned"], undefined, topic);
     expect(reply).toMatch(phrase);
@@ -26,6 +28,11 @@ it("keeps a reply specific without passing raw dealer wording into the draft", (
     expect(reply.length).toBeLessThan(360);
   }
   expect(shortReply("", ["government"], undefined, "tax")).toMatch(/where I register/);
+  for (const context of ["deposit", "payments"] as const) {
+    const message = shortReply("TK792", ["partial_total"], context, "deposit_basis");
+    expect(message).toMatch(/before.*deposit.*credit/i);
+    expect(message).not.toMatch(/Before I pay/i);
+  }
 });
 
 it("can add deposit questions without overwriting or silently trimming an edited draft", () => {

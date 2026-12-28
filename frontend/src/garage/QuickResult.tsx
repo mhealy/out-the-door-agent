@@ -97,7 +97,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
       <p className="hint">OutTheDoor won’t send or save this reply.
         {reply !== suggestion && <> <button className="text-btn" type="button" onClick={() => editMessage()}>Reset reply</button></>}
       </p>
-      {!check.deposit_request && (added || removable) && <div>
+      {!check.deposit_request && !issues.some(({ topic }) => topic === "deposit_basis") && (added || removable) && <div>
         {removable ? <button type="button" className="text-btn" onClick={() => {
           editMessage(beforeDeposit);
           remember(undefined);

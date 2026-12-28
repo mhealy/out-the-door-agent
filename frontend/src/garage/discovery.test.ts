@@ -47,6 +47,79 @@ describe("finding a specific vehicle", () => {
     expect(ids(find("gray #B037").visible)).toEqual([]);
     expect(ids(find("   ").visible)).toEqual(["first", "second", "other", "old"]);
   });
+  it("binds stock or VIN digits to the identifier even when every listing has the same year", () => {
+    expect(ids(find("202").visible)).toEqual(["first", "second", "other", "old"]);
+    for (const term of ["stock 202", "STK. #202", "stock:202", "VIN 202", "VIN Honda", "stock Honda"]) {
+      expect(ids(find(term).visible), term).toEqual([]);
+    }
+    for (const term of ["VIN 4352", "vin:4352", "VIN ending in 4352", "Vin # 004-352", "Honda VIN 4352 gray"]) {
+      expect(ids(find(term).visible), term).toEqual(["second"]);
+    }
+    expect(ids(find("stock 4352").visible)).toEqual([]);
+    expect(ids(find("VIN 037").visible)).toEqual([]);
+    expect(ids(find("stk 037 Riverside").visible)).toEqual(["other"]);
+    expect(ids(find("stock 037").visible)).toEqual(["first", "other", "old"]);
+    expect(ids(find("VIN").visible)).toEqual(["second"]);
+    expect(ids(find("stock").visible)).toEqual(["first", "other", "old"]);
+  });
+
+  it("can narrow an ambiguous year fragment without merging two dealers' stock codes", () => {
+    function entry(id: string, code: string): Entry {
+      const item = car(id, null);
+      item.dealer = id;
+      item.offer.reference = code;
+      return item;
+    }
+    const cars = [
+      entry("Red", "HH-202"), entry("Pine", "HH-203"), entry("Oak", "Stock #HH-202"),
+      entry("Elm", "VIN 1HGCM82633A004352"), entry("Lake", "STK 1HGCM82633A004352"),
+    ];
+    const result = (text: string) => findOffers(cars, today, { text, sort: "rank", filter: "all" });
+    for (const term of ["stock 202", "stock#202", "STK: HH202", "Stock HH 202"]) {
+      expect(ids(result(term).visible), term).toEqual(["Red", "Oak"]);
+    }
+    expect(ids(result("red stock 202").visible)).toEqual(["Red"]);
+    expect(ids(result("stock 4352").visible)).toEqual(["Lake"]);
+    expect(ids(result("VIN 4352").visible)).toEqual(["Elm"]);
+    expect(ids(result("VIN 1HGCM82633A 004352").visible)).toEqual(["Elm"]);
+    expect(cars[2].offer.reference).toBe("Stock #HH-202");
+    expect(result("202").visible).toHaveLength(5);
+  });
+
+  it("treats gray and grey as aliases only in a color, without changing the original", () => {
+    expect(ids(find("GREY 4352").visible)).toEqual(["second"]);
+    const paint = { ...first, color: "Metallic Grey Pearl", dealer: "Hilltop" };
+    const name = { ...conditional, color: "Blue", dealer: "Grey Auto", offer: { ...conditional.offer, reference: "Grey-10" } };
+    const cars = [paint, name];
+    const result = (text: string) => ids(findOffers(cars, today, { text, sort: "rank", filter: "all" }).visible);
+    expect(result("gray")).toEqual(["first"]);
+    expect(result("grey")).toEqual(["first", "other"]);
+    expect(result("stock gray10")).toEqual([]);
+    expect(result("stock grey10")).toEqual(["other"]);
+    expect(paint.color).toBe("Metallic Grey Pearl");
+  });
+
+  it("respects an explicit VIN label on a saved fragment without upgrading it to a full VIN", () => {
+    const records = [
+      { ...first, offer: { ...first.offer, reference: "VIN ending in 004352" } },
+      { ...second, offer: { ...second.offer, reference: "stock 004352" } },
+    ];
+    const findHere = (text: string) => ids(findOffers(records, today, { text, sort: "rank", filter: "all" }).visible);
+    expect(findHere("stock 4352")).toEqual(["second"]);
+    expect(findHere("VIN ending 4352")).toEqual(["first"]);
+    expect(findHere("4352")).toEqual(["first", "second"]);
+    expect(records[0].offer.reference).toBe("VIN ending in 004352");
+  });
+
+  it("only offers a shortcut when the visible rows can be narrowed by a reference", () => {
+    expect(find("26").refinements).toEqual(["VIN"]);
+    expect(find("26", "budget").refinements).toEqual([]);
+    expect(find("202").refinements).toEqual([]);
+    expect(find("037").refinements).toEqual([]);
+    expect(find("vin 4352").refinements).toEqual([]);
+    expect(find("gray").refinements).toEqual([]);
+    expect(find("").refinements).toEqual([]);
+  });
   it("keeps private notes and dealer correspondence out of the index", () => {
     for (const term of ["Hillcrest", "letter", "24000", "2028"]) expect(find(term).visible).toHaveLength(0);
   });

@@ -19,10 +19,14 @@ export function deadline(check: Check, today: string): string | null {
   return "Ends " + shortDay.format(new Date(day + "T12:00:00Z"));
 }
 
+function looksLikeFullVin(reference: string, key: string) {
+  return !/^(?:stock|stk)\b/i.test(reference.trim()) && /^[A-Z0-9]{17}$/.test(key)
+    && key.replace(/\D/g, "").length >= 4;
+}
+
 export function referenceHint(reference: string) {
   const key = referenceKey(reference);
-  return !/^(?:stock|stk)\b/i.test(reference.trim()) && /^[A-Z0-9]{17}$/.test(key) &&
-    key.replace(/\D/g, "").length >= 4 ? "VIN · " + key.slice(-6) : key;
+  return looksLikeFullVin(reference, key) ? "VIN · " + key.slice(-6) : key;
 }
 
 export function offerName(entry: Entry, all: Entry[]) {
@@ -36,15 +40,61 @@ export function offerName(entry: Entry, all: Entry[]) {
 const fold = (value: string) => value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]/gu, "");
 
+type ReferenceScope = "stock" | "VIN";
+type SearchTerm = { value: string; scope?: ReferenceScope };
+
+function searchTerms(text: string): SearchTerm[] {
+  const words = text.trim().replace(/\b(vin|stock|stk)(?=[#:])/gi, "$1 ")
+    .split(/\s+/).map(fold).filter(Boolean);
+  const terms: SearchTerm[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    if (!["stock", "stk", "vin"].includes(word)) {
+      terms.push({ value: word });
+      continue;
+    }
+    const scope = word === "vin" ? "VIN" : "stock";
+    if (words[i + 1] === "ending") {
+      i++;
+      if (words[i + 1] === "in") i++;
+    } else if (["number", "no"].includes(words[i + 1])) i++;
+    // Keep a separated prefix and digits together ("stock HH 202").
+    // A later word like "Civic" must still be free to match the vehicle.
+    let value = words[++i] ?? "";
+    const next = words[i + 1] ?? "";
+    const splitStock = scope === "stock" && /^[a-z]+$/.test(value) && /^\d+$/.test(next);
+    const splitVin = scope === "VIN" && value.length + next.length === 17 && /\d/.test(next);
+    if (splitStock || splitVin) value += words[++i];
+    terms.push({ value, scope });
+  }
+  return terms;
+}
+
 function search(entries: Entry[], text: string) {
-  const tokens = text.trim().split(/\s+/).map(fold).filter(Boolean);
-  if (!tokens.length) return entries;
+  const terms = searchTerms(text);
+  if (!terms.length) return entries;
   return entries.filter(({ dealer, vehicle, color, offer }) => {
-    const ref = referenceKey(offer.reference);
-    const fields = [dealer, vehicle, color, offer.reference, ref].map(fold);
-    const vin = referenceHint(offer.reference).startsWith("VIN · ");
-    return tokens.every((token) => fields.some((value) => value.includes(token)) ||
-      (!!ref && (vin ? token === "vin" : token === "stock" || token === "stk")));
+    const code = referenceKey(offer.reference);
+    // An explicitly labeled VIN ending can help find a record. It never
+    // becomes a full VIN for display, quote matching or comparison.
+    const vin = /^\s*vin\b/i.test(offer.reference) || looksLikeFullVin(offer.reference, code);
+    const kind = vin ? "VIN" : "stock";
+    const ref = fold(vin ? code.replace(/^ending\b(?:\s+in\b)?/i, "") : code);
+    const fields = [dealer, vehicle, color, offer.reference].map(fold);
+    return terms.every(({ scope, value }) => {
+      if (scope) return kind === scope && !!ref && ref.includes(value);
+      if (/^gr[ae]y$/.test(value) && /\bgr[ae]y\b/i.test(color)) return true;
+      return ref.includes(value) || fields.some((field) => field.includes(value));
+    });
+  });
+}
+
+function referenceOptions(visible: Entry[], digits: string): ReferenceScope[] {
+  if (visible.length < 2 || !/^\d{2,17}$/.test(digits)) return [];
+  const scopes: ReferenceScope[] = ["stock", "VIN"];
+  return scopes.filter((scope) => {
+    const found = search(visible, scope + " " + digits);
+    return found.length > 0 && found.length < visible.length;
   });
 }
 
@@ -98,7 +148,7 @@ export function findOffers(entries: Entry[], day: string, { text, filter, sort }
       default: return (a.check.rank ?? Infinity) - (b.check.rank ?? Infinity);
     }
   });
-  return { visible, counts };
+  return { visible, counts, refinements: referenceOptions(visible, text.trim()) };
 }
 
 export function nextOffers(entries: Entry[], day: string) {

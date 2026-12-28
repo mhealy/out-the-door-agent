@@ -17,6 +17,8 @@
 }
 .lookup-line select { font-weight: 620; padding-right: 32px; font-size: 13px; }
 .lookup-line input::placeholder { color: #556962; }
+.lookup-refine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; font-size: 13px; color: var(--subtle); }
+.lookup-refine .text-btn { background: var(--mint); padding: 7px 12px; border-radius: 9px; font-size: 14px; }
 .lookup-summary { flex-wrap: wrap; justify-content: space-between; gap: 0 8px; color: var(--subtle); font-size: 13px; }
 .lookup-summary:has(button) { margin-top: 10px; }
 .lookup-summary .text-btn { font-size: 13px; }

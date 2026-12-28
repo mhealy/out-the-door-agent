@@ -497,3 +497,35 @@ test("two prices on one car survive an offline copy and compare with the same fi
   }
   await verify();
 });
+
+test("saved stock and color searches work with only a local purchase copy", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, dialog } = controls(page);
+  const updated = "2026-01-01T00:00:00Z";
+  const plan = {
+    id: "27523bc4-7e85-442a-b6cf-94550c2eb073", name: "Civic", revision: 1, updated,
+    location: "Austin", budget: null, scenarios: [],
+    listings: [["Juniper", "Blue", "JH-101"], ["Hilltop", "Gray", "HH-202"]].map(([dealer, color, ref]) => ({
+      dealer, color, vehicle: "2026 Honda Civic", miles_away: null, url: "", notes: "", history: [], updated,
+      offer: { id: "listing-" + ref, reference: ref, advertised_price: "25999", quote: null },
+    })),
+  };
+  await button("My garage").click();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "garage.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 1, plan })),
+  });
+  await button("Restore a copy").click();
+  await button("Find or filter offers").click();
+  const search = page.getByRole("searchbox", { name: "Find an offer" });
+  await search.fill("202");
+  await button("Stock only").click();
+  await expect(search).toHaveValue("stock 202");
+  const rows = page.getByRole("region", { name: /Dealer offers/ }).getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("HH-202");
+  await search.fill("grey");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Gray");
+  await verify();
+});

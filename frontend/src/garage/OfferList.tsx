@@ -71,7 +71,7 @@ export function OfferList() {
   const filtering = !!text.trim() || filter !== "all";
   const compact = entries.length < 5;
   const opened = (!compact || expanded || filtering) && !sample;
-  const { visible, counts } = findOffers(entries, report.as_of, { text, filter, sort });
+  const { visible, counts, refinements } = findOffers(entries, report.as_of, { text, filter, sort });
 
   function compareBoth() {
     const pair = visible.map((entry) => entry.offer.id);
@@ -125,6 +125,13 @@ export function OfferList() {
             <ChevronDown size={15}/>
           </label>
         </div>
+        {refinements.length > 0 && <div className="lookup-refine">
+          <span>Narrow results</span>
+          {refinements.map(scope => <button className="text-btn" key={scope} type="button" onClick={() => {
+            changeView({ text: scope + " " + text.trim() });
+            input.current?.focus();
+          }}>{scope === "stock" ? "Stock only" : "VIN only"}</button>)}
+        </div>}
         <div className="lookup-summary">
           <p role="status">{filtering && <>{visible.length} shown · Rankings use all {entries.length} {entries.length === 1 ? "offer" : "offers"}.</>}</p>
           {filtering && visible.length === 2 && <button className="text-btn" onClick={compareBoth}><Columns3/>Compare these two</button>}

@@ -229,6 +229,26 @@ qualification is required. Choose **I confirmed cash terms** only after
 getting that confirmation. The separate review box stays unchecked. Change
 the written total to $26,175. The $1,000 mismatch now needs resolution.
 
+### Find a saved car
+
+Keep two or more offers in a personal purchase. Open **Find or filter
+offers** by the dealer list. With five or more offers these controls are
+already visible. Try the following with three 2026 Civics and stock numbers
+JH-101, HH-202 and CP-303.
+
+- Search for `202`. All three model years match. Choose **Stock only**
+  to search for `stock 202`. Only HH-202 should remain. The shortcut
+  appears when a number can narrow the current results.
+- For a car saved with a VIN, try `VIN 004352` or combine the reference
+  with the dealer name. Check the full VIN on the paperwork. Several cars
+  or dealers can share the same digits.
+- If HH-202 is saved as Gray, try `grey Civic`. Both spellings match
+  the color. Dealer names and stock codes keep their own spelling.
+
+Search filters the list on this device. It does not search notes or dealer
+messages, verify the car, change the price ranking or attach a reply.
+Choose **Clear filters** to see all active offers again.
+
 ### Try a counteroffer
 
 Open your reviewed $27,125 offer. Choose **Draft message → Make a counteroffer**

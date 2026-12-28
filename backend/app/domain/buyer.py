@@ -120,6 +120,7 @@ CostTopic = Literal[
 
 class Issue(BuyerModel):
     code: str
+    input: Literal["expires_on"] | None = None
     detail: str
     request: str | None = None
     excerpts: list[str] = Field(default_factory=list, max_length=3)

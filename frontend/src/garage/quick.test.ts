@@ -199,3 +199,15 @@ it("requests approval on declined quotes and never echoes unsafe or disputed ide
   expect(shortReply("PS415", ["conditional"])).toMatch(/without.*financing/);
   expect(shortReply("PS415", ["review"])).toMatch(/buyer’s order/);
 });
+
+it("asks for dates and cutoff time on an otherwise complete offer and seeks a new price on expiry", () => {
+  const dates = shortReply("P812", ["deadline", "review"]);
+  expect(dates).toMatch(/P812.*date.*time.*time zone/);
+  expect(dates).not.toMatch(/breakdown|buyer’s order|itemized/);
+  expect(shortReply("P812", ["expired"])).toMatch(/current.*price.*P812/);
+  expect(shortReply("P812", ["math", "deadline"])).toMatch(/reconcile/);
+  expect(shortReply("P812", ["deadline", "terms"])).toMatch(/trade/);
+  const dated = shortReply("P812", ["review"], undefined, undefined, true);
+  expect(dated).toContain("cutoff time");
+  expect(dated).not.toMatch(/when.+expire/i);
+});

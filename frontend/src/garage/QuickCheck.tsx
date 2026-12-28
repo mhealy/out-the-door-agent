@@ -224,7 +224,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <button className="btn tinted" disabled={result.isFetching} onClick={() => void result.refetch()}>Try again</button>
             </> : <QuickResult item={item} check={result.data.results[0]} notes={notes} asOf={result.data.as_of}
                 message={message} editMessage={editMessage}
-                confirmCash={() => check({ ...item, offer: { ...item.offer, quote: { ...quote, terms: "cash" } } }, notes)}
+                confirmTerms={(patch) => check({ ...item, offer: { ...item.offer, quote: { ...quote, ...patch } } }, notes)}
                 orderAction={related ? <p className="example-note"><strong>Another reply mentions this vehicle.</strong> Check the latest terms before comparing an order. You can save this version and continue reviewing.</p>
                   : canCheckOrder && <div className="order-start">
                   <button className="btn tinted" onClick={() => go(resume ? "order" : "verify")}>

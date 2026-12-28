@@ -500,3 +500,31 @@ def test_a_payment_option_is_an_estimate_with_the_same_two_sources_in_both_editi
     blocked = check("/buyer/compare", {"offers": [offer]})["results"][0]
     assert blocked["lender_comparison"]["reason"] == "costs"
     assert blocked["lender_comparison"]["dealer_price"] is None
+
+
+@pytest.mark.parametrize(
+    "footer, code",
+    [("Through Friday at 5.", "deadline"), ("Thru 01/01/01.", "expired")],
+)
+@pytest.mark.parametrize("financing", [False, True])
+def test_short_price_endings_hold_rank_and_financial_transfers(footer, code, financing):
+    source = text + " " + footer
+    if financing:
+        source = source.replace(
+            "No financing or trade-in required.", "Dealer financing required."
+        ).replace("cash ", "")
+    read = check("/buyer/read", {"text": source, "mode": "local"})
+    assert footer in read["fine_print"]
+    result = check(
+        "/buyer/compare",
+        {
+            "offers": [{"id": "short", "quote": read["quote"] | {"reviewed": True}}],
+            "budget": "31000",
+        },
+    )
+    (row,) = result["results"]
+    assert not result["best_ids"]
+    assert row["rank"] is row["finance_price"] is row["budget_remaining"] is None
+    issue = next(issue for issue in row["issues"] if issue["code"] == code)
+    assert issue["excerpts"] == [footer]
+    assert issue.get("input") == ("expires_on" if code == "deadline" else None)

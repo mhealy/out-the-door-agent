@@ -30,9 +30,28 @@ _DEADLINE = re.compile(
     r"delivery required|"
     r"(?:delivery|purchase|contract) must (?:occur|be taken|be completed|be signed)) "
     r"(?:by|before|no later than|on or before)|"
-    r"valid to|(?:valid|good|guaranteed|available) (?:only )?(?:until|through|thru)|"
+    r"valid to|(?:valid|good|guaranteed|available) (?:only )?(?:until|till|through|thru)|"
     r"(?:valid|good|guaranteed) (?:only )?(?:today|tonight|by (?:eod|tonight|today|close of business)|"
     r"for (?:the next )?(?:\d+|one|two|three|today|tonight))|(?:today|tonight) only)\b",
+    re.IGNORECASE,
+)
+# Dealers often put a cutoff by itself after the total. Require both a
+# time expression and a price context so "finance through ...", dealer
+# hours and product expiration dates do not create a price condition.
+_SHORT_END = re.compile(r"\b(?:only )?(?:until|till|through|thru)\b", re.IGNORECASE)
+_END_CONTEXT = re.compile(
+    rf"\b{_OFFER}(?: (?:is )?(?:held|honou?red|locked(?: in)?|firm))? *$|"
+    r"\$\s*\d[\d,]*(?:\.\d\d)? *(?:otd|out the door)? *$|"
+    r"\botd *$",
+    re.IGNORECASE,
+)
+_RELATIVE = re.compile(
+    r"\s+(?:(?:the|this|next) )?(?:"
+    r"mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs?(?:day)?)?|"
+    r"fri(?:day)?|sat(?:urday)?|sun(?:day)?|weekend|today|tonight|tomorrow|"
+    r"noon|midnight|eod|close(?: of business)?|end of (?:the )?(?:day|week|month|year)|"
+    r"\d{1,2}(?::\d\d)? *(?:[ap]\.?m\.?)?|\d{1,2}/\d{1,2}|"
+    r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2})\b",
     re.IGNORECASE,
 )
 _CALENDAR = re.compile(
@@ -43,7 +62,8 @@ _CALENDAR = re.compile(
 )
 _PRODUCT_DATE = re.compile(
     r"\b(?:warranty|coverage|roadside assistance|registration|insurance|inspection|"
-    r"driver's license|plates?|tags?|hours) (?:is )?$",
+    r"driver's license|plates?|tags?|hours|service(?: plan)?|appointments?|test drives?|"
+    r"maintenance|parts) (?:(?:is|are) )?$",
     re.IGNORECASE,
 )
 
@@ -121,6 +141,16 @@ def price_window(source: DealerText) -> PriceWindow:
             _day(match[1]) if match else None,
             source.excerpt(cue, match.end() if match else None),
         )
+    for cue in _SHORT_END.finditer(source.normal):
+        prefix = source.normal[max(0, cue.start() - 70) : cue.start()]
+        if not source.at_clause_start(cue.start()) and not _END_CONTEXT.search(prefix):
+            continue
+        match = _CALENDAR.match(source.normal, cue.end())
+        if match or _RELATIVE.match(source.normal, cue.end()):
+            window.ends(
+                _day(match[1]) if match else None,
+                source.excerpt(cue, match.end() if match else None),
+            )
     for cue in _DEADLINE.finditer(source.normal):
         if product(cue):
             continue

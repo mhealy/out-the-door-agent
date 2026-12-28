@@ -7,9 +7,9 @@ import { PocketDisclosure } from "./Pocket";
 import { questionCard } from "./pocket";
 import { writtenPrice, type Listing } from "./model";
 import { adOnly, firstQuestion, questionsForDealer, shortReply, withDeposit } from "./quick";
-import { DealerRequests, QuoteBreakdown, ReviewIssues } from "./QuoteReview";
+import { DealerRequests, Excerpts, QuoteBreakdown, ReviewIssues } from "./QuoteReview";
 import { reconciledCosts } from "./review";
-import { CopyButton, money } from "./ui";
+import { CopyButton, dateText, money } from "./ui";
 import { vinWarning } from "./vehicleReference";
 
 // Only condense routine gaps. Show evidence and any unexpected issue,
@@ -47,9 +47,31 @@ function QuickIssues({ check }: { check: Check }) {
   </details>;
 }
 
-export function QuickResult({ item, check, notes, message, editMessage, orderAction, asOf, confirmCash }: {
+function ConfirmDay({ excerpts, confirm }: { excerpts?: string[]; confirm: (day: string) => void }) {
+  const [day, setDay] = useState("");
+  return <form className="inset stack" onSubmit={(event) => {
+    event.preventDefault();
+    if (day) confirm(day);
+  }}>
+    <div>
+      <h3>When does this price end?</h3>
+      <Excerpts excerpts={excerpts}/>
+    </div>
+    <p>Ask the dealer for the exact date, cutoff time and time zone. Enter the date only after they confirm it.</p>
+    <div className="confirmed-cutoff">
+      <label className="field">Confirmed last day
+        <input type="date" min="1900-01-01" max="9999-12-31" required value={day}
+          onChange={(event) => setDay(event.target.value)}/>
+      </label>
+      <button className="btn tinted" disabled={!day}>Use confirmed date</button>
+    </div>
+    <p className="hint">Dates are checked by UTC day. Confirm the price is still available before signing.</p>
+  </form>;
+}
+
+export function QuickResult({ item, check, notes, message, editMessage, orderAction, asOf, confirmTerms }: {
   asOf: string;
-  confirmCash: () => void;
+  confirmTerms: (patch: { terms: "cash" } | { expires_on: string }) => void;
   orderAction?: ReactNode; item: Listing; check: Check; notes: string[]; message?: string; editMessage: (value?: string) => void;
 }) {
   const replyId = useId();
@@ -67,19 +89,27 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   // worksheet. The initial reader note can be stale after a manual edit.
   const remarks = [...new Set(notes)].filter((note) =>
     !note.startsWith("Left out amounts without a clear label") &&
+    note !== "Confirm the expiration date and enter it under Valid through." &&
     !((deferGaps || price.amount) && note === missing) && !issues.some(({ detail }) => detail === note));
   const warning = vinWarning(reference, "");
   const questions = questionsForDealer(issues);
   const suggestion = shortReply(reference, issues.map(({ code }) => code),
     check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined,
-    firstQuestion(issues));
+    firstQuestion(issues), !!check.valid_through);
   const reply = message ?? suggestion;
+  function confirm(change: Parameters<typeof confirmTerms>[0]) {
+    if (message !== undefined && message !== suggestion && !window.confirm("Rechecking replaces your edited reply. Continue?")) return;
+    confirmTerms(change);
+  }
   const added = withDeposit(reply);
   const removable = beforeDeposit !== undefined && reply === withDeposit(beforeDeposit);
   const balanced = !!reconciledCosts(quote, check);
   const needsReview = !!issues.length || !!remarks.length || warning || !balanced;
   const onlyTerms = balanced && !remarks.length && !warning && issues.length === 1 && issues[0].code === "terms"
     && quote.terms === "unknown" && !check.restrictions?.length;
+  const onlyDate = balanced && !warning && !remarks.length && issues.length === 1 &&
+    issues[0].code === "deadline" && issues[0].input === "expires_on" && !quote.expires_on;
+  const expired = issues.some(({ code }) => code === "expired");
   const needsBreakdown = quote.claimed_otd && !quote.selling_price && routineGaps(issues);
   const noTotal = !quote.claimed_otd && !!price.amount;
   const Icon = needsReview ? CircleHelp : CircleCheck;
@@ -89,19 +119,20 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
         <strong>{price.amount ? money(price.amount) : "Missing"}</strong>
       </div>
       <span><Icon size={18}/>{!needsReview ? "Figures add up" :
+        expired ? "Expired" : onlyDate ? "Confirm date" :
         noTotal ? "Full price needed" : needsBreakdown ? "Needs breakdown" :
         balanced ? "Check the terms" : check.difference != null && Number(check.difference) !== 0 ?
           "Totals differ" : "Needs review"}</span>
     </div>
     {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
     <DealerRequests check={check}/>
-    {onlyTerms ? <div className="inset stack">
+    {onlyDate ? <ConfirmDay excerpts={issues[0].excerpts} confirm={(expires_on) => confirm({ expires_on })}/>
+      : onlyTerms ? <div className="inset stack">
       <p><strong>The numbers add up.</strong> Confirm that the cash price requires no trade, dealer financing or special eligibility.</p>
-      <div><button className="btn tinted" onClick={() => {
-        if (message !== undefined && message !== suggestion && !window.confirm("Rechecking replaces your edited reply. Continue?")) return;
-        confirmCash();
-      }}>I confirmed cash terms</button></div>
+      <div><button className="btn tinted" onClick={() => confirm({ terms: "cash" })}>I confirmed cash terms</button></div>
     </div> : immediate.length > 0 && <QuickIssues check={{ ...check, issues: immediate }}/>}
+    {!expired && check.valid_through && !issues.some(({ code }) => code === "deadline") &&
+      <p className="hint">Valid through {dateText(check.valid_through)} · Check the dealer’s local cutoff time.</p>}
     {warning && <p className="example-note">{warning}</p>}
     {!!remarks.length && <ul className="bullet-list example-note">
       {remarks.map((note, index) => <li key={index}>{note}</li>)}

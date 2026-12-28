@@ -6,6 +6,7 @@ const amount = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
 const money = amount.nullable();
 const signed = z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/).nullable();
 const issue = z.object({
+  input: z.literal("expires_on").nullish(),
   code: z.string(), detail: z.string(), request: z.string().nullable(), excerpts: z.array(z.string()).optional(),
   topic: z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
     "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film"]).nullish(),

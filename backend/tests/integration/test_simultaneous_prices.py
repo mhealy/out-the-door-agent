@@ -221,3 +221,18 @@ def test_a_rate_never_removes_a_separate_minimum_or_fee():
         car = pair(dealer=MANAGER.replace("7.9%", "7.9% APR") + extra)
         result = check(car).results[0].lender_comparison
         assert result.reason == "terms" and result.rate is None
+
+
+def test_unknown_price_day_is_provisional_and_an_expired_alternative_never_transfers():
+    current = pair(BANK + " Through Friday at 5.", DEALER, True)
+    row = check(current).results[0]
+    assert row.rank is None and row.valid_through is None
+    assert any(issue.code == "deadline" for issue in row.issues)
+    assert row.lender_comparison.reason is None
+    assert row.lender_comparison.outside_price == Decimal(27966)
+    expired = pair(BANK, DEALER + " Thru 12/20/26.", True)
+    row = check(expired).results[0]
+    assert row.rank == 1
+    assert row.lender_comparison.reason == "expiry"
+    assert row.lender_comparison.dealer_price is None
+    assert row.lender_comparison.dealer_valid_through == date(2026, 12, 20)

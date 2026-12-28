@@ -8,6 +8,7 @@ import re
 from collections import Counter
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from app.domain.buyer import (
     AmountLocation,
@@ -249,6 +250,7 @@ def _check(
         request: str | None = None,
         support: list[str] | None = None,
         topic: CostTopic | None = None,
+        field: Literal["expires_on"] | None = None,
     ) -> None:
         excerpts = support or findings.excerpts.get(code, [])
         if code == "expired" and findings.expires_on != valid_through:
@@ -260,6 +262,7 @@ def _check(
                 request=request,
                 excerpts=excerpts,
                 topic=topic,
+                input=field,
             )
         )
 
@@ -294,6 +297,7 @@ def _check(
             "deadline",
             "The text mentions a deadline. Confirm the date and enter it under Valid through.",
             "Through which calendar date is this offer valid?",
+            field="expires_on",
         )
     if findings.partial_total:
         issue(

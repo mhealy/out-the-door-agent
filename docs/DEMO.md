@@ -164,9 +164,17 @@ remove it or confirm a revised, itemized total. Try changing “required” to
 “optional” and running **Find figures** again. The GPS should now appear
 as an optional product outside the cash total.
 
-Try adding “Valid today only” to the reply. Confirm the date with the dealer
-and fill in **Valid through** before ranking the offer. The app never assumes
-that a relative deadline starts when you paste or reopen a quote.
+Try adding “Valid today only” or “Through Friday at 5.” to the reply.
+The app never assumes a date from when you pasted or reopened a quote.
+If a missing end date is the only unresolved term, **Check a quote**
+shows the original words and a blank **Confirmed last day**. Ask the
+dealer which date, cutoff time and time zone apply. Choose **Use confirmed
+date** to check the price again. You can also enter **Valid through** on
+the worksheet. The ranking still requires your review.
+
+For a second check, change the footer to “Thru 01/01/01.” In this example
+the price expired in 2001. Entering a later date cannot extend that
+written deadline. Ask for a fresh quote instead.
 
 Try appending these three footnotes to a copy of the original Civic reply.
 

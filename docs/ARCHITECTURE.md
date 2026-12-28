@@ -194,8 +194,16 @@ Explicitly labeled deposits and program credits cannot support unrelated fees.
 The reader accepts a total stated before a deposit when the qualification is
 otherwise complete. Standalone tax exclusions, estimates and prices that already
 subtract a deposit need clarification. Relative deadlines need an explicit
-calendar date. Missing values remain distinct from zero. An offer can have
-multiple issues and specific suggested follow-ups.
+calendar date. `quote_validity.py` recognizes short deadlines in a separate
+clause or attached to the offer or amount. Financing through a bank and
+service hours are different uses of these phrases. An unresolved end can
+return `input=expires_on` on its issue. This lets the buyer explicitly
+supply a date and recheck the worksheet. It cannot clear an uncertain
+start or extend an earlier deadline. The check uses UTC dates and makes
+no claim about availability at a particular local hour.
+
+Missing values remain distinct from zero. An offer can have multiple issues
+and specific suggested follow-ups.
 
 `services/vehicle_reference.py` tracks full stock numbers and VINs, including
 printed labels and common line breaks. A conflicting identifier, multiple

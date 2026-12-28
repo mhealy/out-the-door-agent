@@ -51,7 +51,9 @@ configured paid provider.
 **Have one reply already?** Choose **Check a quote** on the opening screen.
 Paste the reply, scan a photo or import a document, review the text and
 choose **Check quote**. Inspect any flagged conditions and copy questions
-for the dealer. Closing discards this temporary check. **Save to garage**
+for the dealer. For “Through Friday at 5,” confirm the date, cutoff time
+and time zone. A later manual date cannot extend a written deadline.
+Closing discards this temporary check. **Save to garage**
 lets you add an offer or review a revision against the earlier quote.
 
 **At the dealership?** When only your review is missing, choose **Check
@@ -156,8 +158,9 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   The car leaves price checks, reminders, comparisons and visits. The local
   archive and purchase backups retain your private records. **Archived offers**
   lets you review or restore one. Restoring rechecks the price and resumes
-  any open follow-up on its original date. Each offer can keep up to 20 earlier quotes, a draft
-  and 20 recorded messages. Follow-up dates use the local calendar. Reminders
+  any open follow-up on its original date. Each offer can keep a separate
+  dealer-financing price, a draft, up to 20 earlier quotes, 20 sent messages
+  and 20 private replies. Follow-up dates use the local calendar. Reminders
   appear in the garage without background notifications. TXT and PDF
   imports allow 5 MB, PDFs up to 12 pages, and quotes up to 20,000 characters.
   **Scan photo** accepts JPEG, PNG or WebP up to 10 MB and 32 megapixels.

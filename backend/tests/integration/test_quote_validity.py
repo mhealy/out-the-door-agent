@@ -48,6 +48,15 @@ def checked(footer, today=TODAY, expiry=None):
         "Expiration Date: 12/20/2026.",
         "Valid thru 12/20/26.",
         "Through 12/20/2026 only.",
+        "Through 12/20/2026.",
+        "THRU 12/20/26",
+        "Only through Dec. 20, 2026.",
+        "Until 2026-12-20 at 5pm.",
+        "Price good till 12/20/2026.",
+        "We can hold this price through December 20th, 2026.",
+        "Offer through 12/20/2026.",
+        "Quote honored until 12/20/2026.",
+        "Special price $30,100 through 12/20/2026.",
         "12/20/2026 only.",
         "Quote valid 12/19/2026–12/20/2026.",
         "Offer valid from 12/19/2026 to 12/20/2026.",
@@ -106,6 +115,18 @@ def day_of_month(day):
         "Offer expires 12/32/2026.",
         "Quote valid from 12/32/2026 through 12/31/2026.",
         "Only good until 5pm today.",
+        "Through Friday at 5.",
+        "Thru Fri.",
+        "Offer through next Tuesday.",
+        "Price good till Monday.",
+        "Good until the end of the month.",
+        "Only through the weekend.",
+        "Until midnight tonight.",
+        "Thru 12/20.",
+        "Through July 15.",
+        "Through this Sunday only.",
+        "I can hold this quote until 8pm.",
+        "Price only until close of business.",
         "Quote good only today.",
         "Quote good by tonight.",
         "Quote good by EOD.",
@@ -148,6 +169,20 @@ def test_ambiguous_deadlines_need_a_calendar_date(footer):
         "Rates start at 2.99% APR.",
         "Service department hours valid from 8am to 5pm.",
         "Take delivery when you are ready.",
+        "Through our bank you may get another rate.",
+        "Warranty through 12/20/2026.",
+        "Registration valid till 12/20/2026.",
+        "Service plan good till Monday.",
+        "Free scheduled maintenance through next Friday.",
+        "We are open through Friday at 5.",
+        "Open Thursday through Saturday.",
+        "Parts department hours 9 to 5 Monday through Friday.",
+        "Appointments available through Friday at 5.",
+        "Test-drive appointments available until 12/20/2026.",
+        "Service available until Friday.",
+        "Dealer open until midnight.",
+        "Please ask for me when you come through Friday.",
+        "Registration through your county clerk.",
     ],
 )
 def test_vehicle_dates_and_general_availability_are_not_offer_deadlines(footer):
@@ -187,3 +222,50 @@ def test_date_only_restricts_one_day_and_never_extends_another_deadline():
     _, row = checked("Quote expires 12/17/2026. Expiration: 12/20/2026.")
     assert row.valid_through == day_of_month(17)
     assert row.issues[0].excerpts == ["Quote expires 12/17/2026."]
+
+
+@pytest.mark.parametrize("lender", ["First National Bank", "1st Capital Credit Union"])
+def test_finance_through_a_named_bank_is_a_restriction_not_a_deadline(lender):
+    _, row = checked(f"Finance through {lender}.")
+    assert row.status == "conditional" and row.restrictions == ["finance"]
+    assert row.rank is None and row.valid_through is None
+    assert [issue.code for issue in row.issues] == ["conditional"]
+
+
+def test_a_date_cannot_be_used_to_resolve_an_uncertain_start():
+    _, row = checked("Offer starts next Monday and ends in a week.")
+    issue = next(issue for issue in row.issues if issue.code == "deadline")
+    assert issue.input is None
+    _, row = checked("Offer starts next Monday.", expiry=date(2027, 1, 1))
+    assert row.rank is None
+
+
+def test_undated_weekday_never_moves_with_the_day_it_is_read():
+    footer = "Through Friday at 5."
+    for day in (TODAY, date(2027, 1, 9)):
+        result, row = checked(footer, today=day)
+        assert row.valid_through is None
+        assert row.rank is None and result.best_ids == []
+        assert row.issues[0].excerpts == [footer]
+        assert row.issues[0].input == "expires_on"
+    _, current = checked(footer, expiry=date(2027, 1, 1))
+    assert current.rank == 1 and current.valid_through == date(2027, 1, 1)
+    _, earlier = checked(footer, expiry=date(2026, 12, 25))
+    assert earlier.status == "expired" and earlier.rank is None
+
+
+def test_later_bare_calendar_dates_do_not_extend_an_earlier_end():
+    _, row = checked("Through 12/20/2026. Offer ends December 28, 2026.")
+    assert row.valid_through == date(2026, 12, 20)
+    assert row.issues[0].excerpts == ["Through 12/20/2026."]
+
+
+def test_price_end_after_an_amount_belongs_to_the_same_statement():
+    source = BODY[:-1] + " through Friday at 5."
+    quote = read_local(source).quote
+    quote.reviewed = True
+    row = compare(
+        CompareRequest(offers=[Offer(id="ad", quote=quote)]), today=TODAY
+    ).results[0]
+    issue = next(issue for issue in row.issues if issue.code == "deadline")
+    assert row.rank is None and issue.excerpts == ["OTD $30,100 through Friday at 5."]

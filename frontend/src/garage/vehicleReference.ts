@@ -38,21 +38,45 @@ export function mentionedReferences(text: string) {
 }
 
 export function orderIdentifiers(text: string) {
-  const labels = /\b(?:VIN|STOCK|(?:STK|UNIT)\b\.?)(?=[ \t#:])[ \t]*(?:(?:NUMBER|NO\b\.?|IS)(?=[ \t#:])[ \t]*)?(?:[:#][ \t]*){0,2}([A-Z0-9]+(?:[./_-][A-Z0-9]+)*)/g;
-  const ids = new Set<string>();
-  let incomplete = false;
+  const mentions = referenceMentions(text);
+  const ids = [...new Set(mentions.map(({ key }) => key))];
+  const incomplete = mentions.some(({ kind, key }) => kind === "vin" && !looksLikeVin(key));
+  return { ids, incomplete };
+}
+
+export type ReferenceMention = {
+  kind: "vin" | "stock"; raw: string; key: string;
+  // An ordinary word or number only matters if the saved ad supplies
+  // that exact stock code. It is never a clue on buyer paperwork.
+  exactOnly?: boolean;
+};
+
+const label = /\b(?:VIN|STOCK|(?:STK|UNIT)\b\.?)(?=[ \t#:])[ \t]*(?:(?:NUMBER|NO\b\.?|IS)(?=[ \t#:])[ \t]*)?(?:[:#][ \t]*){0,2}/;
+const ordinary = new RegExp(label.source + "([A-Z0-9]+(?:[./_-][A-Z0-9]+)*)", "g");
+const dealerCode = new RegExp(label.source + "([A-Z0-9][A-Z0-9./_-]*)", "g");
+
+export function referenceMentions(text: string, context: "ordinary" | "ad" = "ordinary") {
+  const mentions: ReferenceMention[] = [];
   const source = printed(text);
-  for (const match of source.matchAll(labels)) {
+  for (const match of source.matchAll(context === "ad" ? dealerCode : ordinary)) {
     const raw = match[1];
+    const kind = match[0].startsWith("VIN") ? "vin" : "stock";
     if (match[0].startsWith("UNIT") && !/[A-Z]/.test(raw)) continue;
-    if (/IN[ \t]+$/.test(source.slice(Math.max(0, match.index - 8), match.index)) && /^STOCK\s+\d/.test(match[0])) continue;
+    if (/IN[ \t]+$/.test(source.slice(Math.max(0, match.index - 8), match.index)) &&
+      (context === "ad" ? /^STOCK\s+[A-Z0-9]/ : /^STOCK\s+\d/).test(match[0])) continue;
+    if (/^[,.:]\d/.test(source.slice(match.index + match[0].length))) continue;
+    if (context === "ad") {
+      const code = raw.replace(/\.$/, "");
+      const explicit = match[0].includes("#") || kind === "vin" && /^[A-Z0-9]{17}$/.test(code);
+      const exactOnly = !explicit && (!/\d/.test(code) || /^\d+\.\d{2}$/.test(code) || code.length === 1);
+      mentions.push({ kind, raw, key: referenceKey(code), exactOnly });
+      continue;
+    }
     if (raw.length < 2 || raw.length > 32 || !/\d/.test(raw)) continue;
-    if (/^[,.:]\d/.test(source.slice(match.index + match[0].length)) || /^\d+\.\d{2}$/.test(raw)) continue;
-    const key = referenceKey(raw);
-    if (match[0].startsWith("VIN") && !looksLikeVin(key)) incomplete = true;
-    ids.add(key);
+    if (/^\d+\.\d{2}$/.test(raw)) continue;
+    mentions.push({ kind, raw, key: referenceKey(raw) });
   }
-  return { ids: [...ids], incomplete };
+  return mentions;
 }
 
 // 49 CFR Part 565. A matching check digit is no guarantee of authenticity.

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { archiveOffer } from "./archive";
-import { archiveReasons, exampleId, firstPrice, offerLimit, updateListing, type ArchiveReason } from "./model";
+import { archiveReasons, exampleId, firstPrice, offerLimit, updateListing, type ArchiveReason, type Plan } from "./model";
 import { DealerRequests, QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { ConfirmQuote } from "./ConfirmQuote";
 import { needsOnlyReview } from "./review";
@@ -24,6 +24,7 @@ import { questionCard } from "./pocket";
 type Props = {
   panel: Extract<Panel, { entry: Entry }>;
   entries: Entry[];
+  plans: Plan[];
   asOf?: string;
   show: (panel: Panel | null) => void;
   commit: Commit;
@@ -31,7 +32,7 @@ type Props = {
   stale: boolean;
 };
 
-export default function OfferDetails({ panel, show, commit, stale, entries, asOf, affected }: Props) {
+export default function OfferDetails({ panel, show, commit, stale, entries, asOf, affected, plans }: Props) {
   const { entry, original } = panel;
   const { offer, check } = entry;
   const { quote } = offer;
@@ -45,7 +46,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   if (panel.kind === "relink" || panel.kind === "retire") return <ChangeOption plan={original} entry={entry}
     stale={stale || (panel.kind === "relink" && pendingReply)} retire={panel.kind === "retire"} commit={commit}
     back={() => show({ ...panel, kind: "details" })}/>;
-  if (panel.kind === "reply") return <DealerReply original={original} entry={entry} stale={stale}
+  if (panel.kind === "reply") return <DealerReply original={original} plans={plans} entry={entry} stale={stale}
     exit={currentRequest(entry) ? close : () => show({ ...panel, kind: "details" })}
     commit={commit} enterQuote={() => show({
       kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
@@ -116,7 +117,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   }
   return <Modal title={entry.dealer} eyebrow={sample ? "Sample offer" : `Updated ${dateText(entry.updated)}`} onClose={close} busy={pending} wide>
     <div className="modal-body stack offer-detail">
-      {pendingReply && <p className="example-note"><strong>Check recent replies.</strong> A reply mentions this vehicle ID. Check the original before relying on the saved price.</p>}
+      {pendingReply && <p className="example-note"><strong>Check recent replies.</strong> A reply may refer to this car. Check the original before relying on the saved price.</p>}
       <div className="split">
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
         <Status check={check} />

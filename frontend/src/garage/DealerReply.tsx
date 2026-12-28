@@ -7,10 +7,10 @@ import { recordDealerReply, replyWarning } from "./dealerNotes";
 import { portable } from "./edition";
 import { hasQuotePrice, noteLimit, offerLimit, type Listing, type Plan } from "./model";
 import { Alert, Modal, money } from "./ui";
-import { mentionedReferences, referenceKey } from "./vehicleReference";
+import { replyEvidence, replyReference } from "./replyIdentity";
 
 type Props = {
-  original: Plan; entry: Listing; commit: Commit; stale: boolean;
+  original: Plan; plans: Plan[]; entry: Listing; commit: Commit; stale: boolean;
   enterQuote?: () => void; exit: () => void; incoming?: string;
   exitLabel?: string; reselect?: () => void;
 };
@@ -40,13 +40,14 @@ const options = {
   },
 };
 
-export function DealerReply({ original, entry, enterQuote, exit, incoming, commit, stale, exitLabel, reselect }: Props) {
+export function DealerReply({ original, plans, entry, enterQuote, exit, incoming, commit, stale, exitLabel, reselect }: Props) {
   const [kind, choose] = useState<Choice>();
   const [note, edit] = useState("");
   const [verified, verify] = useState("");
   const { run, pending, error, setError } = useAction();
   const request = currentRequest(entry);
-  const { quote, reference } = entry.offer;
+  const { quote } = entry.offer;
+  const reference = replyReference(entry);
   const current = quote?.claimed_otd;
   const result = kind && options[kind];
   const full = kind === "sold" && (original.archive?.length ?? 0) >= offerLimit;
@@ -55,10 +56,11 @@ export function DealerReply({ original, entry, enterQuote, exit, incoming, commi
   const prefill = incoming && incoming.length <= noteLimit ? incoming : "";
   const dirty = note !== (privateNote ? prefill : "");
   const warning = kind && kind !== "closed" && (privateNote || !request) ? replyWarning(entry, kind, note) : "";
-  const conflicts = reference ? mentionedReferences([incoming, note].join("\n"))
-    .filter((id) => id !== referenceKey(reference)) : [];
-  const conflictKey = JSON.stringify(conflicts);
-  const mismatched = conflicts.length > 0 && verified !== conflictKey;
+  const { conflicts, stockOnly, reused } = replyEvidence(plans, original.id, entry, incoming ?? "", note);
+  const checkStock = !!stockOnly && !!kind && !privateNote;
+  const checkIdentity = conflicts.length > 0 || reused || checkStock;
+  const conflictKey = JSON.stringify([conflicts, reused, stockOnly]);
+  const mismatched = checkIdentity && verified !== conflictKey;
   const blocked = pending || stale || full || mismatched || !!warning ||
     note.length > limit || (privateNote && !note.trim());
   const closing = kind === "closed" && !note.trim();
@@ -127,8 +129,10 @@ export function DealerReply({ original, entry, enterQuote, exit, incoming, commi
         <p className="hint">Only this field goes into {privateNote || !request ? "private replies" : "message history"} and private backups.
           {" "}{portable ? "Use Save copy before closing this tab." : "This note stays on your device."} {note.length} of {limit.toLocaleString("en-US")} characters.</p>
       </>}
-      {conflicts.length > 0 && <>
-        <Alert>Vehicle ID differs. The message mentions {conflicts.slice(0, 3).join(", ")}. Your {request ? "request" : "offer"} is for {reference}.</Alert>
+      {checkIdentity && <>
+        <Alert>{conflicts.length ? <>Vehicle ID differs. The message mentions {conflicts.slice(0, 3).join(", ")}. Your {request ? "request" : "offer"} is for {reference}.</>
+          : reused ? <>Another saved offer uses this stock number. Check the dealer and VIN before saving.</>
+          : <>Stock {stockOnly} matches the ad. Check the dealer and VIN before changing this offer.</>}</Alert>
         <label className="check-field">
           <input type="checkbox" checked={!mismatched} disabled={pending}
             onChange={(e) => verify(e.target.checked ? conflictKey : "")}/>

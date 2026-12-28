@@ -14,7 +14,7 @@ import uvicorn
 
 Scenario = Literal[
     "listed", "raised", "replaced", "sold", "stale", "second", "offline",
-    "malformed", "incomplete_pair", "large",
+    "malformed", "incomplete_pair", "large", "reused_stock",
 ]
 VIN = "1TEST2345T0000001"
 
@@ -61,13 +61,14 @@ def snapshot(path: Path, state: Scenario):
                 })
             return
         writer.writerow(ad)
-        if state in {"second", "incomplete_pair"}:
+        if state in {"second", "incomplete_pair", "reused_stock"}:
             writer.writerow({
                 **ad,
                 "dealer_id": "D2",
                 "dealer": "Brookside",
                 "url": "https://brookside.example.test/b-114",
-                "stock": "B-114",
+                "stock": "S-216" if state == "reused_stock" else "B-114",
+                "vin": "1TEST2345T0000002" if state == "reused_stock" else VIN,
                 "price": "27050",
                 "price_terms": "conditional",
                 "price_note": "Trade-in required",

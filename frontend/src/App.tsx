@@ -379,7 +379,7 @@ function Workspace() {
       : panel.kind === "archived"
         ? <ArchiveDialog exit={returnToGarage} plan={panel.original} commit={commit} close={() => show(null)} />
       : "entry" in panel
-        ? <OfferDetails exit={returnToGarage} panel={panel} show={show} commit={commit} affected={replies.affected} entries={checked?.entries ?? []} asOf={checked?.report.as_of}
+        ? <OfferDetails exit={returnToGarage} panel={panel} plans={plans} show={show} commit={commit} affected={replies.affected} entries={checked?.entries ?? []} asOf={checked?.report.as_of}
             stale={!!report.error || !report.data || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
               (!!panel.priceMatch && !report.data?.results.some((check) => check.id === panel.priceMatch?.id &&
                 eligibleTotal(check) === panel.priceMatch.total)) ||

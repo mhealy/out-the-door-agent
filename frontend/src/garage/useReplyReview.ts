@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { portable } from "./edition";
 import type { Incoming } from "./incoming";
-import { pendingVehicles } from "./inboxMatch";
 import type { Plan } from "./model";
 import { reviewState } from "./pendingReplies";
-import { referenceKey } from "./vehicleReference";
+import { pendingReply } from "./replyIdentity";
 
 const key = "otd:interrupted-inbox";
 const identifiers = z.array(z.tuple([z.uuid(), z.string().regex(/^[\w-]{1,64}$/)]));
@@ -25,10 +24,11 @@ export function useReplyReview(plans: Plan[] | undefined, plan: Plan | undefined
   useEffect(() => {
     if (portable || !plans) return;
     const records: RecordIds = [];
-    const refs = pendingVehicles(items, plans.flatMap((p) => p.listings.map((row) => row.offer.reference)));
+    const pending = pendingReply(items);
     for (const p of plans) {
-      for (const { offer, checkLatest } of p.listings) {
-        if (!checkLatest && (refs.includes(referenceKey(offer.reference)) ||
+      for (const row of p.listings) {
+        const { offer, checkLatest } = row;
+        if (!checkLatest && (pending(row) ||
             lost.some(([pid, oid]) => p.id === pid && offer.id === oid))) records.push([p.id, offer.id]);
       }
     }

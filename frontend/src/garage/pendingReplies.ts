@@ -1,17 +1,17 @@
-import { pendingVehicles } from "./inboxMatch";
 import type { Incoming } from "./incoming";
 import { exampleId, type Listing, type Plan } from "./model";
-import { referenceKey } from "./vehicleReference";
+import { pendingReply } from "./replyIdentity";
 
 // Unconfirmed mentions never change a price or confirm a vehicle. They
 // affect the next suggested action while we show saved figures as such.
 export function reviewState(plan: Plan, items: Incoming[], interrupted: string[] = []) {
   const waiting: string[] = [], missing: string[] = [];
   if (plan.id !== exampleId) {
-    const refs = pendingVehicles(items, plan.listings.map(({ offer }) => offer.reference));
-    for (const { offer, checkLatest } of plan.listings) {
-      if (refs.includes(referenceKey(offer.reference))) waiting.push(offer.id);
-      else if (checkLatest || interrupted.includes(offer.id)) missing.push(offer.id);
+    const pending = pendingReply(items);
+    for (const row of plan.listings) {
+      const id = row.offer.id;
+      if (pending(row)) waiting.push(id);
+      else if (row.checkLatest || interrupted.includes(id)) missing.push(id);
     }
   }
   return { waiting, missing, messages: items.length };

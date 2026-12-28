@@ -5,6 +5,7 @@ import type { Commit } from "./actions";
 import { DealerReply } from "./DealerReply";
 import { isCurrentMatch, replyTargets, type ReplyTarget } from "./inboxMatch";
 import { writtenPrice, type Plan } from "./model";
+import { replyReference } from "./replyIdentity";
 import { Alert, dateText, Modal, money } from "./ui";
 
 type Props = {
@@ -20,13 +21,13 @@ export function ReplyPicker({ plans, incoming, commit, exit, review }: Props) {
   const waiting = targets.filter(({ request }) => request);
   const others = targets.filter(({ request }) => !request);
   const back = review ? "Back to inbox" : "Back to check";
-  if (match) return <DealerReply original={match.plan} entry={match.listing} incoming={incoming}
+  if (match) return <DealerReply original={match.plan} plans={plans} entry={match.listing} incoming={incoming}
     commit={commit} stale={!isCurrentMatch(match, plans)} enterQuote={review ? () => review(match) : undefined}
     exit={exit} exitLabel={back} reselect={() => choose(undefined)}/>;
 
   function choice(target: ReplyTarget) {
     const { listing, request, plan } = target;
-    const { reference } = listing.offer;
+    const reference = replyReference(listing);
     const price = writtenPrice(listing.offer);
     return <button key={plan.id + ":" + listing.offer.id} onClick={() => choose(target)}>
       {request ? <MessagesSquare/> : <CarFront/>}

@@ -1,6 +1,7 @@
 import { Inbox } from "lucide-react";
 import { useAction } from "./actions";
 import { clearReminder } from "./pendingReplies";
+import { replyReference } from "./replyIdentity";
 import { Alert } from "./ui";
 import { useGarage } from "./workspace";
 import "./replyReminder.css";
@@ -19,8 +20,8 @@ export function ReplyReminder() {
   return <section className="reply-reminder" aria-label="Check recent replies">
     <Inbox size={24}/>
     <div>
-      <h2>Which price is current?</h2>
-      <p>A reply mentions <strong>{entry.offer.reference}</strong> from your saved offer at <strong>{entry.dealer}</strong>.
+      <h2>{entry.offer.quote ? "Which price is current?" : "Is this listing current?"}</h2>
+      <p>A reply may be about your offer at <strong>{entry.dealer}</strong> ({replyReference(entry)}).
         {others.length > 0 && ` Check ${others.length} other ${others.length === 1 ? "offer" : "offers"} too.`}
         {" "}Use the latest written terms before relying on these figures.</p>
       {!waiting && <p>The unread text wasn’t saved. Bring the reply back or check the original before continuing.</p>}

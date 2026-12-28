@@ -143,6 +143,13 @@ notes, links and drafts stay in this browser and purchase backups.
    choose **Add quote**. Review the evidence before comparison. Updates to
    the inventory file cannot overwrite a saved offer, a written price or its
    history. Confirm availability yourself even for a previously saved car.
+   For availability updates, choose **Enter dealer reply** or use the
+   **Inbox**. A labeled stock number can flag a possible match to a saved
+   ad even when the main reference is its VIN. Check both identifiers
+   and the seller. A shared stock number or conflicting VIN needs another
+   check, as does a stock-only reply that would change the offer or end
+   a follow-up. Only you choose where to save it. **Keep as private note**
+   leaves written prices and follow-ups alone.
 
 **Limits.** The initial search returns up to 60 ads per group. When a group
 has more, the dealer file supports pages of 60. Sorting cannot find cars

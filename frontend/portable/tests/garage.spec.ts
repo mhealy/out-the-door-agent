@@ -521,6 +521,60 @@ test("two prices on one car survive an offline copy and compare with the same fi
   await verify();
 });
 
+test("a dealer ad and written quote survive an offline stock-only note and a new backup", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  const updated = "2026-01-01T00:00:00Z";
+  const inventory = {
+    source: "dealer", dealerId: "summit", listingId: "L1", vin: "1TEST2345T0000001", stock: "S-216",
+    price: "26600.25", observed: updated, updated, terms: "unconditional", note: null,
+  };
+  const offer = {
+    id: "listing-216", reference: inventory.vin, advertised_price: inventory.price,
+    quote: {
+      source: quote, selling_price: "24500", claimed_otd: "27125", addons: "none",
+      terms: "cash", reviewed: true, expires_on: null,
+      charges: [{ kind: "dealer", name: "Doc fee", amount: "225" },
+        { kind: "government", name: "Tax, title and registration", amount: "2400" }],
+    },
+  };
+  const plan = {
+    id: "27523bc4-7e85-442a-b6cf-94550c2eb073", name: "Touring", revision: 1, updated,
+    location: "", budget: null, scenarios: [], listings: [{
+      dealer: "Summit", color: "", vehicle: "2026 Alder Cove Touring", miles_away: null,
+      url: "", notes: "", history: [], updated, inventory, offer,
+    }],
+  };
+  await button("My garage").click();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "garage.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 9, plan })),
+  });
+  await button("Restore a copy").click();
+  const row = page.getByRole("button", { name: /Review Summit/ });
+  await expect(row).toContainText("$27,125");
+  await row.click();
+  await button("Enter dealer reply").click();
+  await dialog.getByRole("button", { name: /Keep as private note/ }).click();
+  const note = "Stock S-216. Friday at noon.";
+  await field("Private reply or note").fill(note);
+  await expect(button("Save private note")).toBeEnabled();
+  await button("Save private note").click();
+  await expect(row).toContainText("$27,125");
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const file = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(file.version).toBe(9);
+  expect(file.plan.id).not.toBe(plan.id);
+  expect(file.plan.listings).toHaveLength(1);
+  const [saved] = file.plan.listings;
+  expect(saved.inventory).toEqual(inventory);
+  expect(saved.offer).toEqual(offer);
+  expect(saved.replies).toMatchObject([{ note, kind: "note", reference: inventory.vin }]);
+  expect(saved.messages).toBeUndefined();
+  await verify();
+});
+
 test("saved stock and color searches work with only a local purchase copy", async ({ page }) => {
   const verify = await openFile(page);
   const { button, dialog } = controls(page);

@@ -1,0 +1,142 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { choicesLabel, featurePriority, initialSearch, setPriority, toDraft, toSearch } from "./filters";
+import { parseSentence } from "./sentence";
+import { readSaved, removeSearch, saveSearch, searchKey } from "./saved";
+
+const sample = initialSearch("sample");
+const dealer = initialSearch("dealer");
+afterEach(() => localStorage.removeItem(searchKey));
+
+describe("one set of filters", () => {
+  it("keeps practice defaults separate from real searches and round trips a reviewed request", () => {
+    expect(sample.filters).toMatchObject({
+      zip_code: "77002", required: ["Heated seats"], price_limit: "31000",
+      choices: [{ make: "Alder", model: "Cove", trim: "Touring", min_year: 2026, max_year: 2026 }],
+    });
+    expect(dealer.filters).toMatchObject({ zip_code: "", price_limit: null, choices: [], required: [] });
+    expect(toSearch(toDraft(sample))).toEqual(sample);
+    expect(() => toSearch(toDraft(dealer))).toThrow(/ZIP/);
+    expect(choicesLabel(sample.filters)).toBe("New 2026 Alder Cove Touring");
+  });
+  it("lets a buyer change a feature's priority without making it both required and excluded", () => {
+    let fields = sample.filters;
+    for (const priority of ["preferred", "avoided", "required", "none"] as const) {
+      fields = setPriority(fields, "Heated seats", priority);
+      expect(featurePriority(fields, "Heated seats")).toBe(priority);
+      expect([...fields.required, ...fields.preferred, ...fields.avoided]).toHaveLength(priority === "none" ? 0 : 1);
+    }
+    expect(sample.filters.required).toEqual(["Heated seats"]);
+  });
+  it.each([
+    ["zip_code", "1234"], ["zip_code", "90210-5555"], ["radius", "0"], ["radius", "1.5"],
+    ["radius", "501"], ["price_limit", "1e6"], ["price_limit", "2.991"], ["price_limit", "0"],
+    ["max_mileage", "1,2"], ["max_mileage", "20.5"], ["reference", "Stock 123"],
+  ])("does not quietly broaden an invalid %s of %s", (key, value) => {
+    expect(() => toSearch({ ...toDraft(sample), [key]: value })).toThrow();
+  });
+  it("requires each alternative to constrain the search", () => {
+    const form = toDraft(sample);
+    form.choices.push({ make: " ", model: "", trim: "", min_year: "", max_year: "" });
+    expect(() => toSearch(form)).toThrow(/choice/);
+    form.choices[1] = { make: "Briar", model: "Coast", trim: "Sport", min_year: "2026", max_year: "2024" };
+    expect(() => toSearch(form)).toThrow(/year/);
+  });
+});
+
+describe("optional on-device quick fill always returns to editable filters", () => {
+  it("understands ad and final limits, strict and inclusive, without sending raw text", () => {
+    const draft = parseSentence(
+      "New 2026 Alder Cove Touring under $31k out the door within 25 miles of 77002, must have heated seats and AWD, prefer a sunroof",
+      toDraft(dealer),
+    );
+    expect(toSearch(draft)).toEqual({
+      ...sample, source: "dealer",
+      filters: { ...sample.filters, price_basis: "otd", under_price: true, required: ["Heated seats", "AWD"], preferred: ["Sunroof"] },
+    });
+    const result = parseSentence("up to $30,000.75 advertised, CPO SUV, under 30 miles from 00601, no sunroof", toDraft(sample));
+    expect(toSearch(result).filters).toMatchObject({
+      price_limit: "30000.75", price_basis: "ad", under_price: false, condition: "cpo", choices: [],
+      body: "SUV", avoided: ["Sunroof"], zip_code: "00601", radius: 30, under_radius: true,
+    });
+  });
+  it("does not cross year and trim pairs", () => {
+    const result = parseSentence("new 2025 Alder Cove Limited or 2026 Alder Cove SEL, up to $32k ad price", toDraft(sample));
+    expect(toSearch(result).filters).toMatchObject({
+      choices: [
+        { make: "Alder", model: "Cove", trim: "Limited", min_year: 2025, max_year: 2025 },
+        { make: "Alder", model: "Cove", trim: "SEL", min_year: 2026, max_year: 2026 },
+      ], price_limit: "32000", required: [], zip_code: "77002",
+    });
+  });
+  it("can start with a use case or a known reference, keeping a leading-zero ZIP", () => {
+    const result = parseSentence("used SUV, up to 45k on the odometer, must have a third row, prefer all-wheel drive, grey exterior, no black interior, within 40 mi of 02116", toDraft(sample));
+    expect(toSearch(result).filters).toMatchObject({
+      condition: "used", body: "SUV", required: ["Third row"], preferred: ["AWD"], exterior: "Gray",
+      avoid_interior: "Black", zip_code: "02116", radius: 40, max_mileage: 45000, price_limit: null,
+    });
+    const stock = parseSentence("stock #S-216", toDraft(sample));
+    expect(toSearch(stock).filters).toMatchObject({ reference: "S-216", choices: [], required: [], condition: "any" });
+  });
+  it("supports common real models without treating model suffixes as equipment", () => {
+    const a = parseSentence("new Hyundai Tucson Hybrid Limited, under $39k OTD", toDraft(sample));
+    expect(toSearch(a).filters.choices).toMatchObject([{make: "Hyundai", model: "Tucson Hybrid", trim: "Limited"}]);
+    const b = parseSentence("used Toyota RAV4 Hybrid or Honda CR-V, up to $29.5k advertised", toDraft(sample));
+    expect(toSearch(b).filters).toMatchObject({
+      choices: [{ make: "Toyota", model: "RAV4 Hybrid" }, { make: "Honda", model: "CR-V" }],
+      price_limit: "29500",
+    });
+  });
+  it("keeps an explicit blue exterior out of trim and leaves ambiguous styling for review", () => {
+    const rated = toSearch(parseSentence("Alder Cove blue exterior", toDraft(sample)));
+    expect(rated.filters.exterior).toBe("Blue");
+    expect(rated.filters.choices[0].trim).toBeNull();
+    const trimmed = toSearch(parseSentence("Alder Cove Blue, red exterior", toDraft(sample)));
+    expect(trimmed.filters.choices[0].trim).toBe("Blue");
+    expect(trimmed.filters.exterior).toBe("Red");
+    const answered = toSearch(parseSentence("under $31k", toDraft(sample), "otd"));
+    expect(answered.filters).toMatchObject({price_basis: "otd", price_limit: "31000", under_price: true});
+  });
+  it.each([
+    ["near 90210 within 25 miles of 77002", /ZIP|location/i],
+    ["within 25 miles of 77002 near 90210", /ZIP|location/i],
+    ["under $39k OTD, up to 5999999.99k advertised", /price/i],
+    ["stock ending in 1234", /filter|stock/i],
+    ["under $30k advertised, must have AWD, prefer a sunroof or heated seats", /filter|feature/i],
+    ["under $31k", /ad.*out.the.door/i], ["$490 per month", /monthly/i],
+    ["35 minutes drive", /mile/i], ["about $31k advertised", /limit|filter/i],
+    ["within 0 miles", /mile|radius/i], ["under $31,00 advertised", /limit|amount|filter/i],
+    ["new and used", /condition|filter/i], ["new under $20k advertised up to $22k OTD", /one|price/i],
+    ["new 2026 Alder Cove Touring or a bigger car", /choice|model|filter/i],
+    ["New Hyundai Tucson Hybrid Nonsense", /trim|filter/i],
+    ["I need something fun", /filter/i], ["heated seats or AWD", /feature|filter/i],
+    ["must have AWD, no all-wheel drive", /priority|feature/i],
+    ["no black seats and no red paint", /color|filter/i], ["VIN ending in 123", /reference|VIN|filter/i],
+    ["used SUV within 30 miles of 77002 except red", /filter/i],
+    ["", /describe|type/i], ["a".repeat(1200), /short|character/i],
+  ] as const)("asks before acting on %s", (words, reason) => {
+    const draft = toDraft(sample);
+    expect(() => parseSentence(words, draft)).toThrow(reason);
+    expect(draft).toEqual(toDraft(sample));
+  });
+});
+
+describe("saved search privacy and recovery", () => {
+  it("saves just a named filter set in this browser, never results, consent or a raw sentence", () => {
+    const spy = vi.spyOn(globalThis, "fetch");
+    const query = { ...sample, source: "autodev" as const, rows: ["raw seller"], allow_external: true, sentence: "private text" };
+    const saved = saveSearch("Weekend test", query);
+    expect(readSaved()).toEqual([saved]);
+    expect(saved.search).toEqual({ ...sample, source: "autodev" });
+    const text = localStorage.getItem(searchKey)!;
+    for (const omitted of ["allow_external", "raw seller", "private text", "draft"]) expect(text).not.toContain(omitted);
+    expect(removeSearch(saved.id)).toEqual([]);
+    expect(localStorage.getItem(searchKey)).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+  it("won't overwrite unreadable filters", () => {
+    localStorage.setItem(searchKey, "broken");
+    expect(() => saveSearch("A new one", sample)).toThrow();
+    expect(localStorage.getItem(searchKey)).toBe("broken");
+  });
+});

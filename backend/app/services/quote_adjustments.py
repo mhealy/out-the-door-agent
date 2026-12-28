@@ -50,16 +50,12 @@ _SEPARATE = re.compile(
 _DOWN = r"(?:(?:customer )?(?:cash )?down(?:[ -]?payment)?|(?:(?:hold|holding|cash|refundable|non[ -]?refundable) )?deposit|cash or trade)"
 CASH_AFTER = re.compile(rf"^{_DOWN}\b", re.IGNORECASE)
 _TRADE = r"trade(?:[ -]?in)?(?: (?:allowance|equity|value))?"
-_EQUITY = (
-    rf"(?:{_TRADE}|(?:(?:negative|positive|net) )?equity|trade(?:[ -]?in)? payoff)"
-)
+_EQUITY = rf"(?:{_TRADE}|(?:(?:negative|positive|net) )?equity|trade(?:[ -]?in)? payoff|payoff (?:shortage|shortfall))"
 _OBJECT = r"(?:(?:a|an|your|the) )?"
 
 
 def _amount_of(item: str) -> str:
-    return (
-        rf"{_OBJECT}(?:initial )?(?:{TERM_VALUE} (?:in )?)?{item}(?: of {TERM_VALUE})?"
-    )
+    return rf"{_OBJECT}(?:initial )?(?:{TERM_VALUE} (?:(?:in|of) )?)?{item}(?: of {TERM_VALUE})?"
 
 
 _ZERO_AMOUNT = r"(?:\$ *)?0+(?:\.00?)?(?!\d|[.,]\d)%?"

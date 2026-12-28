@@ -19,7 +19,7 @@ _VIN_END = re.compile(
     re.IGNORECASE,
 )
 _STOCK = re.compile(
-    r"\b(?:stock|stk)\b(?=[\s#:.])\.?\s*+"
+    r"\b(?:stock|stk|(?P<unit>unit))\b(?=[\s#:.])\.?\s*+"
     r"(?:(?:number|no\b\.?|is)(?=[\s#:.])\s*+)?(?:[:#]\s*+){0,2}"
     r"(?P<value>[A-Z0-9](?:[A-Z0-9]|[./_-](?=[A-Z0-9])){0,59})(?![\w/-]|\.\w)",
     re.IGNORECASE,
@@ -135,6 +135,10 @@ def find_references(original: str) -> VehicleReferences:
 
     for match in _STOCK.finditer(text):
         value = match["value"].upper()
+        # Bare unit numbers also occur in addresses, option quantities and
+        # ordinary prose about a model year. Only take a mixed stock code.
+        if match["unit"] and not any(c.isalpha() for c in value):
+            continue
         if not any(c.isdigit() for c in value) or (
             _AVAILABILITY.search(text[max(0, match.start() - 15) : match.start()])
             and match[0][: -len(value)].strip().lower() == "stock"

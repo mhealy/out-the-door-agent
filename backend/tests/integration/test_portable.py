@@ -294,3 +294,184 @@ def test_prior_payment_and_upfront_cash_comparisons_agree_across_editions():
     assert result["contributions"]["cash"]["difference"] == "1500"
     assert result["baseline"]["first_payment"]["difference"] == "-31.45"
     assert result["baseline"]["outlay"]["difference"] == "4790.04"
+
+
+BIRCH_AD = (
+    "$24,490 internet price! New '26 Civic Sport sedan. "
+    "Includes $1,250 loyalty + $750 when financed through us. "
+    "Plus tax, tags and $799 admin fee."
+)
+PINE_AD = (
+    "New 2026 Civic Sport sedan $25,920 plus tax, tag, $699 doc fee. "
+    "Window film already installed $399."
+)
+
+
+@pytest.mark.parametrize(
+    "text,amount,excerpt",
+    [
+        (BIRCH_AD, "24490", "$24,490 internet price"),
+        (PINE_AD, "25920", "New 2026 Civic Sport sedan $25,920"),
+        (
+            "Stock C421. Advertised price: $19,899.95. MSRP $22,000.",
+            "19899.95",
+            "Advertised price: $19,899.95",
+        ),
+        (
+            "Online price $27,150. Selling price $26,500.",
+            "27150",
+            "Online price $27,150",
+        ),
+        (
+            "$31,800 advertised price. Our best price today.",
+            "31800",
+            "$31,800 advertised price",
+        ),
+    ],
+)
+def test_ad_is_a_separate_lead_with_evidence(text, amount, excerpt):
+    draft = check("/buyer/read", {"mode": "local", "text": text})
+    assert draft["advertised_price"] == amount
+    assert draft["evidence"]["advertised_price"] == excerpt
+    assert excerpt in text
+    quote = draft["quote"]
+    assert quote["selling_price"] == ("26500" if "Selling price" in text else None)
+    assert quote["claimed_otd"] is None and not quote["reviewed"]
+    offer = {
+        "id": "one",
+        "advertised_price": amount,
+        "quote": quote | {"reviewed": True},
+    }
+    report = check("/buyer/compare", {"budget": "28000", "offers": [offer]})
+    row = report["results"][0]
+    assert not row["rank"] and not row["finance_price"] and not row["budget_remaining"]
+    assert not row["calculated_total"] and not report["best_ids"]
+    if text == BIRCH_AD:
+        assert set(row["restrictions"]) == {"finance", "other"}
+        restriction = next(
+            issue for issue in row["issues"] if issue["code"] == "conditional"
+        )
+        assert restriction["topic"] == "loyalty"
+        assert "loyalty" in restriction["request"]
+        assert "loyalty" in " ".join(restriction["excerpts"])
+    if text == PINE_AD:
+        assert any("399" in issue["detail"] for issue in row["issues"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Advertised price $399/mo. Zero down. 72 months.",
+        "Advertised price $500 down.",
+        "Advertised price $2,500 rebate. MSRP $31,000.",
+        "Internet price $30,000 off MSRP.",
+        "Internet price $3,000 cash back.",
+        "Online price $399 for 72 months.",
+        "New 2026 Civic Sport sedan $399/mo plus tax.",
+        "New 2026 Civic Sport sedan $4,000 down plus tax.",
+        "New 2026 Civic Sport sedan $24,000 rebate plus fees.",
+        "New 2026 Civic Sport value $25,000 plus tax.",
+        "New 2026 Civic Sport trade $25,000 plus tax.",
+        "New 2026 Civic discount $1,000 plus tax.",
+        "New 2026 Civic Sport MSRP $26,000 plus tax.",
+        "New 2026 Civic Sport balance $25,000 plus tax.",
+        "New 2026 Civic Sport $499 plus tax for 72 months.",
+        "New 2026 Civic Sport $21,000 plus tax with $3,000 down.",
+        "Internet price $25,000 or Internet price $26,000.",
+        "Stock C1 Internet price $22,000. Stock C2 Internet price $23,000.",
+        "Estimated internet price $22,000.",
+        "Suggested retail price $27,995.",
+        "Estimated monthly payment $499. Balance due $20,000. Cash down $6,000.",
+    ],
+)
+def test_no_advertised_price_for_payments_incentives_or_ambiguous_mentions(text):
+    draft = check("/buyer/read", {"mode": "local", "text": text})
+    assert draft.get("advertised_price") is None
+    assert "advertised_price" not in draft["evidence"]
+    assert draft["quote"]["selling_price"] is None
+    assert draft["quote"]["claimed_otd"] is None
+
+
+@pytest.mark.parametrize("case", FOLLOWUP["messages"], ids=lambda row: row["id"])
+def test_first_contact_keeps_the_original_evidence_and_requires_confirmed_terms(case):
+    key, message = case["id"], case["text"]
+    draft = check("/buyer/read", {"mode": "local", "text": message})
+    quote = draft["quote"]
+    assert not quote["reviewed"] and quote["source"] == message
+    assert all(excerpt in message for excerpt in draft["evidence"].values())
+    assert draft.get("advertised_price") is None
+    if key in {"01", "05", "07", "09", "10", "11", "13", "16", "17", "21", "23"}:
+        assert Decimal(quote["claimed_otd"]) == Decimal(str(case["expected_price"]))
+    if key in {"12", "18", "19", "20"}:
+        assert quote["claimed_otd"] is quote["selling_price"] is None
+    offer = {
+        "id": "one",
+        "reference": draft["reference"],
+        "quote": quote | {"reviewed": True},
+    }
+    report = check("/buyer/compare", {"budget": "28000", "offers": [offer]})
+    row = report["results"][0]
+    assert row["rank"] is row["finance_price"] is row["budget_remaining"] is None
+    assert not report["best_ids"]
+    codes = {issue["code"] for issue in row["issues"]}
+    if key in {"02", "24"}:
+        issue = next(i for i in row["issues"] if i["code"] == "partial_total")
+        assert issue["topic"] == "trade_basis"
+        assert issue["excerpts"] and issue["excerpts"][0] in message
+    if key in {"03", "04"}:
+        assert draft["reference"] == "H64"
+        assert draft["evidence"]["selling_price"] == "car $25,200"
+        assert draft["evidence"]["charges.2"] == "registration and title $198"
+        assert quote["addons"] == "none"
+        assert quote["terms"] == "unknown"  # cash does not exclude a trade requirement
+        assert row["calculated_total"] == "27175"
+        assert codes == ({"terms"} if key == "03" else {"terms", "math"})
+        offer["quote"]["terms"] = (
+            "cash"  # buyer confirms no trade or special eligibility
+        )
+        checked = check("/buyer/compare", {"offers": [offer]})["results"][0]
+        if key == "03":
+            assert checked["rank"] == 1
+        else:
+            assert checked["rank"] is None
+            assert abs(Decimal(checked["difference"])) == Decimal(1000)
+
+
+@pytest.mark.parametrize(
+    "label", ["Tags", "Tag fee", "Title/tag", "Registration and title"]
+)
+def test_tag_label_is_a_government_cost_but_never_enough_to_cover_tax(label):
+    text = (
+        f"Unit H64. Selling price $26,490 + doc $799 + {label} $137 = $27,426 OTD. "
+        "No financing or trade-in required. No extras to buy."
+    )
+    offer = _checked_source("one", text)
+    charge = offer["quote"]["charges"][-1]
+    assert charge == {"amount": "137", "kind": "government", "name": label}
+    row = check("/buyer/compare", {"offers": [offer]})["results"][0]
+    assert any("tax" in i["detail"].lower() for i in row["issues"])
+    assert row["rank"] is None
+
+    full = _checked_source(
+        "one", text.replace("+ doc", "+ tax $819 + doc").replace("27,426", "28,245")
+    )
+    row = check("/buyer/compare", {"offers": [full]})["results"][0]
+    assert row["rank"] == 1 and not row["issues"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rental car $250",
+        "Your trade-in car $4,000",
+        "Last car $24,500",
+        "Put down on this car $3,500",
+        "Unit 2026. No extras to buy today, except a maintenance plan.",
+        "Unit cost $1400. No extras to buy if you finance.",
+    ],
+)
+def test_unrelated_car_and_unit_and_qualified_extras_are_not_confirmations(text):
+    draft = check("/buyer/read", {"mode": "local", "text": text})
+    assert draft["quote"]["selling_price"] is None
+    assert draft["quote"]["addons"] == "unknown"
+    assert not draft["reference"]

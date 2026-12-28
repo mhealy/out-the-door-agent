@@ -32,6 +32,7 @@ _COST_QUESTIONS: dict[CostTopic, str] = {
     "deposit_basis": "What is the full price before any deposit or down payment? Please show each credit and the remaining balance separately.",
     "inspection": "Is the inspection required? Please show the inspection cost and include every required charge in the total.",
     "membership": "What is the itemized cash price without a membership or any other conditional discount?",
+    "loyalty": "What is the itemized cash price without a loyalty discount, dealer financing or a trade?",
     "private_offer": "What is the itemized cash price without a private offer or code? Please list any conditional discounts separately.",
     "trade_basis": "What is the all-in price before my trade? Please show the allowance, loan payoff and net equity separately.",
     "tax": "Please include all sales and use tax, title and registration for my address. What will I still owe at registration?",

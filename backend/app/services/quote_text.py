@@ -68,6 +68,7 @@ class SourceFacts:
         default_factory=lambda: {"selling_price": {}, "claimed_otd": {}}
     )
     charges: list[tuple[Charge, str]] = field(default_factory=list)
+    advertised: dict[Decimal, str] = field(default_factory=dict)
     discounts: list[WrittenDiscount] = field(default_factory=list)
     too_long: bool = False
 
@@ -166,7 +167,10 @@ def scan_source(text: str) -> SourceFacts:
         facts.record(group, amount, token, label.name, label.charge)
         if group in ("unlabeled", "credit"):
             continue
-        if group in facts.prices:
+        if group == "advertised_price":
+            if amount > 0:
+                facts.advertised[amount] = excerpt
+        elif group in facts.prices:
             if amount > 0:
                 facts.prices[group][amount] = excerpt
         elif label.charge is not None:
@@ -196,6 +200,19 @@ def scan_source(text: str) -> SourceFacts:
 def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
     """Use restrictions from the entire message even for a shorter AI citation."""
     quote = draft.quote
+    if (
+        not facts.fine_print.scope
+        and not facts.identity.multiple
+        and not facts.too_long
+        and len(facts.advertised) == 1
+    ):
+        amount, excerpt = next(iter(facts.advertised.items()))
+        draft.advertised_price = amount
+        draft.evidence["advertised_price"] = excerpt
+    elif len(facts.advertised) > 1:
+        draft.notes.append(
+            "Multiple advertised prices. Check which ad applies to this vehicle."
+        )
     for alert in facts.fine_print.scope:
         draft.notes.insert(0, alert.detail)
         quote.claimed_otd = None
@@ -245,6 +262,7 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
 
 
 _NO_PRODUCTS = re.compile(
+    r"\bno extras to buy(?=[.!;]|$)|"
     r"\bno (?:mandatory |required )?(?:dealer(?:[ -]installed)? )?(?:products|add[ -]?ons?|accessories)"
     r"(?=(?: (?:are )?(?:required|needed|included|installed)| (?:or|and|except)\b|[.,;!?]|$))",
     re.IGNORECASE,

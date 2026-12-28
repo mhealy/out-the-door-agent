@@ -101,6 +101,7 @@ CostTopic = Literal[
     "deposit_basis",
     "inspection",
     "membership",
+    "loyalty",
     "private_offer",
 ]
 
@@ -189,6 +190,7 @@ class ReadRequest(BuyerModel):
 
 class SuggestedQuote(BuyerModel):
     quote: Quote
+    advertised_price: Price | None = None
     fine_print: list[str] = Field(default_factory=list)
     restrictions: list[Terms] = Field(default_factory=list)
     reference: str = ""

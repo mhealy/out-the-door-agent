@@ -117,7 +117,7 @@ _DENIAL = re.compile(
 
 
 _TITLE_ONLY = re.compile(
-    r"\b(?:title|registration|license|plates?|dmv|t&l)\b", re.IGNORECASE
+    r"\b(?:title|registration|license|plates?|tags?|dmv|t&l)\b", re.IGNORECASE
 )
 _TAX_LABEL = re.compile(r"\b(?:tax(?:es)?|ttl|tt&l)\b", re.IGNORECASE)
 _TAX = r"(?:(?:(?:state|local) )?(?:sales|use) )?tax(?:es)?"

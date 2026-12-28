@@ -183,6 +183,11 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     if personal:
         report.eligibility_topic = personal[0]
         report.record("conditional", source.excerpt(personal[1]))
+    elif loyalty := re.search(r"\bloyalty\b", rest, re.IGNORECASE):
+        # Use the same masked text as _SPECIAL. A rebate explicitly left
+        # out of the price should never be added back as a qualification.
+        report.eligibility_topic = "loyalty"
+        report.record("conditional", source.excerpt(loyalty))
     matches: dict[Terms, re.Match[str] | None] = {
         "trade": surcharge
         or _TRADE_REQUIRED.search(rest)

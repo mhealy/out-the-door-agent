@@ -60,15 +60,17 @@ _MARKERS = (
     ),
     (
         "selling_price",
-        r"(?:selling|sales?|vehicle|agreed|cash|purchase|internet|discounted|base|net) price",
+        r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price",
     ),
+    ("advertised_price", r"(?:advertised|internet|online) price"),
     (
         "government",
         (
             r"(?:sales |state |county |vehicle |local |government )?tax(?:es)?"
             r"(?:[, ]+title[, ]+(?:and |& )?(?:license|registration)|"
             r"(?: and | & | */ *)(?:registration|title|license))?|"
-            r"(?:title|dmv)(?: and | & | */ *)(?:license|registration)|"
+            r"(?:title|dmv)(?: and | & | */ *)(?:license|registration|tags?)|"
+            r"(?:registration|tags?)(?: and | & | */ *)title|tags?(?: fees?)?|"
             r"tt&?l|t&l|title|registration|license|dmv|government fees?"
         ),
     ),
@@ -100,7 +102,7 @@ _CREDIT_AFTER = re.compile(
     re.IGNORECASE,
 )
 _OTHER_AFTER = re.compile(
-    r"^(?:msrp|sticker price|list price|advertised price|(?:monthly |down |initial )?payments?|"
+    r"^(?:msrp|sticker price|list price|(?:monthly |down |initial )?payments?|"
     r"(?:refundable |non-?refundable |holding )?deposit|cash down|loan balance|"
     r"trade(?:[ -]?in)?(?: value| allowance| equity)?|offered for (?:a |your )?trade|"
     r"(?:total )?due (?:today|at signing|at delivery)|interest|finance charge|amount financed)\b",
@@ -174,6 +176,28 @@ _SUFFIX = [
 ]
 _END_OF_FEE = re.compile(r"^\s*(?:$|[.,;!?|•+]|(?:and|plus|with)\b)", re.IGNORECASE)
 
+# Require a price context. "My trade-in car $4,000" and a bare amount
+# beside a model name cannot supply the agreed selling price.
+_CAR_PRICE = re.compile(
+    r"\b(?:final )?(?:cash |price )?breakdown\s*:\s*(?P<car>car)\s*[:=]?\s*$",
+    re.IGNORECASE,
+)
+_VEHICLE_AD = re.compile(
+    r"^(?:new|used|certified(?: pre[- ]owned)?) (?:19|20)\d\d "
+    r"(?:[\w-]{1,24} ){1,6}(?:sedan|hatchback|suv|coupe|truck|wagon|minivan|convertible)$",
+    re.IGNORECASE,
+)
+_AD_TAX = re.compile(r"^\s*(?:plus\b|\+)\s*(?:sales )?tax(?:es)?\b", re.IGNORECASE)
+_AD_CONTRIBUTION = re.compile(
+    r"\b(?:months?|mo|payments?|down|trade|rebate|discount|off|msrp|balance)\b",
+    re.IGNORECASE,
+)
+_NON_PRICE = re.compile(
+    r"^\s*(?:rebate|discount|off|incentive|credit|savings|cash back|"
+    r"for \d{1,3} (?:mo|months?)|payment|deposit|cash down)\b",
+    re.IGNORECASE,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Label:
@@ -221,6 +245,10 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         if (
             _ESTIMATE.search(before.normal[: match.start()])
             or (
+                kind in {"advertised_price", "selling_price"}
+                and _NON_PRICE.match(after)
+            )
+            or (
                 kind == "addon"
                 and CANCELLED_BEFORE.search(before.normal[: match.start()])
             )
@@ -253,6 +281,20 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
                 lead[0].strip() if lead else None,
             )
         return Label(kind, match["name"], edge, end)
+
+    if token[0].startswith("$") and not _NON_PRICE.match(after):
+        if car := _CAR_PRICE.search(before.normal):
+            edge = left + before.original_at(car.start("car"))
+            return Label("selling_price", car["car"], edge, end)
+        # Only a vehicle headline followed by an explicit plus-tax clause.
+        # This value is a lead and cannot serve as quote evidence.
+        if (
+            start <= 192
+            and _AD_TAX.match(after)
+            and _VEHICLE_AD.fullmatch(DealerText(text[:start]).normal)
+            and not _AD_CONTRIBUTION.search(text[:start] + after.split(".")[0])
+        ):
+            return Label("advertised_price", "", 0, end)
 
     if _OTHER_PRICE.search(before.normal) or _ESTIMATE.search(before.normal):
         return excluded

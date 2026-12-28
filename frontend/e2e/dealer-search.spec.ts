@@ -149,6 +149,42 @@ test("quick fill asks for the price basis and never transmits the original text"
   expect(sent.join(" ")).not.toMatch(/35 minutes|prefer AWD|under \$27k/);
 });
 
+test("clarifications preserve year scope and equipment priority without sending the sentence", async ({ page }) => {
+  const queries: string[] = [];
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  page.on("request", (r) => { if (r.method() === "POST") queries.push(r.postData() ?? ""); });
+  await button(page, "Describe a car").click();
+  const words = dialog(page).getByLabel("Describe what you want");
+  await words.fill("Used 2022+ CRV or RAV4, no sunroof, AWD");
+  await button(page, "Review filters").click();
+  await button(page, "Apply years to all").click();
+  await expect(dialog(page).getByRole("alert")).toContainText(/priority/i);
+  await words.fill("Used 2024+ CRV or RAV4, no sunroof, AWD");
+  await button(page, "Review filters").click();
+  await button(page, "Apply years to all").click();
+  await expect(button(page, "Avoid AWD")).toBeVisible();
+  await expect(button(page, "Review filters")).toHaveCount(0);
+  await button(page, "Require AWD").click();
+  await expect(dialog(page)).toContainText("2024+ Honda CR-V or 2024+ Toyota RAV4");
+  await expect(dialog(page).getByLabel("AWD priority")).toHaveValue("required");
+  await expect(dialog(page).getByLabel("Sunroof priority")).toHaveValue("avoided");
+  expect(queries).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await button(page, "Describe a car").click();
+  await dialog(page).getByLabel("Describe what you want").fill("Alder Cove blue");
+  await button(page, "Review filters").click();
+  await expectAccessible(page);
+  await button(page, "Use blue exterior").click();
+  await expect(dialog(page).getByLabel("Required exterior")).toHaveValue("Blue");
+  await expect(dialog(page).getByLabel("Trim", { exact: true })).toHaveValue("");
+  expect(queries).toHaveLength(0);
+  await button(page, "Search practice cars").click();
+  await expect(listing(page, "Brookside B-114")).toBeVisible();
+  expect(queries).toHaveLength(1);
+  expect(queries[0]).not.toMatch(/Alder Cove blue|no sunroof|CRV|2022/);
+});
+
 test("clarify a short distance and a budget, then narrow the same years to a model", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (req) => { if (req.method() === "POST") sent.push(req.postData() ?? ""); });

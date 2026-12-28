@@ -7,7 +7,7 @@ import {
   bodies, colors, conditionName, emptyChoice, featurePriority, features, initialSearch, searchSummary, setPriority,
   referenceLabel, sourceName, toDraft, toSearch, type ChoiceFields, type FilterDraft, type Priority,
 } from "./filters";
-import { missingBasis, missingMiles, models, parseSentence, type MilesMeaning } from "./sentence";
+import { Clarification, models, parseSentence, type Answers } from "./sentence";
 
 export function PriceBasis({ value, choose, disabled }: {
   value: Filters["price_basis"]; choose: (value: Filters["price_basis"]) => void; disabled?: boolean;
@@ -50,7 +50,6 @@ function VehicleFields({ value, index, update, remove }: {
 }
 
 export type Edit = { search: Search; describe?: boolean };
-type Answers = { basis?: Filters["price_basis"]; miles?: MilesMeaning };
 type Props = { initial: Edit; close: () => void; run: (search: Search, approved: boolean) => void };
 
 export default function FilterDialog({ initial, close, run }: Props) {
@@ -58,7 +57,8 @@ export default function FilterDialog({ initial, close, run }: Props) {
   const [typing, setTyping] = useState(!!initial.describe);
   const [words, write] = useState("");
   const [answers, clarify] = useState<Answers>({});
-  const [message, warn] = useState("");
+  const [message, warn] = useState<string | Clarification>("");
+  const prompt = message instanceof Clarification ? message : null;
   const [preview, showPreview] = useState(false);
   const [share, consent] = useState(false);
   const feedback = useRef<HTMLDivElement>(null);
@@ -80,8 +80,11 @@ export default function FilterDialog({ initial, close, run }: Props) {
   const priorities = [...draft.required, ...draft.preferred, ...draft.avoided];
   const empty = !draft.choices.length;
   function error(reason: unknown) {
-    warn(reason instanceof Error ? reason.message : "Review the filters and try again.");
-    requestAnimationFrame(() => feedback.current?.scrollIntoView({ block: "nearest" }));
+    warn(reason instanceof Clarification ? reason : reason instanceof Error ? reason.message : "Review the filters and try again.");
+    requestAnimationFrame(() => {
+      if (reason instanceof Clarification) feedback.current?.focus();
+      feedback.current?.scrollIntoView({ block: "nearest" });
+    });
   }
   function update(changes: Partial<FilterDraft>) {
     set({ ...draft, ...changes });
@@ -98,7 +101,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
     const next = { ...answers, ...answer };
     clarify(next);
     try {
-      update(parseSentence(words, draft, next.basis, next.miles));
+      update(parseSentence(words, draft, next));
       setTyping(false);
       showPreview(true);
       requestAnimationFrame(() => feedback.current?.closest("dialog")?.scrollTo(0, 0));
@@ -113,7 +116,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
       run(query, external && share);
     } catch (reason) { error(reason); }
   }
-  const problem = <div ref={feedback}>{message && <Alert>{message}</Alert>}</div>;
+  const problem = <div ref={feedback} tabIndex={-1}>{typeof message === "string" && message && <Alert>{message}</Alert>}</div>;
   const shareText = (["make", "model"] as const).flatMap((key) => {
     const value = draft.choices[0]?.[key].trim();
     return value && draft.choices.every((c) => c[key].trim() === value) ? [value] : [];
@@ -127,7 +130,13 @@ export default function FilterDialog({ initial, close, run }: Props) {
             onChange={(e) => rewrite(e.target.value)}/>
         </label>
         <p className="hint">Quick fill works on this device with common phrases. It replaces your vehicle and filters, keeping the ZIP and radius unless you give new ones. Review every choice before searching.</p>
-        <div className="find-phrases">
+        {prompt ? <div key={prompt.message} ref={feedback} tabIndex={-1} className="find-note find-clarify">
+          <strong role="alert">{prompt.message}</strong>
+          <div className="button-line">
+            {prompt.choices.map(([label, answer]) => <button type="button" key={label}
+              className="btn ghost" onClick={() => describe(answer)}>{label}</button>)}
+          </div>
+        </div> : <><div className="find-phrases">
           <strong>Try a phrase</strong>
           {(sample ? [
             "New 2026 Alder Cove Touring under $31k out the door, must have heated seats",
@@ -141,15 +150,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
             {text}<ArrowRight size={17}/>
           </button>)}
         </div>
-        {problem}
-        {message === missingBasis && <div className="button-line">
-          <button type="button" className="btn ghost" onClick={() => describe({ basis: "ad" })}>Use ad price</button>
-          <button type="button" className="btn ghost" onClick={() => describe({ basis: "otd" })}>Use out-the-door total</button>
-        </div>}
-        {message === missingMiles && <div className="button-line">
-          <button type="button" className="btn ghost" onClick={() => describe({ miles: "radius" })}>Use radius</button>
-          <button type="button" className="btn ghost" onClick={() => describe({ miles: "odometer" })}>Use odometer</button>
-        </div>}
+        {problem}</>}
       </div> : <div className="modal-body stack">
         {blocked && !checking && <div className="find-caution" role="status">
           <strong>{blocked}</strong>
@@ -188,7 +189,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
         </section>
         <section className="find-section">
           <h3>What to drive</h3>
-          <div className="find-fields two">
+          <div className="find-fields two find-long-fields">
             <label className="field">Condition<select value={draft.condition} onChange={(e) => update({ condition: e.target.value as Filters["condition"] })}>
               {Object.entries(conditionName).map(([key, name]) => <option key={key} value={key}>{key === "used" ? "Used, including certified" : name}</option>)}
             </select></label>
@@ -206,7 +207,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
           </button>}
           <p className="hint">{empty ? "Leave this open to browse models in your results." :
             "Enter any make and model. Each alternative keeps its own years and trim."}</p>
-          <div className="find-fields two">
+          <div className="find-fields two find-long-fields">
             <label className="field">Max odometer (mi)<input inputMode="numeric" value={draft.max_mileage} maxLength={7}
               onChange={(e) => update({ max_mileage: e.target.value })} placeholder="Any mileage"/></label>
             <label className="field">VIN or stock number<input value={draft.reference} maxLength={40} spellCheck={false}
@@ -286,9 +287,9 @@ export default function FilterDialog({ initial, close, run }: Props) {
         <button className="btn ghost push-left" type="button" onClick={() => { if (typing) { setTyping(false); warn(""); } else close(); }}>
           {typing ? "Use filters" : "Cancel"}
         </button>
-        <button className="btn primary" type="submit" disabled={!typing && !!blocked}>
+        {!prompt && <button className="btn primary" type="submit" disabled={!typing && !!blocked}>
           {typing ? <><ListFilter/>Review filters</> : <><Magnifier/>{sample ? "Search practice cars" : external ? "Search Auto.dev" : "Search dealer feed"}</>}
-        </button>
+        </button>}
       </footer>
     </form>
   </Modal>;

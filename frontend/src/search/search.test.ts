@@ -118,6 +118,60 @@ describe("optional on-device quick fill always returns to editable filters", () 
     expect(toSearch(lightTruck).filters).toMatchObject({ condition: "cpo", max_mileage: 42500,
       choices: [{ make: "Ford", model: "F-150", trim: "XLT", min_year: 2021, max_year: null }] });
   });
+  it("resolves familiar model spellings and asks how to apply a shared year window", () => {
+    const text = "used 2022–2025 CRV EX-L or Rav 4, under $30k OTD";
+    expect(() => parseSentence(text, toDraft(sample))).toThrow(/year.*all/i);
+    const shared = toSearch(parseSentence(text, toDraft(sample), { years: "all" }));
+    expect(shared.filters.choices).toEqual([
+      { make: "Honda", model: "CR-V", trim: "EX-L", min_year: 2022, max_year: 2025 },
+      { make: "Toyota", model: "RAV4", trim: null, min_year: 2022, max_year: 2025 },
+    ]);
+    const single = toSearch(parseSentence(text, toDraft(sample), { years: "as_written" }));
+    expect(single.filters.choices[1]).toMatchObject({ min_year: null, max_year: null });
+    const pair = toSearch(parseSentence("2025+ CX50 or 2024 Honda CR-V Hybrid", toDraft(sample)));
+    expect(pair.filters.choices).toMatchObject([
+      { make: "Mazda", model: "CX-50", min_year: 2025, max_year: null },
+      { make: "Honda", model: "CR-V Hybrid", min_year: 2024, max_year: 2024 },
+    ]);
+    expect(() => parseSentence("2025 Atlas", toDraft(sample))).toThrow(/make/i);
+    expect(() => parseSentence("Honda RAV4", toDraft(sample))).toThrow(/make/i);
+    expect(() => parseSentence("1500", toDraft(sample))).toThrow(/filter|model/i);
+  });
+  it("preserves a comma-separated list of exclusions or preferences only with clarification", () => {
+    for (const [word, key] of [["no", "avoided"], ["prefer", "preferred"]] as const) {
+      const text = word + " sunroof, AWD, heated seats";
+      expect(() => parseSentence(text, toDraft(sample))).toThrow(/priority/i);
+      const together = toSearch(parseSentence(text, toDraft(sample), { list: { AWD: "keep", "Heated seats": "keep" } }));
+      expect(together.filters[key]).toEqual(["Sunroof", "AWD", "Heated seats"]);
+      expect(together.filters.required).toEqual([]);
+      const split = toSearch(parseSentence(text, toDraft(sample), { list: { AWD: "require" } }));
+      expect(split.filters[key]).toEqual(["Sunroof"]);
+      expect(split.filters.required).toEqual(["AWD", "Heated seats"]);
+    }
+    const f = toSearch(parseSentence("no sunroof and AWD, prefer a tow hitch, must have heated seats", toDraft(sample)));
+    expect(f.filters).toMatchObject({ avoided: ["Sunroof", "AWD"], preferred: ["Tow hitch"], required: ["Heated seats"] });
+    expect(toSearch(parseSentence("prefer AWD, under $32k ad price, heated seats", toDraft(sample))).filters)
+      .toMatchObject({ required: ["Heated seats"], preferred: ["AWD"] });
+    expect(() => parseSentence("avoid sunroof, AWD, prefer a tow hitch, roof rails", toDraft(sample),
+      { list: { AWD: "require" } })).toThrow(/Roof rails/i);
+  });
+  it("keeps blue paint and a trim named Blue independent", () => {
+    const text = "Alder Cove Blue";
+    expect(() => parseSentence(text, toDraft(sample))).toThrow(/blue.*trim.*exterior/i);
+    const trim = toSearch(parseSentence(text, toDraft(sample), { blue: "trim" }));
+    expect(trim.filters.exterior).toBeNull();
+    expect(trim.filters.choices[0].trim).toBe("Blue");
+    const paint = toSearch(parseSentence(text, toDraft(sample), { blue: "exterior" }));
+    expect(paint.filters.exterior).toBe("Blue");
+    expect(paint.filters.choices[0].trim).toBeNull();
+  });
+  it("recognizes common body and budget phrases while keeping the original price rule", () => {
+    const f = toSearch(parseSentence("I'm looking for a used 3-row SUV with AWD and a budget of $32.5k out the door", toDraft(sample)));
+    expect(f.filters).toMatchObject({ body: "SUV", condition: "used", price_basis: "otd", price_limit: "32500",
+      under_price: false, required: ["Third row", "AWD"] });
+    expect(() => parseSentence("budget of $35k", toDraft(sample))).toThrow(/ad price/i);
+    expect(() => parseSentence("Stockholm", toDraft(sample))).toThrow(/filter|reference/i);
+  });
   it("keeps a year range without requiring the buyer to name a model", () => {
     const broad = parseSentence("I need a 2022 through 2025 SUV, must have AWD, at most 30k miles, prefer a third row", toDraft(sample));
     expect(toSearch(broad).filters).toMatchObject({
@@ -128,13 +182,13 @@ describe("optional on-device quick fill always returns to editable filters", () 
   it("asks whether a small unqualified mileage is travel or an odometer", () => {
     const text = "new SUV, under 200 miles";
     expect(() => parseSentence(text, toDraft(sample))).toThrow(/radius.*odometer/i);
-    const car = toSearch(parseSentence(text, toDraft(sample), undefined, "odometer")).filters;
+    const car = toSearch(parseSentence(text, toDraft(sample), { miles: "odometer" })).filters;
     expect(car).toMatchObject({ max_mileage: 199, radius: 25, under_radius: false });
-    const area = toSearch(parseSentence(text, toDraft(sample), undefined, "radius")).filters;
+    const area = toSearch(parseSentence(text, toDraft(sample), { miles: "radius" })).filters;
     expect(area).toMatchObject({ max_mileage: null, radius: 200, under_radius: true });
     expect(() => parseSentence("under 600 miles", toDraft(sample))).toThrow(/radius.*odometer/i);
-    expect(() => parseSentence("under 600 miles", toDraft(sample), undefined, "radius")).toThrow(/500/);
-    expect(() => parseSentence("under 100 mi and under 150 miles", toDraft(sample), undefined, "radius")).toThrow(/one|filter/i);
+    expect(() => parseSentence("under 600 miles", toDraft(sample), { miles: "radius" })).toThrow(/500/);
+    expect(() => parseSentence("under 100 mi and under 150 miles", toDraft(sample), { miles: "radius" })).toThrow(/one|filter/i);
   });
   it("keeps an explicit blue exterior out of trim and leaves ambiguous styling for review", () => {
     const rated = toSearch(parseSentence("Alder Cove blue exterior", toDraft(sample)));
@@ -143,7 +197,7 @@ describe("optional on-device quick fill always returns to editable filters", () 
     const trimmed = toSearch(parseSentence("Alder Cove Blue, red exterior", toDraft(sample)));
     expect(trimmed.filters.choices[0].trim).toBe("Blue");
     expect(trimmed.filters.exterior).toBe("Red");
-    const answered = toSearch(parseSentence("under $31k", toDraft(sample), "otd"));
+    const answered = toSearch(parseSentence("under $31k", toDraft(sample), { basis: "otd" }));
     expect(answered.filters).toMatchObject({price_basis: "otd", price_limit: "31000", under_price: true});
   });
   it.each([

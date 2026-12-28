@@ -60,6 +60,12 @@ notes, links and drafts stay in this browser and purchase backups.
    within 30 miles of 02116.” For unqualified mileage limits, quick fill
    asks below 5,000 miles and otherwise treats the limit as odometer mileage.
    Use “on the odometer” or “within” for explicit intent.
+   A familiar model name can fill its make when unambiguous. Try “Used
+   2022+ CRV or RAV4, no sunroof, AWD” to clarify which cars need the
+   year limit and whether to require or avoid AWD. Quick fill also asks
+   when Blue could be a trim or the exterior. Editing the sentence resets
+   these answers. This is a short vocabulary of phrases, so always review
+   the filled fields. The original sentence stays on this device.
 2. Choose an advertised or out-the-door ceiling. An advertised amount can
    omit taxes, fees, accessories and conditions. A conditional amount is
    insufficient proof of the price available to you. A real ad can never

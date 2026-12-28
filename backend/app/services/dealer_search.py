@@ -18,6 +18,7 @@ from app.domain.dealer_search import (
     feature_name,
 )
 from app.services.inventory import _color_words, _has_color
+from app.services.model_browser import model_groups
 
 FRESH_FOR = timedelta(hours=48)
 GROUPS: tuple[Group, ...] = ("match", "check", "outside")
@@ -398,6 +399,9 @@ def search_ads(
         repeated=len(ads) - len(unique),
         distinct_vins=len({ad.vin for ad in unique if ad.vin}),
         alternatives=alternatives,
+        catalog=model_groups(candidates)
+        if not (f.choices or f.reference or reviewing)
+        else None,
         extend_to=wider.value if wider else None,
         extend_count=wider.matches - counts["match"] if wider else 0,
     )

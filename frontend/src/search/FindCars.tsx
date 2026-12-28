@@ -165,12 +165,13 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
             <button className="btn ghost" onClick={() => show({ type: "sources" })}>Change source</button>
           </div>
         </div> : response ? <Results report={response} filters={query.filters} edit={() => edit()} plan={props.selected}
+          chooseModels={(choices) => edit(false, { ...query, filters: { ...query.filters, choices } })}
           change={change} undo={before ? { label: before.label, apply: () => void run(before.search) } : undefined}
           review={(row) => show({ type: "review", row })}/> :
           <section className="find-intro card">
             <Magnifier size={32} aria-hidden/>
             <h2>What would make a car worth a visit?</h2>
-            <p>Start with a budget, one must-have or an exact model. Check the filters before fetching listings.</p>
+            <p>Start with a budget or a must-have. Leave the model open to browse the options in your results.</p>
             <div className="button-line">
               <button className="btn primary" onClick={() => edit()}><ListFilter aria-hidden/>Choose filters</button>
               <button className="text-btn" onClick={() => show({ type: "sources" })}>Change source<ArrowRight/></button>

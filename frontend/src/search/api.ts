@@ -75,6 +75,17 @@ const adjustment = z.discriminatedUnion("kind", [
 ]);
 export type Adjustment = z.infer<typeof adjustment>;
 
+const tally = { matches: count, checks: count };
+const variant = z.object({ ...tally, year, trim: bounded });
+const family = z.object({
+  ...tally, make: bounded, model: bounded, variants: count, options: z.array(variant).max(12),
+}).refine((m) => m.options.length === Math.min(m.variants, 12) &&
+  m.options.reduce((n, v) => n + v.matches, 0) <= m.matches &&
+  m.options.reduce((n, v) => n + v.checks, 0) <= m.checks);
+const catalog = z.object({ models: count, unnamed: count, items: z.array(family).max(100) })
+  .refine((table) => table.items.length === Math.min(table.models, 100));
+export type Catalog = z.infer<typeof catalog>;
+
 const results = z.object({
   source, status, observed_at: time, total: count.nullable(), pages: count,
   skipped: count, interrupted: status.nullable(), can_save: z.boolean(),
@@ -83,6 +94,7 @@ const results = z.object({
     counts: z.object({ match: count, check: count, outside: count }),
     repeated: count, distinct_vins: count, extend_to: count.nullable(), extend_count: count,
     alternatives: z.array(adjustment).max(12).default([]),
+    catalog: catalog.nullable().default(null),
   }),
 });
 export type Report = z.infer<typeof results>;
@@ -102,6 +114,12 @@ export function readResults(value: unknown, expected: Source): Report {
   if (!result.success) return invalid();
   const report = result.data;
   const { rows, counts } = report.results;
+  const models = report.results.catalog;
+  if (models) {
+    const total = models.items.reduce((n, m) => n + m.matches + m.checks, models.unnamed);
+    if (total > counts.match + counts.check ||
+      (models.models <= 100 && total !== counts.match + counts.check)) return invalid();
+  }
   for (const edit of report.results.alternatives) {
     const leads = edit.matches + edit.checks;
     if (edit.matches < counts.match || leads < counts.match + counts.check ||

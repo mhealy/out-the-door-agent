@@ -138,6 +138,41 @@ test("compare single changes against the same ads before acting, apply one, then
   await expect(button(page, "Out the door")).toHaveAttribute("aria-pressed", "true");
 });
 
+test("start with a budget, browse locally and keep exact year and trim alternatives", async ({ page }) => {
+  const searches: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/inventory/search")) searches.push(r.postData() ?? ""); });
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  await button(page, "Edit filters").click();
+  await button(page, "Reset filters").click();
+  await dialog(page).getByLabel("Price limit").fill("31000");
+  await button(page, "Search practice cars").click();
+  await button(page, "Browse 3 models").click();
+  const before = searches.length;
+  await expect(dialog(page)).toContainText("Briar Coast");
+  const filter = dialog(page).getByLabel("Filter these models");
+  await filter.fill("ALDER-co");
+  await expect(dialog(page)).not.toContainText("Briar Coast");
+  await expect(dialog(page)).toContainText(/4 matches.*2 need proof/);
+  await dialog(page).getByText(/Years and trims/).click();
+  await dialog(page).getByRole("checkbox", { name: /2025 Limited/ }).check();
+  await dialog(page).getByRole("checkbox", { name: /2026 Touring/ }).check();
+  await expect(dialog(page).getByRole("checkbox", { name: /Any year and trim/ })).toBeDisabled();
+  await expectAccessible(page);
+  await button(page, "Review 2 choices").click();
+  await expect(dialog(page).getByLabel("Price limit")).toHaveValue("31000");
+  await expect(dialog(page).getByLabel("Trim", { exact: true }).first()).toHaveValue("Limited");
+  await expect(dialog(page).getByLabel("Year from").first()).toHaveValue("2025");
+  await expect(dialog(page).getByLabel("Trim", { exact: true }).last()).toHaveValue("Touring");
+  await expect(dialog(page).getByLabel("Through year").last()).toHaveValue("2026");
+  expect(searches).toHaveLength(before);
+  await button(page, "Search practice cars").click();
+  await expect(count(page, "3 matches")).toBeVisible();
+  await expect(listing(page, "Summit")).toBeVisible();
+  await expect(listing(page, "Elm Park")).toHaveCount(0);
+  expect(searches.join(" ")).not.toMatch(/ALDER-co/);
+});
+
 test("clear empty and offline states preserve a manual path and the exact filters", async ({ page }) => {
   await page.goto("/search");
   await expect(count(page, "1 match")).toBeVisible();

@@ -47,6 +47,20 @@
 .find-change h3 { display: flex; align-items: center; gap: 9px; }
 .find-change h3 svg { color: var(--green); }
 .find-change .btn { justify-self: start; margin-top: 5px; }
+.find-browse { justify-self: start; font-size: 14px; }
+.find-model { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
+.find-model .split { flex-wrap: wrap; gap: 4px 12px; }
+.find-model .disclosure > :is(p,div) { padding-inline: 15px; }
+.find-model .disclosure > div + div { border-top: 1px solid var(--line); }
+.find-model .disclosure:has(input:checked) > summary { background: #edf5f1; }
+.find-model-choice { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; min-height: 42px; padding-block: 7px; cursor: pointer; }
+.find-model-choice input { width: 18px; height: 18px; accent-color: var(--green); grid-row: 1 / -1; }
+.find-model-choice .hint { grid-column: 2; }
+.find-model-choice:has(:disabled) { cursor: default; color: var(--subtle); }
+.find-model-choice:has(:checked) { color: var(--deep); font-weight: 650; }
+.find-selected { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 0 100%; max-height: 22vh; overflow: auto; }
+.find-selected button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 13px; text-align: left; color: var(--deep); background: #e8f4ee; border-radius: 8px; }
+.modal-actions.find-model-actions { flex-wrap: wrap; }
 .find-tabs { gap: 6px; border-bottom: 1px solid #d6e0dc; margin-bottom: 4px; }
 .find-tabs button {
   white-space: nowrap; color: #49645e; display: flex; align-items: center; gap: 7px; padding: 9px 14px 11px;

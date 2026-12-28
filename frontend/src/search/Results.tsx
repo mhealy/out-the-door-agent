@@ -2,7 +2,8 @@ import { Fragment, useState } from "react";
 import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Split, Undo2 } from "lucide-react";
 import { cents, type Plan } from "../garage/model";
 import { dateTimeText, Modal, money } from "../garage/ui";
-import type { Ad, Adjustment, Candidate, Filters, Group, Report } from "./api";
+import type { Ad, Adjustment, Candidate, Choice, Filters, Group, Report } from "./api";
+import ModelBrowser from "./ModelBrowser";
 import ChangeFilter from "./ChangeFilter";
 import { applyAdjustment } from "./tradeoffs";
 import { CarArt } from "./CarArt";
@@ -200,14 +201,17 @@ function CompareAds({ list, filters, close, sample }: {
   </Modal>;
 }
 
-export function Results({ report, filters, change: tryOption, undo, review, edit, plan }: {
+export function Results({ report, filters, change: tryOption, undo, review, edit, plan, chooseModels }: {
   report: Report; filters: Filters; change: (option: Adjustment) => void; undo?: { label: string; apply: () => void };
   review: (item: Candidate) => void; edit: () => void; plan?: Plan;
+  chooseModels: (vehicles: Choice[]) => void;
 }) {
   const [group, filter] = useState<Group | "leads">("leads");
   const [shortlist, change] = useState<Candidate[]>([]);
   const [compare, show] = useState(false);
   const [explore, preview] = useState(false);
+  const [browse, openCatalog] = useState(false);
+  const { catalog } = report.results;
   const { counts, rows, alternatives, repeated, distinct_vins: vins } = report.results;
   const options = alternatives.filter((option) =>
     !(report.source === "autodev" && option.kind === "radius") && applyAdjustment(filters, option));
@@ -251,6 +255,10 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       <span>{shortlist.map((x) => x.ad.dealer || x.ad.stock).join(" · ")}{full && " · 3 of 3"}</span>
       <button className="text-btn" onClick={() => change([])}>Clear picks</button>
     </div>}
+    {catalog?.items.length && !filters.choices.length && !filters.reference && group !== "outside" ?
+      <button className="btn ghost find-browse" onClick={() => openCatalog(true)}>
+        Browse {catalog.models} {catalog.models === 1 ? "model" : "models"}<ArrowRight aria-hidden/>
+      </button> : null}
     {eligible === 0 && <div className="find-note">
       <p>{filters.price_basis === "otd" && filters.price_limit ? "An ad alone can’t prove an out-the-door total. " : ""}
         {leads ? "Check what’s missing before ruling a car out." : all ? "See the ruled-out cars for the exact conflicts, or edit your filters." :
@@ -274,6 +282,8 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       {" "}{sample ? "Illustrations, distances and replies are fictional." : "Illustrations aren’t dealer photos. Distances are straight-line ZIP estimates."}
     </p>
     {compare && <CompareAds list={shortlist} close={() => show(false)} filters={filters} sample={sample}/>}
+    {browse && catalog && <ModelBrowser catalog={catalog} partial={partial} close={() => openCatalog(false)}
+      review={(vehicles) => { openCatalog(false); chooseModels(vehicles); }}/>}
     {explore && <ChangeFilter close={() => preview(false)} options={options} report={report} filters={filters}
       picked={count > 0} change={(option) => { preview(false); tryOption(option); }}/>}
   </section>;

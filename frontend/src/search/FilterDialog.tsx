@@ -168,7 +168,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
             onClick={() => update({ choices: [...draft.choices, emptyChoice] })}>
             <Plus/>{empty ? "Choose year, make, model or trim" : "Add alternative"}
           </button>}
-          <p className="hint">{empty ? "Open to all years, makes, models and trims." :
+          <p className="hint">{empty ? "Leave this open to browse models in your results." :
             "Enter any make and model. Each alternative keeps its own years and trim."}</p>
           <div className="find-fields two">
             <label className="field">Max odometer (mi)<input inputMode="numeric" value={draft.max_mileage} maxLength={7}

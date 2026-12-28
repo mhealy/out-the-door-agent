@@ -291,6 +291,28 @@ class Alternative(Model):
     example_group: Literal["match", "check"] | None
 
 
+class Variant(Model):
+    year: Year
+    trim: Name
+    matches: int
+    checks: int
+
+
+class ModelGroup(Model):
+    make: Name
+    model: Name
+    matches: int
+    checks: int
+    variants: int
+    options: list[Variant]
+
+
+class Catalog(Model):
+    models: int
+    unnamed: int
+    items: list[ModelGroup]
+
+
 class Results(Model):
     rows: list[Candidate]
     counts: dict[Group, int]
@@ -299,6 +321,7 @@ class Results(Model):
     extend_to: int | None = None
     extend_count: int = 0
     alternatives: list[Alternative] = Field(default_factory=list)
+    catalog: Catalog | None = None
 
 
 class Sources(Model):

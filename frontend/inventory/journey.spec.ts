@@ -184,6 +184,15 @@ test("a capped third-party search needs fresh consent, opens no photos and store
   const ad = listing(page, "Bay Park");
   await expect(ad).toContainText("Needs proof");
   await expect(ad).toContainText("Update time unknown");
+  await button(page, "Browse 1 model").click();
+  await expect(dialog(page)).toContainText("Alder Cove");
+  await expect(dialog(page)).toContainText("Only part of the inventory");
+  await dialog(page).getByRole("checkbox", { name: /Any year and trim/ }).check();
+  await button(page, "Review 1 choice").click();
+  await expect(consent).not.toBeChecked();
+  await expect(dialog(page).getByLabel("Model", { exact: true })).toHaveValue("Cove");
+  await page.keyboard.press("Escape");
+  expect(queries).toHaveLength(1);
   await expect(ad.getByRole("link", { name: "Open listing" })).toHaveAttribute("rel", /noreferrer/);
   await expect(button(page, "Review car")).toHaveCount(0);
   await expectAccessible(page);

@@ -122,7 +122,9 @@ _TRADE_REQUIRED = re.compile(
     r"(?:(?:19|20)\d\d or newer )?trade|"
     r"trade(?:[ -]?in)? (?:assist(?:ance)?|credit|discount|bonus)|"
     r"(?:minimum )?trade(?:[ -]?in)? (?:allowance )?(?:is )?(?:required|mandatory)|"
-    r"minimum trade(?:[ -]?in)? allowance|must trade|must have (?:a )?(?:qualifying )?trade)\b",
+    r"minimum trade(?:[ -]?in)? allowance|"
+    r"(?:must (?:also )?|requires? (?:you|(?:the )?(?:buyer|customer)) to )"
+    r"(?:have (?:a )?(?:qualifying )?)?trade)\b",
     re.IGNORECASE,
 )
 _NO_TRADE_SURCHARGE = re.compile(

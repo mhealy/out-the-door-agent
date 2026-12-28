@@ -548,16 +548,20 @@ def _check(
         result.status = "mismatch"
     elif "conditional" in codes:
         result.status = "conditional"
-        # This one restriction can be evaluated in the separate loan tool.
-        # Ambiguous figures or additional conditions must stay out of it.
+        # Only a single, unambiguous financing requirement permits a
+        # conditional order check. A buyer may review that worksheet before
+        # saving it. Never supply a loan price until they have done so.
         if (
-            codes == {"conditional"}
+            codes <= {"conditional", "review"}
             and restrictions == ["finance"]
             and not findings.surcharge
             and result.difference == 0
             and all(len(prices) <= 1 for prices in source.prices.values())
         ):
-            result.finance_price = total
+            if "review" in codes:
+                result.finance_review = True
+            else:
+                result.finance_price = total
     return result
 
 
@@ -581,6 +585,7 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
         if row.id in conflicts:
             row.status = "mismatch"
             row.budget_remaining = row.finance_price = None
+            row.finance_review = False
             row.issues.insert(
                 0,
                 Issue(

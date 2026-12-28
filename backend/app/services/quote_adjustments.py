@@ -171,12 +171,16 @@ TRADE_ADJUSTMENT = re.compile(
 )
 # A surcharge leaves the exact financed price ambiguous. Don't pass it on to
 # the finance-only tool, even when no other issue survives the worksheet.
-_CASH = r"(?:cash(?: purchases?| buyers?| transactions?| deals?| purchase price| price)?|paying cash|price if paid in cash)"
+_CASH = r"(?:cash(?: purchases?| buyers?| purchasers?| customers?| transactions?| deals?| purchase price| price)?|paying cash|price if paid in cash)"
+_PAY_FEE = (
+    r"(?:(?:will|must|would) )?pays? (?:an? )?(?:(?:extra|additional) )?"
+    rf"(?:{TERM_VALUE} more|(?:{TERM_VALUE} )?(?:processing |additional |extra )?(?:fee|charge|surcharge))"
+)
 LENDER_SURCHARGE = re.compile(
     rf"\b(?:subject to (?:a |an )?{TERM_VALUE} cash (?:processing )?(?:fee|charge|surcharge)|"
     rf"(?<!no ){TERM_VALUE} (?:processing )?(?:fee|charge|surcharge) (?:applies )?(?:to|on|for) {_CASH})\b|"
     rf"\b(?:(?<!no )(?:extra|additional) {TERM_VALUE} (?:applies |is (?:charged|added) )?(?:to|for|on) {_CASH}|"
-    rf"{_CASH},? (?:(?:carry|carries|incur|incurs|include|require) (?:a |an )?{TERM_VALUE} (?:processing |additional |extra )?(?:fee|charge|surcharge)|"
+    rf"{_CASH},? (?:{_PAY_FEE}|(?:carry|carries|incur|incurs|include|require) (?:a |an )?{TERM_VALUE} (?:processing |additional |extra )?(?:fee|charge|surcharge)|"
     r"add|adds|pay (?:an )?extra|pay more|costs? (?:more|an additional)|"
     rf"(?:is )?{TERM_VALUE} (?:higher|more)|(?:is |are )?subject to (?:a |an )?(?:{TERM_VALUE} )?surcharge)|"
     rf"(?:price (?:goes up|increases) {TERM_VALUE} for|(?<!no )surcharge (?:applies )?(?:for|on)) {_CASH}|"

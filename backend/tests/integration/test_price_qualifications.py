@@ -310,3 +310,76 @@ def test_manually_identified_financing_quote_rechecks_restrictions_in_evidence()
     ).results[0]
     assert row.rank is row.finance_price is None
     assert any(i.code == "finance_terms" for i in row.issues)
+
+
+@pytest.mark.parametrize(
+    ("text", "can_review"),
+    [
+        (FINANCE, True),
+        (BASE, False),
+        (FINANCE + " Cash buyers pay a 3% surcharge.", False),
+        (FINANCE + " County tax will be collected separately.", False),
+        (FINANCE + " Minimum amount financed $25,000.", False),
+        (FINANCE + " Must also trade in a car.", False),
+        (FINANCE.replace("$30,100", "$30,100.01"), False),
+        (FINANCE + " Valid through 2025-12-31.", False),
+    ],
+)
+def test_order_review_is_available_only_for_a_simple_financing_condition(text, can_review):
+    quote = read_local(text).quote
+    assert not quote.reviewed
+    for reviewed in (False, True):
+        quote.reviewed = reviewed
+        row = compare(
+            CompareRequest(offers=[Offer(id="f", quote=quote)]),
+            today=date(2026, 12, 28),
+        ).results[0]
+        assert row.finance_review is (can_review and not reviewed)
+        assert (row.finance_price is not None) is (can_review and reviewed)
+        if text != BASE:
+            assert row.rank is row.budget_remaining is None
+
+
+def test_possible_revision_cancels_even_a_provisional_financing_review():
+    offers = [Offer(id=name, quote=read_local(FINANCE).quote) for name in ("a", "b")]
+    rows = compare(
+        CompareRequest(offers=offers, possible_revisions=["a", "b"]),
+        today=date(2026, 12, 28),
+    ).results
+    for row in rows:
+        assert row.status == "mismatch"
+        assert not row.finance_review
+        assert row.finance_price is row.rank is None
+
+
+@pytest.mark.parametrize(
+    ("footer", "restriction"),
+    [
+        ("Cash buyers pay a 3% surcharge.", "finance"),
+        ("Cash purchasers will pay an additional $450 processing fee.", "finance"),
+        ("Cash customers pay $250 more.", "finance"),
+        ("Cash buyers must pay a fee of $395.", "finance"),
+        ("You must also trade in a vehicle.", "trade"),
+        ("Buyer must also have a qualifying trade.", "trade"),
+        ("Requires you to trade in your current car.", "trade"),
+    ],
+)
+def test_an_additional_requirement_overrides_an_earlier_denial(footer, restriction):
+    first = withheld(BASE, footer, "conditional")
+    assert restriction in first.restrictions
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "Cash purchasers will pay no extra fee.",
+        "Cash buyers pay the same price.",
+        "Cash customers do not pay a 3% surcharge.",
+        "No need to trade in a car.",
+        "Cash buyers pay $30,100 out the door.",
+    ],
+)
+def test_same_terms_and_negated_fees_are_not_new_restrictions(footer):
+    row = decision(BASE, footer).results[0]
+    assert not row.restrictions
+    assert row.rank == 1

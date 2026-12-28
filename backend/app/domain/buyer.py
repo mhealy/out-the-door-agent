@@ -141,6 +141,7 @@ class CheckedOffer(BuyerModel):
     delta_from_listing: Decimal | None = None
     budget_remaining: Decimal | None = None
     finance_price: Decimal | None = None
+    finance_review: bool = False
     payment_pitch: PaymentPitch | None = None
     deposit_request: str | None = None
     subtotals: Subtotals = Field(default_factory=Subtotals)

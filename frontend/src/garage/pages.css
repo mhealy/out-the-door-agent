@@ -225,6 +225,8 @@
   .print-only { display: block !important; }
   .frame { width: 100%; max-width: none; }
   .garage-main { padding: 0; font-size: 10pt; }
+  /* Extra space between letters can split words and prices in a PDF text layer. */
+  .kicker { letter-spacing: normal; }
   .garage-main::before { content: "OutTheDoor"; display: block; font-size: 14pt; font-weight: 800; letter-spacing: -.04em; }
   .card, .hero { box-shadow: none; }
   .card, .payment-display, .compare-intro, .brief { background: none; color: var(--ink); padding: 8pt; }

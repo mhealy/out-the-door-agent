@@ -204,7 +204,9 @@ test("a financing-only quote carries its condition and private order findings ac
   await expect(f(page, "Buyer’s order total")).toHaveValue("30395");
   await expect(page.locator("main")).toContainText("Dealer financing required");
   await expect(b(page, "Copy quote")).toHaveCount(0);
+  const checked = await page.locator(".visit-banner .kicker").first().innerText();
   const print = await printedText(page, 1);
+  expect(print).toContain(checked);
   expect(print).toMatch(/dealer financing required/i);
   expect(print).not.toMatch(/cash total|30,395|895\.00/i);
   await expectAccessible(page);

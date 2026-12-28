@@ -76,6 +76,7 @@ test("a reviewed cash source only fills the price without trade and transmits ex
   await expect(experiment(page)).toContainText("$14,800.00");
   const print = await printedText(page, 1);
   expect(print).toMatch(/Houston Hyundai/i);
+  expect(print).toContain("KM8JCDD11SU000002 · $41,780");
   expect(print).not.toMatch(/Baytown|Katy|budget|42,000|14,500/i);
   page.once("dialog", async (dialog) => { await dialog.dismiss(); });
   await source(page).selectOption("practice");

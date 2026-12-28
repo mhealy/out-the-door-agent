@@ -1100,6 +1100,7 @@ test("a lower selling price can hide a new product even when the order matches",
   await expect(questions).not.toContainText("42,000");
   await expectAccessible(page);
   const print = await printedText(page);
+  expect(print).toMatch(/written cash total/i);
   expect(print).toContain("37,950.00");
   expect(print).not.toMatch(/Seat coating|37,450|Questions for the dealer|unexplained|500\.00/);
   await field(page, "New item 1 amount").fill("499.99");

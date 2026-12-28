@@ -1,9 +1,7 @@
 import { chargeLabels } from "./model";
-import { auditOrder } from "./order";
-import { capturePreview, orderAmounts, suggestedLines } from "./orderCapture";
-import { suggestedGroups, toggleGroup } from "./orderGrouping";
-import { orderIdentifiers } from "./vehicleReference";
-import { orderReference, type Sheet } from "./visit";
+import { orderAmounts } from "./orderCapture";
+import { proposeOrder } from "./orderProposal";
+import type { Sheet } from "./visit";
 
 const vehicle = `Baytown Hyundai · Buyer’s order
 VIN KM8JCDD10SU000001
@@ -22,24 +20,16 @@ Registration $145
 Out-the-door total $40,315`,
 };
 
-// The example supplies the choices a buyer makes in the order reader.
-// Keep those choices local to these two documents. Real orders always
-// require a buyer to match and confirm the items and vehicle themselves.
+// Only the two fictional documents can demonstrate the result without a
+// buyer's review. They use the same conservative proposal as the order reader.
 export function readExampleOrder(sheet: Sheet, text: string) {
-  if (!sheet.sample || sheet.financingRequired) return null;
-  const { ids, incomplete } = orderIdentifiers(text);
-  if (incomplete || ids.length !== 1 || orderReference(sheet.reference, ids[0]) !== "same") return null;
+  if (!sheet.sample) return null;
   let tokens;
   try { tokens = orderAmounts(text); }
   catch { return null; }
-  let choices = suggestedLines(tokens, sheet).map((field, i) =>
-    tokens[i].label === "protection package" ? { field: "charge", name: "Protection package" } : { field, name: "" });
-  const groups = suggestedGroups(tokens, sheet);
-  for (const group of groups) choices = toggleGroup(choices, group);
-  const { result } = capturePreview(sheet, tokens, choices);
-  if (!result) return null;
-  const audit = auditOrder(sheet, result.marks, result.additions, result.amount);
-  if (audit.incomplete || audit.remainder !== 0 || audit.totalChange !== 0) return null;
+  const proposal = proposeOrder(sheet, text, tokens);
+  if (!proposal || proposal.audit.totalChange !== 0) return null;
+  const { audit, groups, result } = proposal;
   // Don't narrate a different change if the fixtures or reader evolve.
   if (!audit.changes.length && groups.length === 1) {
     const group = groups[0];

@@ -5,7 +5,7 @@ import type { Sheet } from "./visit";
 // A quote may print tax, title and registration on one line. Only offer
 // to join a full, unambiguous set of those labels. A price coincidence
 // is never evidence of a match. Keep dealer services and products apart.
-function components(label: string) {
+export function components(label: string) {
   const words = label.toLowerCase().trim().replace(/[.:=]/g, " ").replace(/\s+/g, " ").trim();
   if (/^(?:ttl|tt\s*&\s*l)$/.test(words)) return ["tax", "title", "registration"];
   const roles = words.split(/\s*(?:,\s*(?:and |&\s*)?|\/|&| and )\s*/).map((part) => {

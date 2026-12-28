@@ -40,6 +40,7 @@ describe("split government charges on the buyer’s order", () => {
     ] });
     const audit = auditOrder(sheet, marks, additions, amount);
     expect(audit).toMatchObject({ checked: 3, changes: [], totalChange: 0, remainder: 0 });
+    expect(audit.matchedGroups).toEqual([{ name: taxes.name, parts: ["1950", "100", "175"], amount: "2225.00" }]);
   });
 
   it("reports the full difference in cents even if a new product cancels it", () => {
@@ -51,6 +52,7 @@ describe("split government charges on the buyer’s order", () => {
     const audit = auditOrder(sheet, marks, additions, amount);
     expect(audit).toMatchObject({ checked: 3, totalChange: 0, remainder: 0 });
     expect(audit.changes.map(({ delta }) => delta)).toEqual([-89501, 89501]);
+    expect(audit.matchedGroups).toEqual([]);
     expect(orderQuestions(sheet, audit, false)).toContain("Protection package adds $895.01. Is it required?");
   });
 
@@ -99,6 +101,7 @@ describe("split government charges on the buyer’s order", () => {
     const changed = { amount: "2225", parts: [{ name: "Sales tax", amount: "2100" }, { name: "Title", amount: "120" }] };
     const audit = auditOrder(sheet, ["same", "same", changed], [], "29500");
     expect(audit.incomplete).toBe(1);
+    expect(audit.matchedGroups).toEqual([]);
     expect(audit.itemTotal).toBeNull();
   });
 

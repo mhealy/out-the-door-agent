@@ -52,7 +52,7 @@ export function OrderLines({ titleId = "order-lines", sheet, marks, additions, c
         </div>
         {edit?.parts ? <OrderSubtotal parts={edit.parts} amount={edit.amount}/> :
           edit && <div className="changed-line screen-only">
-          <MoneyField label={`${name} on order`} autoFocus value={edit.amount} positive={i === 0}
+          <MoneyField label={`${name} on order`} autoFocus={!edit.amount} value={edit.amount} positive={i === 0}
             onChange={(amount) => mark(i, { amount })} placeholder="Enter amount" />
           <p className="hint">{edit.amount && !validAmount(edit.amount, i === 0)
             ? "Check this amount. Use up to two decimal places."
@@ -65,7 +65,7 @@ export function OrderLines({ titleId = "order-lines", sheet, marks, additions, c
       {additions.map(({ id, name, amount, credit }, i) => <div className="new-order-line" key={id}>
         <label className="field">
           <span>New item {i + 1} name</span>
-          <input autoFocus value={name} maxLength={80} placeholder="e.g. Window tint"
+          <input autoFocus={!name && !amount} value={name} maxLength={80} placeholder="e.g. Window tint"
             onChange={e => update(id, { name: e.target.value })}/>
         </label>
         <label className="field">
@@ -98,20 +98,29 @@ export function OrderBreakdown({ sheet, audit, mismatch, temporary }: {
   temporary?: boolean;
   sheet: Sheet; audit: Audit; mismatch: boolean;
 }) {
-  const { changes, itemTotal, incomplete, remainder, totalChange } = audit;
+  const { changes, itemTotal, incomplete, remainder, totalChange, matchedGroups } = audit;
   const offset = changes.length > 0 && totalChange === 0 && remainder === 0;
   const differences = !!(mismatch || changes.length || remainder || totalChange);
+  const split = matchedGroups.length > 0 && !differences && !incomplete && remainder === 0;
   const questions = orderQuestions(sheet, audit, mismatch);
   return <section className="order-breakdown" aria-label="Order breakdown" id={temporary ? "temporary-result" : undefined} tabIndex={-1}>
     <div aria-live="polite">
-      <h3>{offset ? "Same total, different charges" : changes.length ?
+      <h3>{split ? "Split fees add up" : offset ? "Same total, different charges" : changes.length ?
         `${changes.length} ${changes.length === 1 ? "change" : "changes"} on the order` : "Order breakdown"}</h3>
       {changes.length > 0 && <dl>{changes.map((line, i) => <div key={i}>
-        <dt>{line.name}</dt>
+        <dt>{line.name}<span>{line.separate ? "Listed separately on the order" : <>
+          <span className="sr-only">Quoted </span>{dollars(line.original)}
+          <span aria-hidden="true"> → </span><span className="sr-only">, on order </span>{dollars(line.actual)}
+        </>}</span></dt>
         <dd className={line.delta > 0 ? "increase" : "decrease"}>
           {line.delta > 0 ? "+" : "−"}{dollars(Math.abs(line.delta))}
         </dd>
       </div>)}</dl>}
+      {matchedGroups.map(({ name, parts, amount }, i) =>
+        <p className="matched-fees" key={i}>Quoted together · {name}
+          <strong>{parts.map(value => money(value, true)).join(" + ")} = {money(amount, true)}</strong>
+        </p>
+      )}
       {itemTotal === null ? <p className="hint">
         Complete {incomplete} more {incomplete === 1 ? "line" : "lines"} to reconcile the order.
       </p> : <div className="split audit-sum"><span>Order items total</span><strong>{dollars(itemTotal)}</strong></div>}
@@ -124,6 +133,7 @@ export function OrderBreakdown({ sheet, audit, mismatch, temporary }: {
         : <p className={`visit-notice${differences ? " caution" : ""}`}>
           {differences ? <CircleAlert/> : <BadgeCheck/>}
           {offset ? "These changes cancel out. Confirm each one before signing."
+            : split ? "The separate lines equal the quoted fees. Confirm the registration address and tax rate."
             : "The entered items add up to the order total."}
         </p>
       : itemTotal !== null && <p className="hint">Enter the buyer’s order total to check the math.</p>}

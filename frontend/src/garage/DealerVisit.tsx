@@ -43,6 +43,7 @@ function Visit({ sheet, openContract, order }: {
 }) {
   const { marks, setMarks, additions, setAdditions, amount, setAmount, id, setId } = order;
   const [reading, read] = useState(false);
+  const [reportFirst, showReport] = useState(() => orderStarted(order));
   const started = marks.some(Boolean) || additions.length > 0;
   const audit = auditOrder(sheet, marks, additions, amount);
   const { link } = useGarage();
@@ -83,9 +84,9 @@ function Visit({ sheet, openContract, order }: {
         <OrderLines sheet={sheet} marks={marks} additions={additions} checked={audit.checked}
           setMarks={setMarks} setAdditions={setAdditions}/>
       </section>
-      <OrderCheck sheet={sheet} amount={amount} setAmount={setAmount} audit={audit}
+      <OrderCheck reportFirst={reportFirst} sheet={sheet} amount={amount} setAmount={setAmount} audit={audit}
         id={id} setId={setId} read={() => read(true)} started={started}
-        clear={orderStarted(order) ? order.reset : undefined}/>
+        clear={orderStarted(order) ? () => { order.reset(); showReport(false); } : undefined}/>
     </div>
     {reading && <Suspense fallback={<Pending>Opening the order reader…</Pending>}>
       <OrderCapture sheet={sheet} replacing={!!(started || id || amount)}
@@ -94,6 +95,7 @@ function Visit({ sheet, openContract, order }: {
           setAdditions(next.additions);
           setAmount(next.amount);
           setId(reference);
+          showReport(true);
           read(false);
           requestAnimationFrame(() => jumpTo("order-total"));
         }}/>

@@ -41,13 +41,19 @@
 .changed-line { grid-template-columns: 1fr 1fr; margin-bottom: 12px; }
 .changed-line .hint { align-self: center; }
 .order-check { padding: 27px; }
+.order-match { display: flex; gap: 2px 5px; align-items: center; flex-wrap: wrap; font-size: 14px; font-weight: 590; color: var(--green); }
+.order-match svg { flex-shrink: 0; }
 .order-breakdown { border-top: 1px solid var(--line); padding-top: 18px; }
 .order-breakdown dl { margin-block: 8px; }
 .order-breakdown dl > div, .order-breakdown summary { display: flex; justify-content: space-between; gap: 10px; padding-block: 5px; }
+.order-breakdown dt { min-width: 0; overflow-wrap: anywhere; font-weight: 580; }
+.order-breakdown dt > span { display: block; color: var(--subtle); font-size: 13px; font-weight: 510; font-variant-numeric: tabular-nums; }
 .order-breakdown dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .order-breakdown .increase { color: #934321; }
 .order-breakdown .decrease { color: var(--green); }
 .order-breakdown .hint, .order-breakdown .visit-notice { margin-top: 10px; }
+.matched-fees { margin-top: 12px; font-size: 14px; color: var(--subtle); overflow-wrap: anywhere; }
+.matched-fees strong { display: block; color: var(--deep); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .audit-sum { font-weight: 630; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 10px; }
 .order-breakdown summary { font-weight: 680; align-items: center; color: var(--green); margin-top: 12px; }
 .order-breakdown details[open] summary svg { transform: rotate(180deg); }

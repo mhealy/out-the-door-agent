@@ -32,11 +32,16 @@ export function auditOrder(sheet: Sheet, marks: Mark[], additions: Addition[], t
   const changes = lines.flatMap(({ name, original, actual }, i) =>
     actual !== null && actual !== original
       ? [{ name, original, actual, delta: actual - original, separate: i >= quoted.length }] : []);
+  const matchedGroups = quoted.flatMap(({ name, original, actual }, i) => {
+    const mark = marks[i];
+    if (actual !== original || !mark || mark === "same" || !mark.parts) return [];
+    return [{ name, parts: mark.parts.map(part => part.amount), amount: mark.amount }];
+  });
   const incomplete = lines.filter((line) => line.actual === null).length;
   const itemTotal = incomplete ? null : lines.reduce((sum, line) => sum + line.actual!, 0);
   const totalChange = orderDifference(sheet.total, total);
   const remainder = totalChange !== null && itemTotal !== null ? cents(total) - itemTotal : null;
-  return { checked, incomplete, itemTotal, changes, totalChange, remainder };
+  return { checked, incomplete, itemTotal, changes, totalChange, remainder, matchedGroups };
 }
 
 export type Audit = ReturnType<typeof auditOrder>;

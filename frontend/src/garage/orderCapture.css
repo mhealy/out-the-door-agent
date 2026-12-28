@@ -67,3 +67,7 @@
 }
 .order-identity input { flex-shrink: 0; accent-color: var(--green); width: 18px; height: 18px; margin: 0; }
 .order-identity label:has(input:checked) { border-color: var(--green); background: var(--soft); }
+
+.order-suggestions { padding: 14px 16px; background: var(--soft); color: var(--deep); border-radius: 12px; }
+.order-suggestions h3 { font-size: 16px; margin-bottom: 4px; }
+.order-suggestions p { font-size: 14px; }

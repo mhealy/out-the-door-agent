@@ -22,6 +22,7 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
 }) {
   const [capturing, capture] = useState(false);
   const { sheet, inputs } = order;
+  const [reportFirst, showReport] = useState(() => orderStarted(inputs));
   const { marks, additions, amount, id } = inputs;
   const audit = auditOrder(sheet, marks, additions, amount);
   const patch = (data: Partial<OrderInputs>) => update({ ...inputs, ...data });
@@ -29,6 +30,7 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
     <OrderCapture sheet={sheet} replacing={orderStarted(inputs)} close={() => capture(false)}
       apply={(result, id) => {
         update({ ...result, id });
+        showReport(true);
         capture(false);
       }}/>
   </Suspense>;
@@ -41,7 +43,7 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
         </div>
         <span>{audit.checked} of {sheet.lines.length} prices checked</span>
       </div>
-      <OrderCheck temporary sheet={sheet} audit={audit} amount={amount} setAmount={(value) => patch({ amount: value })}
+      <OrderCheck temporary reportFirst={reportFirst} sheet={sheet} audit={audit} amount={amount} setAmount={(value) => patch({ amount: value })}
         id={id} setId={(value) => patch({ id: value })} read={() => capture(true)} started={orderStarted(inputs)}/>
       <div className="temporary-lines">
         <OrderLines titleId="temporary-lines" sheet={sheet} marks={marks} additions={additions} checked={audit.checked}

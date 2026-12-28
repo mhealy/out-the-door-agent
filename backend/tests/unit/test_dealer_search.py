@@ -417,6 +417,50 @@ def test_whole_market_explicitly_allowed_and_no_buyer_history_in_lookup():
     )
 
 
+def test_equipment_looks_at_every_distinct_lead_without_inventing_missing_evidence():
+    rows = [
+        ad(dealer_id=f"dealer-{i}", distance_miles=i / 10, features=["heated seats"])
+        for i in range(65)
+    ]
+    # Both extremes are beyond the display limit. Count aliases once per ad.
+    special = ad(
+        dealer_id="last",
+        features=["heated seats", "All-wheel drive", "AWD", "Custom dealer wording"],
+        absent_features=["sunroof"],
+    )
+    rows.extend(
+        [
+            special,
+            special,
+            ad(dealer_id="other", features=["sunroof"], absent_features=["AWD"]),
+            ad(dealer_id="sold", availability="sold", features=["AWD", "sunroof"]),
+            ad(dealer_id="far", distance_miles=26, features=["AWD"]),
+        ]
+    )
+    result = search_ads(rows, filters(), NOW)
+    assert result.counts == {"match": 66, "check": 1, "outside": 2}
+    assert len(result.rows) == 63 and all(row.ad != special for row in result.rows)
+    by_name = {item.name: item for item in result.coverage}
+    assert "Custom dealer wording" not in by_name
+    assert len(by_name) == len(result.coverage)
+    for name, counts in {
+        "AWD": (1, 1, 65),
+        "Sunroof": (1, 1, 65),
+        "Heated seats": (66, 0, 1),
+        "Heated front seats": (0, 0, 67),
+        "Third row": (0, 0, 67),
+    }.items():
+        item = by_name[name]
+        assert (item.listed, item.absent, item.unknown) == counts
+    assert all(
+        item.listed + item.absent + item.unknown == 67 for item in result.coverage
+    )
+    assert not search_ads([], filters(), NOW).coverage
+    assert not search_ads([ad(availability="sold")], filters(), NOW).coverage
+    assert not search_ads([ad()], filters(reference=VIN), NOW).coverage
+    assert not search_ads([ad()], filters(), NOW, reviewing=ad()).coverage
+
+
 def test_exact_vin_is_visible_even_when_unknown_ids_and_other_stock_fill_the_screen():
     missing = [ad(dealer_id=f"D{i}", vin=None, distance_miles=1) for i in range(70)]
     others = [

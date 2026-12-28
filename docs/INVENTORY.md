@@ -85,6 +85,13 @@ notes, links and drafts stay in this browser and purchase backups.
    Browse up to 100 model groups and 12 exact year-and-trim options per
    group. Pick up to three vehicle choices. An unreported year and a
    separately reported trim cannot create an invented combination.
+   **Check equipment** counts reports on all current leads, including
+   ads below the card cutoff. In the initial practice search, one ad
+   lists a sunroof, one explicitly reports it absent and one omits it.
+   A missing feature list stays unknown. Try avoiding a sunroof and
+   preferring AWD. You can review both edits without another lookup.
+   Counts describe the original search until you run it again. Results
+   may also change when a dealer refreshes its file.
 5. **Try one change** appears when one supported edit would add a lead or
    resolve a match. Check a radius, an equipment preference or the previous
    model year. Each preview uses the same ads. Applying an edit reruns the

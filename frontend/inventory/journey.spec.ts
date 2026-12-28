@@ -187,6 +187,17 @@ test("a capped third-party search needs fresh consent, opens no photos and store
   const ad = listing(page, "Bay Park");
   await expect(ad).toContainText("Needs proof");
   await expect(ad).toContainText("Update time unknown");
+  await button(page, "Check equipment").click();
+  await expect(dialog(page)).toContainText("Partial results");
+  await dialog(page).getByLabel("Filter equipment").fill("roof rails");
+  await expect(dialog(page)).toContainText("0 listed · 1 unknown · 0 absent");
+  await dialog(page).getByLabel("Roof rails priority").selectOption("required");
+  await button(page, "Review 1 change").click();
+  await expect(consent).not.toBeChecked();
+  expect(await left()).toBe(start - 2);
+  await expect(dialog(page).getByLabel("Roof rails priority")).toHaveValue("required");
+  await page.keyboard.press("Escape");
+  expect(queries).toHaveLength(1);
   await button(page, "Browse 1 model").click();
   await expect(dialog(page)).toContainText("Alder Cove");
   await expect(dialog(page)).toContainText("Only part of the inventory");

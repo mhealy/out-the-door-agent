@@ -13,11 +13,7 @@ export type FilterDraft = Omit<Filters,
 export const emptyChoice: ChoiceFields = { make: "", model: "", trim: "", min_year: "", max_year: "" };
 export const sourceName = { sample: "Practice market", dealer: "Dealer feed", autodev: "Auto.dev" };
 export const conditionName = { any: "Any condition", new: "New", used: "Used", cpo: "Certified pre-owned" };
-export const features = [
-  "Heated seats", "AWD", "Sunroof", "Third row", "Hybrid", "Electric", "Apple CarPlay",
-  "Blind spot monitor", "Android Auto", "Adaptive cruise control", "Heated steering wheel",
-  "Ventilated seats", "4WD", "Towing package", "Leather seats", "Heated front seats", "Plug-in hybrid",
-];
+export { features } from "./features";
 export const bodies = ["SUV", "Sedan", "Truck", "Minivan", "Hatchback", "Crossover", "Coupe", "Van", "Wagon", "Convertible", "Car"];
 export const colors = ["Black", "Blue", "Gray", "Green", "Red", "Silver", "Tan", "White", "Brown", "Yellow", "Orange", "Beige"];
 export type Priority = "required" | "preferred" | "avoided" | "none";

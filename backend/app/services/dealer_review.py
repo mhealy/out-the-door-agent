@@ -1,30 +1,15 @@
 """Recheck the selected seller and vehicle before preparing an unsent question."""
 
-from app.domain.dealer_search import Ad, Filters, Review, SearchResult, feature_name
+from app.domain.dealer_search import (
+    EQUIPMENT,
+    Ad,
+    Filters,
+    Review,
+    SearchResult,
+    feature_name,
+)
 
 _IDENTITY = ("dealer", "year", "make", "model", "trim", "vin", "stock", "condition")
-
-# Only known equipment names can enter a prepared question. No search text,
-# seller condition notes, target amounts or other personal filters.
-_QUESTIONS = (
-    "heated seats",
-    "heated front seats",
-    "heated steering wheel",
-    "ventilated seats",
-    "AWD",
-    "4WD",
-    "sunroof",
-    "third row",
-    "Apple CarPlay",
-    "Android Auto",
-    "blind spot monitor",
-    "adaptive cruise control",
-    "towing package",
-    "hybrid",
-    "plug-in hybrid",
-    "electric",
-    "leather seats",
-)
 
 
 def _draft(ad: Ad, f: Filters) -> str:
@@ -39,7 +24,7 @@ def _draft(ad: Ad, f: Filters) -> str:
         f"Is the {car} ({ref}) still available at your location?",
     ]
     requirements = {feature_name(x) for x in f.required + f.avoided}
-    if options := [opt for opt in _QUESTIONS if feature_name(opt) in requirements]:
+    if options := [opt for opt in EQUIPMENT if feature_name(opt) in requirements]:
         parts.append(
             "Could you confirm whether this exact car has each of these options? "
             + ", ".join(options)

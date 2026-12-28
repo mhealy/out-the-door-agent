@@ -8,10 +8,12 @@ from typing import Literal
 
 from app.domain.criteria import price_label
 from app.domain.dealer_search import (
+    EQUIPMENT,
     Ad,
     Alternative,
     Candidate,
     Equipment,
+    EquipmentCount,
     Filters,
     Group,
     ReferenceFit,
@@ -428,6 +430,33 @@ def screen_ads(
     return candidates, len(ads) - len(unique)
 
 
+def _equipment_counts(rows: list[Candidate]) -> list[EquipmentCount]:
+    """Describe the evidence on current leads before the display limit."""
+    total = 0
+    listed: Counter[str] = Counter()
+    absent: Counter[str] = Counter()
+    for row in rows:
+        if row.group == "outside":
+            continue
+        total += 1
+        listed.update(set(map(feature_name, row.ad.features)))
+        absent.update(set(map(feature_name, row.ad.absent_features)))
+    if not total:
+        return []
+    items = []
+    for name in EQUIPMENT:
+        key = feature_name(name)
+        items.append(
+            EquipmentCount(
+                name=name,
+                listed=listed[key],
+                absent=absent[key],
+                unknown=total - listed[key] - absent[key],
+            )
+        )
+    return items
+
+
 def _references(candidates: list[Candidate], f: Filters) -> ReferenceSummary | None:
     if not f.reference:
         return None
@@ -478,6 +507,9 @@ def search_ads(
         rows=rows,
         counts=counts,
         reference=_references(candidates, f),
+        coverage=_equipment_counts(candidates)
+        if not (f.reference or reviewing)
+        else [],
         repeated=repeated,
         distinct_vins=len({ad.vin for ad in ads if ad.vin}),
         alternatives=alternatives,

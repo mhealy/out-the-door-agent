@@ -56,6 +56,19 @@
 .find-change h3 svg { color: var(--green); }
 .find-change .btn { justify-self: start; margin-top: 5px; }
 .find-browse { justify-self: start; font-size: 14px; }
+.equipment-item { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.equipment-item > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.equipment-item h3 { font-size: 15px; }
+.equipment-item p { font-size: 13px; color: var(--subtle); }
+.equipment-item select {
+  max-width: 50%; padding: 6px 10px; min-height: 38px; border: 1px solid #b8c9c4;
+  background: white; color: var(--deep); border-radius: 9px; font-size: 14px; font-weight: 650;
+}
+.equipment-meter { display: flex; height: 7px; border-radius: 8px; overflow: hidden; }
+.equipment-meter span:nth-child(1) { background: var(--green); }
+.equipment-meter span:nth-child(2) { background: #d9e2df; }
+.equipment-meter span:nth-child(3) { background: #ba6639; }
+.equipment-more .equipment-options { padding-inline: 13px; }
 .find-model { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
 .find-model .split { flex-wrap: wrap; gap: 4px 12px; }
 .find-model .disclosure > :is(p,div) { padding-inline: 15px; }

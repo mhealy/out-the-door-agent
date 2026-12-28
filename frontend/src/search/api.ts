@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { amountSchema, cents } from "../garage/model";
 import { request } from "../garage/transport";
+import { features } from "./features";
 
 const source = z.enum(["sample", "dealer", "autodev"]);
 const group = z.enum(["match", "check", "outside"]);
@@ -91,12 +92,17 @@ const catalog = z.object({ models: count, unnamed: count, items: z.array(family)
 export type Catalog = z.infer<typeof catalog>;
 
 const countsSchema = z.object({ match: count, check: count, outside: count });
+const coverage = z.array(z.object({
+  name: z.enum(features), listed: count, absent: count, unknown: count,
+})).max(features.length).refine((items) => new Set(items.map((x) => x.name)).size === items.length);
+export type Coverage = z.infer<typeof coverage>;
 const results = z.object({
   source, status, observed_at: time, total: count.nullable(), pages: count,
   skipped: count, interrupted: status.nullable(), can_save: z.boolean(),
   results: z.object({
     rows: z.array(candidateSchema).max(180),
     counts: countsSchema,
+    coverage: coverage.default([]),
     reference: z.object({
       kind: z.enum(["vin", "stock"]), counts: countsSchema, sellers: count, inactive: count, unreported: count,
     }).nullable().default(null),
@@ -162,6 +168,9 @@ export function readResults(value: unknown, expected: Source, f?: Filters): Repo
   const report = result.data;
   checkReference(report.results, f);
   const { rows, counts } = report.results;
+  const leads = counts.match + counts.check;
+  if (report.results.coverage.some((x) => report.results.reference || !leads ||
+    x.listed + x.absent + x.unknown !== leads)) return invalid();
   const models = report.results.catalog;
   if (models) {
     const total = models.items.reduce((n, m) => n + m.matches + m.checks, models.unnamed);
@@ -169,9 +178,9 @@ export function readResults(value: unknown, expected: Source, f?: Filters): Repo
       (models.models <= 100 && total !== counts.match + counts.check)) return invalid();
   }
   for (const edit of report.results.alternatives) {
-    const leads = edit.matches + edit.checks;
-    if (edit.matches < counts.match || leads < counts.match + counts.check ||
-      leads > counts.match + counts.check + counts.outside ||
+    const next = edit.matches + edit.checks;
+    if (edit.matches < counts.match || next < leads ||
+      next > leads + counts.outside ||
       (edit.example === null) !== (edit.example_group === null) ||
       (edit.example !== null && (!rows[edit.example] || rows[edit.example].group === "match" ||
         rows[edit.example].group === edit.example_group))) return invalid();

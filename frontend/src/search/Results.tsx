@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Split, Undo2, X } from "lucide-react";
 import { cents, type Plan } from "../garage/model";
 import { dateTimeText, money } from "../garage/ui";
-import type { Ad, Adjustment, Candidate, Choice, Filters, Group, Report } from "./api";
+import type { Ad, Adjustment, Candidate, Filters, Group, Report } from "./api";
+import EquipmentBrowser from "./EquipmentBrowser";
 import ModelBrowser from "./ModelBrowser";
 import ChangeFilter from "./ChangeFilter";
 import { applyAdjustment } from "./tradeoffs";
@@ -181,10 +182,9 @@ function ReferenceResults({ info, code, total, focused, toggle, edit }: {
   </div>;
 }
 
-export function Results({ report, filters, change: tryOption, undo, review, edit, plan, chooseModels }: {
+export function Results({ report, filters, change: tryOption, undo, review, edit, plan }: {
   report: Report; filters: Filters; change: (option: Adjustment) => void; undo?: { label: string; apply: () => void };
-  review: (item: Candidate) => void; edit: () => void; plan?: Plan;
-  chooseModels: (vehicles: Choice[]) => void;
+  review: (item: Candidate) => void; edit: (value?: Filters) => void; plan?: Plan;
 }) {
   const [group, filter] = useState<Group | "leads">("leads");
   const [sort, order] = useState<Sort>("best");
@@ -193,7 +193,8 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const [explore, preview] = useState(false);
   const [browse, openCatalog] = useState(false);
   const [focus, setFocus] = useState(true);
-  const { catalog, reference } = report.results;
+  const [equipment, checkFeatures] = useState(false);
+  const { catalog, reference, coverage } = report.results;
   const exact = focus && reference;
   const { counts, rows, alternatives, repeated, distinct_vins: vins } = report.results;
   const options = alternatives.filter((option) =>
@@ -212,6 +213,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const full = shortlist.length === 3;
   const count = shortlist.length;
   const yearWindow = filters.choices[0];
+  const hasEquipment = coverage.length > 0 && group !== "outside";
   const hasModels = !!catalog?.items.length && !filters.reference && group !== "outside" &&
     filters.choices.length <= 1 && !yearWindow?.make && !yearWindow?.model && !yearWindow?.trim;
   const remove = (row: Candidate) => change(shortlist.filter((x) => x !== row));
@@ -222,7 +224,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
         {report.skipped > 0 && " Skipped " + report.skipped + " unreadable " + (report.skipped === 1 ? "row." : "rows.")}
         {report.interrupted && " " + statusText[report.interrupted]} Counts apply only to these results.</p>
     </div>}
-    {reference && filters.reference && <ReferenceResults info={reference} code={filters.reference} total={all} focused={focus} edit={edit}
+    {reference && filters.reference && <ReferenceResults info={reference} code={filters.reference} total={all} focused={focus} edit={() => edit()}
       toggle={() => { setFocus(!focus); filter("leads"); }}/>}
     {!exact && <><div className="find-lead">
       <div className="find-tally" role="status">
@@ -239,9 +241,12 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
           {groups[key]} <span>{key === "leads" ? primary : counts[key]}</span>
         </button>)}
     </div></>}
-    {(visible.length > 1 || hasModels) && <div className="find-order">
+    {(visible.length > 1 || hasModels || hasEquipment) && <div className="find-order">
       {hasModels && <button className="btn ghost find-browse" onClick={() => openCatalog(true)}>
         Browse {catalog.models} {catalog.models === 1 ? "model" : "models"}<ArrowRight aria-hidden/>
+      </button>}
+      {hasEquipment && <button className="btn ghost find-browse" onClick={() => checkFeatures(true)}>
+        Check equipment<ArrowRight aria-hidden/>
       </button>}
       {visible.length > 1 && <>
         <p id="find-priority">{group === "leads" && "Matches first · "}
@@ -268,7 +273,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       {wider && <button type="button" className="text-btn" onClick={() => tryOption(wider)}>
         Extend to {filters.under_radius && "under "}{wider.value} mi for {wider.matches === 1 ? "1 match" : wider.matches + " matches"}<ArrowRight aria-hidden/>
       </button>}
-      {!wider && <button type="button" className="text-btn" onClick={edit}>Review search limits<ArrowRight aria-hidden/></button>}
+      {!wider && <button type="button" className="text-btn" onClick={() => edit()}>Review search limits<ArrowRight aria-hidden/></button>}
     </div>}
     {undo && <button type="button" className="text-btn" onClick={undo.apply}><Undo2/>{undo.label}</button>}
     {showing > visible.length && <p className="hint">Showing {visible.length} of {showing}. Narrow your search to see more detail.</p>}
@@ -283,8 +288,10 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       {" "}{sample ? "Illustrations, distances and replies are fictional." : "Illustrations aren’t dealer photos. Distances are straight-line ZIP estimates."}
     </p>
     {compare && <CompareAds list={shortlist} close={() => show(false)} filters={filters} sample={sample}/>}
+    {equipment && <EquipmentBrowser items={coverage} total={leads} filters={filters} partial={partial} close={() => checkFeatures(false)}
+      review={(next) => { checkFeatures(false); edit(next); }}/>}
     {browse && catalog && <ModelBrowser catalog={catalog} partial={partial} years={yearWindow} close={() => openCatalog(false)}
-      review={(vehicles) => { openCatalog(false); chooseModels(vehicles); }}/>}
+      review={(choices) => { openCatalog(false); edit({ ...filters, choices }); }}/>}
     {explore && <ChangeFilter close={() => preview(false)} options={options} report={report} filters={filters}
       picked={count > 0} change={(option) => { preview(false); tryOption(option); }}/>}
   </section>;

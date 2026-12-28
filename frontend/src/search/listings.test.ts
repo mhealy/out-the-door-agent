@@ -212,6 +212,16 @@ describe("inventory response boundary", () => {
     results: { rows: [ready().candidate!], counts: { match: 0, check: 1, outside: 0 },
       repeated: 0, distinct_vins: 1, extend_to: null, extend_count: 0 },
   });
+  it("validates each equipment count against the number of leads and the supported options", () => {
+    const base = report();
+    const item = { name: "AWD", listed: 1, absent: 0, unknown: 0 };
+    const parse = (coverage: unknown[]) => readResults({ ...base, results: { ...base.results, coverage } }, "dealer");
+    expect(parse([item]).results.coverage).toEqual([item]);
+    expect(() => parse([item, item])).toThrow();
+    for (const change of [{ listed: 0 }, { absent: 1 }, { unknown: -1 }, { name: "Dealer sales text" }]) {
+      expect(() => parse([{ ...item, ...change }])).toThrow();
+    }
+  });
   it("checks the actual VIN or stock against an exact hit and validates the full group counts", () => {
     const f = { ...initialSearch("dealer").filters, reference: vin };
     const base = report();

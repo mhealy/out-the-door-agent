@@ -112,6 +112,38 @@ class VehicleChoice(Model):
         return self
 
 
+# Only known labels may be suggested to a buyer or enter a prepared question.
+# Keep similar options separate. A towing package need not include a hitch.
+EQUIPMENT = (
+    "Heated seats",
+    "AWD",
+    "Sunroof",
+    "Third row",
+    "Hybrid",
+    "Electric",
+    "Apple CarPlay",
+    "Blind spot monitor",
+    "Android Auto",
+    "Adaptive cruise control",
+    "Heated steering wheel",
+    "Ventilated seats",
+    "4WD",
+    "Towing package",
+    "Leather seats",
+    "Heated front seats",
+    "Plug-in hybrid",
+    "Tow hitch",
+    "Parking sensors",
+    "Wireless Apple CarPlay",
+    "Power liftgate",
+    "Panoramic roof",
+    "Remote start",
+    "Roof rails",
+    "Captain's chairs",
+    "Bench seat",
+    "Heat pump",
+)
+
 _FEATURE_NAMES = {
     "all wheel drive": "awd",
     "four wheel drive": "4wd",
@@ -317,6 +349,13 @@ class Catalog(Model):
     items: list[ModelGroup]
 
 
+class EquipmentCount(Model):
+    name: Name
+    listed: int
+    absent: int
+    unknown: int
+
+
 class ReferenceSummary(Model):
     kind: Literal["stock", "vin"]
     counts: dict[Group, int]
@@ -335,6 +374,7 @@ class Results(Model):
     alternatives: list[Alternative] = Field(default_factory=list)
     catalog: Catalog | None = None
     reference: ReferenceSummary | None = None
+    coverage: list[EquipmentCount] = Field(default_factory=list)
 
 
 class CallBudget(Model):

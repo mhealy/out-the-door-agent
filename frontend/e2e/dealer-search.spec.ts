@@ -267,6 +267,48 @@ test("clear empty and offline states preserve a manual path and the exact filter
   await expect(dialog(page)).toContainText("Full price needed");
 });
 
+test("equipment coverage keeps an omitted feature distinct and previews several priorities without a lookup", async ({ page }) => {
+  const posts: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/inventory/search")) posts.push(r.postData() ?? "");
+  });
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  await button(page, "Check equipment").click();
+  const panel = dialog(page);
+  const option = (name: string) => panel.getByRole("article", { name, exact: true });
+  await expect(panel).toContainText("3 current leads");
+  await expect(option("Heated seats")).toContainText("2 listed · 1 unknown · 0 absent");
+  await expect(option("Sunroof")).toContainText("1 listed · 1 unknown · 1 absent");
+  await expect(panel.getByLabel("Heated seats priority")).toHaveValue("required");
+  await panel.getByLabel("Sunroof priority").selectOption("avoided");
+  await panel.getByLabel("Filter equipment").fill("heat pump");
+  await expect(option("Heat pump")).toContainText("0 listed · 3 unknown · 0 absent");
+  await panel.getByLabel("Filter equipment").fill("AWD");
+  await expect(option("AWD")).toContainText("2 listed · 1 unknown · 0 absent");
+  await panel.getByLabel("AWD priority").selectOption("preferred");
+  await expectAccessible(page);
+  await button(page, "Review 2 changes").click();
+  await expect(panel.getByRole("heading", { name: "Search filters" })).toBeVisible();
+  await expect(panel.getByLabel("Sunroof priority")).toHaveValue("avoided");
+  await expect(panel.getByLabel("AWD priority")).toHaveValue("preferred");
+  await expect(panel.getByLabel("Heated seats priority")).toHaveValue("required");
+  expect(posts).toHaveLength(1);
+  await button(page, "Search practice cars").click();
+  await expect(count(page, "1 match")).toBeVisible();
+  await expect(listing(page, "Brookside")).toContainText("Preferred AWD");
+  await expect(listing(page, "Summit")).toContainText(/no Sunroof/i);
+  await expect(listing(page, "Copper Hill")).toHaveCount(0);
+  expect(posts).toHaveLength(2);
+  await button(page, "Check equipment").click();
+  await expect(panel).toContainText("2 current leads");
+  await expect(option("Sunroof")).toContainText("0 listed · 1 unknown · 1 absent");
+  await panel.getByLabel("Sunroof priority").selectOption("none");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("No Sunroof", { exact: true })).toBeVisible();
+  expect(posts).toHaveLength(2);
+});
+
 test("a requested ID prioritizes exact ads across sellers, missing IDs and inactive cars", async ({ page }) => {
   await page.goto("/search");
   await expect(count(page, "1 match")).toBeVisible();

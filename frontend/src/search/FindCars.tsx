@@ -166,8 +166,8 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
             <button className="btn primary" onClick={refresh}><RefreshCw aria-hidden/>{external ? "Review before retry" : "Retry search"}</button>
             <button className="btn ghost" onClick={() => show({ type: "sources" })}>Change source</button>
           </div>
-        </div> : response ? <Results report={response} filters={query.filters} edit={() => edit()} plan={props.selected}
-          chooseModels={(choices) => edit(false, { ...query, filters: { ...query.filters, choices } })}
+        </div> : response ? <Results report={response} filters={query.filters} plan={props.selected}
+          edit={(filters = query.filters) => edit(false, { ...query, filters })}
           change={change} undo={before ? { label: before.label, apply: () => void run(before.search) } : undefined}
           review={(row) => show({ type: "review", row })}/> :
           <section className="find-intro card">

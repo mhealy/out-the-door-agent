@@ -1,9 +1,10 @@
 import re
+from decimal import Decimal
 from typing import Protocol
 
 from app.domain.criteria import CriteriaExtractionResult, VehicleSearchCriteria
 
-
+MAX_GOAL_LENGTH = 1500
 SUPPORTED_REQUIRED_FEATURES = (
     ("panoramic roof", "panoramic roof"),
     ("heated seats", "heated seats"),
@@ -16,10 +17,12 @@ SUPPORTED_EXCLUDED_FEATURES = (
     ("damage", "damage"),
     ("awd", "AWD"),
 )
-SUPPORTED_EXCLUDED_COLORS = ("black", "white", "gray", "silver", "red")
+SUPPORTED_EXCLUDED_COLORS = ("black", "white", "gray", "silver", "red", "blue")
 
 
-def _unsupported_expression_text(expression: str, supported_terms: tuple[str, ...]) -> str:
+def _unsupported_expression_text(
+    expression: str, supported_terms: tuple[str, ...]
+) -> str:
     remaining = expression
     for term in sorted(supported_terms, key=len, reverse=True):
         remaining = re.sub(rf"\b{re.escape(term)}\b", " ", remaining)
@@ -39,6 +42,206 @@ class UnsupportedCriteriaError(ValueError):
     """The narrow fixture interpreter cannot represent the requested intent."""
 
 
+_TOTAL = r"(?:otd|out[ -]the[ -]door|all[ -]in|including tax(?:es)? and fees)"
+# A separate sentence can express what the buyer wants to compare later.
+# It cannot supply the price type for a ceiling in a different sentence.
+_TOTAL_PRIORITY = re.compile(
+    r"\b(?:care(?: most)? about|prioritize|rank by|prefer) (?:the )?"
+    r"(?:(?:true|lowest|final) )?(?:out[ -]the[ -]door|otd) (?:price|cost|total)\b"
+    r"(?=[.!?;]|$)"
+)
+_PRICE_KIND = rf"(?:{_TOTAL}|advertised)"
+_LIMIT = r"(?:under|below|at most|up to|max(?:imum)?(?: price)?(?: of)?|no more than)"
+_PRICE = re.compile(
+    rf"\b(?:(?P<before>{_PRICE_KIND})(?: price)?\s+)?{_LIMIT}\s*"
+    r"\$\s*(?P<value>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)"
+    r"(?P<thousands>k)?(?!\w|[.,]\d)"
+    rf"(?:\s+(?P<after>{_PRICE_KIND})\b)?"
+)
+_RADIUS = re.compile(rf"\b(?:within|{_LIMIT})\s+(\d+)\s*(?:miles?|mi)\b")
+
+
+def _limits(text: str) -> tuple[int | None, Decimal | None, Decimal | None, str]:
+    """Only accept limits the fixture can represent. Remove them before reading years."""
+    if re.search(
+        r"\b(?:monthly|weekly|biweekly|annually|cad|eur|gbp)\b|[€£]"
+        r"|(?:\bper\b|\ba\b|/)\s*(?:mo|month|week|year|yr)\b",
+        text,
+    ):
+        raise UnsupportedCriteriaError(
+            "Use a total US dollar amount for the sample, such as 'under $40,000 OTD'."
+        )
+    for pattern in (_RADIUS, _PRICE):
+        for match in pattern.finditer(text):
+            if re.search(r"\bor\s*$", text[: match.start()]) or re.match(
+                r"\s*,?\s*or\b", text[match.end() :]
+            ):
+                raise UnsupportedCriteriaError(
+                    "Use a single set of limits for this sample search."
+                )
+    radius = _RADIUS.findall(text)
+    if len(radius) > 1 or (radius and (len(radius[0]) > 6 or int(radius[0]) <= 0)):
+        raise UnsupportedCriteriaError(
+            "Use one positive radius, such as 'within 40 miles'."
+        )
+    remaining = _RADIUS.sub(" ", text)
+    if re.search(r"\b(?:within|miles?|mi)\b", remaining):
+        raise UnsupportedCriteriaError("Use whole miles, such as 'within 40 miles'.")
+
+    limits: dict[str, Decimal] = {}
+    for match in _PRICE.finditer(remaining):
+        qualifiers = {match["before"], match["after"]} - {None}
+        if "advertised" in qualifiers and len(qualifiers) > 1:
+            raise UnsupportedCriteriaError(
+                "Separate the advertised and out-the-door price limits."
+            )
+        kind = "otd" if qualifiers - {"advertised"} else "ad"
+        if kind in limits:
+            raise UnsupportedCriteriaError(
+                "Use at most one advertised and one out-the-door limit."
+            )
+        number = match["value"].replace(",", "")
+        if len(number) > 12 or Decimal(number) <= 0:
+            raise UnsupportedCriteriaError(
+                "Check the price. Use a positive US dollar limit."
+            )
+        limits[kind] = Decimal(number) * (1000 if match["thousands"] else 1)
+
+    remaining = _PRICE.sub(" ", remaining)
+    if re.search(
+        rf"\$|\b(?:{_LIMIT}|{_PRICE_KIND}|thousand|million|tax(?:es)?|fees?|registration|down"
+        r"|less than|more than|over|ttl|tt and l|k|\d+(?:\.\d+)?k)\b"
+        r"|\b(?!20\d{2}\b)\d",
+        remaining,
+    ):
+        raise UnsupportedCriteriaError(
+            "Check the price limit. Try 'under $39,500' or 'under $42k out the door'."
+        )
+    return (
+        int(radius[0]) if radius else None,
+        limits.get("ad"),
+        limits.get("otd"),
+        remaining,
+    )
+
+
+_ACTION = r"\b(?:requires?|must have|avoid|exclude|no|without|prefer(?:s|red|ably)?)\b"
+_PLACE = re.compile(
+    r"\b(?:near|around|in|of|from)\s+(.+?)"
+    rf"(?=[.!?;]|[,\s]+(?:(?:i|we)\s+)?(?:and|but|with|for|near|from|of|{_ACTION})\b|$)"
+)
+
+
+def _location(text: str) -> tuple[bool, str]:
+    """Check each named place, without consuming an adjacent equipment request."""
+    for match in _PLACE.finditer(text):
+        place = match[1].strip(" ,")
+        if not re.fullmatch(r"(?:the )?houston(?: area)?(?:,? (?:tx|texas))?", place):
+            raise UnsupportedCriteriaError(
+                f"This sample covers Houston, TX. Check the location '{place.title()}'."
+            )
+    remaining, count = _PLACE.subn(" ", text)
+    return bool(count), remaining
+
+
+_EQUIPMENT = "|".join(re.escape(word) for word, _ in SUPPORTED_REQUIRED_FEATURES)
+_TRAILING_REQUIRED = re.compile(
+    rf"\b((?:{_EQUIPMENT})(?:\s+and\s+(?:{_EQUIPMENT}))*)\s+(?:required|only)\b"
+)
+_CLAUSE = re.compile(rf"(?P<verb>{_ACTION})\s*(?P<item>.*?)(?={_ACTION}|[.!?;]|$)")
+_COLOR = re.compile(
+    rf"\b({'|'.join(SUPPORTED_EXCLUDED_COLORS)})\b(?:\s+(exterior|interior)\b)?"
+)
+
+
+def _preferences(text: str) -> dict[str, list[str]]:
+    if re.search(r"\brequired\b|\bmust\b(?! have\b)", text):
+        raise UnsupportedCriteriaError(
+            "Write requirements as 'must have AWD' or 'no sunroof'."
+        )
+    rest = _CLAUSE.sub(" ", text)
+    if re.search(rf"\b(?:{_EQUIPMENT}|damage|sunroof|interior|exterior)\b", rest):
+        raise UnsupportedCriteriaError(
+            "Clarify what matters. Try 'must have AWD', 'no sunroof' or 'prefer a gray interior'."
+        )
+    required: set[str] = set()
+    excluded: set[str] = set()
+    colors: dict[str, list[str]] = {}
+    for match in _CLAUSE.finditer(text):
+        verb = match["verb"]
+        item = re.sub(r"\b(?:and|but)(?:\s+(?:i|we))?\s*$", "", match["item"])
+        item = " ".join(item.replace(",", " ").split())
+        preference = verb.startswith("prefer")
+        if verb.startswith("require") or verb == "must have":
+            features = {
+                name
+                for word, name in SUPPORTED_REQUIRED_FEATURES
+                if re.search(rf"\b{word}\b", item)
+            }
+            required.update(features)
+            unknown = _unsupported_expression_text(
+                item, tuple(k for k, _ in SUPPORTED_REQUIRED_FEATURES)
+            )
+            if unknown or not features or re.search(r"\bor\b", item):
+                raise UnsupportedCriteriaError(
+                    f"The sample needs an explicit required feature. Check '{unknown or item}'."
+                )
+            continue
+
+        if preference:
+            unknown = _unsupported_expression_text(
+                item, (*SUPPORTED_EXCLUDED_COLORS, "with")
+            )
+            if unknown or not _COLOR.search(item):
+                raise UnsupportedCriteriaError(
+                    "This sample can rank color preferences. Try 'prefer a gray interior'."
+                )
+        else:
+            supported = (
+                *[k for k, _ in SUPPORTED_EXCLUDED_FEATURES],
+                *SUPPORTED_EXCLUDED_COLORS,
+            )
+            unknown = _unsupported_expression_text(item, supported)
+            if unknown or not any(
+                re.search(rf"\b{word}\b", item) for word in supported
+            ):
+                raise UnsupportedCriteriaError(
+                    f"The sample cannot represent the exclusion '{unknown or item}'."
+                )
+            excluded.update(
+                name
+                for word, name in SUPPORTED_EXCLUDED_FEATURES
+                if re.search(rf"\b{word}\b", item)
+            )
+        sides = set(re.findall(r"\b(?:exterior|interior)\b", item))
+        choices = _COLOR.findall(item)
+        if len(sides) > 1 and any(not qualifier for _, qualifier in choices):
+            raise UnsupportedCriteriaError(
+                "Specify interior or exterior for each color."
+            )
+        default_side = "interior" if sides == {"interior"} else "exterior"
+        for value, qualifier in choices:
+            side = qualifier or default_side
+            kind = "preferred" if preference else "excluded"
+            bucket = colors.setdefault(f"{kind}_{side}_colors", [])
+            if value.title() not in bucket:
+                bucket.append(value.title())
+
+    if required & excluded:
+        raise UnsupportedCriteriaError(
+            "A feature is both required and excluded. Choose one."
+        )
+    return {
+        "required_features": [
+            name for _, name in SUPPORTED_REQUIRED_FEATURES if name in required
+        ],
+        "excluded_features": [
+            name for _, name in SUPPORTED_EXCLUDED_FEATURES if name in excluded
+        ],
+        **colors,
+    }
+
+
 class FixtureCriteriaInterpreter:
     """Demo interpreter for the fixture inventory scenario.
 
@@ -47,75 +250,51 @@ class FixtureCriteriaInterpreter:
     """
 
     async def interpret(self, goal: str) -> CriteriaExtractionResult:
-        lowered = goal.casefold()
+        if len(goal) > MAX_GOAL_LENGTH:
+            raise UnsupportedCriteriaError(
+                f"Use at most {MAX_GOAL_LENGTH} characters for the sample."
+            )
+        lowered = " ".join(goal.casefold().replace("&", " and ").split())
+        lowered = re.sub(r"\bgrey\b", "gray", lowered)
+        lowered = re.sub(r"\b(exterior|interior)s\b", r"\1", lowered)
+        if re.search(
+            r"\b(?:newer|older|through|since|at least)\b|\b20\d{2}[-+–]", lowered
+        ):
+            raise UnsupportedCriteriaError(
+                "List each model year, such as '2025 or 2026'."
+            )
+        if re.search(r"\bnot\b|n't\b|n’t\b", lowered):
+            raise UnsupportedCriteriaError(
+                "Write a positive limit or an explicit exclusion, such as 'avoid black interior'."
+            )
         if not re.search(r"\btucson\s+hybrid\b", lowered):
             raise UnsupportedCriteriaError(
-                "The fixture interpreter supports only Hyundai Tucson Hybrid searches; "
-                "the requested make/model was unsupported or ambiguous."
+                "This sample covers the Hyundai Tucson Hybrid. Use the sample goal to try it."
             )
 
         explicit_make = re.search(r"\b([a-z]+)\s+tucson\s+hybrid\b", lowered)
         non_make_words = {"a", "the", "find", "want", "new", "used", "either", "my"}
         if explicit_make and explicit_make.group(1) not in {"hyundai", *non_make_words}:
             raise UnsupportedCriteriaError(
-                "The fixture interpreter supports only Hyundai Tucson Hybrid searches; "
-                f"make '{explicit_make.group(1).title()}' is unsupported."
+                "This sample only covers the Hyundai Tucson Hybrid. "
+                f"Check the make '{explicit_make.group(1).title()}'."
             )
-
-        location = re.search(
-            r"(?:\bnear\b|\baround\b|\bin\b|\bof\b|\bfrom\b)\s+"
-            r"(.+?)(?=\s+(?:under|below|within|with|and|for)\b|[.!?]|$)",
-            lowered,
-        )
-        requested_location = location.group(1).strip(" ,") if location else None
-        if requested_location:
-            requested_location = re.sub(r"^(?:the\s+)?", "", requested_location)
-            requested_location = re.sub(r"\s+area$", "", requested_location)
-            if "houston" not in requested_location:
-                raise UnsupportedCriteriaError(
-                    "The fixture inventory supports only the Houston area; "
-                    f"location '{requested_location.title()}' is unsupported."
-                )
 
         if re.search(r"\b(?:lease|leasing)\b", lowered):
             raise UnsupportedCriteriaError(
-                "The fixture interpreter does not support lease semantics."
+                "The sample supports purchases. Lease offers use different terms."
             )
 
-        required_feature_phrase = re.search(
-            r"\b(?:require|must have)\b\s+([^.,;]+)", lowered
+        terms, total_priority = _TOTAL_PRIORITY.subn(" ", lowered)
+        distance, advertised, otd, remaining = _limits(terms)
+        remaining = re.sub(r"\b(?:needs?|must include)\b", "require", remaining)
+        remaining = re.sub(rf"\bwith (?=(?:{_EQUIPMENT})\b)", "require ", remaining)
+        remaining = _TRAILING_REQUIRED.sub(r"require \1", remaining)
+        requested_location, remaining = _location(remaining)
+        preferences = _preferences(remaining)
+        years = list(
+            dict.fromkeys(int(value) for value in re.findall(r"\b20\d{2}\b", remaining))
         )
-        if required_feature_phrase:
-            unsupported_required = _unsupported_expression_text(
-                required_feature_phrase.group(1),
-                tuple(keyword for keyword, _ in SUPPORTED_REQUIRED_FEATURES),
-            )
-            if unsupported_required:
-                raise UnsupportedCriteriaError(
-                    "The fixture interpreter cannot represent the explicitly required "
-                    f"feature '{unsupported_required}'."
-                )
-
-        exclusion_phrases = re.findall(
-            r"\b(?:avoid|exclude|no)\b\s+([^.,;]+)", lowered
-        )
-        supported_exclusions = (
-            *(keyword for keyword, _ in SUPPORTED_EXCLUDED_FEATURES),
-            *SUPPORTED_EXCLUDED_COLORS,
-        )
-        for exclusion_phrase in exclusion_phrases:
-            unsupported_exclusion = _unsupported_expression_text(
-                exclusion_phrase, supported_exclusions
-            )
-            if unsupported_exclusion:
-                raise UnsupportedCriteriaError(
-                    "The fixture interpreter cannot represent the explicit exclusion "
-                    f"'{unsupported_exclusion}'."
-                )
-
-        years = [int(value) for value in re.findall(r"\b20\d{2}\b", goal)]
-        distance = re.search(r"(?:within|under)\s+(\d+)\s+miles?", lowered)
-        price = re.search(r"(?:under|below|max(?:imum)?)\s+\$([\d,]+)", lowered)
         trims = [
             trim
             for keyword, trim in (
@@ -129,48 +308,24 @@ class FixtureCriteriaInterpreter:
             trims.append("Blue")
         if "SEL Convenience" in trims and "SEL" in trims:
             trims.remove("SEL")
-        required_features = [
-            feature
-            for keyword, feature in SUPPORTED_REQUIRED_FEATURES
-            if required_feature_phrase
-            and re.search(rf"\b{keyword}\b", required_feature_phrase.group(1))
-        ]
-        excluded_features = [
-            feature
-            for keyword, feature in SUPPORTED_EXCLUDED_FEATURES
-            if re.search(rf"\b(?:avoid|no|exclude)\b[^.]*\b{keyword}\b", lowered)
-        ]
-        preferred_colors = [
-            color.title()
-            for color in ("blue", "white", "gray", "silver", "red")
-            if re.search(rf"\bprefer\w*\b.*\b{color}\b", lowered)
-        ]
-        excluded_exterior_colors = [
-            color.title()
-            for color in SUPPORTED_EXCLUDED_COLORS
-            if re.search(
-                rf"\b(?:avoid|no|exclude)\b[^.]*\b{color}\b(?:\s+exterior)?", lowered
-            )
-            and not re.search(rf"\b{color}\s+interior\b", lowered)
-        ]
-        excluded_interior_colors = [
-            color.title()
-            for color in SUPPORTED_EXCLUDED_COLORS
-            if re.search(rf"\b{color}\s+interior\b", lowered)
-        ]
         assumptions: list[str] = []
         ambiguities: list[str] = []
+        if total_priority:
+            assumptions.append(
+                "Compare out-the-door totals once written offers arrive. "
+                "These listings show advertised prices."
+            )
         if "hyundai" not in lowered:
             assumptions.append("Interpreted Tucson Hybrid as the Hyundai model.")
         if not requested_location:
             assumptions.append(
-                "Using Houston, TX because the fixture inventory is Houston-based."
+                "Using Houston, TX because all sample listings are in this region."
             )
         if not distance:
             assumptions.append("Using a 50-mile Houston-area search radius.")
         if not years:
             assumptions.append("Model year is not restricted.")
-        if not price:
+        if advertised is None:
             assumptions.append("No advertised-price ceiling was specified.")
         if not trims:
             ambiguities.append("No trim was specified; all trims remain eligible.")
@@ -192,13 +347,10 @@ class FixtureCriteriaInterpreter:
             ),
             years=years,
             home_location="Houston, TX",
-            max_distance_miles=int(distance.group(1)) if distance else 50,
-            max_advertised_price=price.group(1).replace(",", "") if price else None,
-            required_features=required_features,
-            excluded_features=excluded_features,
-            preferred_exterior_colors=preferred_colors,
-            excluded_exterior_colors=excluded_exterior_colors,
-            excluded_interior_colors=excluded_interior_colors,
+            max_distance_miles=distance or 50,
+            max_advertised_price=advertised,
+            max_otd_price=otd,
+            **preferences,
         )
         return CriteriaExtractionResult(
             criteria=criteria,

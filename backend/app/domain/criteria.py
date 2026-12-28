@@ -4,6 +4,10 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 
+def price_label(value: Decimal) -> str:
+    return f"${value:,.0f}" if value == value.to_integral_value() else f"${value:,.2f}"
+
+
 class VehicleSearchCriteria(BaseModel):
     make: str
     model: str
@@ -44,10 +48,12 @@ class VehicleSearchCriteria(BaseModel):
         )
         if self.max_advertised_price is not None:
             constraints.append(
-                f"advertised price <= ${self.max_advertised_price:,.0f}"
+                f"advertised price <= {price_label(self.max_advertised_price)}"
             )
         if self.max_otd_price is not None:
-            constraints.append(f"out-the-door price <= ${self.max_otd_price:,.0f}")
+            constraints.append(
+                f"out-the-door price <= {price_label(self.max_otd_price)}"
+            )
         constraints.extend(
             f"required feature: {feature}" for feature in self.required_features
         )
@@ -65,8 +71,14 @@ class VehicleSearchCriteria(BaseModel):
         self.hard_constraints = constraints
 
         derived_preferences = [
-            *(f"preferred exterior color: {color}" for color in self.preferred_exterior_colors),
-            *(f"preferred interior color: {color}" for color in self.preferred_interior_colors),
+            *(
+                f"preferred exterior color: {color}"
+                for color in self.preferred_exterior_colors
+            ),
+            *(
+                f"preferred interior color: {color}"
+                for color in self.preferred_interior_colors
+            ),
         ]
         self.soft_preferences = list(
             dict.fromkeys([*self.soft_preferences, *derived_preferences])

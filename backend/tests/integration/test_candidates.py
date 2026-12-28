@@ -206,3 +206,64 @@ def test_shortlist_counts_and_missing_evidence_do_not_relax_other_limits() -> No
     [question] = data["needs_confirmation"]
     assert question["listing"]["id"] == "missing"
     assert len(question["questions"]) == 3
+
+
+def test_under_stays_strict_and_up_to_includes_the_boundary() -> None:
+    with TestClient(app) as client:
+        for phrase, expected, operator in (
+            ("under $37,800", ["houston-white"], "<"),
+            ("below $37,800", ["houston-white"], "<"),
+            ("less than $37,800", ["houston-white"], "<"),
+            ("up to $37,800", ["houston-white", "baytown-blue"], "<="),
+            ("at most $37,800", ["houston-white", "baytown-blue"], "<="),
+        ):
+            data = client.post(
+                "/candidates/search",
+                json={"goal": "New Hyundai Tucson Hybrid " + phrase},
+            ).json()
+            assert [row["id"] for row in data["candidates"]] == expected
+            constraints = data["interpretation"]["criteria"]["hard_constraints"]
+            assert f"advertised price {operator} $37,800" in constraints
+
+
+def test_ad_and_written_caps_preserve_their_separate_boundaries() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/candidates/search",
+            json={
+                "goal": "New Hyundai Tucson Hybrid up to $37,800 advertised. Under $39k O.T.D."
+            },
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["qualified_count"] == 0
+    assert data["confirmation_count"] == 2
+    assert all(
+        "under $39,000" in car["questions"][0] for car in data["needs_confirmation"]
+    )
+
+
+def test_radius_is_strict_only_when_requested() -> None:
+    with TestClient(app) as client:
+        for phrase, expected in (("under", 1), ("within", 2)):
+            data = client.post(
+                "/candidates/search",
+                json={
+                    "goal": f"New 2025 Hyundai Tucson Hybrid {phrase} 34 miles from Houston."
+                },
+            ).json()
+            assert data["qualified_count"] == expected
+
+
+def test_wider_radius_keeps_the_unidentified_car_outside_agent_selection() -> None:
+    with TestClient(app) as client:
+        data = client.post(
+            "/candidates/search",
+            json={
+                "goal": "New 2025 Hyundai Tucson Hybrid Limited within 155 miles of Houston. Under $37,500 advertised."
+            },
+        ).json()
+    assert [row["id"] for row in data["candidates"]] == ["houston-white"]
+    [row] = data["needs_confirmation"]
+    assert row["listing"]["id"] == "too-far"
+    assert "VIN" in row["questions"][0] and "stock" in row["questions"][0]

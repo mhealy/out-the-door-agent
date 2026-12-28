@@ -17,6 +17,8 @@ _UNKNOWN = {
     "",
     "unknown",
     "n a",
+    "n/a",
+    "--",
     "not available",
     "not stated",
     "not specified",
@@ -57,28 +59,37 @@ def _questions(
         return None
 
     questions: list[str] = []
+    if all(_clean(value) in _UNKNOWN for value in (listing.vin, listing.stock_number)):
+        questions.append("Ask for the VIN or stock number to identify this car.")
     if criteria.trims:
         trim = _clean(listing.trim)
-        if trim in _UNKNOWN or trim in {"n/a", "--"}:
+        if trim in _UNKNOWN:
             questions.append("Confirm the trim.")
         elif trim not in _normalized(criteria.trims):
             return None
 
+    radius = criteria.max_distance_miles
+    strict_radius = "distance" in criteria.strict_limits
     if listing.distance_miles is None:
-        questions.append(
-            f"Confirm the dealer is within {criteria.max_distance_miles} miles."
-        )
-    elif listing.distance_miles > criteria.max_distance_miles:
+        bound = "less than" if strict_radius else "within"
+        questions.append(f"Confirm the dealer is {bound} {radius} miles away.")
+    elif listing.distance_miles > radius or (
+        strict_radius and listing.distance_miles == radius
+    ):
         return None
 
     if criteria.max_advertised_price is not None:
         if not listing.advertised_price:
             questions.append("Ask for the advertised price.")
-        elif listing.advertised_price > criteria.max_advertised_price:
+        elif listing.advertised_price > criteria.max_advertised_price or (
+            "advertised" in criteria.strict_limits
+            and listing.advertised_price == criteria.max_advertised_price
+        ):
             return None
     if criteria.max_otd_price is not None:
         cap = price_label(criteria.max_otd_price)
-        questions.append(f"Ask for a written out-the-door total at or below {cap}.")
+        bound = "under" if "otd" in criteria.strict_limits else "at or below"
+        questions.append(f"Ask for a written out-the-door total {bound} {cap}.")
 
     present = _normalized(listing.features)
     absent = _normalized(listing.absent_features)

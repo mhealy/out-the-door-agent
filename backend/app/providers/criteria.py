@@ -1,8 +1,13 @@
 import re
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
-from app.domain.criteria import CriteriaExtractionResult, VehicleSearchCriteria
+from app.domain.criteria import (
+    CriteriaExtractionResult,
+    LimitKind,
+    VehicleSearchCriteria,
+)
 
 MAX_GOAL_LENGTH = 1500
 SUPPORTED_REQUIRED_FEATURES = (
@@ -42,7 +47,10 @@ class UnsupportedCriteriaError(ValueError):
     """The narrow fixture interpreter cannot represent the requested intent."""
 
 
-_TOTAL = r"(?:otd|out[ -]the[ -]door|all[ -]in|including tax(?:es)? and fees)"
+_TOTAL = (
+    r"(?:otd|out[ -]the[ -]door|all[ -](?:in|inclusive)|including tax(?:es)? and fees"
+    r"|total(?: price| cost)?|final (?:price|total|cost))"
+)
 # A separate sentence can express what the buyer wants to compare later.
 # It cannot supply the price type for a ceiling in a different sentence.
 _TOTAL_PRIORITY = re.compile(
@@ -51,25 +59,39 @@ _TOTAL_PRIORITY = re.compile(
     r"(?=[.!?;]|$)"
 )
 _PRICE_KIND = rf"(?:{_TOTAL}|advertised)"
-_LIMIT = r"(?:under|below|at most|up to|max(?:imum)?(?: price)?(?: of)?|no more than)"
+_STRICT = ("under", "below", "less than", "strictly less than")
+_LIMIT = rf"(?:{'|'.join(_STRICT)}|at most|up to|max(?:imum)?(?: price)?(?: of)?|no more than)"
 _PRICE = re.compile(
-    rf"\b(?:(?P<before>{_PRICE_KIND})(?: price)?\s+)?{_LIMIT}\s*"
+    rf"\b(?:(?P<before>{_PRICE_KIND})(?: price)?\s+)?(?P<op>{_LIMIT})\s*"
     r"\$\s*(?P<value>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)"
     r"(?P<thousands>k)?(?!\w|[.,]\d)"
     rf"(?:\s+(?P<after>{_PRICE_KIND})\b)?"
 )
-_RADIUS = re.compile(rf"\b(?:within|{_LIMIT})\s+(\d+)\s*(?:miles?|mi)\b")
+_RADIUS = re.compile(rf"\b(?P<op>within|{_LIMIT})\s+(?P<miles>\d+)\s*(?:miles?|mi)\b")
 
 
-def _limits(text: str) -> tuple[int | None, Decimal | None, Decimal | None, str]:
+@dataclass(frozen=True)
+class _Limits:
+    distance: int | None
+    advertised: Decimal | None
+    otd: Decimal | None
+    strict: list[LimitKind]
+
+
+def _limits(text: str) -> tuple[_Limits, str]:
     """Only accept limits the fixture can represent. Remove them before reading years."""
     if re.search(
-        r"\b(?:monthly|weekly|biweekly|annually|cad|eur|gbp)\b|[€£]"
+        r"\b(?:monthly|weekly|biweekly|annually|payments?|installments?|cad|eur|gbp)\b|[€£]"
+        r"|\bevery (?:month|week|year)\b"
         r"|(?:\bper\b|\ba\b|/)\s*(?:mo|month|week|year|yr)\b",
         text,
     ):
         raise UnsupportedCriteriaError(
             "Use a total US dollar amount for the sample, such as 'under $40,000 OTD'."
+        )
+    if re.search(r"\b(?:msrp|sticker|invoice|financed|financing|principal)\b", text):
+        raise UnsupportedCriteriaError(
+            "Specify an advertised price or an out-the-door total for the sample."
         )
     for pattern in (_RADIUS, _PRICE):
         for match in pattern.finditer(text):
@@ -79,11 +101,18 @@ def _limits(text: str) -> tuple[int | None, Decimal | None, Decimal | None, str]
                 raise UnsupportedCriteriaError(
                     "Use a single set of limits for this sample search."
                 )
-    radius = _RADIUS.findall(text)
-    if len(radius) > 1 or (radius and (len(radius[0]) > 6 or int(radius[0]) <= 0)):
-        raise UnsupportedCriteriaError(
-            "Use one positive radius, such as 'within 40 miles'."
-        )
+    strict: list[LimitKind] = []
+    radii = list(_RADIUS.finditer(text))
+    distance = None
+    if radii:
+        miles = radii[0]["miles"]
+        if len(radii) > 1 or len(miles) > 6 or int(miles) <= 0:
+            raise UnsupportedCriteriaError(
+                "Use one positive radius, such as 'within 40 miles'."
+            )
+        distance = int(miles)
+        if radii[0]["op"] in _STRICT:
+            strict.append("distance")
     remaining = _RADIUS.sub(" ", text)
     if re.search(r"\b(?:within|miles?|mi)\b", remaining):
         raise UnsupportedCriteriaError("Use whole miles, such as 'within 40 miles'.")
@@ -95,7 +124,9 @@ def _limits(text: str) -> tuple[int | None, Decimal | None, Decimal | None, str]
             raise UnsupportedCriteriaError(
                 "Separate the advertised and out-the-door price limits."
             )
-        kind = "otd" if qualifiers - {"advertised"} else "ad"
+        kind: LimitKind = "otd" if qualifiers - {"advertised"} else "advertised"
+        if match["op"] in _STRICT:
+            strict.append(kind)
         if kind in limits:
             raise UnsupportedCriteriaError(
                 "Use at most one advertised and one out-the-door limit."
@@ -117,12 +148,9 @@ def _limits(text: str) -> tuple[int | None, Decimal | None, Decimal | None, str]
         raise UnsupportedCriteriaError(
             "Check the price limit. Try 'under $39,500' or 'under $42k out the door'."
         )
-    return (
-        int(radius[0]) if radius else None,
-        limits.get("ad"),
-        limits.get("otd"),
-        remaining,
-    )
+    return _Limits(
+        distance, limits.get("advertised"), limits.get("otd"), strict
+    ), remaining
 
 
 _ACTION = r"\b(?:requires?|must have|avoid|exclude|no|without|prefer(?:s|red|ably)?)\b"
@@ -155,6 +183,12 @@ _COLOR = re.compile(
 
 
 def _preferences(text: str) -> dict[str, list[str]]:
+    if re.search(
+        r"\b(?:optional|(?:live|go|fine|okay|ok|do) without|nice to have)\b", text
+    ):
+        raise UnsupportedCriteriaError(
+            "For this sample, state only required or excluded equipment. Color preferences are optional."
+        )
     if re.search(r"\brequired\b|\bmust\b(?! have\b)", text):
         raise UnsupportedCriteriaError(
             "Write requirements as 'must have AWD' or 'no sunroof'."
@@ -256,6 +290,7 @@ class FixtureCriteriaInterpreter:
             )
         lowered = " ".join(goal.casefold().replace("&", " and ").split())
         lowered = re.sub(r"\bgrey\b", "gray", lowered)
+        lowered = re.sub(r"\bo\.t\.d\b\.?", "otd", lowered)
         lowered = re.sub(r"\b(exterior|interior)s\b", r"\1", lowered)
         if re.search(
             r"\b(?:newer|older|through|since|at least)\b|\b20\d{2}[-+–]", lowered
@@ -286,7 +321,7 @@ class FixtureCriteriaInterpreter:
             )
 
         terms, total_priority = _TOTAL_PRIORITY.subn(" ", lowered)
-        distance, advertised, otd, remaining = _limits(terms)
+        limits, remaining = _limits(terms)
         remaining = re.sub(r"\b(?:needs?|must include)\b", "require", remaining)
         remaining = re.sub(rf"\bwith (?=(?:{_EQUIPMENT})\b)", "require ", remaining)
         remaining = _TRAILING_REQUIRED.sub(r"require \1", remaining)
@@ -304,10 +339,16 @@ class FixtureCriteriaInterpreter:
             )
             if re.search(rf"\b{keyword}\b", lowered)
         ]
-        if re.search(r"\btucson\s+hybrid\s+blue\b", lowered):
+        if re.search(r"\b(?:tucson hybrid blue|blue trim)\b", lowered):
             trims.append("Blue")
         if "SEL Convenience" in trims and "SEL" in trims:
             trims.remove("SEL")
+        if re.search(r"\btrim\b", lowered) and not trims:
+            raise UnsupportedCriteriaError("Specify a supported trim, such as Limited.")
+        if (len(trims) > 1 and len(years) > 1) or lowered.count("tucson hybrid") > 1:
+            raise UnsupportedCriteriaError(
+                "Use a separate search for each year and trim combination."
+            )
         assumptions: list[str] = []
         ambiguities: list[str] = []
         if total_priority:
@@ -321,11 +362,11 @@ class FixtureCriteriaInterpreter:
             assumptions.append(
                 "Using Houston, TX because all sample listings are in this region."
             )
-        if not distance:
+        if not limits.distance:
             assumptions.append("Using a 50-mile Houston-area search radius.")
         if not years:
             assumptions.append("Model year is not restricted.")
-        if advertised is None:
+        if limits.advertised is None:
             assumptions.append("No advertised-price ceiling was specified.")
         if not trims:
             ambiguities.append("No trim was specified; all trims remain eligible.")
@@ -347,9 +388,10 @@ class FixtureCriteriaInterpreter:
             ),
             years=years,
             home_location="Houston, TX",
-            max_distance_miles=distance or 50,
-            max_advertised_price=advertised,
-            max_otd_price=otd,
+            max_distance_miles=limits.distance or 50,
+            max_advertised_price=limits.advertised,
+            max_otd_price=limits.otd,
+            strict_limits=limits.strict,
             **preferences,
         )
         return CriteriaExtractionResult(

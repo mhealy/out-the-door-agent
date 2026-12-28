@@ -110,7 +110,7 @@ async def test_fixture_interpreter_derives_complete_hard_constraint_display() ->
         "model year: 2025",
         "location: Houston, TX",
         "distance <= 40 miles",
-        "advertised price <= $40,000",
+        "advertised price < $40,000",
         "required feature: AWD",
         "excluded feature: panoramic roof",
         "excluded exterior color: Black",
@@ -155,15 +155,17 @@ async def test_read_each_clause_instead_of_stopping_at_the_first_requirement() -
 @pytest.mark.parametrize(
     ("text", "ad", "otd", "label"),
     [
-        ("under $38,900.50", "38900.50", None, "advertised price <= $38,900.50"),
-        ("under $39k", "39000", None, "advertised price <= $39,000"),
-        ("under $40,000 out the door", None, "40000", "out-the-door price <= $40,000"),
-        ("OTD under $41,250", None, "41250", "out-the-door price <= $41,250"),
+        ("under $38,900.50", "38900.50", None, "advertised price < $38,900.50"),
+        ("under $39k", "39000", None, "advertised price < $39,000"),
+        ("up to $39k", "39000", None, "advertised price <= $39,000"),
+        ("OTD at most $42k", None, "42000", "out-the-door price <= $42,000"),
+        ("under $40,000 out the door", None, "40000", "out-the-door price < $40,000"),
+        ("OTD under $41,250", None, "41250", "out-the-door price < $41,250"),
         (
             "below $39k advertised, under $42,000 OTD",
             "39000",
             "42000",
-            "out-the-door price <= $42,000",
+            "out-the-door price < $42,000",
         ),
     ],
 )
@@ -425,3 +427,75 @@ async def test_ambiguous_price_labels_still_need_clarification(text: str) -> Non
         await FixtureCriteriaInterpreter().interpret(
             "New Hyundai Tucson Hybrid. " + text
         )
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Under $39k total.",
+        "Keep the final price under $39k.",
+        "Under $39k O.T.D.",
+        "O.T.D. under $39k",
+        "Under $39k all-inclusive.",
+        "Total price under $39,000",
+    ],
+)
+async def test_a_final_price_cannot_be_read_as_an_ad_limit(phrase: str) -> None:
+    response = await FixtureCriteriaInterpreter().interpret(
+        "New Hyundai Tucson Hybrid. " + phrase
+    )
+    assert response.criteria.max_otd_price == 39000
+    assert response.criteria.max_advertised_price is None
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "MSRP under $39k.",
+        "Sticker price under $39k.",
+        "Under $39k MSRP.",
+        "Keep my car payment under $500.",
+        "Under $400 every month.",
+        "Under $400 bi-weekly.",
+        "Under $39k. I can live without heated seats.",
+        "I could go without AWD.",
+        "I'd be okay without a panoramic roof.",
+        "Heated seats optional.",
+        "Under $38k financed.",
+        "Total financed under $38k.",
+    ],
+)
+async def test_other_costs_and_optional_equipment_are_not_hard_filters(
+    phrase: str,
+) -> None:
+    with pytest.raises(UnsupportedCriteriaError):
+        await FixtureCriteriaInterpreter().interpret(
+            "New Hyundai Tucson Hybrid. " + phrase
+        )
+
+
+@pytest.mark.parametrize(
+    "vehicle",
+    [
+        "2025 Hyundai Tucson Hybrid Limited or 2026 Hyundai Tucson Hybrid SEL Convenience.",
+        "Hyundai Tucson Hybrid. 2025 Limited or 2026 SEL Convenience.",
+        "2025 Hyundai Tucson Hybrid Limited or 2026 SEL.",
+    ],
+)
+async def test_two_distinct_year_trim_pairs_cannot_be_crossed(vehicle: str) -> None:
+    with pytest.raises(UnsupportedCriteriaError, match="separate"):
+        await FixtureCriteriaInterpreter().interpret("New " + vehicle)
+
+
+async def test_blue_trim_is_different_from_a_color_preference() -> None:
+    interpreter = FixtureCriteriaInterpreter()
+    direct = await interpreter.interpret("New 2025 Hyundai Tucson Hybrid Blue.")
+    named = await interpreter.interpret(
+        "New 2025 Hyundai Tucson Hybrid. Blue trim only."
+    )
+    color = await interpreter.interpret(
+        "New 2025 Hyundai Tucson Hybrid. I prefer blue."
+    )
+    assert named.criteria.trims == direct.criteria.trims == ["Blue"]
+    assert color.criteria.trims == []
+    assert color.criteria.preferred_exterior_colors == ["Blue"]

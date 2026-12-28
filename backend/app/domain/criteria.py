@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+LimitKind = Literal["distance", "advertised", "otd"]
+
 
 def price_label(value: Decimal) -> str:
     return f"${value:,.0f}" if value == value.to_integral_value() else f"${value:,.2f}"
@@ -18,6 +20,9 @@ class VehicleSearchCriteria(BaseModel):
     max_distance_miles: int = Field(gt=0)
     max_advertised_price: Decimal | None = Field(default=None, ge=0)
     max_otd_price: Decimal | None = Field(default=None, ge=0)
+    # Maxima supplied directly remain inclusive by default. Preserve
+    # "under" separately for each limit without rounding away cents.
+    strict_limits: list[LimitKind] = Field(default_factory=list)
     required_features: list[str] = Field(default_factory=list)
     excluded_features: list[str] = Field(default_factory=list)
     preferred_exterior_colors: list[str] = Field(default_factory=list)
@@ -29,6 +34,9 @@ class VehicleSearchCriteria(BaseModel):
     ranking_preference: Literal["lowest_price", "balanced", "lowest_friction"] = (
         "lowest_price"
     )
+
+    def operator(self, limit: LimitKind) -> str:
+        return "<" if limit in self.strict_limits else "<="
 
     @model_validator(mode="after")
     def derive_display_constraints(self) -> "VehicleSearchCriteria":
@@ -43,16 +51,16 @@ class VehicleSearchCriteria(BaseModel):
         constraints.extend(
             [
                 f"location: {self.home_location}",
-                f"distance <= {self.max_distance_miles} miles",
+                f"distance {self.operator('distance')} {self.max_distance_miles} miles",
             ]
         )
         if self.max_advertised_price is not None:
             constraints.append(
-                f"advertised price <= {price_label(self.max_advertised_price)}"
+                f"advertised price {self.operator('advertised')} {price_label(self.max_advertised_price)}"
             )
         if self.max_otd_price is not None:
             constraints.append(
-                f"out-the-door price <= {price_label(self.max_otd_price)}"
+                f"out-the-door price {self.operator('otd')} {price_label(self.max_otd_price)}"
             )
         constraints.extend(
             f"required feature: {feature}" for feature in self.required_features

@@ -273,3 +273,39 @@ def test_missing_and_conflicting_equipment_do_not_cancel_each_other() -> None:
     eligible, pending = screen_candidates(search, [impossible, missing, good])
     assert eligible == [good]
     assert [row.listing.id for row in pending] == ["missing"]
+
+
+@pytest.mark.parametrize(
+    ("vin", "stock"), [(None, None), ("", " "), ("N/A", "Unknown")]
+)
+def test_a_listing_needs_a_vehicle_reference_for_selection(
+    vin: str | None, stock: str | None
+) -> None:
+    car = listing(vin=vin, stock_number=stock)
+    assert filter_candidates(criteria(), [car]) == []
+    for referenced in (
+        listing(vin=None, stock_number="Q572"),
+        listing(stock_number=None),
+    ):
+        assert filter_candidates(criteria(), [referenced]) == [referenced]
+
+
+async def test_every_selectable_sample_car_has_a_matching_demo_reply() -> None:
+    from app.providers.dealer_messages import (
+        FixtureDealerMessageProvider,
+        FixtureDealerResponseProvider,
+    )
+
+    source = FixtureInventoryProvider()
+    replies = FixtureDealerResponseProvider(FixtureDealerMessageProvider())
+    search = criteria(
+        max_distance_miles=9999, excluded_features=[], excluded_exterior_colors=[]
+    )
+    eligible = filter_candidates(search, await source.search(search))
+    assert len(eligible) == 3
+    for candidate in eligible:
+        reply = await replies.get_response(
+            dealer_id=candidate.dealer_id, vehicle_id=candidate.id
+        )
+        assert reply.dealer_id == candidate.dealer_id
+        assert reply.vehicle_id == candidate.id

@@ -37,6 +37,22 @@ Escape. Drafts, dealer text and order selections never enter the URL or
 history state. Full page exits rely on the browser's unsaved-change warning,
 which mobile browsers may skip.
 
+The first scripts include **My garage**, read-only evidence and private
+backup download. `onDemand.tsx` loads other screens through TanStack Query.
+Only the code is cached under each screen name. A failed import stays inside
+the current step. The buyer can retry or go back without a page reload.
+Errors running an already loaded component still reach the router boundary.
+If an old tab requests files retired by a new deployment, retry may fail
+again. Keep any needed temporary text before reloading. This is separate
+from the [standalone file](PORTABLE.md), which embeds the whole app.
+
+`e2e/startup.spec.ts` measures the production scripts requested on first
+opening the sample. It checks every script against the 500 kB build limit
+and their sum against 555 kB decoded and 175 kB compressed with gzip level 5.
+The test excludes fonts, stylesheets and images. Use a cold browser and
+compare the whole set again when changing the loading strategy. Check the
+next action too, particularly opening the quote reader.
+
 - `frontend/src/garage/model.ts` defines the validated purchase format. Each
   purchase owns independent listings, their current quotes, up to 20 earlier
   versions per offer, one draft, up to 20 recorded outbound messages and
@@ -291,7 +307,7 @@ when two slots are available. Neither loan changes eligibility for cash.
 
 ### Two current prices on a single vehicle
 
-The buyer assigns the two messages to lenders. `paymentOptions.ts`
+The buyer assigns the two messages to lenders. `paymentEdits.ts`
 retains the outside-lender quote on the original listing and stores
 the other amount, its evidence and a snapshot of the vehicle separately.
 An earlier review belongs to that quote alone. Neither a shared stock
@@ -413,6 +429,12 @@ from the current mandatory add-ons. Findings can never change economics or
 approvals. Retrieval, inventory, contacts and delivery remain fixtures.
 
 ## Deployment boundary
+
+The Compose proxy reuses FastAPI connections for up to two idle seconds.
+This leaves room before Uvicorn’s five-second idle cutoff. The 155-second
+read timeout for active requests is separate. Nginx must never silently
+replay a buyer’s request on a different connection. Losing a response or
+aborting a paid reading in the browser cannot undo any charge.
 
 Use only trusted infrastructure for personal data. A shared deployment would
 need authentication, record isolation, limits on billable requests, secure

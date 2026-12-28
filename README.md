@@ -143,6 +143,12 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
 - Backups are plain JSON and include quote text, earlier versions, messages and notes.
   Keep them private. Comparison exports and printouts may reveal your remaining
   budget. Use the visit sheet when a dealer needs a copy.
+- If a screen won’t open, keep the tab open. Reconnect and choose **Try again**
+  or go back to the previous step. If the server cannot recheck your offers,
+  **Saved offers** shows the original evidence without rankings. You can
+  still download a backup. It only includes saved work. Before reloading,
+  keep a separate copy of temporary checks and inbox messages you need.
+  For a whole trip without service, use the [offline edition](docs/PORTABLE.md).
 - File parsing runs in the browser. The server receives current quote text,
   prices, vehicle references and budget for checks, and loan inputs for estimates.
   The buyer API processes those requests without saving them in the demo database.

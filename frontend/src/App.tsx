@@ -3,7 +3,7 @@ import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-quer
 import { createBrowserRouter, createHashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
   Calculator, CarFront, ChevronDown, CircleHelp, Columns3, LayoutDashboard,
-  Download, FolderOpen, Inbox as InboxIcon, Plus, Route, ShieldCheck,
+  Download, FolderOpen, Inbox as InboxIcon, Plus, Route, Search, ShieldCheck,
 } from "lucide-react";
 
 import { onDemand } from "./garage/onDemand";
@@ -25,6 +25,7 @@ import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 import { SavedOffers } from "./garage/SavedOffers";
 
 const AgentDemo = portable ? null : onDemand("agent demo", () => import("./AgentDemo"));
+const FindCars = portable ? null : onDemand("car search", () => import("./search/FindCars"));
 const Comparison = onDemand("comparison", () => import("./garage/Comparison"));
 const Financing = onDemand("financing", () => import("./garage/Financing"));
 const LoanContract = onDemand("loan contract", () => import("./garage/LoanContract"));
@@ -39,6 +40,7 @@ const OfferDetails = onDemand("offer", () => import("./garage/OfferDetails"));
 
 const pages = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
+  ...(portable ? [] : [{ path: "/search", name: "Find cars", icon: Search }]),
   { path: "/compare", name: "Compare", icon: Columns3 },
   { path: "/financing", name: "Financing", icon: Calculator },
   ...(portable ? [] : [{ path: "/agent", name: "Agent demo", icon: Route }]),
@@ -84,6 +86,7 @@ function Workspace() {
   const isContract = pathname === "/financing/contract";
   const isDiscount = pathname === "/financing/discount";
   const isAgent = !portable && (pathname === "/agent" || !!params.get("purchase"));
+  const isSearch = !portable && !isAgent && pathname === "/search";
   const [panel, show] = useState<Panel | null>(null);
   const [inbox, setInbox] = useState<Incoming[]>([]);
   const openInbox = () => show({ kind: "inbox" });
@@ -122,7 +125,7 @@ function Workspace() {
   const sample = !personal;
   const example = useQuery({
     queryKey: ["example"], queryFn: getExample, staleTime: Infinity, retry: false,
-    enabled: !isAgent && sample && !library.isPending,
+    enabled: !isAgent && !isSearch && sample && !library.isPending,
   });
   const plan = personal ?? example.data;
   const offerView = useOfferView(plan);
@@ -133,7 +136,7 @@ function Workspace() {
   const report = useQuery({
     queryKey: ["review", plan?.id, revision, reviewDay],
     queryFn: ({ signal }) => compare(plan!, signal),
-    enabled: !!plan && !isAgent, retry: false,
+    enabled: !!plan && !isAgent && !isSearch, retry: false,
     staleTime: 60_000, gcTime: 0,
   });
   const link = (path: string) =>
@@ -213,14 +216,19 @@ function Workspace() {
     show(!revision && (name || location || budget) ? { kind: "create", seed: { name, location, budget } } : null);
   }
 
-  async function commit(input: Plan, message: string, addFirst = false) {
+  async function storePlan(input: Plan) {
     const next = await save(input);
     cache.setQueryData<Library>(libraryKey, (current) => ({
       plans: [next, ...(current?.plans ?? []).filter((p) => p.id !== next.id)],
       unreadable: current?.unreadable ?? 0,
     }));
     refresh();
-    if (next.id !== plan?.id || isAgent) choose(next.id);
+    return next;
+  }
+
+  async function commit(input: Plan, message: string, addFirst = false) {
+    const next = await storePlan(input);
+    if (next.id !== plan?.id || isAgent || isSearch) choose(next.id);
     show(addFirst ? { kind: "offer", original: next } : null);
     notify(message);
   }
@@ -282,7 +290,7 @@ function Workspace() {
           <img width="36" height="36" src={markUrl} alt="" />OutTheDoor
         </Link>
         <nav className="main-nav" aria-label="Main">
-          {pages.filter(({ path }) => path !== "/agent" || isAgent).map(({ path, name, icon: Icon }) =>
+          {pages.filter(({ path }) => path === "/agent" ? isAgent : path !== "/search" || !isAgent).map(({ path, name, icon: Icon }) =>
             <NavLink to={path === "/financing" ? financePath : link(path)} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
         </nav>
         <div className="nav-tools">
@@ -333,6 +341,9 @@ function Workspace() {
           {sample && !library.isPending && pathname === "/" &&
             <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
+          {isSearch && FindCars ? <FindCars plans={plans} selected={personal} save={storePlan}
+            storageReady={!library.isPending && !library.error}
+            manual={() => show({ kind: "quick", original: personal ?? blankPlan() })} /> : <>
           {failure && personal && pathname !== "/visit" ?
             <SavedOffers plan={personal} loading={report.isFetching} retry={() => void report.refetch()} />
           : failure ? <section className="load-failure">
@@ -347,6 +358,7 @@ function Workspace() {
               pathname === "/visit" ? <DealerVisit key={selected} /> : pathname === "/compare" ? <Comparison /> :
               pathname === "/financing" ? <Financing /> : <Overview />}
           </CheckedPage> : !failure && <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
+          </>}
         </main>}
     </div>
     {panel && (panel.kind === "offer"

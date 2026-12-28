@@ -243,22 +243,40 @@ class AutoDev:
         total = data.get("total")
         if batch.pages == 1:
             batch.total = total
-        elif total != batch.total:
-            batch.status = "partial"
+        prior_page = {ad.listing_id for ad in batch.ads}
         for row in items:
             try:
-                batch.ads.append(_normalize(row, origin))
+                ad = _normalize(row, origin)
+                if ad.listing_id in prior_page:
+                    # A moving result set may have skipped another car.
+                    batch.status = "partial"
+                batch.ads.append(ad)
             except (TypeError, ValueError, OverflowError):
                 batch.skipped += 1
         seen = len(batch.ads) + batch.skipped
-        if total is None:
-            # Never follow arbitrary URLs supplied by a distributor.
-            links = data.get("links")
-            if isinstance(links, dict) and "next" in links:
-                return bool(items and links["next"])
+        # We explicitly requested a total. Only fetch another numbered page
+        # with consistent evidence. Never follow a distributor-supplied URL.
+        more = total is not None and seen < total
+        if (
+            total is None
+            or total != batch.total
+            or seen > total
+            or (not items and more)
+            or not _consistent_links(data, more)
+        ):
             batch.status = "partial"
-            return bool(len(items) == _LIMIT)
-        if seen > total or (not items and seen < total):
-            batch.status = "partial"
+            batch.total = None
             return False
-        return seen < total
+        return more
+
+
+def _consistent_links(data: dict, more: bool) -> bool:
+    if "links" not in data:
+        return True
+    links = data["links"]
+    if not isinstance(links, dict):
+        return False
+    following = links.get("next")
+    if following is None:
+        return not more
+    return more and isinstance(following, str) and bool(following.strip())

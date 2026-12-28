@@ -301,6 +301,59 @@ async def test_partial_coverage_retains_provenance_and_cost_bound(why):
     assert "private" not in batch.model_dump_json()
 
 
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"data": [], "links": {"next": "/listings?page=2"}},
+        {"data": [], "total": 0, "links": {"next": "/listings?page=2"}},
+        {"data": [listing()], "total": 1, "links": {"next": "/next"}},
+        {"data": [listing()], "total": 2, "links": {"next": None}},
+        {"data": [listing()], "total": 1, "links": {"next": ["bad"]}},
+        {"data": [listing()], "total": 0},
+        {"data": [listing()], "links": {"next": None}},
+    ],
+)
+async def test_unreliable_pagination_cannot_claim_coverage_or_spend_more(response):
+    attempts = []
+    batch = await server(
+        lambda _: httpx.Response(200, json=response), lambda: attempts.append(True)
+    ).search(AREA.model_copy(update={"pages": 3}))
+    assert batch.status == "partial"
+    assert batch.pages == len(attempts) == 1
+    assert batch.total is None
+    assert len(batch.ads) == len(response["data"])
+
+
+@pytest.mark.parametrize("second_total", [1, 2, 3, None])
+async def test_repeated_listing_or_changed_total_cannot_claim_complete_coverage(
+    second_total,
+):
+    # A car moves between pages or another listing disappears during retrieval.
+    def handle(request):
+        first = request.url.params["page"] == "1"
+        car = listing() if first or second_total == 2 else listing("1TEST2345T0000002")
+        return httpx.Response(
+            200, json={"data": [car], "total": 2 if first else second_total}
+        )
+
+    batch = await server(handle).search(AREA.model_copy(update={"pages": 3}))
+    assert batch.pages == 2 and batch.status == "partial"
+    assert len(batch.ads) == 2
+    assert batch.total == (2 if second_total == 2 else None)
+
+
+async def test_complete_last_page_with_absent_next_is_not_an_error():
+    def handle(request):
+        first = request.url.params["page"] == "1"
+        links = {"next": "/listings?page=2"} if first else {"prev": "/listings"}
+        car = listing() if first else listing("1TEST2345T0000002")
+        return httpx.Response(200, json={"data": [car], "total": 2, "links": links})
+
+    batch = await server(handle).search(AREA.model_copy(update={"pages": 3}))
+    assert batch.pages == 2 and batch.status == "ok"
+    assert len(batch.ads) == batch.total == 2
+
+
 async def test_no_spend_on_unmappable_area_and_no_call_on_limit():
     def unreachable(_):
         pytest.fail("provider must not be called")

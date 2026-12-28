@@ -263,7 +263,8 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
     {!exact && eligible === 0 && <div className="find-note">
       <p>{filters.price_basis === "otd" && filters.price_limit ? "An ad alone can’t prove an out-the-door total. " : ""}
         {leads ? "Check what’s missing before ruling a car out." : all ? "See the ruled-out cars for the exact conflicts, or edit your filters." :
-          "No ads came back from this source. Try another source or edit your search."}</p>
+          partial ? "We couldn’t confirm how many cars are available. Try another source or check an ad yourself." :
+            "No ads came back from this source. Try another source or edit your search."}</p>
       {wider && <button type="button" className="text-btn" onClick={() => tryOption(wider)}>
         Extend to {filters.under_radius && "under "}{wider.value} mi for {wider.matches === 1 ? "1 match" : wider.matches + " matches"}<ArrowRight aria-hidden/>
       </button>}

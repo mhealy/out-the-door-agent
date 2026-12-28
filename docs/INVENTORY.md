@@ -286,7 +286,11 @@ geographic coverage and whether the host permits outbound HTTPS to
 
 The adapter uses a fixed HTTPS URL, a Bearer header, no redirects and no
 automatic retries. It checks one to three pages of up to 20 rows in a
-12-second window with a 1 MiB limit per page. Each attempted page reserves
+12-second window with a 1 MiB limit per page. A missing or changing total,
+an empty intermediate page or inconsistent navigation stops pagination.
+Keep any readable ads, treat coverage as partial and disregard the unreliable
+total. A repeated listing across pages can also mean another car was missed.
+The adapter never visits a link from a response. Each attempted page reserves
 a shared SQLite slot before transmission. The cap accepts 0 to 1,000 calls
 per UTC calendar month. A failed or cancelled call can count. Reservations
 are at least 250 ms apart within that month's counter. The local cap covers

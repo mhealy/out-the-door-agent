@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
-const artifact = new URL("../dist/OutTheDoor.html", import.meta.url);
+import { loadArtifact } from "./offline";
+
 const quote = [
   "Selling price $24,500.",
   "Doc fee $225.",
@@ -13,25 +13,8 @@ const quote = [
 ].join("\n");
 
 async function openFile(page: Page) {
-  const errors: string[] = [];
-  const requests: string[] = [];
-  const direct = process.env.OTD_PORTABLE_TEST_ORIGIN !== "local";
-  const url = direct ? artifact.href : "http://localhost/OutTheDoor.html";
-  // Some managed test hosts disallow file URLs. Also support replaying
-  // these exact bytes as a document with every network connection offline.
-  if (!direct) await page.route(url, route => route.fulfill({ path: fileURLToPath(artifact) }));
-  page.on("pageerror", e => errors.push(e.message.slice(0, 160)));
-  page.on("console", m => { if (m.type() === "error") errors.push(m.text().slice(0, 160)); });
-  page.context().on("request", req => {
-    if (req.url() !== url && /^https?:/.test(req.url())) requests.push(req.url().slice(0, 100));
-  });
-  await page.goto(url);
+  const verify = await loadArtifact(page, "OutTheDoor.html");
   await expect(page.getByRole("heading", { name: /Price gap.*1,465/ })).toBeVisible({ timeout: 40_000 });
-  const verify = async () => {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(requests).toEqual([]);
-    expect(errors).toEqual([]);
-  };
   await verify();
   return verify;
 }
@@ -205,5 +188,116 @@ test("check a reply without creating a record, then keep and archive it offline"
   await dialog.getByText("Cedar", { exact: true }).click();
   await button("Restore offer").click();
   await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await verify();
+});
+
+const packets = JSON.parse(await readFile(new URL("../../../demo/study/packets.json", import.meta.url), "utf8"));
+
+function controls(page: Page) {
+  return {
+    button: (name: string) => page.getByRole("button", { name, exact: true }),
+    field: (name: string) => page.getByRole("textbox", { name, exact: true }),
+    review: page.getByRole("checkbox", { name: /I reviewed/ }),
+    dialog: page.getByRole("dialog"),
+  };
+}
+
+test("the example and a personal check use the same order evidence offline", async ({ page, isMobile }) => {
+  const verify = await openFile(page);
+  const { button, field, review, dialog } = controls(page);
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await button("Try an example").click();
+  await expect(dialog.getByRole("table")).toContainText("$895");
+  await button("Order B").click();
+  await expect(dialog.getByRole("table")).toContainText("$1,910");
+  await expect(dialog).toContainText("Same fees, separate lines");
+  await button("Check my quote").click();
+  await expect(field("Dealer text")).toBeEmpty();
+  await field("Dealer text").fill(packets["14"].documents[0][1]);
+  await button("Check quote").click();
+  await button("Check buyer’s order").click();
+  await review.check();
+  await button("Continue to order").click();
+  for (const code of ["14", "38"]) {
+    await button("Read an order").click();
+    await field("Order text").fill(packets[code].documents[1][1]);
+    await button("Find amounts").click();
+    await button("Review suggested matches").click();
+    const apply = button(code === "14" ? "Apply to order check" : "Replace order check");
+    await expect(apply).toBeDisabled();
+    await dialog.getByRole("radio", { name: "Use order ID PS415" }).check();
+    await dialog.getByRole("checkbox", { name: /I checked each/ }).check();
+    await apply.click();
+    const result = page.getByRole("region", { name: "Order breakdown" });
+    if (code === "14") {
+      await expect(result).toContainText("Same total, different charges");
+      await expect(result).toContainText("+$895.00");
+      await expect(result).toContainText("−$895.00");
+    } else {
+      await expect(result).toContainText("Split fees add up");
+      await expect(result).toContainText("$1,950.00 + $100.00 + $175.00 = $2,225.00");
+      await expect(result).not.toContainText("Protection package");
+    }
+    await verify();
+  }
+  await button("Back to quote").click();
+  await expect(button("Resume order check")).toBeVisible();
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toMatch(/PS415|Protection|29,500/);
+});
+
+test("an offline financing-only comparison stays out of cash and carries open questions", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, review, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(packets["67"].documents[0][1]);
+  await button("Check quote").click();
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await button("Check financing-only order").click();
+  await expect(button("Compare under this condition")).toBeDisabled();
+  await review.check();
+  await button("Compare under this condition").click();
+  await field("Buyer’s order total").fill("26695");
+  await field("VIN or stock number on order").fill("CP303");
+  await button("Save quote").click();
+  await field("Dealer name").fill("Cedar Point");
+  await field("Vehicle").fill("Civic");
+  await review.check();
+  await button("Save offer").click();
+  await page.getByRole("button", { name: /Review Cedar Point/ }).click();
+  await expect(dialog).toContainText("Conditional");
+  await expect(dialog.getByRole("link", { name: /Dealer visit sheet/ })).toHaveCount(0);
+  await dialog.getByRole("link", { name: "Check financing-only order" }).click();
+  await expect(field("Buyer’s order total")).toHaveValue("26695");
+  await expect(button("Copy quote")).toHaveCount(0);
+  await button("Check a loan contract").click();
+  await expect(page.locator("main")).toContainText("Dealer financing required");
+  await expect(page.locator("main")).toContainText("The order is $895.00 above the quote");
+  await button("Back to visit").click();
+  await expect(field("Buyer’s order total")).toHaveValue("26695");
+  await verify();
+});
+
+test("review selected messages and download a draft without a connection", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Inbox").click();
+  await expect(dialog).not.toContainText("Receive from a local assistant");
+  const chooser = page.waitForEvent("filechooser");
+  await button("Choose files").click();
+  await (await chooser).setFiles(["../demo/inbox/assistant-update.json", "../demo/study/mail/03-evergreen.eml"]);
+  await expect(dialog).toContainText("4 messages to review");
+  await button("Review quote").first().click();
+  await expect(field("Dealer text")).toHaveValue(/PS415/);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Another reply mentions this vehicle");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  const draft = "Can I see the itemized order?";
+  await field("Reply to the dealer").fill(draft);
+  const download = page.waitForEvent("download");
+  await button("Download email draft").click();
+  const eml = await readFile(await (await download).path(), "utf8");
+  expect(eml).toMatch(/X-Unsent: 1/);
+  expect(eml).not.toMatch(/^(?:To|From|Cc|Bcc):/mi);
+  expect(Buffer.from(eml.split("\r\n\r\n")[1], "base64").toString()).toBe(draft);
   await verify();
 });

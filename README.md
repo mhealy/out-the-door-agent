@@ -11,14 +11,20 @@ After required products, taxes and fees, Houston costs **$1,465 more**.
 A third dealer quotes $40,250 with a qualifying trade. That offer stays visible
 and out of the cash ranking.
 
+Choose **Try an example** to compare two $40,315 buyer’s orders. One adds
+an $895 protection package and cuts a fee by the same amount. The other just
+itemizes an existing charge. Both examples use the regular order reader.
+
 ## Take the garage offline
 
-The [portable edition](docs/PORTABLE.md) runs the garage in a single HTML
-file. Download it to a computer, open it in a current desktop browser and
-choose **Use my quotes**. Quote reading, photo and PDF imports, comparisons
-and financing run entirely on your device. Use **Save copy** for each
-purchase before closing or reloading. Reopen the JSON file with **My
-garage → Import backup**. Both editions understand the same backups.
+The [portable build](docs/PORTABLE.md) produces a small, script-free phone
+example (about 68 KB) and the full garage in one HTML file (about 22 MB).
+For personal quotes, download the full file to a computer, open it in a
+current desktop browser and choose **Use my quotes**. Quote reading, photo
+and PDF imports, comparisons and financing run entirely on your device.
+Use **Save copy** for each purchase before closing or reloading. Reopen the
+JSON file with **Open backup → Import backup**. Both editions understand
+the same backups.
 
 Use the server edition below for automatic browser storage, optional
 OpenAI readings or the simulated agent.

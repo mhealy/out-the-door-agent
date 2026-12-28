@@ -68,6 +68,19 @@ def main():
     sys.path.insert(0, str(BACKEND))
     from app.api.buyer import example
 
+    sample = asyncio.run(example())
+    if sys.argv[1:] == ["--example"]:
+        # Compute the two-document handout without fetching an offline engine.
+        from datetime import UTC, datetime
+
+        from app.domain.buyer import CompareRequest
+        from app.services.buyer import compare
+
+        request = CompareRequest(offers=[item.offer for item in sample.listings], budget=sample.budget)
+        report = compare(request, today=datetime.now(UTC).date())
+        json.dump({"example": sample.model_dump(mode="json"), "report": report.model_dump(mode="json")}, sys.stdout)
+        return
+
     version = json.loads((PYODIDE / "package.json").read_text())["version"]
     lock = json.loads((PYODIDE / "pyodide-lock.json").read_text())
     lock["packages"] = {key: lock["packages"][key] for key in WHEELS}
@@ -118,7 +131,7 @@ def main():
         "files": files,
         "lock": lock,
         "sources": {name: (BACKEND / name).read_text("utf8") for name in SOURCES},
-        "example": asyncio.run(example()).model_dump(mode="json"),
+        "example": sample.model_dump(mode="json"),
         "licenses": "\n\n".join(licenses),
     }
     json.dump(assets, sys.stdout, separators=(",", ":"))

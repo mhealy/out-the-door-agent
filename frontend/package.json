@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:portable": "tsc -b && node portable/build.mjs",
+    "build:example": "node portable/build-example.mjs",
+    "build:portable": "tsc -b && node portable/build.mjs && npm run build:example",
     "test:assistant": "playwright test -c assistant/playwright.config.ts",
     "test:portable": "playwright test -c portable/playwright.config.ts",
     "test": "vitest run",

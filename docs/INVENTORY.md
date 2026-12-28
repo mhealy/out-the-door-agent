@@ -5,7 +5,8 @@ Houston market uses fictional cars, prices and replies. No key, payment,
 geolocation permission or dealer contact is required. You can also
 [try four of the cars offline](PORTABLE.md).
 
-For a first trial with real cars, ask **one participating store** for an
+For a first trial with real cars, use the [one-store worksheet](inventory/STORE-TRIAL.md).
+Ask **one participating store** for an
 authorized full US retail export and a field dictionary. Check the output
 against the dealer's own stock report. A private file lets you test the
 entire path through a written quote while you settle each field's permitted

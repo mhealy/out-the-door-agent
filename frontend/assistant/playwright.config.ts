@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
+import { reporters } from "../e2e/checks";
 
 const python = existsSync("../backend/.venv/bin/python") ? ".venv/bin/python" : "python";
 const site = "http://127.0.0.1:5187";
@@ -9,6 +10,7 @@ const gracefulShutdown = { signal: "SIGTERM" as const, timeout: 5000 };
 
 // Both transports run on loopback, with no external account or service.
 export default defineConfig({
+  reporter: reporters,
   testDir: ".",
   testMatch: "delivery.spec.ts",
   globalSetup: "../e2e/check-mode.ts",

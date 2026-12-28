@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
+import { reporters } from "../e2e/checks";
 
 export default defineConfig({
+  reporter: reporters,
   testDir: "./tests",
   workers: 2,
   forbidOnly: !!process.env.CI,

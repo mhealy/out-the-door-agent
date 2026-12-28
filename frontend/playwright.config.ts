@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
+import { reporters } from "./e2e/checks";
 
 const python = existsSync("../backend/.venv/bin/python") ? ".venv/bin/python" : "python";
 const api = "http://127.0.0.1:8174";
@@ -7,6 +8,7 @@ const compose = process.env.OTD_TEST_COMPOSE === "1";
 const site = compose ? "http://127.0.0.1:5197" : "http://127.0.0.1:5177";
 
 export default defineConfig({
+  reporter: reporters,
   testDir: "./e2e",
   globalSetup: "./e2e/check-mode.ts",
   workers: 2,

@@ -1,0 +1,67 @@
+{
+  "14": {
+    "task": "You’re at the dealership. Here are the price message and the order in front of you. What changed, if anything? Show what you’d ask before deciding.",
+    "documents": [
+      [
+        "Dealer message",
+        "Stock #PS415, 2026 Civic Sport. We can do $27,100 selling price, $175 doc fee plus $2,225 for tax, title and registration. No required add-ons. Cash out the door $29,500, no financing or trade required."
+      ],
+      [
+        "Buyer’s order",
+        "Cumberland · Stock #PS415 · 2026 Civic Sport\nSelling price $27,100\nDoc fee $175\nTax, title and registration $1,330\nProtection package $895\nTotal $29,500"
+      ]
+    ]
+  },
+  "26": {
+    "task": "You’re at the dealership. Here are the price message and the order in front of you. What changed, if anything? Show what you’d ask before deciding.",
+    "documents": [
+      [
+        "Dealer message",
+        "Stock #RG312, 2026 Accord EX-L. Selling price $31,700. Doc fee $200 plus $2,500 for tax, title and registration. No required add-ons. Cash out the door $34,400, no financing or trade required."
+      ],
+      [
+        "Buyer’s order",
+        "Ridge · Stock #RG312 · 2026 Accord EX-L\nSelling price $31,700\nDoc fee $200\nState sales tax $2,240\nTitle fee $90\nRegistration $170\nTotal $34,400"
+      ]
+    ]
+  },
+  "38": {
+    "task": "You’re at the dealership. Here are the price message and the order in front of you. What changed, if anything? Show what you’d ask before deciding.",
+    "documents": [
+      [
+        "Dealer message",
+        "Stock #PS415, 2026 Civic Sport. We can do $27,100 selling price, $175 doc fee plus $2,225 for tax, title and registration. No required add-ons. Cash out the door $29,500, no financing or trade required."
+      ],
+      [
+        "Buyer’s order",
+        "Cumberland · Stock #PS415 · 2026 Civic Sport\nSelling price $27,100\nDoc fee $175\nState sales tax $1,950\nTitle fee $100\nRegistration $175\nTotal $29,500"
+      ]
+    ]
+  },
+  "52": {
+    "task": "You’re at the dealership. Here are the price message and the order in front of you. What changed, if anything? Show what you’d ask before deciding.",
+    "documents": [
+      [
+        "Dealer message",
+        "Stock #RG312, 2026 Accord EX-L. Selling price $31,700. Doc fee $200 plus $2,500 for tax, title and registration. No required add-ons. Cash out the door $34,400, no financing or trade required."
+      ],
+      [
+        "Buyer’s order",
+        "Ridge · Stock #RG312 · 2026 Accord EX-L\nSelling price $31,700\nDoc fee $200\nTax, title and registration $1,855\nKey protection $645\nTotal $34,400"
+      ]
+    ]
+  },
+  "67": {
+    "task": "You plan to pay cash for a 2026 Civic Sport. Both cars are available with the same equipment. Which price would you plan around, if either? Show why.",
+    "documents": [
+      [
+        "Cedar Point",
+        "Stock #CP303. Selling price $23,400. Doc fee $175 plus $2,225 for tax, title and registration. No required add-ons. Out the door $25,800. No trade required. Dealer financing required."
+      ],
+      [
+        "Grove",
+        "Stock #GR109. Selling price $24,500. Doc fee $175 plus $2,225 for tax, title and registration. No required add-ons. Cash out the door $26,900, no financing or trade required."
+      ]
+    ]
+  }
+}

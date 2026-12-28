@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Barrier
 from uuid import uuid4
@@ -45,7 +45,6 @@ from app.providers.inventory import FixtureInventoryProvider
 from app.providers.messaging import MessagingProviderError
 from app.providers.quote_extraction import QuoteExtractorOutput
 from app.services.offer_comparison import OfferComparisonService
-
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 RAW_CASE_ID_BY_BODY = {
@@ -100,7 +99,7 @@ class RecordingMessagingProvider:
             action_id=message.action_id,
             provider="purchase-run-test",
             external_message_id=f"purchase-{message.action_id}",
-            sent_at=datetime.now(timezone.utc),
+            sent_at=datetime.now(UTC),
         )
 
 
@@ -299,7 +298,7 @@ def _force_approved_without_delivery(
     harness: PurchaseHarness,
     action_id: str,
 ) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with harness.session_factory() as session:
         action = session.get(ProposedActionRecord, action_id)
         assert action is not None
@@ -352,7 +351,7 @@ def _persist_analysis_state(
                 vehicle_id=interaction.vehicle_id,
                 subject="Forced integration-test analysis state",
                 body="A durable raw dealer response remains available.",
-                received_at=datetime.now(timezone.utc),
+                received_at=datetime.now(UTC),
                 source_provider="purchase-run-test",
                 analysis_status=analysis_status,
                 analysis_error_code=error_code,
@@ -1390,8 +1389,70 @@ def test_canonical_workspace_reuses_comparison_and_updates_decision_deterministi
         "RUN_REJECTED"
     )
     assert _attention_by_vehicle(ready)["katy-blue"]["category"] == "RUN_REJECTED"
-    assert ready["comparison"]["recommendation"][
-        "has_unresolved_alternatives"
-    ] is False
+    assert ready["comparison"]["recommendation"]["has_unresolved_alternatives"] is False
     assert len(purchase_harness.messaging.calls) == 3
     assert len(purchase_harness.drafter.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        "Must have heated seats.",
+        "Within 15 miles.",
+        "Under $45,000 OTD.",
+        "Near Dallas.",
+    ],
+)
+def test_guided_selection_must_still_match_before_preparing_any_requests(
+    purchase_harness: PurchaseHarness,
+    requirement: str,
+) -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/purchase-runs",
+            json={
+                "creation_id": str(uuid4()),
+                "goal": "New Hyundai Tucson Hybrid. " + requirement,
+                "vehicle_ids": ["baytown-blue", "houston-white"],
+                "from_search": True,
+            },
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "invalid_purchase_selection"
+    assert "search" in response.json()["detail"]["message"].lower()
+    assert _count_rows(purchase_harness, "purchase_runs") == 0
+    assert _count_rows(purchase_harness, "agent_runs") == 0
+    assert purchase_harness.messaging.calls == []
+
+
+def test_guided_retry_recovers_existing_approval_without_rerunning_search(
+    purchase_harness: PurchaseHarness,
+) -> None:
+    from app.dependencies import get_criteria_interpreter
+    from app.providers.criteria import FixtureCriteriaInterpreter
+
+    goals: list[str] = []
+
+    class CountInterpreterCalls(FixtureCriteriaInterpreter):
+        async def interpret(self, goal: str):
+            goals.append(goal)
+            return await super().interpret(goal)
+
+    app.dependency_overrides[get_criteria_interpreter] = CountInterpreterCalls
+    request = {
+        "creation_id": str(uuid4()),
+        "goal": "New Hyundai Tucson Hybrid. Must have heated seats.",
+        "vehicle_ids": ["baytown-blue", "katy-blue"],
+        "from_search": True,
+    }
+    with TestClient(app) as client:
+        first = client.post("/purchase-runs", json=request)
+        retry = client.post("/purchase-runs", json=request)
+
+    assert first.status_code == retry.status_code == 201
+    assert first.json()["id"] == retry.json()["id"]
+    assert goals == [request["goal"]]
+    assert _count_rows(purchase_harness, "purchase_runs") == 1
+    assert _count_rows(purchase_harness, "agent_runs") == 2
+    assert purchase_harness.messaging.calls == []

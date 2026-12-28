@@ -32,13 +32,15 @@ from app.persistence.purchases import (
     PurchaseRunRepository,
     PurchaseVehicleLink,
 )
+from app.providers.criteria import CriteriaInterpreter, UnsupportedCriteriaError
 from app.providers.inventory import InventoryProvider
+from app.services.inventory import filter_candidates
 from app.services.offer_comparison import OfferComparisonService
 from app.services.outreach import CandidateNotFoundError
 
 
 class InvalidPurchaseSelectionError(ValueError):
-    """The purchase does not contain two to five unique vehicle IDs."""
+    """The vehicle selection is invalid or no longer meets the guided search."""
 
 
 class PurchaseChildWorkflow(Protocol):
@@ -303,6 +305,7 @@ class PurchaseWorkspaceService:
         creation_id: str,
         goal: str,
         vehicle_ids: list[str],
+        search_interpreter: CriteriaInterpreter | None = None,
     ) -> PurchaseWorkspace:
         goal = goal.strip()
         vehicle_ids = [vehicle_id.strip() for vehicle_id in vehicle_ids]
@@ -313,9 +316,25 @@ class PurchaseWorkspaceService:
             vehicle_ids=vehicle_ids,
         )
         if purchase is None:
+            listings: list[VehicleListing] = []
             for vehicle_id in vehicle_ids:
-                if await self._inventory.get_by_id(vehicle_id) is None:
+                listing = await self._inventory.get_by_id(vehicle_id)
+                if listing is None:
                     raise CandidateNotFoundError(vehicle_id)
+                listings.append(listing)
+            # Recover a previously created run even if inventory has since
+            # changed. Recheck only before starting new approval workflows.
+            if search_interpreter is not None:
+                try:
+                    result = await search_interpreter.interpret(goal)
+                except UnsupportedCriteriaError as error:
+                    raise InvalidPurchaseSelectionError(
+                        f"Check the search. {error}"
+                    ) from error
+                if len(filter_candidates(result.criteria, listings)) != len(listings):
+                    raise InvalidPurchaseSelectionError(
+                        "A selected car no longer meets every requirement. Search again."
+                    )
             purchase = self._purchases.create(
                 creation_id=creation_id,
                 goal=goal,

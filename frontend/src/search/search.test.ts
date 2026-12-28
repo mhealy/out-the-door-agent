@@ -75,7 +75,15 @@ describe("optional on-device quick fill always returns to editable filters", () 
       avoid_interior: "Black", zip_code: "02116", radius: 40, max_mileage: 45000, price_limit: null,
     });
     const stock = parseSentence("stock #S-216", toDraft(sample));
-    expect(toSearch(stock).filters).toMatchObject({ reference: "S-216", choices: [], required: [], condition: "any" });
+    expect(toSearch(stock).filters).toMatchObject({ reference: "S-216", reference_kind: "stock", choices: [], required: [], condition: "any" });
+  });
+  it("keeps VIN and stock number separate even if both look like a VIN", () => {
+    for (const kind of ["stock", "vin"] as const) {
+      const fields = parseSentence(kind + " 1test2345t0000001", toDraft(sample));
+      expect(toSearch(fields).filters).toMatchObject({ reference: "1TEST2345T0000001", reference_kind: kind });
+    }
+    expect(() => toSearch({ ...toDraft(sample), reference: "T-234", reference_kind: "vin" })).toThrow(/vin/i);
+    expect(toSearch({ ...toDraft(sample), reference: "", reference_kind: "vin" }).filters.reference_kind).toBe("auto");
   });
   it("supports common real models without treating model suffixes as equipment", () => {
     const a = parseSentence("new Hyundai Tucson Hybrid Limited, under $39k OTD", toDraft(sample));

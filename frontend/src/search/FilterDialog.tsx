@@ -4,7 +4,7 @@ import { Alert, Modal, MoneyField } from "../garage/ui";
 import type { Filters, Search } from "./api";
 import {
   bodies, colors, conditionName, emptyChoice, featurePriority, features, initialSearch, searchSummary, setPriority,
-  sourceName, toDraft, toSearch, type ChoiceFields, type FilterDraft, type Priority,
+  referenceLabel, sourceName, toDraft, toSearch, type ChoiceFields, type FilterDraft, type Priority,
 } from "./filters";
 import { missingBasis, models, parseSentence } from "./sentence";
 
@@ -174,8 +174,17 @@ export default function FilterDialog({ initial, close, run }: Props) {
             <label className="field">Max odometer (mi)<input inputMode="numeric" value={draft.max_mileage} maxLength={7}
               onChange={(e) => update({ max_mileage: e.target.value })} placeholder="Any mileage"/></label>
             <label className="field">VIN or stock number<input value={draft.reference} maxLength={40} spellCheck={false}
-              onChange={(e) => update({ reference: e.target.value })} placeholder="Exact code"/></label>
+              onChange={(e) => update({ reference: e.target.value, ...(!e.target.value && { reference_kind: "auto" }) })} placeholder="Exact code"/></label>
           </div>
+          {draft.reference && <>
+            <label className="field">Check against<select value={draft.reference_kind}
+              onChange={(e) => update({ reference_kind: e.target.value as Filters["reference_kind"] })}>
+              <option value="auto">Auto · {referenceLabel({ ...draft, reference_kind: "auto" })}</option>
+              <option value="vin">VIN</option>
+              <option value="stock">Stock number</option>
+            </select></label>
+            <p className="hint">Checks the full code on the returned ads. Different sellers may reuse stock numbers.</p>
+          </>}
         </section>
         <section className="find-section">
           <h3>Which price counts?</h3>

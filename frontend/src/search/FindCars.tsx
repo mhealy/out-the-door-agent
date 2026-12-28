@@ -7,7 +7,7 @@ import {
 
 import { Alert, Pending } from "../garage/ui";
 import { inventorySources, runSearch, type Candidate, type Filters, type Report, type Search, type Sources } from "./api";
-import { budgetLabel, choicesLabel, initialSearch, sourceName } from "./filters";
+import { budgetLabel, choicesLabel, initialSearch, referenceLabel, sourceName } from "./filters";
 import FilterDialog, { PriceBasis, type Edit } from "./FilterDialog";
 import { Results, statusText } from "./Results";
 import ReviewCar, { type GarageAccess } from "./ReviewCar";
@@ -27,7 +27,7 @@ function Criteria({ search, edit, save, changeBasis, pending, hasResults }: {
 }) {
   const f = search.filters;
   const extras = [
-    f.body && f.choices.length && f.body, f.reference,
+    f.body && f.choices.length && f.body, referenceLabel(f),
     f.max_mileage !== null && f.max_mileage.toLocaleString("en-US") + " mi max on odometer",
     ...f.required.map((x) => x + " required"), ...f.preferred.map((x) => x + " preferred"),
     ...f.avoided.map((x) => "No " + x), f.exterior && f.exterior + " exterior", f.avoid_interior && "No " + f.avoid_interior + " interior",

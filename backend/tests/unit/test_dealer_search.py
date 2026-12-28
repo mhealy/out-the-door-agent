@@ -110,6 +110,12 @@ def filters(**changes) -> Filters:
         ({"stock": "S-216"}, {"reference": "S-216"}, "match"),
         ({"stock": "S-216"}, {"reference": "216"}, "outside"),
         ({"stock": "S-216"}, {"reference": VIN}, "match"),
+        ({"stock": VIN}, {"reference": VIN, "reference_kind": "stock"}, "match"),
+        ({"stock": "S-216"}, {"reference": VIN, "reference_kind": "stock"}, "outside"),
+        ({"stock": None}, {"reference": "S-216"}, "check"),
+        ({"stock": VIN, "vin": None}, {"reference": VIN}, "check"),
+        ({"stock": VIN, "vin": "1TEST2345T0000002"}, {"reference": VIN}, "outside"),
+        ({"stock": None}, {"reference": VIN.lower(), "reference_kind": "vin"}, "match"),
         ({"body": "SUV"}, {"body": "SUV"}, "match"),
         ({"body": "Sedan"}, {"body": "SUV"}, "outside"),
         ({"body": None}, {"body": "SUV"}, "check"),
@@ -292,6 +298,13 @@ def test_unknown_price_and_equipment_can_be_asked_about_but_not_a_stale_or_wrong
         assert not evaluate(row, filters(), NOW).reviewable
 
 
+@pytest.mark.parametrize(("absent", "wanted"), [("vin", VIN), ("stock", "S-216")])
+def test_a_missing_requested_reference_is_not_an_exact_car(absent, wanted):
+    actual = evaluate(ad(**{absent: None}), filters(reference=wanted), NOW)
+    assert actual.group == "check" and not actual.reviewable
+    assert absent in " ".join(actual.missing).casefold()
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -309,6 +322,9 @@ def test_unknown_price_and_equipment_can_be_asked_about_but_not_a_stale_or_wrong
         {"choices": [{"model": "Cove", "trim": "  "}]},
         {"preferred": ["   "]},
         {"reference": ""},
+        {"reference_kind": "vin"},
+        {"reference_kind": "vin", "reference": "S-216"},
+        {"reference_kind": "vin", "reference": "1TEST2345T000000I"},
         {"loan": "none"},
         {"price_limit": "Infinity"},
         {"price_limit": "31e3"},

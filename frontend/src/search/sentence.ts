@@ -106,6 +106,7 @@ export function parseSentence(input: string, current: FilterDraft, basis?: "ad" 
       once("vehicle reference");
       if (found[1] === "vin" && !/^[a-hj-npr-z0-9]{17}$/.test(found[2])) throw new Error("Check the full 17-character VIN.");
       draft.reference = found[2].toUpperCase();
+      draft.reference_kind = found[1] === "vin" ? "vin" : "stock";
     } else {
       const first = vehicle(words);
       if (first) {

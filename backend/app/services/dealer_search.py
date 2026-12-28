@@ -80,11 +80,14 @@ def evaluate(
     if conflicting_ads:
         missing.append("Conflicting ads from this seller. Check the unit and terms.")
     if f.reference:
-        refs = {x.upper() for x in (ad.stock, ad.vin) if x}
-        if f.reference.upper() in refs:
+        ref, name = (ad.vin, "VIN") if f.wants_vin else (ad.stock, "stock number")
+        if not ref:
+            missing.append(f"Confirm the requested {name}.")
+            identifiable = False
+        elif f.reference.upper() == ref.upper():
             confirmed.append("Exact reference")
-        elif refs:
-            conflicts.append("Different VIN or stock number.")
+        else:
+            conflicts.append(f"Different {name}.")
 
     fresh = bool(ad.updated_at and now - FRESH_FOR < ad.updated_at <= now)
     if not ad.updated_at or ad.updated_at > now:

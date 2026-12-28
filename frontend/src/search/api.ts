@@ -12,6 +12,7 @@ const zip = z.string().regex(/^[0-9]{5}$/);
 const amount = amountSchema.refine((value) => cents(value) > 0);
 const year = z.number().int().min(1900).max(2100);
 const reference = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$/);
+export const vinPattern = /^[A-HJ-NPR-Z0-9]{17}$/i;
 const time = z.iso.datetime({ offset: true });
 const choice = z.object({
   min_year: year.nullable(), max_year: year.nullable(),
@@ -21,10 +22,12 @@ const filters = z.object({
   zip_code: zip, radius: z.number().int().min(1).max(500), under_radius: z.boolean(),
   condition: z.enum(["any", "new", "used", "cpo"]), max_mileage: count.max(9999999).nullable(),
   choices: z.array(choice).max(3), body: bounded.nullable(), reference: reference.nullable(),
+  reference_kind: z.enum(["auto", "stock", "vin"]).default("auto"),
   price_basis: z.enum(["ad", "otd"]), price_limit: amount.nullable(), under_price: z.boolean(),
   required: z.array(bounded).max(10), preferred: z.array(bounded).max(10), avoided: z.array(bounded).max(10),
   exterior: bounded.nullable(), avoid_interior: bounded.nullable(),
-});
+}).refine((f) => f.reference_kind === "auto" ||
+  !!f.reference && (f.reference_kind === "stock" || vinPattern.test(f.reference)));
 export const searchSchema = z.object({ source, filters, pages: z.number().int().min(1).max(3) });
 export type Source = z.infer<typeof source>;
 export type Group = z.infer<typeof group>;

@@ -1,4 +1,4 @@
-import { searchSchema, type Choice, type Filters, type Search, type Source } from "./api";
+import { searchSchema, vinPattern, type Choice, type Filters, type Search, type Source } from "./api";
 import { money } from "../garage/ui";
 
 // Text stays editable while the user is typing a number, never coercing
@@ -39,7 +39,7 @@ export function initialSearch(source: Source, example = source === "sample"): Se
   return { source, pages: 1, filters: {
     zip_code: source === "sample" ? "77002" : "", radius: 25, under_radius: false,
     choices: example ? [{ min_year: 2026, max_year: 2026, make: "Alder", model: "Cove", trim: "Touring" }] : [],
-    condition: example ? "new" : "any", body: null, max_mileage: null, reference: null,
+    condition: example ? "new" : "any", body: null, max_mileage: null, reference: null, reference_kind: "auto",
     price_limit: example ? "31000" : null, price_basis: "ad", under_price: false,
     required: example ? ["Heated seats"] : [], preferred: [], avoided: [], exterior: null, avoid_interior: null,
   } };
@@ -81,11 +81,15 @@ export function toSearch(draft: FilterDraft): Search {
   if (fields.reference && !/^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$/.test(fields.reference.trim())) {
     throw new Error("Use only the VIN or stock code, without a label.");
   }
+  if (fields.reference && fields.reference_kind === "vin" && !vinPattern.test(fields.reference.trim())) {
+    throw new Error("Check the full 17-character VIN.");
+  }
   if (fields.price_limit && !/^(?=.*[1-9])[0-9]{1,8}(\.[0-9]{1,2})?$/.test(fields.price_limit)) {
     throw new Error("Enter a positive price limit with up to two decimal places.");
   }
   const result = searchSchema.safeParse({ source, pages, filters: {
     ...fields, choices, body: fields.body.trim() || null, reference: fields.reference.trim() || null,
+    reference_kind: fields.reference.trim() ? fields.reference_kind : "auto",
     radius: Number(fields.radius), max_mileage: fields.max_mileage ? Number(fields.max_mileage) : null,
     price_limit: fields.price_limit || null, exterior: fields.exterior.trim() || null, avoid_interior: fields.avoid_interior.trim() || null,
   } });
@@ -110,9 +114,15 @@ export function budgetLabel(f: Filters) {
     (f.price_basis === "otd" ? " out the door" : " advertised") : "No price limit";
 }
 
+export function referenceLabel(f: Pick<Filters, "reference" | "reference_kind">) {
+  if (!f.reference) return "";
+  const vin = f.reference_kind === "vin" || (f.reference_kind === "auto" && vinPattern.test(f.reference));
+  return (vin ? "VIN " : "Stock ") + f.reference;
+}
+
 export function searchSummary(f: Filters) {
   return [
-    choicesLabel(f), f.choices.length && f.body, f.reference,
+    choicesLabel(f), f.choices.length && f.body, referenceLabel(f),
     (f.under_radius ? "Under " : "Within ") + f.radius + " mi of " + f.zip_code, budgetLabel(f),
     f.max_mileage !== null && f.max_mileage.toLocaleString() + " mi max on odometer",
     ...f.required.map((x) => x + " required"), ...f.avoided.map((x) => "No " + x),

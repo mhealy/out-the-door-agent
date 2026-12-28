@@ -34,7 +34,8 @@ Status = Literal[
 Zip = Annotated[str, StringConstraints(pattern=r"^[0-9]{5}$")]
 Year = Annotated[int, Field(strict=True, ge=1900, le=2100)]
 Mileage = Annotated[int, Field(strict=True, ge=0, le=9_999_999)]
-Vin = Annotated[str, StringConstraints(pattern=r"^[A-HJ-NPR-Z0-9]{17}$")]
+VIN_PATTERN = r"^[A-HJ-NPR-Z0-9]{17}$"
+Vin = Annotated[str, StringConstraints(pattern=VIN_PATTERN)]
 
 
 def _plain(value: str) -> str:
@@ -145,9 +146,23 @@ class Filters(Model):
     exterior: Name | None = None
     avoid_interior: Name | None = None
     reference: Stock | None = None
+    reference_kind: Literal["auto", "stock", "vin"] = "auto"
+
+    @property
+    def wants_vin(self) -> bool:
+        return self.reference_kind == "vin" or (
+            self.reference_kind == "auto"
+            and bool(re.fullmatch(VIN_PATTERN, (self.reference or "").upper()))
+        )
 
     @model_validator(mode="after")
-    def check_features(self) -> Self:
+    def check_choices(self) -> Self:
+        if not self.reference and self.reference_kind != "auto":
+            raise ValueError("Supply the reference to check.")
+        if self.wants_vin and not re.fullmatch(
+            VIN_PATTERN, (self.reference or "").upper()
+        ):
+            raise ValueError("Supply a complete VIN.")
         selected = self.required + self.avoided + self.preferred
         if len({feature_name(x) for x in selected}) != len(selected):
             raise ValueError("Choose one priority for each feature.")

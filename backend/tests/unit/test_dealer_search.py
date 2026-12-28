@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.dealer_search import Ad, Filters, Search, VehicleChoice
-from app.services.dealer_search import evaluate, search_ads
+from app.services.dealer_search import budget_views, evaluate, search_ads
 
 NOW = datetime(2026, 12, 23, 10, 15, tzinfo=UTC)
 VIN = "1TEST2345T0000001"
@@ -339,6 +339,39 @@ def test_each_equipment_request_has_a_separate_observation_even_with_unknown_lis
     assert "price" in row.missing[0] and "Heated seats" in row.missing[1]
     assert any("update time" in gap for gap in row.missing)
     assert any("status unknown" in gap for gap in row.missing)
+
+
+@pytest.mark.parametrize("terms", ["conditional", "unknown"])
+@pytest.mark.parametrize(
+    ("amount", "strict", "over"),
+    [
+        ("30999.99", True, False),
+        ("31000", False, False),
+        ("31000", True, True),
+        ("31000.01", False, True),
+    ],
+)
+def test_ad_ceiling_applies_to_the_posted_amount_even_when_eligibility_is_unknown(
+    terms, amount, strict, over
+):
+    advertised, final = budget_views(
+        [ad(price_terms=terms, price=amount)], filters(under_price=strict), NOW
+    )
+    row = advertised.rows[0]
+    assert row.group == ("outside" if over else "check")
+    assert row.reviewable is not over
+    assert advertised.counts == {
+        "outside": int(over),
+        "match": 0,
+        "check": int(not over),
+    }
+    assert "Ad fits" not in row.confirmed
+    assert any("without a trade" in gap for gap in row.missing)
+    if over:
+        assert ("strict" if strict else "$0.01 over") in row.conflicts[0]
+    assert final and final.basis == "otd" and final.rows[0].group == "check"
+    assert final.rows[0].reviewable and not final.rows[0].conflicts
+    assert "written" in final.rows[0].missing[0]
 
 
 def test_unknown_price_and_equipment_can_be_asked_about_but_not_a_stale_or_wrong_unit():

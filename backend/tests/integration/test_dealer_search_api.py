@@ -225,6 +225,15 @@ def test_review_before_a_new_offer_no_quote_or_private_requirements_in_draft(mar
     [
         ({"price": "30400"}, "changed"),
         ({"price": "31500"}, "blocked"),
+        ({"price": "31000.01", "price_terms": "unknown"}, "blocked"),
+        (
+            {
+                "price": "31000.01",
+                "price_terms": "conditional",
+                "price_note": "Trade only",
+            },
+            "blocked",
+        ),
         ({"price_terms": "conditional", "price_note": "Trade only"}, "changed"),
         ({"features": "AWD|heated seats"}, "changed"),
         ({"updated_at": (NOW + timedelta(minutes=1)).isoformat()}, "changed"),

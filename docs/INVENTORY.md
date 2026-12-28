@@ -69,7 +69,10 @@ notes, links and drafts stay in this browser and purchase backups.
    the filled fields. The original sentence stays on this device.
 2. Choose an advertised or out-the-door ceiling. An advertised amount can
    omit taxes, fees, accessories and conditions. A conditional amount is
-   insufficient proof of the price available to you. A real ad can never
+   insufficient proof of the price available to you. If the advertised
+   amount itself exceeds your ad limit, the car is ruled out even when
+   the price terms are unclear. An all-in limit needs a written total.
+   A real ad can never
    establish your final cost. Only the fictional exercise includes written
    totals in search. The garage separately checks your reviewed quotes.
    For 1–60 returned rows with a price limit, the server screens the same

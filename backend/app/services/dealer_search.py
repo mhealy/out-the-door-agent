@@ -188,18 +188,22 @@ def evaluate(
             missing.append("Get a written, itemized out-the-door total.")
         elif not price:
             missing.append("Ask for the advertised price without conditions.")
-        elif not final and ad.price_terms != "unconditional":
-            missing.append(
-                "Get the price without a trade, financing or other conditions."
-            )
-        elif price > f.price_limit:
-            conflicts.append(
-                f"{label} is {price_label(price - f.price_limit)} over your limit."
-            )
-        elif f.under_price and price == f.price_limit:
-            conflicts.append(f"{label} is exactly at your strict limit.")
         else:
-            confirmed.append(f"{label} fits")
+            # Unknown eligibility cannot establish a fit or erase a known
+            # conflict with the posted amount. An OTD check uses only a total.
+            terms_known = final or ad.price_terms == "unconditional"
+            if not terms_known:
+                missing.append(
+                    "Get the price without a trade, financing or other conditions."
+                )
+            if price > f.price_limit:
+                conflicts.append(
+                    f"{label} is {price_label(price - f.price_limit)} over your limit."
+                )
+            elif f.under_price and price == f.price_limit:
+                conflicts.append(f"{label} is exactly at your strict limit.")
+            elif terms_known:
+                confirmed.append(f"{label} fits")
 
     present = {feature_name(x) for x in ad.features}
     absent = {feature_name(x) for x in ad.absent_features}

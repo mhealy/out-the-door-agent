@@ -43,9 +43,10 @@ export function budgetPosition(filters: Filters, row: Candidate) {
   const final = filters.price_basis === "otd";
   const amount = final ? row.example_total : row.ad.price;
   if (!amount) return { label: final ? "Need written total" : "Need ad price", over: false };
-  if (!final && row.ad.price_terms !== "unconditional") return { label: "Check price terms", over: false };
   const gap = cents(limit) - cents(amount);
-  return { label: moneyGap(limit, amount, strict), over: gap < 0 || (strict && gap === 0) };
+  const over = gap < 0 || (strict && gap === 0);
+  if (!over && !final && row.ad.price_terms !== "unconditional") return { label: "Check price terms", over };
+  return { label: moneyGap(limit, amount, strict), over };
 }
 
 // This is budget headroom, never a prediction of actual taxes or of the dealer's total.

@@ -45,6 +45,12 @@ it("shows the difference from the chosen ceiling without crediting unverified ad
     .toEqual({ label: "at your strict limit", over: true });
   for (const price_terms of ["unknown", "conditional"] as const) {
     expect(budgetPosition(ad, ready({ price_terms }).candidate!)).toEqual({ label: "Check price terms", over: false });
+    const higher = ready({ price_terms, price: "31000.01" }).candidate!;
+    expect(budgetPosition(ad, higher)).toEqual({ label: "$0.01 over your limit", over: true });
+    expect(budgetPosition(otd, higher)).toEqual({ label: "Need written total", over: false });
+    const equal = ready({ price_terms, price: "31000" }).candidate!;
+    expect(budgetPosition(ad, equal)).toEqual({ label: "Check price terms", over: false });
+    expect(budgetPosition({ ...ad, under_price: true }, equal)).toEqual({ label: "at your strict limit", over: true });
   }
   expect(budgetPosition(ad, ready({ price: null }).candidate!)?.label).toBe("Need ad price");
 });

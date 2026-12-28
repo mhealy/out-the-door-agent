@@ -50,6 +50,30 @@ test("start with an ad ceiling, ask about a specific lead and change only the ra
   expect(posts.filter((path) => /purchase-runs|outreach|buyer\/read/.test(path))).toEqual([]);
 });
 
+test("a conditional ad one cent over the ceiling is ruled out before asking for proof", async ({ page }) => {
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  await button(page, "Edit filters").click();
+  await dialog(page).getByLabel("Price limit").fill("28899.99");
+  await button(page, "Search practice cars").click();
+  await expect(page.getByText(/No leads in these results/)).toBeVisible();
+  await page.getByRole("button", { name: /^Ruled out / }).click();
+  const trade = listing(page, "Copper Hill C-322");
+  await expect(trade).toContainText("Trade-in required");
+  await expect(trade).toContainText("$0.01 over your limit");
+  await expect(trade.getByRole("button", { name: "Review car" })).toHaveCount(0);
+  for (const name of ["Copper Hill C-322", "Summit S-216"]) {
+    await listing(page, name).getByRole("button", { name: /Compare/ }).click();
+  }
+  await button(page, "Compare 2 cars").click();
+  await expect(dialog(page)).toContainText("$0.01 over your limit");
+  await page.keyboard.press("Escape");
+  await button(page, "Out the door").click();
+  await page.getByRole("button", { name: /^All leads / }).click();
+  await expect(trade).toContainText("Needs proof");
+  await expect(trade).toContainText("written, itemized out-the-door total");
+});
+
 test("two sellers side by side, then a preferred feature and saved filters with no automatic rerun", async ({ page }) => {
   const inventory: string[] = [];
   page.on("request", (r) => { if (r.url().endsWith("/inventory/search")) inventory.push(r.postData() ?? ""); });

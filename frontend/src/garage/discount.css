@@ -1,0 +1,54 @@
+.discount-page .loan-inputs > .hint { margin-top: -10px; }
+.discount-page .loan-inputs > .example-note { margin-top: -4px; }
+.discount-page .payment-display h2 { font-size: clamp(25px, 2.4vw, 34px); letter-spacing: -.04em; line-height: 1.19; }
+.discount-page .payment-display em { font-style: normal; color: #d4f0a1; }
+.discount-quote { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.discount-quote span { display: block; color: #824514; margin-top: 7px; font-weight: 620; font-size: 13px; }
+.discount-quote > strong { font-size: 22px; letter-spacing: -.03em; }
+.discount-plot { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.discount-plot .hint { display: block; margin-top: 4px; }
+.discount-plot > svg { display: block; margin-top: 14px; width: 100%; }
+.discount-plot .split { display: flex; margin-top: 0; font-size: 12px; }
+.plot-key, .plot-key span { display: flex; align-items: center; }
+.plot-key { margin-top: 8px; flex-wrap: wrap; gap: 8px 18px; font-weight: 650; color: var(--green); font-size: 13px; }
+.plot-key span::before { content: ""; width: 17px; border-top: 3px solid #097464; margin-right: 6px; }
+.plot-key span + span { color: #864b0f; }
+.plot-key span + span::before { border-top: 2px dashed #ac6217; }
+.payoff-panel, .payoff-questions { padding: clamp(18px, 2vw, 27px); }
+.payoff-questions .notes { font-size: 14px; }
+.payoff-questions h2 { font-size: 18px; }
+.payoff-panel h2 { display: flex; gap: 9px; align-items: center; }
+.payoff-panel .figure-list { margin-block: 16px; }
+.payoff-panel input[type="range"] { width: 100%; height: 36px; margin: 0; cursor: pointer; accent-color: var(--green); }
+.payoff-select { margin-top: 17px; font-size: 15px; }
+.payoff-select strong { background: var(--mint); color: var(--green); border-radius: 7px; padding: 4px 9px; }
+.payoff-panel > div:last-child { border-top: 1px solid var(--line); padding-top: 15px; }
+.payoff-panel > div:last-child strong { font-size: 20px; letter-spacing: -.025em; }
+.payoff-note { display: flex; gap: 7px; }
+.payoff-note svg { margin-top: 2px; }
+.discount-limits { margin-top: 16px; }
+@media (max-width: 870px) {
+  .discount-page .finance-grid > .stack { display: contents; }
+  .discount-page .payoff-questions { order: 1; }
+}
+@media (max-width: 390px) {
+  .discount-page .loan-inputs .fields.two { grid-template-columns: 100%; }
+}
+@media print {
+  .discount-page .finance-grid > .stack { display: none; }
+  .discount-context { margin: 0 0 8pt; font-size: 10pt; }
+  .discount-page .payment-display :is(em, .kicker, p) { color: var(--ink); }
+  .discount-page .payment-display h2 { font-size: 17pt; }
+  .discount-page .discount-plot { margin: 3pt 7pt; padding-top: 6pt; font-size: 10pt; }
+  .discount-page .plot-key { font-size: 9pt; gap: 3pt 9pt; }
+  .discount-plot > svg { margin-top: 3pt; }
+  .discount-page .payoff-panel { break-inside: avoid; padding: 8pt 12pt; }
+  .discount-page .payoff-panel .figure-list, .discount-page .payoff-select { margin-block: 5pt; }
+  .discount-page .payoff-panel .figure-list > div { padding-block: 3pt; font-size: 10pt; }
+  .payoff-panel > div:last-child { padding-top: 6pt; }
+  .discount-page .discount-limits { margin-block: 6pt 0; }
+  .discount-page .loan-result { grid-template-columns: 47fr 53fr; align-items: start; }
+  .discount-page .loan-figures { display: contents; }
+  .discount-page .loan-figures .figure-list { grid-area: 1 / 2 / 3 / 3; align-self: center; padding: 7pt; }
+  .discount-page .loan-figures .figure-list > div { padding-block: 6pt; }
+}

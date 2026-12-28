@@ -1,0 +1,14 @@
+.transfer-title { display: flex; align-items: center; gap: 12px; color: var(--deep); }
+.transfer-title > svg { color: var(--green); width: 24px; height: 24px; }
+.transfer .disclosure code {
+  padding: 4px; font: 13px/1.6 ui-monospace, monospace; background: #edf4ef;
+  border-radius: 5px; overflow-wrap: anywhere;
+}
+.transfer .disclosure > .stack { font-size: 14px; gap: 9px; }
+.transfer .inbox-message { padding-top: 16px; gap: 9px; }
+.transfer .inbox-message:has([open]) .inbox-summary { display: none; }
+.transfer .inbox-summary { white-space: pre-line; }
+.transfer .inbox-message .quote-text { margin-inline: 14px; }
+.transfer .inbox-local { padding: 13px; border-radius: 12px; background: #eef6f1; }
+.transfer-title h3 { font-size: 21px; letter-spacing: -.5px; }
+.transfer-title h3:focus { outline-offset: 3px; }

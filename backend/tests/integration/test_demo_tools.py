@@ -13,7 +13,14 @@ from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.demo import DemoSafetyError, main, preflight_demo, reset_demo
+from app.demo import (
+    DemoSafetyError,
+    PreflightCheck,
+    PreflightReport,
+    main,
+    preflight_demo,
+    reset_demo,
+)
 from app.persistence.db import build_engine, create_schema
 from app.persistence.models import Base, PurchaseRun
 from app.providers.followup_drafting import OpenAIFollowupDrafter
@@ -35,6 +42,7 @@ def _settings(
     application_database = tmp_path / "out_the_door.db"
     return Settings(
         environment=environment,
+        demo_mode="live",
         database_url=(
             database_url
             if database_url is not None
@@ -131,9 +139,8 @@ def _seed_checkpoint_database(path: Path) -> None:
         )
 
 
-def _check_map(report: object) -> dict[str, object]:
-    checks = getattr(report, "checks")
-    return {check.name: check for check in checks}
+def _check_map(report: PreflightReport) -> dict[str, PreflightCheck]:
+    return {check.name: check for check in report.checks}
 
 
 def test_expected_fixture_path_searches_ancestors_in_docker_layout(
@@ -260,6 +267,7 @@ def test_preflight_rejects_drifted_checkpoint_schema_and_reset_repairs_it(
             "checkpoint_ns",
             "checkpoint_id",
             "task_id",
+            "task_path",
             "idx",
             "channel",
             "type",
@@ -501,3 +509,90 @@ def test_missing_model_key_is_truthful_not_ready_and_cli_returns_nonzero(
     output = capsys.readouterr().out
     assert "FAIL  model credential configured" in output
     assert output.rstrip().endswith("NOT READY canonical demo")
+
+
+def test_init_creates_both_databases_on_a_fresh_checkout_without_a_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path, with_model_key=False).model_copy(
+        update={"demo_mode": "sample"}
+    )
+    monkeypatch.setattr("app.demo.get_settings", lambda: settings)
+    assert not preflight_demo(settings).ready
+    assert main(["init"]) == 0
+    assert preflight_demo(settings).ready
+
+
+def test_init_preserves_demo_purchases_and_existing_checkpoint_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path)
+    _seed_application_database(settings)
+    _seed_checkpoint_database(settings.langgraph_checkpoint_path)
+    monkeypatch.setattr("app.demo.get_settings", lambda: settings)
+    assert main(["init"]) == 0
+    assert main(["init"]) == 0
+    assert preflight_demo(settings).ready
+    engine = build_engine(settings.database_url)
+    try:
+        with Session(engine) as session:
+            assert session.get(PurchaseRun, "stale-purchase").goal == "stale"
+    finally:
+        engine.dispose()
+    with sqlite3.connect(settings.langgraph_checkpoint_path) as connection:
+        assert connection.execute(
+            "SELECT task_id, task_path FROM writes"
+        ).fetchall() == [("task", "")]
+        assert connection.execute("SELECT thread_id FROM checkpoints").fetchall() == [
+            ("thread",)
+        ]
+
+
+def test_init_keeps_the_same_local_only_safety_guards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _settings(tmp_path, environment="production")
+    monkeypatch.setattr("app.demo.get_settings", lambda: settings)
+    assert main(["init"]) == 1
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "https://user:sentinel@example.com",
+        "https://example.com/?token=sentinel",
+        "http://example.com/#sentinel",
+        "http://example.com:sentinel",
+        "http://example.com:89000/",
+        "https://:8000",
+    ],
+)
+def test_preflight_rejects_invalid_or_private_origins_without_echoing_them(
+    tmp_path: Path, target: str
+) -> None:
+    report = preflight_demo(_settings(tmp_path), frontend_api_target=target)
+    assert _check_map(report)["frontend API target"].status == "FAIL"
+    assert "sentinel" not in report.render()
+
+
+def test_preflight_reports_only_the_origin_for_a_proxy_with_a_path(
+    tmp_path: Path,
+) -> None:
+    report = preflight_demo(
+        _settings(tmp_path), frontend_api_target="http://example.com/sentinel"
+    )
+    checked = _check_map(report)["frontend API target"]
+    assert checked.status == "PASS" and checked.detail == "http://example.com"
+    assert "sentinel" not in report.render()
+
+
+def test_preflight_reports_the_same_proxy_override_as_vite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VITE_API_BASE_URL", "http://localhost:8000")
+    monkeypatch.setenv("OTD_API_TARGET", "http://127.0.0.1:8004")
+    report = preflight_demo(_settings(tmp_path))
+    checked = _check_map(report)["frontend API target"]
+    assert checked.status == "PASS"
+    assert checked.detail == "http://127.0.0.1:8004"

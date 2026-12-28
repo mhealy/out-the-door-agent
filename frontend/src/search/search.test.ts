@@ -179,6 +179,15 @@ describe("optional on-device quick fill always returns to editable filters", () 
       max_mileage: 30000, preferred: ["Third row"], required: ["AWD"],
     });
   });
+  it("keeps the ZIP, radius and strict travel rule across requests until they are explicitly changed", () => {
+    const prior = parseSentence("New SUV under 25 miles from 02116", toDraft(dealer));
+    const next = parseSentence("Used Honda CR-V", prior);
+    expect(toSearch(next).filters).toMatchObject({
+      zip_code: "02116", radius: 25, under_radius: true, condition: "used", body: null,
+    });
+    expect(toSearch(parseSentence("Used Honda CR-V within 30 mi", next)).filters)
+      .toMatchObject({ zip_code: "02116", radius: 30, under_radius: false });
+  });
   it("asks whether a small unqualified mileage is travel or an odometer", () => {
     const text = "new SUV, under 200 miles";
     expect(() => parseSentence(text, toDraft(sample))).toThrow(/radius.*odometer/i);

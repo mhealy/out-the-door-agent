@@ -282,7 +282,9 @@ npm run test:inventory
 The browser tests launch an isolated API on `8174` and a production frontend
 on `5177`. Set `OTD_CHROMIUM` to an existing Chromium executable to use it
 instead of installing the Playwright browser. CI also tests the two Compose
-images together. The separate inventory journey on ports 8178 and 5178
+images together. To replay just the 24 labeled buyer requests on phone and
+desktop, use `npm run test:e2e -- search-goals.spec.ts`.
+The separate inventory journey on ports 8178 and 5178
 changes a fictional dealer file and uses an in-process provider simulation.
 Default tests exclude paid evaluations.
 

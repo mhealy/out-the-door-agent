@@ -443,9 +443,17 @@ run the following commands.
 
 ```sh
 npm test -- src/search
-npm run test:e2e -- dealer-search.spec.ts
+npm run test:e2e -- dealer-search.spec.ts search-goals.spec.ts
 npm run test:inventory
 ```
+
+The [24 scripted goals](../frontend/e2e/search-goals.spec.ts) enter real
+sentences through the app on desktop and phone. Expected stock numbers
+are listed in the test, independently of the ranking logic. Each goal
+checks all 15 fictional ads, the first visible lead, and which cars a
+buyer can review. The first eight also appear in the offline exercise.
+This checks known examples. It cannot measure success rates for buyers,
+actual dealer stock or arbitrary language.
 
 The last command starts a separate loopback harness. It writes a temporary
 fictional CSV, simulates changed or missing records, and substitutes a local

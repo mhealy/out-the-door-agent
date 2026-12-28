@@ -495,7 +495,8 @@ test("listing, dealer reply, review, revision, backup, deletion and restore", as
   await expect(row).toContainText("Check figures");
   await row.click();
   await expect(dialog(page)).toContainText("Previous quotes");
-  await expect(dialog(page).locator("summary")).toContainText("$27,125");
+  const history = dialog(page).locator("section").filter({ has: page.getByRole("heading", { name: "Previous quotes" }) });
+  await expect(history.locator("summary")).toContainText("$27,125");
   await button(page, "Close").click();
   const url = page.url();
   await button(page, "My garage").click();

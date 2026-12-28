@@ -244,6 +244,89 @@ test("a delayed or failed page cannot displace a newer choice or lose picks", as
   await expect(page.getByRole("article").first()).toContainText("S-127");
 });
 
+test("review an earlier page from a comparison without losing the last page or the other car", async ({ page }) => {
+  const checks: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/inventory/recheck")) checks.push(r.postDataJSON().previous.stock);
+  });
+  await search(page, "large");
+  await listing(page, "S-000").getByRole("button", { name: /Compare/ }).click();
+  const jump = page.getByLabel("Results page", { exact: true });
+  await jump.selectOption("3");
+  await listing(page, "S-127").getByRole("button", { name: /Compare/ }).click();
+  const compare = button(page, "Compare 2 cars");
+  await compare.click();
+  const choice = dialog(page).getByRole("button", { name: "Review Summit S-000" });
+  await expect(choice).toBeVisible();
+  expect(checks).toEqual([]);
+  await choice.click();
+  await expect(text(page)).toHaveValue(/1TEST2345T0000000.*S-000/);
+  await expect(text(page)).not.toHaveValue(/S-127|31000|77002/);
+  await expect(dialog(page)).toHaveCount(1);
+  await button(page, "Back to results").click();
+  await expect(jump).toHaveValue("3");
+  await expect(compare).toBeFocused();
+  await compare.click();
+  await button(page, "Review Summit S-127").click();
+  await expect(text(page)).toHaveValue(/1TEST2345T0000127.*S-127/);
+  await expect(dialog(page)).toContainText("$26,700");
+  await button(page, "Save to garage").click();
+  await expect(dialog(page)).toContainText("Nothing was sent.");
+  expect(checks).toEqual(["S-000", "S-127", "S-127"]);
+  await button(page, "Keep looking").click();
+  await expect(jump).toHaveValue("3");
+  await expect(listing(page, "S-127")).toContainText("Saved");
+});
+
+test("comparison honors display restrictions and rechecks a sale by seller even for a shared VIN", async ({ page }) => {
+  const pair = async () => {
+    for (const dealer of ["Summit", "Brookside"]) {
+      await listing(page, dealer).getByRole("button", { name: /Compare/ }).click();
+    }
+    await button(page, "Compare 2 cars").click();
+  };
+  await search(page, "incomplete_pair");
+  await pair();
+  await expect(dialog(page)).toContainText("Partial results");
+  await expect(dialog(page)).toContainText("Viewing only");
+  await expect(dialog(page).getByRole("button", { name: /^Review/ })).toHaveCount(0);
+  const link = dialog(page).getByRole("link", { name: /View ad.*Brookside B-114/ });
+  await expect(link).toHaveAttribute("rel", /noreferrer/);
+  await expect(link).toHaveAttribute("href", "https://brookside.example.test/b-114");
+  await page.keyboard.press("Escape");
+  await search(page, "second");
+  await pair();
+  await expect(dialog(page)).toContainText("same vehicle");
+  await scenario(page, "sold");
+  await button(page, "Review Summit S-216").click();
+  await expect(dialog(page)).toContainText("sold or removed");
+  await expect(text(page)).toHaveCount(0);
+  await expect(button(page, "Save to garage")).toHaveCount(0);
+});
+
+test("comparison handles three practice cars and cannot ask for an excluded car", async ({ page }) => {
+  await page.goto("/search");
+  await button(page, "Change source").click();
+  await dialog(page).getByRole("button", { name: /^Practice market/ }).click();
+  await button(page, "Search practice cars").click();
+  for (const dealer of ["Brookside", "Summit", "Copper Hill"]) {
+    await listing(page, dealer).getByRole("button", { name: /Compare/ }).click();
+  }
+  await button(page, "Out the door").click();
+  await button(page, "Compare 3 cars").click();
+  await dialog(page).getByLabel("Show differences only").check();
+  await expect(dialog(page).getByRole("button", { name: /^Review Brookside/ })).toHaveCount(0);
+  await expect(dialog(page).getByRole("button", { name: /^Review / })).toHaveCount(2);
+  await expect(dialog(page)).toContainText("Trade-in required");
+  await expectAccessible(page);
+  await button(page, "Review Summit S-216").click();
+  await expect(dialog(page)).toContainText("Nothing was sent.");
+  await expect(dialog(page)).toContainText("S-216");
+  await expect(button(page, "Save to garage")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Compare 3 cars")).toBeFocused();
+});
+
 test("the consent preview shows supported common names and resets when a choice changes", async ({ page }) => {
   let searches = 0;
   page.on("request", (request) => { if (request.url().endsWith("/inventory/search")) searches++; });

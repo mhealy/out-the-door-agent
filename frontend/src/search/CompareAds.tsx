@@ -1,8 +1,9 @@
 import { Fragment, useState } from "react";
 import { dateTimeText, Modal, money } from "../garage/ui";
-import type { Candidate, Filters } from "./api";
+import type { Candidate, Filters, Report } from "./api";
 import { adLabel, availability, budgetPosition, distance, feeRoom, groupText, identity } from "./facts";
-import { budgetLabel } from "./filters";
+import { budgetLabel, sourceName } from "./filters";
+import { canReview, ListingAction } from "./ListingAction";
 import { priceTerms, referenceLine, vehicle } from "./listings";
 
 type Field = [label: string, read: (row: Candidate) => string, caution?: (row: Candidate) => boolean];
@@ -19,10 +20,12 @@ function priorities(filters: Filters): Field[] {
   return rows;
 }
 
-export default function CompareAds({ list, filters, close, sample }: {
-  list: Candidate[]; filters: Filters; close: () => void; sample: boolean;
+export default function CompareAds({ list, filters, close, report, review }: {
+  list: Candidate[]; filters: Filters; close: () => void; report: Report; review: (row: Candidate) => void;
 }) {
   const [differences, toggle] = useState(false);
+  const sample = report.source === "sample";
+  const actions = list.some((row) => canReview(row, report) || row.ad.url);
   const facts: Field[] = [
     ["Advertised", (row) => row.ad.price ? money(row.ad.price) : "Unknown"],
     ["Price terms", (row) => priceTerms(row.ad)],
@@ -51,9 +54,12 @@ export default function CompareAds({ list, filters, close, sample }: {
   }
   const fields = facts.map(([field, read, caution]) => ({ field, values: list.map(read), caution }))
     .filter(({ field, values }) => !differences || field === "Price terms" || new Set(values).size > 1);
-  return <Modal title="Compare listings" eyebrow={sample ? "Practice · fictional cars" : "Dealer ads"} onClose={close} wide>
+  return <Modal title="Compare listings" eyebrow={sample ? "Practice · fictional cars" : sourceName[report.source]} onClose={close} wide>
     <div className="modal-body stack">
-      <div className="find-note">{budgetLabel(filters)}. These ads don’t change the ranked quotes in your garage.</div>
+      <div className="find-note">
+        <p>{budgetLabel(filters)}. These ads don’t change the ranked quotes in your garage.</p>
+        {!sample && !report.can_save && <p>{report.status === "partial" && "Partial results · "}Viewing only. Check availability and terms with the seller.</p>}
+      </div>
       {list.some((row) => row.shared_vin) && <p className="find-warning">Check the VIN. Another seller may be advertising the same vehicle.</p>}
       <label className="find-diff"><input type="checkbox" checked={differences} onChange={(e) => toggle(e.target.checked)}/>
         Show differences only</label>
@@ -64,6 +70,9 @@ export default function CompareAds({ list, filters, close, sample }: {
             <span>{ad.stock || (ad.vin ? "…" + ad.vin.slice(-6) : vehicle(ad))}</span>
             <span className="find-badge">{groupText[group]}</span>
           </div>)}</div>
+        {actions && <div className="find-columns find-actions">{list.map((row, i) =>
+          <div key={i}><ListingAction row={row} report={report} compact review={() => review(row)}/></div>
+        )}</div>}
         {fields.map(({ field, values, caution }) => <Fragment key={field}>
           <h3>{field}</h3>
           <div className="find-columns">{values.map((value, i) =>

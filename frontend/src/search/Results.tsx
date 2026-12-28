@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Split, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, MapPin, MinusCircle, Plus, Split, Undo2, X } from "lucide-react";
 import { cents, type Plan } from "../garage/model";
 import { Alert, dateTimeText, money } from "../garage/ui";
 import { adKey, type Ad, type Adjustment, type Candidate, type Filters, type Group, type Report } from "./api";
@@ -13,6 +13,7 @@ import { sourceName } from "./filters";
 import { adLabel, availability, distance, feeRoom, groupText, identity, moneyGap } from "./facts";
 import { orders, type Sort } from "./sort";
 import { NextPage, PageControls, useDealerPages } from "./DealerPages";
+import { canReview, DealerLink, ListingAction } from "./ListingAction";
 import CompareAds from "./CompareAds";
 
 export const statusText = {
@@ -48,12 +49,6 @@ export function ListingFacts({ row, filters }: { row: Candidate; filters: Filter
   </dl>;
 }
 
-function DealerLink({ ad }: { ad: Ad }) {
-  return ad.url && <a className="text-btn" href={ad.url} target="_blank" rel="noreferrer noopener">
-    Open listing<ExternalLink aria-hidden/>
-  </a>;
-}
-
 function SavedStatus({ ad, plan }: { ad: Ad; plan: Plan }) {
   const records = duplicates(plan, ad);
   const saved = records.find((record) => record.kind !== "shared");
@@ -81,7 +76,7 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
     ["Preferred " + row.preferences.join(", ")] :
     row.confirmed.filter((x) => !["Vehicle choice", "Ad fits", "Written total fits", "Within radius", "New", "Used"].includes(x))
     : [...row.conflicts, ...row.missing].filter((text) => !inactive || text !== availability[ad.availability] + ".");
-  const canAsk = (report.can_save || sample) && row.reviewable;
+  const canAsk = canReview(row, report);
   const allowance = !total && feeRoom(filters, ad);
   const ident = adLabel(ad);
   return <article aria-label={ident} className={"find-card card find-" + group}>
@@ -144,9 +139,7 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
           disabled={!picked && full} aria-label={"Compare " + ident} aria-pressed={picked}>
           {picked ? <Check aria-hidden/> : <Plus aria-hidden/>}Compare
         </button>}
-        {canAsk ? <button className={"btn " + (group === "match" ? "primary" : "tinted")} onClick={review}>
-          Review car<ArrowRight aria-hidden/>
-        </button> : !inactive && ad.url && <DealerLink ad={ad}/>}
+        <ListingAction row={row} report={report} review={review}/>
       </div>
     </div>
   </article>;
@@ -314,7 +307,8 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       {" "}Counts refer to ads. A vehicle may be listed by more than one seller.
       {" "}{sample ? "Illustrations, distances and replies are fictional." : "Illustrations aren’t dealer photos. Distances are straight-line ZIP estimates."}
     </p>
-    {compare && <CompareAds list={shortlist} close={() => show(false)} filters={filters} sample={sample}/>}
+    {compare && <CompareAds list={shortlist} close={() => show(false)} filters={filters} report={report}
+      review={(row) => { show(false); review(row); }}/>}
     {equipment && <EquipmentBrowser items={coverage} total={leads} filters={filters} partial={partial} close={() => checkFeatures(false)}
       review={(next) => { checkFeatures(false); edit(next); }}/>}
     {browse && catalog && <ModelBrowser catalog={catalog} partial={partial} years={yearWindow} close={() => openCatalog(false)}

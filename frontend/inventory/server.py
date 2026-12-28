@@ -13,7 +13,8 @@ import httpx
 import uvicorn
 
 Scenario = Literal[
-    "listed", "raised", "replaced", "sold", "stale", "second", "offline", "malformed", "large"
+    "listed", "raised", "replaced", "sold", "stale", "second", "offline",
+    "malformed", "incomplete_pair", "large",
 ]
 VIN = "1TEST2345T0000001"
 
@@ -60,7 +61,7 @@ def snapshot(path: Path, state: Scenario):
                 })
             return
         writer.writerow(ad)
-        if state == "second":
+        if state in {"second", "incomplete_pair"}:
             writer.writerow({
                 **ad,
                 "dealer_id": "D2",
@@ -71,7 +72,7 @@ def snapshot(path: Path, state: Scenario):
                 "price_terms": "conditional",
                 "price_note": "Trade-in required",
             })
-        if state == "malformed":
+        if state in {"malformed", "incomplete_pair"}:
             writer.writerow({**ad, "listing_id": "L3", "price": "invalid"})
 
 

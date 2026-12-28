@@ -121,12 +121,16 @@ notes, links and drafts stay in this browser and purchase backups.
    to jump to any range or continue from the bottom of the list.
    **Compare** two or three ads, even from different pages or tabs.
    **Show differences only** keeps price conditions and seller identities
-   visible. Sorting and comparing use no commercial requests and have no
+   visible. Choose **Review** under the seller to check an eligible car
+   without finding its page again. **View ad** opens the seller’s page
+   in a new tab when a direct review is unavailable and the seller provided
+   a link. Sorting and comparing use no commercial requests and have no
    effect on the ranking of written quotes. If a page fails, retry it
    without losing picks. If the snapshot changes, reload the same filters
    and choose again. Saved offers stay in the garage.
 7. Open **Review car** on an eligible practice or save-enabled partner
-   listing. Check the dealer, VIN or stock number, amount and conditions.
+   listing, or **Review** in a comparison. Check the dealer, VIN or stock
+   number, amount and conditions.
    A changed listing needs another review. A different car, removed stock,
    conflicting seller ads, a failed refresh or partial coverage stops the save.
    A report can contain multiple sellers for one VIN or reused stock numbers.

@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -27,10 +27,27 @@ class Settings(BaseSettings):
     followup_drafting_model: str = "gpt-5.6"
     research_synthesis_model: str = "gpt-5.6"
     openai_api_key: SecretStr | None = None
+    # Read-only inventory is independent of the guided demo and any model.
+    inventory_csv: str = ""
+    inventory_allow_save: bool = False
+    autodev_enabled: bool = False
+    autodev_api_key: SecretStr | None = None
+    autodev_monthly_limit: int = Field(default=0, ge=0, le=1000)
+
+    @property
+    def autodev_available(self) -> bool:
+        return bool(
+            self.autodev_enabled
+            and self.autodev_monthly_limit
+            and self.autodev_api_key
+            and self.autodev_api_key.get_secret_value().strip()
+        )
 
     @property
     def ai_available(self) -> bool:
-        return bool(self.openai_api_key and self.openai_api_key.get_secret_value().strip())
+        return bool(
+            self.openai_api_key and self.openai_api_key.get_secret_value().strip()
+        )
 
 
 @lru_cache

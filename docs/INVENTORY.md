@@ -238,7 +238,12 @@ geographic coverage and whether the host permits outbound HTTPS to
    a single first attempt. Both the flag and positive limit are required.
    Restart the backend. Confirm **Auto.dev** under the source picker.
    This confirms configuration only.
-3. Choose one page, a permitted US ZIP and radius. Check the shared make,
+3. Open the search filters to see how many requests remain on this server
+   this UTC month. That read costs no provider call and reserves no slot.
+   A simultaneous search can still consume the last available request.
+   If a saved search needs more pages than remain, explicitly reduce the
+   page count or choose another source. No retry runs automatically.
+   Choose one page, a permitted US ZIP and radius. Check the shared make,
    model and condition, then confirm the disclosure and run the search.
    The provider receives those supported fields plus pagination, sort and
    coverage options. The request omits budget, mileage preference, equipment,

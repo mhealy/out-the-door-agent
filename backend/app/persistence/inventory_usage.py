@@ -10,6 +10,20 @@ from app.domain.dealer_search import Status
 from app.persistence.models import InventoryUsage
 
 
+def calls_left(engine: Engine, limit: int, now: datetime) -> int | None:
+    """Advisory local balance. Only reserve_call can authorize a fetch."""
+    if engine.dialect.name != "sqlite":
+        return None
+    month = now.astimezone(UTC).strftime("%Y-%m")
+    table = InventoryUsage.__table__
+    try:
+        with engine.connect() as conn:
+            used = conn.scalar(select(table.c.calls).where(table.c.month == month))
+        return max(0, limit - (used or 0))
+    except SQLAlchemyError:
+        return None
+
+
 def reserve_call(engine: Engine, limit: int, now: datetime) -> Status | None:
     if limit <= 0:
         return "quota"

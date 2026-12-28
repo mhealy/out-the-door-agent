@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from app.config import Settings
 from app.domain.dealer_search import Filters, Lookup, Search
 from app.persistence.db import build_engine, create_schema
-from app.persistence.inventory_usage import reserve_call
+from app.persistence.inventory_usage import calls_left, reserve_call
 from app.providers.autodev import AutoDev
 from app.services.dealer_search import search_ads
 
@@ -324,15 +324,23 @@ def test_quota_persists_across_sessions_and_is_atomic_and_fails_closed(tmp_path)
     url = "sqlite:///" + str(tmp_path / "quota.db")
     engine = build_engine(url)
     assert reserve_call(engine, 2, NOW) == "unavailable"
+    assert calls_left(engine, 2, NOW) is None
     create_schema(engine)
+    assert calls_left(engine, 2, NOW) == 2
+    assert calls_left(engine, 2, NOW) == 2
     with ThreadPoolExecutor(max_workers=8) as pool:
         attempts = list(pool.map(lambda _: reserve_call(engine, 2, NOW), range(12)))
     assert attempts.count(None) == 1 and attempts.count("rate_limited") == 11
+    assert calls_left(engine, 2, NOW) == 1
     assert reserve_call(engine, 2, NOW + timedelta(milliseconds=100)) == "rate_limited"
     engine.dispose()
     engine = build_engine(url)
     assert reserve_call(engine, 2, NOW + timedelta(milliseconds=300)) is None
     assert reserve_call(engine, 2, NOW + timedelta(seconds=1)) == "quota"
+    assert calls_left(engine, 2, NOW) == 0
+    assert calls_left(engine, 1, NOW) == 0
+    assert calls_left(engine, 10, NOW) == 8
+    assert calls_left(engine, 2, NOW + timedelta(seconds=3)) == 2
     assert reserve_call(engine, 2, NOW + timedelta(seconds=3)) is None
     assert reserve_call(engine, 0, NOW + timedelta(seconds=4)) == "quota"
     engine.dispose()

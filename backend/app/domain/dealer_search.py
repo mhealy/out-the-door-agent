@@ -326,10 +326,16 @@ class Results(Model):
     catalog: Catalog | None = None
 
 
+class CallBudget(Model):
+    limit: int
+    remaining: int
+
+
 class Sources(Model):
     dealer: bool
     dealer_save: bool
     autodev: bool
+    autodev_budget: CallBudget | None = None
     practice_zip: Zip
 
 

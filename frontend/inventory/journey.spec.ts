@@ -170,6 +170,9 @@ test("a capped third-party search needs fresh consent, opens no photos and store
   await dialog(page).getByRole("button", { name: /^Auto\.dev/ }).click();
   await dialog(page).getByLabel("ZIP code").fill("77002");
   await dialog(page).getByLabel("Price limit").fill("31500");
+  const left = async () => Number((await dialog(page).getByText(/of 100 requests left/).innerText()).match(/(\d+) of 100/)![1]);
+  const start = await left();
+  expect(start).toBeGreaterThan(2);
   await button(page, "Search Auto.dev").click();
   await expect(dialog(page).getByRole("alert")).toContainText("confirm this search");
   const consent = dialog(page).getByRole("checkbox", { name: /Allow this Auto.dev search/ });
@@ -190,6 +193,7 @@ test("a capped third-party search needs fresh consent, opens no photos and store
   await dialog(page).getByRole("checkbox", { name: /Any year and trim/ }).check();
   await button(page, "Review 1 choice").click();
   await expect(consent).not.toBeChecked();
+  expect(await left()).toBe(start - 2);
   await expect(dialog(page).getByLabel("Model", { exact: true })).toHaveValue("Cove");
   await page.keyboard.press("Escape");
   expect(queries).toHaveLength(1);
@@ -198,6 +202,7 @@ test("a capped third-party search needs fresh consent, opens no photos and store
   await expectAccessible(page);
   await button(page, "Refresh results").click();
   await expect(consent).not.toBeChecked();
+  expect(await left()).toBe(start - 2);
   await page.keyboard.press("Escape");
   await button(page, "Save search").click();
   await button(page, "Save filters").click();
@@ -208,4 +213,38 @@ test("a capped third-party search needs fresh consent, opens no photos and store
   await expect(consent).not.toBeChecked();
   expect(queries).toHaveLength(1);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/Bay Park|1TEST|P-032|allow_external/);
+  await page.keyboard.press("Escape");
+  for (const [budget, warning] of [
+    [{ remaining: 1, limit: 100 }, "Reduce the pages"],
+    [{ remaining: 0, limit: 100 }, "monthly search limit"],
+    [undefined, "check the remaining requests"],
+  ] as const) {
+    await page.route("**/inventory/sources", (route) => route.fulfill({ json: {
+      autodev: true, practice_zip: "77002", dealer: true, dealer_save: true, autodev_budget: budget,
+    } }));
+    await button(page, "Saved searches").click();
+    await dialog(page).getByRole("button", { name: /All vehicles/ }).first().click();
+    await expect(dialog(page)).toContainText(warning);
+    await expect(button(page, "Search Auto.dev")).toBeDisabled();
+    await expect(consent).toBeDisabled();
+    if (budget?.remaining === 1) {
+      await dialog(page).getByLabel("Pages to check").selectOption("1");
+      await expect(consent).toBeEnabled();
+      await expect(consent).not.toBeChecked();
+    }
+    await page.keyboard.press("Escape");
+    await page.unroute("**/inventory/sources");
+  }
+  await page.route("**/inventory/sources", (route) => route.fulfill({ json: {
+    autodev: false, practice_zip: "77002", dealer: true, dealer_save: true,
+  } }));
+  await button(page, "Saved searches").click();
+  await dialog(page).getByRole("button", { name: /All vehicles/ }).first().click();
+  await expect(dialog(page)).toContainText("Auto.dev is off");
+  await button(page, "Use dealer feed").click();
+  await expect(dialog(page).getByLabel("ZIP code")).toHaveValue("77002");
+  await expect(dialog(page).getByLabel("Price limit")).toHaveValue("31500");
+  await expect(consent).toHaveCount(0);
+  await expect(button(page, "Search dealer feed")).toBeEnabled();
+  expect(queries).toHaveLength(1);
 });

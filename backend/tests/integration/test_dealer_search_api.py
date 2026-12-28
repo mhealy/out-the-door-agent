@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings, get_settings
 from app.domain.dealer_search import InventoryPage
 from app.main import create_app
+from app.persistence.db import build_engine, create_schema
 from app.providers.autodev import AutoDev
 from app.providers.dealer_feed import COLUMNS
 
@@ -263,6 +264,38 @@ def test_validation_omits_private_input_and_does_not_reach_the_provider(
         and "Touring" not in calls[0].model_dump_json()
     )
     assert not result["can_save"]
+
+
+def test_checking_the_local_budget_is_free_and_failed_requests_count(
+    market, tmp_path, monkeypatch
+):
+    client, config, _ = market
+    engine = build_engine("sqlite:///" + str(tmp_path / "calls.db"))
+    monkeypatch.setattr("app.api.inventory.engine", engine)
+    config.autodev_enabled = True
+    config.autodev_monthly_limit = 1
+
+    def remaining():
+        response = client.get("/inventory/sources")
+        assert response.headers["cache-control"] == "no-store"
+        assert "invented-example" not in response.text
+        return response.json().get("autodev_budget")
+
+    assert remaining() is None
+    create_schema(engine)
+    assert remaining() == remaining() == {"limit": 1, "remaining": 1}
+    query = SEARCH | {"source": "autodev", "allow_external": True}
+
+    async def failure(self, criteria):
+        return InventoryPage(status=self.reserve() or "unavailable", observed_at=NOW)
+
+    monkeypatch.setattr(AutoDev, "search", failure)
+    assert post(client, query)["status"] == "unavailable"
+    assert remaining() == {"limit": 1, "remaining": 0}
+    assert post(client, query)["status"] == "quota"
+    config.autodev_enabled = False
+    assert remaining() is None
+    engine.dispose()
 
 
 def test_display_cap_never_changes_counts_or_creates_a_different_offer(market):

@@ -10,6 +10,7 @@ from app.api.buyer import BuyerRoute
 from app.config import Settings, get_settings
 from app.domain.dealer_search import (
     Ad,
+    CallBudget,
     InventoryPage,
     Lookup,
     Recheck,
@@ -19,7 +20,7 @@ from app.domain.dealer_search import (
     Sources,
 )
 from app.persistence.db import engine
-from app.persistence.inventory_usage import reserve_call
+from app.persistence.inventory_usage import calls_left, reserve_call
 from app.providers.autodev import AutoDev
 from app.providers.dealer_feed import DealerFeed, utcnow
 from app.providers.inventory import InventorySearch
@@ -31,13 +32,20 @@ router = APIRouter(prefix="/inventory", tags=["inventory"], route_class=BuyerRou
 Config = Annotated[Settings, Depends(get_settings)]
 
 
-@router.get("/sources")
+@router.get("/sources", response_model_exclude_none=True)
 def sources(settings: Config) -> Sources:
     dealer = bool(settings.inventory_csv.strip())
+    budget = None
+    if settings.autodev_available:
+        limit = settings.autodev_monthly_limit
+        remaining = calls_left(engine, limit, utcnow())
+        if remaining is not None:
+            budget = CallBudget(limit=limit, remaining=remaining)
     return Sources(
         dealer=dealer,
         dealer_save=dealer and settings.inventory_allow_save,
         autodev=settings.autodev_available,
+        autodev_budget=budget,
         practice_zip=PRACTICE_ZIP,
     )
 
@@ -45,15 +53,14 @@ def sources(settings: Config) -> Sources:
 def _provider(
     query: Search, settings: Settings
 ) -> InventorySearch[Lookup, InventoryPage] | None:
-    flags = sources(settings)
     if query.source == "sample":
         return PracticeMarket()
-    if query.source == "dealer" and flags.dealer:
+    if query.source == "dealer" and settings.inventory_csv.strip():
         return DealerFeed(Path(settings.inventory_csv))
     if (
         query.source == "autodev"
         and query.allow_external
-        and flags.autodev
+        and settings.autodev_available
         and settings.autodev_api_key
     ):
         return AutoDev(

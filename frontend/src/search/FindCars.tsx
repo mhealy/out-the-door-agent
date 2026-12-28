@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 import { Alert, Pending } from "../garage/ui";
-import { inventorySources, runSearch, type Adjustment, type Candidate, type Filters, type Report, type Search, type Sources } from "./api";
+import { sourceOptions, runSearch, type Adjustment, type Candidate, type Filters, type Report, type Search, type Sources } from "./api";
 import { applyAdjustment, undoLabel } from "./tradeoffs";
 import { budgetLabel, choicesLabel, initialSearch, referenceLabel, sourceName } from "./filters";
 import FilterDialog, { PriceBasis, type Edit } from "./FilterDialog";
@@ -78,7 +78,7 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
   const external = query.source === "autodev";
   const close = () => show(null);
   const edit = (describe = false, search = query) => show({ type: "edit", initial: { search, describe } });
-  async function run(search: Search, previous?: Undo) {
+  async function run(search: Search, previous?: Undo, approved = false) {
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
@@ -90,7 +90,7 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
     setQuery(search);
     setBefore(previous);
     try {
-      const data = await runSearch(search, controller.signal);
+      const data = await runSearch(search, controller.signal, approved);
       if (controller.signal.aborted) return;
       if (data.status === "ok" || data.status === "partial") setResponse(data);
       else warn(statusText[data.status]);
@@ -178,7 +178,8 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
             </div>
           </section>}
     </div>
-    {panel?.type === "edit" && <FilterDialog initial={panel.initial} close={close} run={(s) => void run(s)}/>}
+    {panel?.type === "edit" && <FilterDialog initial={panel.initial} close={close}
+      run={(s, approved) => void run(s, undefined, approved)}/>}
     {panel?.type === "sources" && <SourcePicker sources={sources} close={close} manual={manual} choose={(source) =>
       edit(false, query.source === source ? query : initialSearch(source))}/>}
     {(panel?.type === "saved" || panel?.type === "save") &&
@@ -189,10 +190,7 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
 }
 
 export default function FindCars(props: Props) {
-  const options = useQuery({
-    queryKey: ["inventory-sources"], queryFn: inventorySources, retry: false, gcTime: 0,
-    refetchOnWindowFocus: false, refetchOnReconnect: false,
-  });
+  const options = useQuery(sourceOptions);
   if (options.data) return <Market {...props} sources={options.data}/>;
   if (!options.error) return <Pending>Checking available sources…</Pending>;
   return <div className="find-intro card">

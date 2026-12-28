@@ -2,12 +2,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { choicesLabel, featurePriority, initialSearch, setPriority, toDraft, toSearch } from "./filters";
 import { parseSentence } from "./sentence";
 import { readSaved, removeSearch, saveSearch, searchKey } from "./saved";
+import { runSearch } from "./api";
 
 const sample = initialSearch("sample");
 const dealer = initialSearch("dealer");
 afterEach(() => localStorage.removeItem(searchKey));
 
 describe("one set of filters", () => {
+  it("cannot spend a provider request just because the submitted source is external", async () => {
+    const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected request"));
+    try {
+      const external = { ...sample, source: "autodev" as const, allow_external: true };
+      await expect(runSearch(external, new AbortController().signal)).rejects.toThrow(/confirm this search/i);
+      expect(network).not.toHaveBeenCalled();
+    } finally { network.mockRestore(); }
+  });
+
   it("keeps practice defaults separate from real searches and round trips a reviewed request", () => {
     expect(sample.filters).toMatchObject({
       zip_code: "77002", required: ["Heated seats"], price_limit: "31000",

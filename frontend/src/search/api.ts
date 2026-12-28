@@ -37,6 +37,8 @@ export type Choice = Filters["choices"][number];
 
 const sourceInfo = z.object({
   dealer: z.boolean(), dealer_save: z.boolean(), autodev: z.boolean(), practice_zip: zip,
+  autodev_budget: z.object({ limit: count.min(1).max(1000), remaining: count })
+    .refine((v) => v.remaining <= v.limit).optional(),
 });
 export type Sources = z.infer<typeof sourceInfo>;
 
@@ -143,9 +145,15 @@ export async function inventorySources() {
   return parsed.success ? parsed.data : invalid();
 }
 
-export async function runSearch(search: Search, signal: AbortSignal) {
+export const sourceOptions = {
+  queryKey: ["inventory-sources"], queryFn: inventorySources, retry: false, gcTime: 0,
+  refetchOnWindowFocus: false, refetchOnReconnect: false,
+};
+
+export async function runSearch(search: Search, signal: AbortSignal, approved = false) {
   const fields = searchSchema.parse(search);
-  const report = await request("/inventory/search", { ...fields, allow_external: search.source === "autodev" }, signal);
+  if (fields.source === "autodev" && !approved) throw new Error("Review what goes to Auto.dev and confirm this search.");
+  const report = await request("/inventory/search", { ...fields, allow_external: fields.source === "autodev" && approved }, signal);
   return readResults(report, fields.source);
 }
 

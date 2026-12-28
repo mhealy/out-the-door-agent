@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ListFilter, Plus, Search as Magnifier, TextCursorInput, X } from "lucide-react";
 import { Alert, Modal, MoneyField } from "../garage/ui";
-import type { Filters, Search } from "./api";
+import { sourceOptions, type Filters, type Search } from "./api";
 import {
   bodies, colors, conditionName, emptyChoice, featurePriority, features, initialSearch, searchSummary, setPriority,
   referenceLabel, sourceName, toDraft, toSearch, type ChoiceFields, type FilterDraft, type Priority,
@@ -49,7 +50,7 @@ function VehicleFields({ value, index, update, remove }: {
 }
 
 export type Edit = { search: Search; describe?: boolean };
-type Props = { initial: Edit; close: () => void; run: (search: Search) => void };
+type Props = { initial: Edit; close: () => void; run: (search: Search, approved: boolean) => void };
 
 export default function FilterDialog({ initial, close, run }: Props) {
   const [draft, set] = useState(() => toDraft(initial.search));
@@ -61,6 +62,19 @@ export default function FilterDialog({ initial, close, run }: Props) {
   const feedback = useRef<HTMLDivElement>(null);
   const sample = draft.source === "sample";
   const external = draft.source === "autodev";
+  // Opening a saved search checks local configuration only. Never reuse a
+  // previous consent or assume a provider still has the same monthly balance.
+  const sources = useQuery({ ...sourceOptions, enabled: !sample, refetchOnMount: "always" });
+  const budget = sources.data?.autodev_budget;
+  const checking = !sample && sources.isFetching;
+  const disconnected = !sample && sources.data && !sources.data[external ? "autodev" : "dealer"];
+  const other = external ? "dealer" : "autodev";
+  const blocked = sample ? "" : checking ? "Checking inventory settings…" :
+    sources.error || !sources.data ? "Couldn’t check inventory settings. Try again." :
+    disconnected ? sourceName[draft.source] + " is off on this server. Your saved filters are unchanged." :
+    !external ? "" : !budget ? "Couldn’t check the remaining requests. Try again." :
+    !budget.remaining ? "This server has reached its monthly search limit." :
+    draft.pages > budget.remaining ? "Reduce the pages to fit the remaining requests." : "";
   const priorities = [...draft.required, ...draft.preferred, ...draft.avoided];
   const empty = !draft.choices.length;
   function error(reason: unknown) {
@@ -81,18 +95,18 @@ export default function FilterDialog({ initial, close, run }: Props) {
     } catch (reason) { error(reason); }
   }
   function submit() {
+    if (blocked) return;
     try {
       const query = toSearch(draft);
       if (sample && query.filters.zip_code !== "77002") throw new Error("Practice distances use 77002 in Houston. Choose a connected source for other ZIP codes.");
       if (external && !share) throw new Error("Review what goes to Auto.dev and confirm this search.");
-      run(query);
+      run(query, external && share);
     } catch (reason) { error(reason); }
   }
   const problem = <div ref={feedback}>{message && <Alert>{message}</Alert>}</div>;
-  const selected = (name: keyof ChoiceFields) => draft.choices[0]?.[name];
-  const shareText = ["make", "model"].flatMap((key) => {
-    const value = selected(key as keyof ChoiceFields);
-    return value && draft.choices.every((c) => c[key as keyof ChoiceFields] === value) ? [value] : [];
+  const shareText = (["make", "model"] as const).flatMap((key) => {
+    const value = draft.choices[0]?.[key].trim();
+    return value && draft.choices.every((c) => c[key].trim() === value) ? [value] : [];
   });
   return <Modal title={typing ? "Describe a car" : "Search filters"} eyebrow={sourceName[draft.source]}
     onClose={close} wide onBack={typing ? () => { setTyping(false); warn(""); } : close}>
@@ -123,8 +137,16 @@ export default function FilterDialog({ initial, close, run }: Props) {
           <button type="button" className="btn ghost" onClick={() => describe("otd")}>Use out-the-door total</button>
         </div>}
       </div> : <div className="modal-body stack">
+        {blocked && !checking && <div className="find-caution" role="status">
+          <strong>{blocked}</strong>
+          <div className="button-line">
+            <button type="button" className="text-btn" onClick={() => { consent(false); void sources.refetch(); }}>Check again</button>
+            {sources.data?.[other] && <button type="button" className="text-btn"
+              onClick={() => update({ source: other, pages: 1 })}>Use {other === "dealer" ? "dealer feed" : "Auto.dev"}</button>}
+          </div>
+        </div>}
         <div className="split">
-          <button type="button" className="text-btn" onClick={() => { setTyping(true); warn(""); }}>
+          <button type="button" className="text-btn" onClick={() => { setTyping(true); consent(false); warn(""); }}>
             <TextCursorInput/>Describe a car
           </button>
           <button type="button" className="text-btn" onClick={() => update({
@@ -229,10 +251,15 @@ export default function FilterDialog({ initial, close, run }: Props) {
             "Auto.dev receives only the ZIP, radius, condition and supported shared make and model. Your budget and other filters stay off the provider request." :
             "No search details go to an inventory service."}</p>
           {external && <>
+            {budget && !sources.error && !checking && <div className="find-note">
+              <strong>{budget.remaining} of {budget.limit} {budget.limit === 1 ? "request" : "requests"} left on this server this month (UTC)</strong>
+              <p>Failed requests count. The provider may have a separate limit.</p>
+            </div>}
+            {draft.reference && <p className="hint">The VIN or stock number stays with OutTheDoor. Only the ads on these pages will be checked for it.</p>}
             <label className="field">Pages to check<select value={draft.pages} onChange={(e) => update({ pages: Number(e.target.value) })}>
-              {[1, 2, 3].map((n) => <option key={n} value={n}>{n} · up to {20 * n} ads</option>)}
+              {[1, 2, 3].map((n) => <option key={n} value={n} disabled={!!budget && n > budget.remaining}>{n} · up to {20 * n} ads</option>)}
             </select></label>
-            <label className="check-field"><input type="checkbox" checked={share} onChange={(e) => consent(e.target.checked)}/>
+            <label className="check-field"><input type="checkbox" checked={share} disabled={!!blocked} onChange={(e) => consent(e.target.checked)}/>
               <span><strong>Allow this Auto.dev search</strong>
                 {[draft.zip_code || "Enter ZIP", draft.radius + " mi", conditionName[draft.condition], ...shareText].join(" · ")}.
                 {" "}Up to {draft.pages} {draft.pages === 1 ? "request" : "requests"} may count toward the server’s plan.</span>
@@ -245,7 +272,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
         <button className="btn ghost push-left" type="button" onClick={() => { if (typing) { setTyping(false); warn(""); } else close(); }}>
           {typing ? "Use filters" : "Cancel"}
         </button>
-        <button className="btn primary" type="submit">
+        <button className="btn primary" type="submit" disabled={!typing && !!blocked}>
           {typing ? <><ListFilter/>Review filters</> : <><Magnifier/>{sample ? "Search practice cars" : external ? "Search Auto.dev" : "Search dealer feed"}</>}
         </button>
       </footer>

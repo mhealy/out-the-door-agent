@@ -341,7 +341,11 @@ function Workspace() {
           {sample && !library.isPending && pathname === "/" &&
             <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
-          {isSearch && FindCars ? <FindCars plans={plans} selected={personal} save={storePlan}
+          {isSearch && FindCars ? <FindCars plans={plans} selected={personal} save={async (input) => {
+            const next = await storePlan(input);
+            if (next.id !== personal?.id) void navigate("/search?plan=" + next.id, { replace: true, preventScrollReset: true });
+            return next;
+          }}
             storageReady={!library.isPending && !library.error}
             manual={() => show({ kind: "quick", original: personal ?? blankPlan() })} /> : <>
           {failure && personal && pathname !== "/visit" ?

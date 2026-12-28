@@ -1,0 +1,202 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "../e2e/inspection";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const dialog = (page: Page) => page.getByRole("dialog");
+const listing = (page: Page, dealer = "Summit") => page.getByRole("article", { name: new RegExp(dealer) });
+const text = (page: Page) => dialog(page).getByRole("textbox", { name: "Unsent request", exact: true });
+const offer = (page: Page) => page.getByRole("button", { name: /Review Summit/ });
+const quote = [
+  "Selling price $28,500.", "Doc fee $225.", "Tax, title and registration $2,245.",
+  "No required add-ons.", "No financing or trade-in required.", "Your cash OTD is $30,970.",
+].join("\n");
+
+async function scenario(page: Page, state: string) {
+  const response = await page.request.post("/api/__fixture/" + state, { maxRedirects: 0 });
+  expect(await response.json()).toEqual({ synthetic: true });
+}
+
+async function search(page: Page, state = "listed") {
+  await scenario(page, state);
+  await page.goto("/search?plan=sample");
+  await button(page, "Choose filters").click();
+  await dialog(page).getByLabel("ZIP code").fill("77002");
+  await dialog(page).getByLabel("Price limit").fill("31000");
+  await button(page, "Search dealer feed").click();
+  await expect(listing(page)).toBeVisible();
+}
+
+async function review(page: Page, dealer?: string) {
+  await listing(page, dealer).getByRole("button", { name: "Review car" }).click();
+  await expect(dialog(page).getByText(/rechecking/i)).toHaveCount(0);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "http://127.0.0.1:5178") throw Error("Unexpected third-party request");
+    return route.continue();
+  });
+});
+
+test("save a listing and a private draft, add its written quote, keep the quote through a price rise and sale", async ({ page }) => {
+  const posts: { inventory: boolean; body: string }[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST") posts.push({ inventory: r.url().includes("/inventory/"), body: r.postData() ?? "" });
+  });
+  await search(page);
+  await expect(listing(page)).toContainText("Ad fits");
+  await expect(listing(page)).toContainText("$29,870");
+  await review(page);
+  await expect(text(page)).toHaveValue(/1TEST2345T0000001.*S-216/);
+  expect(await text(page).inputValue()).not.toMatch(/77002|31,?000/);
+  await text(page).fill("My local request for stock S-216.");
+  await dialog(page).getByLabel("Purchase name").fill("Touring offers");
+  await expectAccessible(page);
+  await button(page, "Save to garage").click();
+  await expect(dialog(page)).toContainText("Nothing was sent.");
+  await dialog(page).getByRole("link", { name: "Open purchase" }).click();
+  await expect(offer(page)).toContainText("Listing only");
+  await offer(page).click();
+  await expect(dialog(page)).toContainText("S-216");
+  await button(page, "Add quote").click();
+  await dialog(page).getByLabel("Dealer text (optional)").fill(quote);
+  await button(page, "Find figures").click();
+  await button(page, "Use these figures").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("Ready to compare");
+  await button(page, "Save changes").click();
+  await expect(offer(page)).toContainText("$30,970");
+  await page.getByRole("link", { name: "Find cars" }).click();
+  await scenario(page, "raised");
+  await button(page, "Choose filters").click();
+  await dialog(page).getByLabel("ZIP code").fill("77002");
+  await button(page, "Search dealer feed").click();
+  await review(page);
+  await expect(dialog(page)).toContainText("Already in this purchase");
+  await expect(dialog(page)).toContainText(/Previous ad \$29,870.*Current ad \$30,400/);
+  await expect(dialog(page)).toContainText("Saved written total $30,970");
+  await expect(button(page, "Save to garage")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await scenario(page, "sold");
+  await button(page, "Refresh results").click();
+  await page.getByRole("button", { name: /Ruled out 1/ }).click();
+  await expect(listing(page)).toContainText("Reported sold");
+  await expect(button(page, "Review car")).toHaveCount(0);
+  await page.getByRole("link", { name: "Overview" }).click();
+  await page.reload();
+  await expect(offer(page)).toContainText("Reviewed");
+  await expect(offer(page)).toContainText("$30,970");
+  await offer(page).click();
+  await expect(dialog(page)).toContainText("$29,870");
+  expect(posts.some(({ body }) => body.includes("claimed_otd"))).toBe(true);
+  for (const { inventory, body } of posts) {
+    expect(body).not.toContain("My local request");
+    expect(body).not.toMatch(inventory ? /claimed_otd|28,500|Touring offers/ : /summit\.example\.test|listing_id/);
+  }
+});
+
+test("a price change during editing stops the save, preserves edits and requires reviewing the new price", async ({ page }) => {
+  await search(page);
+  await review(page);
+  await text(page).fill("Does the $29,870 ad require financing?");
+  await scenario(page, "raised");
+  await button(page, "Save to garage").click();
+  await expect(dialog(page)).toContainText(/Ad price changed from \$29,870 to \$30,400/);
+  await expect(button(page, "Save to garage")).toHaveCount(0);
+  await expect(dialog(page)).toContainText("Earlier draft");
+  await button(page, "Review updated car").click();
+  await expect(text(page)).not.toHaveValue(/29,870/);
+  await expect(dialog(page)).toContainText("Does the $29,870 ad require financing?");
+  await expect(dialog(page)).toContainText("$30,400 advertised");
+  await button(page, "Save to garage").click();
+  await button(page, "Keep looking").click();
+  await button(page, "Refresh results").click();
+  await expect(listing(page)).toContainText("Saved");
+  await review(page);
+  await expect(dialog(page)).toContainText("Already in this purchase");
+});
+
+test("stop on a replacement VIN, sold, stale, incomplete or unreadable feed", async ({ page }) => {
+  for (const [state, message] of [
+    ["replaced", /different car/], ["sold", /sold or removed/],
+    ["offline", /isn’t responding/], ["malformed", /only part of this inventory/i],
+  ] as const) {
+    await search(page);
+    await scenario(page, state);
+    await review(page);
+    await expect(dialog(page)).toContainText(message);
+    await expect(text(page)).toHaveCount(0);
+    await expect(button(page, "Save to garage")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  }
+  await search(page, "stale");
+  await expect(listing(page)).toContainText("at least 48 hours");
+  await expect(button(page, "Review car")).toHaveCount(0);
+  await search(page, "malformed");
+  await expect(page.getByText("Partial results")).toBeVisible();
+  await expect(button(page, "Review car")).toHaveCount(0);
+});
+
+test("one VIN across two sellers, save with no draft and distinguish a conditional ad", async ({ page }) => {
+  await search(page, "second");
+  await expect(listing(page)).toContainText("Another seller lists this same VIN");
+  await expect(listing(page, "Brookside")).toContainText("Trade-in required");
+  await review(page);
+  await dialog(page).getByRole("checkbox", { name: /include an unsent request/i }).uncheck();
+  await button(page, "Save to garage").click();
+  await button(page, "Keep looking").click();
+  await review(page, "Brookside");
+  await expect(dialog(page)).toContainText("Same VIN, another seller");
+  await expect(dialog(page)).toContainText("Trade-in required");
+  await button(page, "Save to garage").click();
+  await dialog(page).getByRole("link", { name: "Open purchase" }).click();
+  await expect(offer(page)).toContainText("$29,870");
+  const conditional = page.getByRole("button", { name: /Review Brookside/ });
+  await expect(conditional).toContainText("Listing only");
+  await conditional.click();
+  await expect(dialog(page)).toContainText("Trade-in required");
+  await expect(dialog(page)).toContainText("$27,050");
+});
+
+test("a capped third-party search needs fresh consent, opens no photos and stores no results", async ({ page }) => {
+  const queries: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/inventory/search")) queries.push(request.postData() ?? "");
+  });
+  await page.goto("/search");
+  await button(page, "Change source").click();
+  await dialog(page).getByRole("button", { name: /^Auto\.dev/ }).click();
+  await dialog(page).getByLabel("ZIP code").fill("77002");
+  await dialog(page).getByLabel("Price limit").fill("31500");
+  await button(page, "Search Auto.dev").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("confirm this search");
+  const consent = dialog(page).getByRole("checkbox", { name: /Allow this Auto.dev search/ });
+  await consent.check();
+  await dialog(page).getByLabel("Pages to check").selectOption("2");
+  await expect(consent).not.toBeChecked();
+  expect(queries).toHaveLength(0);
+  await consent.check();
+  await button(page, "Search Auto.dev").click();
+  await expect(page.getByText("Partial results")).toBeVisible();
+  await expect(page.getByText(/1 ad.*200.*needs a pause/)).toBeVisible();
+  const ad = listing(page, "Bay Park");
+  await expect(ad).toContainText("Needs proof");
+  await expect(ad).toContainText("Update time unknown");
+  await expect(ad.getByRole("link", { name: "Open listing" })).toHaveAttribute("rel", /noreferrer/);
+  await expect(button(page, "Review car")).toHaveCount(0);
+  await expectAccessible(page);
+  await button(page, "Refresh results").click();
+  await expect(consent).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await button(page, "Save search").click();
+  await button(page, "Save filters").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await button(page, "Saved searches").click();
+  await dialog(page).getByRole("button", { name: /All vehicles/ }).first().click();
+  await expect(consent).not.toBeChecked();
+  expect(queries).toHaveLength(1);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/Bay Park|1TEST|P-032|allow_external/);
+});

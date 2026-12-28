@@ -12,6 +12,7 @@
     "build:example": "node portable/build-example.mjs",
     "build:portable": "tsc -b && node portable/build.mjs && npm run build:example",
     "test:assistant": "playwright test -c assistant/playwright.config.ts",
+    "test:inventory": "playwright test -c inventory/playwright.config.ts",
     "test:portable": "playwright test -c portable/playwright.config.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",

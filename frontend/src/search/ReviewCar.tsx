@@ -33,6 +33,7 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
   const [busy, wait] = useState(true);
   const [message, warn] = useState("");
   const [body, write] = useState("");
+  const [earlier, setEarlier] = useState("");
   const [keep, include] = useState(true);
   const [done, saved] = useState<Plan>();
   const panel = useRef<HTMLDivElement>(null);
@@ -79,9 +80,13 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
   const canSave = !sample && samePlan && !tooMany && result?.can_save && result.state === "ready" &&
     storageReady && !conflict && !!plan.name && (!keep || !!body.trim()) && vehicle(car).length <= 120;
 
-  const dirty = !done && result?.state === "ready" && body !== result.draft;
+  const edited = result?.state === "ready" && body !== result.draft;
+  const dirty = !done && (edited || !!earlier);
+  function canLeave() {
+    return !dirty || window.confirm("Discard the changes to this unsent request?");
+  }
   function leave() {
-    if (!dirty || window.confirm("Discard the changes to this unsent request?")) close();
+    if (canLeave()) close();
   }
   async function commit() {
     if (!canSave || busy) return;
@@ -92,6 +97,9 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
       // second local read protects against a replacement during that time.
       const latest = await recheck(search, car);
       if (latest.state !== "ready" || !latest.can_save) {
+        // Preserve the buyer's wording for reference. Never turn it into
+        // a new request after a change of terms or vehicle identity.
+        if (edited && body.trim()) setEarlier(body);
         showReview(latest, car);
         return;
       }
@@ -118,6 +126,11 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
         <p>When the dealer replies, open this offer and add their written quote. The ad alone won’t enter the price ranking.</p>
       </> : <>
         {busy && <p className="working" role="status"><LoaderCircle className="spin" aria-hidden/>Rechecking the listing…</p>}
+        {earlier && <details className="disclosure">
+          <summary>Earlier draft · for reference only<ChevronDown size={16} aria-hidden/></summary>
+          <p className="hint">Based on the previous listing. Saving or leaving this screen discards this version.</p>
+          <p style={{ whiteSpace: "pre-wrap" }}>{earlier}</p>
+        </details>}
         {result?.state === "changed" && current ? <>
           <div className="find-caution" role="alert">
             <strong>Review the new details before continuing</strong>
@@ -156,7 +169,8 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
                 {priceChanged && <p>Previous ad {money(item.inventory ? item.inventory.price : item.offer.advertised_price)} · Current ad {money(car.price)}</p>}
                 {item.offer.quote?.claimed_otd && <p>Saved written total {money(item.offer.quote.claimed_otd)}</p>}
                 <p>{kind === "shared" ? "Confirm who holds this car. Saving adds a separate seller." : "Existing offers stay unchanged."}</p>
-                <Link className="text-btn" to={"/?plan=" + plan.id}>Open purchase<ArrowRight/></Link>
+                <Link className="text-btn" onClick={(e) => { if (!canLeave()) e.preventDefault(); }}
+                  to={"/?plan=" + plan.id}>Open purchase<ArrowRight/></Link>
               </div>)}
               {!conflict && <p className="hint">This saves the car, dealer, link, references, distance and original ad terms in this browser and in backups. It creates no quote. Nothing was sent.</p>}
             </>}
@@ -179,7 +193,7 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
         </button> : result?.state === "changed" && current ?
           <button className="btn primary" disabled={busy} onClick={() => void check(current.ad)}>Review updated car</button> :
           message ? <button className="btn primary" disabled={busy} onClick={() => void check(previous)}>Try again</button> :
-          result && <button className="btn primary" disabled={busy} onClick={refresh}>Refresh results</button>}
+          result && <button className="btn primary" disabled={busy} onClick={() => { if (canLeave()) refresh(); }}>Refresh results</button>}
     </footer>
   </Modal>;
 }

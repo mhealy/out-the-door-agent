@@ -1,10 +1,10 @@
 import { Fragment, useState } from "react";
 import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Undo2 } from "lucide-react";
-import { cents } from "../garage/model";
+import { cents, type Plan } from "../garage/model";
 import { dateTimeText, Modal, money } from "../garage/ui";
 import type { Ad, Candidate, Filters, Group, Report } from "./api";
 import { CarArt } from "./CarArt";
-import { priceTerms, referenceLine, vehicle } from "./listings";
+import { duplicates, priceTerms, referenceLine, vehicle } from "./listings";
 import { budgetLabel, sourceName } from "./filters";
 
 export const statusText = {
@@ -70,9 +70,21 @@ function DealerLink({ ad }: { ad: Ad }) {
   </a>;
 }
 
-function ResultCard({ row, report, filters, pick, picked, full, review }: {
+function SavedStatus({ ad, plan }: { ad: Ad; plan: Plan }) {
+  const records = duplicates(plan, ad);
+  const saved = records.find((record) => record.kind !== "shared");
+  if (!saved) return records.length ? <p className="find-warning">Same VIN as a different seller in {plan.name}.</p> : null;
+  const { item, archived, kind, priceChanged } = saved;
+  const prior = item.inventory ? item.inventory.price : item.offer.advertised_price;
+  return <p className={priceChanged || kind === "replaced" ? "find-warning" : "find-reasons"}>
+    {kind === "replaced" ? "Vehicle ID differs from a saved listing" : archived ? "Archived" : "Saved"} in {plan.name}
+    {priceChanged && kind === "same" && " · " + (prior ? "Previous ad " + money(prior) : "New price listed")}
+  </p>;
+}
+
+function ResultCard({ row, report, filters, pick, picked, full, review, plan }: {
   row: Candidate; report: Report; filters: Filters; pick: () => void;
-  picked: boolean; full: boolean; review: () => void;
+  picked: boolean; full: boolean; review: () => void; plan?: Plan;
 }) {
   const { ad, group, example_total: total } = row;
   const sample = report.source === "sample";
@@ -125,6 +137,7 @@ function ResultCard({ row, report, filters, pick, picked, full, review }: {
       </p>}
       {row.shared_vin && <p className="find-warning">Another seller lists this same VIN.</p>}
       {row.conflicting_ads && <p className="find-warning">This seller’s ads disagree. Verify the vehicle before acting.</p>}
+      {report.source === "dealer" && plan && <SavedStatus ad={ad} plan={plan}/>}
       {!sample && <p className="find-time">
         {availability[ad.availability]} · {ad.updated_at ? "Updated " + dateTimeText(ad.updated_at) : "Update time unknown"}
       </p>}
@@ -185,9 +198,9 @@ function CompareAds({ list, filters, close, sample }: {
   </Modal>;
 }
 
-export function Results({ report, filters, extend, undo, review, edit }: {
+export function Results({ report, filters, extend, undo, review, edit, plan }: {
   report: Report; filters: Filters; extend: (mi: number) => void; undo?: () => void;
-  review: (item: Candidate) => void; edit: () => void;
+  review: (item: Candidate) => void; edit: () => void; plan?: Plan;
 }) {
   const [group, filter] = useState<Group | "leads">("leads");
   const [shortlist, change] = useState<Candidate[]>([]);
@@ -241,7 +254,7 @@ export function Results({ report, filters, extend, undo, review, edit }: {
     </div>}
     {undo && <button type="button" className="text-btn" onClick={undo}><Undo2/>Undo radius change</button>}
     {showing > visible.length && <p className="hint">Showing {visible.length} of {showing}. Narrow your search to see more detail.</p>}
-    {visible.map((row) => <ResultCard key={rows.indexOf(row)} row={row} filters={filters} report={report}
+    {visible.map((row) => <ResultCard key={rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
       picked={shortlist.includes(row)} full={full} review={() => review(row)} pick={() => change(
         shortlist.includes(row) ? shortlist.filter((x) => x !== row) : [...shortlist, row],
       )}/>)}

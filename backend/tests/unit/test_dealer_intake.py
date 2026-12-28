@@ -164,6 +164,54 @@ def test_publication_never_substitutes_a_file_time_for_a_source_update(delivery)
     assert read_feed(target, "77002", NOW).page.ads[0].updated_at is None
 
 
+def test_independent_count_stops_a_valid_but_truncated_delivery(delivery, capsys):
+    incoming, mapping, target = delivery
+    args = [str(incoming), "--map", str(mapping), "--expected-rows", "2"]
+    second = ROW.replace("R1,A-177", "R2,A-178").replace(",Yes,", ",No,")
+    incoming.write_text(f"{HEADER}\n{ROW}\n{second}\n")
+    assert main(args) == 0
+    assert not target.exists()
+    assert main([*args, "--publish"]) == 0
+    previous = target.read_bytes()
+    for data in (ROW, f"{ROW}\n{second}\n{second}"):
+        incoming.write_text(f"{HEADER}\n{data}\n")
+        assert main(args) == 1
+        assert main([*args, "--publish", "--allow-empty"]) == 1
+        assert target.read_bytes() == previous
+    log = capsys.readouterr().out
+    assert "Expected 2 rows" in log and "A-177" not in log and "never import" not in log
+
+
+def test_expected_count_includes_repeats_and_never_authorizes_empty_stock(
+    delivery, monkeypatch
+):
+    _, _, target = delivery
+
+    def submit(data, count, *flags):
+        monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(data)))
+        return main(["-", "--expected-rows", count, "--publish", *flags])
+
+    body = b"listing_id\nR1\nR1\n"
+    assert submit(body, "1") == 1
+    assert not target.exists()
+    assert submit(body, "2") == 0
+    previous = target.read_bytes()
+    assert submit(b"listing_id\n", "0") == 1
+    assert submit(b"listing_id\n", "2", "--allow-empty") == 1
+    assert target.read_bytes() == previous
+    assert submit(b"listing_id\n", "0", "--allow-empty") == 0
+    assert read_feed(target, "77002", NOW).page.ads == []
+
+
+@pytest.mark.parametrize("invalid", ["-1", "5001", "3.5"])
+def test_rejects_an_impossible_store_total(delivery, invalid):
+    incoming, _, target = delivery
+    with pytest.raises(SystemExit) as error:
+        main([str(incoming), "--expected-rows", invalid, "--publish"])
+    assert error.value.code == 2
+    assert not target.exists()
+
+
 @pytest.mark.parametrize(
     "bad",
     [

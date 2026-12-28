@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 
 from app.config import Settings
 from app.domain.dealer_search import Ad
-from app.providers.dealer_feed import MAX_SIZE, parse_csv, read_feed, utcnow
+from app.providers.dealer_feed import MAX_ROWS, MAX_SIZE, parse_csv, read_feed, utcnow
 from app.providers.dealer_layout import COLUMNS, read_layout
 from app.services.dealer_search import FRESH_FOR
 
@@ -75,7 +75,17 @@ def main(args: list[str] | None = None) -> int:
         action="store_true",
         help="Allow an intentional withdrawal of all stock.",
     )
+    parser.add_argument(
+        "--expected-rows",
+        type=int,
+        help="Require the store's record count, including repeats and removals but excluding the header.",
+    )
     options = parser.parse_args(args)
+    expected = options.expected_rows
+    if expected is not None and (options.template or not 0 <= expected <= MAX_ROWS):
+        parser.error(
+            f"Use --expected-rows with a file and a count from 0 to {MAX_ROWS}."
+        )
     if options.template:
         print(",".join(COLUMNS))
         return 0
@@ -118,6 +128,11 @@ def main(args: list[str] | None = None) -> int:
             "without an unconditional ad amount.",
         )
     if report.problems:
+        return 1
+    if expected is not None and len(rows) != expected:
+        print(
+            f"Expected {expected} rows but received {len(rows)}. Check the full delivery."
+        )
         return 1
     if options.publish:
         if not rows and not options.allow_empty:

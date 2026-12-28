@@ -153,7 +153,7 @@ run these commands from `backend/` using only the supplied fictional files.
 
 ```sh
 python -m app.dealer_feed --template
-python -m app.dealer_feed --map ../docs/inventory/example-map.json ../docs/inventory/fictional-export.csv
+python -m app.dealer_feed --expected-rows 3 --map ../docs/inventory/example-map.json ../docs/inventory/fictional-export.csv
 ```
 
 Expect three valid rows and zero errors. They are deliberately old or
@@ -197,9 +197,17 @@ and [column mapping](inventory/example-map.json).
 
 The command without `--publish` only validates the file and prints aggregate
 counts and row diagnostics. **Publishing replaces the complete configured
-inventory.** Inspect row counts and dates first. A valid but truncated export
-can silently omit cars. Run one publisher at a time. Keep the original in an
-approved location subject to the retention agreement.
+inventory.** Inspect row counts and dates first. Run one publisher at a time.
+Keep the original in an approved location subject to the retention agreement.
+
+Ask the store for a separate delivery count. When available, add
+`--expected-rows N` to **both** validation and publication. Replace `N` with
+the count of data records including duplicate ads and explicit removals.
+Exclude the header. The check works with files and standard input. A
+mismatch stops publication, even with `--allow-empty`. A count of zero
+still requires `--allow-empty` for a withdrawal. Without an independent
+count a valid but truncated file can omit cars silently. Even equal counts
+can hide substitutions. Compare the VINs with a separate stock report.
 
 For a native backend set `OTD_INVENTORY_CSV` to a separate absolute path
 ending in `.csv` in a private writable directory. Use the same setting for

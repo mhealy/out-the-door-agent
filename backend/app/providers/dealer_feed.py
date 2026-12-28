@@ -12,14 +12,11 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
 from app.domain.dealer_search import Ad, InventoryPage, Lookup
+from app.providers.dealer_layout import COLUMNS, MISSING, DealerLayout
 from app.services.zip_distance import distance_miles, zip_point
 
 MAX_SIZE = 4 * 1024 * 1024
 MAX_ROWS = 5_000
-COLUMNS = tuple(
-    key for key in Ad.model_fields if key not in {"distance_miles", "distance_basis"}
-)
-_MISSING = {"", "unknown", "n/a", "not available", "--", "null", "tbd"}
 
 
 def utcnow() -> datetime:
@@ -34,7 +31,7 @@ class FeedReport:
 
 def _value(field: str, text: str):
     value = text.strip()
-    if value.casefold() in _MISSING:
+    if value.casefold() in MISSING:
         return None
     if field in {"year", "mileage"} and re.fullmatch("[0-9]{1,7}", value):
         return int(value)
@@ -66,10 +63,12 @@ def _parse_row(values: dict[str, str], zip_code: str) -> Ad:
     )
 
 
-def read_feed(path: Path, zip_code: str, now: datetime) -> FeedReport:
-    def error(reason: str) -> FeedReport:
-        return FeedReport(InventoryPage(status="invalid", observed_at=now), [reason])
-
+def read_feed(
+    path: Path,
+    zip_code: str,
+    now: datetime,
+    layout: DealerLayout | None = None,
+) -> FeedReport:
     try:
         if not path.is_file():
             raise OSError
@@ -80,6 +79,18 @@ def read_feed(path: Path, zip_code: str, now: datetime) -> FeedReport:
             InventoryPage(status="unavailable", observed_at=now),
             ["Cannot open the configured file."],
         )
+    return parse_csv(raw, zip_code, now, layout)
+
+
+def parse_csv(
+    raw: bytes,
+    zip_code: str,
+    now: datetime,
+    layout: DealerLayout | None = None,
+) -> FeedReport:
+    def error(reason: str) -> FeedReport:
+        return FeedReport(InventoryPage(status="invalid", observed_at=now), [reason])
+
     if len(raw) > MAX_SIZE:
         return error("The file exceeds 4 MiB.")
     rows: list[Ad] = []
@@ -89,10 +100,12 @@ def read_feed(path: Path, zip_code: str, now: datetime) -> FeedReport:
             io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True
         )
         columns = next(source, [])
-        if (
-            "listing_id" not in columns
-            or set(columns).difference(COLUMNS)
-            or len(set(columns)) != len(columns)
+        if len(set(columns)) != len(columns) or not all(columns):
+            return error("Use nonempty, distinct column names.")
+        if layout and set(layout.columns.values()).difference(columns):
+            return error("A mapped column is absent from the file.")
+        if not layout and (
+            "listing_id" not in columns or set(columns).difference(COLUMNS)
         ):
             return error(
                 "Use the template header with a listing_id and no extra or repeated fields."
@@ -104,8 +117,9 @@ def read_feed(path: Path, zip_code: str, now: datetime) -> FeedReport:
                 problems.append(f"Row {index} has the wrong field count.")
                 continue
             try:
+                row = dict(zip(columns, values, strict=True))
                 rows.append(
-                    _parse_row(dict(zip(columns, values, strict=True)), zip_code)
+                    _parse_row(layout.map_row(row) if layout else row, zip_code)
                 )
             except ValidationError as exc:
                 # Names come from the schema only. Never print an ad, a VIN or a value.
@@ -116,6 +130,8 @@ def read_feed(path: Path, zip_code: str, now: datetime) -> FeedReport:
                     }
                 )
                 problems.append(f"Row {index} needs review ({', '.join(fields)}).")
+            except ValueError:
+                problems.append(f"Row {index} needs review (mapping or units).")
     except (UnicodeError, csv.Error):
         return error("Check quoting and UTF-8 encoding.")
     return FeedReport(

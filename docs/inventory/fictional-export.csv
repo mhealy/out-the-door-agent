@@ -1,0 +1,4 @@
+Ad ID,Unit,VIN,Year,Make,Model,Grade,Style,Type,Odometer,Paint,Equipment,Advertised,Pricing,Qualifier,Status,Last checked,Vehicle page,Internal code
+EX-001,S-216,1TEST2345T0000001,2025,Alder,Cove,Touring,SUV,N,8 mi,Pearl White,Heated seats;AWD,"$29,870",Cash,,On site,2025-01-07T15:10:00-06:00,https://dealer.example.test/s-216,omitted
+EX-002,S-217,1TEST2345T0000002,2024,Briar,Coast,Sport,Sedan,U,"28,240 mi",Gray,Sunroof,"$21,900",Incentive,Trade-in required,On site,2025-01-07T15:00:00-06:00,https://dealer.example.test/s-217,omitted
+EX-003,S-218,,2025,Alder,Mesa,Trail,Truck,N,,,,,Ask,,Off list,,,omitted

@@ -23,6 +23,7 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
     const detail = value?.detail;
     const error = Array.isArray(detail) ? detail[0]?.msg : detail?.message;
     throw new Error(typeof error === "string" ? error.replace(/^Value error, /, "")
+      : path === "/buyer/read" ? "No reply from the quote reader. Your text is still here."
       : "Unable to load these details. Try again in a moment.");
   }
   return value as T;

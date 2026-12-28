@@ -220,3 +220,58 @@ test("retry opens the requested screen after reconnecting without losing the inb
   await expect(dialog(page)).toContainText("$29,500");
   expect(documents).toBe(1);
 });
+
+test("a lost quote response keeps the text, warns about billing and lets the buyer choose local reading", async ({ page }) => {
+  // Both the feature flag and the gateway failure are synthetic.
+  await page.route("**/api/capabilities", (route) => route.fulfill({
+    json: { demo_mode: "sample", ai_available: true },
+  }));
+  const attempts: string[] = [];
+  await page.route("**/api/buyer/read", (route) => {
+    const mode = route.request().postDataJSON().mode;
+    attempts.push(mode);
+    return mode === "local" ? route.continue() :
+      route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad Gateway</h1>" });
+  });
+  await page.goto("/");
+  await b(page, "Check a quote").click();
+  await f(page, "Dealer text").fill(quote);
+  await b(page, "Read with OpenAI").click();
+  await b(page, "Send text to OpenAI").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("may still be billed");
+  await expect(dialog(page)).not.toContainText("Bad Gateway");
+  await expect(b(page, "Send text to OpenAI")).toHaveCount(0);
+  await expect(f(page, "Dealer text")).toHaveValue(quote);
+  expect(attempts).toEqual(["openai"]);
+  await b(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("$29,500");
+  expect(attempts).toEqual(["openai", "local"]);
+});
+
+test("stopping a paid read does not promise cancellation or send a second request", async ({ page }) => {
+  await page.route("**/api/capabilities", (route) => route.fulfill({
+    json: { demo_mode: "sample", ai_available: true },
+  }));
+  const attempts: string[] = [];
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/buyer/read", async (route) => {
+    attempts.push(route.request().postDataJSON().mode);
+    await pending;
+    await route.fulfill({ status: 502, body: "" });
+  });
+  try {
+    await page.goto("/");
+    await b(page, "Check a quote").click();
+    await f(page, "Dealer text").fill(quote);
+    await b(page, "Read with OpenAI").click();
+    await b(page, "Send text to OpenAI").click();
+    await expect.poll(() => attempts).toEqual(["openai"]);
+    await b(page, "Stop waiting").click();
+    await expect(dialog(page).getByRole("alert")).toContainText("may still be billed");
+    await expect(f(page, "Dealer text")).toHaveValue(quote);
+    await expect(b(page, "Send text to OpenAI")).toHaveCount(0);
+    await expect(b(page, "Check quote")).toBeEnabled();
+    expect(attempts).toEqual(["openai"]);
+  } finally { release(); }
+});

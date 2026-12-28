@@ -70,6 +70,8 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant =
   const [error, setError] = useState("");
   const [consent, setConsent] = useState(false);
   const [reading, setReading] = useState<Reading | null>(null);
+  const billing = "This OpenAI request may still be billed. “" +
+    (instant ? "Check quote" : "Find figures") + "” uses no OpenAI credits.";
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, retry: false, staleTime: 60_000 });
   useEffect(() => () => request.current?.abort(), []);
 
@@ -92,8 +94,11 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant =
       if (instant) onApply(applyReading(listing, result), result);
       else setReading(result);
     } catch (reason) {
-      if (!current.signal.aborted) setError(reason instanceof Error && reason.name !== "ZodError"
-        ? reason.message : "Couldn’t read this quote. Try a shorter excerpt or enter it manually.");
+      if (!current.signal.aborted) {
+        const problem = reason instanceof Error && reason.name !== "ZodError"
+          ? reason.message : "Couldn’t read this quote. Try a shorter excerpt or enter it manually.";
+        setError(action === "openai" ? problem + " " + billing : problem);
+      }
     } finally {
       request.current = null;
       setActivity(null);
@@ -106,7 +111,10 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant =
     {({ disabled, prepare, clearLinks }) => <>
       {activity ? <div className="button-line">
         <span role="status" className="working"><LoaderCircle className="spin"/>Reading quote…</span>
-        <button type="button" className="text-btn" onClick={() => request.current?.abort()}>
+        <button type="button" className="text-btn" onClick={() => {
+          request.current?.abort();
+          if (activity === "openai") setError("You stopped waiting. " + billing);
+        }}>
           {activity === "openai" ? "Stop waiting" : "Stop"}
         </button>
       </div> : <div className="button-line">

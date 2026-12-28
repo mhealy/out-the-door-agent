@@ -42,6 +42,8 @@ test("the last bill and unexplained borrowing appear even when the disclosure is
   expect(pdf).toContain("$2,225.00");
   expect(pdf).toContain("$12,000.00");
   expect(pdf).toContain("$14,000.00");
+  expect(pdf).toContain("$2,000.00 negative equity");
+  await expect(result(page)).toContainText("Your payoff exceeds the trade allowance");
   expect(pdf).not.toMatch(/42,000|Baytown|Edit figures|Copy questions/);
 
   await button(page, "Edit figures").click();

@@ -110,8 +110,10 @@ update, the optional local MCP tools and their privacy boundaries.
    order entries, your budget, notes, other offers and correspondence.
 7. **Check a loan contract** from Financing or the visit sheet. Compare
    the disclosed amount financed to the deal, reconcile the finance charge
-   and monthly schedule, and check for changes to the APR or term. This
-   temporary check has a separate **private** printout for your records.
+   and monthly schedule, and check for changes to the APR or term. Enter
+   earlier payments if you have them. Compare the first bill, total payments
+   and cash down side by side. This temporary check has a separate **private**
+   printout for your records.
 
 The separate **Agent demo** runs a guided search with sample dealers, individual
 approvals, simulated delivery, cited responses and add-on research. It cannot

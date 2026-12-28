@@ -26,6 +26,19 @@ function RateFields({ fields, update, option }: Editor & { option: boolean }) {
           placeholder="Months" value={fields.expected_months} onChange={(e) => update({ expected_months: e.target.value })}/>
       </label>
     </div>}
+    {fields.compare && <>
+      <div className="contract-label">
+        <h3>Earlier payments <span className="hint">Optional</span></h3>
+        <p className="hint">Have the earlier schedule? Use equal monthly payments with a different last payment if needed.
+          Leave blank to estimate from the earlier APR and term.</p>
+      </div>
+      <div className="fields two">
+        <MoneyField label="Earlier monthly payment" positive value={fields.expected_payment} placeholder="If written"
+          onChange={(expected_payment) => update({ expected_payment })}/>
+        <MoneyField label="Earlier final payment" positive value={fields.expected_final_payment} placeholder="If different"
+          onChange={(expected_final_payment) => update({ expected_final_payment })}/>
+      </div>
+    </>}
   </>;
 }
 
@@ -76,8 +89,17 @@ export function DisclosureForm({ children, fields, update, option, fixed, pendin
           <MoneyField label="Out-the-door price" positive value={fields.price} required disabled={fixed}
             placeholder="Agreed price" onChange={(price) => update({ price })}/>
           <MoneyField label="Cash down" value={fields.down} required disabled={option}
-            placeholder="Include deposits" onChange={(down) => update({ down })}/>
+            placeholder="Agreed incl. deposit" onChange={(down) => update({ down })}/>
         </div>
+        <label className="contract-toggle">
+          <input type="checkbox" checked={fields.changed_down} onChange={(e) => update({ changed_down: e.target.checked })}/>
+          Cash down changed on the contract
+        </label>
+        {fields.changed_down && <>
+          <MoneyField label="Cash down on contract" required value={fields.actual_down}
+            placeholder="Total incl. deposit" onChange={(actual_down) => update({ actual_down })}/>
+          <p className="hint">Keep the agreed amount above. Enter the full new cash down here, including any deposit once. Leave trade and fees separate.</p>
+        </>}
         <label className="contract-toggle">
           <input type="checkbox" disabled={option} checked={fields.trade} onChange={(e) => update({ trade: e.target.checked })}/>
           Trade-in or outstanding payoff

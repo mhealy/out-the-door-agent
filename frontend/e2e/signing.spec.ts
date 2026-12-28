@@ -165,3 +165,121 @@ test("a pending loan stays distinct from a math check when no order has been upl
   await b(page, "Start blank").click();
   await expect(approval).toHaveValue("unknown");
 });
+
+
+async function baseline(page: Page) {
+  await page.getByRole("checkbox", { name: "Compare APR and term" }).check();
+  await f(page, "Expected APR (%)").fill("5.9");
+  await page.getByRole("spinbutton", { name: "Expected term (months)" }).fill("60");
+  await f(page, "Earlier monthly payment").fill("462.87");
+}
+
+async function startManual(page: Page) {
+  await page.goto("/financing/contract");
+  await b(page, "Start blank").click();
+  await f(page, "Out-the-door price").fill("28000");
+  await f(page, "Cash down").fill("4000");
+}
+
+for (const [months, rate, payment, charge, total, monthly, overall] of [
+  [72, "8.9", "431.42", "7062.24", "31062.24", "$31.45 lower", "$3,290.04 more"],
+  [48, "4.9", "551.62", "2477.76", "26477.76", "$88.75 higher", "$1,294.44 less"],
+] as const) test("compares the first payment and overall cost for a " + months + "-month contract", async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 680 });
+  await startManual(page);
+  await baseline(page);
+  await f(page, "Amount financed").fill("24000");
+  await f(page, "Finance charge").fill(charge);
+  await f(page, "Total of payments").fill(total);
+  await f(page, "Contract APR (%)").fill(rate);
+  await page.getByRole("spinbutton", { name: "Payment count 1" }).fill(String(months));
+  await f(page, "Payment amount 1").fill(payment);
+  await b(page, "Check these figures").click();
+  const summary = result(page).locator(".contract-summary");
+  await expect(summary.getByRole("heading")).toHaveText(months === 72 ?
+    "Lower payment, higher total" : "Higher payment, lower total");
+  await expect(summary).toContainText(monthly);
+  await expect(summary).toContainText(overall);
+  const comparison = result(page).getByRole("region", { name: "Earlier loan comparison" });
+  await expect(comparison).toContainText("Earlier written payments");
+  await expect(comparison).toContainText("5.9% · 60 mo");
+  await expect(comparison).toContainText(rate + "% · " + months + " mo");
+  await expect(comparison).toContainText("$27,772.20");
+  await expect(comparison).toContainText("$31,772.20");
+  await expect(comparison).toContainText(months === 72 ? "$35,062.24" : "$30,477.76");
+  const text = await printedText(page, 1);
+  expect(text).toContain(monthly);
+  expect(text).toContain(overall);
+  await expectAccessible(page);
+  await b(page, "Edit figures").click();
+  await f(page, "Earlier monthly payment").fill("");
+  await b(page, "Check these figures").click();
+  await expect(comparison).toContainText("Estimate from earlier APR");
+  await expect(comparison).toContainText("$27,772.34");
+  await expect(summary).not.toContainText(overall);
+});
+
+test("an extra $1500 in cash can hide an order increase without changing principal", async ({ page }) => {
+  await visit(page);
+  await f(page, "Buyer’s order total").fill("29500");
+  await f(page, "VIN or stock number on order").fill(quoted);
+  await b(page, "Check a loan contract").click();
+  await f(page, "Cash down").fill("4000");
+  await page.getByRole("checkbox", { name: /Cash down changed/ }).check();
+  await f(page, "Cash down on contract").fill("5500");
+  await baseline(page);
+  await f(page, "Contract APR (%)").fill("5.9");
+  await enterContract(page);
+  await expect(result(page)).toContainText("$1,500 more cash down");
+  await expect(result(page)).toContainText("same change");
+  await expect(result(page)).toContainText("Borrowing is unchanged");
+  await expect(result(page)).toContainText("$33,272.20");
+  await expect(result(page)).not.toContainText(/1,500 more financed|3,000 more/);
+  await expect(result(page).locator("ol")).not.toContainText(/4,000|5,500/);
+  await expectAccessible(page);
+  const paper = await printedText(page, 1);
+  expect(paper).toContain("same change");
+  expect(paper).toContain("$33,272.20");
+});
+
+test("the schedule difference is visible below a full payment and unknown APR stays unknown", async ({ page }) => {
+  await startManual(page);
+  await f(page, "Contract APR (%)").fill("5.9");
+  await f(page, "Amount financed").fill("24000");
+  await f(page, "Finance charge").fill("4192.20");
+  await f(page, "Total of payments").fill("28192.20");
+  await page.getByRole("spinbutton", { name: "Payment count 1" }).fill("60");
+  await f(page, "Payment amount 1").fill("469.87");
+  await b(page, "Check these figures").click();
+  const summary = result(page).locator(".contract-summary");
+  await expect(summary).toContainText("$419.86 higher than estimated");
+  await expect(summary).toContainText("No earlier APR or term");
+  await expect(result(page).locator("ol")).toContainText("$419.86");
+  await b(page, "Edit figures").click();
+  await f(page, "Contract APR (%)").fill("");
+  await b(page, "Check these figures").click();
+  await expect(summary).toContainText("APR unchecked");
+  await expect(summary).not.toContainText(/419.86|All three totals agree/);
+  await expect(result(page).getByRole("region", { name: "Earlier loan comparison" })).toHaveCount(0);
+});
+
+test("more cash can move the same purchase price out of a loan", async ({ page }) => {
+  await startManual(page);
+  await page.getByRole("checkbox", { name: /Cash down changed/ }).check();
+  await f(page, "Cash down on contract").fill("5500");
+  await f(page, "Amount financed").fill("22500");
+  await f(page, "Finance charge").fill("0");
+  await f(page, "Total of payments").fill("22500");
+  await f(page, "Contract APR (%)").fill("0");
+  await page.getByRole("spinbutton", { name: "Payment count 1" }).fill("60");
+  await f(page, "Payment amount 1").fill("375");
+  await b(page, "Check these figures").click();
+  const summary = result(page).locator(".contract-summary");
+  await expect(summary).toContainText("$1,500 less financed");
+  await expect(summary).toContainText("$1,500.00 more cash down");
+  await expect(summary).toContainText("unchanged before interest");
+  await expect(result(page)).toContainText("$28,000.00");
+  await expect(result(page)).not.toContainText(/savings|earlier written payments/i);
+  await expectAccessible(page);
+  await printedText(page, 1);
+});

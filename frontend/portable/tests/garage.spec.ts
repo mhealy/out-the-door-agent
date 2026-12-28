@@ -358,3 +358,35 @@ test("a funding condition follows an order from a temporary check without retain
   expect(JSON.stringify(await page.evaluate(() => history.state))).not.toMatch(/55984|approval is still pending/);
   await verify();
 });
+
+test("the offline loan check compares earlier payments, changed cash and all scheduled payments", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field } = controls(page);
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("link", { name: "Check a loan contract" }).click();
+  await button("Start blank").click();
+  await field("Out-the-door price").fill("28000");
+  await field("Cash down").fill("4000");
+  await page.getByRole("checkbox", { name: /Cash down changed/ }).check();
+  await field("Cash down on contract").fill("5500");
+  await page.getByRole("checkbox", { name: "Compare APR and term" }).check();
+  await field("Expected APR (%)").fill("5.9");
+  await page.getByRole("spinbutton", { name: "Expected term (months)" }).fill("60");
+  await field("Earlier monthly payment").fill("462.87");
+  await field("Earlier final payment").fill("464");
+  await field("Amount financed").fill("24000");
+  await field("Finance charge").fill("7062.24");
+  await field("Total of payments").fill("31062.24");
+  await field("Contract APR (%)").fill("8.9");
+  await page.getByRole("spinbutton", { name: "Payment count 1" }).fill("72");
+  await field("Payment amount 1").fill("431.42");
+  await button("Check these figures").click();
+  const report = page.getByRole("region", { name: "Contract findings" });
+  await expect(report).toContainText("$1,500 more cash down");
+  await expect(report).toContainText("$31.45 lower");
+  await expect(report).toContainText("$4,788.91 more");
+  await expect(report).toContainText("$31,773.33");
+  await expect(report).toContainText("$36,562.24");
+  await expect(report.locator("ol")).not.toContainText(/4,000|5,500|31,773|36,562/);
+  await verify();
+});

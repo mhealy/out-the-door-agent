@@ -88,7 +88,7 @@ export default function LoanContract({ visitId, onBack }: {
   const session = sessionFor(visits, plan.id, entry?.offer.id);
   // Never reuse a statement of approval for a different loan or revised order.
   const [approval, record] = useState<{ status: FundingStatus; visit: typeof session }>();
-  const funding = approval?.visit === session && approval ? approval.status : "unknown";
+  const funding = approval && approval.visit === session ? approval.status : "unknown";
   const order = sheet && source?.basis && !changed ? assessVisit(sheet, source.basis, session, plan.budget) : null;
   const separate = !quoted && source?.kind !== "practice";
   const openVisits = separate ? visits.filter((v) => v.plan === plan.id && (!visitId || v.offer === visitId)) : [];
@@ -125,7 +125,7 @@ export default function LoanContract({ visitId, onBack }: {
     // price and drop any terms that came from a saved loan.
     const reset = original?.kind === "option" ? {
       down: "", trade: false, trade_value: "", trade_payoff: "",
-      compare: false, expected_apr: "", expected_months: "",
+      compare: false, expected_apr: "", expected_months: "", expected_payment: "", expected_final_payment: "",
     } : {};
     edit({ ...fields, ...reset, price: "" });
     record(undefined);

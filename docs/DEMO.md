@@ -286,6 +286,29 @@ approval and a return clause can conflict. Ask the lender and dealer to
 resolve them in writing before taking delivery or handing over a trade.
 The app cannot confirm funding or judge the legal effect of the agreement.
 
+### When a smaller payment costs more
+
+Choose **Start blank**. Enter $28,000 as the price and $4,000 down. Check
+**Compare APR and term**. Enter 5.9% and 60 months with an earlier monthly
+payment of $462.87. Leave the final payment blank. Try these two disclosures
+using $24,000 financed and one group of payments in each.
+
+| APR | Count | Payment | Finance charge | Total of payments | With cash down |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8.9% | 72 | $431.42 | $7,062.24 | $31,062.24 | $35,062.24 |
+| 4.9% | 48 | $551.62 | $2,477.76 | $26,477.76 | $30,477.76 |
+
+The earlier payments and cash down add up to $31,772.20. The 72-month
+contract lowers the bill by $31.45 and costs **$3,290.04 more** overall.
+The 48-month contract raises it by $88.75 and costs **$1,294.44 less**.
+Clear the earlier payment and repeat. An estimate now replaces the earlier
+written schedule. Rounding alone can move the total a few cents.
+
+If cash down changes, leave $4,000 in the first field. Check **Cash down
+changed on the contract** and enter the new full amount including any deposit
+once. Check cash plus borrowing before interest. More cash can reduce
+borrowing without lowering the purchase price.
+
 ## Run the approval simulation
 
 **Agent demo** uses a fixed Houston inventory and a limited search vocabulary.

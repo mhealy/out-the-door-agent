@@ -36,6 +36,15 @@ The signing reviewer tried ten cases on a 390 × 844 Chromium viewport and follo
 
 Keep [order identity and funding](https://github.com/mhealy/out-the-door-agent/issues/45) and [cash and loan terms](https://github.com/mhealy/out-the-door-agent/issues/46) separate. No arithmetic check can establish lender approval, legal compliance or a safe signature.
 
+### Checking the fixes
+
+- The loan page now keeps a vehicle conflict visible after a switch to manual figures or a saved loan. A recognized return or funding condition stays with the temporary visit. The buyer can also flag pending funding by hand. A different source never silently inherits the approval.
+- The $419.86 gap gets a question about rate, fees and dates. Differences of $1 across the schedule or one estimated payment, whichever is smaller, get that question. Smaller differences stay visible in the breakdown. This is a prompt to verify the disclosure, never a legal conclusion.
+- In the [written loan example](DEMO.md#when-a-smaller-payment-costs-more), 72 payments of $431.42 cost $3,290.04 more than 60 of $462.87. The alternative 48 payments of $551.62 cost $1,294.44 less. The page labels estimated earlier payments separately.
+- A $1,500 increase in cash down can cover the very same $1,500 order change with no increase in the amount borrowed. The printout asks the buyer to reconcile the two changes before adding them. If borrowing falls by $1,500 instead, the combined amount before interest is unchanged.
+
+These are scripted [rechecks of the original scenarios](../frontend/e2e/signing.spec.ts) with the corrected code. They do not measure whether a buyer understands the prompts.
+
 ## What earns a second visit
 
 A third reviewer tried two ads, several replies, revisions, saved options and a return visit on a 375 × 667 Chromium viewport. A reply with only a payment led to three pastes and a suggestion to use a screen that required logging an earlier sent request. [#48](https://github.com/mhealy/out-the-door-agent/issues/48) tracks that gap.

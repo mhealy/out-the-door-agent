@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ArrowUpRight, BadgeCheck, CircleAlert, MessageSquareText, ShieldCheck } from "lucide-react";
 
-import { contractQuestions, type ContractCheck, type ContractInput } from "./contract";
+import { contractQuestions, showRateDifference, type ContractCheck, type ContractInput } from "./contract";
+import { CashOffset, ContributionChange, EarlierLoan, LoanContrast, paymentHeadline } from "./EarlierLoan";
 import { cents } from "./model";
 import { beforeDelivery, fundingQuestion, type DeliveryConcern, type FundingStatus } from "./deliveryTerms";
 import { dollars, type VisitFinding } from "./order";
@@ -37,7 +38,7 @@ export function OrderWarnings({ findings, quoted, overBudget, related }: Pick<Pr
 function Summary({ check, input, quoted, findings, otherVisit, funding, delivery }: Figures) {
   const { borrowing, disclosure, schedule, terms } = check;
   const estimate = check.rate_estimate;
-  const gap = estimate?.flagged ? cents(estimate.difference) : 0;
+  const gap = estimate && showRateDifference(estimate) ? cents(estimate.difference) : 0;
   const gapLabel = gap ? `${exact(Math.abs(gap) / 100)} ${gap > 0 ? "higher" : "lower"} than estimated` : "";
   const first = [borrowing, disclosure, schedule].find((item) => cents(item.difference) !== 0);
   const change = first ? cents(first.difference) : 0;
@@ -48,36 +49,48 @@ function Summary({ check, input, quoted, findings, otherVisit, funding, delivery
     check.rate_issue === "zero_charge" ? "Check the zero finance charge" : null;
   const skipped = !rateAlert && !estimate && Number(input.terms?.actual_apr) > 0;
   const changedTerms = !!(rate || terms?.month_change);
+  const cash = check.contributions ? cents(check.contributions.cash.difference) : 0;
+  function headline() {
+    if (first) return <><em>{money(Math.abs(change) / 100)}</em> {direction} {type}</>;
+    if (cash) return money(Math.abs(cash) / 100) + (cash > 0 ? " more" : " less") + " cash down";
+    if (gapLabel || rateAlert) return gapLabel || rateAlert;
+    if (findings.length) return "Math matches, order unresolved";
+    if (funding === "pending") return "Math matches, funding pending";
+    if (otherVisit) return "Math matches, order unchecked";
+    const comparison = paymentHeadline(check);
+    if (comparison) return comparison;
+    if (changedTerms) return "Loan terms changed";
+    if (!input.terms) return "Math matches, APR unchecked";
+    if (skipped) return "Math matches, rate unchecked";
+    return "All three totals agree";
+  }
   return <div className="contract-summary">
-    <p className="kicker">{first ? "Difference to explain" : gap ? "Check the rate and payments" : "Disclosure math"}</p>
-    <h2>{first
-      ? <><em>{money(Math.abs(change) / 100)}</em> {direction} {type}</>
-      : gapLabel || rateAlert || (findings.length ? "Math matches, order unresolved"
-        : funding === "pending" ? "Math matches, funding pending"
-        : otherVisit ? "Math matches, order unchecked"
-        : changedTerms ? "Loan terms changed" : skipped ? "Math matches, rate unchecked" : "All three totals agree")}</h2>
+    <p className="kicker">{first || cash ? "Difference to explain" : gap ? "Check the rate and payments" : "Disclosure math"}</p>
+    <h2>{headline()}</h2>
+    <LoanContrast check={check}/>
+    <CashOffset check={check}/>
     {first ? <p>{first === borrowing
       ? <>Based on {quoted ? "the quote" : "your figures"}, you’d finance <strong>{exact(borrowing.expected)}</strong>. The contract shows <strong>{exact(borrowing.actual)}</strong>.</>
       : first === disclosure
         ? <>Amount financed plus the finance charge comes to <strong>{exact(disclosure.expected)}</strong>. The disclosed total is <strong>{exact(disclosure.actual)}</strong>.</>
         : <>The schedule adds up to <strong>{exact(schedule.actual)}</strong> against a disclosed total of <strong>{exact(schedule.expected)}</strong>.</>}</p>
-      : gap ? null : <p>{changedTerms && !rateAlert && !findings.length && !otherVisit && funding !== "pending" && !skipped ? "All three totals agree. " : ""}
-        Borrowing, finance charge and scheduled payments add up using {quoted ? "the quoted price" : "your figures"}.</p>}
+      : gap ? null : <p>Borrowing, finance charge and scheduled payments add up using {quoted ? "the quoted price" : "your figures"}.</p>}
+    {!terms && <p className="rate-scope">{!input.terms && "Contract APR unchecked. "}No earlier APR or term to compare.</p>}
     {delivery ? <p className="rate-alert"><strong>Resolve the delivery condition.</strong>{" "}
       {funding === "final" ? "Ask the lender and dealer to reconcile the approval with the order in writing before taking delivery." : beforeDelivery}</p>
       : funding === "pending" ? <p className="rate-alert"><strong>Financing is still conditional.</strong> {beforeDelivery}</p>
       : <p className="funding-status">{funding === "final"
         ? "You marked financing final in writing. Keep a copy of the approval."
         : "Is financing final? " + beforeDelivery}</p>}
-    {estimate?.flagged && input.terms && <>
-      <p>{first && <strong>{gapLabel}. </strong>}
+    {estimate && !!gap && input.terms && <>
+      <p>{(first || !!cash) && <strong>{gapLabel}. </strong>}
         At <strong>{input.terms.actual_apr}% APR</strong>, a standard {check.months}-month loan on {exact(input.amount_financed)} would total about <strong>{exact(estimate.expected)}</strong>.
         {" "}The schedule totals <strong>{exact(estimate.actual)}</strong>.</p>
       <p className="rate-alert">Ask about payment dates, fees and the rate before signing.
         This estimate assumes equal monthly intervals and uses APR as a fixed rate.</p>
     </>}
     {rateAlert && <p className="rate-alert">
-      {first && <strong>{rateAlert}. </strong>}
+      {(first || !!cash) && <strong>{rateAlert}. </strong>}
       {check.rate_issue === "zero_apr"
         ? <>The disclosure shows <strong>{exact(input.finance_charge)}</strong> in finance charges at 0% APR.</>
         : <>The disclosure shows <strong>{input.terms?.actual_apr}% APR</strong> with no finance charge.</>}
@@ -95,7 +108,7 @@ function Summary({ check, input, quoted, findings, otherVisit, funding, delivery
   </div>;
 }
 
-function PaymentTimeline({ check }: Figures) {
+function PaymentTimeline({ check, input }: Figures) {
   return <section className="contract-timeline">
     <div className="split">
       <h2>Payment schedule</h2>
@@ -117,6 +130,7 @@ function PaymentTimeline({ check }: Figures) {
         </div>
       </div>;
     })}
+    <EarlierLoan check={check} input={input}/>
   </section>;
 }
 
@@ -134,8 +148,11 @@ function Reconciliation({ label, check, children }: {
   </li>;
 }
 
-function Numbers({ check, input, quoted }: Figures) {
+function Numbers({ check, input, quoted, findings, otherVisit, funding }: Figures) {
   const { borrowing, disclosure, schedule } = check;
+  const balanced = [borrowing, disclosure, schedule].every(({ difference }) => !cents(difference));
+  const equity = cents(check.trade_equity);
+  const gap = check.rate_estimate && cents(check.rate_estimate.difference);
   const adjustments = [
     ["Cash down", input.down, "−"], ["Trade allowance", input.trade_value, "−"],
     ["Previous loan payoff", input.trade_payoff, "+"], ["Additional costs", input.additions, "+"],
@@ -162,20 +179,28 @@ function Numbers({ check, input, quoted }: Figures) {
           {!!cents(schedule.difference) && <> The disclosure shows {exact(schedule.expected)}.</>}</p>
       </Reconciliation>
     </ul>
-    {input.terms && <p className="contract-rate-detail">
+    {balanced && !findings.length && !otherVisit && !check.rate_issue && !check.contributions &&
+      funding !== "pending" && (!input.terms || check.terms) &&
+      <p>All three totals agree arithmetically. Verify the lender’s terms separately.</p>}
+    {equity < 0 && <p><strong>{exact(-equity / 100)} negative equity.</strong>{" "}
+      Your payoff exceeds the trade allowance. This adds to the amount you need to finance.</p>}
+    <ContributionChange check={check}/>
+    {input.terms && !check.baseline && <p className="contract-rate-detail">
       {input.terms.expected_apr != null && <>Expected <strong>{input.terms.expected_apr}%</strong> over {input.terms.expected_months} months. </>}
       Contract <strong>{input.terms.actual_apr}% APR</strong> over {check.months} months.
     </p>}
     {check.rate_estimate ? <p>
-      {check.rate_estimate.flagged && !cents(borrowing.difference) && "All three totals agree arithmetically. The rate still needs a closer look. "}
-      At that rate, a standard monthly estimate is {exact(check.rate_estimate.regular_payment)} per payment with a final adjustment for rounding,
-      {" "}{exact(check.rate_estimate.expected)} total. We highlight gaps of at least one estimated payment.
+      At {input.terms?.actual_apr}% APR, a standard loan would cost about {exact(check.rate_estimate.regular_payment)} per month,
+      {" "}{exact(check.rate_estimate.expected)} in total after rounding. {gap
+        ? <>The schedule is {exact(Math.abs(gap) / 100)} {gap > 0 ? "higher" : "lower"}.
+          {!showRateDifference(check.rate_estimate) && " This may reflect rounding."}</>
+        : "The schedule matches this estimate."}
     </p> : input.terms && !check.rate_issue && Number(input.terms.actual_apr) > 0 &&
       <p>The estimate requires balanced totals and at least two equal monthly payments. The last can vary by $1 or 1% of the regular payment, whichever is greater.</p>}
-    <div className="contract-cash">
+    {!check.baseline && <div className="contract-cash">
       <div className="split"><span>Payments + cash down</span><strong>{exact(check.cash_outlay)}</strong></div>
       <p>Excludes the value of your trade and separate upfront costs.</p>
-    </div>
+    </div>}
   </section>;
 }
 
@@ -189,7 +214,7 @@ export function ContractReport({ input, check, description, asOf, practice, quot
       <ShieldCheck size={16}/><strong>Private copy</strong> · {practice && !description.startsWith("Practice") && "Sample · "}{description} · {dateText(asOf)}
     </p>
     <OrderWarnings quoted={quoted} findings={findings} overBudget={overBudget}
-      related={linkedIncrease(orderChange ?? null, check.borrowing.difference)}/>
+      related={linkedIncrease(orderChange ?? null, check.contributions?.before_interest.difference ?? check.borrowing.difference, !!check.contributions)}/>
     {detached}
     <div className="card contract-result">
       <Summary {...figures}/>

@@ -273,8 +273,9 @@ when two slots are available. Neither loan changes eligibility for cash.
 ### Loan contract check
 
 `POST /buyer/finance/contract` takes amounts, payment counts and an optional
-pair of APRs plus the expected term. The browser sends them only when the
-buyer requests the calculation. Three independent comparisons keep one
+contract APR. Optional comparisons take an earlier APR and term, an earlier
+regular and final payment, and the down payment on the contract if it
+changed. The browser sends only numeric inputs on explicit submission. Three independent comparisons keep one
 difference from hiding another.
 
 1. Expected borrowing equals the agreed total plus accepted additions and
@@ -286,9 +287,26 @@ difference from hiding another.
    consecutive months. Compare that sum to the disclosed total of payments.
 
 The service keeps exact differences, including cents, and reports payment
-changes at each step. A rate comparison uses written figures only. It
-cannot infer the actual APR or validate legal compliance. Taxes, prepaid
-charges, deferred schedules and nonmonthly payments can need separate review.
+changes at each step. It compares cash plus borrowing before interest when
+actual cash down is entered. When a discrepancy also matches a change on
+the order, the page warns that these can be the same change. Dollars from
+different checks are never summed as a loss.
+
+A separate comparison requires positive planned borrowing, earlier terms
+and balanced contract payments. It uses written earlier payments when
+provided, including any different final payment. Otherwise it uses the same
+fixed monthly calculation as the planner for the earlier APR and term. It
+shows the first bill, sum of all payments, cash down and the last two added
+together. The browser verifies both schedules independently to the cent.
+
+For a balanced, regular disclosure, compare the scheduled total with a
+fixed-rate estimate using the stated APR. A different last payment can vary
+by the greater of $1 or 1% of the regular bill. Surface a question at a
+difference of $1 across the schedule or a full estimated payment, whichever
+is smaller. Smaller differences remain in the breakdown. Zero APR with a
+positive finance charge, or the reverse, needs clarification. Deferred
+payments, dates and prepaid charges can affect the comparison. The estimate
+cannot establish the lender’s APR or legal compliance.
 
 A visit can open this check in place. The order stays mounted and hidden
 so the buyer can go back without losing work. The contract uses the

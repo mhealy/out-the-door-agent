@@ -65,8 +65,9 @@ export function assessVisit(sheet: Sheet, basis: string, visit: Visit | undefine
 
 // A matching loan discrepancy may be the same change flowing through to
 // principal. The arithmetic alone cannot establish its cause.
-export function linkedIncrease(change: number | null, difference: string) {
+export function linkedIncrease(change: number | null, difference: string, includeDown = false) {
   if (!change || cents(difference) !== change) return null;
-  return "The order and amount financed both moved " + (change > 0 ? "up " : "down ") + dollars(Math.abs(change)) +
+  const base = includeDown ? "cash plus borrowing" : "amount financed";
+  return "The order and " + base + " both moved " + (change > 0 ? "up " : "down ") + dollars(Math.abs(change)) +
     ". This could be the same change. Match the itemizations before counting it twice.";
 }

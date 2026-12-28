@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./inspection";
+import { ad as pastedAd } from "./firstMessages";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -255,4 +256,65 @@ test("clear empty and offline states preserve a manual path and the exact filter
   await page.keyboard.press("Escape");
   await button(page, "Check an ad").click();
   await expect(dialog(page)).toBeVisible();
+  await button(page, "Paste text or add a photo").click();
+  await expect(dialog(page)).toContainText("Check an ad");
+  await dialog(page).getByLabel("Dealer text").fill(pastedAd);
+  await button(page, "Check ad").click();
+  await expect(dialog(page)).toContainText("$24,490");
+  await expect(dialog(page)).toContainText("Full price needed");
+});
+
+test("save a personal ad without provider access, fetching a link or exposing a private note", async ({ page }) => {
+  const paths: string[] = [];
+  const checks: string[] = [];
+  await page.route("**/inventory/sources", (route) => route.abort());
+  await page.goto("/search?plan=sample");
+  await expect(page.getByRole("alert")).toContainText("inventory sources");
+  page.on("request", (req) => {
+    if (req.method() === "POST" || req.url().includes("dealer.example.test")) paths.push(req.url());
+    if (req.url().endsWith("/buyer/compare")) checks.push(req.postData() ?? "");
+  });
+  const enter = async () => {
+    await button(page, "Check an ad").click();
+    await dialog(page).getByLabel("Listing link").fill("https://dealer.example.test/on-lot/S-200?campaign=buyer");
+    await button(page, "Remove extra link details").click();
+    await expect(dialog(page).getByLabel("Listing link")).toHaveValue("https://dealer.example.test/on-lot/S-200");
+    await dialog(page).getByLabel("Dealer name").fill("Park Motors");
+    await dialog(page).getByLabel("Vehicle", { exact: true }).fill("2026 Alder Cove");
+    await dialog(page).getByLabel("VIN or stock number").fill("S-200");
+    await dialog(page).getByLabel("Advertised price").fill("29200");
+    await dialog(page).getByLabel("Price terms").selectOption("conditional");
+    await dialog(page).getByLabel("Price conditions").fill("Only for previous owners");
+    await button(page, "Review listing").click();
+    await expect(dialog(page)).toContainText("$29,200");
+  };
+  await enter();
+  await expect(dialog(page)).toContainText("private notes");
+  const draft = dialog(page).getByRole("textbox", { name: "Unsent request" });
+  await expect(draft).toHaveValue(/Alder Cove.*S-200/);
+  await expect(draft).not.toHaveValue(/29,200|previous owners|example.test|campaign/);
+  await draft.fill("Please confirm S-200 is available.");
+  await expectAccessible(page);
+  await button(page, "Save to garage").click();
+  await expect(dialog(page)).toContainText("Nothing was sent");
+  await expect(page).toHaveURL(/search\?plan=[a-f\d-]{36}/);
+  await button(page, "Keep looking").click();
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("inventory sources");
+  await enter();
+  await expect(dialog(page)).toContainText("Already in this purchase");
+  await expect(button(page, "Save to garage")).toHaveCount(0);
+  expect(paths).toEqual([]);
+  page.once("dialog", (d) => void d.accept());
+  await dialog(page).getByRole("link", { name: /Open purchase/ }).click();
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
+  await page.getByRole("button", { name: /Review Park Motors/ }).click();
+  await expect(dialog(page)).toContainText("Only for previous owners");
+  await expect(dialog(page)).toContainText("Listing only");
+  await expect(dialog(page).getByRole("link", { name: "Open listing" })).toHaveAttribute("href", "https://dealer.example.test/on-lot/S-200");
+  await button(page, "Resume draft").click();
+  await expect(dialog(page).getByLabel("Your draft")).toHaveValue("Please confirm S-200 is available.");
+  expect(paths.some((path) => path.includes("dealer.example.test"))).toBe(false);
+  expect(checks.join(" ")).toContain("S-200");
+  expect(checks.join(" ")).not.toMatch(/Park Motors|29200|29,200|previous owners|campaign=|dealer.example|Please confirm/);
 });

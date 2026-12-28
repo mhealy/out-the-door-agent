@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, Check, ChevronDown, CircleCheck, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, LoaderCircle } from "lucide-react";
 
 import { ConflictError } from "../garage/library";
-import { blankPlan, offerLimit, type Plan } from "../garage/model";
+import type { Plan } from "../garage/model";
+import { PurchaseFields, RequestFields, SavedListing, useDestination, type GarageAccess } from "./PurchaseFields";
 import { Alert, dateTimeText, Modal, money } from "../garage/ui";
 import { recheck, type Ad, type Candidate, type Review, type Search } from "./api";
 import { addToPurchase, duplicates, importListing, priceTerms, questionChanges, referenceLine, vehicle } from "./listings";
 import { ListingFacts, statusText } from "./Results";
-
-export type GarageAccess = {
-  plans: Plan[]; selected?: Plan; save: (value: Plan) => Promise<Plan>; storageReady: boolean;
-};
 
 const stopped = {
   replaced: "This listing now describes a different car or seller. Start a fresh search to choose a vehicle.",
@@ -26,8 +23,7 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
   search: Search; row: Candidate; close: () => void; refresh: () => void;
 }) {
   const sample = search.source === "sample";
-  const [destination, choose] = useState<Plan>(() => selected ?? blankPlan());
-  const [name, rename] = useState(vehicle(row.ad).slice(0, 120));
+  const destination = useDestination({ plans, selected, storageReady }, vehicle(row.ad));
   const [previous, setPrevious] = useState(row.ad);
   const [result, report] = useState<Review>();
   const [busy, wait] = useState(true);
@@ -71,14 +67,11 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
 
   const current = result?.candidate;
   const car = current?.ad ?? previous;
-  const isNew = !destination.revision;
-  const plan = isNew ? { ...destination, name: name.trim() } : destination;
-  const samePlan = isNew || plans.find((p) => p.id === destination.id)?.revision === destination.revision;
+  const { plan } = destination;
   const existing = duplicates(plan, car);
   const conflict = existing.some((x) => x.kind !== "shared");
-  const tooMany = plan.listings.length >= offerLimit;
-  const canSave = !sample && samePlan && !tooMany && result?.can_save && result.state === "ready" &&
-    storageReady && !conflict && !!plan.name && (!keep || !!body.trim()) && vehicle(car).length <= 120;
+  const canSave = !sample && destination.valid && result?.can_save && result.state === "ready" &&
+    !conflict && (!keep || !!body.trim()) && vehicle(car).length <= 120;
 
   const edited = result?.state === "ready" && body !== result.draft;
   const dirty = !done && (edited || !!earlier);
@@ -119,12 +112,7 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
         <h3>{vehicle(car)}</h3>
         <p>{car.dealer} · {referenceLine(car)}</p>
       </div>
-      {done ? <>
-        <div className="find-note" role="status"><strong><CircleCheck size={18} aria-hidden/> Added to {done.name}</strong>
-          <p>Listing only. {keep && "The request is saved as a draft. "}Nothing was sent.</p>
-        </div>
-        <p>When the dealer replies, open this offer and add their written quote. The ad alone won’t enter the price ranking.</p>
-      </> : <>
+      {done ? <SavedListing done={done} keep={keep}/> : <>
         {busy && <p className="working" role="status"><LoaderCircle className="spin" aria-hidden/>Rechecking the listing…</p>}
         {earlier && <details className="disclosure">
           <summary>Earlier draft · for reference only<ChevronDown size={16} aria-hidden/></summary>
@@ -149,37 +137,12 @@ export default function ReviewCar({ plans, selected, save, storageReady, search,
           </details>
           {sample ? <p className="hint">This fictional car and example request stay out of your personal garage. Nothing was sent.</p> :
             <>
-              <label className="field">Save to purchase
-                <select value={isNew ? "" : plan.id} onChange={(e) => {
-                  choose(plans.find((p) => p.id === e.target.value) ?? blankPlan());
-                  warn("");
-                }}>
-                  <option value="">New purchase</option>
-                  {plans.map((p) => <option key={p.id} value={p.id}>{p.name}{p.location && " · " + p.location}</option>)}
-                </select>
-              </label>
-              {isNew && <label className="field">Purchase name<input maxLength={120} value={name} onChange={(e) => rename(e.target.value)}/></label>}
-              {!samePlan && <Alert>The purchase changed in another tab. Select the purchase again before saving.</Alert>}
-              {tooMany && <Alert>This purchase is full. Choose another or archive an offer.</Alert>}
-              {!storageReady && <Alert>Browser storage isn’t available for this listing.</Alert>}
+              <PurchaseFields destination={destination} existing={existing} price={car.price}
+                canLeave={canLeave} clear={() => warn("")}/>
               {vehicle(car).length > 120 && <Alert>The vehicle name is too long to save. Add a shorter description by hand.</Alert>}
-              {existing.map(({ item, archived, kind, priceChanged }) => <div key={item.offer.id} className="find-caution">
-                <strong>{kind === "shared" ? "Same VIN, another seller" : kind === "replaced" ? "This reference was reused" : "Already in this purchase"}</strong>
-                <p>{item.dealer} · {item.offer.reference}{archived && " · Archived"}</p>
-                {priceChanged && <p>Previous ad {money(item.inventory ? item.inventory.price : item.offer.advertised_price)} · Current ad {money(car.price)}</p>}
-                {item.offer.quote?.claimed_otd && <p>Saved written total {money(item.offer.quote.claimed_otd)}</p>}
-                <p>{kind === "shared" ? "Confirm who holds this car. Saving adds a separate seller." : "Existing offers stay unchanged."}</p>
-                <Link className="text-btn" onClick={(e) => { if (!canLeave()) e.preventDefault(); }}
-                  to={"/?plan=" + plan.id}>Open purchase<ArrowRight/></Link>
-              </div>)}
               {!conflict && <p className="hint">This saves the car, dealer, link, references, distance and original ad terms in this browser and in backups. It creates no quote. Nothing was sent.</p>}
             </>}
-          {!sample && !conflict && <label className="check-field"><input type="checkbox" checked={keep} onChange={(e) => include(e.target.checked)}/>
-            <span><strong>Include an unsent request</strong>You choose when and how to send it.</span></label>}
-          {keep && !conflict && <label className="field">Unsent request
-            <textarea value={body} rows={8} maxLength={6000} disabled={busy} onChange={(e) => write(e.target.value)}/>
-          </label>}
-          {keep && !conflict && <p className="hint"><ShieldCheck size={16} aria-hidden/> The suggested text omits your budget and ZIP. Check it before sharing.</p>}
+          {!conflict && <RequestFields sample={sample} keep={keep} include={include} body={body} write={write} busy={busy}/>}
         </> : result && result.state !== "changed" && result.state !== "ready" ?
           <Alert>{stopped[result.state]}</Alert> : null}
       </>}

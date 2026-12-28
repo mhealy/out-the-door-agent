@@ -56,7 +56,7 @@ export function duplicates(plan: Plan, ad: Identity): Duplicate[] {
   ];
   return entries.flatMap<Duplicate>(({ item, archived }) => {
     const prior = item.inventory;
-    const sameDealer = prior ? prior.dealerId === ad.dealer_id : ad.dealer && name(item.dealer) === name(ad.dealer);
+    const sameDealer = prior && ad.dealer_id ? prior.dealerId === ad.dealer_id : ad.dealer && name(item.dealer) === name(ad.dealer);
     const ref = referenceKey(item.offer.reference);
     const vin = ad.vin && (prior?.vin === ad.vin || ad.vin === ref);
     const stock = ad.stock && (prior?.stock?.toUpperCase() === ad.stock.toUpperCase() || ad.stock.toUpperCase() === ref);
@@ -65,7 +65,8 @@ export function duplicates(plan: Plan, ad: Identity): Duplicate[] {
     if (!vin && !stock && !sameUrl && prior?.listingId !== ad.listing_id) return [];
     const oldPrice = prior ? prior.price : item.offer.advertised_price;
     const priceChanged = ad.price && oldPrice ? cents(ad.price) !== cents(oldPrice) : ad.price !== oldPrice;
-    const replaced = prior && (prior.vin !== ad.vin || prior.stock !== ad.stock);
+    const replaced = prior && (ad.dealer_id ? prior.vin !== ad.vin || prior.stock !== ad.stock :
+      (prior.vin && ad.vin && !vin) || (prior.stock && ad.stock && !stock));
     return [{ item, archived, kind: replaced ? "replaced" : "same", priceChanged }];
   });
 }

@@ -30,6 +30,23 @@ authentication. Use loopback, keep traffic and infrastructure logs private,
 and disable request-body logging and third-party telemetry. Keep credentials
 and data out of Git, frontend builds, screenshots and public issues.
 
+## Check a listing you already have
+
+Choose **Check an ad** even if the inventory service is unavailable. Use
+**Paste text or add a photo** for the existing price checker. For a link
+or a few details, enter the dealer and vehicle. Include a VIN or stock
+number where possible. The form does not visit the URL, read a website,
+call a model or contact the seller. Remove personal or tracking parameters.
+Keep any details needed to identify that exact page.
+
+Review the price terms before saving. Conditional and unverified amounts
+stay in private notes. A price you explicitly mark unconditional can fill
+the advertised price field. No written total is created. Select a personal
+purchase, review the request and save it as a draft or omit it. Confirm the
+current car and terms yourself before sharing. Opening a purchase sends the
+figures, reference and comparison inputs to the OutTheDoor server. Private
+notes, links and drafts stay in this browser and purchase backups.
+
 ## Understand the results
 
 1. Start with an exact car or leave the model open. **Describe a car** can

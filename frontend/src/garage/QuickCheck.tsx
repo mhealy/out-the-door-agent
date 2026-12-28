@@ -34,11 +34,11 @@ const titles = {
   save: "Save to garage",
 };
 type Props = {
-  messages: Incoming[];
+  messages: Incoming[]; ad?: boolean;
   original: Plan; plans: Plan[]; close: () => void; commit: Commit; inbox: () => void; incoming?: Incoming; replyTo?: ReplyTarget;
 };
 
-export default function QuickCheck({ original, plans, close, commit, inbox, incoming, messages, replyTo }: Props) {
+export default function QuickCheck({ original, plans, close, commit, inbox, incoming, messages, replyTo, ad: checkingAd }: Props) {
   const [stage, setStage] = useState<keyof typeof titles>("text");
   const [busy, setBusy] = useState(false);
   const [item, setItem] = useState(() => {
@@ -151,7 +151,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
       update={(inputs) => setOrder({ ...order, inputs })}/>}
     {recording && <ReplyPicker plans={plans} incoming={quote.source} commit={commit} exit={() => record(false)}/>}
     <Activity mode={comparing || recording ? "hidden" : "visible"}>
-      <Modal title={titles[stage]} eyebrow={incoming ? "Inbox · Review before saving" : "Temporary check"}
+      <Modal title={checkingAd && stage === "text" ? "Check an ad" : titles[stage]} eyebrow={incoming ? "Inbox · Review before saving" : "Temporary check"}
         busy={busy} dirty={dirty} wide={stage !== "save"}
         onBack={back}
         onClose={leave}>
@@ -161,8 +161,9 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
             {incoming ? <>
               <button className="text-btn" disabled={busy} onClick={leave}><ArrowLeft/>Back to inbox</button>
               <p>Check the text against the dealer’s original. Remove private details and keep all price conditions. Saving an offer will remove this message from the inbox.</p>
-            </> : <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>}
-            <QuoteSource instant listing={{ ...item, offer: { ...item.offer, reference: "", advertised_price: null } }}
+            </> : checkingAd ? <p>Include the advertised price and any conditions or discounts. Check the figures before saving. An ad alone can’t establish your final price.</p> :
+              <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>}
+            <QuoteSource instant ad={checkingAd} listing={{ ...item, offer: { ...item.offer, reference: "", advertised_price: null } }}
               inbox={!incoming && !revision && (!!original.revision || (!original.name && !original.budget && !original.location)) ? inbox : undefined}
               onText={(source) => {
                 setError("");

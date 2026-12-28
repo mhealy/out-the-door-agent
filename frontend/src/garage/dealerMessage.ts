@@ -2,6 +2,7 @@ import { adOnly, amountSchema, cents, type Draft } from "./model";
 import { firstQuestion, shortReply } from "./quick";
 import { money } from "./ui";
 import { eligibleTotal, type Entry } from "./workspace";
+import { listingQuestions } from "./listingQuestions";
 
 export function dealerMessage(entry: Entry, task: Draft["goal"], target: string | null = null) {
   const ref = entry.offer.reference.trim();
@@ -31,11 +32,7 @@ export function dealerMessage(entry: Entry, task: Draft["goal"], target: string 
       "Could you send an updated, itemized out-the-door price including all required products, fees, taxes and registration, without a trade-in or financing requirement?",
     ];
   } else if (!entry.offer.quote) {
-    lines = [
-      "Please send your best itemized out-the-door price in writing, including the VIN or stock number.",
-      "Please show the selling price, all dealer fees, required accessories, taxes, title and registration.",
-      "Please list any rebates and their conditions, and confirm the total without dealer financing or a trade-in.",
-    ];
+    lines = [...listingQuestions];
   } else if (task === "negotiate") {
     const addons = entry.offer.quote.charges.filter((line) => line.kind === "addon" && Number(line.amount) > 0);
     const products = addons.length <= 3

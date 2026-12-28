@@ -16,7 +16,7 @@ export type Panel =
   | { kind: "delete"; original: Plan }
   | { kind: "archived"; original: Plan }
   | { kind: "inbox" }
-  | { kind: "quick"; original: Plan; incoming?: Incoming; replyTo?: ReplyTarget }
+  | { kind: "quick"; original: Plan; incoming?: Incoming; replyTo?: ReplyTarget; ad?: boolean }
   | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: Entry }
   | { kind: "details" | "verify" | "draft" | "archive" | "remove" | "reply" | "relink" | "retire"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };

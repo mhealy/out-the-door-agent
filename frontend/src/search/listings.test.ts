@@ -117,6 +117,15 @@ describe("permissioned search handoff", () => {
     }
   });
 
+  it("recognizes a personal ad by seller and just one exact identifier after a feed save", () => {
+    const plan = addToPurchase(original(), searched());
+    const own = { ...ready().candidate!.ad, url: null, listing_id: "", dealer: "  SUMMIT", dealer_id: null };
+    expect(duplicates(plan, { ...own, stock: null })[0]?.kind).toBe("same");
+    expect(duplicates(plan, { ...own, vin: null })[0]?.kind).toBe("same");
+    expect(duplicates(plan, { ...own, vin: null, stock: "S-123" })).toEqual([]);
+    expect(duplicates(plan, { ...own, vin: "1TEST2345T0000002" })[0]?.kind).toBe("replaced");
+  });
+
   it("requires a fresh, permitted, identifiable car and a real destination", () => {
     for (const source of ["sample", "autodev"] as const) {
       expect(() => importListing(source, ready(), null)).toThrow();

@@ -58,8 +58,8 @@ function Preview({ reading, listing, apply, cancel }: {
   </div>;
 }
 
-export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant = false, inbox }: {
-  listing: Listing; onText: (value: string) => void; instant?: boolean;
+export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant = false, inbox, ad }: {
+  listing: Listing; onText: (value: string) => void; instant?: boolean; ad?: boolean;
   inbox?: () => void;
   onApply: (listing: Listing, reading: Reading) => void;
   busy: boolean; setBusy: (value: boolean) => void;
@@ -70,8 +70,8 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant =
   const [error, setError] = useState("");
   const [consent, setConsent] = useState(false);
   const [reading, setReading] = useState<Reading | null>(null);
-  const billing = "This OpenAI request may still be billed. “" +
-    (instant ? "Check quote" : "Find figures") + "” uses no OpenAI credits.";
+  const label = ad ? "Check ad" : instant ? "Check quote" : "Find figures";
+  const billing = "This OpenAI request may still be billed. “" + label + "” uses no OpenAI credits.";
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, retry: false, staleTime: 60_000 });
   useEffect(() => () => request.current?.abort(), []);
 
@@ -120,7 +120,7 @@ export function QuoteSource({ listing, onText, onApply, busy, setBusy, instant =
       </div> : <div className="button-line">
         <button type="button" className={instant ? "btn primary" : "btn tinted"}
           disabled={disabled} onClick={() => void run("local", prepare)}>
-          <ScanText/>{instant ? "Check quote" : "Find figures"}
+          <ScanText/>{label}
         </button>
         {!portable && capabilities.data?.ai_available &&
           <button type="button" disabled={disabled} className="btn ghost" onClick={() => setConsent(true)}>

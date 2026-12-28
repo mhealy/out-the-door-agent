@@ -347,7 +347,7 @@ function Workspace() {
             return next;
           }}
             storageReady={!library.isPending && !library.error}
-            manual={() => show({ kind: "quick", original: personal ?? blankPlan() })} /> : <>
+            manual={() => show({ kind: "quick", ad: true, original: personal ?? blankPlan() })} /> : <>
           {failure && personal && pathname !== "/visit" ?
             <SavedOffers plan={personal} loading={report.isFetching} retry={() => void report.refetch()} />
           : failure ? <section className="load-failure">
@@ -373,7 +373,7 @@ function Workspace() {
               kind: "quick", original: match?.plan ?? personal ?? blankPlan(), incoming, replyTo: match,
             })}/>
       : panel.kind === "quick"
-        ? <QuickCheck exit={returnFromQuick} original={panel.original} plans={plans} messages={inbox} incoming={panel.incoming}
+        ? <QuickCheck exit={returnFromQuick} ad={panel.ad} original={panel.original} plans={plans} messages={inbox} incoming={panel.incoming}
             inbox={openInbox} close={() => panel.incoming ? openInbox() : closeQuick(panel.original)}
             replyTo={panel.replyTo} commit={panel.incoming ? saveIncoming(panel.incoming.id) : commit}/>
       : panel.kind === "archived"

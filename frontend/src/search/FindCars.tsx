@@ -11,7 +11,9 @@ import { applyAdjustment, undoLabel } from "./tradeoffs";
 import { budgetLabel, choicesLabel, initialSearch, referenceLabel, sourceName } from "./filters";
 import FilterDialog, { PriceBasis, type Edit } from "./FilterDialog";
 import { Results, statusText } from "./Results";
-import ReviewCar, { type GarageAccess } from "./ReviewCar";
+import ReviewCar from "./ReviewCar";
+import type { GarageAccess } from "./PurchaseFields";
+import PersonalAd from "./PersonalAd";
 import { SearchLibrary, SourcePicker } from "./SearchOptions";
 import "./search.css";
 
@@ -191,14 +193,18 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
 
 export default function FindCars(props: Props) {
   const options = useQuery(sourceOptions);
-  if (options.data) return <Market {...props} sources={options.data}/>;
-  if (!options.error) return <Pending>Checking available sources…</Pending>;
-  return <div className="find-intro card">
-    <h1>Find cars</h1>
-    <Alert>Couldn’t load inventory sources. Your garage is unchanged.</Alert>
-    <div className="button-line">
-      <button className="btn primary" onClick={() => void options.refetch()}>Retry</button>
-      <Manual manual={props.manual}/>
-    </div>
-  </div>;
+  const [personal, open] = useState(false);
+  const manual = () => open(true);
+  return <>
+    {options.data ? <Market {...props} manual={manual} sources={options.data}/> : <div className="find-intro card">
+      <h1>Find cars</h1>
+      {options.error ? <Alert>Couldn’t load inventory sources. Your garage is unchanged.</Alert> :
+        <Pending>Checking available sources…</Pending>}
+      <div className="button-line">
+        {options.error && <button className="btn primary" onClick={() => void options.refetch()}>Retry</button>}
+        <Manual manual={manual}/>
+      </div>
+    </div>}
+    {personal && <PersonalAd {...props} paste={props.manual} close={() => open(false)}/>}
+  </>;
 }

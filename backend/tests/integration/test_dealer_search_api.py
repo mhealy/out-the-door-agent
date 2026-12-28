@@ -156,6 +156,34 @@ def test_every_listing_is_reachable_in_full_file_order(market, order, first_stoc
     assert browse(client, result, page=4)["state"] == "invalid"
 
 
+def test_broad_page_validates_equipment_once_per_input_record(market, monkeypatch):
+    from app.domain import dealer_search as domain
+    from app.services import dealer_search as screening
+
+    client, _, write = market
+    cars = fleet(75)
+    write(*cars)
+    filters = {"zip_code": "77002", "radius": 25}
+    result = post(client, SEARCH | {"filters": filters})
+    calls = 0
+    normalize = domain.feature_name
+
+    def measure(text):
+        nonlocal calls
+        if text == "AWD":
+            calls += 1
+        return normalize(text)
+
+    # Each row lists AWD once. A page with no equipment filter should not
+    # normalize that label again while creating its intermediate models.
+    monkeypatch.setattr(domain, "feature_name", measure)
+    monkeypatch.setattr(screening, "feature_name", measure)
+    page = browse(client, result, filters=filters, page=2)
+    assert page["state"] == "ok" and len(page["rows"]) == 15
+    assert page["rows"][0]["ad"]["features"] == ["Heated seats", "AWD"]
+    assert calls <= len(cars)
+
+
 def test_price_sort_keeps_evidence_groups_and_does_not_reward_missing_terms(market):
     client, _, write = market
     cars = fleet()

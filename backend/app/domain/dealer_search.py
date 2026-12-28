@@ -13,6 +13,8 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationInfo,
+    field_validator,
     model_validator,
 )
 
@@ -145,6 +147,7 @@ EQUIPMENT = (
     "Heat pump",
 )
 
+_FEATURE_WORDS = re.compile(r"[^\W_]+")
 _FEATURE_NAMES = {
     "all wheel drive": "awd",
     "four wheel drive": "4wd",
@@ -158,7 +161,7 @@ _FEATURE_NAMES = {
 
 
 def feature_name(text: str) -> str:
-    key = " ".join(re.findall(r"[^\W_]+", text.casefold()))
+    key = " ".join(_FEATURE_WORDS.findall(text.casefold()))
     if not key:
         raise ValueError("Use a feature name.")
     return _FEATURE_NAMES.get(key, key)
@@ -260,7 +263,9 @@ class Ad(Model):
     exterior: Name | None = None
     interior: Name | None = None
     features: list[Name] = Field(default_factory=list, max_length=64)
-    absent_features: list[Name] = Field(default_factory=list, max_length=64)
+    absent_features: list[Name] = Field(
+        default_factory=list, max_length=64, validate_default=True
+    )
     price: Price | None = None
     price_terms: Literal["unknown", "conditional", "unconditional"] = "unknown"
     price_note: (
@@ -275,14 +280,20 @@ class Ad(Model):
     updated_at: AwareDatetime | None = None
     url: SourceLink | None = None
 
+    @field_validator("absent_features")
+    @classmethod
+    def check_equipment(cls, absent: list[str], info: ValidationInfo) -> list[str]:
+        # Validate both lists at intake, even if only features was supplied.
+        # A model-level check would repeat for each enclosing result model.
+        present = set(map(feature_name, info.data.get("features", [])))
+        if present & set(map(feature_name, absent)):
+            raise ValueError("Conflicting equipment evidence.")
+        return absent
+
     @model_validator(mode="after")
     def check_evidence(self) -> Self:
         if self.condition == "new" and self.certified:
             raise ValueError("A new vehicle cannot be certified pre-owned.")
-        if set(map(feature_name, self.features)) & set(
-            map(feature_name, self.absent_features)
-        ):
-            raise ValueError("Conflicting equipment evidence.")
         if (self.distance_basis is None) != (self.distance_miles is None):
             raise ValueError("A distance needs its source.")
         if self.price_terms == "unconditional" and self.price_note:

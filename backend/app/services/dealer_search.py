@@ -211,14 +211,15 @@ def evaluate(
             elif terms_known:
                 confirmed.append(f"{label} fits")
 
-    present = {feature_name(x) for x in ad.features}
-    absent = {feature_name(x) for x in ad.absent_features}
     equipment: dict[str, Equipment] = {}
-    for name in f.required + f.avoided + f.preferred:
-        key = feature_name(name)
-        equipment[name] = (
-            "listed" if key in present else "absent" if key in absent else "unknown"
-        )
+    if requested := f.required + f.avoided + f.preferred:
+        present = set(map(feature_name, ad.features))
+        absent = set(map(feature_name, ad.absent_features))
+        for name in requested:
+            key = feature_name(name)
+            equipment[name] = (
+                "listed" if key in present else "absent" if key in absent else "unknown"
+            )
     for name in f.required:
         if equipment[name] == "absent":
             conflicts.append(f"Missing {name}.")

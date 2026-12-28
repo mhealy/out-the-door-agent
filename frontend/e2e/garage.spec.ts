@@ -188,6 +188,42 @@ test("editing a counteroffer cannot reverse the result of a dealer reply", async
   await expect(dialog(page)).not.toContainText("below your offer");
 });
 
+test("the draft action stays readable while switching between saving and recording", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await start(page);
+  await button(page, "Save listing").click();
+  await page.getByRole("button", { name: /Review Sunnyvale/ }).click();
+  await button(page, "Request quote").click();
+  const sent = page.getByRole("checkbox", { name: /I sent this message myself/ });
+  const action = dialog(page).getByRole("button", { name: /^(Save draft|Record as sent)$/ });
+  const draft = field(page, "Your draft");
+  const body = await draft.inputValue();
+  await expect(action).toHaveAccessibleName("Save draft");
+  await expectAccessible(page);
+
+  // Freeze any transition at half progress before a slow accessibility scan can miss it.
+  await action.evaluate((element) => {
+    element.style.transitionTimingFunction = "linear";
+    new MutationObserver(() => {
+      for (const change of element.getAnimations()) {
+        change.pause();
+        change.currentTime = Number(change.effect?.getComputedTiming().duration) / 2;
+      }
+    }).observe(element, { attributes: true, attributeFilter: ["class"] });
+  });
+  await sent.focus();
+  for (const name of ["Record as sent", "Save draft"]) {
+    await sent.press("Space");
+    await expect(sent).toBeFocused();
+    await expect(action).toHaveAccessibleName(name);
+    await expect(draft).toHaveValue(body);
+    await expectAccessible(page);
+    await action.evaluate((element) => element.getAnimations().forEach((change) => change.finish()));
+    await expectAccessible(page);
+  }
+  await expect(sent).not.toBeChecked();
+});
+
 test("buyers control their drafts, reminders, replies and counteroffers", async ({ page }) => {
   const transmitted: string[] = [];
   page.on("request", (r) => { if (r.method() === "POST") transmitted.push(r.postData() ?? ""); });

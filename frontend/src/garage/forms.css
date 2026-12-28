@@ -19,6 +19,8 @@ html:has(dialog.modal[open]) { overflow: hidden; }
 .modal-head .kicker { margin-bottom: 4px; font-size: 11px; }
 .modal-head .icon-btn { margin-right: -6px; background: #f3f6f4; border-radius: 50%; min-width: 36px; min-height: 36px; }
 .modal-actions { bottom: 0; border-top: 1px solid var(--line); justify-content: end; flex-wrap: wrap; }
+/* A single action can swap light and dark palettes. Cross-fading them hides its label. */
+.modal-actions .btn { transition-property: box-shadow; }
 .modal-actions.split { justify-content: space-between; }
 .modal-body { padding: 23px var(--gutter) 26px; }
 .deposit-note, .payment-pitch {

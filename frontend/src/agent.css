@@ -27,6 +27,12 @@
 .demo-goal textarea { flex: 1; border: 1px solid #cdd9d3; border-radius: 10px; font-weight: 460; font-size: 16px; line-height: 1.55; resize: vertical; }
 .demo-goal p { margin: 12px 0 0; font-size: 14px; color: var(--subtle); }
 .demo-goal button { margin-top: 19px; align-self: flex-start; }
+.demo-goal .sample-guide { width: 100%; min-width: 0; margin-top: 4px; font-size: 14px; }
+.sample-guide summary { width: fit-content; padding: 9px 0; color: var(--green); font-weight: 650; cursor: pointer; }
+.sample-guide dl { display: grid; gap: 10px; margin: 0; padding: 14px; border-radius: 10px; background: #f0f5f2; }
+.sample-guide dt { font-weight: 700; }
+.sample-guide dd { margin: 2px 0 0; }
+.demo-goal .sample-guide + button { margin-top: 10px; }
 .demo-steps { display: grid; gap: 16px; background: #e6f1e9; }
 .demo-steps h2 { margin: 0 0 4px; font-size: 20px; }
 .demo-steps > div { align-items: start; gap: 13px; }

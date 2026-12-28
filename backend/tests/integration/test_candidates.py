@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.dependencies import get_criteria_interpreter, get_inventory_provider
 from app.domain.criteria import CriteriaExtractionResult, VehicleSearchCriteria
+from app.domain.vehicle import VehicleListing
 from app.main import app
 
 
@@ -267,3 +268,29 @@ def test_wider_radius_keeps_the_unidentified_car_outside_agent_selection() -> No
     [row] = data["needs_confirmation"]
     assert row["listing"]["id"] == "too-far"
     assert "VIN" in row["questions"][0] and "stock" in row["questions"][0]
+
+
+def test_unrecognized_qualifiers_cannot_contact_inventory_or_return_matches() -> None:
+    class NoSearch:
+        async def search(self, criteria: VehicleSearchCriteria) -> list[VehicleListing]:
+            raise AssertionError("Clarify the goal before querying the provider.")
+
+    app.dependency_overrides[get_inventory_provider] = NoSearch
+    try:
+        with TestClient(app) as client:
+            for goal in (
+                "CPO Hyundai Tucson Hybrid.",
+                "Certified pre-owned Hyundai Tucson Hybrid.",
+                "New Hyundai Tucson Hybrid N Line.",
+                "New Hyundai Tucson Hybrid XRT.",
+                "New Hyundai Tucson Hybrid Limited or Toyota RAV4 Hybrid.",
+                "New Hyundai Tucson Hybrid. Blue only.",
+                "New Hyundai Tucson Hybrid with leather seats.",
+            ):
+                response = client.post("/candidates/search", json={"goal": goal})
+                assert response.status_code == 422, goal
+                error = response.json()["detail"]
+                assert error["code"] == "unsupported_fixture_criteria"
+                assert "sample" in error["message"].lower()
+    finally:
+        del app.dependency_overrides[get_inventory_provider]

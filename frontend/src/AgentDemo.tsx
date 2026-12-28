@@ -149,6 +149,32 @@ function PurchaseGoalForm({
       Your goal changed. Search again to check these requirements.
     </p>}
     <p id="goal-hint">Try sample Tucson Hybrids around Houston. Use fictional details. The server saves demo purchases.</p>
+    <details className="sample-guide">
+      <summary>What can I search for?</summary>
+      <dl>
+        <div>
+          <dt>Vehicles</dt>
+          <dd>This Houston sample has new 2025 and 2026 Tucson Hybrid Limiteds. Used, Blue, SEL
+            and SEL Convenience searches have no matching stock here.</dd>
+        </div>
+        <div>
+          <dt>Price and distance</dt>
+          <dd>Try “under $39k advertised” or “up to $41k out the door”. “Under” excludes the exact
+            limit. “Up to” includes it. Ads alone can’t confirm the final total.
+            Use “within 40 miles of Houston” for distance.</dd>
+        </div>
+        <div>
+          <dt>Equipment</dt>
+          <dd>Try “must have heated seats”, “require AWD” or “no panoramic roof”.
+            A missing detail can leave a car waiting for confirmation.</dd>
+        </div>
+        <div>
+          <dt>Colors</dt>
+          <dd>Try “prefer a gray interior” or “avoid red exterior”. Use “Blue trim”
+            for the model variant and “prefer blue” for paint.</dd>
+        </div>
+      </dl>
+    </details>
     <button type="submit" disabled={pending || !goal.trim()}><Search size={17}/>
       {searching ? "Searching…" : "Search inventory"}
     </button>

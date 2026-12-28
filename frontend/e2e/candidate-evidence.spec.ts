@@ -267,3 +267,43 @@ test("strict and inclusive limits remain visible on the same search", async ({ p
   await expect(limit("Under")).toContainText("$41,000 out the door");
   await expect(results.getByRole("region", { name: "Needs confirmation" })).toContainText("1 car");
 });
+
+test("unsupported terms leave the goal editable and the search guide never runs a search", async ({ page }) => {
+  const goals: string[] = [];
+  const purchases: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/candidates/search")) goals.push(request.postDataJSON().goal);
+    if (request.url().endsWith("/purchase-runs")) purchases.push(request.method());
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/agent");
+  await run(page).click();
+  await box(page, "Houston Hyundai").check();
+  const unsupported = "Certified pre-owned Hyundai Tucson Hybrid.";
+  await goal(page).fill(unsupported);
+  await run(page).click();
+  await expect(page.getByRole("alert")).toContainText("certified pre-owned");
+  await expect(goal(page)).toBeFocused();
+  await expect(goal(page)).toHaveValue(unsupported);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(start(page)).toHaveCount(0);
+  const guide = page.getByText("What can I search for?", { exact: true });
+  await expect(guide).toBeVisible();
+  await guide.press("Enter");
+  await expect(page.getByText(/under \$39k advertised/i)).toBeVisible();
+  await expect(page.getByText(/Blue trim/)).toBeVisible();
+  await expectAccessible(page);
+  await guide.press("Space");
+  await expect(goal(page)).toHaveValue(unsupported);
+  await expect(guide).toBeFocused();
+  expect(goals).toHaveLength(2);
+  await submit(page, "With leather seats.");
+  await expect(page.getByRole("alert")).toContainText("leather seats");
+  await expect(start(page)).toHaveCount(0);
+  await submit(page, "Must have heated seats.");
+  await expect(box(page, "Katy Hyundai")).not.toBeChecked();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(start(page)).toBeDisabled();
+  expect(goals).toHaveLength(4);
+  expect(purchases).toEqual([]);
+});

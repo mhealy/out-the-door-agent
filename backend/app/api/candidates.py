@@ -10,6 +10,7 @@ from app.providers.criteria import (
     MAX_GOAL_LENGTH,
     CriteriaInterpreter,
     UnsupportedCriteriaError,
+    interpret_search_goal,
 )
 from app.providers.inventory import InventoryProvider
 from app.services.inventory import screen_candidates, shortlist_candidates
@@ -36,7 +37,7 @@ async def search_candidates(
     inventory_provider: Annotated[InventoryProvider, Depends(get_inventory_provider)],
 ) -> CandidateSearchResponse:
     try:
-        interpretation = await interpreter.interpret(request.goal)
+        interpretation = await interpret_search_goal(interpreter, request.goal)
     except UnsupportedCriteriaError as error:
         raise HTTPException(
             status_code=422,

@@ -155,7 +155,7 @@ def _limits(text: str) -> tuple[_Limits, str]:
 
 _ACTION = r"\b(?:requires?|must have|avoid|exclude|no|without|prefer(?:s|red|ably)?)\b"
 _PLACE = re.compile(
-    r"\b(?:near|around|in|of|from)\s+(.+?)"
+    r"(?<!-)\b(?:near|around|in|of|from)\s+(.+?)"
     rf"(?=[.!?;]|[,\s]+(?:(?:i|we)\s+)?(?:and|but|with|for|near|from|of|{_ACTION})\b|$)"
 )
 
@@ -276,6 +276,60 @@ def _preferences(text: str) -> dict[str, list[str]]:
     }
 
 
+# After the equipment, location and price clauses have been interpreted, only
+# vehicle terms and neutral phrasing may remain. A blacklist of unsupported
+# trims or equipment would silently allow the next unfamiliar name.
+_TRIM_NAMES = {
+    "limited": "Limited",
+    "sel convenience": "SEL Convenience",
+    "sel": "SEL",
+    "blue": "Blue",
+}
+_TRIM = re.compile(
+    r"\b(?:limited|sel convenience|sel|(?<=tucson hybrid )blue|blue(?= trim\b))\b"
+)
+_FRAMING = re.compile(
+    r"\b(?:a|an|the|me|my|our|us|i|we|you|am|are|is|would|like|can|could|please"
+    r"|find|show|looking|search|for|want|buy|buying|help|get|give|keep|price|budget"
+    r"|only|either|and|or|but|with|that)\b"
+)
+
+
+def _vehicle_terms(text: str) -> tuple[list[str], list[str]]:
+    vehicle = _CLAUSE.sub(" ", text)
+    trims = list(dict.fromkeys(_TRIM_NAMES[m[0]] for m in _TRIM.finditer(vehicle)))
+    if re.search(r"\btrim\b", vehicle) and not trims:
+        raise UnsupportedCriteriaError("Specify a supported trim, such as Limited.")
+
+    rest = _TRIM.sub(" ", vehicle)
+    rest = re.sub(
+        r"\b(?:(?:hyundai )?tucson hybrid|new|used|trim|20\d{2})\b", " ", rest
+    )
+    words = re.findall(r"[^\W_]+", _FRAMING.sub(" ", rest))
+    if not words:
+        return trims, []
+    if {"cpo", "certified", "preowned"} & set(words):
+        return trims, ["This sample cannot verify certified pre-owned vehicles."]
+    if "blue" in words:
+        return trims, [
+            "This sample supports ‘Blue trim’ or ‘prefer blue’. It cannot require blue paint."
+        ]
+    detail = " ".join(words[:3])[:60]
+    return trims, [
+        f"The sample cannot check ‘{detail}’. Review the vehicle, trim and equipment."
+    ]
+
+
+async def interpret_search_goal(
+    interpreter: CriteriaInterpreter, goal: str
+) -> CriteriaExtractionResult:
+    """Never query or start a guided purchase from a partial interpretation."""
+    result = await interpreter.interpret(goal)
+    if result.unresolved_ambiguities:
+        raise UnsupportedCriteriaError(" ".join(result.unresolved_ambiguities))
+    return result
+
+
 class FixtureCriteriaInterpreter:
     """Demo interpreter for the fixture inventory scenario.
 
@@ -290,6 +344,7 @@ class FixtureCriteriaInterpreter:
             )
         lowered = " ".join(goal.casefold().replace("&", " and ").split())
         lowered = re.sub(r"\bgrey\b", "gray", lowered)
+        lowered = re.sub(r"\bplug in\b", "plug-in", lowered)
         lowered = re.sub(r"\bo\.t\.d\b\.?", "otd", lowered)
         lowered = re.sub(r"\b(exterior|interior)s\b", r"\1", lowered)
         if re.search(
@@ -330,27 +385,12 @@ class FixtureCriteriaInterpreter:
         years = list(
             dict.fromkeys(int(value) for value in re.findall(r"\b20\d{2}\b", remaining))
         )
-        trims = [
-            trim
-            for keyword, trim in (
-                ("limited", "Limited"),
-                ("sel convenience", "SEL Convenience"),
-                ("sel", "SEL"),
-            )
-            if re.search(rf"\b{keyword}\b", lowered)
-        ]
-        if re.search(r"\b(?:tucson hybrid blue|blue trim)\b", lowered):
-            trims.append("Blue")
-        if "SEL Convenience" in trims and "SEL" in trims:
-            trims.remove("SEL")
-        if re.search(r"\btrim\b", lowered) and not trims:
-            raise UnsupportedCriteriaError("Specify a supported trim, such as Limited.")
+        trims, ambiguities = _vehicle_terms(remaining)
         if (len(trims) > 1 and len(years) > 1) or lowered.count("tucson hybrid") > 1:
             raise UnsupportedCriteriaError(
                 "Use a separate search for each year and trim combination."
             )
         assumptions: list[str] = []
-        ambiguities: list[str] = []
         if total_priority:
             assumptions.append(
                 "Compare out-the-door totals once written offers arrive. "
@@ -369,10 +409,20 @@ class FixtureCriteriaInterpreter:
         if limits.advertised is None:
             assumptions.append("No advertised-price ceiling was specified.")
         if not trims:
-            ambiguities.append("No trim was specified; all trims remain eligible.")
+            assumptions.append("No trim was specified. All trims remain eligible.")
 
         requests_new = bool(re.search(r"\bnew\b", lowered))
         requests_used = bool(re.search(r"\bused\b", lowered))
+
+        if (
+            requests_new
+            and requests_used
+            and (len(years) > 1 or len(trims) > 1)
+            and not re.search(r"\b(?:new or used|used or new)\b", lowered)
+        ):
+            ambiguities.append(
+                "Use a separate sample search for each condition and year or trim."
+            )
 
         criteria = VehicleSearchCriteria(
             make="Hyundai",

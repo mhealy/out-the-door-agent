@@ -499,3 +499,55 @@ async def test_blue_trim_is_different_from_a_color_preference() -> None:
     assert named.criteria.trims == direct.criteria.trims == ["Blue"]
     assert color.criteria.trims == []
     assert color.criteria.preferred_exterior_colors == ["Blue"]
+
+
+@pytest.mark.parametrize(
+    "goal",
+    [
+        "CPO Hyundai Tucson Hybrid.",
+        "Certified pre-owned Hyundai Tucson Hybrid.",
+        "New Hyundai Tucson Hybrid N Line.",
+        "New Hyundai Tucson Hybrid XRT.",
+        "New Hyundai Tucson Hybrid Limited or Toyota RAV4 Hybrid.",
+        "New Hyundai Tucson Hybrid. Blue only.",
+        "New Hyundai Tucson Hybrid with leather seats.",
+        "New Hyundai Tucson Hybrid Limited. Pearl paint only.",
+        "New 2026 or used 2025 Hyundai Tucson Hybrid Limited.",
+        "New Hyundai Tucson Hybrid with an unused warranty.",
+        "New Hyundai Tucson Hybrid Limited, plug-in only.",
+        "New Hyundai Tucson Hybrid Limited within 30 mi. FWD only.",
+        "Hyundai Tucson Hybrid Limited. Dallas TX.",
+    ],
+)
+async def test_unrecognized_request_is_a_blocking_ambiguity(goal: str) -> None:
+    result = await FixtureCriteriaInterpreter().interpret(goal)
+    assert result.unresolved_ambiguities
+    assert all(
+        "sample" in reason.casefold() for reason in result.unresolved_ambiguities
+    )
+
+
+@pytest.mark.parametrize(
+    "goal",
+    [
+        "Please find me a Hyundai Tucson Hybrid.",
+        "I am looking for a new or used 2025 or 2026 Hyundai Tucson Hybrid.",
+        "Find a new Hyundai Tucson Hybrid Limited under $40,000. I prefer blue and require AWD.",
+        "Show me the 2026 Hyundai Tucson Hybrid Blue trim only.",
+        "Find a new Tucson Hybrid. Within 40 miles of Houston. No red interior.",
+        "New 2025 Hyundai Tucson Hybrid SEL or SEL Convenience.",
+        "Keep the final price under $39k. Hyundai Tucson Hybrid.",
+    ],
+)
+async def test_supported_requests_do_not_need_clarification(goal: str) -> None:
+    result = await FixtureCriteriaInterpreter().interpret(goal)
+    assert not result.unresolved_ambiguities
+    if not result.criteria.trims:
+        assert any("No trim" in item for item in result.assumptions)
+
+
+async def test_explicit_sel_and_sel_convenience_do_not_collapse_into_one_trim() -> None:
+    result = await FixtureCriteriaInterpreter().interpret(
+        "New 2025 Hyundai Tucson Hybrid SEL or SEL Convenience."
+    )
+    assert set(result.criteria.trims) == {"SEL", "SEL Convenience"}

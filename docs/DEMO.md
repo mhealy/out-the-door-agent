@@ -403,6 +403,13 @@ The guided sample covers Houston-area Hyundai Tucson Hybrids. It uses a
 limited vocabulary in both modes. Try the following goals on **Agent demo**
 and choose **Search inventory** each time.
 
+Open **What can I search for?** beside the goal for examples. Opening the
+guide keeps your text intact. Try **Certified pre-owned Hyundai Tucson
+Hybrid** or **New Hyundai Tucson Hybrid with leather seats**. The sample
+can't reliably check those terms. Your goal stays editable and no cars can
+be selected. If you want to try the original example, use **Use sample
+goal** and then **Search inventory**.
+
 | Example goal | What to check |
 | --- | --- |
 | New Hyundai Tucson Hybrid. Must have heated seats. | Baytown and Katy qualify. Houston needs confirmation because the equipment list is incomplete. |

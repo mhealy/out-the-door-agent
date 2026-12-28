@@ -1401,6 +1401,8 @@ def test_canonical_workspace_reuses_comparison_and_updates_decision_deterministi
         "Within 15 miles.",
         "Under $45,000 OTD.",
         "Near Dallas.",
+        "Certified pre-owned only.",
+        "With leather seats.",
     ],
 )
 def test_guided_selection_must_still_match_before_preparing_any_requests(

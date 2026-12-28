@@ -407,6 +407,15 @@ prepare a bounded clarification, or finish.
 | Activity timeline | Read-only projection of child events |
 
 The guided search uses the same small Houston fixture in both modes.
+The interpreter marks omitted details such as an unspecified trim as
+assumptions. After reading known clauses, it checks the remaining vehicle
+terms against the sample vocabulary. Before querying inventory or creating
+a new guided purchase, `interpret_search_goal` stops on unresolved
+ambiguities. This prevents an unsupported qualifier such as “certified
+pre-owned” or “with leather seats” from disappearing into a broader search.
+A valid request for equipment that a specific listing omits is a separate
+case. That car needs confirmation.
+
 `POST /candidates/search` returns the interpreted limits, up to five selectable
 cars and up to five separate `needs_confirmation` entries. Both groups have
 counts before truncation. `screen_candidates` excludes a known conflict even
@@ -415,8 +424,8 @@ stock number. A required option needs positive evidence. Excluding equipment
 needs explicit absence in `absent_features`. An ad alone cannot verify an
 out-the-door total. `strict_limits` preserves “under” independently for price,
 final cost and distance. Other maximums keep their inclusive default. The
-demo rejects year and trim pairs it cannot represent. Color preferences affect ordering before
-price, distance and ID. A missing or zero ad sorts after a known price within
+demo rejects year and trim pairs it cannot represent. Color preferences
+affect ordering before price, distance and ID. A missing or zero ad sorts after a known price within
 the same preference group.
 
 For a lone match or unconfirmed car the UI can preview an unsent question

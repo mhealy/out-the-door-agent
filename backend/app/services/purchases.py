@@ -32,7 +32,11 @@ from app.persistence.purchases import (
     PurchaseRunRepository,
     PurchaseVehicleLink,
 )
-from app.providers.criteria import CriteriaInterpreter, UnsupportedCriteriaError
+from app.providers.criteria import (
+    CriteriaInterpreter,
+    UnsupportedCriteriaError,
+    interpret_search_goal,
+)
 from app.providers.inventory import InventoryProvider
 from app.services.inventory import filter_candidates
 from app.services.offer_comparison import OfferComparisonService
@@ -316,25 +320,28 @@ class PurchaseWorkspaceService:
             vehicle_ids=vehicle_ids,
         )
         if purchase is None:
+            # Recover a previously created run even if inventory has since
+            # changed. Interpret only before starting a new guided run.
+            search = None
+            if search_interpreter is not None:
+                try:
+                    search = await interpret_search_goal(search_interpreter, goal)
+                except UnsupportedCriteriaError as error:
+                    raise InvalidPurchaseSelectionError(
+                        f"Check the search. {error}"
+                    ) from error
             listings: list[VehicleListing] = []
             for vehicle_id in vehicle_ids:
                 listing = await self._inventory.get_by_id(vehicle_id)
                 if listing is None:
                     raise CandidateNotFoundError(vehicle_id)
                 listings.append(listing)
-            # Recover a previously created run even if inventory has since
-            # changed. Recheck only before starting new approval workflows.
-            if search_interpreter is not None:
-                try:
-                    result = await search_interpreter.interpret(goal)
-                except UnsupportedCriteriaError as error:
-                    raise InvalidPurchaseSelectionError(
-                        f"Check the search. {error}"
-                    ) from error
-                if len(filter_candidates(result.criteria, listings)) != len(listings):
-                    raise InvalidPurchaseSelectionError(
-                        "A selected car no longer meets every requirement. Search again."
-                    )
+            if search is not None and len(
+                filter_candidates(search.criteria, listings)
+            ) != len(listings):
+                raise InvalidPurchaseSelectionError(
+                    "A selected car no longer meets every requirement. Search again."
+                )
             purchase = self._purchases.create(
                 creation_id=creation_id,
                 goal=goal,

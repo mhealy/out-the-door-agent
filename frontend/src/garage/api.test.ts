@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getCapabilities, readQuote } from "./api";
+import { getCapabilities } from "./api";
+import { readQuote } from "./quoteReader";
 import { blankQuote } from "./model";
 
 afterEach(() => vi.unstubAllGlobals());

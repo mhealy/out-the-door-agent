@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, CircleHelp } from "lucide-react";
 
-import type { DiscountInput, DiscountResult } from "./api";
+import type { DiscountInput, DiscountResult } from "./financeApi";
 import { money } from "./ui";
 
 function comparison(difference: string) {

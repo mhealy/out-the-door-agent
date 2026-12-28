@@ -1,5 +1,5 @@
 import { ArrowRight, CircleCheck, CircleMinus, Target } from "lucide-react";
-import type { MonthlyLimit, PriceLimits } from "./api";
+import type { MonthlyLimit, PriceLimits } from "./financeApi";
 import { cents, type Loan } from "./model";
 import { DealerMark, money } from "./ui";
 import { sortedEntries, useGarage } from "./workspace";

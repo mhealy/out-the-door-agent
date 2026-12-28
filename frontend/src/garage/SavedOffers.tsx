@@ -1,12 +1,28 @@
 import { ChevronDown, Download, RefreshCw } from "lucide-react";
 
 import { backup, download } from "./library";
-import { SavedFinancingPrice } from "./OfferOptions";
+import { activeOption } from "./paymentOptions";
 import { PrivateReplies } from "./PrivateReplies";
 import { currentRequest } from "./contact";
 import { archiveReasons, type Listing, type Plan } from "./model";
 import { QuoteFigures, WrittenSource } from "./QuoteReview";
-import { Alert, dateText, money } from "./ui";
+import { Alert, dateText, dateTimeText, money } from "./ui";
+
+export function SavedFinancingPrice({ item }: { item: Listing }) {
+  const option = item.dealerOption;
+  if (!option) return null;
+  return <details className="disclosure screen-only">
+    <summary>{activeOption(item) ? "Dealer financing price" : "Earlier financing price"} · {money(option.quote.claimed_otd)}
+      <ChevronDown size={16}/>
+    </summary>
+    <div className="stack">
+      <p className="hint">{[option.dealer, option.vehicle, option.reference].filter(Boolean).join(" · ")}</p>
+      <p className="hint">Recorded {dateTimeText(option.at)}</p>
+      <QuoteFigures quote={option.quote}/>
+      <WrittenSource text={option.quote.source}/>
+    </div>
+  </details>;
+}
 
 function SavedMessages({ item, paused }: { item: Listing; paused: boolean }) {
   if (!item.draft && !item.messages?.length) return null;

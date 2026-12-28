@@ -4,9 +4,11 @@ import { ChevronDown, History, Landmark } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import type { Listing, Plan } from "./model";
 import { ConfirmPrices } from "./PaymentChoice";
-import { activeOption, fileDealerOption, mayRecheck, recheckOption } from "./paymentOptions";
+import { activeOption, mayRecheck } from "./paymentOptions";
+import { fileDealerOption, recheckOption } from "./paymentEdits";
 import { blockingReason, optionCaution, pairLink } from "./pairedLoans";
-import { QuoteFigures, WrittenSource } from "./QuoteReview";
+import { QuoteFigures } from "./QuoteReview";
+import { SavedFinancingPrice } from "./SavedOffers";
 import { Alert, dateText, dateTimeText, Modal, money } from "./ui";
 import type { Entry } from "./workspace";
 import "./payment-options.css";
@@ -32,22 +34,6 @@ export function PairedSources({ entry }: { entry: Listing }) {
       {option.quote.source ? <blockquote className="quote-text">{option.quote.source}</blockquote> : <p className="hint">Entered by hand</p>}
     </div>
   </div>;
-}
-
-export function SavedFinancingPrice({ item }: { item: Listing }) {
-  const option = item.dealerOption;
-  if (!option) return null;
-  return <details className="disclosure screen-only">
-    <summary>{activeOption(item) ? "Dealer financing price" : "Earlier financing price"} · {money(option.quote.claimed_otd)}
-      <ChevronDown size={16}/>
-    </summary>
-    <div className="stack">
-      <p className="hint">{[option.dealer, option.vehicle, option.reference].filter(Boolean).join(" · ")}</p>
-      <p className="hint">Recorded {dateTimeText(option.at)}</p>
-      <QuoteFigures quote={option.quote}/>
-      <WrittenSource text={option.quote.source}/>
-    </div>
-  </details>;
 }
 
 export function OfferOptions({ entry, plan, pending, close, retire, resume }: {

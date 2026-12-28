@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, ArrowRightLeft, CalendarDays, ChevronDown, Download, FileCheck2, Printer, RotateCcw, Tag } from "lucide-react";
 
-import { estimate, priceLimits, type MonthlyLimit, type PaymentPlan } from "./api";
+import { estimate, priceLimits, type MonthlyLimit, type PaymentPlan } from "./financeApi";
 import { quoteBasis } from "./continuity";
 import { LimitResult, LimitTerms } from "./PriceLimit";
 import { download } from "./library";

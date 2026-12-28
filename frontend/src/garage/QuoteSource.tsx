@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, LoaderCircle, ScanText, Sparkles } from "lucide-react";
 
-import { getCapabilities, readQuote } from "./api";
+import { getCapabilities } from "./api";
+import { readQuote } from "./quoteReader";
 import { DocumentEntry } from "./DocumentEntry";
 import { portable } from "./edition";
 import { Excerpts } from "./QuoteReview";

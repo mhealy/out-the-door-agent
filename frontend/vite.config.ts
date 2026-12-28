@@ -24,7 +24,22 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: {
       "@ocr-core": fileURLToPath(new URL("./node_modules/tesseract-wasm/dist", import.meta.url)),
     } },
-    build: { license: { fileName: "third-party-licenses.md" } },
+    build: {
+      license: { fileName: "third-party-licenses.md" },
+      // Cache the stable runtime across releases. Keep the static garage
+      // dependencies together, including read-only offers and backup access.
+      // The standalone edition uses its own single-file build.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "framework", test: /[\\/]node_modules[\\/](?:react(?:-dom)?|scheduler|react-router|@tanstack)[\\/]/ },
+              { name: "garage", test: /[\\/]src[\\/]App\.tsx$/ },
+            ],
+          },
+        },
+      },
+    },
     server: { proxy, strictPort: true },
     preview: { proxy },
     test: {

@@ -4,7 +4,8 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   ArrowLeft, ArrowRight, FileSearch, History, Inbox, ListChecks, Route, Search, ShieldCheck,
 } from "lucide-react";
-import { apiBase as apiBaseUrl, getCapabilities } from "./garage/api";
+import { apiBase as apiBaseUrl } from "./garage/transport";
+import { getCapabilities } from "./garage/api";
 import "./styles.css";
 import "./agent.css";
 

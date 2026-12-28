@@ -211,6 +211,10 @@ export function hasQuotePrice(quote: Quote | null) {
   return !!(quote?.claimed_otd || quote?.selling_price);
 }
 
+export function adOnly(listing: Listing) {
+  return !!listing.offer.advertised_price && !!listing.offer.quote && !hasQuotePrice(listing.offer.quote);
+}
+
 export function firstPrice(offer: Listing["offer"]) {
   const sale = offer.quote?.selling_price;
   if (sale && !offer.advertised_price) return { label: "Selling price", amount: sale };

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ArrowLeft, ArrowRightLeft, Printer, ShieldCheck } from "lucide-react";
 
-import { checkTrade } from "./api";
+import { checkTrade } from "./financeApi";
 import { quoteBasis } from "./continuity";
 import { portable } from "./edition";
 import { tradeProblem, type TradeInput, type TradeReport } from "./trade";

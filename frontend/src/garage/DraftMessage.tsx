@@ -7,7 +7,8 @@ import { DraftDownload } from "./DraftDownload";
 import { savedMatchCurrent } from "./priceGap";
 import { useCalendarDay } from "./useCalendarDay";
 import { Alert, CopyButton, Modal, MoneyField, money } from "./ui";
-import { dealerMessage, eligibleTotal, type Entry, type Panel } from "./workspace";
+import { dealerMessage } from "./dealerMessage";
+import { eligibleTotal, type Entry, type Panel } from "./workspace";
 
 type Props = {
   panel: Extract<Panel, { entry: Entry }>;

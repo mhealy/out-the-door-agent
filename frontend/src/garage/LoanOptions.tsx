@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BookmarkPlus, Landmark, Trash2 } from "lucide-react";
 
 import { useAction } from "./actions";
-import { compareLoans, type LoanSummary } from "./api";
+import { compareLoans, type LoanSummary } from "./financeApi";
 import { maxScenarios, type Loan, type Scenario } from "./model";
 import { Alert, dateText, money, Pending } from "./ui";
 import { availablePair, pairLink } from "./pairedLoans";

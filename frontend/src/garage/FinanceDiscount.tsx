@@ -6,7 +6,7 @@ import { ArrowLeft, BadgeDollarSign, ChevronRight, Printer, RotateCcw } from "lu
 import { quoteBasis } from "./continuity";
 import { LenderResults } from "./LenderResults";
 import { lenderInputs } from "./lenders";
-import { discountCheck, estimate, type DiscountInput } from "./api";
+import { discountCheck, estimate, type DiscountInput } from "./financeApi";
 import { DiscountResults } from "./DiscountResults";
 import { amountSchema, cents } from "./model";
 import { Alert, CopyButton, dateText, MoneyField, money, Pending } from "./ui";

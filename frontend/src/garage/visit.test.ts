@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { blankListing, blankQuote } from "./model";
 import { pocketText, questionCard, quoteCard, splitLines } from "./pocket";
 import { orderDifference, orderReference, prepareSheet, sheetText } from "./visit";
-import { dealerMessage, type Entry } from "./workspace";
+import { dealerMessage } from "./dealerMessage";
+import type { Entry } from "./workspace";
 
 const current: Entry = {
   ...blankListing(),

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ArrowRight, BookmarkPlus, Check } from "lucide-react";
 
 import { useAction } from "./actions";
-import type { PaymentPlan } from "./api";
+import type { PaymentPlan } from "./financeApi";
 import { lenderSavings, savedPair, savePair, type Pair } from "./lenders";
 import { cents, maxScenarios } from "./model";
 import { Alert, money } from "./ui";

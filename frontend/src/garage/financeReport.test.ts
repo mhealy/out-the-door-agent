@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compareLoans, discountCheck, estimate, priceLimits } from "./api";
+import { compareLoans, discountCheck, estimate, priceLimits } from "./financeApi";
 
 afterEach(() => vi.unstubAllGlobals());
 

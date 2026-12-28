@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { ArrowLeft, FilePenLine, Printer, RotateCcw } from "lucide-react";
 
 import { quoteBasis } from "./continuity";
-import { checkContract } from "./api";
+import { checkContract } from "./financeApi";
 import { contractInput, emptyContract, exampleContract, readContract, type ContractFields, type ContractInput } from "./contract";
 import { ContractReport, OrderWarnings } from "./ContractReport";
 import { prepareSheet, visitPath } from "./visit";

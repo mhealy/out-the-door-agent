@@ -101,10 +101,6 @@ export function firstQuestion(issues: Check["issues"]): Topic {
   return !first || first === "tax" ? topics.find((topic) => topic === "loyalty" || topic === "film") ?? first : first;
 }
 
-export function adOnly(listing: Listing) {
-  return !!listing.offer.advertised_price && !!listing.offer.quote && !hasQuotePrice(listing.offer.quote);
-}
-
 // A first message should still be useful if all the buyer has is one text.
 // Build it from fixed questions, never excerpts, prices, or arbitrary dealer
 // prose. Longer follow-ups for each issue remain available in the breakdown.

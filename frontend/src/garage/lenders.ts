@@ -1,4 +1,4 @@
-import type { DiscountInput } from "./api";
+import type { DiscountInput } from "./financeApi";
 import { activeOption } from "./paymentOptions";
 import { amountSchema, cents, maxScenarios, type Loan, type Plan, type Scenario } from "./model";
 

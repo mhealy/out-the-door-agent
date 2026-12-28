@@ -11,7 +11,8 @@ import { backup, readBackup } from "./library";
 import { blankListing, blankPlan, blankQuote, listingSchema, planSchema, updateListing } from "./model";
 import { clearHistoryText, restoreSelection } from "./privacy";
 import { fileEarlierQuote, keepRevision } from "./quick";
-import { activeOption, fileDealerOption, keepBothPrices, keepEnteredPrices, recheckOption, reviewOffers } from "./paymentOptions";
+import { activeOption, reviewOffers } from "./paymentOptions";
+import { fileDealerOption, keepBothPrices, keepEnteredPrices, recheckOption } from "./paymentEdits";
 
 const stamp = "2026-11-02T00:30:00.000Z";
 const quote = {

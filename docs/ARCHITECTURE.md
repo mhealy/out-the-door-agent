@@ -410,11 +410,19 @@ The guided search uses the same small Houston fixture in both modes.
 `POST /candidates/search` returns the interpreted limits, up to five selectable
 cars and up to five separate `needs_confirmation` entries. Both groups have
 counts before truncation. `screen_candidates` excludes a known conflict even
-when other details are missing. A required option needs positive evidence.
-Excluding equipment needs explicit absence in `absent_features`. An ad alone
-cannot verify an out-the-door total. Color preferences affect ordering before
+when other details are missing. Dealer selection needs at least a VIN or
+stock number. A required option needs positive evidence. Excluding equipment
+needs explicit absence in `absent_features`. An ad alone cannot verify an
+out-the-door total. `strict_limits` preserves “under” independently for price,
+final cost and distance. Other maximums keep their inclusive default. The
+demo rejects year and trim pairs it cannot represent. Color preferences affect ordering before
 price, distance and ID. A missing or zero ad sorts after a known price within
 the same preference group.
+
+For a lone match or unconfirmed car the UI can preview an unsent question
+from the listing, equipment and missing details. It never copies the search
+text, budget or radius into that example. Previewing it cannot create a
+workflow or elevate an incomplete listing into a match.
 
 The guided client discards the visible shortlist on a material goal edit and
 posts `from_search: true` to `POST /purchase-runs`. Before creating a new

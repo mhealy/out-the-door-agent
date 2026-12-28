@@ -12,6 +12,7 @@ type Criteria = {
   max_distance_miles: number;
   max_advertised_price: string | null;
   max_otd_price: string | null;
+  strict_limits: ("distance" | "advertised" | "otd")[];
   required_features: string[];
   excluded_features: string[];
   preferred_exterior_colors: string[];
@@ -49,16 +50,22 @@ function InterpretedCriteria({ interpretation }: { interpretation: Interpretatio
     required_features: required = [], excluded_features: excluded = [],
     preferred_exterior_colors: exterior = [], preferred_interior_colors: interior = [],
     excluded_exterior_colors: outside = [], excluded_interior_colors: inside = [],
-    max_advertised_price: ad, max_otd_price: otd,
+    max_advertised_price: ad, max_otd_price: otd, strict_limits: strict = [],
   } = criteria;
   const colors = (values: string[], side: string) => values.map((color) => color + " " + side);
   const exclude = [...excluded, ...colors(outside, "exterior"), ...colors(inside, "interior")];
   const prefer = [...colors(exterior, "exterior"), ...colors(interior, "interior")];
   const description = [
     condition === "new" ? "New" : condition === "used" ? "Used" : "New or used",
-    years.join(" or "), trims.join(" or "), radius && location && "Within " + radius + " mi of " + location,
+    years.join(" or "), trims.join(" or "),
+    strict.includes("distance") ? "Less than " + radius + " mi from " + location : "Within " + radius + " mi of " + location,
   ].filter(Boolean);
-  const limits = [ad != null && money(ad) + " advertised", otd != null && money(otd) + " out the door"].filter(Boolean);
+  const limits = (exclusive: boolean) => [
+    ad != null && strict.includes("advertised") === exclusive && money(ad) + " advertised",
+    otd != null && strict.includes("otd") === exclusive && money(otd) + " out the door",
+  ].filter(Boolean).join(" · ");
+  const under = limits(true);
+  const upTo = limits(false);
   return <div className="criteria">
     <div className="search-heading">
       <div>
@@ -71,7 +78,8 @@ function InterpretedCriteria({ interpretation }: { interpretation: Interpretatio
     </div>
     <p className="criteria-area">{description.join(" · ")}</p>
     <dl className="search-limits">
-      {!!limits.length && <div><dt>Up to</dt><dd>{limits.join(" · ")}</dd></div>}
+      {under && <div><dt>Under</dt><dd>{under}</dd></div>}
+      {upTo && <div><dt>Up to</dt><dd>{upTo}</dd></div>}
       {!!required.length && <div><dt>Required</dt><dd>{required.join(", ")}</dd></div>}
       {!!exclude.length && <div><dt>Exclude</dt><dd>{exclude.join(", ")}</dd></div>}
       {!!prefer.length && <div><dt>Prefer</dt><dd>{prefer.join(", ")}</dd></div>}
@@ -97,7 +105,39 @@ function vehicleTitle(candidate: Candidate) {
   return [candidate.year, candidate.make, candidate.model, candidate.trim].filter(Boolean).join(" ");
 }
 
-function NeedsConfirmation({ rows, count }: { rows: PendingCandidate[]; count: number }) {
+function SampleQuestion({ car, criteria }: { car: Candidate; criteria: Criteria }) {
+  // Build the example from the listing and equipment, never the buyer’s
+  // original wording, dollar limits, location or internal review questions.
+  const reference = [
+    car.stock_number && "stock " + car.stock_number,
+    car.vin && "VIN " + car.vin,
+  ].filter(Boolean).join(", ");
+  const questions = [
+    !reference && "Could you confirm the VIN or stock number?",
+    criteria.trims.length && !car.trim ? "Which trim is it?" : "",
+    !Number(car.advertised_price) && "What is the advertised price?",
+    car.distance_miles == null && "What is the dealership address?",
+    !!criteria.excluded_interior_colors.length && "What color is the interior?",
+    !!criteria.excluded_exterior_colors.length && "What color is the exterior?",
+    ...criteria.required_features.map(feature => "Does this car include " + feature + "?"),
+    ...criteria.excluded_features.map(feature => "Can you confirm this car has no " + feature + "?"),
+  ].filter(Boolean);
+  return <details className="sample-question">
+    <summary aria-label={"Preview a question for " + car.dealer_name}>Preview a question</summary>
+    <div role="region" aria-label={"Sample question for " + car.dealer_name}>
+      <strong>Example only · Nothing sent</strong>
+      <p>Hello {car.dealer_name}, is the {vehicleTitle(car)}{reference && " (" + reference + ")"} still available?</p>
+      {!!questions.length && <p>{questions.join(" ")}</p>}
+      <p>Could you send an itemized out-the-door price in writing? Please include all required products,
+        dealer fees, taxes, title and registration. Show the total without a trade or dealer financing
+        and list any conditional discounts separately.</p>
+    </div>
+  </details>;
+}
+
+function NeedsConfirmation({
+  rows, count, criteria,
+}: { rows: PendingCandidate[]; count: number; criteria: Criteria }) {
   if (!rows.length) return null;
   const shared = rows[0].questions.filter((question) =>
     rows.every((row) => row.questions.includes(question)));
@@ -119,6 +159,7 @@ function NeedsConfirmation({ rows, count }: { rows: PendingCandidate[]; count: n
             <p key={q} className="check-question">{q}</p>)}
         </div>
         <span>{priceText(listing)}{Number(listing.advertised_price) > 0 && " advertised"}</span>
+        <SampleQuestion car={listing} criteria={criteria}/>
       </li>
     )}</ul>
   </section>;
@@ -126,11 +167,13 @@ function NeedsConfirmation({ rows, count }: { rows: PendingCandidate[]; count: n
 
 function CandidateCard({
   candidate,
+  single,
   disabled,
   onSelectionChange,
   selected,
 }: {
   candidate: Candidate;
+  single: Criteria | null;
   disabled: boolean;
   onSelectionChange: (candidateId: string, selected: boolean) => void;
   selected: boolean;
@@ -138,7 +181,7 @@ function CandidateCard({
   return <article className={selected ? "candidate-selected" : undefined}>
     <div className="candidate-selection-heading">
       <p className="eyebrow">{candidate.dealer_name} · {candidate.distance_miles} mi</p>
-      <label className="candidate-selector">
+      {!single && <label className="candidate-selector">
         <input
           aria-label={`Select ${candidate.dealer_name}`}
           checked={selected}
@@ -147,12 +190,17 @@ function CandidateCard({
           type="checkbox"
         />
         <span>{selected ? "Selected" : "Select"}</span>
-      </label>
+      </label>}
     </div>
     <h3>{vehicleTitle(candidate)}</h3>
+    <p className="car-reference">{[
+      candidate.stock_number && "Stock " + candidate.stock_number,
+      candidate.vin && "VIN ending " + candidate.vin.slice(-6),
+    ].filter(Boolean).join(" · ")}</p>
     <p className="price">{priceText(candidate)}{Number(candidate.advertised_price) > 0 && <small> advertised</small>}</p>
-    <p>{[candidate.exterior_color, candidate.interior_color && candidate.interior_color + " interior",
+    <p className="car-equipment">{[candidate.exterior_color, candidate.interior_color && candidate.interior_color + " interior",
       ...candidate.features].filter(Boolean).join(" · ")}</p>
+    {single && <SampleQuestion car={candidate} criteria={single}/>}
   </article>;
 }
 
@@ -183,18 +231,19 @@ export function InventoryResults({
       <div>
         <h2>{heading}</h2>
         {candidates.length >= 2 && <p>Choose two to five dealers. You’ll review each message before simulated delivery.</p>}
-        {candidates.length === 1 && <p>The buying agent needs at least two matching dealers.</p>}
+        {candidates.length === 1 && <p>Preview a question for this car. The buying agent compares at least two dealers.</p>}
         {!count && !pending.length && <p>No cars in this sample meet all your requirements. Your limits are unchanged.</p>}
       </div>
     </div>
     {!!candidates.length && <div className="candidate-grid">{candidates.map((candidate) => <CandidateCard
       candidate={candidate}
+      single={candidates.length === 1 ? result.interpretation.criteria : null}
       disabled={isCreating || (!selectedIds.has(candidate.id) && selectionCount >= 5)}
       key={candidate.id}
       onSelectionChange={onSelectionChange}
       selected={selectedIds.has(candidate.id)}
     />)}</div>}
-    {!!candidates.length && <div className="purchase-start">
+    {candidates.length >= 2 && <div className="purchase-start">
       <div>
         <strong>{selectionCount} dealer{selectionCount === 1 ? "" : "s"} selected</strong>
         <span>{selectionCount < 2 ? "Select at least two dealers to start." : "Starting the agent prepares messages for your approval."}</span>
@@ -209,7 +258,7 @@ export function InventoryResults({
           : isRetry ? "Retry buying agent" : "Start buying agent"}
       </button>
     </div>}
-    <NeedsConfirmation rows={pending} count={result.confirmation_count ?? pending.length}/>
+    <NeedsConfirmation rows={pending} count={result.confirmation_count ?? pending.length} criteria={result.interpretation.criteria}/>
     {creationError && <>
       <p className="error" role="alert">{creationError}</p>
       <p>Retry checks the same purchase attempt so you won’t create a duplicate.</p>

@@ -271,7 +271,7 @@ export default function AgentDemo() {
       />
       <aside className="demo-steps">
         <h2>How the demo works</h2>
-        <div><ListChecks/><p><strong>Pick your shortlist</strong>Check the results against your requirements.</p></div>
+        <div><ListChecks/><p><strong>Pick your shortlist</strong>Choose two to five matching dealers or preview a question for a single car.</p></div>
         <div><Inbox/><p><strong>Review each request</strong>Approve or reject the exact message, then release a sample reply.</p></div>
         <div><FileSearch/><p><strong>Check the evidence</strong>Compare verified totals and investigate required add-ons.</p></div>
         <Link to="/" state={{ startQuote: true }}>Work with your own quotes <ArrowRight size={16}/></Link>

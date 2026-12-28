@@ -408,15 +408,26 @@ and choose **Search inventory** each time.
 | New Hyundai Tucson Hybrid. Must have heated seats. | Baytown and Katy qualify. Houston needs confirmation because the equipment list is incomplete. |
 | New Hyundai Tucson Hybrid. Prefer a gray interior. | Baytown and Katy appear first. Houston still qualifies. |
 | New Hyundai Tucson Hybrid. Under $39k advertised. | Houston and Baytown qualify based on the ads. |
+| New Hyundai Tucson Hybrid. Under $37,800. | Houston qualifies. Switch to “up to $37,800” to include Baytown at the exact boundary. |
 | New Hyundai Tucson Hybrid. Under $39k out the door. | All three cars need a written total. None can be selected. |
 | New Hyundai Tucson Hybrid. No sunroof. | The absence of a sunroof from an equipment list cannot verify this exclusion. |
 | New Hyundai Tucson Hybrid. Under $400/month. | The sample asks for a vehicle price. Explore a monthly budget separately in **Financing**. |
 
 Read the interpreted terms and expand **Search details** to check all
-assumptions. Price and distance limits include the boundary. An unknown
-detail that matters to a hard requirement gets a specific question under
-**Needs confirmation**. A car with a known conflict is excluded. The
-sample shows up to five cars in each group and gives the full counts.
+assumptions. **Under** and **below** exclude the boundary. **Up to**,
+**at most** and **within** include it. Use separate searches for different
+year and trim combinations. An unknown detail that matters to a hard
+requirement gets a specific question under **Needs confirmation**. A car
+with a known conflict is excluded. The sample shows up to five cars in
+each group and gives the full counts.
+
+Try `New 2026 Hyundai Tucson Hybrid Limited. Under $41k O.T.D. Must have
+heated seats.` Open **Preview a question** for Katy. Check the stock number
+and VIN, the equipment question and the request for an itemized cash price.
+Your $41,000 ceiling stays outside the message. This example works with one
+eligible car or a lead that needs confirmation. It creates no purchase or
+approval and sends nothing. The simulated comparison still needs two
+confirmed cars.
 
 Use **Edit search** to return to your goal or **Use sample goal** to restore
 the original example. Review the text before searching again. Real inventory,

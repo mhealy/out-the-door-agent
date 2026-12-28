@@ -46,7 +46,7 @@ test("a final price cannot be confirmed by an ad and a color preference only cha
   await submit(page, "Under $39,000 out the door.");
   await expect(page.getByRole("heading", { name: "No confirmed matches" })).toBeVisible();
   const pending = page.getByRole("region", { name: "Needs confirmation" });
-  await expect(pending).toContainText("written out-the-door total at or below $39,000");
+  await expect(pending).toContainText("written out-the-door total under $39,000");
   await expect(pending).toContainText("$37,250");
   await expect(pending).toContainText("$39,500");
   await expect(pending).toContainText("advertised");
@@ -113,14 +113,16 @@ test("two different price limits remain visible through no results and a correct
   await details.focus();
   await page.keyboard.press("Enter");
   await expect(results.getByText("No trim was specified", { exact: false })).toBeVisible();
-  await expect(results.getByText("advertised price <= $37,249.99", { exact: true })).toBeVisible();
+  await expect(results.getByText("advertised price < $37,249.99", { exact: true })).toBeVisible();
   await expectAccessible(page);
   await results.getByRole("button", { name: "Edit search" }).click();
   await expect(goal(page)).toBeFocused();
-  await submit(page, "Under $37,250 advertised.");
+  await submit(page, "Up to $37,250 advertised.");
   await expect(results.getByText("1 qualified candidate")).toBeVisible();
-  await expect(box(page, "Houston Hyundai")).toBeVisible();
-  await expect(start(page)).toBeDisabled();
+  await expect(results.locator(".candidate-grid")).toContainText("Houston Hyundai");
+  await expect(results.getByText("Preview a question", { exact: true })).toBeVisible();
+  await expect(box(page, "Houston Hyundai")).toHaveCount(0);
+  await expect(start(page)).toHaveCount(0);
 });
 
 test("a changed listing asks for a fresh search before any purchase retry", async ({ page }) => {
@@ -195,4 +197,73 @@ test("the example is a deliberate reset after an unsupported search", async ({ p
   await run(page).click();
   await expect(page.getByRole("checkbox")).toHaveCount(3);
   expect(searches).toBe(2);
+});
+
+
+test("one confirmed car or an unanswered requirement has a useful private question", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", r => {
+    if (r.method() === "POST" && !r.url().endsWith("/candidates/search")) calls.push(r.url());
+  });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/agent");
+  const ask = async (query: string, pending: boolean) => {
+    await goal(page).fill(query);
+    await run(page).click();
+    const results = page.getByRole("region", { name: "Sample inventory results" });
+    await expect(results).toBeVisible();
+    await expect(results.getByRole("checkbox")).toHaveCount(0);
+    await expect(start(page)).toHaveCount(0);
+    const group = pending
+      ? results.getByRole("region", { name: "Needs confirmation" }) : results.locator(".candidate-grid");
+    await expect(group).toContainText("K3003");
+    const preview = group.getByText("Preview a question", { exact: true });
+    await preview.focus();
+    await page.keyboard.press("Enter");
+    const text = group.getByRole("region", { name: "Sample question for Katy Hyundai" });
+    await expect(text).toContainText("Katy Hyundai");
+    await expect(text).toContainText("K3003");
+    await expect(text).toContainText("KM8JCDD12TU000003");
+    await expect(text).toContainText("heated seats");
+    await expect(text).toContainText("itemized out-the-door");
+    await expect(text).not.toContainText(/41,?000|41k|39,?500|budget|miles/i);
+    await expect(goal(page)).toHaveValue(query);
+    await expectAccessible(page);
+    await preview.focus();
+    await page.keyboard.press("Space");
+    await expect(text).toBeHidden();
+    expect(calls).toEqual([]);
+  };
+  const base = "New 2026 Hyundai Tucson Hybrid Limited within 40 miles of Houston. Must have heated seats. ";
+  await ask(base + "Under $41,000 O.T.D.", true);
+  await ask(base + "Under $41,000 advertised.", false);
+});
+
+test("two different cars retain their references and hard limits in a wider search", async ({ page }) => {
+  await page.goto("/agent");
+  await goal(page).fill("New 2025 Hyundai Tucson Hybrid Limited within 155 miles of Houston. Under $37,500 advertised.");
+  await run(page).click();
+  const results = page.getByRole("region", { name: "Sample inventory results" });
+  await expect(results.getByText("Under", { exact: true })).toBeVisible();
+  await expect(results.locator(".candidate-grid")).toContainText("H2002");
+  const pending = results.getByRole("region", { name: "Needs confirmation" });
+  await expect(pending).toContainText("Austin Hyundai");
+  await expect(pending).toContainText("VIN or stock number");
+  await expect(box(page, "Austin Hyundai")).toHaveCount(0);
+  await pending.getByText("Preview a question", { exact: true }).click();
+  const question = pending.getByRole("region", { name: "Sample question for Austin Hyundai" });
+  await expect(question).toContainText("VIN or stock number");
+  await expect(question).not.toContainText(/H2002|undefined|null|37,?500/);
+  await expectAccessible(page);
+});
+
+test("strict and inclusive limits remain visible on the same search", async ({ page }) => {
+  await page.goto("/agent");
+  await submit(page, "Under 34 miles. Up to $37,250 advertised, below $41k out the door.");
+  const results = page.getByRole("region", { name: "Sample inventory results" });
+  await expect(results).toContainText("Less than 34 mi from Houston");
+  const limit = (label: string) => results.locator(".search-limits > div").filter({ hasText: label });
+  await expect(limit("Up to")).toContainText("$37,250 advertised");
+  await expect(limit("Under")).toContainText("$41,000 out the door");
+  await expect(results.getByRole("region", { name: "Needs confirmation" })).toContainText("1 car");
 });

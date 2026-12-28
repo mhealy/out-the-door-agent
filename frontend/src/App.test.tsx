@@ -96,6 +96,7 @@ const searchResult = {
       max_distance_miles: 40,
       max_advertised_price: "40000",
       max_otd_price: null,
+      strict_limits: ["advertised"],
       required_features: ["AWD"],
       excluded_features: [],
       preferred_exterior_colors: ["Blue"],

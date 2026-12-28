@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:portable": "tsc -b && node portable/build.mjs",
+    "test:assistant": "playwright test -c assistant/playwright.config.ts",
     "test:portable": "playwright test -c portable/playwright.config.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",

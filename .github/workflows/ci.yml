@@ -58,6 +58,9 @@ jobs:
           npm run build:portable
           npx playwright install --with-deps --only-shell chromium
           npm run test:portable
+      - name: Exercise local assistant invitations with synthetic dealer mail
+        working-directory: frontend
+        run: npm run test:assistant
 
   frontend:
     name: Frontend

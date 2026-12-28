@@ -1,12 +1,16 @@
-import { useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
+import { lazy, Suspense, useRef, useState } from "react";
+import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Laptop, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
 import { type Incoming, inboxFiles, inboxPacket, mergeInbox, pastedReply } from "./incoming";
 import type { Commit } from "./actions";
 import { DealerReply } from "./DealerReply";
 import { currentFollowUps, evidenceAlreadySaved, inboxClues, isCurrentMatch, type FollowUp } from "./inboxMatch";
 import type { Plan } from "./model";
-import { Alert, CopyButton, dateText, dateTimeText, Modal } from "./ui";
+import { Alert, CopyButton, dateText, dateTimeText, Modal, Pending } from "./ui";
+import { localApp } from "./assistantTransfer";
 import "./inbox.css";
+
+// No connection or background requests on public or portable builds.
+const Receiver = import.meta.env.DEV && localApp(location.origin) ? lazy(() => import("./ReceiveReplies")) : null;
 
 // Safe to copy from any purchase. Nothing from the garage or inbox is interpolated.
 const prompt = [
@@ -64,6 +68,7 @@ function Version({ text, label, use, previous, log }: {
 }
 
 export default function Inbox({ items, change, plans, save, review, close }: Props) {
+  const [receiving, receive] = useState(false);
   const [message, link] = useState<Incoming>();
   const [match, choose] = useState<FollowUp>();
   const requests = currentFollowUps(plans);
@@ -105,6 +110,12 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
     } finally { block(false); }
   }
 
+  if (receiving && Receiver && !items.length) return <Suspense fallback={<Pending>Opening local receiver…</Pending>}>
+    <Receiver back={() => receive(false)} close={close} add={(batch) => {
+      change(mergeInbox([], batch.map((row, i) => ({ ...row, ordinal: i + 1 }))));
+      undo(undefined); report(""); fail(""); receive(false);
+    }}/>
+  </Suspense>;
   if (message && match) return <DealerReply original={match.plan} entry={match.listing}
     incoming={message.text} commit={save(message.id)} stale={!isCurrentMatch(match, plans)}
     enterQuote={() => review(message, match)} exit={returnToInbox}/>;
@@ -157,6 +168,9 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
           </div>
           {!items.length && <p className="hint">Email (.eml) or inbox (.json) · Up to 8 messages</p>}
           <AssistantGuide/>
+          {Receiver && !items.length && <div className="button-line">
+            <button type="button" className="text-btn" onClick={() => receive(true)}><Laptop/>Receive from a local assistant</button>
+          </div>}
         </div>}
         {error && <Alert>{error}</Alert>}
         <p className="inbox-local hint"><ShieldCheck size={17}/>Messages stay in this tab until you check or save one. Reloading clears the inbox. A saved offer may keep a reminder if another message mentions its vehicle ID.{!items.length && " No mailbox connection or automatic sending."}</p>

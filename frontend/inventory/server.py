@@ -13,7 +13,7 @@ import httpx
 import uvicorn
 
 Scenario = Literal[
-    "listed", "raised", "replaced", "sold", "stale", "second", "offline", "malformed"
+    "listed", "raised", "replaced", "sold", "stale", "second", "offline", "malformed", "large"
 ]
 VIN = "1TEST2345T0000001"
 
@@ -48,6 +48,17 @@ def snapshot(path: Path, state: Scenario):
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(ad))
         writer.writeheader()
+        if state == "large":
+            for i in range(132):
+                writer.writerow({
+                    **ad, "listing_id": f"L-{i:03}", "stock": f"S-{i:03}",
+                    "vin": f"1TEST2345T{i:07}", "dealer_zip": "77002" if i < 120 else "77005",
+                    "price": "26700" if i == 127 else "28000" if i >= 128 else "30000",
+                    "price_terms": "unknown" if i in {128, 129} else "unconditional",
+                    "availability": "sold" if i >= 130 else "listed",
+                    "url": f"https://summit.example.test/s-{i:03}",
+                })
+            return
         writer.writerow(ad)
         if state == "second":
             writer.writerow({

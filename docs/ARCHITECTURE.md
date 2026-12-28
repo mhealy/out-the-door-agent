@@ -401,6 +401,7 @@ sentences nor saved filters enter purchase backups.
 | --- | --- |
 | `GET /inventory/sources` | Report which providers the operator configured. This makes no inventory lookup and cannot verify connectivity. |
 | `POST /inventory/search` | Validate the request, reduce it to a provider lookup, read one bounded batch, then screen, group and rank the ads. |
+| `POST /inventory/browse` | Re-read a local dealer file for the original filters and revision. Order a group, all leads, all results or exact ID hits before returning a page. |
 | `POST /inventory/recheck` | Read the current practice or partner snapshot, check the selected seller and listing across all records, and return changes or an unsent draft. |
 
 The guided demo retains its fixture provider. The shared `InventorySearch`
@@ -420,6 +421,19 @@ the checked set before the display limit. Equipment counts distinguish a
 seller reporting an absent feature from a seller omitting it. Only the
 practice provider has fictional written totals. No provider ad establishes
 an eligible cash quote.
+
+The initial response includes up to 60 ads per group. If a dealer group
+exceeds that limit, FastAPI includes a revision derived from the complete
+normalized batch, filters, retention permission and each ad’s freshness.
+The browser reuses the initial results for the first best-fit page. When
+it needs more, `services/dealer_pages.py` reads the full set passed by the
+file adapter, checks the revision, sorts all ads in the requested view
+and returns up to 60. Paid providers have no role in page navigation.
+A changed revision requires a new search. A transient error permits a
+retry. This trades a local file read per request for avoiding a server
+cache of ads or buyer selections. Picks refer to whole ads in this
+revision because two sellers can share a VIN and even one seller can
+publish conflicting prices.
 
 For a price ceiling and at most 60 input rows, both price interpretations
 fit without truncation. FastAPI screens the original batch twice with the

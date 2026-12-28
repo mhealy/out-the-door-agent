@@ -23,7 +23,7 @@ async function search(page: Page, state = "listed") {
   await dialog(page).getByLabel("ZIP code").fill("77002");
   await dialog(page).getByLabel("Price limit").fill("31000");
   await button(page, "Search dealer feed").click();
-  await expect(listing(page)).toBeVisible();
+  await expect(listing(page, state === "large" ? "Summit S-000" : "Summit")).toBeVisible();
 }
 
 async function review(page: Page, dealer?: string) {
@@ -158,6 +158,90 @@ test("one VIN across two sellers, save with no draft and distinguish a condition
   await conditional.click();
   await expect(dialog(page)).toContainText("Trade-in required");
   await expect(dialog(page)).toContainText("$27,050");
+});
+
+test("every dealer page uses the full file and keeps the same picks until the file changes", async ({ page }) => {
+  const pages: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/inventory/browse")) pages.push(r.postData() ?? ""); });
+  await search(page, "large");
+  const cards = page.getByRole("article");
+  const pick = (stock: string) => listing(page, "Summit " + stock).getByRole("button", { name: /Compare/ });
+  const jump = page.getByLabel("Results page", { exact: true });
+  await expect(page.getByText("1–60 of 130", { exact: true })).toBeVisible();
+  await expect(cards).toHaveCount(60);
+  await expect(listing(page, "S-127")).toHaveCount(0);
+  await expect(page.locator("#find-priority")).toContainText("All pages");
+  await pick("S-000").click();
+  await button(page, "Show the next 60 ads").press("Enter");
+  const navigation = page.getByRole("group", { name: "Inventory pages" });
+  await expect(navigation).toBeFocused();
+  await expect(navigation).toBeInViewport({ ratio: 1 });
+  await expect(cards.first()).toContainText("S-060");
+  await expect(page.getByText("61–120 of 130", { exact: true })).toBeVisible();
+  await expect(button(page, "Show the next 10 ads")).toBeVisible();
+  await button(page, "Previous results page").click();
+  await expect(cards.first()).toContainText("S-000");
+  await expect(pick("S-000")).toHaveAttribute("aria-pressed", "true");
+  expect(pages).toHaveLength(1);
+  await jump.selectOption("3");
+  await expect(cards).toHaveCount(10);
+  await expect(button(page, "Next results page")).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Show the next/ })).toHaveCount(0);
+  await pick("S-127").click();
+  await button(page, "Compare 2 cars").click();
+  await expect(dialog(page)).toContainText("$26,700");
+  await expect(dialog(page)).toContainText("S-000");
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Sort across all pages").selectOption("price");
+  await expect(jump).toHaveValue("1");
+  await expect(cards.first()).toContainText("S-127");
+  await expect(pick("S-127")).toHaveAttribute("aria-pressed", "true");
+  await expect(pick("S-000")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Previous results page")).toBeDisabled();
+  await page.getByRole("button", { name: /^Needs proof / }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(jump).toHaveCount(0);
+  await page.getByRole("button", { name: /^All leads / }).click();
+  await expect(cards.first()).toContainText("S-127");
+  await expect(button(page, "Compare 2 cars")).toBeVisible();
+  await expectAccessible(page);
+  await scenario(page, "raised");
+  await button(page, "Next results page").click();
+  await expect(page.getByRole("alert")).toContainText("Inventory changed");
+  await expect(cards).toHaveCount(0);
+  await expect(button(page, "Compare 2 cars")).toHaveCount(0);
+  await button(page, "Reload these filters").click();
+  await expect(listing(page)).toContainText("$30,400");
+  expect(pages.length).toBeGreaterThan(3);
+  expect(pages.join(" ")).not.toMatch(/allow_external|autodev|1TEST|S-127|example\.test/);
+});
+
+test("a delayed or failed page cannot displace a newer choice or lose picks", async ({ page }) => {
+  await search(page, "large");
+  await listing(page, "S-000").getByRole("button", { name: /Compare/ }).click();
+  let fail = true;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/inventory/browse", async (route) => {
+    if (fail) { fail = false; return route.abort(); }
+    if (route.request().postDataJSON().page === 2) {
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response }).catch(() => {});
+    } else await route.continue();
+  });
+  await button(page, "Next results page").click();
+  await expect(button(page, "Retry this page")).toBeVisible();
+  await expect(listing(page, "S-000")).toHaveCount(0);
+  const request = page.waitForRequest("**/inventory/browse");
+  await button(page, "Retry this page").click();
+  await request;
+  await page.getByLabel("Sort across all pages").selectOption("price");
+  await expect(page.getByRole("article").first()).toContainText("S-127");
+  release();
+  await expect(page.getByLabel("Results page", { exact: true })).toHaveValue("1");
+  await expect(listing(page, "S-000").getByRole("button", { name: /Compare/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("article").first()).toContainText("S-127");
 });
 
 test("the consent preview shows supported common names and resets when a choice changes", async ({ page }) => {

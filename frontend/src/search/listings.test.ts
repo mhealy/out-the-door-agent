@@ -4,7 +4,7 @@ import { backup, readBackup } from "../garage/library";
 import { blankListing, blankPlan, blankQuote, updateListing, type Listing } from "../garage/model";
 import { currentDraft } from "../garage/contact";
 import { reviewOffers } from "../garage/paymentOptions";
-import { candidateSchema, readResults, type Candidate, type Review } from "./api";
+import { candidateSchema, readDealerPage, readResults, type Candidate, type Review } from "./api";
 import { addToPurchase, duplicates, importListing, priceTerms, questionChanges } from "./listings";
 import { sortShown } from "./sort";
 import { budgetPosition, distance, feeRoom } from "./facts";
@@ -224,6 +224,8 @@ describe("sort the ads in view", () => {
     expect(sortShown(list, "nearest")).toEqual([near, tie, middle, empty]);
     expect(sortShown(list, "mileage")).toEqual([middle, tie, near, empty]);
     expect(sortShown(list, "recent")).toEqual([middle, tie, near, empty]);
+    const future = row("25000", { updated_at: "2035-01-01T00:00:00Z" });
+    expect(sortShown([future, middle, near], "recent", now)).toEqual([middle, near, future]);
   });
 });
 
@@ -234,6 +236,30 @@ describe("inventory response boundary", () => {
     results: { rows: [ready().candidate!], counts: { match: 0, check: 1, outside: 0 },
       repeated: 0, distinct_vins: 1, extend_to: null, extend_count: 0 },
   });
+  it("requires the right page, group, total and snapshot before accepting any new cards", () => {
+    const revision = "7".repeat(64);
+    const view = { section: "leads" as const, order: "price" as const, page: 2, revision };
+    const f = { ...initialSearch("dealer").filters, zip_code: "77002" };
+    const row = ready().candidate!;
+    const response = { state: "ok", ...view, total: 61, rows: [row] };
+    expect(readDealerPage(response, view, f, 61)).toEqual([row]);
+    expect(readDealerPage({ state: "changed", rows: [] }, view, f, 61)).toBeNull();
+    for (const patch of [
+      { state: "unavailable" }, { page: 1 }, { revision: "e".repeat(64) }, { section: "outside" },
+      { order: "best" }, { total: 62 }, { rows: [] }, { rows: [row, row] },
+      { rows: [{ ...row, example_total: "30300" }] }, { rows: [ready({ distance_basis: "sample" }).candidate] },
+      { rows: [{ ...row, group: "outside", reviewable: false, conflicts: ["Over limit"] }] },
+    ]) expect(() => readDealerPage({ ...response, ...patch }, view, f, 61)).toThrow();
+    expect(() => readDealerPage({ ...response, total: 62, rows: [row, row] }, view, f, 62)).toThrow();
+    const exact = { ...view, section: "exact" as const };
+    const byId = { ...response, ...exact, rows: [{ ...row, reference_fit: "exact" }] };
+    expect(readDealerPage(byId, exact, { ...f, reference: vin }, 61)).toHaveLength(1);
+    expect(() => readDealerPage(byId, exact, { ...f, reference: "S-217" }, 61)).toThrow();
+    expect(() => readDealerPage(byId, exact, f, 61)).toThrow();
+    expect(() => readResults({ ...report(), revision }, "dealer")).toThrow();
+    expect(() => readResults({ ...report(), source: "autodev", can_save: false, revision }, "autodev")).toThrow();
+  });
+
   it("pairs the second budget view only with the same complete set of ad records", () => {
     const base = report();
     const original = base.results.rows[0];

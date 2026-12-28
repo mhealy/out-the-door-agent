@@ -3,9 +3,12 @@ import { z } from "zod";
 import { amountSchema, cents } from "../garage/model";
 import { request } from "../garage/transport";
 import { features } from "./features";
+import type { Sort } from "./sort";
 
 const source = z.enum(["sample", "dealer", "autodev"]);
 const group = z.enum(["match", "check", "outside"]);
+export const pageSize = 60;
+const fileLimit = 5000;
 const status = z.enum(["ok", "partial", "disabled", "unavailable", "rate_limited", "quota", "invalid", "access", "unsupported_area"]);
 const count = z.number().int().nonnegative();
 const bounded = z.string().trim().min(1).max(60);
@@ -78,6 +81,9 @@ export const candidateSchema = z.object({
   conflicting_ads: z.boolean(), example_total: amount.nullable(),
 }).refine(consistent);
 export type Candidate = z.infer<typeof candidateSchema>;
+// A seller can publish conflicting prices under the same listing ID. Match
+// the entire validated ad across different page reads of one revision.
+export const adKey = (row: Candidate) => JSON.stringify(row.ad);
 
 const impact = { matches: count, checks: count, example: count.nullable(), example_group: z.enum(["match", "check"]).nullable() };
 const adjustment = z.discriminatedUnion("kind", [
@@ -115,13 +121,15 @@ const summary = {
 };
 const alternateBudget = z.object({
   ...summary, basis: z.enum(["ad", "otd"]),
-  rows: z.array(z.strictObject({ slot: count, ...assessment }).refine(consistent)).min(1).max(60),
+  rows: z.array(z.strictObject({ slot: count, ...assessment }).refine(consistent)).min(1).max(pageSize),
 });
+const revision = z.string().regex(/^[0-9a-f]{64}$/);
 const results = z.object({
   source, status, observed_at: time, total: count.nullable(), pages: count,
   skipped: count, interrupted: status.nullable(), can_save: z.boolean(),
-  results: z.object({ ...summary, rows: z.array(candidateSchema).max(180) }),
+  results: z.object({ ...summary, rows: z.array(candidateSchema).max(group.options.length * pageSize) }),
   alternate: alternateBudget.nullish(),
+  revision: revision.nullish(),
 });
 type Response = z.infer<typeof results>;
 export type Report = Omit<Response, "alternate"> & { alternate: Response["results"] | null };
@@ -154,7 +162,7 @@ function checkReference({ rows, counts, reference: ref }: Report["results"], f?:
   // Exact IDs come first in each group, even when other filters exclude the car.
   for (const name of group.options) {
     const shown = rows.filter((r) => r.group === name && r.reference_fit === "exact");
-    if (ref.counts[name] > counts[name] || Math.min(ref.counts[name], 60) !== shown.length) return invalid();
+    if (ref.counts[name] > counts[name] || Math.min(ref.counts[name], pageSize) !== shown.length) return invalid();
   }
   const sellers = new Set<string>();
   let missing = 0, inactive = 0, hits = 0;
@@ -178,7 +186,7 @@ function checkReference({ rows, counts, reference: ref }: Report["results"], f?:
 function checkSummary(view: Report["results"], f?: Filters) {
   checkReference(view, f);
   const { rows, counts } = view;
-  if (group.options.some((name) => Math.min(counts[name], 60) !== rows.filter((r) => r.group === name).length)) {
+  if (group.options.some((name) => Math.min(counts[name], pageSize) !== rows.filter((r) => r.group === name).length)) {
     return invalid();
   }
   const leads = counts.match + counts.check;
@@ -225,12 +233,50 @@ export function readResults(value: unknown, expected: Source, f?: Filters): Repo
   const report = result.data;
   const { rows } = report.results;
   checkSummary(report.results, f);
+  const truncated = group.options.some((g) => report.results.counts[g] > pageSize);
+  if (!!report.revision !== (expected === "dealer" && truncated)) return invalid();
   if (report.source !== expected || (report.can_save && (expected !== "dealer" || report.status !== "ok")) ||
     (expected !== "sample" && rows.some((row) => row.example_total || row.ad.distance_basis === "sample")) ||
     (!["ok", "partial"].includes(report.status) && rows.length)) {
     return invalid();
   }
   return { ...report, alternate: otherBudget(report, f) };
+}
+
+export type DealerView = {
+  revision: string; section: Group | "exact" | "all" | "leads"; page: number; order: Sort;
+};
+const dealerPage = z.object({
+  state: z.literal("ok"), revision, page: count.min(1).max(Math.ceil(fileLimit / pageSize)),
+  section: z.string(), order: z.string(), total: count.max(fileLimit),
+  rows: z.array(candidateSchema).min(1).max(pageSize),
+});
+const changed = z.object({ state: z.literal("changed"), rows: z.array(z.never()).length(0) });
+
+export function readDealerPage(value: unknown, view: DealerView, f: Filters, total: number): Candidate[] | null {
+  if (changed.safeParse(value).success) return null;
+  const data = dealerPage.safeParse(value);
+  if (!data.success) return invalid();
+  const { rows, section, page, order } = data.data;
+  if (data.data.revision !== view.revision || page !== view.page || order !== view.order || section !== view.section ||
+    data.data.total !== total || rows.length !== Math.min(pageSize, total - (page - 1) * pageSize) ||
+    new Set(rows.map(adKey)).size !== rows.length) return invalid();
+  for (const row of rows) {
+    if (row.example_total || row.ad.distance_basis === "sample") return invalid();
+    if (section === "exact" ? row.reference_fit !== "exact" :
+      section === "leads" ? row.group === "outside" : section !== "all" && row.group !== section) return invalid();
+    const id = row.ad[requestedField(f)];
+    const fit = !f.reference ? null : !id ? "unreported" :
+      id.toUpperCase() === f.reference.toUpperCase() ? "exact" : "different";
+    if (row.reference_fit !== fit || (fit === "different" && row.group !== "outside") ||
+      (fit === "unreported" && (row.reviewable || row.group === "match"))) return invalid();
+  }
+  return rows;
+}
+
+export async function loadDealerPage(view: DealerView, filters: Filters, total: number, signal: AbortSignal) {
+  const response = await request("/inventory/browse", { ...view, filters }, signal);
+  return readDealerPage(response, view, filters, total);
 }
 
 export async function inventorySources() {

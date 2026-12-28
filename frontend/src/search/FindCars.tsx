@@ -180,6 +180,7 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
             <button className="btn ghost" onClick={() => show({ type: "sources" })}>Change source</button>
           </div>
         </div> : response ? <Results report={response} filters={query.filters} plan={props.selected}
+          refresh={refresh}
           edit={(filters = query.filters) => edit(false, { ...query, filters })}
           change={change} undo={before ? { label: before.label, apply: () => void run(before.search) } : undefined}
           review={(row) => show({ type: "review", row })}/> :

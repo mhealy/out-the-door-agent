@@ -81,7 +81,7 @@ notes, links and drafts stay in this browser and purchase backups.
    ruled out. No new provider request, inventory cache or quota reservation.
    This covers the entire practice market and every allowed Auto.dev page
    combination. Larger dealer files run a new local search and clear picks
-   because a different set of ads can fall below the display limit.
+   because a new lookup may include changes from the dealer.
 3. **Matches** meet the selected filters on the available evidence.
    **Needs proof** has no known conflict but lacks evidence. **Ruled out**
    has at least one conflict, including a sold or withdrawn listing. Confirm
@@ -114,13 +114,17 @@ notes, links and drafts stay in this browser and purchase backups.
    model year. Each preview uses the same ads. Applying an edit reruns the
    search. The dealer file may have changed. A commercial lookup requires
    another review.
-6. Sort the ads on screen by fit, distance, advertised price, mileage or
-   update time. Matches stay together. **Lowest ad** puts prices with
-   unknown terms or conditions after unconditional prices in each group.
-   **Compare** two or three ads to see what each seller actually reports
-   about your priorities. **Show differences only** keeps price conditions
-   and seller identities visible. Sorting and comparing cost no provider
-   calls and have no effect on the ranking of written quotes.
+6. Sort by fit, distance, advertised price, mileage or update time.
+   Matches come first, followed by ads that need proof. **Lowest ad**
+   puts unconditional prices first within each group. For a large dealer
+   file, the sort covers every page of the active tab. Use the page menu
+   to jump to any range or continue from the bottom of the list.
+   **Compare** two or three ads, even from different pages or tabs.
+   **Show differences only** keeps price conditions and seller identities
+   visible. Sorting and comparing use no commercial requests and have no
+   effect on the ranking of written quotes. If a page fails, retry it
+   without losing picks. If the snapshot changes, reload the same filters
+   and choose again. Saved offers stay in the garage.
 7. Open **Review car** on an eligible practice or save-enabled partner
    listing. Check the dealer, VIN or stock number, amount and conditions.
    A changed listing needs another review. A different car, removed stock,
@@ -133,7 +137,10 @@ notes, links and drafts stay in this browser and purchase backups.
    the inventory file cannot overwrite a saved offer, a written price or its
    history. Confirm availability yourself even for a previously saved car.
 
-**Limits.** Each group shows up to 60 ads. Counts refer to distinct ads,
+**Limits.** The initial search returns up to 60 ads per group. When a group
+has more, the dealer file supports pages of 60. Sorting cannot find cars
+outside the supplied file or the authorized commercial batch. A partial
+file can omit cars even on its last page. Counts refer to distinct ads,
 including separate sellers. Exact repeats count once. Radius is a straight-line
 estimate from a [Census ZIP area point](../backend/app/data/README.md) to
 another ZIP area or the provider's listing coordinates. Some ZIP codes have

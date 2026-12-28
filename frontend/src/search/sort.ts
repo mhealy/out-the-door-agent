@@ -11,12 +11,12 @@ export const orders = {
 export type Sort = keyof typeof orders;
 const priority = { match: 0, check: 1, outside: 2 };
 
-function value(ad: Ad, sort: Exclude<Sort, "best">) {
+function value(ad: Ad, sort: Exclude<Sort, "best">, observed: number) {
   switch (sort) {
     case "price": return ad.price ? cents(ad.price) : Infinity;
     case "mileage": return ad.mileage ?? Infinity;
     case "nearest": return ad.distance_miles ?? Infinity;
-    case "recent": return ad.updated_at ? -Date.parse(ad.updated_at) : Infinity;
+    case "recent": return ad.updated_at && Date.parse(ad.updated_at) <= observed ? -Date.parse(ad.updated_at) : Infinity;
   }
 }
 
@@ -25,11 +25,12 @@ function conditional(ad: Ad) {
 }
 
 // Only reorder the cards we already have. Keep the server's ranking as the tiebreaker.
-export function sortShown(rows: Candidate[], sort: Sort): Candidate[] {
+export function sortShown(rows: Candidate[], sort: Sort, at?: string): Candidate[] {
   if (sort === "best") return rows;
+  const observed = at ? Date.parse(at) : Infinity;
   return [...rows].sort((a, b) =>
     priority[a.group] - priority[b.group] ||
     (sort === "price" && conditional(a.ad) - conditional(b.ad)) ||
-    value(a.ad, sort) - value(b.ad, sort)
+    value(a.ad, sort, observed) - value(b.ad, sort, observed)
   );
 }

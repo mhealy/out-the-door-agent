@@ -50,6 +50,24 @@
   margin-left: auto; min-height: 36px; border-radius: 9px; border: 1px solid #b8c9c4;
   font-weight: 660; background: white; color: var(--deep); padding-inline: 8px;
 }
+.find-pages, .find-pages > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.find-pages {
+  flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px;
+  color: var(--deep); font-size: 14px; font-weight: 660; scroll-margin-top: 12px;
+}
+.find-pages .btn { min-height: 40px; width: 40px; padding: 0; }
+.find-pages select {
+  min-height: 40px; border-radius: 9px; padding-inline: 6px; border: 1px solid #b8c9c4;
+  font: inherit; color: inherit; background: white;
+}
+.find-pages .btn:disabled { opacity: .55; }
+.find-next { width: 100%; }
+@media (max-width: 400px) {
+  .find-pages { font-size: 13px; }
+  .find-pages > div { margin-left: auto; gap: 4px; }
+}
 .find-explore { min-height: 36px; font-size: 13.5px; }
 .find-change { display: grid; gap: 6px; padding: 16px; border-radius: 14px; border: 1px solid var(--line); }
 .find-change h3 { display: flex; align-items: center; gap: 9px; }

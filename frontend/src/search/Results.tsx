@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Split, Undo2, X } from "lucide-react";
 import { cents, type Plan } from "../garage/model";
-import { dateTimeText, money } from "../garage/ui";
-import type { Ad, Adjustment, Candidate, Filters, Group, Report } from "./api";
+import { Alert, dateTimeText, money } from "../garage/ui";
+import { adKey, type Ad, type Adjustment, type Candidate, type Filters, type Group, type Report } from "./api";
 import EquipmentBrowser from "./EquipmentBrowser";
 import ModelBrowser from "./ModelBrowser";
 import ChangeFilter from "./ChangeFilter";
@@ -11,7 +11,8 @@ import { CarArt } from "./CarArt";
 import { duplicates, priceTerms, referenceLine, vehicle } from "./listings";
 import { sourceName } from "./filters";
 import { adLabel, availability, distance, feeRoom, groupText, identity, moneyGap } from "./facts";
-import { orders, sortShown, type Sort } from "./sort";
+import { orders, type Sort } from "./sort";
+import { NextPage, PageControls, useDealerPages } from "./DealerPages";
 import CompareAds from "./CompareAds";
 
 export const statusText = {
@@ -182,13 +183,12 @@ function ReferenceResults({ info, code, total, focused, toggle, edit }: {
   </div>;
 }
 
-export function Results({ report, filters, change: tryOption, undo, review, edit, plan }: {
+export function Results({ report, filters, change: tryOption, undo, review, edit, plan, refresh }: {
   report: Report; filters: Filters; change: (option: Adjustment) => void; undo?: { label: string; apply: () => void };
-  review: (item: Candidate) => void; edit: (value?: Filters) => void; plan?: Plan;
+  review: (item: Candidate) => void; edit: (value?: Filters) => void; plan?: Plan; refresh: () => void;
 }) {
   const [group, filter] = useState<Group | "leads">("leads");
-  const [sort, order] = useState<Sort>("best");
-  const [picks, change] = useState<Ad[]>([]);
+  const [picks, change] = useState<Candidate[]>([]);
   const [compare, show] = useState(false);
   const [explore, preview] = useState(false);
   const [browse, openCatalog] = useState(false);
@@ -207,10 +207,18 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const visible = rows.filter((x) => exact ? x.reference_fit === "exact" :
     group === "leads" ? !!reference || x.group !== "outside" : x.group === group);
   const showing = exact ? hitCount(exact) : group === "leads" ? primary : counts[group];
+  const section = exact ? "exact" : group === "leads" && reference ? "all" : group;
+  const view = useDealerPages(report, filters, section, visible, showing);
+  const sort = view.order;
+  function selectGroup(value: typeof group) {
+    filter(value);
+    view.go(1);
+  }
   const partial = report.status === "partial";
   const sample = report.source === "sample";
   const groups = { leads: reference ? "All results" : "All leads", ...groupText };
-  const shortlist = picks.flatMap((ad) => rows.filter((row) => row.ad === ad));
+  const shortlist = picks.map((picked) => rows.find((row) => row.ad === picked.ad) ?? picked);
+  const selected = new Set(shortlist.map(adKey));
   const excluded = shortlist.filter((row) => row.group === "outside").length;
   const full = shortlist.length === 3;
   const count = shortlist.length;
@@ -218,7 +226,12 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const hasEquipment = coverage.length > 0 && group !== "outside";
   const hasModels = !!catalog?.items.length && !filters.reference && group !== "outside" &&
     filters.choices.length <= 1 && !yearWindow?.make && !yearWindow?.model && !yearWindow?.trim;
-  const remove = (row: Candidate) => change(picks.filter((ad) => ad !== row.ad));
+  const remove = (row: Candidate) => change(picks.filter((x) => adKey(x) !== adKey(row)));
+  if (view.changed) return <section className="find-intro card">
+    <Alert>Inventory changed. Reload to see a consistent set of results.</Alert>
+    <p className="hint">Your filters and saved offers are unchanged. Start a new comparison with current listings.</p>
+    <button className="btn primary" onClick={refresh}>Reload these filters</button>
+  </section>;
   return <section className="find-list" aria-label="Search results">
     {partial && <div role="status" className="find-caution">
       <strong>Partial results</strong>
@@ -227,7 +240,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
         {report.interrupted && " " + statusText[report.interrupted]} Counts apply only to these results.</p>
     </div>}
     {reference && filters.reference && <ReferenceResults info={reference} code={filters.reference} total={all} focused={focus} edit={() => edit()}
-      toggle={() => { setFocus(!focus); filter("leads"); }}/>}
+      toggle={() => { setFocus(!focus); selectGroup("leads"); }}/>}
     {!exact && <><div className="find-lead">
       <div className="find-tally" role="status">
         <h2>{eligible ? eligible === 1 ? "1 match" : eligible + " matches" : "No confirmed matches"}</h2>
@@ -239,7 +252,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
     </div>
     <div className="find-tabs" role="group" aria-label="Show results">
       {(["leads", "match", "check", "outside"] as const).map((key) =>
-        <button type="button" key={key} onClick={() => filter(key)} aria-pressed={group === key}>
+        <button type="button" key={key} onClick={() => selectGroup(key)} aria-pressed={group === key}>
           {groups[key]} <span>{key === "leads" ? primary : counts[key]}</span>
         </button>)}
     </div></>}
@@ -251,16 +264,17 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
         Check equipment<ArrowRight aria-hidden/>
       </button>}
       {visible.length > 1 && <>
-        <p id="find-priority">{group === "leads" && "Matches first · "}
+        <p id="find-priority">{view.paged && "All pages · "}{group === "leads" && "Matches first · "}
           {sort === "best" ? "Preferences, then distance" : sort === "price" ? "Unconditional prices first" : "Unknowns last"}</p>
-        <select aria-label="Sort shown ads" aria-describedby="find-priority" value={sort}
-          onChange={(e) => order(e.target.value as Sort)}>
+        <select aria-label={view.paged ? "Sort across all pages" : "Sort shown ads"} aria-describedby="find-priority" value={sort}
+          onChange={(e) => view.changeOrder(e.target.value as Sort)}>
           {Object.entries(orders).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select>
       </>}
     </div>}
+    {view.paged && <PageControls view={view}/>}
     {count > 0 && <div className="find-picks" role="group" aria-label="Cars to compare">
-      <div className="find-chips">{shortlist.map((row) => <button type="button" key={rows.indexOf(row)}
+      <div className="find-chips">{shortlist.map((row) => <button type="button" key={adKey(row)}
         className={row.group === "outside" ? "find-excluded" : undefined}
         aria-label={"Remove " + adLabel(row.ad) + (row.group === "outside" ? " · ruled out" : "")}
         title={adLabel(row.ad)} onClick={() => remove(row)}>
@@ -281,10 +295,18 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       {!wider && <button type="button" className="text-btn" onClick={() => edit()}>Review search limits<ArrowRight aria-hidden/></button>}
     </div>}
     {undo && <button type="button" className="text-btn" onClick={undo.apply}><Undo2/>{undo.label}</button>}
-    {showing > visible.length && <p className="hint">Showing {visible.length} of {showing}. Narrow your search to see more detail.</p>}
-    {sortShown(visible, sort).map((row) => <ResultCard key={filters.price_basis + rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
-      picked={shortlist.includes(row)} full={full} review={() => review(row)}
-      pick={() => shortlist.includes(row) ? remove(row) : change([...picks, row.ad])}/>)}
+    {view.failed && <div className="find-note">
+      <p role="alert">Couldn’t load this page. Your comparison picks are still here.</p>
+      <button className="text-btn" onClick={view.retry}>Retry this page</button>
+    </div>}
+    {view.rows.map((row) => {
+      const key = adKey(row);
+      const picked = selected.has(key);
+      return <ResultCard key={filters.price_basis + key} row={row} filters={filters} report={report} plan={plan}
+        picked={picked} full={full} review={() => review(row)}
+        pick={() => picked ? remove(row) : change([...picks, row])}/>;
+    })}
+    <NextPage view={view}/>
     {!exact && !visible.length && (group !== "leads" || !!leads) && <p className="find-empty">No ads in this group.</p>}
     <p className="hint find-bottom">{sourceName[report.source]} · Checked {dateTimeText(report.observed_at)}.
       {" "}{all} distinct {all === 1 ? "ad" : "ads"} · {vins} unique {vins === 1 ? "VIN" : "VINs"} supplied.

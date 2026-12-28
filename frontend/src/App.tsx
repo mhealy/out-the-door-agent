@@ -256,6 +256,7 @@ function Workspace() {
     entries: plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })),
   } : null;
   const selected = params.get("offer");
+  const exampleCar = checked?.sample ? checked.entries.find(({ offer }) => offer.id === "baytown-blue") : undefined;
   const visitOffer = pathname === "/visit" && explicitId === plan?.id && selected && !replies.affected.includes(selected)
     ? checked?.entries.find((entry) => entry.offer.id === selected) : undefined;
   // Keep the car in context without injecting a conditional price into
@@ -326,7 +327,8 @@ function Workspace() {
           {explicitId && explicitId !== exampleId && !library.isPending && !personal &&
             <Alert>That purchase isn’t saved in this browser. This is the example garage.</Alert>}
           {sample && !library.isPending && pathname === "/" &&
-            <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}/>}
+            <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}
+              sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
           {failure && personal && pathname !== "/visit" ?
             <SavedOffers plan={personal} loading={report.isFetching} retry={() => void report.refetch()} />
           : failure ? <section className="load-failure">

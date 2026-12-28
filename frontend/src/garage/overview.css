@@ -252,7 +252,11 @@
 .welcome h1 { margin-top: 0; }
 .welcome .hero-content > p { max-width: 40ch; font-size: 17px; line-height: 1.5; color: #364947; }
 .welcome .hero-cta { gap: 14px; margin-top: 22px; }
-.welcome .hero-cta span { font-size: 14px; font-weight: 540; color: #454a3e; }
+.try-example {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; color: #123e35; font-size: 15px; font-weight: 660; padding-inline: 5px;
+}
+.try-example:hover { text-decoration: underline; text-underline-offset: 4px; }
 .welcome .hero-cta .btn { min-height: 48px; font-size: 16px; }
 .welcome .hero-cta .btn svg { margin-left: 0; }
 .sample-intro {
@@ -281,7 +285,7 @@
   .welcome .hero-content > p { font-size: 15px; max-width: 39ch; }
   .welcome .hero-cta { margin-top: 15px; gap: 10px; }
   .welcome .hero-cta .btn { font-size: 14px; min-height: 44px; }
-  .welcome .hero-cta span { font-size: 13px; }
+  .try-example { font-size: 14px; }
   .sample-intro { margin: 19px 2px 0; }
   .sample-intro .button-line { flex-wrap: wrap; gap: 8px; }
   .sample-intro .btn { font-size: 14px; min-height: 42px; padding-inline: 13px; }
@@ -289,7 +293,7 @@
   .sample-intro .hero-meta { font-size: 13px; }
 }
 @media (max-width: 375px) {
-  .welcome .hero-cta span { font-size: 12px; }
+  .try-example { font-size: 13px; padding-inline: 0; gap: 4px; }
   .sample-intro .btn { font-size: 13px; padding-inline: 10px; }
   .sample-intro .btn svg { display: none; }
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight, CalendarClock, Calculator, ChevronDown, ChevronRight, ClipboardCheck,
@@ -15,23 +15,34 @@ import { useCalendarDay } from "./useCalendarDay";
 import { useNarrowScreen } from "./useNarrowScreen";
 import { FollowUps } from "./FollowUps";
 import { cautionText, pairCaution } from "./priceGap";
-import { dateText, money } from "./ui";
+import { dateText, money, Pending } from "./ui";
 import { visitPath } from "./visit";
-import { primaryAction, sortedEntries, useGarage } from "./workspace";
+import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace";
 
-export function CheckIntro({ start }: { start: () => void }) {
-  return <section className="hero hero-example welcome">
-    <div className="hero-content">
-      <h1>Is that the full price?</h1>
-      <p>Check a dealer’s math, spot missing fees and get a reply you can send back.</p>
-      <div className="hero-cta">
-        <button className="btn primary" onClick={start}>
-          <ScanLine/>Check a quote
-        </button>
-        <span>Text, photo or PDF</span>
+const OrderExample = lazy(() => import("./SampleOrderView"));
+
+export function CheckIntro({ start, sample }: { start: () => void; sample?: { car: Entry; asOf: string } }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <section className="hero hero-example welcome">
+      <div className="hero-content">
+        <h1>Is that the full price?</h1>
+        <p>Use a text, photo or PDF to check a dealer’s math, spot missing fees and draft a reply.</p>
+        <div className="hero-cta">
+          <button className="btn primary" onClick={start}>
+            <ScanLine/>Check a quote
+          </button>
+          {sample && <button className="try-example" onClick={() => setOpen(true)}>
+            Try an example <ArrowRight size={16}/>
+          </button>}
+        </div>
       </div>
-    </div>
-  </section>;
+    </section>
+    {open && sample && <Suspense fallback={<Pending>Opening the example…</Pending>}>
+      <OrderExample car={sample.car} asOf={sample.asOf} close={() => setOpen(false)}
+        start={() => { setOpen(false); start(); }}/>
+    </Suspense>}
+  </>;
 }
 
 function SampleIntro() {

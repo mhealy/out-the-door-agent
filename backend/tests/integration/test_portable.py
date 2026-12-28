@@ -1,6 +1,7 @@
 """Compare the local browser adapter with the public buyer API."""
 
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,9 @@ from app.main import app
 from app.portable import dispatch
 
 client = TestClient(app)
+DECISIONS = json.loads(
+    (Path(__file__).parent / "examples" / "buyer_decisions.json").read_text()
+)
 text = (
     "Stock #SS-345. Selling price $24,500. Doc fee $225. Tax $2,400. "
     "No required add-ons. No financing or trade-in required. "
@@ -31,6 +35,36 @@ def check(path, body):
     actual = json.loads(dispatch(path, json.dumps(body)))
     assert actual == {"data": expected.json()}
     return actual["data"]
+
+
+@pytest.mark.parametrize("case", DECISIONS["cases"], ids=lambda case: case["id"])
+def test_both_editions_reach_the_same_decision_on_the_reviewer_pairs(case):
+    def offer(name, source):
+        reading = check("/buyer/read", {"mode": "local", "text": source})
+        return {
+            "id": name,
+            "reference": reading["reference"] or "",
+            "quote": reading["quote"] | {"reviewed": True},
+        }
+
+    result = check(
+        "/buyer/compare",
+        {
+            "budget": DECISIONS["budget"],
+            "offers": [
+                offer("candidate", case["input"]),
+                offer("reference", DECISIONS["reference_input"]),
+            ],
+        },
+    )
+    row = result["results"][0]
+    assert result["best_ids"] == [
+        "candidate" if case["expected"] == "cash" else "reference"
+    ]
+    assert (row["finance_price"] is not None) is (case["expected"] == "finance")
+    assert not row["finance_review"]
+    if "expected_deposit" in case:
+        assert bool(row["deposit_request"]) is case["expected_deposit"]
 
 
 def test_portable_contract_check_preserves_the_extra_cent_on_the_final_payment():

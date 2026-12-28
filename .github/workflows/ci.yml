@@ -87,7 +87,7 @@ jobs:
   containers:
     name: Compose and browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       COMPOSE_PROJECT_NAME: otd-ci
       OTD_FRONTEND_PORT: "5197"

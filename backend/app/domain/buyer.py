@@ -68,6 +68,17 @@ class Offer(BuyerModel):
     reference: str = Field(default="", max_length=60)
     advertised_price: Price | None = None
     quote: Quote | None = None
+    dealer_option: Quote | None = None
+
+    @model_validator(mode="after")
+    def separate_prices(self) -> "Offer":
+        if self.dealer_option is not None and (
+            not self.quote
+            or not self.quote.claimed_otd
+            or not self.dealer_option.claimed_otd
+        ):
+            raise ValueError("A lender comparison needs two written totals.")
+        return self
 
 
 class CompareRequest(BuyerModel):
@@ -141,6 +152,28 @@ class PaymentPitch(BuyerModel):
     with_down: Decimal | None = None
 
 
+LenderBlock = Literal[
+    "duplicate", "identity", "expiry", "scope", "terms", "costs", "source", "math"
+]
+
+
+class LoanRate(BuyerModel):
+    evidence: str = Field(min_length=1, max_length=80)
+    percent: str = Field(pattern=r"^\d{1,2}(?:\.\d{1,3})?$")
+    months: int = Field(ge=1, le=120)
+
+
+class LenderComparison(BuyerModel):
+    """Only the two hypothetical loan amounts. No rank, budget or visit eligibility."""
+
+    reason: LenderBlock | None
+    dealer_price: Price | None
+    outside_price: Price | None
+    dealer_valid_through: date | None
+    dealer_issues: list[Issue]
+    rate: LoanRate | None
+
+
 class CheckedOffer(BuyerModel):
     id: str
     status: Status
@@ -154,6 +187,7 @@ class CheckedOffer(BuyerModel):
     budget_remaining: Decimal | None = None
     finance_price: Decimal | None = None
     finance_review: bool = False
+    lender_comparison: LenderComparison | None = None
     payment_pitch: PaymentPitch | None = None
     deposit_request: str | None = None
     subtotals: Subtotals = Field(default_factory=Subtotals)

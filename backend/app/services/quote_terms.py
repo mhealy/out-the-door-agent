@@ -31,6 +31,7 @@ class FinePrint:
     expires_on: date | None = None
     unclear_deadline: bool = False
     partial_total: str | None = None
+    estimate_only: bool = False
     cost_topic: CostTopic | None = None
     eligibility_topic: CostTopic | None = None
     surcharge: bool = False
@@ -280,7 +281,10 @@ def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
             "A deposit or down payment may be extra. Check what you will pay in total."
         )
         report.record("partial_total", source.excerpt(extra))
-    for reason, excerpt, topic in coverage_questions(source):
+    for reason, excerpt, topic, estimated in coverage_questions(source):
+        # A stated estimate can support a what-if calculation only if there
+        # is no second finding for an excluded cost or net payment.
+        report.estimate_only = estimated and not report.partial_total
         if not report.partial_total:
             report.partial_total = reason
             report.cost_topic = topic

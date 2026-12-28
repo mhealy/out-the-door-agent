@@ -144,7 +144,7 @@ def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
 
 def coverage_questions(
     source: DealerText,
-) -> Iterator[tuple[str, str, CostTopic | None]]:
+) -> Iterator[tuple[str, str, CostTopic | None, bool]]:
     """Keep evidence as written. Never add an estimated charge to the worksheet."""
     for pattern in (
         _EXCLUDED,
@@ -192,5 +192,5 @@ def coverage_questions(
                 re.IGNORECASE,
             ):
                 topic = "delivery"
-            yield detail, source.excerpt(match), topic
+            yield detail, source.excerpt(match), topic, pattern is _ESTIMATE
             break

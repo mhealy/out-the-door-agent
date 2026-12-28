@@ -21,6 +21,7 @@ from app.domain.buyer import (
     Quote,
     Subtotals,
 )
+from app.services.lender_prices import lender_comparison
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
@@ -588,14 +589,28 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
     rows: list[CheckedOffer] = []
     first_seen: dict[str, str] = {}
     conflicts = set(request.possible_revisions)
+    options: list[
+        tuple[Offer, CheckedOffer, CheckedOffer, SourceFacts, SourceFacts]
+    ] = []
     for item in request.offers:
         source = scan_source(item.quote.source) if item.quote else None
         rows.append(_check(item, request.budget, today, source))
         if source is None:
             continue
+        vins = source.identity.vins | find_references(item.reference).vins
+        if item.dealer_option is not None:
+            # Each source is checked alone. Only the primary quote is a
+            # shopping candidate. The alternate exists solely for loan math.
+            alternate = Offer(
+                id=item.id, reference=item.reference, quote=item.dealer_option
+            )
+            second = scan_source(item.dealer_option.source)
+            dealer = _check(alternate, None, today, second)
+            options.append((item, rows[-1], dealer, source, second))
+            vins |= second.identity.vins
         # Unlike a stock number or a VIN suffix, a full VIN identifies a
         # vehicle across dealers. Check the text too, even if unreviewed.
-        for vin in source.identity.vins | find_references(item.reference).vins:
+        for vin in vins:
             prior = first_seen.setdefault(vin, item.id)
             if prior != item.id:
                 conflicts.update((prior, item.id))
@@ -615,6 +630,11 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
                     ),
                 ),
             )
+
+    for offer, outside, dealer, first, second in options:
+        outside.lender_comparison = lender_comparison(
+            offer, outside, dealer, first, second, duplicate=offer.id in conflicts
+        )
 
     ranked = sorted(
         row.calculated_total

@@ -478,3 +478,25 @@ def test_unrelated_car_and_unit_and_qualified_extras_are_not_confirmations(text)
     assert draft["quote"]["selling_price"] is None
     assert draft["quote"]["addons"] == "unknown"
     assert not draft["reference"]
+
+
+def test_a_payment_option_is_an_estimate_with_the_same_two_sources_in_both_editions():
+    first = check("/buyer/read", {"mode": "local", "text": text})["quote"]
+    second = check(
+        "/buyer/read",
+        {
+            "mode": "local",
+            "text": "Stock SS-345. $26,000 OTD only if you finance with us at 7.9% for 60 months.",
+        },
+    )["quote"]
+    offer = {"id": "one", "quote": first, "dealer_option": second}
+    row = check("/buyer/compare", {"offers": [offer]})["results"][0]
+    assert row["rank"] is None
+    options = row["lender_comparison"]
+    assert options["outside_price"] == "27125"
+    assert options["dealer_price"] == "26000"
+    assert options["rate"]["percent"] == "7.9"
+    second["source"] += " This price is after a $500 deposit."
+    blocked = check("/buyer/compare", {"offers": [offer]})["results"][0]
+    assert blocked["lender_comparison"]["reason"] == "costs"
+    assert blocked["lender_comparison"]["dealer_price"] is None

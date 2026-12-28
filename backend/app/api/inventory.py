@@ -26,7 +26,7 @@ from app.providers.dealer_feed import DealerFeed, utcnow
 from app.providers.inventory import InventorySearch
 from app.providers.practice_market import PRACTICE_ZIP, PracticeMarket
 from app.services.dealer_review import recheck
-from app.services.dealer_search import search_ads
+from app.services.dealer_search import budget_views
 
 router = APIRouter(prefix="/inventory", tags=["inventory"], route_class=BuyerRoute)
 Config = Annotated[Settings, Depends(get_settings)]
@@ -84,8 +84,8 @@ async def _collect(
         if provider
         else InventoryPage(status="disabled", observed_at=utcnow())
     )
-    results = await run_in_threadpool(
-        search_ads,
+    results, alternate = await run_in_threadpool(
+        budget_views,
         batch.ads,
         query.filters,
         batch.observed_at,
@@ -106,6 +106,7 @@ async def _collect(
         and settings.inventory_allow_save
         and batch.status == "ok",
         results=results,
+        alternate=alternate,
     )
 
 

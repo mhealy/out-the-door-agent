@@ -115,6 +115,19 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
     if (external) edit(false, next);
     else void run(next, label ? { search: query, label } : undefined);
   }
+  function changeBasis(basis: Filters["price_basis"]) {
+    if (basis === query.filters.price_basis) return;
+    if (!response?.alternate) {
+      adjust({ price_basis: basis });
+      return;
+    }
+    const change = (s: Search) => ({ ...s, filters: { ...s.filters, price_basis: basis } });
+    setQuery(change(query));
+    setResponse({ ...response, alternate: response.results, results: response.alternate });
+    if (before) setBefore({ ...before, search: change(before.search) });
+    notify("Same ads · no new lookup. " + (basis === "otd" ?
+      "Only a written total can confirm this limit." : "The limit now applies to advertised prices before taxes and fees."));
+  }
   function change(option: Adjustment) {
     const filters = applyAdjustment(query.filters, option);
     if (filters) adjust(filters, undoLabel[option.kind]);
@@ -147,7 +160,7 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
     <div className="find-layout">
       <div className="find-rail">
         <Criteria search={query} edit={edit} save={() => show({ type: "save" })} pending={pending}
-          hasResults={!!response} changeBasis={(basis) => { if (basis !== query.filters.price_basis) adjust({ price_basis: basis }); }}/>
+          hasResults={!!response} changeBasis={changeBasis}/>
         <div className="find-about">
           <ShieldCheck aria-hidden size={19}/><div>
             <strong>Your limits stay private</strong>

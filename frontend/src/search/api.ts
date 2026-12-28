@@ -63,13 +63,20 @@ const ad = z.object({
 });
 export type Ad = z.infer<typeof ad>;
 
+const assessment = {
+  group, confirmed: z.array(z.string()), missing: z.array(z.string()), conflicts: z.array(z.string()), reviewable: z.boolean(),
+};
+function consistent(row: { group: Group; conflicts: string[]; missing: string[]; reviewable: boolean }) {
+  return row.group === (row.conflicts.length ? "outside" : row.missing.length ? "check" : "match") &&
+    !(row.reviewable && row.group === "outside");
+}
 export const candidateSchema = z.object({
-  ad, group, confirmed: z.array(z.string()), missing: z.array(z.string()), conflicts: z.array(z.string()),
+  ad, ...assessment,
   reference_fit: z.enum(["exact", "unreported", "different"]).nullable().default(null),
-  preferences: z.array(z.string()), reviewable: z.boolean(), shared_vin: z.boolean(),
+  preferences: z.array(z.string()), shared_vin: z.boolean(),
   equipment: z.record(bounded, z.enum(["listed", "absent", "unknown"])).default({}),
   conflicting_ads: z.boolean(), example_total: amount.nullable(),
-}).refine((row) => row.group === (row.conflicts.length ? "outside" : row.missing.length ? "check" : "match"));
+}).refine(consistent);
 export type Candidate = z.infer<typeof candidateSchema>;
 
 const impact = { matches: count, checks: count, example: count.nullable(), example_group: z.enum(["match", "check"]).nullable() };
@@ -96,22 +103,28 @@ const coverage = z.array(z.object({
   name: z.enum(features), listed: count, absent: count, unknown: count,
 })).max(features.length).refine((items) => new Set(items.map((x) => x.name)).size === items.length);
 export type Coverage = z.infer<typeof coverage>;
+const summary = {
+  counts: countsSchema,
+  coverage: coverage.default([]),
+  reference: z.object({
+    kind: z.enum(["vin", "stock"]), counts: countsSchema, sellers: count, inactive: count, unreported: count,
+  }).nullable().default(null),
+  repeated: count, distinct_vins: count, extend_to: count.nullable(), extend_count: count,
+  alternatives: z.array(adjustment).max(12).default([]),
+  catalog: catalog.nullable().default(null),
+};
+const alternateBudget = z.object({
+  ...summary, basis: z.enum(["ad", "otd"]),
+  rows: z.array(z.strictObject({ slot: count, ...assessment }).refine(consistent)).min(1).max(60),
+});
 const results = z.object({
   source, status, observed_at: time, total: count.nullable(), pages: count,
   skipped: count, interrupted: status.nullable(), can_save: z.boolean(),
-  results: z.object({
-    rows: z.array(candidateSchema).max(180),
-    counts: countsSchema,
-    coverage: coverage.default([]),
-    reference: z.object({
-      kind: z.enum(["vin", "stock"]), counts: countsSchema, sellers: count, inactive: count, unreported: count,
-    }).nullable().default(null),
-    repeated: count, distinct_vins: count, extend_to: count.nullable(), extend_count: count,
-    alternatives: z.array(adjustment).max(12).default([]),
-    catalog: catalog.nullable().default(null),
-  }),
+  results: z.object({ ...summary, rows: z.array(candidateSchema).max(180) }),
+  alternate: alternateBudget.nullish(),
 });
-export type Report = z.infer<typeof results>;
+type Response = z.infer<typeof results>;
+export type Report = Omit<Response, "alternate"> & { alternate: Response["results"] | null };
 
 const reviewSchema = z.object({
   state: z.union([status, z.enum(["ready", "changed", "blocked", "display_only", "not_found", "removed", "replaced"])]),
@@ -162,22 +175,22 @@ function checkReference({ rows, counts, reference: ref }: Report["results"], f?:
     sellers.size > ref.sellers || sellers.size + exact - hits < ref.sellers) return invalid();
 }
 
-export function readResults(value: unknown, expected: Source, f?: Filters): Report {
-  const result = results.safeParse(value);
-  if (!result.success) return invalid();
-  const report = result.data;
-  checkReference(report.results, f);
-  const { rows, counts } = report.results;
+function checkSummary(view: Report["results"], f?: Filters) {
+  checkReference(view, f);
+  const { rows, counts } = view;
+  if (group.options.some((name) => Math.min(counts[name], 60) !== rows.filter((r) => r.group === name).length)) {
+    return invalid();
+  }
   const leads = counts.match + counts.check;
-  if (report.results.coverage.some((x) => report.results.reference || !leads ||
+  if (view.coverage.some((x) => view.reference || !leads ||
     x.listed + x.absent + x.unknown !== leads)) return invalid();
-  const models = report.results.catalog;
+  const models = view.catalog;
   if (models) {
     const total = models.items.reduce((n, m) => n + m.matches + m.checks, models.unnamed);
     if (total > counts.match + counts.check ||
       (models.models <= 100 && total !== counts.match + counts.check)) return invalid();
   }
-  for (const edit of report.results.alternatives) {
+  for (const edit of view.alternatives) {
     const next = edit.matches + edit.checks;
     if (edit.matches < counts.match || next < leads ||
       next > leads + counts.outside ||
@@ -185,13 +198,39 @@ export function readResults(value: unknown, expected: Source, f?: Filters): Repo
       (edit.example !== null && (!rows[edit.example] || rows[edit.example].group === "match" ||
         rows[edit.example].group === edit.example_group))) return invalid();
   }
+}
+
+function otherBudget({ results: current, alternate }: Response, f?: Filters) {
+  if (!alternate) return null;
+  const { rows: decisions, basis, ...other } = alternate;
+  const size = current.rows.length;
+  const complete = (n: typeof current.counts) => n.match + n.check + n.outside === size;
+  if (!f?.price_limit || basis === f.price_basis || !complete(current.counts) || !complete(other.counts) ||
+    other.distinct_vins !== current.distinct_vins || other.repeated !== current.repeated ||
+    decisions.length !== size || new Set(decisions.map((x) => x.slot)).size !== size) return invalid();
+  // Preserve each original ad object through a reordering. Even a VIN, seller
+  // and stock number together may describe two ads with different prices.
+  const rows = decisions.map(({ slot, ...fields }) => {
+    if (slot >= size) return invalid();
+    return { ...current.rows[slot], ...fields };
+  });
+  const restored = { ...other, rows };
+  checkSummary(restored, f);
+  return restored;
+}
+
+export function readResults(value: unknown, expected: Source, f?: Filters): Report {
+  const result = results.safeParse(value);
+  if (!result.success) return invalid();
+  const report = result.data;
+  const { rows } = report.results;
+  checkSummary(report.results, f);
   if (report.source !== expected || (report.can_save && (expected !== "dealer" || report.status !== "ok")) ||
     (expected !== "sample" && rows.some((row) => row.example_total || row.ad.distance_basis === "sample")) ||
-    (!["ok", "partial"].includes(report.status) && rows.length) ||
-    group.options.some((name) => Math.min(counts[name], 60) !== rows.filter((r) => r.group === name).length)) {
+    (!["ok", "partial"].includes(report.status) && rows.length)) {
     return invalid();
   }
-  return report;
+  return { ...report, alternate: otherBudget(report, f) };
 }
 
 export async function inventorySources() {

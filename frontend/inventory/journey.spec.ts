@@ -187,6 +187,14 @@ test("a capped third-party search needs fresh consent, opens no photos and store
   const ad = listing(page, "Bay Park");
   await expect(ad).toContainText("Needs proof");
   await expect(ad).toContainText("Update time unknown");
+  await button(page, "Out the door").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByText(/same ads.*no new lookup/i)).toBeVisible();
+  await expect(page.getByText(/1 ad.*200.*needs a pause/)).toBeVisible();
+  await expect(ad).toContainText("out-the-door total");
+  await button(page, "Ad price").click();
+  await expect(ad).toContainText("without a trade");
+  expect(queries).toHaveLength(1);
   await button(page, "Check equipment").click();
   await expect(dialog(page)).toContainText("Partial results");
   await dialog(page).getByLabel("Filter equipment").fill("roof rails");

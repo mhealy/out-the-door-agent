@@ -188,7 +188,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
 }) {
   const [group, filter] = useState<Group | "leads">("leads");
   const [sort, order] = useState<Sort>("best");
-  const [shortlist, change] = useState<Candidate[]>([]);
+  const [picks, change] = useState<Ad[]>([]);
   const [compare, show] = useState(false);
   const [explore, preview] = useState(false);
   const [browse, openCatalog] = useState(false);
@@ -210,13 +210,15 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const partial = report.status === "partial";
   const sample = report.source === "sample";
   const groups = { leads: reference ? "All results" : "All leads", ...groupText };
+  const shortlist = picks.flatMap((ad) => rows.filter((row) => row.ad === ad));
+  const excluded = shortlist.filter((row) => row.group === "outside").length;
   const full = shortlist.length === 3;
   const count = shortlist.length;
   const yearWindow = filters.choices[0];
   const hasEquipment = coverage.length > 0 && group !== "outside";
   const hasModels = !!catalog?.items.length && !filters.reference && group !== "outside" &&
     filters.choices.length <= 1 && !yearWindow?.make && !yearWindow?.model && !yearWindow?.trim;
-  const remove = (row: Candidate) => change(shortlist.filter((x) => x !== row));
+  const remove = (row: Candidate) => change(picks.filter((ad) => ad !== row.ad));
   return <section className="find-list" aria-label="Search results">
     {partial && <div role="status" className="find-caution">
       <strong>Partial results</strong>
@@ -259,8 +261,11 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
     </div>}
     {count > 0 && <div className="find-picks" role="group" aria-label="Cars to compare">
       <div className="find-chips">{shortlist.map((row) => <button type="button" key={rows.indexOf(row)}
-        aria-label={"Remove " + adLabel(row.ad)} title={adLabel(row.ad)} onClick={() => remove(row)}>
+        className={row.group === "outside" ? "find-excluded" : undefined}
+        aria-label={"Remove " + adLabel(row.ad) + (row.group === "outside" ? " · ruled out" : "")}
+        title={adLabel(row.ad)} onClick={() => remove(row)}>
         <span>{row.ad.stock || row.ad.dealer || row.ad.vin || vehicle(row.ad)}</span><X aria-hidden size={14}/></button>)}</div>
+      {excluded > 0 && <span className="find-warning" role="status">{excluded} {excluded === 1 ? "pick" : "picks"} ruled out</span>}
       <button type="button" className="text-btn" onClick={() => change([])}>Clear picks</button>
       {count >= 2 ? <button type="button" className="btn primary" onClick={() => show(true)}>
         <Columns2 aria-hidden/>Compare {count} cars</button> : <span className="find-pick" role="status">Choose one more to compare</span>}
@@ -277,9 +282,9 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
     </div>}
     {undo && <button type="button" className="text-btn" onClick={undo.apply}><Undo2/>{undo.label}</button>}
     {showing > visible.length && <p className="hint">Showing {visible.length} of {showing}. Narrow your search to see more detail.</p>}
-    {sortShown(visible, sort).map((row) => <ResultCard key={rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
+    {sortShown(visible, sort).map((row) => <ResultCard key={filters.price_basis + rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
       picked={shortlist.includes(row)} full={full} review={() => review(row)}
-      pick={() => shortlist.includes(row) ? remove(row) : change([...shortlist, row])}/>)}
+      pick={() => shortlist.includes(row) ? remove(row) : change([...picks, row.ad])}/>)}
     {!exact && !visible.length && (group !== "leads" || !!leads) && <p className="find-empty">No ads in this group.</p>}
     <p className="hint find-bottom">{sourceName[report.source]} · Checked {dateTimeText(report.observed_at)}.
       {" "}{all} distinct {all === 1 ? "ad" : "ads"} · {vins} unique {vins === 1 ? "VIN" : "VINs"} supplied.

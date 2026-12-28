@@ -1,11 +1,11 @@
 import { Fragment, useState } from "react";
 import { dateTimeText, Modal, money } from "../garage/ui";
 import type { Candidate, Filters } from "./api";
-import { adLabel, availability, distance, feeRoom, groupText, identity } from "./facts";
+import { adLabel, availability, budgetPosition, distance, feeRoom, groupText, identity } from "./facts";
 import { budgetLabel } from "./filters";
 import { priceTerms, referenceLine, vehicle } from "./listings";
 
-type Field = [label: string, read: (row: Candidate) => string];
+type Field = [label: string, read: (row: Candidate) => string, caution?: (row: Candidate) => boolean];
 const equipment = { listed: "Listed", absent: "Reported absent", unknown: "Unconfirmed" };
 
 function priorities(filters: Filters): Field[] {
@@ -42,7 +42,14 @@ export default function CompareAds({ list, filters, close, sample }: {
   if (list.some((row) => !row.example_total && feeRoom(filters, row.ad))) {
     facts.splice(3, 0, ["Room for fees", (row) => row.example_total ? "See example total" : feeRoom(filters, row.ad) || "Unknown"]);
   }
-  const fields = facts.map(([field, read]) => ({ field, values: list.map(read) }))
+  if (filters.price_limit) {
+    facts.splice(3, 0, [
+      filters.price_basis === "ad" ? "Against ad limit" : "Against total limit",
+      (row) => budgetPosition(filters, row)!.label,
+      (row) => budgetPosition(filters, row)!.over,
+    ]);
+  }
+  const fields = facts.map(([field, read, caution]) => ({ field, values: list.map(read), caution }))
     .filter(({ field, values }) => !differences || field === "Price terms" || new Set(values).size > 1);
   return <Modal title="Compare listings" eyebrow={sample ? "Practice · fictional cars" : "Dealer ads"} onClose={close} wide>
     <div className="modal-body stack">
@@ -57,10 +64,12 @@ export default function CompareAds({ list, filters, close, sample }: {
             <span>{ad.stock || (ad.vin ? "…" + ad.vin.slice(-6) : vehicle(ad))}</span>
             <span className="find-badge">{groupText[group]}</span>
           </div>)}</div>
-        {fields.map(({ field, values }) => <Fragment key={field}>
+        {fields.map(({ field, values, caution }) => <Fragment key={field}>
           <h3>{field}</h3>
           <div className="find-columns">{values.map((value, i) =>
-            <p key={i}><span className="sr-only">{adLabel(list[i].ad)} </span>{value}</p>)}</div>
+            <p key={i} className={caution?.(list[i]) ? "find-over" : undefined}>
+              <span className="sr-only">{adLabel(list[i].ad)} </span>{value}
+            </p>)}</div>
         </Fragment>)}
       </div>
     </div>

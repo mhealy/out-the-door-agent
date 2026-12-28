@@ -20,6 +20,7 @@ from app.domain.buyer import Price
 
 Source = Literal["sample", "dealer", "autodev"]
 Group = Literal["match", "check", "outside"]
+PriceBasis = Literal["ad", "otd"]
 Equipment = Literal["listed", "absent", "unknown"]
 ReferenceFit = Literal["exact", "unreported", "different"]
 Status = Literal[
@@ -172,7 +173,7 @@ class Filters(Model):
     max_mileage: Mileage | None = None
     body: Name | None = None
     price_limit: Price | None = None
-    price_basis: Literal["ad", "otd"] = "ad"
+    price_basis: PriceBasis = "ad"
     under_price: bool = Field(default=False, strict=True)
     required: list[Name] = Field(default_factory=list, max_length=10)
     avoided: list[Name] = Field(default_factory=list, max_length=10)
@@ -364,8 +365,7 @@ class ReferenceSummary(Model):
     unreported: int
 
 
-class Results(Model):
-    rows: list[Candidate]
+class ResultSummary(Model):
     counts: dict[Group, int]
     repeated: int
     distinct_vins: int
@@ -375,6 +375,26 @@ class Results(Model):
     catalog: Catalog | None = None
     reference: ReferenceSummary | None = None
     coverage: list[EquipmentCount] = Field(default_factory=list)
+
+
+class Results(ResultSummary):
+    rows: list[Candidate]
+
+
+class BudgetDecision(Model):
+    """Only the fields affected by interpreting the same limit differently."""
+
+    slot: int = Field(ge=0)
+    group: Group
+    confirmed: list[str]
+    missing: list[str]
+    conflicts: list[str]
+    reviewable: bool
+
+
+class AlternateBudget(ResultSummary):
+    basis: PriceBasis
+    rows: list[BudgetDecision]
 
 
 class CallBudget(Model):
@@ -400,6 +420,7 @@ class SearchResult(Model):
     skipped: int
     can_save: bool
     results: Results
+    alternate: AlternateBudget | None = None
 
 
 class Recheck(Model):

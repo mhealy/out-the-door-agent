@@ -1,6 +1,6 @@
 import { cents } from "../garage/model";
 import { money } from "../garage/ui";
-import type { Ad, Filters } from "./api";
+import type { Ad, Candidate, Filters } from "./api";
 import { vehicle } from "./listings";
 
 export const availability = {
@@ -35,6 +35,17 @@ export function moneyGap(limit: string, amount: string, strict: boolean) {
 
 export function adLabel(ad: Ad) {
   return [ad.dealer, ad.stock ?? ad.vin].filter(Boolean).join(" ") || vehicle(ad);
+}
+
+export function budgetPosition(filters: Filters, row: Candidate) {
+  const { price_limit: limit, under_price: strict } = filters;
+  if (!limit) return null;
+  const final = filters.price_basis === "otd";
+  const amount = final ? row.example_total : row.ad.price;
+  if (!amount) return { label: final ? "Need written total" : "Need ad price", over: false };
+  if (!final && row.ad.price_terms !== "unconditional") return { label: "Check price terms", over: false };
+  const gap = cents(limit) - cents(amount);
+  return { label: moneyGap(limit, amount, strict), over: gap < 0 || (strict && gap === 0) };
 }
 
 // This is budget headroom, never a prediction of actual taxes or of the dealer's total.

@@ -71,6 +71,13 @@ notes, links and drafts stay in this browser and purchase backups.
    insufficient proof of the price available to you. A real ad can never
    establish your final cost. Only the fictional exercise includes written
    totals in search. The garage separately checks your reviewed quotes.
+   For 1–60 returned rows with a price limit, the server screens the same
+   ads under both interpretations. Switching the price basis reuses the
+   original observation and keeps comparison picks, even if a car becomes
+   ruled out. No new provider request, inventory cache or quota reservation.
+   This covers the entire practice market and every allowed Auto.dev page
+   combination. Larger dealer files run a new local search and clear picks
+   because a different set of ads can fall below the display limit.
 3. **Matches** meet the selected filters on the available evidence.
    **Needs proof** has no known conflict but lacks evidence. **Ruled out**
    has at least one conflict, including a sold or withdrawn listing. Confirm

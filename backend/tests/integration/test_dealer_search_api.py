@@ -125,6 +125,54 @@ def test_status_is_not_a_search_disabled_is_not_empty_and_samples_are_explicit(m
     assert review(client, ad)["state"] == "disabled"
 
 
+@pytest.mark.parametrize("initial,other", [("ad", "otd"), ("otd", "ad")])
+def test_alternate_budget_decisions_reuse_the_exact_ads_and_match_a_full_search(
+    market, initial, other
+):
+    client, _, _ = market
+
+    def run(basis):
+        return post(
+            client, {"source": "sample", "filters": FILTERS | {"price_basis": basis}}
+        )
+
+    snapshot = run(initial)
+    original = snapshot["results"]
+    expected = run(other)["results"]
+    alternate = snapshot["alternate"]
+    assert alternate.pop("basis") == other
+    assert original["counts"] != expected["counts"]
+    assert sorted(item["slot"] for item in alternate["rows"]) == list(range(15))
+    restored = []
+    for decision in alternate.pop("rows"):
+        assert "ad" not in decision and "example_total" not in decision
+        restored.append(original["rows"][decision.pop("slot")] | decision)
+    assert alternate | {"rows": restored} == expected
+
+
+def test_alternate_budget_is_bounded_and_never_changes_or_invents_a_dealer_price(
+    market,
+):
+    client, _, write = market
+    first_ad = current(features="Heated seats")
+    write(first_ad, first_ad, current(dealer_id="B", dealer="Brookside", price="31500"))
+    response = post(client)
+    assert response["results"]["counts"] == {"match": 1, "check": 0, "outside": 1}
+    other = response["alternate"]
+    assert other["repeated"] == 1
+    assert other["counts"] == {"match": 0, "check": 2, "outside": 0}
+    assert all("out-the-door" in " ".join(row["missing"]) for row in other["rows"])
+    assert all(row["example_total"] is None for row in response["results"]["rows"])
+    no_limit = post(client, SEARCH | {"filters": FILTERS | {"price_limit": None}})
+    assert no_limit["alternate"] is None
+    write(*(current(dealer_id=str(i), dealer=f"D{i}") for i in range(60)))
+    assert len(post(client)["alternate"]["rows"]) == 60
+    write(*(current(dealer_id=str(i), dealer=f"D{i}") for i in range(61)))
+    assert post(client)["alternate"] is None
+    write()
+    assert post(client)["alternate"] is None
+
+
 def test_review_before_a_new_offer_no_quote_or_private_requirements_in_draft(market):
     client, _, _ = market
     search = SEARCH | {

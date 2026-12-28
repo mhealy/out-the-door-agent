@@ -10,12 +10,15 @@ from app.domain.criteria import price_label
 from app.domain.dealer_search import (
     EQUIPMENT,
     Ad,
+    AlternateBudget,
     Alternative,
+    BudgetDecision,
     Candidate,
     Equipment,
     EquipmentCount,
     Filters,
     Group,
+    PriceBasis,
     ReferenceFit,
     ReferenceSummary,
     Results,
@@ -468,6 +471,45 @@ def _references(candidates: list[Candidate], f: Filters) -> ReferenceSummary | N
         sellers=len({row.ad.dealer_id for row in exact if row.ad.dealer_id}),
         inactive=sum(row.ad.availability in ("sold", "removed") for row in exact),
         unreported=sum(row.reference_fit == "unreported" for row in candidates),
+    )
+
+
+def budget_views(
+    ads: list[Ad],
+    f: Filters,
+    now: datetime,
+    *,
+    example_totals: dict[str, Decimal] | None = None,
+    reviewing: Ad | None = None,
+) -> tuple[Results, AlternateBudget | None]:
+    """Offer both interpretations when every ad fits into either view."""
+    first = search_ads(ads, f, now, reviewing=reviewing, example_totals=example_totals)
+    if reviewing or not f.price_limit or not 0 < len(ads) <= DISPLAY_LIMIT:
+        return first, None
+    basis: PriceBasis = "otd" if f.price_basis == "ad" else "ad"
+    other = search_ads(
+        ads,
+        f.model_copy(update={"price_basis": basis}),
+        now,
+        example_totals=example_totals,
+    )
+    # The key must include the entire ad. Sellers may share a VIN and two
+    # conflicting rows can even share a dealer and listing ID.
+    slots = {row.ad.model_dump_json(): i for i, row in enumerate(first.rows)}
+    return first, AlternateBudget(
+        basis=basis,
+        **other.model_dump(exclude={"rows"}),
+        rows=[
+            BudgetDecision(
+                slot=slots[row.ad.model_dump_json()],
+                group=row.group,
+                confirmed=row.confirmed,
+                missing=row.missing,
+                conflicts=row.conflicts,
+                reviewable=row.reviewable,
+            )
+            for row in other.rows
+        ],
     )
 
 

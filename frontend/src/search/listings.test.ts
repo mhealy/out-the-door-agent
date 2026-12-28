@@ -7,7 +7,7 @@ import { reviewOffers } from "../garage/paymentOptions";
 import { candidateSchema, readResults, type Candidate, type Review } from "./api";
 import { addToPurchase, duplicates, importListing, priceTerms, questionChanges } from "./listings";
 import { sortShown } from "./sort";
-import { distance, feeRoom } from "./facts";
+import { budgetPosition, distance, feeRoom } from "./facts";
 import { initialSearch } from "./filters";
 
 const now = "2026-12-23T11:45:00Z";
@@ -32,6 +32,22 @@ function ready(changes: Partial<Candidate["ad"]> = {}): Review {
 }
 const original = () => ({ ...blankPlan(), name: "Our next car" });
 const searched = () => importListing("dealer", ready(), "Check stock S-216 please.");
+
+it("shows the difference from the chosen ceiling without crediting unverified ad prices", () => {
+  const ad = { ...initialSearch("dealer").filters, price_limit: "31000" };
+  const otd = { ...ad, price_basis: "otd" as const };
+  const row = ready().candidate!;
+  expect(budgetPosition(ad, row)).toEqual({ label: "$1,129.85 below your limit", over: false });
+  expect(budgetPosition({ ...ad, price_limit: null }, row)).toBeNull();
+  expect(budgetPosition(otd, row)).toEqual({ label: "Need written total", over: false });
+  expect(budgetPosition(otd, { ...row, example_total: "32040" })).toEqual({ label: "$1,040 over your limit", over: true });
+  expect(budgetPosition({ ...otd, under_price: true }, { ...row, example_total: "31000" }))
+    .toEqual({ label: "at your strict limit", over: true });
+  for (const price_terms of ["unknown", "conditional"] as const) {
+    expect(budgetPosition(ad, ready({ price_terms }).candidate!)).toEqual({ label: "Check price terms", over: false });
+  }
+  expect(budgetPosition(ad, ready({ price: null }).candidate!)?.label).toBe("Need ad price");
+});
 
 it("keeps the direction of the radius test visible when a ZIP estimate rounds to the limit", () => {
   const measure = (miles: number | null) => distance(ready({ distance_miles: miles }).candidate!.ad, 25);
@@ -211,6 +227,26 @@ describe("inventory response boundary", () => {
     total: 1, observed_at: now, interrupted: null,
     results: { rows: [ready().candidate!], counts: { match: 0, check: 1, outside: 0 },
       repeated: 0, distinct_vins: 1, extend_to: null, extend_count: 0 },
+  });
+  it("pairs the second budget view only with the same complete set of ad records", () => {
+    const base = report();
+    const original = base.results.rows[0];
+    const decision = { slot: 0, group: "check", missing: ["Ask for a written total."], confirmed: [], conflicts: [], reviewable: true };
+    const alternate = { ...base.results, basis: "otd", rows: [decision] };
+    const f = { ...initialSearch("dealer").filters, price_limit: "31000" };
+    const parsed = readResults({ ...base, alternate }, "dealer", f);
+    expect(parsed.alternate?.rows[0].ad).toBe(parsed.results.rows[0].ad);
+    expect(parsed.alternate?.rows[0].ad).toEqual(original.ad);
+    expect(parsed.alternate?.rows[0].missing).toEqual(decision.missing);
+    for (const change of [
+      { basis: "ad" }, { repeated: 4 }, { distinct_vins: 9 },
+      { rows: [{ ...decision, slot: 1 }] }, { rows: [] }, { rows: [decision, decision] },
+      { rows: [{ ...decision, ad: { ...original.ad, price: "1" } }] },
+      { rows: [{ ...decision, missing: [] }] }, { counts: { match: 1, check: 0, outside: 0 } },
+    ]) {
+      expect(() => readResults({ ...base, alternate: { ...alternate, ...change } }, "dealer", f)).toThrow();
+    }
+    expect(() => readResults({ ...base, alternate }, "dealer", { ...f, price_limit: null })).toThrow();
   });
   it("validates each equipment count against the number of leads and the supported options", () => {
     const base = report();

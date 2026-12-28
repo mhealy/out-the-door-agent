@@ -107,6 +107,8 @@
   font-weight: 650; padding: 4px 7px; min-height: 32px; min-width: 0;
 }
 .find-chips button:hover { color: var(--danger); }
+.find-chips button.find-excluded { background: #fff3de; color: #724115; box-shadow: inset 0 0 0 1px #cf9666; }
+.find-picks .find-warning { font-size: 12px; color: #7a4213; }
 .find-chips span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .find-picks ~ .find-card :is(button, summary, a) { scroll-margin-top: 115px; }
 .find-card { padding: 19px 22px 14px; min-width: 0; position: relative; }
@@ -138,7 +140,7 @@
   font-size: 14px; letter-spacing: -.005em; color: #354e48;
 }
 .find-proof:empty { margin: 0; }
-.find-proof .find-over { color: var(--danger); font-weight: 650; }
+.find-proof .find-over, .find-columns .find-over { color: var(--danger); font-weight: 650; }
 .find-reasons { gap: 4px; font-weight: 580; color: #38514a; }
 .find-match .find-reasons { color: var(--green); }
 .find-reasons svg { stroke-width: 2.4; }
@@ -258,6 +260,7 @@ button.find-option:hover strong { color: var(--green); text-decoration: underlin
   .find-order:has(.find-browse) p { order: 1; flex-basis: 100%; }
   .find-picks { flex-wrap: wrap; justify-content: space-between; gap: 3px; padding: 7px 10px; }
   .find-picks .find-pick { font-size: 12.5px; }
+  .find-picks .find-warning { flex-basis: 100%; }
   .find-picks:has(.primary) .find-chips { flex-basis: 100%; }
   .find-card-content { display: contents; }
   .find-visual { float: left; min-height: 0; margin: 0 12px 6px 0; width: 29%; min-width: 86px; padding: 3px 3px 8px; font-size: 11px; }

@@ -11,6 +11,8 @@ from app.config import Settings, get_settings
 from app.domain.dealer_search import (
     Ad,
     CallBudget,
+    DealerBrowse,
+    DealerPage,
     InventoryPage,
     Lookup,
     Recheck,
@@ -25,6 +27,7 @@ from app.providers.autodev import AutoDev
 from app.providers.dealer_feed import DealerFeed, utcnow
 from app.providers.inventory import InventorySearch
 from app.providers.practice_market import PRACTICE_ZIP, PracticeMarket
+from app.services.dealer_pages import browse_dealer, dealer_revision
 from app.services.dealer_review import recheck
 from app.services.dealer_search import budget_views
 
@@ -94,6 +97,15 @@ async def _collect(
         if query.source == "sample"
         else None,
     )
+    revision = None
+    if (
+        query.source == "dealer"
+        and not reviewing
+        and sum(results.counts.values()) > len(results.rows)
+    ):
+        revision = await run_in_threadpool(
+            dealer_revision, batch, query.filters, settings.inventory_allow_save
+        )
     return SearchResult(
         source=query.source,
         status=batch.status,
@@ -107,6 +119,22 @@ async def _collect(
         and batch.status == "ok",
         results=results,
         alternate=alternate,
+        revision=revision,
+    )
+
+
+@router.post("/browse")
+async def browse(view: DealerBrowse, settings: Config) -> DealerPage:
+    # Paging never accepts a provider name, sends a paid request or remembers
+    # the previous results. Only the local file can exceed the card limit.
+    if not settings.inventory_csv.strip():
+        return DealerPage(state="unavailable")
+    provider = DealerFeed(Path(settings.inventory_csv))
+    batch = await provider.search(
+        Lookup(zip_code=view.filters.zip_code, radius=view.filters.radius)
+    )
+    return await run_in_threadpool(
+        browse_dealer, batch, view, settings.inventory_allow_save
     )
 
 

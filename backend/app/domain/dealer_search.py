@@ -410,6 +410,31 @@ class Sources(Model):
     practice_zip: Zip
 
 
+Revision = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+Section = Group | Literal["leads", "all", "exact"]
+Order = Literal["best", "nearest", "price", "mileage", "recent"]
+
+
+class DealerBrowse(Model):
+    """A window within an existing dealer snapshot, never a supplier lookup."""
+
+    filters: Filters
+    revision: Revision
+    section: Section
+    order: Order
+    page: int = Field(strict=True, ge=1, le=84)  # 5,000 rows in groups of 60.
+
+
+class DealerPage(Model):
+    state: Literal["ok", "changed", "unavailable", "invalid"]
+    revision: Revision | None = None
+    section: Section | None = None
+    order: Order | None = None
+    page: int | None = None
+    total: int = 0
+    rows: list[Candidate] = Field(default_factory=list, max_length=60)
+
+
 class SearchResult(Model):
     source: Source
     status: Status
@@ -421,6 +446,7 @@ class SearchResult(Model):
     can_save: bool
     results: Results
     alternate: AlternateBudget | None = None
+    revision: Revision | None = None
 
 
 class Recheck(Model):

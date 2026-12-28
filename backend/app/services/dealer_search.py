@@ -100,6 +100,12 @@ def _distance_limit(ad: Ad, f: Filters) -> bool:
     )
 
 
+def freshness(ad: Ad, now: datetime) -> Literal["unknown", "fresh", "stale"]:
+    if not ad.updated_at or ad.updated_at > now:
+        return "unknown"
+    return "fresh" if now - FRESH_FOR < ad.updated_at else "stale"
+
+
 def evaluate(
     ad: Ad,
     f: Filters,
@@ -241,10 +247,10 @@ def evaluate(
         else:
             confirmed.append(f"{side.title()} color")
     # Surface the buyer's price and equipment questions before generic listing gaps.
-    fresh = bool(ad.updated_at and now - FRESH_FOR < ad.updated_at <= now)
-    if not ad.updated_at or ad.updated_at > now:
+    age = freshness(ad, now)
+    if age == "unknown":
         missing.append("No reliable listing update time.")
-    elif not fresh:
+    elif age == "stale":
         missing.append("Listing is at least 48 hours old. Recheck with the dealer.")
     if ad.availability == "in_transit":
         missing.append("In transit. Confirm the arrival date.")
@@ -268,7 +274,7 @@ def evaluate(
             and ad.make
             and ad.model
             and ad.year
-            and fresh
+            and age == "fresh"
             and ad.availability == "listed"
             and not conflicts
             and not conflicting_ads
@@ -289,7 +295,7 @@ def _seller_keys(ad: Ad) -> list[tuple[str, str, str]]:
     ]
 
 
-def _rank(row: Candidate):
+def fit_rank(row: Candidate):
     car = row.ad
     return (
         GROUPS.index(row.group),
@@ -530,7 +536,7 @@ def search_ads(
     )
     counts: dict[Group, int] = {group: 0 for group in GROUPS}
     rows = []
-    candidates.sort(key=_rank)
+    candidates.sort(key=fit_rank)
     for row in candidates:
         counts[row.group] += 1
         if counts[row.group] <= DISPLAY_LIMIT:

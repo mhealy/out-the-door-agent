@@ -85,6 +85,213 @@ def first(client, search=SEARCH):
     return post(client, search)["results"]["rows"][0]["ad"]
 
 
+def fleet(n=129):
+    return [
+        current(
+            listing_id=f"L{i:03}",
+            stock=f"S-{i:03}",
+            vin=f"1TEST2345T{i:07}",
+            price=str(30_000 - i),
+            mileage=str(300 - i),
+            dealer_zip="77002" if i == 0 else "77005",
+            features="Heated seats|AWD" if i < 120 else "Heated seats",
+            updated_at=(NOW + timedelta(seconds=i)).isoformat(),
+        )
+        for i in range(n)
+    ]
+
+
+def browse(client, result, **changes):
+    response = client.post(
+        "/inventory/browse",
+        json={
+            "filters": FILTERS | {"preferred": ["AWD"]},
+            "revision": result["revision"],
+            "section": "leads",
+            "order": "best",
+            "page": 1,
+        }
+        | changes,
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    return response.json()
+
+
+BROAD = SEARCH | {"filters": FILTERS | {"preferred": ["AWD"]}}
+
+
+@pytest.mark.parametrize(
+    "order,first_stock",
+    [
+        ("best", "S-000"),
+        ("price", "S-128"),
+        ("nearest", "S-000"),
+        ("mileage", "S-128"),
+        ("recent", "S-128"),
+    ],
+)
+def test_every_listing_is_reachable_in_full_file_order(market, order, first_stock):
+    client, _, write = market
+    cars = fleet()
+    write(*cars, cars[-1])
+    result = post(client, BROAD)
+    initial = result["results"]["rows"]
+    assert len(initial) == 60 and result["results"]["repeated"] == 1
+    assert not any(row["ad"]["stock"] == "S-128" for row in initial)
+    assert len(result["revision"]) == 64
+    pages = [browse(client, result, order=order, page=p) for p in (1, 2, 3)]
+    assert [len(p["rows"]) for p in pages] == [60, 60, 9]
+    for n, page in enumerate(pages, 1):
+        assert page["state"] == "ok" and page["total"] == 129
+        assert page["section"] == "leads" and page["order"] == order
+        assert page["page"] == n and page["revision"] == result["revision"]
+    stocks = [r["ad"]["stock"] for page in pages for r in page["rows"]]
+    assert stocks[0] == first_stock and len(set(stocks)) == 129
+    if order == "best":
+        assert pages[0]["rows"] == initial
+    if order in {"price", "mileage", "recent"}:
+        assert stocks == [row["stock"] for row in reversed(cars)]
+    assert browse(client, result, order=order, page=2) == pages[1]
+    assert browse(client, result, page=4)["state"] == "invalid"
+
+
+def test_price_sort_keeps_evidence_groups_and_does_not_reward_missing_terms(market):
+    client, _, write = market
+    cars = fleet()
+    cars[0].update(price="40000")
+    cars[1].update(price="10000", price_terms="conditional", price_note="Trade only")
+    cars[2].update(price="20000", features="")
+    cars[3].update(price="")
+    write(*cars)
+    result = post(client, BROAD)
+    last = browse(client, result, order="price", page=3)
+    assert last["total"] == 128
+    assert [row["ad"]["stock"] for row in last["rows"][-3:]] == [
+        "S-002",
+        "S-001",
+        "S-003",
+    ]
+    for section, expected in (("match", 125), ("check", 3), ("outside", 1)):
+        data = browse(client, result, order="price", section=section)
+        assert data["total"] == expected
+        assert {r["group"] for r in data["rows"]} == {section}
+    assert browse(client, result, section="exact")["state"] == "invalid"
+
+
+def test_browsing_exact_ids_keeps_inactive_and_conflicting_pairs_distinct(market):
+    client, _, write = market
+    cars = fleet(70)
+    for n, car in enumerate(cars):
+        car.update(dealer_id="location" + str(n), stock="Shared")
+    cars[-1].update(availability="sold")
+    write(*cars, cars[1] | {"price": "18000"}, current(stock=""))
+    query = BROAD["filters"] | {"reference": "Shared"}
+    original = post(client, SEARCH | {"filters": query})
+    pages = [
+        browse(client, original, filters=query, section="exact", page=n) for n in (1, 2)
+    ]
+    exact = [row for page in pages for row in page["rows"]]
+    assert len(exact) == 71
+    assert all(r["reference_fit"] == "exact" for r in exact)
+    assert exact[-1]["ad"]["availability"] == "sold" and not exact[-1]["reviewable"]
+    assert len([r for r in exact if r["conflicting_ads"] and not r["reviewable"]]) == 2
+    assert browse(client, original, filters=query, section="all")["total"] == 72
+
+
+def test_no_mixed_snapshots_when_an_unseen_car_or_permission_changes(market):
+    client, config, write = market
+    cars = fleet()
+    write(*cars)
+    result = post(client, BROAD)
+    for changes in (
+        {"filters": FILTERS},
+        {"filters": BROAD["filters"] | {"price_limit": "31000.01"}},
+    ):
+        assert browse(client, result, **changes)["state"] == "changed"
+    config.inventory_allow_save = False
+    assert browse(client, result)["state"] == "changed"
+    config.inventory_allow_save = True
+    cars[-1].update(price="27500")
+    write(*cars)
+    changed = browse(client, result)
+    assert changed["state"] == "changed" and not changed["rows"]
+    assert "27500" not in str(changed)
+    refreshed = post(client, BROAD)
+    assert refreshed["revision"] != result["revision"]
+    write(*cars, current(price="bad price"))
+    assert browse(client, refreshed)["state"] == "changed"
+    partial = post(client, BROAD)
+    assert partial["status"] == "partial" and not partial["can_save"]
+    assert browse(client, partial)["state"] == "ok"
+    config.inventory_csv = ""
+    assert browse(client, partial)["state"] == "unavailable"
+
+
+def test_crossing_freshness_boundary_invalidates_a_page(market, monkeypatch):
+    client, _, write = market
+    from app.providers.dealer_feed import DealerFeed
+
+    clock = NOW + timedelta(minutes=30)
+    monkeypatch.setattr(
+        "app.api.inventory.DealerFeed", lambda path: DealerFeed(path, now=lambda: clock)
+    )
+    cars = fleet()
+    cars[-1].update(
+        updated_at=(clock - timedelta(hours=48) + timedelta(seconds=15)).isoformat()
+    )
+    write(*cars)
+    result = post(client, BROAD)
+    clock += timedelta(seconds=14)
+    assert browse(client, result)["state"] == "ok"
+    clock += timedelta(seconds=1)
+    assert browse(client, result)["state"] == "changed"
+
+
+def test_paging_has_no_commercial_path_and_never_accepts_an_arbitrary_index(
+    market, monkeypatch
+):
+    client, config, write = market
+
+    async def forbidden(*args):
+        pytest.fail("paging attempted an external request")
+
+    monkeypatch.setattr(AutoDev, "search", forbidden)
+    config.autodev_enabled = True
+    config.autodev_monthly_limit = 10
+    assert not post(client).get("revision")
+    assert not post(client, SEARCH | {"source": "sample"}).get("revision")
+    write(*fleet())
+    report = post(client, BROAD)
+    for patch in (
+        {"page": 0},
+        {"page": True},
+        {"page": 85},
+        {"section": "other"},
+        {"order": "link"},
+        {"source": "autodev"},
+        {"allow_external": True},
+        {"revision": "invalid private value"},
+    ):
+        response = client.post(
+            "/inventory/browse",
+            json={
+                "filters": BROAD["filters"],
+                "revision": report["revision"],
+                "section": "leads",
+                "order": "price",
+                "page": 1,
+            }
+            | patch,
+        )
+        assert response.status_code == 422
+        assert (
+            "private value" not in response.text
+            and response.headers["cache-control"] == "no-store"
+        )
+    assert browse(client, report, page=2)["state"] == "ok"
+
+
 def review(client, ad, search=SEARCH):
     response = client.post(
         "/inventory/recheck", json={"search": search, "previous": ad}

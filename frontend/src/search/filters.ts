@@ -60,6 +60,20 @@ function year(value: string) {
   return Number(value);
 }
 
+function vehicleName(raw: string) {
+  return raw.trim().replace(/\s+/g, " ");
+}
+
+// Match Search.lookup and AutoDev's provider parameters. Use the same names
+// as the submitted choices so an invisible spacing difference can't hide one.
+export function providerNames(choices: ChoiceFields[]) {
+  return (["make", "model"] as const).flatMap((key) => {
+    const name = vehicleName(choices[0]?.[key] ?? "");
+    if (!/^[\p{L}\p{N}_ .'-]+$/u.test(name) || vinPattern.test(name)) return [];
+    return choices.every((c) => vehicleName(c[key]) === name) ? [name] : [];
+  });
+}
+
 export function toSearch(draft: FilterDraft): Search {
   const { source, pages, ...fields } = draft;
   const choices = fields.choices.map((c) => {
@@ -67,7 +81,10 @@ export function toSearch(draft: FilterDraft): Search {
     const max_year = year(c.max_year);
     if (min_year && max_year && min_year > max_year) throw new Error("Check the order of your model years.");
     if (!Object.values(c).some((value) => value.trim())) throw new Error("Fill in a vehicle choice or remove it for all vehicles.");
-    return { make: c.make.trim() || null, model: c.model.trim() || null, trim: c.trim.trim() || null, min_year, max_year };
+    return {
+      make: vehicleName(c.make) || null, model: vehicleName(c.model) || null, trim: vehicleName(c.trim) || null,
+      min_year, max_year,
+    };
   });
   if (!/^[0-9]{5}$/.test(fields.zip_code)) throw new Error("Use a five-digit US ZIP code.");
   if (!/^\d{1,3}$/.test(fields.radius) || Number(fields.radius) < 1 || Number(fields.radius) > 500) {

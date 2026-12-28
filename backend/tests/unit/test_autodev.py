@@ -175,6 +175,53 @@ async def test_single_condition_and_no_invented_search_terms(condition, value):
     assert batch.status == "ok" and batch.total == 0 and not batch.ads
 
 
+@pytest.mark.parametrize(
+    "makes, models, expected",
+    [
+        (
+            [" Hyundai", "Hyundai"],
+            ["Santa Fe", "Santa   Fe"],
+            {"vehicle.make": "Hyundai", "vehicle.model": "Santa Fe"},
+        ),
+        (
+            ["Hyundai", "hyundai"],
+            ["Santa Fe", "Santa Fe"],
+            {"vehicle.model": "Santa Fe"},
+        ),
+        (
+            ["Škoda"],
+            ["Enyaq iV"],
+            {"vehicle.make": "Škoda", "vehicle.model": "Enyaq iV"},
+        ),
+        (["Alder"], ["RX*"], {"vehicle.make": "Alder"}),
+        (["Alder"], ["A,B"], {"vehicle.make": "Alder"}),
+        ([VIN], [VIN.lower()], {}),
+    ],
+)
+async def test_only_supported_names_in_the_consent_summary_leave_the_app(
+    makes, models, expected
+):
+    requests = []
+
+    def handle(request):
+        requests.append(request)
+        return httpx.Response(200, json={"data": [], "total": 0})
+
+    query = Search(
+        source="autodev",
+        filters=Filters(
+            zip_code="77002",
+            radius=25,
+            choices=[
+                {"make": k, "model": m} for k, m in zip(makes, models, strict=True)
+            ],
+        ),
+    )
+    await server(handle).search(query.lookup())
+    params = requests[0].url.params
+    assert {k: v for k, v in params.items() if k.startswith("vehicle.")} == expected
+
+
 async def test_missing_update_is_not_creation_time_or_observation_time():
     row = listing()
     for key in ["updatedAt", "online", "location"]:

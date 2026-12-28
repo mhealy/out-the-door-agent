@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { choicesLabel, featurePriority, initialSearch, setPriority, toDraft, toSearch } from "./filters";
+import { choicesLabel, featurePriority, initialSearch, providerNames, setPriority, toDraft, toSearch } from "./filters";
 import { parseSentence } from "./sentence";
 import { readSaved, removeSearch, saveSearch, searchKey } from "./saved";
 import { runSearch } from "./api";
@@ -9,6 +9,24 @@ const dealer = initialSearch("dealer");
 afterEach(() => localStorage.removeItem(searchKey));
 
 describe("one set of filters", () => {
+  it("shows exactly the common names the provider can receive after normalizing spaces", () => {
+    const car = toDraft(sample).choices[0];
+    const choices = [
+      { ...car, make: "  Hyundai ", model: "Santa   Fe", trim: "SEL" },
+      { ...car, make: "Hyundai", model: " Santa Fe ", trim: "Limited" },
+    ];
+    const filters = toSearch({ ...toDraft(sample), source: "autodev", choices }).filters;
+    expect(filters.choices.map((c) => c.model)).toEqual(["Santa Fe", "Santa Fe"]);
+    expect(providerNames(choices)).toEqual(["Hyundai", "Santa Fe"]);
+    expect(providerNames([{ ...choices[0], model: "" }, choices[1]])).toEqual(["Hyundai"]);
+    expect(providerNames([{ ...choices[0], make: "hyundai" }, choices[1]])).toEqual(["Santa Fe"]);
+    expect(providerNames([])).toEqual([]);
+    expect(providerNames([{ ...car, make: "Škoda", model: "Enyaq iV" }])).toEqual(["Škoda", "Enyaq iV"]);
+    for (const model of ["A,B", "RX*", "1TEST2345T0000001", "1test2345t0000001"]) {
+      expect(providerNames([{ ...car, model }])).toEqual(["Alder"]);
+    }
+  });
+
   it("cannot spend a provider request just because the submitted source is external", async () => {
     const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected request"));
     try {

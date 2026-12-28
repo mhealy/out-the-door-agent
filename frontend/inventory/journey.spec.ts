@@ -160,6 +160,30 @@ test("one VIN across two sellers, save with no draft and distinguish a condition
   await expect(dialog(page)).toContainText("$27,050");
 });
 
+test("the consent preview shows supported common names and resets when a choice changes", async ({ page }) => {
+  let searches = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/inventory/search")) searches++; });
+  await page.goto("/search");
+  await button(page, "Change source").click();
+  await dialog(page).getByRole("button", { name: /^Auto\.dev/ }).click();
+  await dialog(page).getByLabel("ZIP code").fill("77002");
+  await button(page, "Choose year, make, model or trim").click();
+  await button(page, "Add alternative").click();
+  const choice = (n: number, field: string) => dialog(page).getByRole("group", { name: "Vehicle choice " + n })
+    .getByLabel(field, { exact: true });
+  for (const n of [1, 2]) await choice(n, "Make").fill("Hyundai");
+  await choice(1, "Model").fill("Santa   Fe");
+  await choice(2, "Model").fill(" Santa Fe");
+  const consent = dialog(page).getByRole("checkbox", { name: /Allow this Auto.dev search/ });
+  await expect(consent).toHaveAccessibleName(/Hyundai · Santa Fe/);
+  await consent.check();
+  for (const n of [1, 2]) await choice(n, "Model").fill("RX*");
+  await expect(consent).not.toBeChecked();
+  await expect(consent).toHaveAccessibleName(/Hyundai\./);
+  await expect(consent).not.toHaveAccessibleName(/RX|Santa Fe/);
+  expect(searches).toBe(0);
+});
+
 test("a capped third-party search needs fresh consent, opens no photos and stores no results", async ({ page }) => {
   const queries: string[] = [];
   page.on("request", (request) => {

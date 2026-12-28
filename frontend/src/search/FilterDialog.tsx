@@ -5,7 +5,7 @@ import { Alert, Modal, MoneyField } from "../garage/ui";
 import { sourceOptions, type Filters, type Search } from "./api";
 import {
   bodies, colors, conditionName, emptyChoice, featurePriority, features, initialSearch, searchSummary, setPriority,
-  referenceLabel, sourceName, toDraft, toSearch, type ChoiceFields, type FilterDraft, type Priority,
+  providerNames, referenceLabel, sourceName, toDraft, toSearch, type ChoiceFields, type FilterDraft, type Priority,
 } from "./filters";
 import { Clarification, models, parseSentence, type Answers } from "./sentence";
 
@@ -117,10 +117,6 @@ export default function FilterDialog({ initial, close, run }: Props) {
     } catch (reason) { error(reason); }
   }
   const problem = <div ref={feedback} tabIndex={-1}>{typeof message === "string" && message && <Alert>{message}</Alert>}</div>;
-  const shareText = (["make", "model"] as const).flatMap((key) => {
-    const value = draft.choices[0]?.[key].trim();
-    return value && draft.choices.every((c) => c[key].trim() === value) ? [value] : [];
-  });
   return <Modal title={typing ? "Describe a car" : "Search filters"} eyebrow={sourceName[draft.source]}
     onClose={close} wide onBack={typing ? () => { setTyping(false); warn(""); } : close}>
     <form className="find-form" noValidate onSubmit={(e) => { e.preventDefault(); if (typing) describe(); else submit(); }}>
@@ -276,7 +272,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
             </select></label>
             <label className="check-field"><input type="checkbox" checked={share} disabled={!!blocked} onChange={(e) => consent(e.target.checked)}/>
               <span><strong>Allow this Auto.dev search</strong>
-                {[draft.zip_code || "Enter ZIP", draft.radius + " mi", conditionName[draft.condition], ...shareText].join(" · ")}.
+                {[draft.zip_code || "Enter ZIP", draft.radius + " mi", conditionName[draft.condition], ...providerNames(draft.choices)].join(" · ")}.
                 {" "}Up to {draft.pages} {draft.pages === 1 ? "request" : "requests"} may count toward the server’s plan.</span>
             </label>
           </>}

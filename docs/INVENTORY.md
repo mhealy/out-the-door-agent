@@ -299,6 +299,10 @@ geographic coverage and whether the host permits outbound HTTPS to
    coverage options. The request omits budget, mileage preference, equipment,
    VIN or stock filter, loan, purchase history and message text. Only a make
    or model shared by all alternatives is eligible to leave the app server.
+   The consent summary collapses repeated spaces and compares the remaining
+   spelling and case exactly. Names with unsupported punctuation and whole
+   VINs pasted into a name field are omitted from the provider request.
+   Use the dedicated VIN or stock field to look up a specific car.
    Exact vehicle filters are checked on the returned pages.
 4. Check the attribution, source updates and vehicle pages before expanding
    scope. A partial or empty response can miss real cars. Disable the flag

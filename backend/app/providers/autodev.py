@@ -13,7 +13,7 @@ import httpx
 from fastapi.concurrency import run_in_threadpool
 from pydantic import SecretStr
 
-from app.domain.dealer_search import Ad, InventoryPage, Lookup, Status
+from app.domain.dealer_search import VIN_PATTERN, Ad, InventoryPage, Lookup, Status
 from app.providers.dealer_feed import utcnow
 from app.services.zip_distance import Point, distance_miles, zip_point
 
@@ -35,8 +35,13 @@ def _params(criteria: Lookup, page: int) -> dict[str, str | int]:
         "includeNoPhotos": "true",
     }
     for field, name in (("make", criteria.make), ("model", criteria.model)):
-        # Don't turn literal punctuation into provider wildcards or unions.
-        if name and re.fullmatch(r"[\w .'-]+", name):
+        # Mirror the consent summary. Don't turn punctuation into wildcards
+        # or send a VIN pasted into the wrong field.
+        if (
+            name
+            and re.fullmatch(r"[\w .'-]+", name)
+            and not re.fullmatch(VIN_PATTERN, name, flags=re.IGNORECASE | re.ASCII)
+        ):
             params["vehicle." + field] = name
     if criteria.condition == "cpo":
         params["retailListing.cpo"] = "true"

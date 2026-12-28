@@ -1,0 +1,279 @@
+"""A buyer must ask for inventory and approve a fresh, identifiable listing."""
+
+import csv
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings, get_settings
+from app.domain.dealer_search import InventoryPage
+from app.main import create_app
+from app.providers.autodev import AutoDev
+from app.providers.dealer_feed import COLUMNS
+
+FILTERS = {
+    "zip_code": "77002",
+    "radius": 25,
+    "condition": "new",
+    "choices": [{"make": "Alder", "model": "Cove", "trim": "Touring"}],
+    "price_basis": "ad",
+    "price_limit": "31000",
+    "required": ["heated seats"],
+}
+SEARCH = {"source": "dealer", "filters": FILTERS}
+NOW = datetime.now(UTC) - timedelta(minutes=30)
+
+
+def current(**changes):
+    return {
+        "listing_id": "row-1",
+        "dealer_id": "sum",
+        "dealer": "Summit",
+        "dealer_zip": "77005",
+        "vin": "1TEST2345T0000001",
+        "stock": "S-216",
+        "year": "2026",
+        "make": "Alder",
+        "model": "Cove",
+        "trim": "Touring",
+        "condition": "new",
+        "mileage": "7",
+        "price": "29870",
+        "price_terms": "unconditional",
+        "updated_at": NOW.isoformat(),
+        "availability": "listed",
+        "features": "AWD",
+        "url": "https://dealer.example.test/cove",
+    } | changes
+
+
+@pytest.fixture
+def market(tmp_path):
+    path = tmp_path / "private-test-name.csv"
+    app = create_app()
+    config = Settings(
+        _env_file=None,
+        inventory_csv=str(path),
+        inventory_allow_save=True,
+        autodev_enabled=False,
+        autodev_api_key="invented-example",
+        autodev_monthly_limit=0,
+    )
+    app.dependency_overrides[get_settings] = lambda: config
+
+    def write(*records):
+        with path.open("w", newline="") as out:
+            writer = csv.DictWriter(out, fieldnames=COLUMNS)
+            writer.writeheader()
+            writer.writerows(records)
+
+    write(current())
+    with TestClient(app) as client:
+        yield client, config, write
+
+
+def post(client, search=SEARCH):
+    response = client.post("/inventory/search", json=search)
+    assert response.headers["cache-control"] == "no-store"
+    assert response.status_code == 200
+    return response.json()
+
+
+def first(client, search=SEARCH):
+    return post(client, search)["results"]["rows"][0]["ad"]
+
+
+def review(client, ad, search=SEARCH):
+    response = client.post(
+        "/inventory/recheck", json={"search": search, "previous": ad}
+    )
+    assert response.headers["cache-control"] == "no-store"
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_status_is_not_a_search_disabled_is_not_empty_and_samples_are_explicit(market):
+    client, config, write = market
+    info = client.get("/inventory/sources")
+    assert info.status_code == 200 and info.headers["cache-control"] == "no-store"
+    assert info.json() == {
+        "dealer": True,
+        "dealer_save": True,
+        "autodev": False,
+        "practice_zip": "77002",
+    }
+    assert "private-test-name" not in info.text and "invented" not in info.text
+    write()
+    assert post(client)["status"] == "ok" and post(client)["total"] == 0
+    config.inventory_csv = ""
+    for source in ("dealer", "autodev"):
+        response = post(client, SEARCH | {"source": source, "allow_external": True})
+        assert response["status"] == "disabled" and response["source"] == source
+        assert response["results"]["rows"] == [] and response["total"] is None
+
+    sample = SEARCH | {"source": "sample"}
+    practice = post(client, sample)
+    assert practice["source"] == "sample" and not practice["can_save"]
+    assert practice["results"]["counts"]["match"] == 1
+    ad = practice["results"]["rows"][0]["ad"]
+    assert ad["stock"] == "B-114"
+    answer = review(client, ad, sample)
+    assert answer["state"] == "ready" and not answer["can_save"]
+    assert "B-114" in answer["draft"] and "31,000" not in answer["draft"]
+    assert review(client, ad)["state"] == "disabled"
+
+
+def test_review_before_a_new_offer_no_quote_or_private_requirements_in_draft(market):
+    client, _, _ = market
+    search = SEARCH | {
+        "filters": FILTERS
+        | {
+            "preferred": ["hybrid"],
+            "price_basis": "otd",
+            "price_limit": "30321.42",
+            "avoided": ["sunroof"],
+        }
+    }
+    page = post(client, search)
+    assert page["source"] == "dealer" and page["status"] == "ok" and page["can_save"]
+    row = page["results"]["rows"][0]
+    assert row["group"] == "check" and row["example_total"] is None
+    assert row["reviewable"] and "quote" not in row["ad"]
+    answer = review(client, row["ad"], search)
+    assert answer["state"] == "ready" and answer["can_save"]
+    assert answer["candidate"] == row
+    draft = answer["draft"].lower()
+    for needed in (
+        "summit",
+        "2026 alder cove touring",
+        "1test2345t0000001",
+        "s-216",
+        "still available",
+        "heated seats",
+        "sunroof",
+        "itemized",
+        "out-the-door",
+        "trade",
+        "financing",
+        "tax",
+    ):
+        assert needed in draft
+    for omitted in (
+        "77002",
+        "25 miles",
+        "30321",
+        "30,321",
+        "hybrid",
+        "budget",
+        "https",
+    ):
+        assert omitted not in draft
+
+
+@pytest.mark.parametrize(
+    "change, state",
+    [
+        ({"price": "30400"}, "changed"),
+        ({"price": "31500"}, "blocked"),
+        ({"price_terms": "conditional", "price_note": "Trade only"}, "changed"),
+        ({"features": "AWD|heated seats"}, "changed"),
+        ({"updated_at": (NOW + timedelta(minutes=1)).isoformat()}, "changed"),
+        ({"availability": "sold"}, "removed"),
+        ({"availability": "removed"}, "removed"),
+        ({"updated_at": (NOW - timedelta(days=3)).isoformat()}, "blocked"),
+        ({"dealer": "Summit South"}, "replaced"),
+        ({"vin": "1TEST2345T0000003"}, "replaced"),
+        ({"stock": "S-218"}, "replaced"),
+        ({"vin": "", "stock": ""}, "replaced"),
+        ({"trim": "Sport"}, "replaced"),
+    ],
+)
+def test_recheck_never_approves_changed_inventory(market, change, state):
+    client, _, write = market
+    original = first(client)
+    write(current(**change))
+    reply = review(client, original)
+    assert reply["state"] == state and not reply["can_save"] and reply["draft"] is None
+    if state == "changed":
+        assert reply["candidate"]["ad"] != original
+        confirmed = review(client, reply["candidate"]["ad"])
+        assert confirmed["state"] == "ready" and confirmed["can_save"]
+
+
+def test_no_fallback_by_vin_after_relocation_or_under_partial_coverage(market):
+    client, _, write = market
+    original = first(client)
+    write(current(dealer_id="second"))
+    assert review(client, original)["state"] == "not_found"
+    write(current(), current(listing_id="row-2", price="28000"))
+    assert review(client, original)["state"] == "blocked"
+    write(current(), current(listing_id="oops", year="unknown year"))
+    page = post(client)
+    assert page["status"] == "partial" and page["skipped"] == 1 and not page["can_save"]
+    assert review(client, original)["state"] == "partial"
+    write()
+    assert review(client, original)["state"] == "not_found"
+
+
+def test_even_a_usable_feed_is_display_only_without_save_rights(market):
+    client, config, _ = market
+    config.inventory_allow_save = False
+    assert not client.get("/inventory/sources").json()["dealer_save"]
+    assert not post(client)["can_save"]
+    answer = review(client, first(client))
+    assert (
+        answer["state"] == "display_only"
+        and not answer["can_save"]
+        and not answer["draft"]
+    )
+
+
+def test_validation_omits_private_input_and_does_not_reach_the_provider(
+    market, monkeypatch
+):
+    client, config, _ = market
+    config.autodev_enabled = True
+    config.autodev_monthly_limit = 3
+    calls = []
+
+    async def provider(self, criteria):
+        calls.append(criteria)
+        return InventoryPage(status="rate_limited", observed_at=NOW)
+
+    monkeypatch.setattr(AutoDev, "search", provider)
+    query = SEARCH | {"source": "autodev"}
+    assert client.get("/inventory/sources").json()["autodev"]
+    assert review(client, first(client), query)["state"] == "display_only"
+    bad = client.post(
+        "/inventory/search",
+        json=query
+        | {
+            "filters": FILTERS | {"zip_code": "secret address"},
+            "allow_external": True,
+        },
+    )
+    assert bad.status_code == 422 and bad.headers["cache-control"] == "no-store"
+    assert "secret address" not in bad.text and "input" not in bad.text
+    assert post(client, query)["status"] == "disabled" and not calls
+    result = post(client, query | {"allow_external": True})
+    assert len(calls) == 1 and result["status"] == "rate_limited"
+    assert (
+        "31000" not in calls[0].model_dump_json()
+        and "Touring" not in calls[0].model_dump_json()
+    )
+    assert not result["can_save"]
+
+
+def test_display_cap_never_changes_counts_or_creates_a_different_offer(market):
+    client, _, write = market
+    write(
+        *(
+            current(dealer_id=str(i), stock=f"A{i}", vin="", dealer=f"Dealer {i}")
+            for i in range(70)
+        )
+    )
+    result = post(client)["results"]
+    assert result["counts"]["check"] == 70 and len(result["rows"]) == 60
+    selected = result["rows"][59]["ad"]
+    assert review(client, selected)["candidate"]["ad"] == selected

@@ -169,6 +169,7 @@ class Search(Model):
     source: Source
     filters: Filters
     pages: int = Field(default=1, strict=True, ge=1, le=3)
+    allow_external: bool = Field(default=False, strict=True)
 
     def lookup(self) -> Lookup:
         f = self.filters
@@ -271,3 +272,46 @@ class Results(Model):
     distinct_vins: int
     extend_to: int | None = None
     extend_count: int = 0
+
+
+class Sources(Model):
+    dealer: bool
+    dealer_save: bool
+    autodev: bool
+    practice_zip: Zip
+
+
+class SearchResult(Model):
+    source: Source
+    status: Status
+    interrupted: Status | None
+    observed_at: AwareDatetime
+    total: int | None
+    pages: int
+    skipped: int
+    can_save: bool
+    results: Results
+
+
+class Recheck(Model):
+    search: Search
+    previous: Ad
+
+
+class Review(Model):
+    state: (
+        Status
+        | Literal[
+            "display_only",
+            "not_found",
+            "removed",
+            "replaced",
+            "blocked",
+            "changed",
+            "ready",
+        ]
+    )
+    observed_at: AwareDatetime
+    can_save: bool = False
+    candidate: Candidate | None = None
+    draft: str | None = None

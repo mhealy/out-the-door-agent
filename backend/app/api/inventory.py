@@ -1,0 +1,104 @@
+"""The private search endpoints never start a purchase, a model or dealer outreach."""
+
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from fastapi.concurrency import run_in_threadpool
+
+from app.api.buyer import BuyerRoute
+from app.config import Settings, get_settings
+from app.domain.dealer_search import (
+    InventoryPage,
+    Lookup,
+    Recheck,
+    Review,
+    Search,
+    SearchResult,
+    Sources,
+)
+from app.persistence.db import engine
+from app.persistence.inventory_usage import reserve_call
+from app.providers.autodev import AutoDev
+from app.providers.dealer_feed import DealerFeed, utcnow
+from app.providers.inventory import InventorySearch
+from app.providers.practice_market import PRACTICE_ZIP, PracticeMarket
+from app.services.dealer_review import recheck
+from app.services.dealer_search import search_ads
+
+router = APIRouter(prefix="/inventory", tags=["inventory"], route_class=BuyerRoute)
+Config = Annotated[Settings, Depends(get_settings)]
+
+
+@router.get("/sources")
+def sources(settings: Config) -> Sources:
+    dealer = bool(settings.inventory_csv.strip())
+    return Sources(
+        dealer=dealer,
+        dealer_save=dealer and settings.inventory_allow_save,
+        autodev=settings.autodev_available,
+        practice_zip=PRACTICE_ZIP,
+    )
+
+
+def _provider(
+    query: Search, settings: Settings
+) -> InventorySearch[Lookup, InventoryPage] | None:
+    flags = sources(settings)
+    if query.source == "sample":
+        return PracticeMarket()
+    if query.source == "dealer" and flags.dealer:
+        return DealerFeed(Path(settings.inventory_csv))
+    if (
+        query.source == "autodev"
+        and query.allow_external
+        and flags.autodev
+        and settings.autodev_api_key
+    ):
+        return AutoDev(
+            settings.autodev_api_key,
+            lambda: reserve_call(engine, settings.autodev_monthly_limit, utcnow()),
+        )
+    return None
+
+
+@router.post("/search")
+async def search(query: Search, settings: Config) -> SearchResult:
+    provider = _provider(query, settings)
+    batch = (
+        await provider.search(query.lookup())
+        if provider
+        else InventoryPage(status="disabled", observed_at=utcnow())
+    )
+    results = await run_in_threadpool(
+        search_ads,
+        batch.ads,
+        query.filters,
+        batch.observed_at,
+        example_totals=PracticeMarket.example_totals
+        if query.source == "sample"
+        else None,
+    )
+    return SearchResult(
+        source=query.source,
+        status=batch.status,
+        interrupted=batch.interrupted,
+        observed_at=batch.observed_at,
+        total=batch.total,
+        pages=batch.pages,
+        skipped=batch.skipped,
+        can_save=query.source == "dealer"
+        and settings.inventory_allow_save
+        and batch.status == "ok",
+        results=results,
+    )
+
+
+@router.post("/recheck")
+async def review(request: Recheck, settings: Config) -> Review:
+    # No implicit paid lookup when opening a result, preparing a draft or saving.
+    # Only the file provider can permit storage, and practice allows a preview.
+    if request.search.source == "autodev":
+        return Review(state="display_only", observed_at=utcnow())
+    result = await search(request.search, settings)
+    return recheck(request.previous, request.search.filters, result)

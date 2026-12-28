@@ -1,0 +1,369 @@
+"""Attach written dollar amounts to explicit labels without crossing price rows."""
+
+import re
+from dataclasses import dataclass
+
+from app.domain.buyer import ChargeKind
+from app.services.quote_adjustments import (
+    BEFORE_CONTRIBUTIONS,
+    BENEFIT_AFTER,
+    CASH_AFTER,
+    FULL_PRICE,
+)
+from app.services.quote_excerpts import DealerText
+from app.services.quote_products import (
+    BEFORE_COST,
+    CANCELLED,
+    CANCELLED_BEFORE,
+    LABEL,
+    lead_term,
+    product_status,
+)
+
+_EXCLUSIONS = re.compile(
+    r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+    r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
+    r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
+    r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"
+    r"(?:less|net of|including|with) (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|cash down)\b|"
+    r"(?:approx|est(?:imate|imated)?)\b|"
+    r"(?:tax(?:es)?|title|registration|fees?|ttl|dmv)\b[^.\n]{0,35}?"
+    r"\b(?:extra|excluded|additional|not included)\b)",
+    re.IGNORECASE,
+)
+_OTHER_PRICE = re.compile(
+    r"\b(?:msrp|sticker price|list price|advertised price|monthly payment|amount financed|"
+    r"payment|cash down|total due (?:today|at signing)|deposit|loan balance|"
+    r"trade(?:[ -]?in)? (?:value|allowance|payoff)|value of (?:your |the )?trade|interest charge|"
+    r"(?:blue book|insurance|market|resale|appraised) value|starting bid|target(?: price)?|"
+    r"payoff|loan amount|balance due|(?:would|could|will) finance|sticker)\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
+    re.IGNORECASE,
+)
+_IDENTIFIER = re.compile(
+    r"\b(?:model year|reference(?: number)?|mileage|(?:zip|postal)(?: code)?|stock(?: number)?|phone)"
+    r"\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
+    re.IGNORECASE,
+)
+_CREDIT = re.compile(
+    r"(?:[-−]\s*\$?|\b(?:discount|rebate|credit)\s*(?:of|:|=)?)\s*$", re.IGNORECASE
+)
+_ESTIMATE = re.compile(
+    r"\b(?:approx(?:\.|imate|imately)?|est(?:\.|imate|imated)?|not (?:a|an)|"
+    r"projected|possible|target|monthly|hypothetical|starting at|proposed|around|waived|waiving|up to|save)"
+    r"(?: (?:cash|the|your|final))?\s*$",
+    re.IGNORECASE,
+)
+_MARKERS = (
+    (
+        "claimed_otd",
+        r"(?:out[ -]the[ -]door|o\.?t\.?d\.?|drive[ -]away)(?: (?:total|price|amount|cost))?",
+    ),
+    (
+        "selling_price",
+        r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price",
+    ),
+    ("advertised_price", r"(?:advertised|internet|online) price"),
+    (
+        "government",
+        (
+            r"(?:sales |state |county |vehicle |local |government )?tax(?:es)?"
+            r"(?:[, ]+title[, ]+(?:and |& )?(?:license|registration)|"
+            r"(?: and | & | */ *)(?:registration|title|license))?|"
+            r"(?:title|dmv)(?: and | & | */ *)(?:license|registration|tags?)|"
+            r"(?:registration|tags?)(?: and | & | */ *)title|tags?(?: fees?)?|"
+            r"tt&?l|t&l|title|registration|license|dmv|government fees?"
+        ),
+    ),
+    (
+        "dealer",
+        (
+            r"(?:(?:dealer )?(?:doc(?:umentation|ument|umentary)?|processing|admin(?:istrative)?|"
+            r"filing|electronic filing|(?:home )?delivery|transport to your home|conveyance|handling)|destination(?: (?:and|&) handling)?|"
+            r"freight|reconditioning|(?:dealer )?market adjustment|dealer markup|additional charge|"
+            r"(?:mandatory|required) adjustment|dealer prep|dealer)\.?(?: fees?| charges?| costs?)?"
+        ),
+    ),
+    ("addon", LABEL),
+)
+# Match a short label immediately before a number. Deliberately skip amounts
+# embedded in names, installment terms and qualifiers such as "starting at".
+_QUALIFIERS = {
+    "government": r"(?: *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?",
+    "selling_price": r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17})?",
+    "claimed_otd": (
+        rf"(?: shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
+        r"(?:military |college |financing )?(?:incentive|rebate))?"
+    ),
+}
+
+_CREDIT_AFTER = re.compile(
+    r"^(?:(?:dealer|factory|military|cash|tax|sales tax|loyalty|trade[- ]?in|doc(?:umentation)?) )?"
+    r"(?:discount|rebate|credit|incentive|coupon|savings|off)\b|^dealer cash\b",
+    re.IGNORECASE,
+)
+_OTHER_AFTER = re.compile(
+    r"^(?:msrp|sticker price|list price|(?:monthly |down |initial )?payments?|"
+    r"(?:refundable |non-?refundable |holding )?deposit|cash down|loan balance|"
+    r"trade(?:[ -]?in)?(?: value| allowance| equity)?|offered for (?:a |your )?trade|"
+    r"(?:total )?due (?:today|at signing|at delivery)|interest|finance charge|amount financed)\b",
+    re.IGNORECASE,
+)
+# PDF copy and paste can put all the labels before a separate column of
+# numbers. A single wrapped value can still follow its label, but the first
+# of several detached amounts has no reliable association in plain text.
+_DETACHED_NEXT = re.compile(
+    r"^[^\S\r\n]*[\r\n]\s*[$(+-]?\s*\$?\s*[\d,]{1,12}(?:\.\d{1,2})?"
+    r"[\s)*†‡]*?(?=$|[\r\n])"
+)
+_WRAPPED = re.compile(r"[\r\n]\s*$")
+_CALENDAR = re.compile(
+    r"(?:\d[-/]|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z.]* \d{1,2},? )$",
+    re.IGNORECASE,
+)
+_ILLUSTRATION = re.compile(
+    r"\b(?:estimated payment|(?:remaining )?balance(?: due)?) (?:after|with) (?:your |a )?"
+    r"\$?[\d,.]+ (?:trade[ -]?in|down(?: payment)?|deposit)(?: (?:is|will be))?$",
+    re.IGNORECASE,
+)
+_SIMPLY_OPTIONAL = re.compile(r"\boptional (?:[\w-]+ ){0,4}[\w-]+:?$", re.IGNORECASE)
+_FEES = ("government", "dealer", "addon")
+_MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
+
+
+def _name(kind: str, pattern: str) -> str:
+    prefix = _MODIFIER if kind in ("government", "dealer") else ""
+    return rf"(?P<name>{prefix}(?:{pattern}))\b"
+
+
+_PREFIX = [
+    (
+        kind,
+        re.compile(
+            r"\b"
+            + _name(kind, pattern)
+            + _QUALIFIERS.get(kind, "")
+            + r"(?: fee| fees| cost| total)?"
+            + (BEFORE_COST if kind in _FEES else "")
+            + r"(?: is| of| at| for| comes to)?"
+            + (
+                r" *(?:[:=•|]| -|[.·]{2,}|…+)? *\(?$"
+                if kind in _FEES
+                else r"\s*(?:[:=]|[.·]{2,}|…+)?\s*$"
+            ),
+            re.IGNORECASE,
+        ),
+    )
+    for kind, pattern in _MARKERS
+]
+_SUFFIX = [
+    (
+        kind,
+        re.compile(
+            (
+                r"(?:cash )?"
+                if kind == "claimed_otd"
+                else r"(?:(?:for|in) )?"
+                if kind in _FEES
+                else ""
+            )
+            + _name(kind, pattern)
+            + (r"(?: fees?)?" if kind == "government" else "")
+            + (r"(?!\s*(?::|=|is\b|\$|\d))" if kind not in _FEES else ""),
+            re.IGNORECASE,
+        ),
+    )
+    for kind, pattern in _MARKERS
+]
+_END_OF_FEE = re.compile(r"^\s*(?:$|[.,;!?|•+]|(?:and|plus|with)\b)", re.IGNORECASE)
+
+# Require a price context. "My trade-in car $4,000" and a bare amount
+# beside a model name cannot supply the agreed selling price.
+_CAR_PRICE = re.compile(
+    r"\b(?:final )?(?:cash |price )?breakdown\s*:\s*(?P<car>car)\s*[:=]?\s*$",
+    re.IGNORECASE,
+)
+_VEHICLE_AD = re.compile(
+    r"^(?:new|used|certified(?: pre[- ]owned)?) (?:19|20)\d\d "
+    r"(?:[\w-]{1,24} ){1,6}(?:sedan|hatchback|suv|coupe|truck|wagon|minivan|convertible)$",
+    re.IGNORECASE,
+)
+_AD_TAX = re.compile(r"^\s*(?:plus\b|\+)\s*(?:sales )?tax(?:es)?\b", re.IGNORECASE)
+_AD_CONTRIBUTION = re.compile(
+    r"\b(?:months?|mo|payments?|down|trade|rebate|discount|off|msrp|balance)\b",
+    re.IGNORECASE,
+)
+_NON_PRICE = re.compile(
+    r"^\s*(?:rebate|discount|off|incentive|credit|savings|cash back|"
+    r"for \d{1,3} (?:mo|months?)|payment|deposit|cash down)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Label:
+    group: str
+    name: str
+    start: int
+    end: int
+    charge: ChargeKind | None = None
+    conflicting: bool = False
+
+
+def _fee(
+    text: str,
+    kind: str,
+    name: str,
+    start: int,
+    end: int,
+    *cues: str | None,
+) -> Label:
+    end, required, optional = product_status(text, end, name.split()[0], *cues)
+    if required and optional:
+        return Label("addon", name, start, end, "unknown", conflicting=True)
+    if kind == "addon" or optional:
+        charge: ChargeKind = (
+            "optional" if optional else "addon" if required else "unknown"
+        )
+        return Label("addon", name, start, end, charge)
+    return Label(kind, name, start, end, "dealer" if kind == "dealer" else "government")
+
+
+def _excluded_total(after: str) -> bool:
+    return bool(_EXCLUSIONS.match(after) and not FULL_PRICE.match(after))
+
+
+def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+    start, end = token.span()
+    left = max(consumed, start - 192)
+    before = DealerText(text[left:start])
+    after = text[end : end + 160]
+    excluded = Label("excluded", "", start, end)
+    for kind, pattern in _PREFIX:
+        match = pattern.search(before.normal)
+        if not match:
+            continue
+        if (
+            _ESTIMATE.search(before.normal[: match.start()])
+            or (
+                kind in {"advertised_price", "selling_price"}
+                and _NON_PRICE.match(after)
+            )
+            or (
+                kind == "addon"
+                and CANCELLED_BEFORE.search(before.normal[: match.start()])
+            )
+            or CANCELLED.match(after)
+            or (kind == "claimed_otd" and _excluded_total(after))
+        ):
+            return excluded
+        edge = left + before.original_at(match.start())
+        if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
+            return Label("unlabeled", "", start, end)
+        if kind in _FEES:
+            lead = (
+                lead_term(before.normal[: match.start()]) if kind == "addon" else None
+            )
+            if lead:
+                edge = left + before.original_at(lead.start())
+            if before.normal.endswith("-") and not text[start - 1].isspace():
+                return Label("credit", "", start, end)
+            if before.normal.endswith("("):
+                if not after.startswith(")") or (kind != "addon" and not match["term"]):
+                    return Label("unlabeled", "", start, end)
+                end += 1
+            return _fee(
+                text,
+                kind,
+                match["name"],
+                edge,
+                end,
+                match["term"],
+                lead[0].strip() if lead else None,
+            )
+        return Label(kind, match["name"], edge, end)
+
+    if token[0].startswith("$") and not _NON_PRICE.match(after):
+        if car := _CAR_PRICE.search(before.normal):
+            edge = left + before.original_at(car.start("car"))
+            return Label("selling_price", car["car"], edge, end)
+        # Only a vehicle headline followed by an explicit plus-tax clause.
+        # This value is a lead and cannot serve as quote evidence.
+        if (
+            start <= 192
+            and _AD_TAX.match(after)
+            and _VEHICLE_AD.fullmatch(DealerText(text[:start]).normal)
+            and not _AD_CONTRIBUTION.search(text[:start] + after.split(".")[0])
+        ):
+            return Label("advertised_price", "", 0, end)
+
+    if _OTHER_PRICE.search(before.normal) or _ESTIMATE.search(before.normal):
+        return excluded
+    if _IDENTIFIER.search(before.normal):
+        return (
+            Label("unresolved", "", start, end)
+            if token[0].startswith("$")
+            else excluded
+        )
+    if _CREDIT.search(before.normal):
+        return Label("credit", "", start, end)
+
+    # An amount-first label needs a currency sign and sits on the same row.
+    # A newline can introduce a different field, e.g. "$25,000\nTax $900".
+    unlabeled = Label("unlabeled", "", start, end)
+    # Do not let an ID, date or separate payment supply a missing field merely
+    # because it happens to have the same digits as a worksheet amount.
+    if not token[0].startswith("$") and (
+        _CALENDAR.search(text[max(0, start - 24) : start])
+        or (
+            re.fullmatch(r"(?:19|20)\d{2}", token[0])
+            and re.match(r" [A-Za-z]{2,}", after)
+        )
+    ):
+        return excluded
+    if (
+        _ILLUSTRATION.search(DealerText(text[max(0, start - 100) : start]).normal)
+        or CANCELLED.match(after)
+        or _SIMPLY_OPTIONAL.search(before.normal)
+        and re.match(r"[, ]*sold separately\b", after, re.IGNORECASE)
+    ):
+        return excluded
+    if not re.match(r"[^\S\r\n]", after):
+        return unlabeled
+    line = DealerText(after.splitlines()[0])
+    if _OTHER_AFTER.match(line.normal) or CASH_AFTER.match(line.normal):
+        return excluded
+    if _CREDIT_AFTER.match(line.normal) or BENEFIT_AFTER.match(line.normal):
+        return Label("credit", "", start, end)
+    if not token[0].startswith("$"):
+        return unlabeled
+    for kind, pattern in _SUFFIX:
+        match = pattern.match(line.normal)
+        if not match:
+            continue
+        edge = end + line.original_at(match.end() - 1) + 1
+        remaining = text[edge : edge + 120]
+        if kind == "addon" and CANCELLED_BEFORE.search(before.normal):
+            return excluded
+        if CANCELLED.match(remaining) or (
+            kind == "claimed_otd" and _excluded_total(remaining)
+        ):
+            return excluded
+        if kind in _FEES:
+            lead = lead_term(before.normal) if kind == "addon" else None
+            first = left + before.original_at(lead.start()) if lead else start
+            label = _fee(
+                text,
+                kind,
+                match["name"],
+                first,
+                edge,
+                lead[0].strip() if lead else None,
+            )
+            # "dealer" alone could be a rebate. A fee label must be complete.
+            if match["name"].casefold() == "dealer":
+                continue
+            if not _END_OF_FEE.match(text[label.end : label.end + 40].split("\n")[0]):
+                return unlabeled
+            return label
+        return Label(kind, match["name"], start, edge)
+    return unlabeled

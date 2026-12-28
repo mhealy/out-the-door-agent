@@ -1,0 +1,20 @@
+{
+  "columns": {
+    "listing_id": "Ad ID", "stock": "Unit", "vin": "VIN",
+    "year": "Year", "make": "Make", "model": "Model", "trim": "Grade",
+    "body": "Style", "condition": "Type", "mileage": "Odometer",
+    "exterior": "Paint", "features": "Equipment",
+    "price": "Advertised", "price_terms": "Pricing", "price_note": "Qualifier",
+    "availability": "Status", "updated_at": "Last checked", "url": "Vehicle page"
+  },
+  "dealer": {
+    "dealer": "Fictional showroom", "dealer_id": "EXAMPLE-01",
+    "dealer_zip": "77005", "city": "Houston", "state": "TX"
+  },
+  "values": {
+    "condition": {"N": "new", "U": "used"},
+    "availability": {"On site": "listed", "In transit": "in_transit", "Sold": "sold", "Off list": "removed"},
+    "price_terms": {"Cash": "unconditional", "Incentive": "conditional", "Ask": "unknown"}
+  },
+  "feature_separator": ";"
+}

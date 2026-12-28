@@ -19,6 +19,16 @@ class Base(DeclarativeBase):
     pass
 
 
+class InventoryUsage(Base):
+    """A shared counter for one read-only provider. No query or buyer data."""
+
+    __tablename__ = "inventory_usage"
+
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    calls: Mapped[int] = mapped_column(Integer, nullable=False)
+    last_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class PurchaseRun(Base):
     """Durable identity for one coordinated set of dealer workflows."""
 

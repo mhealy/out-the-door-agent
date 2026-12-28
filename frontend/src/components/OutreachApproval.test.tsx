@@ -999,7 +999,8 @@ describe("OutreachApproval", () => {
   });
 
   it("shows a response-release failure without claiming receipt or analysis", async () => {
-    vi.spyOn(globalThis, "fetch")
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("Unexpected request after definitive failure"))
       .mockResolvedValueOnce(jsonResponse(pendingProposal, 201))
       .mockResolvedValueOnce(jsonResponse(sentProposal))
       .mockResolvedValueOnce(jsonResponse({
@@ -1020,6 +1021,7 @@ describe("OutreachApproval", () => {
     );
     expect(within(dialog).queryByText("Dealer response received")).not.toBeInTheDocument();
     expect(within(dialog).queryByText("Dealer response analyzed")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("keeps focus inside the modal and hides the background from assistive technology", async () => {

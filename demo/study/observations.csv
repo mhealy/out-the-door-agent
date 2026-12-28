@@ -1,0 +1,1 @@
+session_code,row,task_position,packet,method,tools,build,edition,device,first_decision,document_evidence,next_action,confidence_1_to_5,seconds_to_first_decision,assistance_and_time,walkthrough_exposure_and_time,completed,first_decision_score,missed_change,false_alarm,stale_price,condition_missed,unresolved,high_confidence_error,obstacle_or_tool_failure,followup

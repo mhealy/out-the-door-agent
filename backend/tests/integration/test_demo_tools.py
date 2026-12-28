@@ -260,6 +260,7 @@ def test_preflight_rejects_drifted_checkpoint_schema_and_reset_repairs_it(
             "checkpoint_ns",
             "checkpoint_id",
             "task_id",
+            "task_path",
             "idx",
             "channel",
             "type",

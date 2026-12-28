@@ -105,6 +105,30 @@ describe("optional on-device quick fill always returns to editable filters", () 
     const stock = parseSentence("stock #S-216", toDraft(sample));
     expect(toSearch(stock).filters).toMatchObject({ reference: "S-216", reference_kind: "stock", choices: [], required: [], condition: "any" });
   });
+  it.each([
+    "stock S1,234", "vin 1TEST2345R0000,012", "near 77,002",
+    "under $30,000 advertised, stock S1,234", "stock 01,234, under 20,000 miles",
+    "stock A1,2345", "under $30,00", "under 1,200,50 miles",
+  ])("does not guess an identifier or a badly grouped amount in %s", (text) => {
+    expect(() => parseSentence(text, toDraft(dealer))).toThrow(/VIN|reference|stock|amount|filter|miles/i);
+  });
+  it("interprets grouping separators only inside amounts and leaves stock punctuation intact", () => {
+    const phrase = "under $30,000.75 advertised, stock #001.S-216, up to 25,000 miles on the odometer, near 00601";
+    expect(toSearch(parseSentence(phrase, toDraft(dealer))).filters).toMatchObject({
+      price_limit: "30000.75", under_price: true, reference: "001.S-216", max_mileage: 25000, zip_code: "00601",
+    });
+  });
+  it("asks before treating a final period as part of a stock number but never includes it in a VIN", () => {
+    const stock = "stock B-901.";
+    expect(() => parseSentence(stock, toDraft(sample))).toThrow(/period.*stock number/i);
+    expect(parseSentence(stock, toDraft(sample), { stockPeriod: "remove" }).reference).toBe("B-901");
+    expect(parseSentence(stock, toDraft(sample), { stockPeriod: "keep" }).reference).toBe("B-901.");
+    expect(toSearch({ ...toDraft(sample), reference: "B-901.", reference_kind: "stock" }).filters.reference).toBe("B-901.");
+    for (const mark of [".", "?", "!"]) {
+      const parsed = parseSentence("VIN 1TEST2345R0000012" + mark, toDraft(sample));
+      expect(parsed).toMatchObject({ reference: "1TEST2345R0000012", reference_kind: "vin" });
+    }
+  });
   it("keeps VIN and stock number separate even if both look like a VIN", () => {
     for (const kind of ["stock", "vin"] as const) {
       const fields = parseSentence(kind + " 1test2345t0000001", toDraft(sample));

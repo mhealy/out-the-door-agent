@@ -391,6 +391,39 @@ test("equipment coverage keeps an omitted feature distinct and previews several 
   expect(posts).toHaveLength(2);
 });
 
+test("commas in a VIN or stock number stop for correction while prices keep thousands", async ({ page }) => {
+  const searches: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/inventory/search")) searches.push(request.postDataJSON().filters.reference);
+  });
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  const initial = searches.length;
+  await button(page, "Describe a car").click();
+  const input = dialog(page).getByLabel("Describe what you want");
+  for (const phrase of ["VIN 1TEST2345R0000,012", "stock S1,234"]) {
+    await input.fill(phrase);
+    await button(page, "Review filters").click();
+    await expect(dialog(page).getByRole("alert")).toContainText(/VIN|stock|reference/i);
+    await expect(input).toHaveValue(phrase);
+  }
+  await input.fill("up to $31,000 advertised, stock B-901.");
+  await button(page, "Review filters").click();
+  await expect(dialog(page).getByRole("alert")).toContainText(/period.*stock number/i);
+  await button(page, "Use B-901").click();
+  await expect(dialog(page).getByLabel("VIN or stock number")).toHaveValue("B-901");
+  await expect(dialog(page).getByLabel("Price limit")).toHaveValue("31000");
+  expect(searches).toHaveLength(initial);
+  await button(page, "Search practice cars").click();
+  await expect(page.getByRole("article")).toContainText("Reported sold");
+  await button(page, "Describe a car").click();
+  await input.fill("VIN 1TEST2345R0000012.");
+  await button(page, "Review filters").click();
+  await button(page, "Search practice cars").click();
+  await expect(count(page, "2 ads report this VIN")).toBeVisible();
+  expect(searches.slice(initial)).toEqual(["B-901", "1TEST2345R0000012"]);
+});
+
 test("a requested ID prioritizes exact ads across sellers, missing IDs and inactive cars", async ({ page }) => {
   await page.goto("/search");
   await expect(count(page, "1 match")).toBeVisible();

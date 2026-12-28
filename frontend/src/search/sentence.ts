@@ -32,9 +32,16 @@ function prefix(words: string, values: string[]) {
     words.startsWith(value.toLowerCase()) && /^(?:$|[\s,;.])/.test(words.slice(value.length)));
 }
 
-function thousands(value: string, k?: string) {
-  if (!k) return value;
-  const [whole, decimal = ""] = value.split(".");
+function quantity(value: string, k?: string) {
+  // Remove grouping separators only in a parsed price or mileage. Doing
+  // this across the input can silently change a VIN, stock number or ZIP.
+  const digits = value.replaceAll(",", "");
+  if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(digits) ||
+    (value.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(value))) {
+    throw new Error("Check the amount and the grouping of digits.");
+  }
+  if (!k) return digits;
+  const [whole, decimal = ""] = digits.split(".");
   return String(Number(whole + decimal.padEnd(3, "0")));
 }
 
@@ -75,6 +82,7 @@ function vehicle(words: string) {
 export type Answers = {
   basis?: "ad" | "otd"; miles?: "radius" | "odometer"; years?: "all" | "as_written";
   list?: Record<string, "keep" | "require">; blue?: "trim" | "exterior";
+  stockPeriod?: "keep" | "remove";
 };
 
 export class Clarification extends Error {
@@ -110,7 +118,7 @@ export function parseSentence(input: string, current: FilterDraft, answers: Answ
   if (input.length > 500) throw new Error("Use a shorter description, up to 500 characters.");
   if (/\b(?:monthly|per month|mo)\b|\/month/i.test(input)) throw new Error("A monthly payment depends on loan terms. Use an ad price or an out-the-door limit.");
   if (/\b(?:minutes?|mins?|hours?)\b/i.test(input)) throw new Error("Choose a radius in miles. Driving time varies.");
-  let words = input.toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\s+/g, " ").trim()
+  let words = input.toLowerCase().replace(/\s+/g, " ").trim()
     .replace(/^(?:(?:i['’]m |i am )?looking for |i (?:need|want) )(?:an? )?/, "");
   let draft = {
     ...toDraft(initialSearch(current.source, false)), radius: current.radius, zip_code: current.zip_code,
@@ -139,9 +147,9 @@ export function parseSentence(input: string, current: FilterDraft, answers: Answ
     if ((found = /^(new|used|cpo|certified pre[- ]owned)\b/.exec(words))) {
       once("condition");
       draft.condition = found[1] === "new" ? "new" : found[1] === "used" ? "used" : "cpo";
-    } else if ((found = /^(within|under|up to|at most|less than|below) (\$?)(\d{1,8}(?:\.\d{1,2})?)(k)?\s*(?:((?:(?:miles?|mi) )?on the odometer)|(?:miles?|mi)(?: (?:of|from) (\d{5})\b)?)\b/.exec(words))) {
+    } else if ((found = /^(within|under|up to|at most|less than|below) (\$?)(\d+(?:,\d+)*(?:\.\d{1,2})?)(k)?\s*(?:((?:(?:miles?|mi) )?on the odometer)|(?:miles?|mi)(?: (?:of|from) (\d{5})\b)?)\b/.exec(words))) {
       const [, operator, dollars, amount, k, odometer, zip] = found;
-      const count = Number(thousands(amount, k));
+      const count = Number(quantity(amount, k));
       const strict = ["under", "below", "less than"].includes(operator);
       if (dollars || !Number.isInteger(count)) throw new Error("Enter a whole number of miles without a dollar sign.");
       let meaning: NonNullable<Answers["miles"]>;
@@ -175,21 +183,33 @@ export function parseSentence(input: string, current: FilterDraft, answers: Answ
     } else if ((found = /^(?:near|zip) (\d{5})\b/.exec(words))) {
       once("ZIP");
       draft.zip_code = found[1];
-    } else if ((found = /^(under|up to|at most|below|less than|(?:a )?budget of) \$?(\d{1,8}(?:\.\d{1,2})?)(k)?\b(?: (out[- ]the[- ]door|otd|advertised(?: price)?|ad price|list price)\b)?/.exec(words))) {
+    } else if ((found = /^(under|up to|at most|below|less than|(?:a )?budget of) \$?(\d+(?:,\d+)*(?:\.\d{1,2})?)(k)?\b(?: (out[- ]the[- ]door|otd|advertised(?: price)?|ad price|list price)\b)?/.exec(words))) {
       once("price limit");
+      draft.price_limit = quantity(found[2], found[3]);
       if (!found[4] && !basis) {
-        if (/^\d{1,3},\d+\b/.test(words.slice(words.indexOf(found[2])))) throw new Error("Check the amount in the price filter.");
         throw new Clarification("Does this limit mean the ad price or the out-the-door total?", [
           ["Use ad price", { basis: "ad" }], ["Use out-the-door total", { basis: "otd" }],
         ]);
       }
-      draft.price_limit = thousands(found[2], found[3]);
       draft.price_basis = found[4] ? found[4].startsWith("o") ? "otd" : "ad" : basis!;
       draft.under_price = ["under", "below", "less than"].includes(found[1]);
-    } else if ((found = /^(stock|vin)(?:\s*[#:]|\s)\s*([a-z0-9][a-z0-9./_-]{0,39})(?=[\s,;]|$)/.exec(words))) {
+    } else if ((found = /^(stock|vin)(?:\s*[#:]|\s)\s*([a-z0-9][a-z0-9./_-]{0,39})(?:[!?]$)?(?=[\s,;]|$)/.exec(words))) {
       once("vehicle reference");
-      if (found[1] === "vin" && !/^[a-hj-npr-z0-9]{17}$/.test(found[2])) throw new Error("Check the full 17-character VIN.");
-      draft.reference = found[2].toUpperCase();
+      if (/^,\d/.test(words.slice(found[0].length))) {
+        throw new Error("Check the VIN or stock number in the vehicle filters. Don’t use commas inside a reference.");
+      }
+      let code = found[2].toUpperCase();
+      if (found[1] === "vin") {
+        if (found[0] === words) code = code.replace(/\.$/, "");
+        if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(code)) throw new Error("Check the full 17-character VIN.");
+      } else if (code.endsWith(".")) {
+        const shorter = code.slice(0, -1);
+        if (!answers.stockPeriod) throw new Clarification("Is the final period part of the stock number?", [
+          ["Use " + shorter, { stockPeriod: "remove" }], ["Keep " + code, { stockPeriod: "keep" }],
+        ]);
+        if (answers.stockPeriod === "remove") code = shorter;
+      }
+      draft.reference = code;
       draft.reference_kind = found[1] === "vin" ? "vin" : "stock";
     } else {
       const first = vehicle(words);

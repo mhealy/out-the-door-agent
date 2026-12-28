@@ -64,8 +64,11 @@ notes, links and drafts stay in this browser and purchase backups.
    A familiar model name can fill its make when unambiguous. Try “Used
    2022+ CRV or RAV4, no sunroof, AWD” to clarify which cars need the
    year limit and whether to require or avoid AWD. Quick fill also asks
-   when Blue could be a trim or the exterior. Editing the sentence resets
-   these answers. This is a short vocabulary of phrases, so always review
+   when Blue could be a trim or the exterior, or a period at the end of
+   a stock number could be part of the ID. You can group thousands with
+   commas in prices and mileage. Check and correct any commas inside
+   VINs, stock numbers or ZIP codes. Editing the sentence resets your
+   answers. This is a short vocabulary of phrases, so always review
    the filled fields. The original sentence stays on this device.
 2. Choose an advertised or out-the-door ceiling. An advertised amount can
    omit taxes, fees, accessories and conditions. A conditional amount is

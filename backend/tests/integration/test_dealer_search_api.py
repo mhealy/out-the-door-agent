@@ -277,3 +277,35 @@ def test_display_cap_never_changes_counts_or_creates_a_different_offer(market):
     assert result["counts"]["check"] == 70 and len(result["rows"]) == 60
     selected = result["rows"][59]["ad"]
     assert review(client, selected)["candidate"]["ad"] == selected
+
+
+@pytest.mark.parametrize(
+    ("updated", "state"),
+    [
+        ({}, "ready"),
+        ({"price": "30400"}, "changed"),
+        ({"availability": "sold"}, "removed"),
+    ],
+)
+def test_selected_seller_can_move_below_the_display_limit_on_refresh(
+    market, updated, state
+):
+    client, _, write = market
+    write(current())
+    selected = post(client)["results"]["rows"][0]["ad"]
+    write(
+        *[
+            current(
+                dealer_id=str(i),
+                dealer=f"Dealer {i}",
+                vin="",
+                stock=f"A{i}",
+                price="29000",
+                availability=updated.get("availability", "listed"),
+            )
+            for i in range(80)
+        ],
+        current(**updated),
+    )
+    assert all(r["ad"]["dealer_id"] != "sum" for r in post(client)["results"]["rows"])
+    assert review(client, selected)["state"] == state

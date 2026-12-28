@@ -348,6 +348,7 @@ def search_ads(
     now: datetime,
     *,
     example_totals: dict[str, Decimal] | None = None,
+    reviewing: Ad | None = None,
 ) -> Results:
     # Only collapse exact repeats. Two stores can reuse a stock number and
     # two dealers can advertise a single VIN. Conflicts must remain visible.
@@ -359,6 +360,13 @@ def search_ads(
             sellers[ad.vin].add(ad.dealer_id)
     candidates = []
     for ad in unique:
+        # Re-evaluate this exact seller across the full snapshot before any
+        # display cutoff. Keep conflicts and shared VINs from the whole feed.
+        if reviewing and (ad.dealer_id, ad.listing_id) != (
+            reviewing.dealer_id,
+            reviewing.listing_id,
+        ):
+            continue
         row = evaluate(
             ad,
             f,

@@ -9,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.api.buyer import BuyerRoute
 from app.config import Settings, get_settings
 from app.domain.dealer_search import (
+    Ad,
     InventoryPage,
     Lookup,
     Recheck,
@@ -64,6 +65,12 @@ def _provider(
 
 @router.post("/search")
 async def search(query: Search, settings: Config) -> SearchResult:
+    return await _collect(query, settings)
+
+
+async def _collect(
+    query: Search, settings: Settings, reviewing: Ad | None = None
+) -> SearchResult:
     provider = _provider(query, settings)
     batch = (
         await provider.search(query.lookup())
@@ -75,6 +82,7 @@ async def search(query: Search, settings: Config) -> SearchResult:
         batch.ads,
         query.filters,
         batch.observed_at,
+        reviewing=reviewing,
         example_totals=PracticeMarket.example_totals
         if query.source == "sample"
         else None,
@@ -100,5 +108,5 @@ async def review(request: Recheck, settings: Config) -> Review:
     # Only the file provider can permit storage, and practice allows a preview.
     if request.search.source == "autodev":
         return Review(state="display_only", observed_at=utcnow())
-    result = await search(request.search, settings)
+    result = await _collect(request.search, settings, request.previous)
     return recheck(request.previous, request.search.filters, result)

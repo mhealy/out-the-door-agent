@@ -19,6 +19,7 @@ function Preview({ reading, listing, apply, cancel }: {
 }) {
   const { quote, evidence, reference, notes } = reading;
   const rows = [
+    { label: "Advertised price", value: reading.advertised_price ?? null, source: evidence.advertised_price },
     { label: "Selling price", value: quote.selling_price, source: evidence.selling_price },
     ...quote.charges.map((c, i) => ({
       label: `${c.name} · ${chargeLabels[c.kind]}`, value: c.amount, source: evidence[`charges.${i}`],
@@ -43,6 +44,9 @@ function Preview({ reading, listing, apply, cancel }: {
       <Excerpts excerpts={reading.fine_print}/>
     </div>}
     {!!differs && <Alert>The reference differs from your listing. Check the vehicle. Your original reference will stay in place.</Alert>}
+    {reading.advertised_price && listing.offer.advertised_price &&
+      Number(reading.advertised_price) !== Number(listing.offer.advertised_price) &&
+      <p className="example-note">The ad differs from your listed price. Your original {money(listing.offer.advertised_price)} stays on the listing.</p>}
     {warning && <p className="example-note">{warning}</p>}
     {notes.length > 0 && <ul className="bullet-list">{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>}
     {rows.length > 0 && <p className="hint">Using these figures replaces the worksheet below, including any edits. Check every amount and condition before marking it reviewed.</p>}

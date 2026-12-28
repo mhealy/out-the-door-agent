@@ -164,10 +164,21 @@ def _unassigned(
     values = ", ".join(f"${value:,.2f}" for _, _, value in items[:3])
     if len(items) > 3:
         values += " and others"
+    film = any(
+        re.search(
+            r"\b(?:window |paint protection )?film(?: (?:already )?installed)?\s*[:=]?\s*$",
+            quote.source[max(0, start - 60) : start],
+            re.IGNORECASE,
+        )
+        for start, _, _ in items[:3]
+    )
     return Issue(
         code="unassigned",
         detail=f"The worksheet leaves out {values}. Check what each amount covers and whether it’s required.",
-        request="Could you label each amount and confirm which items are required, optional or already included in the price?",
+        request="Is the film optional? Please show the total without it and identify any required items."
+        if film
+        else "Could you label each amount and confirm which items are required, optional or already included in the price?",
+        topic="film" if film else None,
         excerpts=excerpts,
     )
 

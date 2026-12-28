@@ -10,7 +10,9 @@ export function changed(previous: Listing, patch: Partial<Listing>): Listing {
   return next;
 }
 
-export function applyReading(listing: Listing, reading: { quote: Quote; reference: string }): Listing {
+export function applyReading(listing: Listing, reading: {
+  quote: Quote; reference: string; advertised_price?: string | null;
+}): Listing {
   const charges = [...reading.quote.charges];
   for (const empty of blankQuote().charges) {
     if (charges.length < 32 && !charges.some((item) => item.kind === empty.kind)) charges.push(empty);
@@ -19,6 +21,7 @@ export function applyReading(listing: Listing, reading: { quote: Quote; referenc
     ...listing,
     offer: {
       ...listing.offer, reference: listing.offer.reference.trim() || reading.reference,
+      advertised_price: listing.offer.advertised_price ?? reading.advertised_price ?? null,
       quote: { ...reading.quote, charges, reviewed: false },
     },
   };

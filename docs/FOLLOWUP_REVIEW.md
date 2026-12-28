@@ -30,6 +30,12 @@ For S02, S12, S14 and S18 the missing or uncertain charge must be resolved even 
 
 [API and offline comparisons](../backend/tests/integration/test_portable.py) check the source, cash rank, budget, gap, financing and review gates. [Browser checks](../frontend/e2e/pricing.spec.ts) cover the identical dealer texts, saved budget and order entry. [Offline checks](../frontend/portable/tests/garage.spec.ts) exercise the built file. These examples informed the changes. Report later unseen tests separately.
 
+### First contact after #47
+
+The [24 first messages](../backend/tests/integration/examples/buyer_review_followup.json) still yield **zero automatic recommendations**. Eleven are known holds. Of the other thirteen, eleven have a price but lack a complete breakdown, and one correction contains competing totals. The reader now itemizes the remaining case, 03. It recognizes the vehicle, $25,200 selling price, $250 documentation, $1,527 tax, $198 title and registration, and the absence of required products. The $27,175 total adds up. The dealer calls it cash without ruling out a trade. It becomes comparable only after the buyer confirms unconditional terms and reviews the figures. The same steps still block 04, which is $1,000 short.
+
+The reviewer’s Birch and Pine ads are separate from the 24. [Browser replays](../frontend/e2e/first-contact.spec.ts) now show both advertised amounts after a reload. The first drafts ask about loyalty and dealer financing at Birch, and whether the installed film is optional at Pine. The reader remains deliberately narrow. When a price is ambiguous, use **Edit figures** or ask the dealer. A payment, rebate or deposit alone cannot fill in the missing price.
+
 ## What happens at signing
 
 The signing reviewer tried ten cases on a 390 × 844 Chromium viewport and followed with eight exploratory checks. Equal totals hid $1,000 of etching. A different contract added $1,795 to borrowing. The app identified both, and handled a valid trade payoff. The reviewer also found that a VIN mismatch disappeared after changing loan sources. An order requiring the vehicle back if financing fell through produced the same result as an unconditional order. A loan could diverge from the fixed-payment estimate by $419.86 with only a positive arithmetic headline.

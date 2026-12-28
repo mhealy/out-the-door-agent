@@ -7,6 +7,7 @@ import type { Incoming } from "./incoming";
 import type { Filter } from "./discovery";
 import { amountSchema, cents, type Draft, type Listing, type Plan } from "./model";
 import { money } from "./ui";
+import { adOnly, firstQuestion, shortReply } from "./quick";
 
 export type Entry = Listing & { check: Check };
 export type Panel =
@@ -101,6 +102,10 @@ export function dealerMessage(entry: Entry, task: Draft["goal"], target: string 
   const questions = entry.check.issues.flatMap((issue) =>
     issue.request && issue.code !== "review" ? [issue.request] : []);
   const { check } = entry;
+  if (task === "clarify" && adOnly(entry) && !check.payment_pitch && !check.deposit_request) {
+    const question = shortReply("", check.issues.map(({ code }) => code), undefined, firstQuestion(check.issues));
+    return [intro, question, "Thank you!"].join("\n\n");
+  }
   const total = eligibleTotal(check);
   const price = total && money(total, true);
   let lines: string[];

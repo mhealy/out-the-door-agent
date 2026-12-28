@@ -5,8 +5,8 @@ import type { Check } from "./api";
 import { DraftDownload } from "./DraftDownload";
 import { PocketDisclosure } from "./Pocket";
 import { questionCard } from "./pocket";
-import type { Listing } from "./model";
-import { questionsForDealer, shortReply, withDeposit } from "./quick";
+import { writtenPrice, type Listing } from "./model";
+import { adOnly, firstQuestion, questionsForDealer, shortReply, withDeposit } from "./quick";
 import { DealerRequests, QuoteBreakdown, ReviewIssues } from "./QuoteReview";
 import { reconciledCosts } from "./review";
 import { CopyButton, money } from "./ui";
@@ -23,8 +23,12 @@ const gaps = new Map([
   ["Required extras need clarification.", "required extras"],
 ]);
 
+function routineGap({ detail, excerpts }: Check["issues"][number]) {
+  return gaps.has(detail) && !excerpts?.length;
+}
+
 function routineGaps(issues: Check["issues"]) {
-  return issues.length >= 3 && issues.every(({ detail, excerpts }) => gaps.has(detail) && !excerpts?.length);
+  return issues.length >= 3 && issues.every(routineGap);
 }
 
 function QuickIssues({ check }: { check: Check }) {
@@ -43,8 +47,9 @@ function QuickIssues({ check }: { check: Check }) {
   </details>;
 }
 
-export function QuickResult({ item, check, notes, message, editMessage, orderAction, asOf }: {
+export function QuickResult({ item, check, notes, message, editMessage, orderAction, asOf, confirmCash }: {
   asOf: string;
+  confirmCash: () => void;
   orderAction?: ReactNode; item: Listing; check: Check; notes: string[]; message?: string; editMessage: (value?: string) => void;
 }) {
   const replyId = useId();
@@ -53,34 +58,50 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   if (!quote) return null;
   const issues = check.issues.filter((issue) => issue.code !== "review");
   const hasRequest = !!(check.payment_pitch || check.deposit_request);
-  const deferGaps = hasRequest && routineGaps(issues);
+  const routine = issues.filter(routineGap);
+  const deferGaps = (hasRequest || adOnly(item)) && routineGaps(routine);
+  const immediate = deferGaps ? issues.filter((issue) => !routineGap(issue)) : issues;
   const missing = "No clear price labels found. Enter the figures from the written quote.";
+  const price = writtenPrice(item.offer);
+  // The comparison checks every still unassigned amount against the latest
+  // worksheet. The initial reader note can be stale after a manual edit.
   const remarks = [...new Set(notes)].filter((note) =>
-    !(deferGaps && note === missing) && !issues.some(({ detail, code }) =>
-      detail === note || (code === "unassigned" && note.startsWith("Left out amounts without a clear label"))));
+    !note.startsWith("Left out amounts without a clear label") &&
+    !((deferGaps || price.amount) && note === missing) && !issues.some(({ detail }) => detail === note));
   const warning = vinWarning(reference, "");
   const questions = questionsForDealer(issues);
   const suggestion = shortReply(reference, issues.map(({ code }) => code),
     check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined,
-    issues.find(({ topic }) => topic)?.topic);
+    firstQuestion(issues));
   const reply = message ?? suggestion;
   const added = withDeposit(reply);
   const removable = beforeDeposit !== undefined && reply === withDeposit(beforeDeposit);
   const balanced = !!reconciledCosts(quote, check);
   const needsReview = !!issues.length || !!remarks.length || warning || !balanced;
+  const onlyTerms = balanced && !remarks.length && !warning && issues.length === 1 && issues[0].code === "terms"
+    && quote.terms === "unknown" && !check.restrictions?.length;
+  const needsBreakdown = quote.claimed_otd && !quote.selling_price && routineGaps(issues);
+  const noTotal = !quote.claimed_otd && !!price.amount;
   const Icon = needsReview ? CircleHelp : CircleCheck;
   return <section className="stack quick-result" aria-label="Quote check">
     <div className="check-headline">
-      <div><span className="kicker">Written total{reference && " · " + reference}</span>
-        <strong>{quote.claimed_otd ? money(quote.claimed_otd) : "Missing"}</strong>
+      <div><span className="kicker">{price.label}{reference && " · " + reference}</span>
+        <strong>{price.amount ? money(price.amount) : "Missing"}</strong>
       </div>
       <span><Icon size={18}/>{!needsReview ? "Figures add up" :
+        noTotal ? "Full price needed" : needsBreakdown ? "Needs breakdown" :
         balanced ? "Check the terms" : check.difference != null && Number(check.difference) !== 0 ?
           "Totals differ" : "Needs review"}</span>
     </div>
     {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
     <DealerRequests check={check}/>
-    {issues.length > 0 && !deferGaps && <QuickIssues check={{ ...check, issues }}/>}
+    {onlyTerms ? <div className="inset stack">
+      <p><strong>The numbers add up.</strong> Confirm that the cash price requires no trade, dealer financing or special eligibility.</p>
+      <div><button className="btn tinted" onClick={() => {
+        if (message !== undefined && message !== suggestion && !window.confirm("Rechecking replaces your edited reply. Continue?")) return;
+        confirmCash();
+      }}>I confirmed cash terms</button></div>
+    </div> : immediate.length > 0 && <QuickIssues check={{ ...check, issues: immediate }}/>}
     {warning && <p className="example-note">{warning}</p>}
     {!!remarks.length && <ul className="bullet-list example-note">
       {remarks.map((note, index) => <li key={index}>{note}</li>)}
@@ -107,7 +128,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
       </div>}
       {!!reply.trim() && <DraftDownload body={reply}/>}
     </div>
-    {deferGaps && <QuickIssues check={{ ...check, issues }}/>}
+    {deferGaps && <QuickIssues check={{ ...check, issues: routine }}/>}
     {questions && <details className="disclosure">
       <summary><span><FileQuestion size={17}/> Questions for the dealer</span><ChevronDown size={18}/></summary>
       <div className="stack">

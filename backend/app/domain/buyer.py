@@ -102,6 +102,7 @@ CostTopic = Literal[
     "inspection",
     "membership",
     "loyalty",
+    "film",
     "private_offer",
 ]
 

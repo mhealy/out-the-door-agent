@@ -49,3 +49,20 @@ describe("matching reader responses to what the buyer approved", () => {
     expect(await getCapabilities()).toEqual(data);
   });
 });
+
+it("a listed amount needs its own matching price evidence in the original text", async () => {
+  const text = "New 2026 Civic sedan $25,920 plus tax, title and $399 film.";
+  const draft = {
+    quote: { ...blankQuote(), source: text }, notes: [], reference: "",
+    advertised_price: "25920", evidence: { advertised_price: "New 2026 Civic sedan $25,920" },
+  };
+  supply(draft);
+  expect((await readQuote(text, "local")).advertised_price).toEqual("25920");
+  for (const invalid of [
+    { evidence: {} }, { advertised_price: "2500" }, { advertised_price: "2026" },
+    { advertised_price: "399" }, { advertised_price: "2592" }, { advertised_price: "0" },
+  ]) {
+    supply({ ...draft, ...invalid });
+    await expect(readQuote(text, "local")).rejects.toThrow();
+  }
+});

@@ -7,7 +7,7 @@ import type { Incoming } from "./incoming";
 import { pendingVehicles } from "./inboxMatch";
 import { mentionedReferences } from "./vehicleReference";
 import { compare } from "./api";
-import { blankListing, blankQuote, quoteSchema, type Listing, type Plan } from "./model";
+import { amountSchema, blankListing, blankQuote, quoteSchema, type Listing, type Plan } from "./model";
 import { ConfirmQuote } from "./ConfirmQuote";
 import { needsOnlyReview } from "./review";
 import type { TemporaryCheck } from "./TemporaryOrder";
@@ -17,7 +17,7 @@ import { QuickResult } from "./QuickResult";
 import { QuickSave } from "./QuickSave";
 import { QuoteFields } from "./QuoteFields";
 import { QuoteSource } from "./QuoteSource";
-import { Alert, Modal, Pending } from "./ui";
+import { Alert, Modal, MoneyField, Pending } from "./ui";
 import { useCalendarDay } from "./useCalendarDay";
 import "./quick.css";
 
@@ -86,6 +86,11 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
   }
   function check(next: Listing, remarks: string[]) {
     const parsed = quoteSchema.safeParse(next.offer.quote);
+    const ad = next.offer.advertised_price;
+    if (ad != null && (!amountSchema.safeParse(ad).success || Number(ad) <= 0)) {
+      setError("Check the advertised price or leave it blank.");
+      return;
+    }
     if (!parsed.success) {
       setError("Check each amount, item name and date before continuing.");
       return;
@@ -154,11 +159,11 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <button className="text-btn" disabled={busy} onClick={leave}><ArrowLeft/>Back to inbox</button>
               <p>Check the text against the dealer’s original. Remove private details and keep all price conditions. Saving an offer will remove this message from the inbox.</p>
             </> : <p>Check the math and conditions in one dealer reply. Nothing is saved until you choose to keep the offer.</p>}
-            <QuoteSource instant listing={{ ...item, offer: { ...item.offer, reference: "" } }}
+            <QuoteSource instant listing={{ ...item, offer: { ...item.offer, reference: "", advertised_price: null } }}
               inbox={!incoming && !revision && (!!original.revision || (!original.name && !original.budget && !original.location)) ? inbox : undefined}
               onText={(source) => {
                 setError("");
-                setItem({ ...item, offer: { ...item.offer, reference: "", quote: { ...blankQuote(), source } } });
+                setItem({ ...item, offer: { ...item.offer, reference: "", advertised_price: null, quote: { ...blankQuote(), source } } });
                 setNotes([]);
               }}
               onApply={(next, reading) => check(next, reading.notes)} busy={busy} setBusy={setBusy}/>
@@ -180,6 +185,8 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <input maxLength={60} autoComplete="off" value={item.offer.reference}
                 onChange={(event) => setItem({ ...item, offer: { ...item.offer, reference: event.target.value } })}/>
             </label>
+            <MoneyField positive label="Advertised price (optional)" value={item.offer.advertised_price}
+              onChange={(value) => setItem({ ...item, offer: { ...item.offer, advertised_price: value || null } })}/>
             <QuoteFields review={false} quote={quote} change={(patch) => {
               setError("");
               setItem({ ...item, offer: { ...item.offer, quote: { ...quote, ...patch, reviewed: false } } });
@@ -208,6 +215,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <button className="btn tinted" disabled={result.isFetching} onClick={() => void result.refetch()}>Try again</button>
             </> : <QuickResult item={item} check={result.data.results[0]} notes={notes} asOf={result.data.as_of}
                 message={message} editMessage={editMessage}
+                confirmCash={() => check({ ...item, offer: { ...item.offer, quote: { ...quote, terms: "cash" } } }, notes)}
                 orderAction={related ? <p className="example-note"><strong>Another reply mentions this vehicle.</strong> Check the latest terms before comparing an order. You can save this version and continue reviewing.</p>
                   : canCheckOrder && <div className="order-start">
                   <button className="btn tinted" onClick={() => go(resume ? "order" : "verify")}>

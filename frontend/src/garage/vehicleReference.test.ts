@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { referenceKey, differingPositions, vinWarning } from "./vehicleReference";
+import { referenceKey, differingPositions, mentionedReferences, vinWarning } from "./vehicleReference";
 import { orderReference } from "./visit";
 
 const vin = "1HGCM82633A004352";
@@ -57,4 +57,11 @@ it("keeps incomplete VINs and visibly split numbers out of one-click order ID ch
   expect(orderIdentifiers("Manufacturer VIN: #JT123\nRegistration fee $125")).toMatchObject({ incomplete: true });
   expect(orderIdentifiers("Stock #PS415\nRegistration $3")).toEqual({ ids: ["PS415"], incomplete: false });
   expect(orderIdentifiers("Stock #PS415 and other stock PS416.")).toEqual({ ids: ["PS415", "PS416"], incomplete: false });
+});
+
+it("treats mixed unit codes as stock without taking a model year as a unit", () => {
+  expect(referenceKey("Unit H64")).toBe("H64");
+  expect(mentionedReferences("2026 Civic sedan, unit H64. No extras to buy.")).toEqual(["H64"]);
+  expect(mentionedReferences("Unit 2026. Unit cost $150.")).toEqual([]);
+  expect(referenceKey("Unit 2026")).not.toBe("2026");
 });

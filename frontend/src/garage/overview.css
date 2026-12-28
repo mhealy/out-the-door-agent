@@ -76,6 +76,13 @@
 .listing-price, .otd-price { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 520; letter-spacing: -.02em; }
 .listing-price { color: #435753; }
 .otd-price { font-size: 17px; font-weight: 740; }
+.offer-row .price-label, .missing-total {
+  color: #4c635d; display: block; font-size: 11.5px; line-height: 1.35; font-weight: 540;
+  letter-spacing: 0;
+}
+.missing-total { font-size: 13px; }
+.offer-row .first-amount { color: var(--ink); font-size: 16px; font-weight: 690; }
+.offer-row :is(.listing-price, .otd-price) { overflow-wrap: anywhere; }
 .leader { color: var(--green); }
 .row-caret { color: #84918e; }
 .offer-state { display: flex; }
@@ -177,13 +184,18 @@
   .dealer-name { grid-area: dealer; align-items: flex-start; gap: 10px; }
   .dealer-name strong { font-size: 15px; }
   .otd-price { grid-area: otd; text-align: right; line-height: 1.1; }
-  .otd-price::before { content: "OTD "; color: var(--subtle); font-size: 10.5px; font-weight: 550; letter-spacing: 0; }
+  .otd-price:not(:has(.missing-total, .price-label))::before {
+    content: "OTD "; color: var(--subtle); font-size: 10.5px; font-weight: 550; letter-spacing: 0;
+  }
   .listing-price { grid-area: listed; text-align: right; font-size: 12px; line-height: 1; }
-  .listing-price::before { content: "Listed "; }
+  .listing-price:not(:has(.price-label))::before { content: "Listed "; }
+  .offer-row:has(.first-amount) { grid-template-areas: "dealer listed caret" "dealer otd caret" "dealer status caret"; }
+  .offer-row .price-label { margin-bottom: 2px; }
+  .offer-row :is(.listing-price, .otd-price) { max-width: 41vw; }
   .offer-state { grid-area: status; justify-content: flex-end; }
   .offer-state .status { font-size: 11px; padding: 4px 8px; }
   .row-caret { grid-area: caret; width: 15px; }
-  .offer-footer { padding: 10px 16px; font-size: 12px; gap: 4px; }
+  .offer-footer { padding: 10px 16px; font-size: 12px; gap: 4px 14px; }
   .offer-footer .text-btn { font-size: 12px; }
   .next-action { padding-inline: 17px; }
   .brief h3 { font-size: 28px; margin-top: 12px; }
@@ -209,7 +221,7 @@
 .brief-context { display: grid; margin-top: 10px; }
 .brief-context span { font-size: 13px; }
 .brief-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 18px; margin-top: 10px; }
-.brief-actions .brief-link { margin-top: 0; min-height: 40px; }
+.brief-actions .brief-link { margin-top: 0; min-height: 40px; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .brief-link:hover { text-decoration: underline; }
 .brief-link:focus-visible { outline-color: white; }
 .hero.working { min-height: 0; }

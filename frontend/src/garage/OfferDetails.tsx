@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { archiveOffer } from "./archive";
-import { archiveReasons, exampleId, offerLimit, updateListing, type ArchiveReason } from "./model";
+import { archiveReasons, exampleId, firstPrice, offerLimit, updateListing, type ArchiveReason } from "./model";
 import { DealerRequests, QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { ConfirmQuote } from "./ConfirmQuote";
 import { needsOnlyReview } from "./review";
@@ -123,7 +123,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
         }}><Archive/>Archive offer</button>}
       </div>}
       <div className="detail-metrics">
-        <span>Listed<strong>{money(offer.advertised_price)}</strong></span>
+        <span>{firstPrice(offer).label}<strong>{money(firstPrice(offer).amount)}</strong></span>
         <span>Written total<strong>{money(quote?.claimed_otd)}</strong></span>
         <span>{check.budget_remaining != null && Number(check.budget_remaining) < 0 ? "Over budget" : "Budget left"}
           <strong>{check.budget_remaining == null ? "—" : money(Math.abs(Number(check.budget_remaining)))}</strong>

@@ -355,7 +355,10 @@ def test_ad_is_a_separate_lead_with_evidence(text, amount, excerpt):
         assert "loyalty" in restriction["request"]
         assert "loyalty" in " ".join(restriction["excerpts"])
     if text == PINE_AD:
-        assert any("399" in issue["detail"] for issue in row["issues"])
+        film = next(i for i in row["issues"] if i["topic"] == "film")
+        assert "399" in film["detail"]
+        assert "optional" in film["request"] and "film" in film["request"]
+        assert "Window film already installed $399." in film["excerpts"]
 
 
 @pytest.mark.parametrize(

@@ -149,6 +149,30 @@ the price a cash total, the app flags both conditions and asks for a calendar
 date. **Budget left** stays blank. The proposed reply requests a dated cash
 quote without repeating the dealer's footnotes.
 
+### Bring an ad or a short reply
+
+Start **Check a quote**. Paste this fictional listing.
+
+```text
+$24,490 internet price! New '26 Civic Sport sedan. Includes $1,250 loyalty + $750 when financed through us. Plus tax, tags and $799 admin fee.
+```
+
+Save it as Birch Motor, 2026 Civic Sport. Look for **Advertised price** and
+**Needs total**. Open **Draft for Birch Motor**. The editable question asks
+for an itemized price without the loyalty discount, financing or a trade.
+Do not add the discounts back yourself. The selling price and tax may change.
+
+Now check this separate reply.
+
+```text
+2026 Honda Civic LX sedan, unit H64. Final cash breakdown: car $25,200, doc $250, sales tax $1,527, registration and title $198. Total out the door $27,175. No extras to buy.
+```
+
+The amounts add up. Confirm with the seller whether a trade or other
+qualification is required. Choose **I confirmed cash terms** only after
+getting that confirmation. The separate review box stays unchecked. Change
+the written total to $26,175. The $1,000 mismatch now needs resolution.
+
 ### Try a counteroffer
 
 Open your reviewed $27,125 offer. Choose **Draft message → Make a counteroffer**

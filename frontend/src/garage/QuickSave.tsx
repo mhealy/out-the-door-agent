@@ -7,8 +7,8 @@ import { currentRequest } from "./contact";
 import { possibleRevision, revisionChoices } from "./identity";
 import { portable } from "./edition";
 import { backup, download } from "./library";
-import { blankPlan, hasQuotePrice, offerLimit, type Listing, type Plan, type Quote } from "./model";
-import { fileEarlierQuote, keepQuote, keepRevision, otherDealer } from "./quick";
+import { blankPlan, hasQuotePrice, offerLimit, writtenPrice, type Listing, type Plan, type Quote } from "./model";
+import { adOnly, fileEarlierQuote, keepQuote, keepRevision, otherDealer } from "./quick";
 import { useVisits } from "./VisitMemory";
 import { carryVisit, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
 import { ReviewField } from "./QuoteFields";
@@ -81,6 +81,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   const waiting = prior && currentRequest(prior);
   const full = !prior && plan.listings.length >= offerLimit;
   const { reference, quote } = item.offer;
+  const price = writtenPrice(item.offer);
   const duplicate = otherDealer(plan, reference);
   const warning = vinWarning(reference || prior?.offer.reference || "", prior?.vehicle || vehicle);
   const separate = { ...item, dealer, vehicle };
@@ -140,7 +141,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
     });
   }}>
     <div className="modal-body stack">
-      <p className="example-note">Written total <strong>{money(quote?.claimed_otd)}</strong>{reference && ` · ${reference}`}</p>
+      <p className="example-note">{price.label} <strong>{money(price.amount)}</strong>{reference && ` · ${reference}`}</p>
       <fieldset className="stack" disabled={pending}>
         {choices.length > 1 && <label className="field">Purchase
           <select value={plan.id} onChange={(event) => {
@@ -178,7 +179,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
           {duplicate && <p role="status" className="example-note">
             {duplicate} already has this vehicle ID in this purchase.{!likely.length && hasQuotePrice(quote) && " Check Archived offers before saving."}
           </p>}
-          {!hasQuotePrice(quote) && !!plan.listings.length && <p className="example-note">
+          {!price.amount && !!plan.listings.length && <p className="example-note">
             No new price found. To record a message about an existing offer, use Enter reply in Follow-ups.
           </p>}
           {likely.length > 0 && <div className="quick-matches">
@@ -206,13 +207,15 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
         {warning && <p className="example-note">{warning}</p>}
         {!plan.revision && <p className="hint">{plan.name ? `New purchase · ${plan.name}` :
           "We’ll name the new purchase after this vehicle. You can change it later."}</p>}
-        {!historical && <fieldset disabled={undecided}>
+        {!historical && !adOnly(item) && <fieldset disabled={undecided}>
           <ReviewField reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
         </fieldset>}
       </fieldset>
       {order && orderStarted(order) && <p className="example-note">{historical ? "The temporary order check for this earlier quote will be discarded." :
         "Order entries stay in this tab only. Review this same quote to resume the check from the saved offer."}</p>}
-      <p className="hint">{historical ? "An earlier quote won’t enter comparisons." : "You can save before reviewing. Only checked and reviewed cash prices can rank."}
+      <p className="hint">{historical ? "An earlier quote won’t enter comparisons." :
+        adOnly(item) ? "Keep this ad and ask for an itemized quote. Ads stay out of price comparisons." :
+        "You can save before reviewing. Only checked and reviewed cash prices can rank."}
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}
       {copy && <div className="inset stack">

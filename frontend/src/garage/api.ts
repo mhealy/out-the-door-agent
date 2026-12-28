@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseExample, quoteSchema, type Loan, type Plan } from "./model";
+import { amountSchema, cents, parseExample, quoteSchema, type Loan, type Plan } from "./model";
 import { readTrade, type TradeInput } from "./trade";
 import type { ContractInput } from "./contract";
 import {
@@ -63,11 +63,23 @@ export async function compare(plan: Plan, signal?: AbortSignal) {
 
 const suggestion = z.object({
   quote: quoteSchema, reference: z.string().max(60), notes: z.array(z.string()),
+  advertised_price: amountSchema.refine((amount) => cents(amount) > 0).nullish(),
   references: z.array(z.string().max(60)).max(2).default([]),
   evidence: z.record(z.string(), z.string()),
   fine_print: z.array(z.string()).default([]),
   restrictions: z.array(quoteSchema.shape.terms).default([]),
 });
+
+function adMatches(draft: z.infer<typeof suggestion>) {
+  const price = draft.advertised_price;
+  const excerpt = draft.evidence.advertised_price;
+  if (!price) return !excerpt;
+  if (!excerpt) return false;
+  // The excerpt can contain a model year and trim numbers as well as the
+  // asking price. Use the currency token or an explicit price label only.
+  const amounts = Array.from(excerpt.matchAll(/(?:\$|price\s*(?:(?:of|is|at|for)\s*)?[:=]?)\s*((?:\d{1,3}(?:,\d{3}){1,2}|\d{1,8})(?:\.\d{1,2})?)(?!\w|[.,]\d)/gi));
+  return amounts.length === 1 && cents(amounts[0][1].replaceAll(",", "")) === cents(price);
+}
 
 export async function readQuote(text: string, mode: "local" | "openai", signal?: AbortSignal) {
   const draft = suggestion.parse(await request("/buyer/read", { text, mode }, signal));
@@ -76,7 +88,7 @@ export async function readQuote(text: string, mode: "local" | "openai", signal?:
   const source = draft.quote.source;
   const start = text.indexOf(source);
   const excerpts = [...Object.values(draft.evidence), ...draft.fine_print];
-  if (draft.quote.reviewed || !source || start < 0 ||
+  if (draft.quote.reviewed || !source || start < 0 || !adMatches(draft) ||
       !/^\p{White_Space}*$/u.test(text.slice(0, start) + text.slice(start + source.length)) ||
       excerpts.some((item) => !item.trim() || !source.includes(item))) {
     throw new Error("Couldn’t verify the reading against this text. Your edits are intact. Please check the quote manually.");

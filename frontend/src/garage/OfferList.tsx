@@ -7,7 +7,7 @@ import {
 
 import { ArchiveButton } from "./ArchiveButton";
 import { deadline, findOffers, offerFilters, referenceHint, type Filter } from "./discovery";
-import { offerLimit } from "./model";
+import { firstPrice, offerLimit } from "./model";
 import { dateText, DealerMark, money, Status } from "./ui";
 import { useGarage, type Entry } from "./workspace";
 import "./discovery.css";
@@ -20,6 +20,10 @@ function OfferRow({ entry }: { entry: Entry }) {
   const best = !replies.affected.length && !over && check.rank === 1 && report.savings !== null;
   const ending = deadline(check, report.as_of);
   const code = sample ? "" : referenceHint(offer.reference);
+  const price = firstPrice(offer);
+  const total = offer.quote?.claimed_otd;
+  const needsTotal = !total && !!price.amount;
+  const unconfirmed = total && (check.status !== "ready" || pending);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
     .filter(Boolean).join(" · ");
   return <li>
@@ -35,10 +39,16 @@ function OfferRow({ entry }: { entry: Entry }) {
           </span>}
         </span>
       </span>
-      <span className="listing-price"><span className="sr-only">Listed price </span>{money(offer.advertised_price)}</span>
+      <span className={"listing-price" + (needsTotal ? " first-amount" : "")}>
+        {price.amount && <span className={sample ? "sr-only" : "price-label"}>{price.label} </span>}
+        {money(price.amount)}
+      </span>
       <span className={`otd-price${best ? " leader" : ""}`}>
-        <span className="sr-only">Out-the-door price </span>
-        {offer.quote?.claimed_otd ? money(offer.quote.claimed_otd) : "—"}
+        {needsTotal ? <span className="missing-total">Needs total</span> : <>
+          {unconfirmed && !sample && <span className="price-label">Dealer stated </span>}
+          <span className="sr-only">Out-the-door price </span>
+          {money(total)}
+        </>}
       </span>
       <span className="offer-state">{pending ? <span className="status status-conditional">Check reply</span> :
         over ? <span className="status status-conditional">Over budget</span> : best
@@ -119,7 +129,7 @@ export function OfferList() {
       </div>}
       {visible.length ? <>
         <div className="offer-columns row-grid" aria-hidden>
-          <span>Dealer</span><span>Listed</span><span>Out-the-door</span><span>Status</span>
+          <span>Dealer</span><span>{sample ? "Listed" : "Price"}</span><span>Out-the-door</span><span>Status</span>
         </div>
         <ul className="offer-list">{visible.map((entry) => <OfferRow key={entry.offer.id} entry={entry}/>)}</ul>
       </> : <div className="no-offers">

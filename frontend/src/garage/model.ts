@@ -185,6 +185,19 @@ export function hasQuotePrice(quote: Quote | null) {
   return !!(quote?.claimed_otd || quote?.selling_price);
 }
 
+export function firstPrice(offer: Listing["offer"]) {
+  const sale = offer.quote?.selling_price;
+  if (sale && !offer.advertised_price) return { label: "Selling price", amount: sale };
+  return { label: "Advertised price", amount: offer.advertised_price };
+}
+
+export function writtenPrice(offer: Listing["offer"]) {
+  const total = offer.quote?.claimed_otd;
+  if (total) return { label: "Written total", amount: total };
+  if (offer.quote?.selling_price) return { label: "Selling price", amount: offer.quote.selling_price };
+  return offer.advertised_price ? firstPrice(offer) : { label: "Written total", amount: null };
+}
+
 export function blankQuote(): Quote {
   return {
     source: "", reviewed: false, terms: "unknown", addons: "unknown", expires_on: null,

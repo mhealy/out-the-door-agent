@@ -85,12 +85,25 @@ export const costQuestion: Record<NonNullable<Topic>, string> = {
   deposit_basis: "Please show the total before any deposit or down payment, then each credit and the balance due.",
   inspection: "Is the inspection required? Please include its cost and show any charges due later.",
   membership: "What would I pay without a membership or any conditional discounts?",
+  loyalty: "What would I pay without the loyalty discount, dealer financing or a trade? Please include taxes and required fees.",
+  film: "Is the film optional? Please show the total without it, including taxes and required fees.",
   private_offer: "What would I pay without a private offer or code? Please list any conditional discounts separately.",
   tax: "Does that include sales tax, title and fees where I register the car? What will I owe later?",
   trade_basis: "What is the price before my trade? Please show the allowance, payoff and equity separately.",
   recurring: "What recurring charges are required, for how long, and what would it cost to cancel?",
   percentage: "What dollar amount does the percentage fee add and is it included?",
 };
+
+export function firstQuestion(issues: Check["issues"]): Topic {
+  const topics = issues.map(({ topic }) => topic);
+  // A known qualification should come before a routine plus-tax reminder.
+  const first = topics.find(Boolean);
+  return !first || first === "tax" ? topics.find((topic) => topic === "loyalty" || topic === "film") ?? first : first;
+}
+
+export function adOnly(listing: Listing) {
+  return !!listing.offer.advertised_price && !!listing.offer.quote && !hasQuotePrice(listing.offer.quote);
+}
 
 // A first message should still be useful if all the buyer has is one text.
 // Build it from fixed questions, never excerpts, prices, or arbitrary dealer

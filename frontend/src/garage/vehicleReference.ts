@@ -2,6 +2,7 @@
 // correspondence and owns the decision to include the quote in comparisons.
 const vinLabel = /^VIN\b(?:\s+(?:NUMBER|NO\b\.?|IS))?\s*(?:[:#.-]\s*){0,2}/;
 const stockLabel = /^(?:STOCK|STK)\b(?=[\s#:.])\.?\s*(?:(?:NUMBER|NO\b\.?|IS)(?=[\s#:.])\s*)?(?:[:#]\s*){0,2}/;
+const unitLabel = /^UNIT\b(?=[\s#:.])\.?\s*(?:(?:NUMBER|NO\b\.?|IS)(?=[\s#:.])\s*)?(?:[:#]\s*){0,2}/;
 
 function printed(value: string) {
   return value.trim().replace(/[‑‐–—−]/g, "-").replace(/[a-z]/g, (c) => c.toUpperCase());
@@ -14,6 +15,10 @@ function looksLikeVin(text: string) {
 export function referenceKey(raw: string) {
   const text = printed(raw);
   if (stockLabel.test(text)) return text.replace(stockLabel, "") || text;
+  if (unitLabel.test(text)) {
+    const unit = text.replace(unitLabel, "");
+    if (/[A-Z]/.test(unit) && /\d/.test(unit)) return unit;
+  }
   const number = text.replace(vinLabel, "").replace(/^#\s*/, "") || text;
   const compact = number.replace(/[\s-]/g, "");
   return looksLikeVin(compact) ? compact : number;
@@ -33,12 +38,13 @@ export function mentionedReferences(text: string) {
 }
 
 export function orderIdentifiers(text: string) {
-  const labels = /\b(?:VIN|STOCK|STK\b\.?)(?=[ \t#:])[ \t]*(?:(?:NUMBER|NO\b\.?|IS)(?=[ \t#:])[ \t]*)?(?:[:#][ \t]*){0,2}([A-Z0-9]+(?:[./_-][A-Z0-9]+)*)/g;
+  const labels = /\b(?:VIN|STOCK|(?:STK|UNIT)\b\.?)(?=[ \t#:])[ \t]*(?:(?:NUMBER|NO\b\.?|IS)(?=[ \t#:])[ \t]*)?(?:[:#][ \t]*){0,2}([A-Z0-9]+(?:[./_-][A-Z0-9]+)*)/g;
   const ids = new Set<string>();
   let incomplete = false;
   const source = printed(text);
   for (const match of source.matchAll(labels)) {
     const raw = match[1];
+    if (match[0].startsWith("UNIT") && !/[A-Z]/.test(raw)) continue;
     if (/IN[ \t]+$/.test(source.slice(Math.max(0, match.index - 8), match.index)) && /^STOCK\s+\d/.test(match[0])) continue;
     if (raw.length < 2 || raw.length > 32 || !/\d/.test(raw)) continue;
     if (/^[,.:]\d/.test(source.slice(match.index + match[0].length)) || /^\d+\.\d{2}$/.test(raw)) continue;

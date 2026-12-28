@@ -9,6 +9,7 @@ import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
 import { deadline, nextOffers, offerName } from "./discovery";
 import { offerLimit } from "./model";
+import { adOnly } from "./quick";
 import { portable } from "./edition";
 import { collectFollowUps, currentRequest } from "./contact";
 import { useCalendarDay } from "./useCalendarDay";
@@ -94,7 +95,15 @@ function PurchaseHero() {
   </section>;
 }
 
-function BuyingBrief() {
+function pendingAds(entries: Entry[]) {
+  return !!entries.length && entries.length <= 2 && entries.every((entry) =>
+    adOnly(entry) && !entry.draft && !currentRequest(entry) &&
+    !entry.check.payment_pitch && !entry.check.deposit_request &&
+    !entry.check.issues.some(({ code }) =>
+      ["identity", "duplicate", "history", "expired", "unconfirmed", "currency"].includes(code)));
+}
+
+function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
   const { entries, report, show, link, plan } = useGarage();
   const [first, second] = sortedEntries(entries).filter((entry) => entry.check.rank);
   const tied = report.best_ids.length > 1;
@@ -104,6 +113,7 @@ function BuyingBrief() {
   const gap = report.savings;
   const ask = over && !(first.draft || currentRequest(first));
   const caution = second && pairCaution(first, second);
+
   return <section className="brief">
     <svg aria-hidden viewBox="0 0 270 200" className="contours" fill="none" stroke="currentColor">
       {Array.from({ length: 22 }, (_, i) =>
@@ -123,6 +133,9 @@ function BuyingBrief() {
           : tied ? `${report.best_ids.length} reviewed quotes share the lowest cash price. Compare their vehicles and terms before you choose.`
           : <><strong>{offerName(first, entries)}</strong> quoted <strong>{money(first.check.calculated_total)}</strong> out the door, compared with {offerName(second, entries)} at {money(second.check.calculated_total)}{Number(second.check.subtotals.addon) > 0
             ? ` with ${money(second.check.subtotals.addon)} in required add-ons.` : "."}</>}</p>
+      </> : onlyAds ? <>
+        <h3>Get the full price</h3>
+        <p>{entries.length === 1 ? "You saved an ad." : "You saved " + entries.length + " ads."} Ask for an itemized price including tax and fees before comparing.</p>
       </> : first ? <>
         <h3><em>{money(first.check.calculated_total)}</em> total</h3>
         <p>{offerName(first, entries)} has the only comparable cash quote. Get a second itemized offer to see how it stacks up.</p>
@@ -135,7 +148,12 @@ function BuyingBrief() {
         {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
         {!tied && <span>{first.check.valid_through ? "Valid through " + dateText(first.check.valid_through) : "Confirm when this price expires."}</span>}
       </p>}
-      {first ? <div className="brief-actions">
+      {onlyAds ? <div className="brief-actions">
+        {entries.map((entry) => <button key={entry.offer.id} className="brief-link"
+          onClick={() => show({ kind: "draft", original: plan, entry })}>
+          Draft for {offerName(entry, entries)} <ArrowRight/>
+        </button>)}
+      </div> : first ? <div className="brief-actions">
         {over && <button className="brief-link" onClick={() => show({ kind: ask ? "draft" : "details", original: plan, entry: first })}>
           {ask ? "Ask for a lower price" : "Review messages"} <ArrowRight/>
         </button>}
@@ -207,18 +225,19 @@ export function Overview() {
   const narrow = useNarrowScreen(1010);
   const briefFirst = narrow && !sample && entries.length > 0;
   const current = !replies.affected.length;
+  const onlyAds = current && !sample && pendingAds(entries);
   return <>
     {sample ? <SampleIntro/> : <PurchaseHero />}
     <PossibleRevisions/>
     <div className={current ? (sample || !entries.length ? "overview-grid" : "overview-grid active-purchase") : "stack"}>
-      {briefFirst && current && <BuyingBrief />}
+      {briefFirst && current && <BuyingBrief onlyAds={onlyAds}/>}
       <div className="stack">
         <OfferList />
         <FollowUps />
       </div>
       <div className="overview-side">
-        {!briefFirst && current && <BuyingBrief />}
-        {current && <NextSteps />}
+        {!briefFirst && current && <BuyingBrief onlyAds={onlyAds}/>}
+        {current && !onlyAds && <NextSteps />}
         {sample && !portable && <Link className="demo-entry" to="/agent">
           <span><strong>Agent demo</strong>
             <span>Try a guided search with simulated dealers.</span>

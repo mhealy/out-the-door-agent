@@ -46,3 +46,15 @@ it("escapes spreadsheet formulas, quotes and embedded separators on export", () 
   const csv = exportRows([["Dealer", "Vehicle", "Amount"], ["  =cmd", 'A,\n"B"', "31500.25"], ["@Bad", "\t +4", null]]);
   expect(csv).toBe('"Dealer","Vehicle","Amount"\r\n"\'  =cmd","A,\n""B""","31500.25"\r\n"\'@Bad","\'\t +4",""\r\n');
 });
+
+it("starts a listing from an ad while keeping any existing advertised price and reference", () => {
+  const draft = { quote: blankQuote(), advertised_price: "24590", reference: "A102" };
+  const first = applyReading(blankListing(), draft);
+  expect(first.offer.advertised_price).toBe("24590");
+  expect(first.offer.quote?.selling_price).toBeNull();
+  expect(first.offer.quote?.claimed_otd).toBeNull();
+  const current = applyReading(reviewed(), draft);
+  expect(current.offer.advertised_price).toBe("34000");
+  expect(current.offer.reference).toBe("ABC123");
+  expect(current.offer.quote?.reviewed).toBe(false);
+});

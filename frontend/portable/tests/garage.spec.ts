@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { loadArtifact } from "./offline";
+import { ad, cash } from "../../e2e/firstMessages";
 import { pricingCase } from "../../e2e/pricingCases";
 
 const quote = [
@@ -388,5 +389,24 @@ test("the offline loan check compares earlier payments, changed cash and all sch
   await expect(report).toContainText("$31,773.33");
   await expect(report).toContainText("$36,562.24");
   await expect(report.locator("ol")).not.toContainText(/4,000|5,500|31,773|36,562/);
+  await verify();
+});
+
+test("an offline ad keeps eligibility and a separate cash breakdown needs explicit confirmation", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(ad);
+  await button("Check quote").click();
+  await expect(dialog.locator(".check-headline")).toContainText("Advertised price");
+  await expect(field("Reply to the dealer")).toHaveValue(/without.*loyalty.*financing/i);
+  await button("Back to text").click();
+  await field("Dealer text").fill(cash);
+  await button("Check quote").click();
+  await expect(dialog.locator(".check-headline")).not.toContainText("24,490");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await button("I confirmed cash terms").click();
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await expect(dialog.locator(".check-headline")).toContainText("$27,175");
   await verify();
 });

@@ -1,4 +1,4 @@
-import { Activity, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Activity, useEffect, useState, type ReactNode } from "react";
 import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createBrowserRouter, createHashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
@@ -6,6 +6,7 @@ import {
   Download, FolderOpen, Inbox as InboxIcon, Plus, Route, ShieldCheck,
 } from "lucide-react";
 
+import { onDemand } from "./garage/onDemand";
 import { compare, getExample } from "./garage/api";
 import { reviewBasis } from "./garage/continuity";
 import { useReplyReview } from "./garage/useReplyReview";
@@ -23,18 +24,18 @@ import { CheckIntro, Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 import { SavedOffers } from "./garage/SavedOffers";
 
-const AgentDemo = portable ? null : lazy(() => import("./AgentDemo"));
-const Comparison = lazy(() => import("./garage/Comparison"));
-const Financing = lazy(() => import("./garage/Financing"));
-const LoanContract = lazy(() => import("./garage/LoanContract"));
-const TradeComparison = lazy(() => import("./garage/TradeComparison"));
-const FinanceDiscount = lazy(() => import("./garage/FinanceDiscount"));
-const DealerVisit = lazy(() => import("./garage/DealerVisit"));
-const QuickCheck = lazy(() => import("./garage/QuickCheck"));
-const Inbox = lazy(() => import("./garage/Inbox"));
-const ArchiveDialog = lazy(() => import("./garage/ArchiveDialog"));
-const OfferEditor = lazy(() => import("./garage/OfferEditor"));
-const OfferDetails = lazy(() => import("./garage/OfferDetails"));
+const AgentDemo = portable ? null : onDemand("agent demo", () => import("./AgentDemo"));
+const Comparison = onDemand("comparison", () => import("./garage/Comparison"));
+const Financing = onDemand("financing", () => import("./garage/Financing"));
+const LoanContract = onDemand("loan contract", () => import("./garage/LoanContract"));
+const TradeComparison = onDemand("trade comparison", () => import("./garage/TradeComparison"));
+const FinanceDiscount = onDemand("dealer discount", () => import("./garage/FinanceDiscount"));
+const DealerVisit = onDemand("dealer visit", () => import("./garage/DealerVisit"));
+const QuickCheck = onDemand("quote check", () => import("./garage/QuickCheck"));
+const Inbox = onDemand("inbox", () => import("./garage/Inbox"));
+const ArchiveDialog = onDemand("archive", () => import("./garage/ArchiveDialog"));
+const OfferEditor = onDemand("offer editor", () => import("./garage/OfferEditor"));
+const OfferDetails = onDemand("offer", () => import("./garage/OfferDetails"));
 
 const pages = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
@@ -67,7 +68,7 @@ function CheckedPage({ current, failure, children }: {
     {!current && !failure && <Pending>Rechecking current offers…</Pending>}
     <Activity mode={current ? "visible" : "hidden"}>
       <GarageContext.Provider value={view}>
-        <Suspense fallback={<Pending />}>{children}</Suspense>
+        {children}
       </GarageContext.Provider>
     </Activity>
   </>;
@@ -263,6 +264,11 @@ function Workspace() {
   // the calculator for reviewed cash quotes.
   const financePath = link(visitOffer?.check.finance_price ? "/financing/discount" : "/financing") +
     (visitOffer ? "&offer=" + encodeURIComponent(visitOffer.offer.id) : "");
+  const returnToGarage = { dialog: true, label: "Back to garage", back: () => show(null) };
+  const returnFromQuick = panel?.kind === "quick" && panel.incoming
+    ? { dialog: true, label: "Back to inbox", back: openInbox }
+    : panel?.kind === "quick" ? { ...returnToGarage, back: () => closeQuick(panel.original) } : returnToGarage;
+
   return <>
     <a className="skip" href="#main" onClick={(event) => {
       event.preventDefault();
@@ -314,9 +320,7 @@ function Workspace() {
     </header>
     <VisitMemory plans={library.data?.plans}>
     <div id="main" tabIndex={-1}>
-      {isAgent && AgentDemo ? <Suspense fallback={<Pending />}>
-        <div className="agent-root"><AgentDemo /></div>
-      </Suspense> :
+      {isAgent && AgentDemo ? <div className="agent-root"><AgentDemo /></div> :
         <main className="frame garage-main">
           {library.error && <Alert>{library.error.name === "VersionError"
             ? "A newer version has opened this garage. Reload the latest app to access your purchases."
@@ -345,31 +349,29 @@ function Workspace() {
           </CheckedPage> : !failure && <Pending>{portable ? "Starting private checks on this device…" : "Loading…"}</Pending>}
         </main>}
     </div>
-    <Suspense fallback={<Pending>Opening…</Pending>}>
-      {panel && (panel.kind === "offer"
-        ? <OfferEditor panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
-        : panel.kind === "inbox"
-          ? <Inbox items={inbox} change={setInbox} plans={plans} save={saveIncoming} close={() => show(null)}
-              review={(incoming, match) => show({
-                kind: "quick", original: match?.plan ?? personal ?? blankPlan(), incoming, replyTo: match,
-              })}/>
-        : panel.kind === "quick"
-          ? <QuickCheck original={panel.original} plans={plans} messages={inbox} incoming={panel.incoming}
-              inbox={openInbox} close={() => panel.incoming ? openInbox() : closeQuick(panel.original)}
-              replyTo={panel.replyTo} commit={panel.incoming ? saveIncoming(panel.incoming.id) : commit}/>
-        : panel.kind === "archived"
-          ? <ArchiveDialog plan={panel.original} commit={commit} close={() => show(null)} />
-        : "entry" in panel
-          ? <OfferDetails panel={panel} show={show} commit={commit} affected={replies.affected} entries={checked?.entries ?? []} asOf={checked?.report.as_of}
-              stale={!!report.error || !report.data || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
-                (!!panel.priceMatch && !report.data?.results.some((check) => check.id === panel.priceMatch?.id &&
-                  eligibleTotal(check) === panel.priceMatch.total)) ||
-                !report.data?.results.some((check) => check.id === panel.entry.offer.id &&
-                  replaceEqualDeep(panel.entry.check, check) === panel.entry.check)} />
-          : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
-              show={show} choose={choose} commit={commit} discard={discard}
-              exportPlan={exportPlan} needCopy={needCopy} unreadable={unreadable} />)}
-    </Suspense>
+    {panel && (panel.kind === "offer"
+      ? <OfferEditor exit={returnToGarage} panel={panel} key={panel.listing?.offer.id ?? "new"} show={show} commit={commit} />
+      : panel.kind === "inbox"
+        ? <Inbox exit={returnToGarage} items={inbox} change={setInbox} plans={plans} save={saveIncoming} close={() => show(null)}
+            review={(incoming, match) => show({
+              kind: "quick", original: match?.plan ?? personal ?? blankPlan(), incoming, replyTo: match,
+            })}/>
+      : panel.kind === "quick"
+        ? <QuickCheck exit={returnFromQuick} original={panel.original} plans={plans} messages={inbox} incoming={panel.incoming}
+            inbox={openInbox} close={() => panel.incoming ? openInbox() : closeQuick(panel.original)}
+            replyTo={panel.replyTo} commit={panel.incoming ? saveIncoming(panel.incoming.id) : commit}/>
+      : panel.kind === "archived"
+        ? <ArchiveDialog exit={returnToGarage} plan={panel.original} commit={commit} close={() => show(null)} />
+      : "entry" in panel
+        ? <OfferDetails exit={returnToGarage} panel={panel} show={show} commit={commit} affected={replies.affected} entries={checked?.entries ?? []} asOf={checked?.report.as_of}
+            stale={!!report.error || !report.data || panel.original.id !== plan?.id || panel.original.revision !== plan.revision ||
+              (!!panel.priceMatch && !report.data?.results.some((check) => check.id === panel.priceMatch?.id &&
+                eligibleTotal(check) === panel.priceMatch.total)) ||
+              !report.data?.results.some((check) => check.id === panel.entry.offer.id &&
+                replaceEqualDeep(panel.entry.check, check) === panel.entry.check)} />
+        : <PurchaseDialogs key={panel.kind} panel={panel} plans={plans} selectedId={plan?.id ?? id}
+            show={show} choose={choose} commit={commit} discard={discard}
+            exportPlan={exportPlan} needCopy={needCopy} unreadable={unreadable} />)}
     </VisitMemory>
     {notice && <div className="toast" role="status">{notice}</div>}
   </>;

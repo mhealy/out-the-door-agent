@@ -1,9 +1,10 @@
-import { Activity, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Activity, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ArrowDown, ArrowLeft, ClipboardCheck, Printer, ShieldCheck } from "lucide-react";
 
+import { onDemand } from "./onDemand";
 import { quoteBasis } from "./continuity";
-import { CopyButton, dateText, money, Pending } from "./ui";
+import { CopyButton, dateText, money } from "./ui";
 import { prepareSheet, sheetText, versionLabel, type Sheet } from "./visit";
 import { PocketButton } from "./Pocket";
 import { auditOrder, type Addition, type Mark } from "./order";
@@ -14,8 +15,8 @@ import { OrderLines } from "./OrderReview";
 import { useGarage } from "./workspace";
 import "./visit.css";
 
-const OrderCapture = lazy(() => import("./OrderCapture"));
-const LoanContract = lazy(() => import("./LoanContract"));
+const OrderCapture = onDemand("order reader", () => import("./OrderCapture"));
+const LoanContract = onDemand("loan contract", () => import("./LoanContract"));
 
 function useOrder(sheet: Sheet | null, offer: string | undefined, basis: string | undefined) {
   const { plan } = useGarage();
@@ -90,15 +91,14 @@ function Visit({ sheet, openContract, order }: {
         id={id} setId={setId} read={() => read(true)} started={started}
         clear={orderStarted(order) ? () => { order.reset(); showReport(false); } : undefined}/>
     </div>
-    {reading && <Suspense fallback={<Pending>Opening the order reader…</Pending>}>
-      <OrderCapture sheet={sheet} replacing={!!(started || id || amount)}
-        close={() => read(false)} apply={(next, reference, delivery) => {
-          order.replace({ ...next, id: reference, delivery });
-          showReport(true);
-          read(false);
-          requestAnimationFrame(() => jumpTo("order-total"));
-        }}/>
-    </Suspense>}
+    {reading && <OrderCapture exit={{ label: "Back to order", back: () => read(false), dialog: true }}
+      sheet={sheet} replacing={!!(started || id || amount)}
+      close={() => read(false)} apply={(next, reference, delivery) => {
+        order.replace({ ...next, id: reference, delivery });
+        showReport(true);
+        read(false);
+        requestAnimationFrame(() => jumpTo("order-total"));
+      }}/>}
     <section className="card visit-reminders">
       <h2>Before you sign</h2>
       <ol>
@@ -163,7 +163,7 @@ export default function DealerVisit() {
   // navigation. Never put figures, entered IDs or contract details in history.
   return <>
     {(loanOpened || contract) && <Activity mode={contract ? "visible" : "hidden"}>
-      <LoanContract visitId={entry?.offer.id ?? "unavailable"} onBack={back}/>
+      <LoanContract exit={{ label: "Back to visit", back }} visitId={entry?.offer.id ?? "unavailable"} onBack={back}/>
     </Activity>}
     <div hidden={contract}>
       {!sheet ? unavailable : order.stale || original !== basis ? <section className="card empty-offers">

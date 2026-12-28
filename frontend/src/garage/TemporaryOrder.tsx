@@ -1,16 +1,17 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, ArrowUp, FolderPlus } from "lucide-react";
 
+import { onDemand } from "./onDemand";
 import { auditOrder } from "./order";
 import { jumpTo, OrderCheck } from "./OrderCheck";
 import { OrderLines } from "./OrderReview";
 import { PocketDisclosure } from "./Pocket";
 import { quoteCard } from "./pocket";
-import { Modal, money, Pending } from "./ui";
+import { Modal, money } from "./ui";
 import type { Sheet } from "./visit";
 import { orderStarted, type OrderInputs } from "./visitSession";
 
-const OrderCapture = lazy(() => import("./OrderCapture"));
+const OrderCapture = onDemand("order reader", () => import("./OrderCapture"));
 export type TemporaryCheck = { sheet: Sheet; inputs: OrderInputs };
 
 export default function TemporaryOrder({ order, update, back, close, save }: {
@@ -26,14 +27,13 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
   const { marks, additions, amount, id } = inputs;
   const audit = auditOrder(sheet, marks, additions, amount);
   const patch = (data: Partial<OrderInputs>) => update({ ...inputs, ...data });
-  if (capturing) return <Suspense fallback={<Pending>Opening order reader…</Pending>}>
-    <OrderCapture sheet={sheet} replacing={orderStarted(inputs)} close={() => capture(false)}
-      apply={(result, id, delivery) => {
-        update({ ...result, id, delivery });
-        showReport(true);
-        capture(false);
-      }}/>
-  </Suspense>;
+  if (capturing) return <OrderCapture exit={{ label: "Back to order", back: () => capture(false), dialog: true, dirty: true }}
+    sheet={sheet} replacing={orderStarted(inputs)} close={() => capture(false)}
+    apply={(result, id, delivery) => {
+      update({ ...result, id, delivery });
+      showReport(true);
+      capture(false);
+    }}/>;
   return <Modal title="Compare buyer’s order" eyebrow="Temporary check" wide dirty onBack={back} onClose={close}>
     <div className="modal-body temporary-order stack">
       <div className="check-headline">

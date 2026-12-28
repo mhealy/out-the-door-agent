@@ -1,10 +1,11 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight, CalendarClock, Calculator, ChevronDown, ChevronRight, ClipboardCheck,
   CircleHelp, MapPin, Pencil, Plus, ScanLine, Sparkles, Wallet,
 } from "lucide-react";
 
+import { onDemand } from "./onDemand";
 import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
 import { deadline, nextOffers, offerName } from "./discovery";
@@ -17,11 +18,11 @@ import { useCalendarDay } from "./useCalendarDay";
 import { useNarrowScreen } from "./useNarrowScreen";
 import { FollowUps } from "./FollowUps";
 import { cautionText, pairCaution } from "./priceGap";
-import { dateText, money, Pending } from "./ui";
+import { dateText, money } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace";
 
-const OrderExample = lazy(() => import("./SampleOrderView"));
+const OrderExample = onDemand("example", () => import("./SampleOrderView"));
 
 export function CheckIntro({ start, sample }: { start: () => void; sample?: { car: Entry; asOf: string } }) {
   const [open, setOpen] = useState(false);
@@ -40,10 +41,9 @@ export function CheckIntro({ start, sample }: { start: () => void; sample?: { ca
         </div>
       </div>
     </section>
-    {open && sample && <Suspense fallback={<Pending>Opening the example…</Pending>}>
-      <OrderExample car={sample.car} asOf={sample.asOf} close={() => setOpen(false)}
-        start={() => { setOpen(false); start(); }}/>
-    </Suspense>}
+    {open && sample && <OrderExample exit={{ label: "Back to garage", back: () => setOpen(false), dialog: true }}
+      car={sample.car} asOf={sample.asOf} close={() => setOpen(false)}
+      start={() => { setOpen(false); start(); }}/>}
   </>;
 }
 

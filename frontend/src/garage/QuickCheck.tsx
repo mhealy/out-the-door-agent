@@ -1,7 +1,8 @@
-import { Activity, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ClipboardCheck, FolderPlus, MessageSquareReply, Pencil } from "lucide-react";
 
+import { onDemand } from "./onDemand";
 import type { Commit } from "./actions";
 import type { Incoming } from "./incoming";
 import { ReplyPicker } from "./ReplyPicker";
@@ -22,7 +23,7 @@ import { Alert, Modal, MoneyField, Pending } from "./ui";
 import { useCalendarDay } from "./useCalendarDay";
 import "./quick.css";
 
-const TemporaryOrder = lazy(() => import("./TemporaryOrder"));
+const TemporaryOrder = onDemand("order check", () => import("./TemporaryOrder"));
 
 const titles = {
   verify: "Review the quote",
@@ -145,10 +146,9 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
   const back = stage === "text" ? undefined : stage === "save" || stage === "verify" || stage === "order"
     ? () => go("result") : toSource;
   return <>
-    {comparing && <Suspense fallback={<Pending>Opening order check…</Pending>}>
-      <TemporaryOrder order={order} back={() => go("result")} save={() => go("save")} close={leave}
-        update={(inputs) => setOrder({ ...order, inputs })}/>
-    </Suspense>}
+    {comparing && <TemporaryOrder exit={{ label: "Back to quote", back: () => go("result"), dialog: true, dirty: true }}
+      order={order} back={() => go("result")} save={() => go("save")} close={leave}
+      update={(inputs) => setOrder({ ...order, inputs })}/>}
     {recording && <ReplyPicker plans={plans} incoming={quote.source} commit={commit} exit={() => record(false)}/>}
     <Activity mode={comparing || recording ? "hidden" : "visible"}>
       <Modal title={titles[stage]} eyebrow={incoming ? "Inbox · Review before saving" : "Temporary check"}

@@ -1,16 +1,18 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Laptop, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
+
+import { onDemand } from "./onDemand";
 import { type Incoming, inboxFiles, inboxPacket, mergeInbox, pastedReply } from "./incoming";
 import type { Commit } from "./actions";
 import { ReplyPicker } from "./ReplyPicker";
 import { currentFollowUps, evidenceAlreadySaved, hasReplyTarget, inboxClues, type ReplyTarget } from "./inboxMatch";
 import type { Plan } from "./model";
-import { Alert, CopyButton, dateTimeText, Modal, Pending } from "./ui";
+import { Alert, CopyButton, dateTimeText, Modal } from "./ui";
 import { localApp } from "./assistantTransfer";
 import "./inbox.css";
 
 // No connection or background requests on public or portable builds.
-const Receiver = import.meta.env.DEV && localApp(location.origin) ? lazy(() => import("./ReceiveReplies")) : null;
+const Receiver = import.meta.env.DEV && localApp(location.origin) ? onDemand("local receiver", () => import("./ReceiveReplies")) : null;
 
 // Safe to copy from any purchase. Nothing from the garage or inbox is interpolated.
 const prompt = [
@@ -109,12 +111,12 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
     } finally { block(false); }
   }
 
-  if (receiving && Receiver && !items.length) return <Suspense fallback={<Pending>Opening local receiver…</Pending>}>
-    <Receiver back={() => receive(false)} close={close} add={(batch) => {
+  if (receiving && Receiver && !items.length) return <Receiver
+    exit={{ label: "Back to inbox", back: () => receive(false), dialog: true }}
+    back={() => receive(false)} close={close} add={(batch) => {
       change(mergeInbox([], batch.map((row, i) => ({ ...row, ordinal: i + 1 }))));
       undo(undefined); report(""); fail(""); receive(false);
-    }}/>
-  </Suspense>;
+    }}/>;
   if (message) return <ReplyPicker plans={plans} incoming={message.text} commit={save(message.id)}
     review={(target) => review(message, target)} exit={() => link(undefined)}/>;
 

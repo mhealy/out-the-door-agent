@@ -20,7 +20,7 @@ async function invite(page: Page) {
   await expect(prompt).toHaveValue(/stage_inbox_update/);
   const instructions = await prompt.inputValue();
   expect(instructions).not.toMatch(/Baytown|PS415|budget|receiver|127\.0\.0\.1/);
-  const code = instructions.match(/invitation: ([A-Za-z0-9_-]{24})\b/);
+  const code = instructions.match(/invitation: ([A-Za-z0-9_-]{24})$/m);
   expect(code).not.toBeNull();
   return code![1];
 }

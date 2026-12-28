@@ -57,7 +57,61 @@ Use `python -m app.assistant --http` for a local Streamable HTTP client at `http
 
 These tools have no mailbox, database, file-writing, model or send operations. A client may retain conversations or tool output. Run `python -m pytest tests/integration/test_assistant_*.py` with the dev and assistant extras to exercise both transports.
 
+### Send one batch to an open tab
+
+A local assistant can also put the selected messages directly in front of
+the buyer. This opt-in development path works on one trusted computer.
+There is no need for a model, real mail or an API key to try it. Use the
+[fictional practice messages](../demo/inbox/assistant-update.json) first.
+
+1. Follow [Develop on the host](../README.md#develop-on-the-host). In the
+   backend virtual environment install both extras with
+   `python -m pip install -c constraints.txt -e ".[dev,assistant]"`.
+   Keep the API on loopback. In the frontend directory run
+   `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`. If the API
+   uses port 8004, set `OTD_API_TARGET=http://127.0.0.1:8004` in the Vite
+   terminal before starting it.
+2. Open `http://127.0.0.1:5173`. From a third terminal with the backend
+   environment active, run
+   `python -m app.assistant --inbox http://127.0.0.1:5173`. Use the exact
+   address of the local web app, including port and without a path.
+   `localhost` and `127.0.0.1` are different origins.
+3. With an empty **Inbox**, select **Receive from a local assistant →
+   Create invitation**. Try **Cancel invitation** once. A new invitation
+   works independently. Keep the receiving dialog open.
+4. For a local check, run `python ../demo/inbox/propose.py` from another
+   activated backend terminal. At the prompt, paste just the 24 characters
+   at the end of the invitation’s first line. The SDK client submits the
+   three fictional replies. For a connected local MCP client, point it to
+   `http://127.0.0.1:8189/mcp` and use **Copy invitation** with the selected
+   messages instead. Treat the invitation as private. Avoid links, logs
+   and public issues.
+5. Check **3 replies received** in the practice run. Expand each message.
+   **Discard update** leaves the inbox empty. **Add to inbox** lets you
+   review the messages one by one. Neither action updates an offer. For the
+   practice revisions, follow the Cumberland and Evergreen example above.
+   Stop the helper with Ctrl+C when done.
+
+Only this mode adds `stage_inbox_update`. An invitation permits one batch
+of one to eight replies within five minutes. The client gets a status and
+count. It cannot read the garage, retrieve staged messages, select a
+purchase or send mail. The tab keeps a separate receipt. The helper holds
+the batch in memory until collection and close, cancellation or expiry.
+An already collected update remains in the tab until handled or discarded.
+If the helper or client is unavailable, use **Paste update**.
+
+To repeat the browser checks, stop the helper first. Run `npm run test:assistant`
+from `frontend` with Playwright Chromium available. The tests start a fresh
+helper, local app and API. They cover the SDK client, cancellation, two tabs
+and a missing helper on desktop and phone layouts.
+
+### Connecting beyond this computer
+
 A locally running tool does not install a personal ChatGPT app. [OpenAI's Apps SDK examples](https://github.com/openai/openai-apps-sdk-examples#testing-in-chatgpt) describe a remote HTTPS endpoint and developer mode. Availability depends on the user's plan and workspace. A hosted product needs the access controls below before accepting anyone's private data.
+
+See [#35](https://github.com/mhealy/out-the-door-agent/issues/35) for hosted
+ChatGPT proposals and [#36](https://github.com/mhealy/out-the-door-agent/issues/36)
+for selected access to Gmail or Outlook. Both are proposals.
 
 ## What connecting a real mailbox would change
 

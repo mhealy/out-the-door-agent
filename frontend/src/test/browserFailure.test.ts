@@ -17,6 +17,15 @@ describe("browser failure annotations", () => {
     );
   });
 
+  it("identifies the synthetic inventory case without including a provider or buyer message", () => {
+    const scenario = { ...check, location: location("inventory/journey.spec.ts", 41) };
+    expect(failureAnnotation(scenario, failed, "desktop")).toBe(
+      "::error file=frontend/e2e/inspection.ts,line=39,title=Playwright desktop::" +
+      "The desktop test at frontend/inventory/journey.spec.ts line 41 failed.",
+    );
+    expect(failureAnnotation({ ...check, location: location("inventory/raw.csv", 2) }, failed)).toBeUndefined();
+  });
+
   it("uses the case location if an exception points outside the suite", () => {
     const result = { status: "timedOut", error: { ...failed.error, location: location("../elsewhere.ts", 1) } } as const;
     expect(failureAnnotation(check, result, "unknown\nname")).toBe(

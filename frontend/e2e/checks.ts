@@ -13,7 +13,7 @@ export const reporters: PlaywrightTestConfig["reporter"] = process.env.GITHUB_AC
 function position(location?: Location) {
   if (!location || !Number.isSafeInteger(location.line) || location.line < 1) return;
   const file = relative(frontend, location.file).split(sep).join("/");
-  if (/^(?:e2e|portable\/tests|assistant)\/[\w.-]+\.ts$/.test(file)) {
+  if (/^(?:e2e|portable\/tests|assistant|inventory)\/[\w.-]+\.ts$/.test(file)) {
     return { file: "frontend/" + file, line: location.line };
   }
 }

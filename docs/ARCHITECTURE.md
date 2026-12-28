@@ -414,9 +414,21 @@ remain on the private server until replaced or withdrawn.
 `services/dealer_search.py` applies hard criteria, then marks missing evidence.
 Model and trim pairs, strict price boundaries and missing equipment matter.
 Separate sellers can list one VIN. A repeated identical record counts once.
-Model summaries and single-filter previews cover the checked set before
-the display limit. Only the practice provider has fictional written totals.
-No provider ad establishes an eligible cash quote.
+Exact VIN and stock hits come first within each group, including inactive
+ads. Model summaries, equipment counts and single-filter previews cover
+the checked set before the display limit. Equipment counts distinguish a
+seller reporting an absent feature from a seller omitting it. Only the
+practice provider has fictional written totals. No provider ad establishes
+an eligible cash quote.
+
+For a price ceiling and at most 60 input rows, both price interpretations
+fit without truncation. FastAPI screens the original batch twice with the
+same observation time. The second view returns the new counts and decisions
+indexed into the first set of cars. The browser checks the indices and
+group totals before enabling a switch. A change of price basis preserves
+the exact picked ads and never reuses approval for an external lookup.
+Larger dealer snapshots need a new local read. A review always reads
+the source again, even if the buyer just switched between those views.
 
 The partner must permit retention before the operator enables reviewed saves.
 The UI rechecks once to draft and again to save. It never updates a previous

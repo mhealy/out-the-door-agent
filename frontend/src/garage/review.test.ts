@@ -216,3 +216,26 @@ describe("the boundary between saved offers and their current checks", () => {
     expect(() => readReport({ ...review, results: "Private note" }, offers)).toThrow(/^((?!Private).)*verify/i);
   });
 });
+
+
+it("limits the financing review shortcut to an unreviewed, balanced conditional offer", () => {
+  const unreviewed = { ...offers[0], quote: { ...quote, reviewed: false, terms: "finance" as const } };
+  const row = {
+    ...verified, status: "conditional", effective_terms: "finance", restrictions: ["finance"],
+    rank: null, finance_review: true,
+    issues: ["conditional", "review"].map((code) => ({ code, detail: code, request: null })),
+  };
+  const response = { ...review, results: [row], best_ids: [] };
+  const first = readReport(response, [unreviewed]).results[0];
+  expect(first.finance_review).toBe(true);
+  expect(first.finance_price).toBeNull();
+  expect(needsOnlyReview(unreviewed, first)).toBe(false);
+  expect(() => readReport(response, [offers[0]])).toThrow(/verify/i);
+  for (const patch of [
+    { finance_price: "22200.50" }, { restrictions: ["finance", "other"] },
+    { issues: [row.issues[0]] }, { issues: [...row.issues, { ...row.issues[1], code: "partial_total" }] },
+    { calculated_total: "22200.49" }, { valid_through: "2026-09-07" },
+    { effective_terms: "cash" },
+  ]) expect(() => readReport({ ...response, results: [{ ...row, ...patch }] }, [unreviewed])).toThrow(/verify/i);
+  expect(() => readReport({ ...review, results: [{ ...verified, finance_review: true }, listing] }, offers)).toThrow(/verify/i);
+});

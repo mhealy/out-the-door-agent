@@ -155,3 +155,41 @@ it("distinguishes prices recorded the same day without putting an amount, ID or 
   expect(pocketFile(after.card)).not.toEqual(pocketFile(before.card));
   expect(pocketFile(copy(morning, "2026-09-20T00:00:00.001Z").card)).toEqual(pocketFile(before.card));
 });
+
+
+it("compares a financing-only order explicitly without issuing a cash card or changing the price", async () => {
+  const { auditOrder, orderQuestions } = await import("./order");
+  const entry: Entry = {
+    ...current,
+    offer: { ...current.offer, quote: { ...current.offer.quote!, terms: "finance" } },
+    check: { ...current.check, rank: null, status: "conditional", effective_terms: "finance",
+      budget_remaining: null, finance_price: "38400.05", restrictions: ["finance"],
+      issues: [{ code: "conditional", detail: "Dealer financing required", request: null }] },
+  };
+  const day = "2026-12-28";
+  expect(prepareSheet(entry, day, false)).toBeNull();
+  const conditional = prepareSheet(entry, day, false, "finance")!;
+  expect(conditional?.financingRequired).toBe(true);
+  expect(conditional.total).toBe("38400.05");
+  expect(conditional.lines).toEqual(prepareSheet(current, day, false)!.lines);
+  const card = quoteCard(conditional);
+  expect(card.kind).toBe("questions");
+  expect(pocketText(card)).not.toMatch(/38,400|301|quote total/);
+  const text = sheetText(conditional);
+  expect(text).toMatch(/dealer financing required/i);
+  expect(text).not.toMatch(/cash|44,000|5599|budget|private|internal email|39950/i);
+  const audit = auditOrder(conditional, conditional.lines.map(() => "same"), [], "38401");
+  const questions = orderQuestions(conditional, audit, false);
+  expect(questions).toMatch(/dealer financing/i);
+  expect(questions).toContain("$38,400.05");
+  expect(questions).not.toMatch(/cash|internal email|budget/i);
+  expect(entry.check.rank).toBeNull();
+  for (const patch of [
+    { finance_price: null }, { finance_price: "38400.04" }, { restrictions: ["finance", "trade"] as const },
+    { valid_through: "2026-12-27" }, { issues: [...entry.check.issues, { code: "deadline", detail: "?", request: null }] },
+  ]) {
+    const check = { ...entry.check, ...patch, restrictions: [...(patch.restrictions ?? ["finance"] as const)] };
+    expect(prepareSheet({ ...entry, check }, day, false, "finance")).toBeNull();
+  }
+  expect(prepareSheet(current, day, false, "finance")).toBeNull();
+});

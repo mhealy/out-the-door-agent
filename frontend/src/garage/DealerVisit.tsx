@@ -52,10 +52,14 @@ function Visit({ sheet, openContract, order }: {
         <Link className="crumb screen-only" to={link("/")}><ArrowLeft/>Back to offers</Link>
         <h1>Dealer visit</h1>
       </div>
-      <div className="button-line visit-actions screen-only">
-        <PocketButton sheet={sheet}/>
-        <CopyButton label="Copy quote" value={sheetText(sheet)} className="btn ghost" />
-        <button className="btn primary" onClick={() => window.print()}><Printer/>Print sheet</button>
+      <div className={sheet.financingRequired ? "button-line screen-only" : "button-line visit-actions screen-only"}>
+        {!sheet.financingRequired && <>
+          <PocketButton sheet={sheet}/>
+          <CopyButton label="Copy quote" value={sheetText(sheet)} className="btn ghost" />
+        </>}
+        <button className="btn primary" onClick={() => window.print()}><Printer/>
+          {sheet.financingRequired ? "Print conditional sheet" : "Print sheet"}
+        </button>
       </div>
     </div>
     <div className="visit-grid">
@@ -69,7 +73,7 @@ function Visit({ sheet, openContract, order }: {
             {sheet.reference && <p className="visit-id">VIN or stock · {sheet.reference}</p>}
           </div>
           <div>
-            <p className="kicker">Written cash total</p>
+            <p className="kicker">{sheet.financingRequired ? "Dealer financing required" : "Written cash total"}</p>
             <strong>{money(sheet.total, true)}</strong>
             <button className="text-btn visit-jump screen-only" onClick={() => jumpTo("order-total")}>
               Check order total <ArrowDown/>
@@ -105,7 +109,7 @@ function Visit({ sheet, openContract, order }: {
         <ClipboardCheck/>Check a loan contract
       </button>
     </section>
-    <p className="visit-private screen-only hint"><ShieldCheck size={17}/>The copy and printout omit your budget, other offers, notes and original message.</p>
+    <p className="visit-private screen-only hint"><ShieldCheck size={17}/>The printout omits your budget, other offers, notes and original message.</p>
   </div>;
 }
 
@@ -139,7 +143,7 @@ export default function DealerVisit() {
     }
   }
   const entry = plan.id === params.get("plan") ? entries.find((e) => e.offer.id === params.get("offer")) : null;
-  const sheet = entry ? prepareSheet(entry, report.as_of, sample) : null;
+  const sheet = entry ? prepareSheet(entry, report.as_of, sample, entry.check.finance_price ? "finance" : "cash") : null;
   const basis = quoteBasis(entry ?? undefined);
   const [original, accept] = useState(basis);
   const order = useOrder(sheet, entry?.offer.id, basis);
@@ -150,7 +154,7 @@ export default function DealerVisit() {
   </section>;
   const unavailable = <section className="card empty-offers">
     <h1>No current visit sheet</h1>
-    <p>Choose a current, reviewed cash quote in this browser. Expired and incomplete offers need a fresh review.</p>
+    <p>Choose a current, reviewed quote in this browser. Expired or incomplete offers need a fresh review.</p>
     <Link className="btn primary" to={link("/")}>Back to offers</Link>
   </section>;
   // Keep transient order marks mounted through both browser and in-app
@@ -163,8 +167,9 @@ export default function DealerVisit() {
       {!sheet ? unavailable : order.stale || original !== basis ? <section className="card empty-offers">
         <h1>This quote changed</h1>
         <p>Check the updated quote before comparing your order. Earlier checks don’t apply to this version.</p>
-        <p>{sheet.dealer} · {sheet.vehicle} · {money(sheet.total, true)}</p>
-        <div className="button-line">
+        <p className="screen-only">{sheet.dealer} · {sheet.vehicle} · {money(sheet.total, true)}
+          {sheet.financingRequired && " · Dealer financing required"}</p>
+        <div className="button-line screen-only">
           <button className="btn primary" onClick={() => { order.reset(); setLoanOpened(false); accept(basis); }}>Start a new visit</button>
           <Link className="btn ghost" to={link("/")}>Back to offers</Link>
         </div>

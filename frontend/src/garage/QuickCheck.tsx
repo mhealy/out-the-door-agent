@@ -74,7 +74,8 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     if (!others.length) return false;
     return !!pendingVehicles(others, [item.offer.reference, ...mentionedReferences(quote.source)]).length;
   }, [item.offer.reference, quote.source, incoming, messages]);
-  const canCheckOrder = !related && report && !result.error && needsOnlyReview(item.offer, report);
+  const financeReview = !!report?.finance_review;
+  const canCheckOrder = !related && report && !result.error && (financeReview || needsOnlyReview(item.offer, report));
   function go(next: keyof typeof titles) {
     if ((next === "text" || next === "figures") && order) {
       if (orderStarted(order.inputs) && !window.confirm("Going back to edit the quote will clear your order check. Continue?")) return;
@@ -108,9 +109,10 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
       // Keep the original worksheet unreviewed for any later garage save.
       const verified = { ...item, quoteAt: new Date().toISOString(), offer: { ...item.offer, quote: { ...quote, reviewed: true } } };
       const checked = await compare({ ...original, listings: [verified], budget: null });
-      const sheet = prepareSheet({ ...verified, check: checked.results[0] }, checked.as_of, false);
+      const sheet = prepareSheet({ ...verified, check: checked.results[0] }, checked.as_of, false,
+        financeReview ? "finance" : "cash");
       if (!sheet || sheet.asOf !== day) {
-        setError("This price needs a fresh check. Return to the original quote and verify the cash terms and date.");
+        setError("This price needs a fresh check. Return to the original quote and verify the payment terms and date.");
         return;
       }
       setOrder({ sheet, inputs: order?.inputs ?? emptyOrder(sheet) });
@@ -209,9 +211,11 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
                 orderAction={related ? <p className="example-note"><strong>Another reply mentions this vehicle.</strong> Check the latest terms before comparing an order. You can save this version and continue reviewing.</p>
                   : canCheckOrder && <div className="order-start">
                   <button className="btn tinted" onClick={() => go(resume ? "order" : "verify")}>
-                    <ClipboardCheck/>{resume ? "Resume order check" : "Check buyer’s order"}
+                    <ClipboardCheck/>{resume ? "Resume order check" : financeReview ? "Check financing-only order" : "Check buyer’s order"}
                   </button>
-                  <p className="hint">Compare each line before signing, even if the totals match.</p>
+                  <p className="hint">{financeReview
+                    ? "Compare these charges only if you plan to use dealer financing."
+                    : "Compare each line before signing, even if the totals match."}</p>
                 </div>}/>}
           </div>
           <footer className="modal-actions quick-actions">

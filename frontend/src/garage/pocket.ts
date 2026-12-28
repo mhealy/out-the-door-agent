@@ -18,6 +18,7 @@ export type PocketCard = {
 };
 
 export function quoteCard(sheet: Sheet): PocketCard {
+  if (sheet.financingRequired) return questionCard(sheet.sample, sheet.asOf, { issues: [{ code: "conditional" }] });
   return {
     sample: sheet.sample, asOf: sheet.asOf, kind: "quote",
     dealer: sheet.dealer, recorded: sheet.recorded,
@@ -37,7 +38,9 @@ export function quoteCard(sheet: Sheet): PocketCard {
 
 // A missing or conditional price should not be promoted to a quote by
 // exporting it. Keep the checklist useful without carrying a dollar amount.
-export function questionCard(sample: boolean, asOf: string, check: Check): PocketCard {
+type QuestionSource = Pick<Check, "deposit_request" | "payment_pitch"> & { issues: { code: string }[] };
+
+export function questionCard(sample: boolean, asOf: string, check: QuestionSource): PocketCard {
   const codes = new Set(check.issues.map((issue) => issue.code));
   const checks: string[] = [];
   if (check.deposit_request) checks.push("Before I pay a deposit, can I see the hold, refund terms and credit toward the price in writing?");

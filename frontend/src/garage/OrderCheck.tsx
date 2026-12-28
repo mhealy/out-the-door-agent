@@ -42,6 +42,7 @@ export function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId
   const incomplete = reference !== "same" || warning || audit.incomplete;
   return <section className="order-check card stack screen-only">
     <h2 id={temporary ? "temporary-total" : "order-total"} tabIndex={-1}><ClipboardCheck size={22}/>{temporary ? "Order details" : "Check the buyer’s order"}</h2>
+    {sheet.financingRequired && <p className="example-note">This price assumes dealer financing. Verify the required lender, APR, term and payoff rules separately.</p>}
     <p>Use the total with taxes and fees, before down payment, trade-in or interest.</p>
     <div className="button-line">
       <button className="btn tinted" onClick={read}><FileSearch/>Read an order</button>

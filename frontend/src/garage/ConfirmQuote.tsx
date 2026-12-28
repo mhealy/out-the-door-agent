@@ -24,7 +24,10 @@ export function ConfirmQuote({ item, check, busy, error, back, confirm, temporar
   return <>
     <div className="modal-body stack">
       {identity && <strong>{identity}</strong>}
-      <p>Check these figures against the original quote. Make sure the cash price applies to you, for the right car and registration address.</p>
+      {check.finance_review ? <div className="example-note">
+        <strong>Dealer financing required</strong>
+        <p>Check the vehicle, fees and financing condition against the written quote. The comparison assumes you use the dealer’s lender. It won’t establish loan eligibility or enter cash rankings.</p>
+      </div> : <p>Check these figures against the original quote. Make sure the cash price applies to you, for the right car and registration address.</p>}
       <QuoteBreakdown quote={quote} check={check} revision={null}/>
       <fieldset disabled={busy}>
         <ReviewField reviewed={reviewed} onChange={setReviewed}/>
@@ -40,7 +43,7 @@ export function ConfirmQuote({ item, check, busy, error, back, confirm, temporar
       </button>
       <button type="button" className="btn primary" disabled={!reviewed || busy}
         onClick={() => { if (reviewed && !busy) confirm(); }}><Check/>
-        {busy ? "Checking…" : temporary ? "Continue to order" : "Confirm review"}
+        {busy ? "Checking…" : !temporary ? "Confirm review" : check.finance_review ? "Compare under this condition" : "Continue to order"}
       </button>
     </footer>
   </>;

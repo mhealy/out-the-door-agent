@@ -211,7 +211,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
         </fieldset>}
       </fieldset>
       {order && orderStarted(order) && <p className="example-note">{historical ? "The temporary order check for this earlier quote will be discarded." :
-        "Order entries stay in this tab only. Review this same quote to resume the check on its dealer visit sheet."}</p>}
+        "Order entries stay in this tab only. Review this same quote to resume the check from the saved offer."}</p>}
       <p className="hint">{historical ? "An earlier quote won’t enter comparisons." : "You can save before reviewing. Only checked and reviewed cash prices can rank."}
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}

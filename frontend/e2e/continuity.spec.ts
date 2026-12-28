@@ -243,3 +243,28 @@ test("an estimate stays with its original quote until the buyer chooses another"
   await expect(f(loan, "APR (%)")).toHaveValue("4.49");
   await expectAccessible(loan);
 });
+
+test("financing navigation follows the conditional offer and leaves a changed order behind", async ({ page }) => {
+  const visit = await open(page, "/visit", true);
+  await expect(visit.locator(".visit-banner")).toContainText("Dealer financing required");
+  const total = f(visit, "Buyer’s order total");
+  await total.fill("32111");
+  const path = visit.url();
+  await visit.getByRole("link", { name: "Financing", exact: true }).click();
+  await expect(visit.getByRole("heading", { name: "Cash or dealer financing?" })).toBeVisible();
+  await expect(visit.locator(".discount-quote")).toContainText("Summit");
+  await expect(visit.locator(".discount-quote")).toContainText("$31,500.00");
+  await expect(f(visit, "Cash total")).toBeEmpty();
+  await expect(visit.locator("main")).not.toContainText("unavailable");
+  await visit.goBack();
+  await expect(visit).toHaveURL(path);
+  await expect(total).toHaveValue("32111");
+  await revise(page, "car");
+  await expect(visit.getByText("This quote changed")).toBeVisible();
+  await expect(b(visit, "Print conditional sheet")).toHaveCount(0);
+  expect(await printedText(visit)).not.toMatch(/32111|31,500|611\.00 above/);
+  await b(visit, "Start a new visit").click();
+  await expect(total).toBeEmpty();
+  await expect(visit.locator(".visit-banner")).toContainText("2026 Accord");
+  await expect(visit.locator(".visit-banner")).toContainText("Dealer financing required");
+});

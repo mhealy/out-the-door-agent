@@ -36,7 +36,7 @@ export default function TemporaryOrder({ order, update, back, close, save }: {
     <div className="modal-body temporary-order stack">
       <div className="check-headline">
         <div>
-          <p className="kicker">Reviewed quote{sheet.reference && " · " + sheet.reference}</p>
+          <p className="kicker">{sheet.financingRequired ? "Dealer financing required" : "Reviewed quote"}{sheet.reference && " · " + sheet.reference}</p>
           <strong>{money(sheet.total, true)}</strong>
         </div>
         <span>{audit.checked} of {sheet.lines.length} prices checked</span>

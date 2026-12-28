@@ -88,7 +88,8 @@ export function orderQuestions(sheet: Sheet, audit: Audit, vehicleMismatch: bool
     "Could we review the buyer’s order for " + (sheet.vehicle ? "the " + sheet.vehicle : "this vehicle") + "?",
     audit.changes.length && audit.totalChange === 0 && audit.remainder === 0
       ? "The quote and order have the same total of " + money(sheet.total, true) + ", but the charges changed."
-      : "My cash quote is " + money(sheet.total, true) + " before trade, down payment or financing.",
+      : (sheet.financingRequired ? "My quote with dealer financing is " : "My cash quote is ") +
+          money(sheet.total, true) + " before trade, down payment or loan interest.",
   ];
   if (vehicleMismatch) questions.push("The vehicle ID differs. Which vehicle does the order cover?");
   for (const { name, original, actual, separate } of audit.changes) {
@@ -112,5 +113,8 @@ export function orderQuestions(sheet: Sheet, audit: Audit, vehicleMismatch: bool
   } else if (audit.totalChange && audit.incomplete) {
     questions.push(`What accounts for the ${dollars(Math.abs(audit.totalChange))} difference in the total?`);
   }
-  return [...questions, "Please confirm the final itemized cash price in writing."].join("\n\n");
+  const confirm = sheet.financingRequired
+    ? "Please confirm the itemized price with dealer financing, required loan terms and any early payoff costs in writing."
+    : "Please confirm the final itemized cash price in writing.";
+  return [...questions, confirm].join("\n\n");
 }

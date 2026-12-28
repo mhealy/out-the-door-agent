@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible } from "./inspection";
+import { expectAccessible, printedText } from "./inspection";
 
 const b = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const f = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
@@ -168,3 +168,60 @@ for (const swap of [false, true]) {
     expect(calls).toHaveLength(0);
   });
 }
+
+const financingOnly = quote.replace("Cash out the door $29,500, no financing or trade required.",
+  "Out the door $29,500. No trade required. Dealer financing required.");
+
+test("a financing-only quote carries its condition and private order findings across saving and loan review", async ({ page }) => {
+  await start(page, financingOnly);
+  const orderName = "Check financing-only order";
+  await expect(b(page, "Check buyer’s order")).toHaveCount(0);
+  await b(page, orderName).click();
+  await expect(dialog(page)).toContainText("Dealer financing required");
+  await expect(dialog(page)).not.toContainText("Make sure the cash price applies");
+  await expect(b(page, "Compare under this condition")).toBeDisabled();
+  await review(page).check();
+  await b(page, "Compare under this condition").click();
+  await expect(f(page, "Buyer’s order total")).toBeEmpty();
+  await expect(dialog(page)).toContainText("Dealer financing required");
+  await expect(dialog(page)).not.toContainText("Save this quote for later");
+  await f(page, "Buyer’s order total").fill("30395");
+  await f(page, "VIN or stock number on order").fill("PS415");
+  await expect(dialog(page)).toContainText("$895.00 above");
+  await dialog(page).getByText("Questions for the dealer").click();
+  const question = dialog(page).getByRole("region", { name: "Order breakdown" }).locator("blockquote");
+  await expect(question).toContainText("dealer financing");
+  await expect(question).not.toContainText("cash");
+  await expectAccessible(page);
+  await b(page, "Save quote").click();
+  await f(page, "Dealer name").fill("Harbor Motors");
+  await f(page, "Vehicle").fill("Civic");
+  await review(page).check();
+  await b(page, "Save offer").click();
+  await page.getByRole("button", { name: /Review Harbor Motors/ }).click();
+  await expect(dialog(page).getByRole("link", { name: /Dealer visit sheet|Estimate payments/ })).toHaveCount(0);
+  await dialog(page).getByRole("link", { name: orderName }).click();
+  await expect(f(page, "Buyer’s order total")).toHaveValue("30395");
+  await expect(page.locator("main")).toContainText("Dealer financing required");
+  await expect(b(page, "Copy quote")).toHaveCount(0);
+  const print = await printedText(page, 1);
+  expect(print).toMatch(/dealer financing required/i);
+  expect(print).not.toMatch(/cash total|30,395|895\.00/i);
+  await expectAccessible(page);
+  await b(page, "Check a loan contract").click();
+  await expect(page.locator("main")).toContainText("Dealer financing required");
+  await expect(page.locator("main")).toContainText("The order is $895.00 above the quote");
+  await b(page, "Back to visit").click();
+  await expect(f(page, "Buyer’s order total")).toHaveValue("30395");
+});
+
+test("a financing-only order shortcut stays closed while cost or eligibility conditions are unresolved", async ({ page }) => {
+  for (const extra of ["County tax will be collected separately.", "Must also trade in a vehicle.",
+    "Cash buyers pay a 3% surcharge.", "Minimum amount financed $25,000."]) {
+    await start(page, financingOnly + " " + extra);
+    await expect(dialog(page).getByRole("button", { name: /Check (financing-only|buyer’s) order/ })).toHaveCount(0);
+    await expect(b(page, "Save to garage")).toBeVisible();
+    page.once("dialog", (event) => event.accept());
+    await page.keyboard.press("Escape");
+  }
+});

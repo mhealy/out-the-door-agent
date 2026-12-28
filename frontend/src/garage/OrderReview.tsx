@@ -86,7 +86,7 @@ export function OrderLines({ titleId = "order-lines", sheet, marks, additions, c
       </button>
     </div>
     <div className="split sum">
-      <span>Written quote total</span>
+      <span>{sheet.financingRequired ? "Total with dealer financing" : "Written quote total"}</span>
       <strong>{money(sheet.total, true)}</strong>
     </div>
     <p className="hint">Before trade-in, down payment or interest. {sheet.validity}</p>

@@ -80,8 +80,9 @@ export default function LoanContract({ visitId, onBack }: {
   const changed = !source || !original || source.basis !== original.basis || source.kind !== original.kind ||
     (fixed && source.fields.price !== fields.price);
   const data = changed ? undefined : submitted?.result;
-  const entry = source?.kind === "cash" ? entries.find((e) => "quote:" + e.offer.id === source.id) : null;
-  const sheet = entry && prepareSheet(entry, report.as_of, sample);
+  const quoted = source?.kind === "cash" || source?.kind === "finance";
+  const entry = quoted ? entries.find((e) => "quote:" + e.offer.id === source.id) : null;
+  const sheet = entry && prepareSheet(entry, report.as_of, sample, source?.kind === "finance" ? "finance" : "cash");
   const session = sessionFor(visits, plan.id, entry?.offer.id);
   const order = sheet && source?.basis && !changed ? assessVisit(sheet, source.basis, session, plan.budget) : null;
   const findings = [...order?.findings ?? []];
@@ -91,7 +92,7 @@ export default function LoanContract({ visitId, onBack }: {
       question: "Can you confirm the latest itemized total and all price conditions?",
     });
   }
-  const backPath = link("/financing") + (entry ? "&offer=" + encodeURIComponent(entry.offer.id) : "");
+  const backPath = link("/financing") + (entry && source?.kind === "cash" ? "&offer=" + encodeURIComponent(entry.offer.id) : "");
   // Disclosure checks are explicit submissions. A resuming tab, reconnect
   // or purchase recheck must never submit these figures a second time.
   useEffect(() => () => active.current?.abort(), [changed]);
@@ -157,7 +158,7 @@ export default function LoanContract({ visitId, onBack }: {
         </> : <button className="btn ghost" onClick={() => switchTo("custom")}><RotateCcw/>Start blank</button>}
       </div>
     </div>
-    {!data && !changed && <OrderWarnings findings={findings} quoted={source?.kind === "cash"} overBudget={order?.overBudget}/>}
+    {!data && !changed && <OrderWarnings findings={findings} quoted={quoted} overBudget={order?.overBudget}/>}
     {changed || !source ? <section className="card pause">
       <Alert>The starting point changed or is no longer available. Recheck the price and terms before comparing this contract.</Alert>
       {modified && <button className="btn primary" onClick={detach}>
@@ -166,7 +167,7 @@ export default function LoanContract({ visitId, onBack }: {
       {source && <button className="btn ghost" onClick={() => switchTo(source.id)}>Start from the current offer</button>}
     </section> : submitted && data ?
       <ContractReport input={submitted.input} check={data} asOf={report.as_of} description={source.description}
-        findings={findings} orderChange={order?.change} overBudget={order?.overBudget} quoted={source.kind === "cash" || source.kind === "finance"}
+        findings={findings} orderChange={order?.change} overBudget={order?.overBudget} quoted={quoted}
         practice={source.kind === "practice" || (sample && source.kind !== "custom")} /> :
       <DisclosureForm fields={fields} update={(patch) => { markModified(true); edit({ ...fields, ...patch }); }}
         option={source.kind === "option"} fixed={fixed}
@@ -183,7 +184,7 @@ export default function LoanContract({ visitId, onBack }: {
           <p>{source.kind === "cash" ? "Confirm the cash price also applies with financing." : "Confirm the exact financing conditions."}
             {" "}This starts from the reviewed quote.</p>
           {entry && !onBack && !modified && <Link className="text-btn" to={visitPath(plan.id, entry.offer.id)}>
-            {session ? "Return to order check" : "Check buyer’s order"}
+            {session ? "Return to order check" : source.kind === "finance" ? "Check financing-only order" : "Check buyer’s order"}
           </Link>}
         </div>}
       </DisclosureForm>}

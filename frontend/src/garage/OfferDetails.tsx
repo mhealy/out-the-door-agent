@@ -44,7 +44,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
       kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
     })}/>;
   if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} affected={affected} entries={entries} stale={stale} commit={commit}/>;
-  const finish = !sample && needsOnlyReview(offer, check);
+  const finish = !sample && (needsOnlyReview(offer, check) || !!check.finance_review);
   if ((panel.kind === "details" || panel.kind === "verify") && stale) return <Modal title={entry.dealer} onClose={close}>
     <div className="modal-body stack"><Pending>Rechecking this offer…</Pending>
       <p>Close and reopen the offer if you changed it in another tab.</p>
@@ -131,17 +131,28 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
       </div>
       <DealerRequests check={check}/>
       {finish ? <section className="inset stack">
-        <h3>One check left</h3>
-        <p>The figures add up. Check the original quote before including this price in comparisons.</p>
+        <h3>{check.finance_review ? "Dealer financing required" : "One check left"}</h3>
+        <p>{check.finance_review
+          ? "Review the original to check a buyer’s order under this condition. This price stays out of cash rankings."
+          : "The figures add up. Check the original quote before including this price in comparisons."}</p>
         <button className="btn primary" onClick={() => show({ ...panel, kind: "verify" })}>
           <ClipboardCheck/>Review and confirm
         </button>
       </section> : <ReviewIssues check={check}/>}
       {!sample && <ContactHistory entry={entry} original={original} show={show} commit={commit} key={original.revision}/> }
       {!check.rank && asOf && <PocketDisclosure card={questionCard(sample, asOf, check)}/>}
-      {check.finance_price && <Link className="text-btn" to={`/financing/discount?plan=${original.id}&offer=${offer.id}`} onClick={close}>
-        <Tag/>Check the financing discount
-      </Link>}
+      {check.finance_price && !pendingReply && <section className="inset stack">
+        <h3>Dealer financing required</h3>
+        <p>Compare the order at {money(check.finance_price, true)} only if you plan to use the dealer’s lender. Interest and loan fees are separate.</p>
+        <div className="button-line">
+          <Link className="btn tinted" to={visitPath(original.id, offer.id)} onClick={close}>
+            <ClipboardCheck/>Check financing-only order
+          </Link>
+          <Link className="text-btn" to={`/financing/discount?plan=${original.id}&offer=${offer.id}`} onClick={close}>
+            <Tag/>Check the financing discount
+          </Link>
+        </div>
+      </section>}
       {entry.history.length > 0 && <RevisionReview key={"history-" + entry.updated} entry={entry}/>}
       {quote && <QuoteBreakdown quote={quote} check={check} key={entry.updated}
         revision={!sample && <button className="text-btn" onClick={() => show({

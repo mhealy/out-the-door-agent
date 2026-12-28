@@ -25,6 +25,7 @@ const check = z.object({
   rank: z.number().int().min(1).max(25).nullable(),
   calculated_total: signed, difference: signed, delta_from_listing: signed, budget_remaining: signed,
   finance_price: money.optional(),
+  finance_review: z.boolean().optional(),
   subtotals: z.object({ dealer: money, government: money, addon: money, optional: money, credit: money }),
   issues: z.array(issue), evidence: z.record(z.string(), z.string()),
   evidence_locations: z.record(z.string(), z.object({
@@ -158,20 +159,34 @@ function matches(row: Check, offer: Listing["offer"], asOf: string, budget: stri
   const delta = quote?.claimed_otd && offer.advertised_price
     ? cents(quote.claimed_otd) - cents(offer.advertised_price) : null;
   if (delta !== (row.delta_from_listing == null ? null : cents(row.delta_from_listing))) return false;
-  if (!eligible && row.finance_price == null) return displayedCosts(quote, row);
-  if (!quote?.reviewed || !quote.claimed_otd || !reconciledCosts(quote, row) ||
+  if (!eligible && row.finance_price == null && !row.finance_review) return displayedCosts(quote, row);
+  if (!quote?.claimed_otd || !reconciledCosts(quote, row) ||
       (row.valid_through && row.valid_through < asOf) ||
       (quote.expires_on && (!row.valid_through || row.valid_through > quote.expires_on))) return false;
+  if (row.finance_review) {
+    const codes = row.issues.map(({ code }) => code);
+    return !quote.reviewed && row.finance_price == null && financeOnly(quote, row) &&
+      codes.length === 2 && codes.includes("conditional") && codes.includes("review");
+  }
+  if (!quote.reviewed) return false;
   if (eligible) {
     const remaining = budget ? cents(budget) - cents(quote.claimed_otd) : null;
     return row.effective_terms === "cash" && quote.terms === "cash" &&
       !row.restrictions?.length && row.finance_price == null &&
       remaining === (row.budget_remaining == null ? null : cents(row.budget_remaining));
   }
-  return row.status === "conditional" && row.effective_terms === "finance" &&
+  return reviewedFinancePrice(quote, row);
+}
+
+function financeOnly(quote: Quote, row: Check) {
+  return row.status === "conditional" && row.rank === null && row.effective_terms === "finance" &&
     quote.terms !== "trade" && quote.terms !== "other" &&
-    row.restrictions?.length === 1 && row.restrictions[0] === "finance" &&
-    row.issues.every((item) => item.code === "conditional") &&
+    row.restrictions?.length === 1 && row.restrictions[0] === "finance";
+}
+
+export function reviewedFinancePrice(quote: Quote, row: Check) {
+  return quote.reviewed && !!quote.claimed_otd && financeOnly(quote, row) && !row.finance_review &&
+    row.issues.length === 1 && row.issues[0].code === "conditional" &&
     row.finance_price != null && cents(row.finance_price) === cents(quote.claimed_otd);
 }
 

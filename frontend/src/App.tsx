@@ -256,8 +256,12 @@ function Workspace() {
     entries: plan.listings.map((item, i) => ({ ...item, check: report.data!.results[i] })),
   } : null;
   const selected = params.get("offer");
-  const visitOffer = pathname === "/visit" && explicitId === plan?.id && selected &&
-    plan.listings.some((item) => item.offer.id === selected) ? selected : null;
+  const visitOffer = pathname === "/visit" && explicitId === plan?.id && selected && !replies.affected.includes(selected)
+    ? checked?.entries.find((entry) => entry.offer.id === selected) : undefined;
+  // Keep the car in context without injecting a conditional price into
+  // the calculator for reviewed cash quotes.
+  const financePath = link(visitOffer?.check.finance_price ? "/financing/discount" : "/financing") +
+    (visitOffer ? "&offer=" + encodeURIComponent(visitOffer.offer.id) : "");
   return <>
     <a className="skip" href="#main" onClick={(event) => {
       event.preventDefault();
@@ -272,7 +276,7 @@ function Workspace() {
         </Link>
         <nav className="main-nav" aria-label="Main">
           {pages.filter(({ path }) => path !== "/agent" || isAgent).map(({ path, name, icon: Icon }) =>
-            <NavLink to={link(path) + (visitOffer && path === "/financing" ? "&offer=" + encodeURIComponent(visitOffer) : "")} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
+            <NavLink to={path === "/financing" ? financePath : link(path)} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
         </nav>
         <div className="nav-tools">
           {!isAgent && <div className="inbox-control">

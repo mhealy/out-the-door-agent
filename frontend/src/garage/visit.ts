@@ -1,4 +1,5 @@
 import { amountSchema, cents, chargeLabels } from "./model";
+import { reconciledCosts, reviewedFinancePrice } from "./review";
 import { dateText, money } from "./ui";
 import { referenceKey } from "./vehicleReference";
 import type { Entry } from "./workspace";
@@ -17,11 +18,14 @@ export function orderDifference(quoted: string, supplied: string): number | null
 
 export const visitPath = (plan: string, offer: string) => `/visit?plan=${plan}&offer=${offer}`;
 
-export function prepareSheet(entry: Entry, asOf: string, sample: boolean) {
+export function prepareSheet(entry: Entry, asOf: string, sample: boolean, terms: "cash" | "finance" = "cash") {
   const { check, dealer, vehicle, color, offer } = entry;
   const { quote, reference } = offer;
-  if (check.status !== "ready" || !check.rank || !quote?.reviewed ||
-      !quote.selling_price || !quote.claimed_otd) return null;
+  if (check.id !== offer.id || !quote?.reviewed || !quote.selling_price || !quote.claimed_otd ||
+      (check.valid_through && check.valid_through < asOf) || (quote.expires_on && quote.expires_on < asOf) ||
+      !reconciledCosts(quote, check)) return null;
+  if (terms === "finance" ? !reviewedFinancePrice(quote, check) :
+      check.status !== "ready" || !check.rank || check.effective_terms !== "cash" || quote.terms !== "cash") return null;
 
   const lines = [{
     name: "Selling price", detail: "", cost: money(quote.selling_price, true),
@@ -45,6 +49,7 @@ export function prepareSheet(entry: Entry, asOf: string, sample: boolean) {
   // leave out the budget, other offers, quote text, and the buyer's notes.
   return {
     dealer, vehicle, color, reference, sample, asOf, lines, excluded, total: quote.claimed_otd,
+    ...(terms === "finance" ? { financingRequired: true as const } : {}),
     ...(!sample && (entry.quoteAt || entry.updated) ? { recorded: entry.quoteAt || entry.updated } : {}),
     validity: check.valid_through ? `Valid through ${dateText(check.valid_through)}` : "Confirm when this price expires.",
   };
@@ -61,8 +66,9 @@ export function versionLabel(recorded?: string) {
 }
 
 export function sheetText(sheet: Sheet) {
+  const heading = sheet.financingRequired ? "Dealer financing required" : "Written cash quote";
   return [
-    `${sheet.sample ? "Sample · " : ""}Written cash quote · Checked ${dateText(sheet.asOf)}`,
+    `${sheet.sample ? "Sample · " : ""}${heading} · Checked ${dateText(sheet.asOf)}`,
     ...(sheet.recorded ? [versionLabel(sheet.recorded)] : []),
     sheet.dealer,
     [sheet.vehicle, sheet.color, sheet.reference].filter(Boolean).join(" · "),

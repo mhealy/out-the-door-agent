@@ -15,39 +15,39 @@ VIN = "1TEST2345T0000001"
 
 def ad(**changes) -> Ad:
     return Ad.model_validate(
-        dict(
-            listing_id="7362",
-            dealer_id="summit-west",
-            dealer="Summit",
-            vin=VIN,
-            stock="S-216",
-            year=2026,
-            make="Alder",
-            model="Cove",
-            trim="Touring",
-            condition="new",
-            price="29870",
-            price_terms="unconditional",
-            distance_miles=16.0,
-            distance_basis="sample",
-            features=["heated seats"],
-            updated_at=NOW - timedelta(hours=12),
-            availability="listed",
-        )
+        {
+            "listing_id": "7362",
+            "dealer_id": "summit-west",
+            "dealer": "Summit",
+            "vin": VIN,
+            "stock": "S-216",
+            "year": 2026,
+            "make": "Alder",
+            "model": "Cove",
+            "trim": "Touring",
+            "condition": "new",
+            "price": "29870",
+            "price_terms": "unconditional",
+            "distance_miles": 16.0,
+            "distance_basis": "sample",
+            "features": ["heated seats"],
+            "updated_at": NOW - timedelta(hours=12),
+            "availability": "listed",
+        }
         | changes
     )
 
 
 def filters(**changes) -> Filters:
     return Filters.model_validate(
-        dict(
-            zip_code="77002",
-            radius=25,
-            condition="new",
-            choices=[dict(make="Alder", model="Cove", trim="Touring")],
-            price_limit="31000",
-            required=["heated seats"],
-        )
+        {
+            "zip_code": "77002",
+            "radius": 25,
+            "condition": "new",
+            "choices": [{"make": "Alder", "model": "Cove", "trim": "Touring"}],
+            "price_limit": "31000",
+            "required": ["heated seats"],
+        }
         | changes
     )
 
@@ -55,60 +55,64 @@ def filters(**changes) -> Filters:
 @pytest.mark.parametrize(
     ("fields", "limits", "group"),
     [
-        (dict(distance_miles=25, price="31000"), {}, "match"),
-        (dict(price="31000.01"), {}, "outside"),
-        (dict(price="31000"), dict(under_price=True), "outside"),
-        (dict(price="30999.99"), dict(under_price=True), "match"),
-        (dict(distance_miles=25), dict(under_radius=True), "outside"),
-        (dict(distance_miles=25.0000001), {}, "outside"),
-        (dict(distance_miles=None, distance_basis=None), {}, "check"),
-        (dict(dealer=None), {}, "check"),
-        (dict(stock=None), {}, "match"),
-        (dict(stock=None, vin=None), {}, "check"),
-        (dict(features=[]), {}, "check"),
-        (dict(features=["heated steering wheel"]), {}, "check"),
-        (dict(features=[], absent_features=["heated seats"]), {}, "outside"),
-        (dict(features=[], distance_miles=26), {}, "outside"),
-        (dict(price=None, msrp="22000"), {}, "check"),
+        ({"distance_miles": 25, "price": "31000"}, {}, "match"),
+        ({"price": "31000.01"}, {}, "outside"),
+        ({"price": "31000"}, {"under_price": True}, "outside"),
+        ({"price": "30999.99"}, {"under_price": True}, "match"),
+        ({"distance_miles": 25}, {"under_radius": True}, "outside"),
+        ({"distance_miles": 25.0000001}, {}, "outside"),
+        ({"distance_miles": None, "distance_basis": None}, {}, "check"),
+        ({"dealer": None}, {}, "check"),
+        ({"stock": None}, {}, "match"),
+        ({"stock": None, "vin": None}, {}, "check"),
+        ({"features": []}, {}, "check"),
+        ({"features": ["heated steering wheel"]}, {}, "check"),
+        ({"features": [], "absent_features": ["heated seats"]}, {}, "outside"),
+        ({"features": [], "distance_miles": 26}, {}, "outside"),
+        ({"price": None, "msrp": "22000"}, {}, "check"),
         (
-            dict(price="28900", price_terms="conditional", price_note="Trade required"),
+            {
+                "price": "28900",
+                "price_terms": "conditional",
+                "price_note": "Trade required",
+            },
             {},
             "check",
         ),
-        (dict(price="28900", price_terms="unknown"), {}, "check"),
-        (dict(price="28900", price_terms="unknown"), dict(price_limit=None), "match"),
-        (dict(price="33000"), dict(price_basis="otd"), "check"),
-        (dict(price="27999"), dict(price_basis="otd"), "check"),
-        (dict(trim=None), {}, "check"),
-        (dict(trim="Touring Plus"), {}, "outside"),
-        (dict(mileage=25_000), dict(max_mileage=25_000), "match"),
-        (dict(mileage=25_001), dict(max_mileage=25_000), "outside"),
-        (dict(mileage=None), dict(max_mileage=25_000), "check"),
-        (dict(condition="used", certified=True), dict(condition="used"), "match"),
-        (dict(condition="used", certified=True), dict(condition="cpo"), "match"),
-        (dict(condition="used", certified=None), dict(condition="cpo"), "check"),
-        (dict(condition="used", certified=False), dict(condition="cpo"), "outside"),
-        (dict(condition="new"), dict(condition="cpo"), "outside"),
-        (dict(availability="sold"), {}, "outside"),
-        (dict(availability="removed"), {}, "outside"),
-        (dict(availability="in_transit"), {}, "check"),
-        (dict(availability="unknown"), {}, "check"),
-        (dict(updated_at=None), {}, "check"),
-        (dict(updated_at=NOW - timedelta(days=30)), {}, "check"),
-        (dict(updated_at=NOW - timedelta(hours=48)), {}, "check"),
-        (dict(updated_at=NOW + timedelta(hours=1)), {}, "check"),
-        (dict(exterior="Midnight Gray"), dict(exterior="grey"), "match"),
-        (dict(exterior="Redwood"), dict(exterior="red"), "outside"),
-        (dict(interior="Textured Black"), dict(avoid_interior="red"), "match"),
-        (dict(interior=None), dict(avoid_interior="red"), "check"),
-        (dict(interior="Red/Black"), dict(avoid_interior="red"), "outside"),
-        (dict(exterior="Blue"), dict(choices=[dict(trim="Blue")]), "outside"),
-        (dict(stock="S-216"), dict(reference="S-216"), "match"),
-        (dict(stock="S-216"), dict(reference="216"), "outside"),
-        (dict(stock="S-216"), dict(reference=VIN), "match"),
-        (dict(body="SUV"), dict(body="SUV"), "match"),
-        (dict(body="Sedan"), dict(body="SUV"), "outside"),
-        (dict(body=None), dict(body="SUV"), "check"),
+        ({"price": "28900", "price_terms": "unknown"}, {}, "check"),
+        ({"price": "28900", "price_terms": "unknown"}, {"price_limit": None}, "match"),
+        ({"price": "33000"}, {"price_basis": "otd"}, "check"),
+        ({"price": "27999"}, {"price_basis": "otd"}, "check"),
+        ({"trim": None}, {}, "check"),
+        ({"trim": "Touring Plus"}, {}, "outside"),
+        ({"mileage": 25_000}, {"max_mileage": 25_000}, "match"),
+        ({"mileage": 25_001}, {"max_mileage": 25_000}, "outside"),
+        ({"mileage": None}, {"max_mileage": 25_000}, "check"),
+        ({"condition": "used", "certified": True}, {"condition": "used"}, "match"),
+        ({"condition": "used", "certified": True}, {"condition": "cpo"}, "match"),
+        ({"condition": "used", "certified": None}, {"condition": "cpo"}, "check"),
+        ({"condition": "used", "certified": False}, {"condition": "cpo"}, "outside"),
+        ({"condition": "new"}, {"condition": "cpo"}, "outside"),
+        ({"availability": "sold"}, {}, "outside"),
+        ({"availability": "removed"}, {}, "outside"),
+        ({"availability": "in_transit"}, {}, "check"),
+        ({"availability": "unknown"}, {}, "check"),
+        ({"updated_at": None}, {}, "check"),
+        ({"updated_at": NOW - timedelta(days=30)}, {}, "check"),
+        ({"updated_at": NOW - timedelta(hours=48)}, {}, "check"),
+        ({"updated_at": NOW + timedelta(hours=1)}, {}, "check"),
+        ({"exterior": "Midnight Gray"}, {"exterior": "grey"}, "match"),
+        ({"exterior": "Redwood"}, {"exterior": "red"}, "outside"),
+        ({"interior": "Textured Black"}, {"avoid_interior": "red"}, "match"),
+        ({"interior": None}, {"avoid_interior": "red"}, "check"),
+        ({"interior": "Red/Black"}, {"avoid_interior": "red"}, "outside"),
+        ({"exterior": "Blue"}, {"choices": [{"trim": "Blue"}]}, "outside"),
+        ({"stock": "S-216"}, {"reference": "S-216"}, "match"),
+        ({"stock": "S-216"}, {"reference": "216"}, "outside"),
+        ({"stock": "S-216"}, {"reference": VIN}, "match"),
+        ({"body": "SUV"}, {"body": "SUV"}, "match"),
+        ({"body": "Sedan"}, {"body": "SUV"}, "outside"),
+        ({"body": None}, {"body": "SUV"}, "check"),
     ],
 )
 def test_evidence_boundaries(fields, limits, group):
@@ -125,17 +129,21 @@ def test_evidence_boundaries(fields, limits, group):
 def test_alternatives_are_not_a_cartesian_product():
     criteria = filters(
         choices=[
-            dict(
-                min_year=2025, max_year=2025, make="Alder", model="Cove", trim="Limited"
-            ),
-            dict(
-                min_year=2026,
-                max_year=2026,
-                make="Alder",
-                model="Cove",
-                trim="SEL Convenience",
-            ),
-            dict(make="Briar", model="Coast"),
+            {
+                "min_year": 2025,
+                "max_year": 2025,
+                "make": "Alder",
+                "model": "Cove",
+                "trim": "Limited",
+            },
+            {
+                "min_year": 2026,
+                "max_year": 2026,
+                "make": "Alder",
+                "model": "Cove",
+                "trim": "SEL Convenience",
+            },
+            {"make": "Briar", "model": "Coast"},
         ]
     )
     for year, trim, expected in [
@@ -182,7 +190,7 @@ def test_ad_and_example_total_are_independent_and_money_keeps_its_cents():
             row,
             filters(price_basis="otd", under_price=True),
             NOW,
-            example_total=Decimal("31000"),
+            example_total=Decimal(31000),
         ).group
         == "outside"
     )
@@ -228,7 +236,7 @@ def test_four_seller_exercise(price_basis, required, radius, matches, check, out
         required=["heated seats"] if required else [],
         preferred=[] if required else ["heated seats"],
     )
-    totals = {"S": Decimal("30970"), "W": Decimal("30795"), "B": Decimal("32040")}
+    totals = {"S": Decimal(30970), "W": Decimal(30795), "B": Decimal(32040)}
     report = search_ads(ads, plan, NOW, example_totals=totals)
     assert "".join(x.ad.dealer for x in report.rows if x.group == "match") == matches
     for group, names in [("check", check), ("outside", outside)]:
@@ -252,12 +260,12 @@ def test_repeated_rows_same_car_two_dealers_and_two_distinct_stock_namespaces():
 @pytest.mark.parametrize(
     "changes",
     [
-        dict(price="30400"),
-        dict(listing_id="another", price="30400"),
-        dict(vin="1TEST2345T0000002", stock="S-217"),
-        dict(vin="1TEST2345T0000002", listing_id="new-id"),
-        dict(availability="sold"),
-        dict(dealer="Summit North"),
+        {"price": "30400"},
+        {"listing_id": "another", "price": "30400"},
+        {"vin": "1TEST2345T0000002", "stock": "S-217"},
+        {"vin": "1TEST2345T0000002", "listing_id": "new-id"},
+        {"availability": "sold"},
+        {"dealer": "Summit North"},
     ],
 )
 def test_conflicting_seller_evidence_never_picks_cheapest_or_most_recent(changes):

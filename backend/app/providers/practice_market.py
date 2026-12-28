@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import ClassVar
 
 from app.domain.dealer_search import Ad, InventoryPage, Lookup
 from app.providers.dealer_feed import utcnow
@@ -13,10 +14,10 @@ PRACTICE_ZIP = "77002"
 class PracticeMarket:
     # Independent fictional replies for the eight #57 exercises. No feed can
     # set these amounts. They never enter the garage or cash-quote ranking.
-    example_totals = {
-        "B-114": Decimal("32040"),
-        "S-216": Decimal("30970"),
-        "W-428": Decimal("30795"),
+    example_totals: ClassVar[dict[str, Decimal]] = {
+        "B-114": Decimal(32040),
+        "S-216": Decimal(30970),
+        "W-428": Decimal(30795),
     }
 
     def __init__(self, now: Callable[[], datetime] = utcnow):
@@ -40,30 +41,30 @@ class PracticeMarket:
         ):
             ads.append(
                 Ad.model_validate(
-                    dict(
-                        dealer=dealer,
-                        dealer_id=dealer.casefold().replace(" ", "-"),
-                        listing_id=stock,
-                        stock=stock,
-                        city="Houston",
-                        state="TX",
-                        year=2026,
-                        make="Alder",
-                        model="Cove",
-                        trim="Touring",
-                        condition="new",
-                        body="SUV",
-                        mileage=7 + len(ads),
-                        price=price,
-                        price_terms="unconditional" if price else "unknown",
-                        exterior=exterior,
-                        interior="Charcoal",
-                        features=features,
-                        distance_miles=distance,
-                        distance_basis="sample" if distance is not None else None,
-                        updated_at=origin - timedelta(minutes=45 * (len(ads) + 1)),
-                        availability="listed",
-                    )
+                    {
+                        "dealer": dealer,
+                        "dealer_id": dealer.casefold().replace(" ", "-"),
+                        "listing_id": stock,
+                        "stock": stock,
+                        "city": "Houston",
+                        "state": "TX",
+                        "year": 2026,
+                        "make": "Alder",
+                        "model": "Cove",
+                        "trim": "Touring",
+                        "condition": "new",
+                        "body": "SUV",
+                        "mileage": 7 + len(ads),
+                        "price": price,
+                        "price_terms": "unconditional" if price else "unknown",
+                        "exterior": exterior,
+                        "interior": "Charcoal",
+                        "features": features,
+                        "distance_miles": distance,
+                        "distance_basis": "sample" if distance is not None else None,
+                        "updated_at": origin - timedelta(minutes=45 * (len(ads) + 1)),
+                        "availability": "listed",
+                    }
                     | other
                 )
             )
@@ -136,16 +137,16 @@ class PracticeMarket:
             msrp="31450",
             interior=None,
         )
-        shared = dict(
-            make="Briar",
-            model="Coast",
-            trim="Sport",
-            year=2024,
-            condition="used",
-            vin="1TEST2345R0000012",
-            certified=True,
-            mileage=21024,
-        )
+        shared = {
+            "make": "Briar",
+            "model": "Coast",
+            "trim": "Sport",
+            "year": 2024,
+            "condition": "used",
+            "vin": "1TEST2345R0000012",
+            "certified": True,
+            "mileage": 21024,
+        }
         add("Elm Park", "E-814", 6, "26750", "Blue", ["Heated seats", "AWD"], **shared)
         add("Pine Ridge", "P-851", 17, "26950", "Blue", ["AWD"], **shared)
         add(

@@ -116,21 +116,21 @@ async def test_missing_values_cannot_be_silently_filled_in(tmp_path):
 @pytest.mark.parametrize(
     "changes",
     [
-        dict(updated_at="2026-01-01"),
-        dict(updated_at="2026-12-20T10:00:10"),
-        dict(updated_at="1700000000"),
-        dict(mileage="-1"),
-        dict(dealer_zip="9021"),
-        dict(url="http://example.test"),
-        dict(price="44,000"),
-        dict(price="-2"),
-        dict(condition="custom"),
-        dict(price_terms="unconditional"),
-        dict(certified="maybe"),
-        dict(features="All-Wheel Drive|sunroof"),
-        dict(vin="INVALID"),
-        dict(dealer="Private\nDealer"),
-        dict(dealer="=" * 121),
+        {"updated_at": "2026-01-01"},
+        {"updated_at": "2026-12-20T10:00:10"},
+        {"updated_at": "1700000000"},
+        {"mileage": "-1"},
+        {"dealer_zip": "9021"},
+        {"url": "http://example.test"},
+        {"price": "44,000"},
+        {"price": "-2"},
+        {"condition": "custom"},
+        {"price_terms": "unconditional"},
+        {"certified": "maybe"},
+        {"features": "All-Wheel Drive|sunroof"},
+        {"vin": "INVALID"},
+        {"dealer": "Private\nDealer"},
+        {"dealer": "=" * 121},
     ],
 )
 async def test_row_problem_marks_partial_and_cannot_leak_bad_input(tmp_path, changes):
@@ -198,7 +198,7 @@ async def test_practice_cars_have_fixed_origin_and_use_the_same_screening_policy
     filters = Filters(
         zip_code="77002",
         radius=25,
-        choices=[dict(make="Alder", model="Cove", trim="Touring")],
+        choices=[{"make": "Alder", "model": "Cove", "trim": "Touring"}],
         condition="new",
         price_basis="otd",
         price_limit="31000",
@@ -210,7 +210,7 @@ async def test_practice_cars_have_fixed_origin_and_use_the_same_screening_policy
     assert result.extend_to == 28
     assert next(
         r.example_total for r in result.rows if r.ad.stock == "B-114"
-    ) == Decimal("32040")
+    ) == Decimal(32040)
     assert all(
         r.ad.updated_at <= NOW - timedelta(minutes=1)
         for r in result.rows

@@ -59,14 +59,21 @@ and data out of Git, frontend builds, screenshots and public issues.
    resolve a match. Check a radius, an equipment preference or the previous
    model year. Each preview uses the same ads. Applying an edit reruns the
    search. The dealer file may have changed. A commercial lookup requires
-   another review. Comparing two or three ads does not rank written quotes.
-6. Open **Review car** on an eligible practice or save-enabled partner
+   another review.
+6. Sort the ads on screen by fit, distance, advertised price, mileage or
+   update time. Matches stay together. **Lowest ad** puts prices with
+   unknown terms or conditions after unconditional prices in each group.
+   **Compare** two or three ads to see what each seller actually reports
+   about your priorities. **Show differences only** keeps price conditions
+   and seller identities visible. Sorting and comparing cost no provider
+   calls and have no effect on the ranking of written quotes.
+7. Open **Review car** on an eligible practice or save-enabled partner
    listing. Check the dealer, VIN or stock number, amount and conditions.
    A changed listing needs another review. A different car, removed stock,
    conflicting seller ads, a failed refresh or partial coverage stops the save.
    A report can contain multiple sellers for one VIN or reused stock numbers.
    Each seller is a separate offer.
-7. Choose a purchase or create one, check the unsent text and save. The app
+8. Choose a purchase or create one, check the unsent text and save. The app
    rechecks the file again. When the dealer replies, open that offer and
    choose **Add quote**. Review the evidence before comparison. Updates to
    the inventory file cannot overwrite a saved offer, a written price or its

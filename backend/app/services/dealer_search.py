@@ -11,6 +11,7 @@ from app.domain.dealer_search import (
     Ad,
     Alternative,
     Candidate,
+    Equipment,
     Filters,
     Group,
     Results,
@@ -92,19 +93,10 @@ def evaluate(
         else:
             conflicts.append(f"Different {name}.")
 
-    fresh = bool(ad.updated_at and now - FRESH_FOR < ad.updated_at <= now)
-    if not ad.updated_at or ad.updated_at > now:
-        missing.append("No reliable listing update time.")
-    elif not fresh:
-        missing.append("Listing is at least 48 hours old. Recheck with the dealer.")
     if ad.availability in ("sold", "removed"):
         conflicts.append(
             "Reported sold." if ad.availability == "sold" else "Listing removed."
         )
-    elif ad.availability == "in_transit":
-        missing.append("In transit. Confirm the arrival date.")
-    elif ad.availability == "unknown":
-        missing.append("Listing status unknown.")
 
     if f.condition != "any":
         desired = "used" if f.condition == "cpo" else f.condition
@@ -168,19 +160,23 @@ def evaluate(
 
     present = {feature_name(x) for x in ad.features}
     absent = {feature_name(x) for x in ad.absent_features}
-    for name in f.required:
+    equipment: dict[str, Equipment] = {}
+    for name in f.required + f.avoided + f.preferred:
         key = feature_name(name)
-        if key in absent:
+        equipment[name] = (
+            "listed" if key in present else "absent" if key in absent else "unknown"
+        )
+    for name in f.required:
+        if equipment[name] == "absent":
             conflicts.append(f"Missing {name}.")
-        elif key in present:
+        elif equipment[name] == "listed":
             confirmed.append(name)
         else:
             missing.append(f"Confirm {name}.")
     for name in f.avoided:
-        key = feature_name(name)
-        if key in present:
+        if equipment[name] == "listed":
             conflicts.append(f"Has {name}.")
-        elif key in absent:
+        elif equipment[name] == "absent":
             confirmed.append("No " + name)
         else:
             missing.append(f"Confirm there is no {name}.")
@@ -197,7 +193,17 @@ def evaluate(
             conflicts.append(f"Different {side} color than requested.")
         else:
             confirmed.append(f"{side.title()} color")
-    preferences = [x for x in f.preferred if feature_name(x) in present]
+    # Surface the buyer's price and equipment questions before generic listing gaps.
+    fresh = bool(ad.updated_at and now - FRESH_FOR < ad.updated_at <= now)
+    if not ad.updated_at or ad.updated_at > now:
+        missing.append("No reliable listing update time.")
+    elif not fresh:
+        missing.append("Listing is at least 48 hours old. Recheck with the dealer.")
+    if ad.availability == "in_transit":
+        missing.append("In transit. Confirm the arrival date.")
+    elif ad.availability == "unknown":
+        missing.append("Listing status unknown.")
+    preferences = [x for x in f.preferred if equipment[x] == "listed"]
     return Candidate(
         ad=ad,
         group="outside" if conflicts else "check" if missing else "match",
@@ -205,6 +211,7 @@ def evaluate(
         missing=missing,
         conflicts=conflicts,
         preferences=preferences,
+        equipment=equipment,
         example_total=example_total,
         conflicting_ads=conflicting_ads,
         shared_vin=shared_vin,

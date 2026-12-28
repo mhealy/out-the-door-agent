@@ -20,6 +20,7 @@ from app.domain.buyer import Price
 
 Source = Literal["sample", "dealer", "autodev"]
 Group = Literal["match", "check", "outside"]
+Equipment = Literal["listed", "absent", "unknown"]
 Status = Literal[
     "ok",
     "partial",
@@ -274,6 +275,7 @@ class Candidate(Model):
     missing: list[str]
     conflicts: list[str]
     preferences: list[str]
+    equipment: dict[Name, Equipment] = Field(default_factory=dict)
     reviewable: bool
     shared_vin: bool = False
     conflicting_ads: bool = False

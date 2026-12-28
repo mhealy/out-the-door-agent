@@ -283,6 +283,33 @@ def test_conflicting_seller_evidence_never_picks_cheapest_or_most_recent(changes
     )
 
 
+def test_each_equipment_request_has_a_separate_observation_even_with_unknown_listing_status():
+    row = evaluate(
+        ad(
+            features=["all wheel drive"],
+            absent_features=["Sunroof"],
+            updated_at=None,
+            availability="unknown",
+            price_terms="unknown",
+        ),
+        filters(
+            required=["Heated seats"],
+            preferred=["AWD", "Third row"],
+            avoided=["Sunroof"],
+        ),
+        NOW,
+    )
+    assert row.equipment == {
+        "Heated seats": "unknown",
+        "AWD": "listed",
+        "Third row": "unknown",
+        "Sunroof": "absent",
+    }
+    assert "price" in row.missing[0] and "Heated seats" in row.missing[1]
+    assert any("update time" in gap for gap in row.missing)
+    assert any("status unknown" in gap for gap in row.missing)
+
+
 def test_unknown_price_and_equipment_can_be_asked_about_but_not_a_stale_or_wrong_unit():
     assert evaluate(ad(features=[], price=None), filters(), NOW).reviewable
     for row in [

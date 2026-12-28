@@ -1,14 +1,17 @@
-import { Fragment, useState } from "react";
-import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Split, Undo2 } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Split, Undo2, X } from "lucide-react";
 import { cents, type Plan } from "../garage/model";
-import { dateTimeText, Modal, money } from "../garage/ui";
+import { dateTimeText, money } from "../garage/ui";
 import type { Ad, Adjustment, Candidate, Choice, Filters, Group, Report } from "./api";
 import ModelBrowser from "./ModelBrowser";
 import ChangeFilter from "./ChangeFilter";
 import { applyAdjustment } from "./tradeoffs";
 import { CarArt } from "./CarArt";
 import { duplicates, priceTerms, referenceLine, vehicle } from "./listings";
-import { budgetLabel, sourceName } from "./filters";
+import { sourceName } from "./filters";
+import { adLabel, availability, distance, feeRoom, groupText, identity, moneyGap } from "./facts";
+import { orders, sortShown, type Sort } from "./sort";
+import CompareAds from "./CompareAds";
 
 export const statusText = {
   disabled: "This inventory source is off. Choose a connected source or check an ad yourself.",
@@ -22,31 +25,7 @@ export const statusText = {
   ok: "",
 };
 
-const availability = {
-  sold: "Reported sold", removed: "Listing removed", in_transit: "In transit",
-  listed: "Listed · confirm availability", unknown: "Availability unknown",
-};
-const groupText = { match: "Matches", check: "Needs proof", outside: "Ruled out" };
 const groupIcon = { match: CircleCheck, check: CircleHelp, outside: MinusCircle };
-
-function distance(ad: Ad) {
-  const miles = ad.distance_miles;
-  if (miles === null) return "Distance unknown";
-  if (ad.distance_basis === "sample") return miles + " mi";
-  if (miles === 0 && ad.distance_basis === "zip") return "Same ZIP area";
-  return "≈ " + (miles < 0.1 ? "<0.1" : miles.toFixed(1)) + " mi";
-}
-
-function identity(ad: Ad) {
-  return [ad.certified ? "Certified pre-owned" : ad.condition === "used" ? "Used" : ad.condition === "new" ? "New" : "Condition unknown",
-    ad.mileage === null ? "Mileage unknown" : ad.mileage.toLocaleString("en-US") + " mi", ad.exterior].filter(Boolean).join(" · ");
-}
-
-function moneyGap(limit: string, amount: string, strict: boolean) {
-  const diff = cents(limit) - cents(amount);
-  if (!diff) return strict ? "At your strict limit" : "At your limit";
-  return money(Math.abs(diff) / 100) + (diff < 0 ? " over your limit" : " below your limit");
-}
 
 export function ListingFacts({ row, filters }: { row: Candidate; filters: Filters }) {
   const { ad } = row;
@@ -100,12 +79,13 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
     row.confirmed.filter((x) => !["Vehicle choice", "Ad fits", "Written total fits", "Within radius", "New", "Used"].includes(x))
     : [...row.conflicts, ...row.missing];
   const canAsk = (report.can_save || sample) && row.reviewable;
-  const showGap = filters.price_basis === "otd" && limit && ad.price && !total && ad.price_terms === "unconditional";
+  const allowance = !total && feeRoom(filters, ad);
   const inactive = ad.availability === "removed" || ad.availability === "sold";
-  const ident = [ad.dealer, ad.stock ?? ad.vin].filter(Boolean).join(" ");
-  return <article aria-label={ident || vehicle(ad)} className={"find-card card find-" + group}>
+  const ident = adLabel(ad);
+  return <article aria-label={ident} className={"find-card card find-" + group}>
     <div className="find-card-content">
       <div className="find-visual">
+        {!sample && <span>Illustration</span>}
         <CarArt ad={ad}/>
         <span>{ad.stock ? "Stock " + ad.stock : ad.vin ? "VIN · " + ad.vin.slice(-6) : "No vehicle ID"}</span>
       </div>
@@ -132,7 +112,7 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
         {limit && <span className={cents(total) > cents(limit) || (filters.under_price && cents(total) === cents(limit)) ? "find-over" : ""}>
           {" · "}{moneyGap(limit, total, filters.under_price)}</span>}
       </p>}
-      {showGap && <p>Ad is {moneyGap(limit, ad.price!, filters.under_price)} before taxes and fees.</p>}
+      {allowance && <p>{allowance}</p>}
       {reasons.length > 0 && <p className="find-reasons">
         {group === "match" && <Check size={15} aria-hidden/>}
         {reasons.slice(0, 2).join(group === "match" ? " · " : " ")}
@@ -153,7 +133,7 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
           {!!(row.conflicts.length + row.missing.length) && <ul>{[...row.conflicts, ...row.missing].map((reason) =>
             <li key={reason}>{reason}</li>)}</ul>}
           <p className="hint">{sourceName[report.source]} · Checked {dateTimeText(report.observed_at)}. Confirm availability and all charges before traveling.</p>
-          {!inactive && <DealerLink ad={ad}/>}
+          {canAsk && <DealerLink ad={ad}/>}
         </div>
       </details>
       <div className="button-line">
@@ -169,44 +149,13 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
   </article>;
 }
 
-function CompareAds({ list, filters, close, sample }: {
-  list: Candidate[]; filters: Filters; close: () => void; sample: boolean;
-}) {
-  const facts: [string, (row: Candidate) => string][] = [
-    ["Vehicle", (row) => vehicle(row.ad)], ["Reference", (row) => referenceLine(row.ad) || "Unreported"],
-    ["Advertised", (row) => row.ad.price ? money(row.ad.price) : "Unknown"],
-    ["Price terms", (row) => priceTerms(row.ad)],
-    ["Written total", (row) => row.example_total ? money(row.example_total) + " (example)" : "Not supplied"],
-    ["Distance", (row) => distance(row.ad)], ["Details", (row) => identity(row.ad)],
-    ["Status", (row) => availability[row.ad.availability]],
-    ["Source update", (row) => row.ad.updated_at ? dateTimeText(row.ad.updated_at) : "Unknown"],
-    ["Equipment listed", (row) => row.ad.features.join(", ") || "Unknown"],
-    ["What fits", (row) => row.confirmed.join(", ") || "Unconfirmed"],
-    ["Still needed", (row) => row.missing.join(" ") || "Confirm availability and written terms."],
-    ["Conflicts", (row) => row.conflicts.join(" ") || "None listed"],
-  ];
-  return <Modal title="Compare listings" eyebrow={sample ? "Practice · fictional cars" : "Dealer ads"} onClose={close} wide>
-    <div className="modal-body stack">
-      <div className="find-note">{budgetLabel(filters)}. These ads don’t change the ranked quotes in your garage.</div>
-      {list.some((row) => row.shared_vin) && <p className="find-warning">Check the VIN. Two sellers may be advertising the same vehicle.</p>}
-      <div className="find-compare" style={{ "--columns": list.length } as React.CSSProperties}>
-        <div className="find-columns">{list.map(({ ad }, i) => <strong key={i}>{ad.dealer || vehicle(ad)}</strong>)}</div>
-        {facts.map(([field, read]) => <Fragment key={field}>
-          <h3>{field}</h3>
-          <div className="find-columns">{list.map((row, i) => <p key={i}><span className="sr-only">{row.ad.dealer} </span>{read(row)}</p>)}</div>
-        </Fragment>)}
-      </div>
-    </div>
-    <footer className="modal-actions"><button className="btn primary" onClick={close}>Back to results</button></footer>
-  </Modal>;
-}
-
 export function Results({ report, filters, change: tryOption, undo, review, edit, plan, chooseModels }: {
   report: Report; filters: Filters; change: (option: Adjustment) => void; undo?: { label: string; apply: () => void };
   review: (item: Candidate) => void; edit: () => void; plan?: Plan;
   chooseModels: (vehicles: Choice[]) => void;
 }) {
   const [group, filter] = useState<Group | "leads">("leads");
+  const [sort, order] = useState<Sort>("best");
   const [shortlist, change] = useState<Candidate[]>([]);
   const [compare, show] = useState(false);
   const [explore, preview] = useState(false);
@@ -226,6 +175,8 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const groups = { leads: "All leads", ...groupText };
   const full = shortlist.length === 3;
   const count = shortlist.length;
+  const hasModels = !!catalog?.items.length && !filters.choices.length && !filters.reference && group !== "outside";
+  const remove = (row: Candidate) => change(shortlist.filter((x) => x !== row));
   return <section className="find-list" aria-label="Search results">
     {partial && <div role="status" className="find-caution">
       <strong>Partial results</strong>
@@ -239,11 +190,8 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
         <p>{counts.check > 0 ? counts.check + " " + (counts.check === 1 ? "listing needs" : "listings need") + " proof" :
           leads ? "All current leads meet the selected filters" : "No leads in these results"}<span> · {all} {all === 1 ? "ad" : "ads"} checked</span></p>
       </div>
-      {count >= 2 ? <button type="button" className="btn primary" onClick={() => show(true)}>
-        <Columns2 aria-hidden/>Compare {count} cars</button> : count === 1 ? <span className="find-pick" role="status">Choose one more to compare</span> :
-        options.length ? <button className="text-btn find-explore" onClick={() => preview(true)}>
-          <Split aria-hidden/>Try one change</button> :
-          <span className="find-sort">Preferences first, then distance</span>}
+      {options.length > 0 && <button className="text-btn find-explore" onClick={() => preview(true)}>
+        <Split aria-hidden/>Try one change</button>}
     </div>
     <div className="find-tabs" role="group" aria-label="Show results">
       {(["leads", "match", "check", "outside"] as const).map((key) =>
@@ -251,14 +199,27 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
           {groups[key]} <span>{key === "leads" ? leads : counts[key]}</span>
         </button>)}
     </div>
-    {count > 0 && <div className="find-picks split">
-      <span>{shortlist.map((x) => x.ad.dealer || x.ad.stock).join(" · ")}{full && " · 3 of 3"}</span>
-      <button className="text-btn" onClick={() => change([])}>Clear picks</button>
-    </div>}
-    {catalog?.items.length && !filters.choices.length && !filters.reference && group !== "outside" ?
-      <button className="btn ghost find-browse" onClick={() => openCatalog(true)}>
+    {(visible.length > 1 || hasModels) && <div className="find-order">
+      {hasModels && <button className="btn ghost find-browse" onClick={() => openCatalog(true)}>
         Browse {catalog.models} {catalog.models === 1 ? "model" : "models"}<ArrowRight aria-hidden/>
-      </button> : null}
+      </button>}
+      {visible.length > 1 && <>
+        <p id="find-priority">{group === "leads" && "Matches first · "}
+          {sort === "best" ? "Preferences, then distance" : sort === "price" ? "Unconditional prices first" : "Unknowns last"}</p>
+        <select aria-label="Sort shown ads" aria-describedby="find-priority" value={sort}
+          onChange={(e) => order(e.target.value as Sort)}>
+          {Object.entries(orders).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+        </select>
+      </>}
+    </div>}
+    {count > 0 && <div className="find-picks" role="group" aria-label="Cars to compare">
+      <div className="find-chips">{shortlist.map((row) => <button type="button" key={rows.indexOf(row)}
+        aria-label={"Remove " + adLabel(row.ad)} title={adLabel(row.ad)} onClick={() => remove(row)}>
+        <span>{row.ad.stock || row.ad.dealer || row.ad.vin || vehicle(row.ad)}</span><X aria-hidden size={14}/></button>)}</div>
+      <button type="button" className="text-btn" onClick={() => change([])}>Clear picks</button>
+      {count >= 2 ? <button type="button" className="btn primary" onClick={() => show(true)}>
+        <Columns2 aria-hidden/>Compare {count} cars</button> : <span className="find-pick" role="status">Choose one more to compare</span>}
+    </div>}
     {eligible === 0 && <div className="find-note">
       <p>{filters.price_basis === "otd" && filters.price_limit ? "An ad alone can’t prove an out-the-door total. " : ""}
         {leads ? "Check what’s missing before ruling a car out." : all ? "See the ruled-out cars for the exact conflicts, or edit your filters." :
@@ -270,10 +231,9 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
     </div>}
     {undo && <button type="button" className="text-btn" onClick={undo.apply}><Undo2/>{undo.label}</button>}
     {showing > visible.length && <p className="hint">Showing {visible.length} of {showing}. Narrow your search to see more detail.</p>}
-    {visible.map((row) => <ResultCard key={rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
-      picked={shortlist.includes(row)} full={full} review={() => review(row)} pick={() => change(
-        shortlist.includes(row) ? shortlist.filter((x) => x !== row) : [...shortlist, row],
-      )}/>)}
+    {sortShown(visible, sort).map((row) => <ResultCard key={rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
+      picked={shortlist.includes(row)} full={full} review={() => review(row)}
+      pick={() => shortlist.includes(row) ? remove(row) : change([...shortlist, row])}/>)}
     {!visible.length && (group !== "leads" || !!leads) && <p className="find-empty">No ads in this group.</p>}
     <p className="hint find-bottom">{sourceName[report.source]} · Checked {dateTimeText(report.observed_at)}.
       {" "}{all} distinct {all === 1 ? "ad" : "ads"} · {vins} unique {vins === 1 ? "VIN" : "VINs"} supplied.

@@ -5,7 +5,10 @@ import { blankListing, blankPlan, blankQuote, updateListing, type Listing } from
 import { currentDraft } from "../garage/contact";
 import { reviewOffers } from "../garage/paymentOptions";
 import { candidateSchema, readResults, type Candidate, type Review } from "./api";
-import { addToPurchase, duplicates, importListing, questionChanges } from "./listings";
+import { addToPurchase, duplicates, importListing, priceTerms, questionChanges } from "./listings";
+import { sortShown } from "./sort";
+import { feeRoom } from "./facts";
+import { initialSearch } from "./filters";
 
 const now = "2026-12-23T11:45:00Z";
 const vin = "1TEST2345T0000001";
@@ -134,6 +137,51 @@ describe("permissioned search handoff", () => {
     for (const term of ["30,299", "Must finance", "heated seats", "updated"]) {
       expect(questionChanges(before, after).join(" ").toLowerCase()).toContain(term.toLowerCase());
     }
+  });
+});
+
+describe("sort the ads in view", () => {
+  it("never infers an out-the-door amount or eligibility for a conditional price", () => {
+    const { filters } = initialSearch("sample");
+    const otd = { ...filters, price_basis: "otd" as const, price_limit: "31000" };
+    const ad = ready().candidate!.ad;
+    expect(feeRoom(filters, ad)).toBeNull();
+    expect(feeRoom(otd, ad)).toBe("If this price holds, $1,129.85 is left for taxes and fees.");
+    expect(feeRoom({ ...otd, under_price: true }, ad)).toContain("less than $1,129.85");
+    expect(feeRoom({ ...otd, price_limit: ad.price }, ad)).toBe("Ad is at your limit before taxes and fees.");
+    expect(feeRoom(otd, { ...ad, price: "31000.01" })).toContain("$0.01 over");
+    expect(feeRoom(otd, { ...ad, price: null })).toBeNull();
+    for (const price_terms of ["conditional", "unknown"] as const) {
+      const offer = { ...ad, price_terms, price_note: "See sales team" };
+      expect(feeRoom(otd, offer)).toBeNull();
+      expect(priceTerms(offer)).toBe(price_terms === "conditional" ?
+        "Conditions apply · See sales team" : "Conditions unknown · See sales team");
+    }
+  });
+  function row(price: string | null, changes: Partial<Candidate["ad"]> = {}, match = false): Candidate {
+    const base = ready({ ...changes, price }).candidate!;
+    return match ? { ...base, group: "match", missing: [] } : base;
+  }
+  it("keeps confirmed matches together and unconditional ads first within each group", () => {
+    const noPrice = row(null);
+    const trade = row("15000", { price_terms: "conditional" });
+    const unknown = row("16500", { price_terms: "unknown" });
+    const high = row("20100.50");
+    const low = row("20100.49");
+    const confirmed = row("29800", {}, true);
+    const list = [noPrice, trade, unknown, high, low, confirmed];
+    expect(sortShown(list, "price")).toEqual([confirmed, low, high, trade, unknown, noPrice]);
+    expect(sortShown(list, "best")).toEqual([noPrice, trade, unknown, high, low, confirmed]);
+  });
+  it("puts unknown values last, distinguishes zero and leaves ties in their original order", () => {
+    const empty = row(null, { updated_at: null, mileage: null, distance_miles: null, distance_basis: null });
+    const middle = row("19800", { distance_miles: 4.311, mileage: 0, updated_at: "2026-12-19T05:00:00-07:00" });
+    const near = row("25000", { distance_miles: 0, mileage: 105, updated_at: "2026-12-19T11:59:59Z" });
+    const tie = row("24000", { distance_miles: 0, mileage: 4, updated_at: "2026-12-19T12:00:00Z" });
+    const list = [empty, middle, near, tie];
+    expect(sortShown(list, "nearest")).toEqual([near, tie, middle, empty]);
+    expect(sortShown(list, "mileage")).toEqual([middle, tie, near, empty]);
+    expect(sortShown(list, "recent")).toEqual([middle, tie, near, empty]);
   });
 });
 

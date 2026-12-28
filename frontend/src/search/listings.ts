@@ -13,9 +13,8 @@ export function referenceLine(ad: Ad) {
 }
 
 export function priceTerms(ad: Ad) {
-  if (ad.price_terms === "conditional") return ad.price_note || "Conditions apply";
-  if (ad.price_terms === "unknown") return ad.price_note || "Conditions unknown";
-  return "No conditions listed";
+  const label = { conditional: "Conditions apply", unknown: "Conditions unknown", unconditional: "No conditions listed" };
+  return [label[ad.price_terms], ad.price_note].filter(Boolean).join(" · ");
 }
 
 export function importListing(source: Source, review: Review, draft: string | null) {

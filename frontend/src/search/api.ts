@@ -63,6 +63,7 @@ export type Ad = z.infer<typeof ad>;
 export const candidateSchema = z.object({
   ad, group, confirmed: z.array(z.string()), missing: z.array(z.string()), conflicts: z.array(z.string()),
   preferences: z.array(z.string()), reviewable: z.boolean(), shared_vin: z.boolean(),
+  equipment: z.record(bounded, z.enum(["listed", "absent", "unknown"])).default({}),
   conflicting_ads: z.boolean(), example_total: amount.nullable(),
 }).refine((row) => row.group === (row.conflicts.length ? "outside" : row.missing.length ? "check" : "match"));
 export type Candidate = z.infer<typeof candidateSchema>;

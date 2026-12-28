@@ -83,6 +83,42 @@ test("two sellers side by side, then a preferred feature and saved filters with 
   await expect(dialog(page)).toContainText(/no saved searches/i);
 });
 
+test("sorting and narrowing a three-car comparison use only the returned ads", async ({ page }) => {
+  let calls = 0;
+  page.on("request", (r) => { if (r.url().endsWith("/inventory/search")) calls++; });
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  const initial = calls;
+  await page.getByRole("combobox", { name: "Sort shown ads" }).selectOption("price");
+  const cards = page.getByRole("region", { name: "Search results" }).getByRole("article");
+  await expect(cards.first()).toContainText("Brookside");
+  await expect(cards.last()).toContainText("Trade-in required");
+  const picks = page.getByRole("group", { name: "Cars to compare" });
+  for (const name of ["Brookside", "Summit", "Copper Hill"]) {
+    await listing(page, name).getByRole("button", { name: /compare/i }).click();
+  }
+  await expect(picks).toBeInViewport();
+  await button(page, "Compare 3 cars").click();
+  const panel = dialog(page);
+  await expect(panel).toContainText("Heated seats · Required");
+  await expect(panel).toContainText("Unconfirmed");
+  await expect(panel).toContainText("Trade-in required");
+  await expect(panel.getByRole("heading", { name: "Vehicle", exact: true })).toBeVisible();
+  await panel.getByLabel("Show differences only").check();
+  await expect(panel.getByRole("heading", { name: "Vehicle", exact: true })).toHaveCount(0);
+  await expect(panel).toContainText("Trade-in required");
+  await expect(panel).toContainText("Heated seats · Required");
+  await expectAccessible(page);
+  await button(page, "Back to results").click();
+  await picks.getByRole("button", { name: /Remove Summit/ }).click();
+  await button(page, "Compare 2 cars").click();
+  await expect(panel).not.toContainText("S-216");
+  await page.keyboard.press("Escape");
+  await button(page, "Clear picks").click();
+  await expect(picks).toHaveCount(0);
+  expect(calls).toBe(initial);
+});
+
 test("quick fill asks for the price basis and never transmits the original text", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (req) => { if (req.method() === "POST") sent.push(req.postData() ?? ""); });

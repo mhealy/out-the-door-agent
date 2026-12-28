@@ -312,3 +312,196 @@ def test_missing_figures_are_not_silently_assumed_zero(key):
         path, json={name: value for name, value in example.items() if name != key}
     )
     assert response.status_code == 422
+
+
+# Frozen signing review, fictional case E. The baseline may come from the
+# actual prior payment schedule or from a regular-payment illustration.
+AGREED = {
+    "expected_apr": "5.9",
+    "expected_months": 60,
+    "expected_payment": "462.87",
+    "actual_apr": "8.9",
+}
+DEAL = {
+    **example,
+    "price": "28000",
+    "down": "4000",
+    "trade_value": "0",
+    "trade_payoff": "0",
+    "amount_financed": "24000",
+    "finance_charge": "7062.24",
+    "total_of_payments": "31062.24",
+    "payments": [{"count": 72, "amount": "431.42"}],
+    "terms": AGREED,
+}
+
+
+def assert_change(row, expected, actual, difference):
+    assert Decimal(row["expected"]) == Decimal(expected)
+    assert Decimal(row["actual"]) == Decimal(actual)
+    assert Decimal(row["difference"]) == Decimal(difference)
+
+
+@pytest.mark.parametrize(
+    "apr,months,payment,charge,total,first_gap,total_gap",
+    [
+        ("8.9", 72, "431.42", "7062.24", "31062.24", "-31.45", "3290.04"),
+        ("4.9", 48, "551.62", "2477.76", "26477.76", "88.75", "-1294.44"),
+    ],
+)
+def test_contrasting_monthly_and_overall_cost_from_a_prior_schedule(
+    apr, months, payment, charge, total, first_gap, total_gap
+):
+    result = check(
+        **(
+            DEAL
+            | {
+                "terms": AGREED | {"actual_apr": apr},
+                "finance_charge": charge,
+                "total_of_payments": total,
+                "payments": [{"count": months, "amount": payment}],
+            }
+        )
+    )
+    prior = result["baseline"]
+    assert prior["source"] == "written"
+    assert_change(prior["first_payment"], "462.87", payment, first_gap)
+    assert_change(prior["payments"], "27772.20", total, total_gap)
+    assert_change(prior["outlay"], "31772.20", Decimal(total) + 4000, total_gap)
+    assert result["contributions"] is None
+
+
+def test_only_use_the_entered_final_adjustment_on_the_prior_schedule():
+    order = DEAL | {"terms": AGREED | {"expected_final_payment": "462.80"}}
+    prior = check(**order)["baseline"]
+    assert_change(prior["payments"], "27772.13", "31062.24", "3290.11")
+
+
+def test_earlier_rate_and_term_are_an_estimate_if_no_prior_payments_were_supplied():
+    order = DEAL | {
+        "terms": {"expected_months": 60, "expected_apr": "5.9", "actual_apr": "8.9"}
+    }
+    prior = check(**order)["baseline"]
+    assert prior["source"] == "estimate"
+    assert_change(prior["first_payment"], "462.87", "431.42", "-31.45")
+    assert_change(prior["payments"], "27772.34", "31062.24", "3289.90")
+    zero = check(**(order | {"terms": order["terms"] | {"expected_apr": "0"}}))
+    assert_change(zero["baseline"]["payments"], "24000", "31062.24", "7062.24")
+
+
+def test_a_product_paid_in_cash_is_a_single_increase_not_new_borrowing():
+    result = check(
+        **(
+            DEAL
+            | {
+                "actual_down": "5500",
+                "terms": AGREED | {"actual_apr": "5.9"},
+                "finance_charge": "3772.20",
+                "total_of_payments": "27772.20",
+                "payments": [{"count": 60, "amount": "462.87"}],
+            }
+        )
+    )
+    assert_change(result["borrowing"], "24000", "24000", "0")
+    contributions = result["contributions"]
+    assert_change(contributions["cash"], "4000", "5500", "1500")
+    assert_change(contributions["before_interest"], "28000", "29500", "1500")
+    assert_change(result["baseline"]["payments"], "27772.20", "27772.20", "0")
+    assert_change(result["baseline"]["outlay"], "31772.20", "33272.20", "1500")
+    assert Decimal(result["cash_outlay"]) == Decimal("33272.20")
+
+
+def test_more_cash_and_less_borrowing_can_cancel_before_interest():
+    result = check(
+        **(
+            DEAL
+            | {
+                "actual_down": "5500",
+                "amount_financed": "22500",
+                "finance_charge": "8562.24",
+            }
+        )
+    )
+    assert_change(result["borrowing"], "24000", "22500", "-1500")
+    assert_change(result["contributions"]["cash"], "4000", "5500", "1500")
+    assert_change(result["contributions"]["before_interest"], "28000", "28000", "0")
+    assert_change(result["baseline"]["outlay"], "31772.20", "36562.24", "4790.04")
+
+
+def test_explicit_zero_cash_is_not_replaced_by_the_agreed_down_payment():
+    result = check(**(DEAL | {"actual_down": "0"}))
+    assert_change(result["contributions"]["cash"], "4000", "0", "-4000")
+    assert_change(result["baseline"]["outlay"], "31772.20", "31062.24", "-709.96")
+
+
+def test_a_balloon_is_part_of_the_outlay_not_extrapolated_from_the_first_payment():
+    result = check(
+        **(
+            DEAL
+            | {
+                "payments": [
+                    {"count": 71, "amount": "425"},
+                    {"count": 1, "amount": "887.24"},
+                ],
+            }
+        )
+    )
+    assert result["rate_estimate"] is None
+    assert_change(result["baseline"]["first_payment"], "462.87", "425", "-37.87")
+    assert_change(result["baseline"]["payments"], "27772.20", "31062.24", "3290.04")
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"terms": {"actual_apr": "5.9"}},
+        {"terms": None},
+        {"total_of_payments": "31062.22"},
+        {"finance_charge": "7062.23"},
+        {"payments": [{"amount": "430.99", "count": 72}]},
+        {
+            "price": "4000",
+            "terms": {
+                "actual_apr": "8.9",
+                "expected_apr": "5.9",
+                "expected_months": 60,
+            },
+        },
+    ],
+)
+def test_no_automatic_cost_comparison_when_a_baseline_or_balanced_schedule_is_missing(
+    patch,
+):
+    result = check(**(DEAL | patch))
+    assert result["baseline"] is None
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"terms": {"actual_apr": "5", "expected_payment": "462.87"}},
+        {
+            "terms": {
+                "actual_apr": "5",
+                "expected_apr": "4",
+                "expected_months": 48,
+                "expected_final_payment": "462.87",
+            }
+        },
+        {"terms": AGREED | {"expected_payment": "399.99"}},
+        {
+            "terms": AGREED
+            | {
+                "expected_months": 1,
+                "expected_payment": "24000",
+                "expected_final_payment": "24002",
+            }
+        },
+        {"terms": AGREED | {"expected_payment": "123.554"}},
+        {"actual_down": -1},
+        {"actual_down": "0.001"},
+        {"actual_down": "NaN"},
+    ],
+)
+def test_reject_unusable_earlier_schedules_and_invalid_upfront_cash(patch):
+    assert client.post(path, json=DEAL | patch).status_code == 422

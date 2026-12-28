@@ -6,13 +6,14 @@ from app.domain.contract import (
     AmountCheck,
     ContractRequest,
     ContractReview,
+    ContributionCheck,
     PaymentPeriod,
     QuotedTerms,
     RateEstimate,
+    ScheduleComparison,
     TermCheck,
 )
-from app.domain.financing import Loan
-from app.services.financing import plan_payments
+from app.services.financing import regular_payments
 
 
 def _compare(expected: Decimal, actual: Decimal) -> AmountCheck:
@@ -47,30 +48,56 @@ def _rate_estimate(
         ):
             return None
     # This principal already incorporates down payments, products and trades.
-    loan = plan_payments(
-        Loan(
-            price=contract.amount_financed,
-            apr=contract.terms.actual_apr,
-            months=months,
-        )
+    first, estimated = regular_payments(
+        contract.amount_financed, Decimal(contract.terms.actual_apr), months
     )
-    difference = total - loan.total_cost
+    difference = total - estimated
     return RateEstimate(
-        expected=loan.total_cost,
+        expected=estimated,
         actual=total,
         difference=difference,
-        regular_payment=loan.minimum,
+        regular_payment=first,
         # A prominence threshold, never an APR tolerance or legal test.
-        flagged=abs(difference) >= loan.minimum,
+        flagged=abs(difference) >= first,
+    )
+
+
+def _baseline(
+    contract: ContractRequest, payments: Decimal, cash: Decimal
+) -> ScheduleComparison | None:
+    """Compare with the prior deal, independently of the disclosed APR check.
+
+    The dealer may have rounded every earlier payment to the same amount.
+    Prefer the written schedule and never extrapolate a new payment group.
+    """
+    terms = contract.terms
+    if (
+        not isinstance(terms, QuotedTerms)
+        or not contract.planned_borrowing
+        or payments != contract.total_of_payments
+        or payments != contract.amount_financed + contract.finance_charge
+    ):
+        return None
+    first, prior = terms.expected_payment, terms.written_payments
+    if first is None or prior is None:
+        first, prior = regular_payments(
+            contract.planned_borrowing,
+            Decimal(terms.expected_apr),
+            terms.expected_months,
+        )
+    return ScheduleComparison(
+        source="written" if terms.expected_payment is not None else "estimate",
+        first_payment=_compare(first, contract.payments[0].amount),
+        payments=_compare(prior, payments),
+        outlay=_compare(prior + contract.down, payments + cash),
     )
 
 
 def check_contract(contract: ContractRequest) -> ContractReview:
     """Keep every difference independent, even when the overall costs match."""
     equity = contract.trade_value - contract.trade_payoff
-    planned = (
-        contract.price + contract.additions - contract.credits - equity - contract.down
-    )
+    planned = contract.planned_borrowing
+    cash = contract.down if contract.actual_down is None else contract.actual_down
     months = 0
     total = Decimal(0)
     periods: list[PaymentPeriod] = []
@@ -110,7 +137,16 @@ def check_contract(contract: ContractRequest) -> ContractReview:
         periods=periods,
         months=months,
         highest_payment=max(period.amount for period in periods),
-        cash_outlay=total + contract.down,
+        cash_outlay=total + cash,
+        contributions=ContributionCheck(
+            cash=_compare(contract.down, cash),
+            before_interest=_compare(
+                planned + contract.down, contract.amount_financed + cash
+            ),
+        )
+        if contract.actual_down is not None
+        else None,
+        baseline=_baseline(contract, total, cash),
         terms=TermCheck(
             apr_change=Decimal(terms.actual_apr) - Decimal(terms.expected_apr),
             month_change=months - terms.expected_months,

@@ -5,9 +5,11 @@ import { money } from "./ui";
 
 export const emptyContract = {
   price: "", down: "", trade: false, trade_value: "", trade_payoff: "",
+  changed_down: false, actual_down: "",
   adjustments: false, additions: "", credits: "",
   amount_financed: "", finance_charge: "", total_of_payments: "",
   compare: false, expected_apr: "", actual_apr: "", expected_months: "",
+  expected_payment: "", expected_final_payment: "",
   payments: [{ count: "", amount: "" }],
 };
 export type ContractFields = typeof emptyContract;
@@ -36,6 +38,30 @@ function apr(value: string) {
   return value;
 }
 
+function priorTerms(fields: ContractFields, principal: number) {
+  const term = months(fields.expected_months, "the expected term");
+  const payment = fields.expected_payment && amount(fields.expected_payment, "earlier payment", true);
+  const final = fields.expected_final_payment && amount(fields.expected_final_payment, "earlier final payment", true);
+  if (final && (!payment || term < 2)) {
+    throw new Error("A different last payment needs an earlier monthly payment and a term of at least two months.");
+  }
+  if (payment && (!principal || cents(payment) * (term - 1) + cents(final || payment) < principal)) {
+    throw new Error("Check the earlier payment amounts and term against the amount you expected to borrow.");
+  }
+  return {
+    expected_apr: apr(fields.expected_apr), expected_months: term, actual_apr: apr(fields.actual_apr),
+    ...(payment && { expected_payment: payment }), ...(final && { expected_final_payment: final }),
+  };
+}
+
+type DisclosedOnly = {
+  actual_apr: string;
+  expected_months?: never;
+  expected_apr?: never;
+  expected_payment?: never;
+  expected_final_payment?: never;
+};
+
 // Explicitly allow only the numeric inputs the calculation needs. Names,
 // references, comments, source records and inactive fields stay out.
 export function contractInput(fields: ContractFields) {
@@ -45,7 +71,8 @@ export function contractInput(fields: ContractFields) {
   const trade_payoff = fields.trade ? amount(fields.trade_payoff, "trade payoff") : "0";
   const additions = fields.adjustments ? amount(fields.additions, "additional costs") : "0";
   const credits = fields.adjustments ? amount(fields.credits, "additional credits") : "0";
-  if (cents(down) + cents(trade_value) + cents(credits) > cents(price) + cents(trade_payoff) + cents(additions)) {
+  const planned = cents(price) + cents(trade_payoff) + cents(additions) - cents(down) - cents(trade_value) - cents(credits);
+  if (planned < 0) {
     throw new Error("Your contributions exceed the price and outstanding balance. Check for a credit counted twice.");
   }
   const amount_financed = amount(fields.amount_financed, "amount financed", true);
@@ -56,11 +83,10 @@ export function contractInput(fields: ContractFields) {
     count: months(group.count, `payment count ${index + 1}`), amount: amount(group.amount, `payment ${index + 1}`, true),
   }));
   if (payments.reduce((n, group) => n + group.count, 0) > 120) throw new Error("Use a monthly schedule of at most 120 payments.");
-  const terms = fields.compare ? {
-    expected_apr: apr(fields.expected_apr), expected_months: months(fields.expected_months, "the expected term"),
-    actual_apr: apr(fields.actual_apr),
-  } : fields.actual_apr ? { actual_apr: apr(fields.actual_apr) } : null;
+  const terms: ReturnType<typeof priorTerms> | DisclosedOnly | null = fields.compare ? priorTerms(fields, planned) :
+    fields.actual_apr ? { actual_apr: apr(fields.actual_apr) } : null;
   return { price, down, trade_value, trade_payoff, additions, credits, amount_financed, finance_charge,
+    ...(fields.changed_down && { actual_down: amount(fields.actual_down, "cash down on the contract") }),
     total_of_payments, payments, terms };
 }
 export type ContractInput = ReturnType<typeof contractInput>;
@@ -70,6 +96,10 @@ const comparison = z.object({ expected: dollars, actual: dollars, difference: do
 const response = z.object({
   rate_issue: z.enum(["zero_apr", "zero_charge"]).nullish(),
   rate_estimate: comparison.extend({ regular_payment: dollars, flagged: z.boolean() }).nullish(),
+  contributions: z.object({ cash: comparison, before_interest: comparison }).nullish(),
+  baseline: z.object({
+    source: z.enum(["written", "estimate"]), first_payment: comparison, payments: comparison, outlay: comparison,
+  }).nullish(),
   trade_equity: dollars, borrowing: comparison, disclosure: comparison, schedule: comparison,
   periods: z.array(z.object({
     start: z.number().int(), end: z.number().int(), amount: dollars, subtotal: dollars, change: dollars.nullable(),
@@ -81,6 +111,35 @@ export type ContractCheck = z.infer<typeof response>;
 
 function invalid(): never {
   throw new Error("We couldn’t verify the check against these figures. Please try again.");
+}
+
+function matches(row: ContractCheck["borrowing"], expected: number, actual: number) {
+  return cents(row.expected) === expected && cents(row.actual) === actual && cents(row.difference) === actual - expected;
+}
+
+function verifyBaseline(result: ContractCheck, input: ContractInput, planned: number, payments: number, cash: number) {
+  const { terms } = input;
+  const prior = result.baseline;
+  if (!terms?.expected_months || !planned || payments !== cents(input.total_of_payments) ||
+      payments !== cents(input.amount_financed) + cents(input.finance_charge)) {
+    if (prior != null) invalid();
+    return;
+  }
+  const count = terms.expected_months;
+  let first: number, total: number;
+  if (terms.expected_payment) {
+    first = cents(terms.expected_payment);
+    total = first * (count - 1) + cents(terms.expected_final_payment ?? terms.expected_payment);
+  } else {
+    const rate = rateFor(terms.expected_apr);
+    const schedule = ledger(planned, rate, count, installment(planned, rate, count));
+    first = schedule.first;
+    total = planned + schedule.accrued;
+  }
+  if (!prior || prior.source !== (terms.expected_payment ? "written" : "estimate") ||
+      !matches(prior.first_payment, first, cents(input.payments[0].amount)) ||
+      !matches(prior.payments, total, payments) ||
+      !matches(prior.outlay, total + cents(input.down), payments + cash)) invalid();
 }
 
 // Independent response integrity checks. Only show the service's report when
@@ -105,13 +164,17 @@ export function readContract(raw: unknown, input: ContractInput): ContractCheck 
   const financed = cents(input.amount_financed);
   const total = cents(input.total_of_payments);
   const planned = cents(input.price) + cents(input.additions) - cents(input.credits) - equity - cents(input.down);
-  const matches = (row: ContractCheck["borrowing"], expected: number, actual: number) =>
-    cents(row.expected) === expected && cents(row.actual) === actual && cents(row.difference) === actual - expected;
-  if (count !== result.months || payments + cents(input.down) !== cents(result.cash_outlay) ||
+  const cash = cents(input.actual_down ?? input.down);
+  if (count !== result.months || payments + cash !== cents(result.cash_outlay) ||
       cents(result.highest_payment) !== Math.max(...input.payments.map((v) => cents(v.amount))) ||
       cents(result.trade_equity) !== equity || !matches(result.borrowing, planned, financed) ||
       !matches(result.disclosure, financed + cents(input.finance_charge), total) ||
       !matches(result.schedule, total, payments)) invalid();
+  const contribution = result.contributions;
+  if (input.actual_down == null ? contribution != null :
+    !contribution || !matches(contribution.cash, cents(input.down), cash) ||
+    !matches(contribution.before_interest, planned + cents(input.down), financed + cash)) invalid();
+  verifyBaseline(result, input, planned, payments, cash);
   const terms = input.terms;
   const rateIssue = terms && Number(terms.actual_apr) === 0 && cents(input.finance_charge) > 0 ? "zero_apr"
     : terms && Number(terms.actual_apr) > 0 && !cents(input.finance_charge) ? "zero_charge" : null;
@@ -132,10 +195,17 @@ export function readContract(raw: unknown, input: ContractInput): ContractCheck 
     const rate = rateFor(terms.actual_apr);
     const payment = installment(financed, rate, count);
     const expected = financed + ledger(financed, rate, count, payment).accrued;
-    if (!estimate || !matches(estimate, expected, payments) || payment !== cents(estimate.regular_payment) ||
-        estimate.flagged !== (Math.abs(payments - expected) >= payment)) invalid();
+    const first = Math.min(payment, expected);
+    if (!estimate || !matches(estimate, expected, payments) || first !== cents(estimate.regular_payment) ||
+        estimate.flagged !== (Math.abs(payments - expected) >= first)) invalid();
   } else if (estimate != null) invalid();
   return result;
+}
+
+// Keep all cent differences in the breakdown. A difference of a dollar or
+// more across the schedule also earns a question about timing and fees.
+export function showRateDifference(estimate: ContractCheck["rate_estimate"]) {
+  return !!estimate && (estimate.flagged || Math.abs(cents(estimate.difference)) >= 100);
 }
 
 export function contractQuestions(result: ContractCheck, input: ContractInput) {
@@ -147,9 +217,12 @@ export function contractQuestions(result: ContractCheck, input: ContractInput) {
     lines.push(`How does the ${input.terms?.actual_apr}% APR fit with a zero finance charge?`);
   }
   const estimate = result.rate_estimate;
-  if (estimate?.flagged && input.terms) {
+  if (estimate && showRateDifference(estimate) && input.terms) {
     const gap = cents(estimate.difference);
     lines.push(`The schedule is ${money(Math.abs(gap) / 100, true)} ${gap > 0 ? "higher" : "lower"} than a standard monthly estimate at ${input.terms.actual_apr}% APR. Could you walk me through the payment dates, fees and how the rate applies?`);
+  }
+  if (result.contributions && cents(result.contributions.cash.difference)) {
+    lines.push("Why did the cash down change? Please show how deposits, the amount financed and the final purchase price reconcile.");
   }
   const delta = cents(borrowing.difference);
   if (delta) {

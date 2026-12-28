@@ -15,9 +15,9 @@ export function rateFor(apr: string) {
 }
 
 function charge(balance: number, rate: number) {
-  // Maximum principal is two eight-digit dollar amounts (car + old debt).
+  // A contract baseline can contain price, old payoff and agreed additions.
   // The product, including the half-cent rounding term, stays below 2^53.
-  requireMatch(balance >= 0 && balance < 20_000_000_000);
+  requireMatch(balance >= 0 && balance < 30_000_000_000);
   return Math.floor((balance * rate + divisor / 2) / divisor);
 }
 

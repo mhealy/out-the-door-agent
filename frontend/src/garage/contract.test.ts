@@ -122,7 +122,12 @@ describe("monthly installment disclosures", () => {
   it("requires agreement on rate warnings and includes a question when the APR is zero", () => {
     const terms = { expected_apr: "0", actual_apr: "0.000", expected_months: 60 };
     const input = { ...contractInput(exampleContract), terms };
-    const result = { ...sample, terms: { apr_change: "0", month_change: 0 } };
+    const result = { ...sample, terms: { apr_change: "0", month_change: 0 }, baseline: {
+      source: "estimate",
+      first_payment: { expected: "621.92", actual: "725", difference: "103.08" },
+      payments: { expected: "37315", actual: "45000", difference: "7685" },
+      outlay: { expected: "42315", actual: "50000", difference: "7685" },
+    } };
     expect(() => readContract(result, input)).toThrow(/verify/i);
     expect(() => readContract({ ...result, rate_issue: "zero_charge" }, input)).toThrow(/verify/i);
     const report = readContract({ ...result, rate_issue: "zero_apr" }, input);
@@ -163,7 +168,13 @@ describe("monthly installment disclosures", () => {
   it("distinguishes a lower APR and a longer term without inventing a rate", () => {
     const terms = { expected_months: 48, expected_apr: "5.125", actual_apr: "5.1" };
     const input = { ...contractInput(exampleContract), terms };
-    const result = { ...sample, terms: { apr_change: "-0.025", month_change: 12 } };
+    const result = { ...sample, terms: { apr_change: "-0.025", month_change: 12 }, baseline: {
+      source: "estimate",
+      first_payment: { expected: "861.45", actual: "725", difference: "-136.45" },
+      payments: { expected: "41349.75", actual: "45000", difference: "3650.25" },
+      outlay: { expected: "46349.75", actual: "50000", difference: "3650.25" },
+    } };
+    expect(() => readContract({ ...result, baseline: null }, input)).toThrow(/verify/i);
     const report = readContract(result, input);
     const text = contractQuestions(report, input).join(" ");
     expect(text).toMatch(/5\.125%/);
@@ -171,5 +182,61 @@ describe("monthly installment disclosures", () => {
     expect(text).toMatch(/48/);
     expect(text).toMatch(/60/);
     expect(() => readContract(result, { ...input, terms: { ...terms, actual_apr: "6" } })).toThrow(/verify/i);
+  });
+});
+
+
+describe("down payment and previous schedule evidence", () => {
+  const view = { ...emptyContract, price: "28000", down: "4000", compare: true,
+    actual_apr: "8.9", expected_apr: "5.9", expected_months: "60", expected_payment: "462.87",
+    amount_financed: "24000", finance_charge: "7062.24", total_of_payments: "31062.24",
+    payments: [{ count: "72", amount: "431.42" }], changed_down: true, actual_down: "5500",
+  };
+  const row = (expected: string, actual = expected, difference = "0") => ({ expected, actual, difference });
+  const baseline = {
+    source: "written",
+    first_payment: row("462.87", "431.42", "-31.45"), payments: row("27772.20", "31062.24", "3290.04"),
+    outlay: row("31772.20", "36562.24", "4790.04"),
+  };
+  const contributions = { cash: row("4000", "5500", "1500"), before_interest: row("28000", "29500", "1500") };
+  const report = {
+    rate_estimate: { ...row("31062.51", "31062.24", "-0.27"), regular_payment: "431.42", flagged: false },
+    trade_equity: "0", highest_payment: "431.42", cash_outlay: "36562.24", months: 72,
+    borrowing: row("24000"), disclosure: row("31062.24"), schedule: row("31062.24"),
+    periods: [{ start: 1, end: 72, amount: "431.42", subtotal: "31062.24", change: null }],
+    terms: { apr_change: "3", month_change: 12 }, contributions, baseline,
+  };
+
+  it("only includes explicitly enabled cash and schedule inputs", () => {
+    expect(contractInput(view)).toMatchObject({ actual_down: "5500", terms: { expected_payment: "462.87" } });
+    expect(contractInput({ ...view, actual_down: "0" }).actual_down).toBe("0");
+    expect(contractInput({ ...view, changed_down: false })).not.toHaveProperty("actual_down");
+    expect(contractInput({ ...view, compare: false }).terms).toEqual({ actual_apr: "8.9" });
+    expect(contractInput({ ...view, expected_final_payment: "462.80" }).terms).toMatchObject({ expected_final_payment: "462.80" });
+    for (const patch of [
+      { expected_payment: "0" }, { expected_payment: "399.99" }, { expected_payment: "", expected_final_payment: "461" },
+      { actual_down: "" }, { actual_down: "10.001" }, { expected_final_payment: "12a" },
+    ]) expect(() => contractInput({ ...view, ...patch })).toThrow(/payment|cash down/i);
+  });
+
+  it("refuses mixed or missing comparisons even when the other math reconciles", () => {
+    const input = contractInput(view);
+    const trusted = readContract(report, input);
+    expect(trusted.baseline).toEqual(baseline);
+    expect(trusted.contributions).toEqual(contributions);
+    const text = contractQuestions(trusted, input).join(" ");
+    expect(text).toMatch(/cash down/i);
+    expect(text).not.toMatch(/4,000|5,500|1,500|4,790|0\.27/);
+    for (const patch of [
+      { baseline: null }, { contributions: undefined }, { cash_outlay: "35062.24" },
+      { baseline: { ...baseline, source: "estimate" } },
+      { baseline: { ...baseline, first_payment: row("462.87", "431.42", "31.45") } },
+      { baseline: { ...baseline, outlay: baseline.payments } },
+      { baseline: { ...baseline, payments: baseline.outlay } },
+      { contributions: { ...contributions, cash: row("5500") } },
+      { contributions: { ...contributions, before_interest: row("28000") } },
+    ]) expect(() => readContract({ ...report, ...patch }, input)).toThrow(/verify/);
+    expect(() => readContract(report, contractInput({ ...view, expected_final_payment: "462.86" }))).toThrow(/verify/);
+    expect(() => readContract(report, contractInput({ ...view, expected_payment: "" }))).toThrow(/verify/);
   });
 });

@@ -266,3 +266,31 @@ def test_followup_decisions_in_both_editions(case):
         result = retry["results"][0]
         assert not retry["best_ids"] and not result["finance_review"]
         assert result["rank"] is result["finance_price"] is None
+
+
+def test_prior_payment_and_upfront_cash_comparisons_agree_across_editions():
+    result = check(
+        "/buyer/finance/contract",
+        {
+            "price": "28000",
+            "down": "4000",
+            "actual_down": "5500",
+            "trade_value": "0",
+            "trade_payoff": "0",
+            "additions": "0",
+            "credits": "0",
+            "amount_financed": "24000",
+            "finance_charge": "7062.24",
+            "total_of_payments": "31062.24",
+            "payments": [{"count": 72, "amount": "431.42"}],
+            "terms": {
+                "expected_apr": "5.9",
+                "expected_months": 60,
+                "actual_apr": "8.9",
+                "expected_payment": "462.87",
+            },
+        },
+    )
+    assert result["contributions"]["cash"]["difference"] == "1500"
+    assert result["baseline"]["first_payment"]["difference"] == "-31.45"
+    assert result["baseline"]["outlay"]["difference"] == "4790.04"

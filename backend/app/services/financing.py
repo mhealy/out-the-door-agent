@@ -78,6 +78,18 @@ def _interest(rows: list[Payment]) -> Decimal:
     return sum((row.interest for row in rows), ZERO)
 
 
+def regular_payments(
+    balance: Decimal, apr: Decimal, months: int
+) -> tuple[Decimal, Decimal]:
+    """First payment and full schedule cost on a positive financed balance.
+
+    The balance already accounts for the trade, adjustments and cash down.
+    Its value can exceed the price of the car.
+    """
+    rows = _schedule(balance, apr, months, _minimum(balance, apr, months))
+    return rows[0].payment, balance + _interest(rows)
+
+
 def plan_payments(loan: Loan) -> LoanPlan:
     apr = Decimal(loan.apr)
     equity = loan.trade_value - loan.trade_payoff

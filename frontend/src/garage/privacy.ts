@@ -1,3 +1,4 @@
+import { activeOption } from "./paymentOptions";
 import { updateListing, type Listing, type Plan } from "./model";
 
 export type Detail = {
@@ -53,8 +54,12 @@ export function removeDetails(text: string, chosen: Detail[]) {
 }
 
 export function clearHistoryText(listing: Listing): Listing {
+  const previous = listing.dealerOption;
   return {
     ...listing,
+    ...(previous && !activeOption(listing) && { dealerOption: {
+      ...previous, quote: { ...previous.quote, source: "", reviewed: false }, detached: true as const,
+    } }),
     history: listing.history.map((item) => item.quote.source
       ? { ...item, quote: { ...item.quote, source: "" } } : item),
   };
@@ -67,10 +72,17 @@ export type ImportEdits = { excluded: string[]; omitBudget: boolean; text: Map<s
 export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
   const listings = plan.listings.filter(({ offer }) => !edits.excluded.includes(offer.id)).map((item) => {
     const { offer } = item;
+    const dealerOption = activeOption(item);
+    const dealerText = edits.text.get(offer.id + ":dealer");
+    const next = dealerOption && dealerText != null && dealerText !== dealerOption.quote.source ? {
+      ...item, dealerOption: {
+        ...dealerOption, detached: true as const, quote: { ...dealerOption.quote, reviewed: false, source: dealerText },
+      },
+    } : item;
     const source = edits.text.get(offer.id);
-    if (source == null || !offer.quote || source === offer.quote.source) return item;
+    if (source == null || !offer.quote || source === offer.quote.source) return next;
     const edited = { ...offer, quote: { ...offer.quote, source, reviewed: false } };
-    const updated = updateListing(item, { ...item, offer: edited });
+    const updated = updateListing(item, { ...next, offer: edited });
     return { ...updated, history: item.history };
   });
   return { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };

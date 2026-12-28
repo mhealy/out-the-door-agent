@@ -42,7 +42,10 @@ function useSources(visitId?: string) {
       fields: { ...emptyContract, price },
     });
   }
-  if (!visitId) for (const { id, name, saved, loan } of plan.scenarios) {
+  // Paired options are what-if snapshots. Start a contract check from a
+  // reviewed quote or explicit figures instead of a provisional lender price.
+  if (!visitId) for (const { id, name, saved, loan, pairId } of plan.scenarios) {
+    if (pairId) continue;
     sources.push({
       id: "option:" + id, basis: JSON.stringify([name, saved, loan]),
       label: `${name} · ${loan.months} months at ${loan.apr}%`, kind: "option",

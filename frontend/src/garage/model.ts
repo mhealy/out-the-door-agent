@@ -99,10 +99,22 @@ export const dealerReplySchema = z.object({
 }).refine((reply) => reply.kind !== "note" || !!reply.note);
 export type RecordedReply = z.infer<typeof dealerReplySchema>;
 
+// Stored beside the primary quote. An edit can disconnect these two
+// prices without losing the dealer's original financing terms.
+const dealerOption = z.object({
+  id: z.uuid(), at: z.iso.datetime(), basis: z.iso.datetime(),
+  dealer: shortName, vehicle: shortName, reference: offerSchema.shape.reference, color: listingFields.shape.color,
+  quote: quoteSchema.extend({ claimed_otd: price }),
+  detached: z.literal(true).optional(),
+});
+export type DealerOption = z.infer<typeof dealerOption>;
+export type ReviewOffer = z.infer<typeof offerSchema> & { dealer_option?: Quote };
+
 export const listingSchema = listingFields.extend({
   url: link,
   notes: z.string().max(3000),
   quoteAt: z.iso.datetime().optional(),
+  dealerOption: dealerOption.optional(),
   checkLatest: z.literal(true).optional(),
   draft: draftSchema.optional(),
   replies: z.array(dealerReplySchema).max(replyLimit).refine((items) =>
@@ -113,7 +125,7 @@ export const listingSchema = listingFields.extend({
   updated: z.iso.datetime(),
   history: z.array(z.object({
     at: z.iso.datetime(), quote: quoteSchema,
-    filedEarlier: z.literal(true).optional(),
+    filedEarlier: z.literal(true).optional(), dealerFinance: z.literal(true).optional(),
     dealer: shortName.optional(), vehicle: shortName.optional(), reference: z.string().max(60).optional(),
   })).max(20),
 });
@@ -132,6 +144,7 @@ const loanSchema = z.object({
 }).refine((value) => cents(value.down) + cents(value.trade_value) <= cents(value.price) + cents(value.trade_payoff));
 
 const scenario = z.object({
+  pairId: z.uuid().optional(),
   id: z.uuid(), name: z.string().trim().min(1).max(48), saved: z.iso.datetime(), loan: loanSchema,
 });
 
@@ -170,7 +183,8 @@ export const planSchema = z.object({
     new Set(items.map((v) => v.name.toLowerCase())).size === items.length).default([]),
 }).refine(({ listings, archive = [] }) => {
   const all = [...listings, ...archive.map((row) => row.listing)];
-  return new Set(all.map((v) => v.offer.id)).size === all.length;
+  const options = all.flatMap((item) => item.dealerOption ? [item.dealerOption.id] : []);
+  return new Set(all.map((v) => v.offer.id)).size === all.length && new Set(options).size === options.length;
 }, "Duplicate offer IDs");
 
 export type Plan = z.infer<typeof planSchema>;
@@ -238,7 +252,11 @@ export function updateListing(previous: Listing, next: Listing): Listing {
     : previous.history;
   const now = new Date();
   if (now.toISOString() === quoteAt) now.setMilliseconds(now.getMilliseconds() + 1);
-  return { ...next, updated: now.toISOString(), quoteAt: different ? undefined : quoteAt, history };
+  const updated = { ...next, updated: now.toISOString(), quoteAt: different ? undefined : quoteAt, history };
+  if (updated.dealerOption && (different || previous.color !== next.color)) {
+    updated.dealerOption = { ...updated.dealerOption, detached: true };
+  }
+  return updated;
 }
 
 export const exampleId = "sample";

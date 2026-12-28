@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { amountSchema, cents, quoteSchema, type Listing, type Quote } from "./model";
+import { amountSchema, cents, quoteSchema, type Listing, type Quote, type ReviewOffer } from "./model";
 import { anchors } from "./source";
 
 const amount = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
@@ -15,7 +15,18 @@ const pitch = z.strictObject({
   monthly: amount, months: z.number().int().min(1).max(120), down: money,
   scheduled: amount, with_down: money, evidence: excerpt,
 });
+const lenderComparison = z.strictObject({
+  reason: z.enum(["duplicate", "identity", "expiry", "scope", "costs", "terms", "source", "math"]).nullable(),
+  dealer_price: amountSchema.nullable(), outside_price: amountSchema.nullable(),
+  dealer_valid_through: z.iso.date().nullable(), dealer_issues: z.array(issue),
+  rate: z.strictObject({
+    evidence: z.string().min(1).max(80), percent: z.string().regex(/^\d{1,2}(?:\.\d{1,3})?$/),
+    months: z.number().int().min(1).max(120),
+  }).nullable(),
+});
+export type LenderComparison = z.infer<typeof lenderComparison>;
 const check = z.object({
+  lender_comparison: lenderComparison.nullish(),
   payment_pitch: pitch.nullish(),
   deposit_request: excerpt.nullish(),
   id: z.string(),
@@ -145,10 +156,32 @@ function supportedPitch(terms: z.infer<typeof pitch>, quote: Quote | null) {
   return values.length === 2 && values[1] === cents(down) && with_down !== null && cents(with_down) === total + cents(down);
 }
 
+function matchesLenders(offer: ReviewOffer, row: Check, asOf: string) {
+  const { dealer_option: option, quote } = offer;
+  const pair = row.lender_comparison;
+  if (!option) return pair == null;
+  if (!pair || !quote?.claimed_otd || !option.claimed_otd) return false;
+  const { dealer_price, outside_price, rate, dealer_valid_through: expires, dealer_issues } = pair;
+  if (dealer_issues.some((i) => i.excerpts?.some((line) => !line || !option.source.includes(line)))) return false;
+  if (pair.reason) return dealer_price === null && outside_price === null && !rate;
+  if (!dealer_price || !outside_price || cents(dealer_price) !== cents(option.claimed_otd) ||
+      cents(outside_price) !== cents(quote.claimed_otd)) return false;
+  if ((expires && expires < asOf) || (row.valid_through && row.valid_through < asOf) ||
+      (option.expires_on && (!expires || expires > option.expires_on)) ||
+      (quote.expires_on && quote.expires_on < asOf)) return false;
+  if (row.restrictions?.length || row.status === "conditional" || row.status === "mismatch" || row.status === "expired") return false;
+  if (dealer_issues.some(({ code }) => ["duplicate", "identity", "math", "source", "expired", "not_started"].includes(code))) return false;
+  if (!rate) return true;
+  if (!option.source.includes(rate.evidence)) return false;
+  const proof = /^(\d{1,2}(?:\.\d{1,3})?)%(?:\s+apr)?\s+for\s+(\d{1,3})\s+months?$/i.exec(rate.evidence);
+  return proof?.[1] === rate.percent && Number(proof[2]) === rate.months;
+}
+
 // The service decides eligibility. A result can only be used for the saved
 // quote and amount it describes, even if an older API or proxy misbehaves.
-function matches(row: Check, offer: Listing["offer"], asOf: string, budget: string | null) {
+function matches(row: Check, offer: ReviewOffer, asOf: string, budget: string | null) {
   const { quote } = offer;
+  if (!matchesLenders(offer, row, asOf)) return false;
   if (row.deposit_request && !quote?.source.includes(row.deposit_request)) return false;
   if (row.payment_pitch && !supportedPitch(row.payment_pitch, quote)) return false;
   if (row.issues.some((issue) => issue.excerpts?.some((line) => !line || !quote?.source.includes(line)))) return false;
@@ -192,7 +225,7 @@ export function reviewedFinancePrice(quote: Quote, row: Check) {
 }
 
 export function readReport(
-  data: unknown, offers: Listing["offer"][], budget: string | null = null, conflicts: string[] = [],
+  data: unknown, offers: ReviewOffer[], budget: string | null = null, conflicts: string[] = [],
 ): Report {
   const parsed = report.safeParse(data);
   if (!parsed.success) invalid();

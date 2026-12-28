@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { loadArtifact } from "./offline";
-import { ad, cash, paymentOnly } from "../../e2e/firstMessages";
+import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
 import { pricingCase } from "../../e2e/pricingCases";
 
 const quote = [
@@ -446,5 +446,54 @@ test("a private note survives a saved offline copy without a prior sent message"
   await row.click();
   await dialog.getByText("Private replies (1)").click();
   await expect(dialog.getByText(paymentOnly)).toBeVisible();
+  await verify();
+});
+
+test("two prices on one car survive an offline copy and compare with the same final payments", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  const check = async (source: string) => {
+    await button("Check a quote").click();
+    await field("Dealer text").fill(source);
+    await button("Check quote").click();
+    await expect(button("Save to garage")).toBeVisible();
+  };
+  await check(pineReply);
+  await button("Edit figures").click();
+  await field("VIN or stock number (optional)").fill("P812");
+  await button("Check figures").click();
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Pine Auto");
+  await field("Vehicle").fill("Civic Sport");
+  await button("Save offer").click();
+  await check(pineAlternative);
+  await button("Save to garage").click();
+  const update = dialog.getByRole("button", { name: /Update Pine Auto/ });
+  if (!await update.isVisible()) await dialog.getByText("Update an existing offer", { exact: true }).click();
+  await update.click();
+  await dialog.getByRole("radio", { name: /Both prices still apply/ }).check();
+  await dialog.getByRole("radio", { name: /Incoming.*dealer financing/ }).check();
+  await dialog.getByRole("checkbox", { name: /I checked both prices/ }).check();
+  await button("Save both prices").click();
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const path = await (await download).path();
+  const file = JSON.parse(await readFile(path, "utf8"));
+  expect(file.version).toBe(8);
+  expect(file.plan.listings).toHaveLength(1);
+  expect(file.plan.listings[0].offer.quote.source).toBe(pineReply);
+  expect(file.plan.listings[0].dealerOption.quote.source).toBe(pineAlternative);
+  await button("My garage").click();
+  await dialog.locator('input[type="file"]').setInputFiles(path);
+  await button("Restore a copy").click();
+  await page.getByRole("link", { name: "Compare both prices", exact: true }).click();
+  await button("Use 7.9% for 60 months").click();
+  await field("My APR (%)").fill("5.9");
+  await field("Cash down").fill("6000");
+  await expect(page.getByRole("heading", { name: /Your lender.*741.74/ })).toBeVisible();
+  for (const value of ["$435.79", "$423.88", "$31,418.64", "$32,160.38"]) {
+    await expect(page.getByRole("table", { name: "Loan costs" })).toContainText(value);
+  }
   await verify();
 });

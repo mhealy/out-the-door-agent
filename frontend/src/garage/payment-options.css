@@ -1,0 +1,22 @@
+.paired-prices { border-radius: 15px; padding: clamp(14px, 3vw, 20px); background: var(--soft); border: 1px solid var(--line); }
+.paired-prices .quote-text { margin-top: 6px; }
+.payment-amounts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.payment-amounts > div {
+  background: white; color: #385851; padding: 13px 15px; border: 1px solid var(--line);
+  border-radius: 12px; line-height: 1.4; font-size: 14px; font-weight: 560;
+}
+.payment-amounts strong { display: block; margin-top: 3px; font-size: clamp(17px, 2.5vw, 22px); letter-spacing: -.04em; color: var(--deep); }
+.payment-amounts > :first-child { background: var(--mint); border-color: #b9d9cf; }
+@media (max-width: 470px) {
+  .payment-amounts > div { padding: 10px; font-size: 13px; }
+  .payment-amounts strong { font-size: clamp(16px, 5vw, 20px); }
+}
+@media (max-width: 369px) {
+  .payment-amounts { grid-template-columns: 100%; }
+  .payment-amounts > div { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+}
+
+.rate-suggestion { border-left: 3px solid #82bca3; padding-left: 13px; font-size: 14px; line-height: 1.45; }
+.rate-suggestion strong { color: var(--green); display: block; padding-top: 5px; }
+.lender-identity p { margin-top: 5px; font-size: 14px; color: #385851; }
+.finance-page > .payoff-questions, .finance-page > div > .payoff-questions { margin-top: 18px; }

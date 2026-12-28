@@ -8,6 +8,7 @@ import { quoteBasis } from "./continuity";
 import { LimitResult, LimitTerms } from "./PriceLimit";
 import { download } from "./library";
 import { amountSchema, type Loan } from "./model";
+import { PriceLinks } from "./LinkedPrices";
 import { LoanOptions } from "./LoanOptions";
 import { Alert, money, MoneyField, Pending } from "./ui";
 import { useVisits } from "./VisitMemory";
@@ -295,6 +296,7 @@ export default function Financing() {
     </div>
     {limits && <LimitTerms limits={limits} input={target} select={chooseTerm}/>}
     <div hidden={byLimit}>
+      <PriceLinks/>
       <LoanOptions input={input} valid={!!result} load={load}/>
     </div>
     {result && <>

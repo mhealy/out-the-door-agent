@@ -239,3 +239,41 @@ it("limits the financing review shortcut to an unreviewed, balanced conditional 
   ]) expect(() => readReport({ ...response, results: [{ ...row, ...patch }] }, [unreviewed])).toThrow(/verify/i);
   expect(() => readReport({ ...review, results: [{ ...verified, finance_review: true }, listing] }, offers)).toThrow(/verify/i);
 });
+
+describe("a lender comparison belongs to one specific written price pair", () => {
+  const credit = {
+    ...blankQuote(), claimed_otd: "21800", source: "OTD $21,800. Finance with us at 7.9% for 60 months.",
+    expires_on: "2026-10-01", terms: "finance" as const,
+  };
+  const car = { ...offers[0], dealer_option: credit };
+  const rate = { percent: "7.9", months: 60, evidence: "7.9% for 60 months" };
+  const response = {
+    reason: null, dealer_price: "21800.00", outside_price: "22200.50", rate,
+    dealer_valid_through: "2026-10-01",
+    dealer_issues: [{ code: "conditional", detail: "Dealer financing", request: null, excerpts: ["Finance with us"] }],
+  };
+  const check = (lender_comparison: unknown, supplied: typeof car | typeof offers[number] = car) => readReport(
+    { ...review, results: [{ ...verified, lender_comparison }, listing] }, [supplied, offers[1]],
+  );
+  it("verifies both prices and the cited rate and term independently of ranking", () => {
+    expect(check(response).results[0].lender_comparison).toEqual(response);
+    expect(() => check(response, offers[0])).toThrow();
+    expect(() => check(undefined)).toThrow();
+    for (const bad of [
+      { dealer_price: "21800.01" }, { outside_price: "21800.00" }, { reason: "duplicate" }, { dealer_price: null },
+      { rate: { ...rate, percent: "4.9" } }, { rate: { ...rate, months: 48 } },
+      { rate: { ...rate, evidence: "7.9%" } }, { rate: { ...rate, evidence: "7.9% for 72 months", months: 72 } },
+      { dealer_valid_through: "2026-09-07" }, { dealer_valid_through: "2026-10-02" }, { dealer_valid_through: null },
+      { dealer_issues: [{ code: "addons", request: null, detail: "Check", excerpts: ["Protection"] }] },
+      { dealer_issues: [{ code: "identity", request: null, detail: "Wrong vehicle" }] },
+    ]) expect(() => check({ ...response, ...bad })).toThrow(/verify/);
+  });
+  it("keeps the primary usable if just the alternate is blocked, without any price or rate transfer", () => {
+    const blocked = { ...response, reason: "expiry", dealer_price: null, outside_price: null,
+      dealer_valid_through: "2026-09-07", rate: null };
+    expect(check(blocked).best_ids).toEqual(["east"]);
+    expect(check(blocked).results[0].lender_comparison).toEqual(blocked);
+    expect(() => check({ ...blocked, rate })).toThrow();
+    expect(() => check({ ...blocked, reason: "arbitrary" })).toThrow();
+  });
+});

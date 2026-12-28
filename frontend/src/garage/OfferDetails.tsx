@@ -12,6 +12,8 @@ import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
 import { DealerReply } from "./DealerReply";
 import DraftMessage from "./DraftMessage";
+import { ChangeOption, OfferOptions } from "./OfferOptions";
+import { activeOption } from "./paymentOptions";
 import { ContactHistory } from "./ContactHistory";
 import { currentDraft, currentRequest } from "./contact";
 import { visitPath } from "./visit";
@@ -35,10 +37,14 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   const { quote } = offer;
   const pendingReply = affected.includes(offer.id);
   const sample = original.id === exampleId;
-  const oldTexts = entry.history.filter((item) => item.quote.source).length;
+  const detachedText = !activeOption(entry) && !!entry.dealerOption?.quote.source;
+  const oldTexts = entry.history.filter((item) => item.quote.source).length + Number(detachedText);
   const { pending, error, run } = useAction();
   const [reason, setReason] = useState<ArchiveReason>("paused");
   const close = () => show(null);
+  if (panel.kind === "relink" || panel.kind === "retire") return <ChangeOption plan={original} entry={entry}
+    stale={stale || (panel.kind === "relink" && pendingReply)} retire={panel.kind === "retire"} commit={commit}
+    back={() => show({ ...panel, kind: "details" })}/>;
   if (panel.kind === "reply") return <DealerReply original={original} entry={entry} stale={stale}
     exit={currentRequest(entry) ? close : () => show({ ...panel, kind: "details" })}
     commit={commit} enterQuote={() => show({
@@ -130,6 +136,8 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
           <strong>{check.budget_remaining == null ? "—" : money(Math.abs(Number(check.budget_remaining)))}</strong>
         </span>
       </div>
+      {entry.dealerOption && <OfferOptions plan={original} entry={entry} close={close} pending={pendingReply}
+        resume={() => show({ ...panel, kind: "relink" })} retire={() => show({ ...panel, kind: "retire" })}/>}
       <DealerRequests check={check}/>
       {finish ? <section className="inset stack">
         <h3>{check.finance_review ? "Dealer financing required" : "One check left"}</h3>
@@ -159,13 +167,13 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
         revision={!sample && <button className="text-btn" onClick={() => show({
           kind: "offer", original, listing: entry, revision: true,
         })}><FileText/>Enter revised quote</button>}/>}
-      {entry.notes && <section><h3>Private notes</h3><p className="notes">{entry.notes}</p></section>}
-      {entry.history.length > 0 && <section className="stack">
+      {entry.notes && <section className="screen-only"><h3>Private notes</h3><p className="notes">{entry.notes}</p></section>}
+      {(entry.history.length > 0 || detachedText) && <section className="stack">
         <h3><History size={18}/> Previous quotes</h3>
-        {entry.history.map(({ at, quote: old, dealer, vehicle, reference, filedEarlier }, index) => <details className="disclosure" key={index}>
-          <summary>{filedEarlier ? "Filed as earlier" : "#" + entry.history.slice(index).filter((row) => !row.filedEarlier).length} · {dateText(at)} · {money(old.claimed_otd)} written total <ChevronDown size={16}/></summary>
+        {entry.history.map(({ at, quote: old, dealer, vehicle, reference, filedEarlier, dealerFinance }, index) => <details className="disclosure" key={index}>
+          <summary>{dealerFinance ? "Earlier financing price" : filedEarlier ? "Filed as earlier" : "#" + entry.history.slice(index).filter((row) => !row.filedEarlier).length} · {dateText(at)} · {money(old.claimed_otd)} written total <ChevronDown size={16}/></summary>
           <div className="stack">
-            {filedEarlier && <p className="hint">This date is when you filed the quote. Its exact place in the negotiation is unknown.</p>}
+            {filedEarlier && !dealerFinance && <p className="hint">This date is when you filed the quote. Its exact place in the negotiation is unknown.</p>}
             {dealer && <p className="hint">{[dealer, vehicle, reference].filter(Boolean).join(" · ")}</p>}
             <QuoteFigures quote={old}/>
             <WrittenSource text={old.source}/>

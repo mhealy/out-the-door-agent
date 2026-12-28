@@ -1,6 +1,7 @@
 import { ChevronDown, Download, RefreshCw } from "lucide-react";
 
 import { backup, download } from "./library";
+import { SavedFinancingPrice } from "./OfferOptions";
 import { PrivateReplies } from "./PrivateReplies";
 import { currentRequest } from "./contact";
 import { archiveReasons, type Listing, type Plan } from "./model";
@@ -43,10 +44,11 @@ export function SavedDetails({ item, paused = false, compact = false }: { item: 
       <WrittenSource text={offer.quote.source}/>
     </>}
     {notes && <div className="screen-only"><h3>Private notes</h3><p className="notes">{notes}</p></div>}
+    <SavedFinancingPrice item={item}/>
     <PrivateReplies replies={item.replies}/>
     <SavedMessages item={item} paused={paused}/>
-    {item.history.map(({ at, quote, dealer, vehicle, reference, filedEarlier }, index) => <details className="disclosure" key={index}>
-      <summary>{filedEarlier ? "Filed as earlier" : "Earlier quote"} · {dateText(at)} · {money(quote.claimed_otd)}<ChevronDown size={16}/></summary>
+    {item.history.map(({ at, quote, dealer, vehicle, reference, filedEarlier, dealerFinance }, index) => <details className="disclosure" key={index}>
+      <summary>{dealerFinance ? "Earlier financing price" : filedEarlier ? "Filed as earlier" : "Earlier quote"} · {dateText(at)} · {money(quote.claimed_otd)}<ChevronDown size={16}/></summary>
       <div className="stack">
         <p className="hint">{[dealer, vehicle, reference].filter(Boolean).join(" · ")}</p>
         <QuoteFigures quote={quote}/>

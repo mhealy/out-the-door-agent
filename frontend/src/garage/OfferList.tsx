@@ -7,6 +7,7 @@ import {
 
 import { ArchiveButton } from "./ArchiveButton";
 import { deadline, findOffers, offerFilters, referenceHint, type Filter } from "./discovery";
+import { activeOption } from "./paymentOptions";
 import { firstPrice, offerLimit } from "./model";
 import { dateText, DealerMark, money, Status } from "./ui";
 import { useGarage, type Entry } from "./workspace";
@@ -22,6 +23,7 @@ function OfferRow({ entry }: { entry: Entry }) {
   const code = sample ? "" : referenceHint(offer.reference);
   const price = firstPrice(offer);
   const total = offer.quote?.claimed_otd;
+  const alternative = activeOption(entry);
   const needsTotal = !total && !!price.amount;
   const unconfirmed = total && (check.status !== "ready" || pending);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
@@ -45,9 +47,11 @@ function OfferRow({ entry }: { entry: Entry }) {
       </span>
       <span className={`otd-price${best ? " leader" : ""}`}>
         {needsTotal ? <span className="missing-total">Needs total</span> : <>
-          {unconfirmed && !sample && <span className="price-label">Dealer stated </span>}
+          {alternative ? <span className="price-label">My lender </span> :
+            unconfirmed && !sample && <span className="price-label">Dealer stated </span>}
           <span className="sr-only">Out-the-door price </span>
           {money(total)}
+          {alternative && <span className="price-label">Dealer loan · {money(alternative.quote.claimed_otd)}</span>}
         </>}
       </span>
       <span className="offer-state">{pending ? <span className="status status-conditional">Check reply</span> :

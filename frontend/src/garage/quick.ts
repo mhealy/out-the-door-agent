@@ -21,7 +21,7 @@ export function keepQuote(destination: Plan, item: Listing, reviewed: boolean): 
 // Revision is an explicit destination, never a lookup by name. The offer
 // retains its own dealer, notes, messages and history. It can gain a newly
 // learned ID, but quick check cannot change an existing one.
-function revisionDestination(plan: Plan, id: string, item: Listing) {
+export function revisionDestination(plan: Plan, id: string, item: Listing) {
   if (!item.offer.quote) throw new Error("Check a quote before saving.");
   if (!hasQuotePrice(item.offer.quote)) throw new Error("A revision needs a new price.");
   const previous = plan.listings.find((entry) => entry.offer.id === id);

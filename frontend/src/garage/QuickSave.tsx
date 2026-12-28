@@ -11,6 +11,8 @@ import { blankPlan, hasQuotePrice, offerLimit, writtenPrice, type Listing, type 
 import { adOnly, fileEarlierQuote, keepQuote, keepRevision, otherDealer } from "./quick";
 import { useVisits } from "./VisitMemory";
 import { carryVisit, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
+import { activeOption, canPairQuotes, keepBothPrices, replacementCue } from "./paymentOptions";
+import { PaymentChoice, type PairChoice } from "./PaymentChoice";
 import { ReviewField } from "./QuoteFields";
 import { RevisionPreview } from "./RevisionPreview";
 import { Alert, dateTimeText, money } from "./ui";
@@ -29,15 +31,13 @@ type Props = {
   setBusy: (busy: boolean) => void;
 };
 
-type Filing = "current" | "earlier";
+type Filing = "current" | "earlier" | "both";
 
 function QuoteChoice({ saved, incoming, mailDate, value, change }: {
   saved: Quote; incoming: Quote; mailDate?: string; value?: Filing; change: (choice: Filing) => void;
 }) {
-  // Highlight replacement language without inferring which offer came last.
-  const cue = (quote: Quote) => quote.source.match(/[^.\n!?]{0,45}\b(?:replac(?:es?|ing|ed)|supersed(?:es?|ing|ed)|voids?)\b[^.\n!?]{0,90}/i)?.[0].trim();
-  const savedCue = cue(saved);
-  const incomingCue = cue(incoming);
+  const savedCue = replacementCue(saved);
+  const incomingCue = replacementCue(incoming);
   return <fieldset className="quote-choice">
     <legend>Which quote is current?</legend>
     <p className="hint">Check dates and terms against the originals. Messages can arrive out of order.</p>
@@ -54,6 +54,11 @@ function QuoteChoice({ saved, incoming, mailDate, value, change }: {
       <span><strong>Keep the saved quote · {money(saved.claimed_otd)}</strong>
         File the incoming quote as earlier. Keep the current price, order check and reminders.</span>
     </label>
+    {canPairQuotes(saved, incoming) && <label className="check-field">
+      <input type="radio" name="filing" checked={value === "both"} onChange={() => change("both")}/>
+      <span><strong>Both prices still apply</strong>
+        Keep one car with two prices for different lenders.</span>
+    </label>}
   </fieldset>;
 }
 
@@ -72,12 +77,14 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   const linked = linkRevision(original, item, replyTo);
   const [selected, choose] = useState(linked);
   const [filing, setFiling] = useState<Filing>();
+  const [payment, assign] = useState<PairChoice>({});
   const [reply, answer] = useState(false);
   const target = useRef<HTMLHeadingElement>(null);
   const [copy, setCopy] = useState<Plan>();
   const { error, setError, run, pending } = useAction();
   const prior = plan.listings.find(({ offer }) => offer.id === selected);
-  const undecided = !!prior?.offer.quote && !filing;
+  const pairing = filing === "both";
+  const undecided = !!prior?.offer.quote && (!filing || (pairing && (!payment.method || !payment.checked)));
   const historical = !!prior?.offer.quote && filing === "earlier";
   const waiting = prior && currentRequest(prior);
   const full = !prior && plan.listings.length >= offerLimit;
@@ -97,6 +104,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   function chooseFiling(choice?: Filing) {
     changed();
     setFiling(choice);
+    assign({});
     answer(false);
   }
   function select(id: string) {
@@ -123,17 +131,19 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
     event.preventDefault();
     if (pending || full || undecided) return;
     void run(async () => {
-      const saved = historical ? fileEarlierQuote(plan, selected, item)
+      const saved = pairing && payment.method ? keepBothPrices(plan, selected, item, payment.method, reviewed, reply)
+        : historical ? fileEarlierQuote(plan, selected, item)
         : prior ? keepRevision(plan, selected, item, reviewed, reply) : keepQuote(plan, separate, reviewed);
       const added = saved.listings.find((listing) => listing.offer.id === (prior ? selected : item.offer.id));
-      const transfer = !historical && order && added ? carryVisit(saved.id, added, item.offer, order) : null;
+      const transfer = !historical && !(pairing && payment.method === "dealer") && order && added ? carryVisit(saved.id, added, item.offer, order) : null;
       if (order && orderStarted(order) && !transfer &&
           !window.confirm("This order can only follow a reviewed quote for the same vehicle. Save the quote and discard the order entries?")) return;
       if (transfer && sessionFor(visits, saved.id, transfer.offer) &&
           !window.confirm("Replace the order check already in this tab for this offer?")) return;
       setBusy(true);
       try {
-        await commit(saved, historical ? "Earlier quote filed. Current price unchanged."
+        await commit(saved, pairing ? (reply ? "Both prices saved. Follow-up completed." : "Both prices saved on one offer.")
+          : historical ? "Earlier quote filed. Current price unchanged."
           : reply ? "Dealer reply saved. Follow-up completed." : prior ? "Revision saved." : "Offer saved.");
         if (transfer) setVisits((current) => updateVisits(current, transfer));
       } catch (reason) {
@@ -182,6 +192,12 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
           {prior.offer.quote && quote && <>
             <RevisionPreview before={prior.offer.quote} after={quote} incoming/>
             <QuoteChoice saved={prior.offer.quote} incoming={quote} mailDate={mailDate} value={filing} change={chooseFiling}/>
+            {filing === "current" && activeOption(prior) && <p className="example-note">
+              This revision will pause the linked loan comparison. Both earlier messages stay with this offer.
+            </p>}
+            {pairing && <PaymentChoice prior={prior} incoming={quote} value={payment} change={(choice) => {
+              changed(); answer(false); assign(choice);
+            }}/>}
           </>}
           {!historical && waiting && <label className="check-field">
             <input type="checkbox" disabled={undecided} checked={reply} onChange={(event) => { setCopy(undefined); answer(event.target.checked); }}/>
@@ -236,7 +252,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
     <footer className="modal-actions">
       <button className="btn ghost push-left" type="button" disabled={pending} onClick={back}><ArrowLeft/>Back</button>
       <button className="btn primary" disabled={(!prior && (!dealer.trim() || !vehicle.trim())) || pending || full || undecided}>
-        {prior ? <History/> : <FolderPlus/>}{historical ? "File in history" : waiting ?
+        {prior ? <History/> : <FolderPlus/>}{pairing ? "Save both prices" : historical ? "File in history" : waiting ?
           (reply ? "Save and close follow-up" : "Save and keep waiting") :
           prior ? "Save revision" : duplicate || conflict ? "Save separate offer" : "Save offer"}
       </button>

@@ -47,7 +47,7 @@ which mobile browsers may skip.
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
-  Database version 7 retains the original store and prevents earlier tabs
+  Database version 8 retains the original store and prevents earlier tabs
   from silently removing newer fields. Each stored purchase is read separately.
   A damaged record stays out of the query cache and cannot be overwritten or
   deleted through normal edits. Recovery copies only intact, unambiguous
@@ -74,8 +74,8 @@ which mobile browsers may skip.
   comparison API, drafts and shared summaries exclude private replies.
 - Backups use the earliest format that can represent the purchase. Basic
   offers use v1, correspondence v2, archive v3, classified follow-ups v4,
-  price matches or earlier filings v5, pending reply checks v6 and private
-  replies v7. This includes archived offers. Readers reject unknown versions
+  price matches or earlier filings v5, pending reply checks v6 private replies v7
+  and linked financing prices, filings or estimates v8. This includes archived offers. Readers reject unknown versions
   to guard against silent loss during a downgrade.
 - `archive.ts` moves an intact listing between the active set and the private
   archive. Each set holds at most 25 listings, with unique offer IDs across
@@ -275,10 +275,43 @@ assumes no trade and no additional interest between payment and payoff.
 The alternative lender comparison uses two independently checked
 `POST /buyer/finance` schedules. Both use the same down payment, zero
 trade and no extra payments. The buyer supplies a separate price for
-outside financing. The page waits for both schedules, shows the price and
+outside financing or explicitly links two current quotes on one listing.
+The page waits for both schedules, shows the price and
 interest differences in cents and plots the principal owed after any
 payment. Personal purchases can save both input snapshots in one write
 when two slots are available. Neither loan changes eligibility for cash.
+
+### Two current prices on a single vehicle
+
+The buyer assigns the two messages to lenders. `paymentOptions.ts`
+retains the outside-lender quote on the original listing and stores
+the other amount, its evidence and a snapshot of the vehicle separately.
+An earlier review belongs to that quote alone. Neither a shared stock
+number nor the lower price selects the financing method. Incompatible
+worksheets, replacement language and a dealer-only price assigned to an
+outside lender block linking. A price that truly supersedes another can
+still become a revision.
+
+Only the current secondary quote can travel as `dealer_option` with a
+comparison request. The server checks each worksheet and message
+independently. `services/lender_prices.py` checks the combined vehicle
+references and returns either a specific hold or two prices for an
+estimate. An incomplete breakdown or explicitly estimated tax can
+support a what-if. A deposit balance, conflicting amounts, a duplicate,
+a known expiration or a minimum financing commitment cannot supply
+the amounts. An unambiguous rate and term can be shown with the exact
+words from the message. Only the buyer can apply them to the calculator.
+The alternative never supplies a cash rank, order check or contract offer.
+
+The calculator link carries only the purchase ID and a random identifier
+for the current pairing. A revision, withdrawal, edit to underlying
+evidence or change of vehicle pauses the comparison. Pending replies
+also suspend the link. The buyer can review a matching pair again
+or file the earlier financing price in history. Re-linking creates a new
+identifier. A saved estimate tied to the old one retains the original
+inputs and no longer participates in a cost ranking. Versioned backups
+preserve both messages. The restore preview permits editing either source
+before any comparison.
 
 ### Loan contract check
 

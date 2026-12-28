@@ -108,7 +108,11 @@ update, the optional local MCP tools and their privacy boundaries.
    and finance-only totals for one car. It shows when interest consumes
    the discount and what a permitted early payoff could cost. Choose **My
    lender** to compare a bank or credit union offer with dealer financing,
-   see what you’d owe at any month and save both loan estimates.
+   see what you’d owe at any month and save both loan estimates. If the dealer
+   [quotes two prices for one car](docs/DEMO.md#two-current-prices-for-one-car),
+   update the same offer, select **Both prices still apply** and identify
+   which needs dealer financing. Check the two messages together before
+   comparing the estimated full cost.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
    vehicle ID and each charge by hand, or choose **Read an order** to match
    prices from a photo, PDF or text on your device. The printable quote omits

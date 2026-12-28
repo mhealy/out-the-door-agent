@@ -10,7 +10,9 @@ import { discountCheck, estimate, type DiscountInput } from "./api";
 import { DiscountResults } from "./DiscountResults";
 import { amountSchema, cents } from "./model";
 import { Alert, CopyButton, dateText, MoneyField, money, Pending } from "./ui";
-import { useGarage } from "./workspace";
+import { LinkedPrices, PriceLinks } from "./LinkedPrices";
+import { availablePair, blockingReason, optionCaution } from "./pairedLoans";
+import { useGarage, type Entry } from "./workspace";
 import "./discount.css";
 
 const questions = [
@@ -45,9 +47,37 @@ function problem(input: DiscountInput) {
 }
 
 export default function FinanceDiscount() {
+  const { entries, plan, replies, link } = useGarage();
+  const [params] = useSearchParams();
+  const id = params.get("pair");
+  if (id == null) return <CompareFunding/>;
+  const linked = plan.id === params.get("plan") && id ? entries.find((entry) => entry.dealerOption?.id === id) : undefined;
+  if (!linked || !availablePair(linked, replies.affected)) {
+    const reason = linked?.check.lender_comparison?.reason;
+    return <div className="finance-page discount-page">
+      <div className="page-heading"><h1>Dealer or my lender?</h1></div>
+      <section className="card pause">
+        <Alert>{reason ? blockingReason[reason] :
+          linked && (linked.checkLatest || replies.affected.includes(linked.offer.id))
+            ? "Check recent replies for this car before comparing lenders."
+            : "These two prices are no longer linked. Review the vehicle and both current offers."}</Alert>
+        <Link className="btn primary" to={link("/")}>Review my offers</Link>
+        <Link className="text-btn" to={link("/financing/discount") + "&against=lender"}>Enter separate prices</Link>
+      </section>
+    </div>;
+  }
+  // The link belongs to a specific two-price decision. A later decision on
+  // this car or a different one needs fresh rates and cash-down entries.
+  return <CompareFunding key={id} linked={linked}/>;
+}
+
+function CompareFunding({ linked }: { linked?: Entry }) {
   const { entries, link, sample, report: review } = useGarage();
   const [params, setParams] = useSearchParams();
-  const lender = params.get("against") === "lender";
+  const lender = !!linked || params.get("against") === "lender";
+  const prices = linked?.check.lender_comparison;
+  const rate = prices?.rate;
+  const [sameTerm, lockTerm] = useState(!!linked);
   const toggle = (showLender: boolean) => {
     if (lender === showLender) return;
     const next = new URLSearchParams(params);
@@ -57,7 +87,7 @@ export default function FinanceDiscount() {
   };
   const prompts = lender ? lenderQuestions : questions;
   const offerPath = link("/financing/discount") + (lender ? "&against=lender" : "");
-  const id = params.get("offer");
+  const id = linked ? null : params.get("offer");
   const choices = entries.filter((entry) => entry.check.finance_price);
   const offer = choices.find((entry) => entry.offer.id === id);
   const basis = quoteBasis(offer);
@@ -80,11 +110,14 @@ export default function FinanceDiscount() {
   const validEarly = term(Number(after)) && Number(after) <= Number(terms.months) && amountSchema.safeParse(fee).success;
   const input: DiscountInput = {
     ...terms, down: terms.down || "0", months: Number(terms.months),
-    finance_price: offer?.check.finance_price ?? terms.finance_price,
+    finance_price: prices?.dealer_price ?? offer?.check.finance_price ?? terms.finance_price,
     early: confirmed && validEarly ? { after: Number(after), fee } : null,
   };
-  const pair = lenderInputs(input, outside);
-  const message = lender ? pair.message : problem(input);
+  const pair = lenderInputs(input, {
+    ...outside, price: prices?.outside_price ?? outside.price, months: sameTerm ? terms.months : outside.months,
+  });
+  const message = linked && (!terms.apr || !outside.apr) ? "Enter both APRs to compare full loan costs." :
+    lender ? pair.message : problem(input);
   const key = JSON.stringify(lender ? pair.loans : input);
   const [settled, settle] = useState(key);
   useEffect(() => {
@@ -112,6 +145,7 @@ export default function FinanceDiscount() {
   function reset() {
     clearPayoff();
     setTerms(initial);
+    lockTerm(!!linked);
     setOutside(firstOutside);
   }
 
@@ -136,7 +170,9 @@ export default function FinanceDiscount() {
       <Link className="btn ghost" to={offerPath}>Enter separate prices</Link>
     </section> : <>
       <p className="print-only discount-context">
-        <strong>{sample ? "Practice figures" : "Buyer estimate"}</strong>
+        <strong>{linked ? "Estimate only" : sample ? "Practice figures" : "Buyer estimate"}</strong>
+        {linked && <> · {[linked.dealer, linked.vehicle, linked.offer.reference].filter(Boolean).join(" · ")}
+          {" · "}Checked {dateText(review.as_of)}. {optionCaution(linked)} Verify both prices and eligibility.</>}
         {offer && <> · {[offer.dealer, offer.vehicle, offer.offer.reference].filter(Boolean).join(" · ")}
           {" · "}Requires dealer financing · Checked {dateText(review.as_of)}
           {offer.check.valid_through && <> · Valid through {dateText(offer.check.valid_through)}</>}</>}
@@ -144,28 +180,39 @@ export default function FinanceDiscount() {
       <div className="finance-grid">
         <div className="stack">
           <section className="card loan-inputs stack">
-            <h2>Two prices, one car</h2>
-            <div className="segment" role="group" aria-label="Alternative to dealer financing">
-              <button aria-pressed={!lender} onClick={() => toggle(false)}>Pay cash</button>
-              <button aria-pressed={lender} onClick={() => toggle(true)}>My lender</button>
-            </div>
-            <p className="hint">Use itemized totals including taxes, fees and required products. Enter prices before any down payment or trade.</p>
-            {sample && <p className="example-note">Practice figures · Replace them to try your own numbers.</p>}
-            {offer && <div className="inset discount-quote">
-              <div><strong>{offer.dealer}</strong>
-                <p className="hint">{[offer.vehicle, offer.offer.reference].filter(Boolean).join(" · ")}</p>
-                <span>Requires dealer financing</span>
+            {linked ? <LinkedPrices entry={linked}/> : <>
+              <h2>Two prices, one car</h2>
+              <div className="segment" role="group" aria-label="Alternative to dealer financing">
+                <button aria-pressed={!lender} onClick={() => toggle(false)}>Pay cash</button>
+                <button aria-pressed={lender} onClick={() => toggle(true)}>My lender</button>
               </div>
-              <strong>{money(offer.check.finance_price, true)}</strong>
+              <p className="hint">Use itemized totals including taxes, fees and required products. Enter prices before any down payment or trade.</p>
+              {sample && <p className="example-note">Practice figures · Replace them to try your own numbers.</p>}
+              {offer && <div className="inset discount-quote">
+                <div><strong>{offer.dealer}</strong>
+                  <p className="hint">{[offer.vehicle, offer.offer.reference].filter(Boolean).join(" · ")}</p>
+                  <span>Requires dealer financing</span>
+                </div>
+                <strong>{money(offer.check.finance_price, true)}</strong>
+              </div>}
+              {lender && <p className="hint">Confirm the price available with your bank or credit union. It may differ from the cash price.</p>}
+              <div className={offer ? "field" : "fields two"}>
+                {lender ? <MoneyField label="Price with my lender" value={outside.price} placeholder="Outside financing" positive required
+                  onChange={(price) => setOutside({ ...outside, price })}/> : <MoneyField label="Cash total" value={terms.cash_price} placeholder="All-in cash price" positive required
+                  onChange={(cash_price) => update({ cash_price })}/>}
+                {!offer && <MoneyField label="Finance-only total" value={terms.finance_price} placeholder="Before interest" positive required
+                  onChange={(finance_price) => update({ finance_price })}/>}
+              </div>
+            </>}
+            {rate && <div className="rate-suggestion">
+              <p>Dealer wrote “{rate.evidence}”. Verify the APR and loan terms before relying on them.</p>
+              {terms.apr === rate.percent && terms.months === String(rate.months) ?
+                <strong>Using the quoted rate as an estimate</strong> :
+                <button type="button" className="text-btn"
+                  onClick={() => update({ apr: rate.percent, months: String(rate.months) })}>
+                  Use {rate.percent}% for {rate.months} months
+                </button>}
             </div>}
-            {lender && <p className="hint">Confirm the price available with your bank or credit union. It may differ from the cash price.</p>}
-            <div className={offer ? "field" : "fields two"}>
-              {lender ? <MoneyField label="Price with my lender" value={outside.price} placeholder="Outside financing" positive required
-                onChange={(price) => setOutside({ ...outside, price })}/> : <MoneyField label="Cash total" value={terms.cash_price} placeholder="All-in cash price" positive required
-                onChange={(cash_price) => update({ cash_price })}/>}
-              {!offer && <MoneyField label="Finance-only total" value={terms.finance_price} placeholder="Before interest" positive required
-                onChange={(finance_price) => update({ finance_price })}/>}
-            </div>
             <div className="fields two">
               <label className="field">Dealer APR (%)
                 <input inputMode="decimal" value={terms.apr} placeholder="Annual rate" maxLength={8}
@@ -176,13 +223,20 @@ export default function FinanceDiscount() {
                   onChange={(event) => update({ months: event.target.value })}/>
               </label>
             </div>
+            {linked && <label className="check-field">
+              <input type="checkbox" checked={sameTerm} onChange={(event) => {
+                setOutside({ ...outside, months: terms.months });
+                lockTerm(event.target.checked);
+              }}/>
+              <span><strong>Use the same term for both loans</strong>Compare rates over the same number of months.</span>
+            </label>}
             {lender && <div className="fields two">
               <label className="field">My APR (%)
                 <input inputMode="decimal" value={outside.apr} placeholder="Annual rate" maxLength={8}
                   onChange={(event) => setOutside({ ...outside, apr: event.target.value.replace(/%$/, "") })}/>
               </label>
               <label className="field">My loan term (months)
-                <input type="number" value={outside.months} min={1} max={120} inputMode="numeric"
+                <input type="number" disabled={sameTerm} value={sameTerm ? terms.months : outside.months} min={1} max={120} inputMode="numeric"
                   onChange={(event) => setOutside({ ...outside, months: event.target.value })}/>
               </label>
             </div>}
@@ -213,7 +267,7 @@ export default function FinanceDiscount() {
         </div>
         <div className="loan-output">
           {result && result.kind === "lender" ?
-            <LenderResults loans={result.loans} plans={result.plans} key={key}/> :
+            <LenderResults loans={result.loans} plans={result.plans} key={key} pairId={linked?.dealerOption?.id}/> :
             result ? <DiscountResults result={result.comparison} input={input} key={key}/> :
             <div className="card pause" role="status">
               {message ? <><BadgeDollarSign size={35}/><p>{message}</p></> :
@@ -224,8 +278,9 @@ export default function FinanceDiscount() {
             </div>}
         </div>
       </div>
-      {offer && <Link className="text-btn screen-only" to={offerPath}>Compare other prices <ChevronRight/></Link>}
-      {!offer && choices.length > 0 && <section className="card payoff-questions stack screen-only">
+      {!linked && <PriceLinks/>}
+      {(linked || offer) && <Link className="text-btn screen-only" to={offerPath}>Compare other prices <ChevronRight/></Link>}
+      {!linked && !offer && choices.length > 0 && <section className="card payoff-questions stack screen-only">
         <h2>Start from a reviewed financing price</h2>
         {choices.map((item) => <Link className="text-btn" key={item.offer.id}
           to={offerPath + "&offer=" + item.offer.id}>

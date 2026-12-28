@@ -1,4 +1,5 @@
 import type { DiscountInput } from "./api";
+import { activeOption } from "./paymentOptions";
 import { amountSchema, cents, maxScenarios, type Loan, type Plan, type Scenario } from "./model";
 
 export type OutsideTerms = { price: string; apr: string; months: string };
@@ -42,19 +43,29 @@ function sameTerms(a: Loan, b: Loan) {
     (["price", "down", "trade_payoff", "trade_value", "extra"] as const).every((key) => cents(a[key]) === cents(b[key]));
 }
 
-export function savedPair(plan: Plan, loans: Pair) {
-  return plan.scenarios.some((a) => sameTerms(a.loan, loans[0]) &&
-    plan.scenarios.some((b) => a.id !== b.id && sameTerms(b.loan, loans[1])));
+export function savedPair(plan: Plan, loans: Pair, pairId?: string) {
+  const candidates = plan.scenarios.filter((s) => s.pairId === pairId);
+  return candidates.some((a) => sameTerms(a.loan, loans[0]) &&
+    candidates.some((b) => a.id !== b.id && sameTerms(b.loan, loans[1])));
 }
 
-export function savePair(plan: Plan, loans: Pair): Plan {
+export function savePair(plan: Plan, loans: Pair, pairId?: string): Plan {
+  const source = pairId ? plan.listings.find((row) => activeOption(row)?.id === pairId) : undefined;
+  if (pairId && (!source || !source.offer.quote?.claimed_otd || !source.dealerOption || source.checkLatest ||
+      cents(source.dealerOption.quote.claimed_otd) !== cents(loans[0].price) ||
+      cents(source.offer.quote.claimed_otd) !== cents(loans[1].price))) {
+    throw new Error("The linked prices have changed. Check both quotes before saving.");
+  }
   if (plan.scenarios.length + 2 > maxScenarios) throw new Error("Saving both options needs two empty spaces.");
   const saved = new Date().toISOString();
   const names = new Set(plan.scenarios.map(({ name }) => name.toLowerCase()));
   function create(loan: Loan, label: string): Scenario {
-    let name = label;
-    for (let i = 2; names.has(name.toLowerCase()); i++) name = label + " " + i;
-    return { id: crypto.randomUUID(), name, loan, saved };
+    const short = (text: string, max: number) => text.length <= max ? text :
+      text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
+    const base = source ? [label, short(source.dealer, 15), short(source.offer.reference || source.vehicle, 14)].join(" · ") : label;
+    let name = base;
+    for (let i = 2; names.has(name.toLowerCase()); i++) name = base + " " + i;
+    return { id: crypto.randomUUID(), name, loan, saved, ...(pairId && { pairId }) };
   }
   return { ...plan, scenarios: [...plan.scenarios, create(loans[0], "Dealer loan"), create(loans[1], "My lender")] };
 }

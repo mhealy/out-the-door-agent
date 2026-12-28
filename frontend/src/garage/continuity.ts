@@ -1,8 +1,9 @@
 import { replaceEqualDeep } from "@tanstack/react-query";
+import { reviewOffers } from "./paymentOptions";
 import { possibleRevisions } from "./identity";
-import type { Listing, Plan } from "./model";
+import type { Listing, Plan, ReviewOffer } from "./model";
 
-type ReviewBasis = Pick<Plan, "id" | "revision" | "budget"> & { offers: Listing["offer"][]; conflicts: string[] };
+type ReviewBasis = Pick<Plan, "id" | "revision" | "budget"> & { offers: ReviewOffer[]; conflicts: string[] };
 
 // The revision is a cache key, not a reason to send the same private
 // correspondence again. Compare exactly the ordered inputs to /compare,
@@ -10,7 +11,7 @@ type ReviewBasis = Pick<Plan, "id" | "revision" | "budget"> & { offers: Listing[
 export function reviewBasis(plan?: Plan, previous?: ReviewBasis): ReviewBasis | undefined {
   if (!plan) return undefined;
   const { id, revision, budget } = plan;
-  const offers = plan.listings.map((listing) => listing.offer);
+  const offers = reviewOffers(plan);
   const conflicts = possibleRevisions(plan.listings);
   if (previous?.id === id && previous.budget === budget &&
       replaceEqualDeep(previous.conflicts, conflicts) === previous.conflicts &&

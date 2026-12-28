@@ -9,6 +9,7 @@ import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
 import { deadline, nextOffers, offerName } from "./discovery";
 import { offerLimit } from "./model";
+import { availablePair, optionCaution, pairLink } from "./pairedLoans";
 import { adOnly } from "./quick";
 import { portable } from "./edition";
 import { collectFollowUps, currentRequest } from "./contact";
@@ -113,6 +114,8 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
   const gap = report.savings;
   const ask = over && !(first.draft || currentRequest(first));
   const caution = second && pairCaution(first, second);
+  const paired = entries.filter((entry) => availablePair(entry, []));
+  const focus = paired.length === 1 && (!first || first.offer.id === paired[0].offer.id) && !second && !over ? paired[0] : undefined;
 
   return <section className="brief">
     <svg aria-hidden viewBox="0 0 270 200" className="contours" fill="none" stroke="currentColor">
@@ -121,7 +124,12 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
     </svg>
     <div className="brief-content">
       <h2><Sparkles size={20} />Buyer brief</h2>
-      {over ? <>
+      {focus ? <>
+        <h3>Two prices, one car</h3>
+        <p><strong>{offerName(focus, entries)}</strong> quoted <strong>{money(focus.dealerOption?.quote.claimed_otd)}</strong> with dealer financing
+          {" "}and <strong>{money(focus.offer.quote?.claimed_otd)}</strong> with your lender. Interest can change which costs less.</p>
+        <p>{optionCaution(focus)} Compare estimates while you check.</p>
+      </> : over ? <>
         <h3><em>{money(Math.abs(Number(remaining)))}</em> over budget</h3>
         <p><strong>{offerName(first, entries)}</strong> has the lowest reviewed cash total at <strong>{money(first.check.calculated_total)}</strong>.
           {" "}Ask for a lower written price before planning a visit.</p>
@@ -148,7 +156,10 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
         {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
         {!tied && <span>{first.check.valid_through ? "Valid through " + dateText(first.check.valid_through) : "Confirm when this price expires."}</span>}
       </p>}
-      {onlyAds ? <div className="brief-actions">
+      {focus ? <div className="brief-actions">
+        <Link className="brief-link" to={pairLink(plan.id, focus.dealerOption!.id)}>Compare both prices <ArrowRight/></Link>
+        <button className="brief-link" onClick={() => show({ kind: "details", original: plan, entry: focus })}>Review offer <ArrowRight/></button>
+      </div> : onlyAds ? <div className="brief-actions">
         {entries.map((entry) => <button key={entry.offer.id} className="brief-link"
           onClick={() => show({ kind: "draft", original: plan, entry })}>
           Draft for {offerName(entry, entries)} <ArrowRight/>
@@ -164,6 +175,10 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
       </div>
         : forReview ? <button className="brief-link" onClick={() => show({ kind: "details", original: plan, entry: forReview })}>Review offer <ArrowRight /></button>
           : <button className="brief-link" onClick={() => show({ kind: "help" })}>How it works <ArrowRight /></button>}
+      {!focus && paired.length > 0 && <div className="brief-actions">
+        {paired.slice(0, 2).map((entry) => <Link key={entry.offer.id} className="brief-link"
+          to={pairLink(plan.id, entry.dealerOption!.id)}>Compare both prices at {offerName(entry, entries)} <ArrowRight/></Link>)}
+      </div>}
     </div>
   </section>;
 }

@@ -11,21 +11,22 @@ import { useGarage } from "./workspace";
 import "./lenders.css";
 
 type Results = [PaymentPlan, PaymentPlan];
+type Props = { loans: Pair; plans: Results; pairId?: string };
 
 function amount(value: number) {
   return money(Math.abs(value) / 100, true);
 }
 
-function Savings({ loans, plans }: { loans: Pair; plans: Results }) {
+function Savings({ loans, plans, pairId }: Props) {
   const [dealer, lender] = plans;
   const gap = lenderSavings(loans, [dealer.interest, lender.interest]);
   const difference = cents(dealer.schedule[0].payment) - cents(lender.schedule[0].payment);
   const timing = dealer.schedule.length - lender.schedule.length;
   return <>
     <div className="payment-display">
-      <p className="kicker">Full cost with interest</p>
+      <p className="kicker">{pairId && "Estimate · "}Full cost with interest</p>
       <h2>{gap.total === 0 ? "Both loans cost the same" :
-        <>{gap.total > 0 ? "Your lender" : "Dealer financing"} costs <em>{amount(gap.total)}</em> less</>}</h2>
+        <>{gap.total > 0 ? "Your lender" : "Dealer financing"} {pairId ? "would cost" : "costs"} <em>{amount(gap.total)}</em> less</>}</h2>
       <p>{difference === 0 ? "The first payments match." :
         `The dealer’s first payment is ${amount(difference)} ${difference > 0 ? "higher" : "lower"}.`}
         {" "}{!timing ? "Both loans end in the same month." :
@@ -92,17 +93,18 @@ function Balances({ plans }: { plans: Results }) {
   </section>;
 }
 
-function SaveOptions({ loans }: { loans: Pair }) {
+function SaveOptions({ loans, pairId }: Pick<Props, "loans" | "pairId">) {
   const { plan, commit, link } = useGarage();
   const { pending, error, run } = useAction();
-  const saved = savedPair(plan, loans);
+  const saved = savedPair(plan, loans, pairId);
   const full = plan.scenarios.length + 2 > maxScenarios;
   return <div className="lender-save screen-only">
     {saved ? <strong><Check size={16}/> Both options saved</strong> :
       full ? <p className="hint">Free two spaces in your saved options to keep this comparison.</p> : <>
         <button className="btn tinted" disabled={pending} onClick={() => void run(() =>
-          commit(savePair(plan, loans), "Saved both loan estimates."))}><BookmarkPlus/>Save both options</button>
-        <p className="hint">Keeps these prices and terms with this purchase even if the dealer revises the quote.</p>
+          commit(savePair(plan, loans, pairId), "Saved both loan estimates."))}><BookmarkPlus/>Save both options</button>
+        <p className="hint">{pairId ? "Keeps both estimates with the car’s name and ID. A later price change will flag them for review." :
+          "Keeps these prices and terms with this purchase even if the dealer revises the quote."}</p>
       </>}
     {(saved || full) && <Link className="text-btn" to={link("/financing") + "&show=options"}>
       View saved options <ArrowRight/>
@@ -111,11 +113,11 @@ function SaveOptions({ loans }: { loans: Pair }) {
   </div>;
 }
 
-export function LenderResults({ loans, plans }: { loans: Pair; plans: Results }) {
+export function LenderResults({ loans, plans, pairId }: Props) {
   const { sample } = useGarage();
   return <div className="card lender-results">
-    <Savings loans={loans} plans={plans}/>
+    <Savings loans={loans} plans={plans} pairId={pairId}/>
     <Balances plans={plans}/>
-    {!sample && <SaveOptions loans={loans}/>}
+    {!sample && <SaveOptions loans={loans} pairId={pairId}/>}
   </div>;
 }

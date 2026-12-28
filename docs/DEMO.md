@@ -72,6 +72,38 @@ less overall. With your own quotes, get the outside-financing price in
 writing. You can save both estimates in the purchase and print the
 comparison. Saving terms keeps them as entered even if the quote changes.
 
+### Two current prices for one car
+
+From **Check a quote**, paste the first fictional message.
+
+> P812 blue Civic Sport $25,920 + film $399 + doc $699 + estimated tax $811 + title/tag $137 = $27,966 out the door. No other fees. Outside financing OK. Through Friday at 5.
+
+Check the quote. Choose **Edit figures**, enter stock number `P812`
+and choose **Check figures**. Save it to the garage as Pine Auto,
+Civic Sport. Leave the charges and terms unconfirmed. Now check this reply.
+
+> New manager offer on P812: $27,554 OTD, only if you finance with us at 7.9% for 60 months. Original $27,966 still stands with your bank.
+
+1. Choose **Save to garage → Update an existing offer → Update Pine Auto**.
+   If the matching offer already appears, choose it directly.
+2. Choose **Both prices still apply**. The incoming price needs dealer
+   financing. Confirm both amounts refer to the same car before any money
+   down or trade, then choose **Save both prices**.
+3. Open **Compare both prices**. Check the messages. Ask about the film,
+   final tax, dates and eligibility before relying on either total.
+4. For this illustration, use the quoted 7.9% for 60 months as an APR.
+   Enter 5.9% for **My APR** and $6,000 for **Cash down**. Keep both
+   terms at 60 months.
+
+The dealer’s $412 discount comes with $1,153.74 more interest. The first
+payment is $436.01 with the dealer and $423.64 with the bank. Including
+cash down and the adjusted last payments, the dealer costs $32,160.38
+and the bank $31,418.64. The estimated difference is **$741.74**.
+You still have one car, two written prices and zero comparable cash offers.
+
+Save both options. A later revision pauses the link and marks these
+estimates as earlier. Review the changed terms before comparing again.
+
 ### When two $500 figures mean different things
 
 Choose **Use my quotes → Check a quote first** and paste this example.

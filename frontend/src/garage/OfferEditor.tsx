@@ -6,6 +6,8 @@ import { compare, type Check } from "./api";
 import { closeRequest, currentRequest } from "./contact";
 import { backup, download } from "./library";
 import { blankListing, blankQuote, hasQuotePrice, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
+import { PaymentChoice, type PairChoice } from "./PaymentChoice";
+import { activeOption, canPairWorksheet, keepEnteredPrices } from "./paymentOptions";
 import { QuoteFields } from "./QuoteFields";
 import { QuoteSource } from "./QuoteSource";
 import { ReviewIssues } from "./QuoteReview";
@@ -78,6 +80,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const [withQuote, setWithQuote] = useState(!!listing?.offer.quote || !!panel.quote);
   const [busy, setBusy] = useState(false);
   const [clearEarlier, setClearEarlier] = useState(false);
+  const [payment, setPayment] = useState<PairChoice>();
   const [checking, setChecking] = useState(false);
   const today = useCalendarDay("utc");
   const [checked, setCheck] = useState<{ day: string; result: Check }>();
@@ -93,6 +96,9 @@ export default function OfferEditor({ panel, show, commit }: Props) {
   const disabled = pending || busy || checking;
   const noFigures = !hasQuotePrice(quote);
   const untouchedRevision = (revision || !!reply) && noFigures;
+  const canPair = revision && listing && canPairWorksheet(listing, worksheet);
+  const pairing = canPair ? payment : undefined;
+  const undecided = pairing && (!pairing.method || !pairing.checked);
 
   useEffect(() => {
     if (check || error) last.current?.scrollIntoView({ block: "nearest" });
@@ -103,14 +109,23 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     show(back && reply ? { kind: "reply", original, entry: reply } : null);
   }
 
-  function replace(next: Listing) {
+  function assign(choice?: PairChoice) {
+    setUnsaved(null);
+    setError("");
+    setPayment(choice);
+  }
+
+  function replace(next: Listing, keepAssignment = false) {
+    if (!keepAssignment) setPayment(undefined);
     setUnsaved(null);
     setInput(next);
     setError("");
     setCheck(undefined);
   }
   function changeQuote(patch: Partial<Quote>) {
-    replace({ ...input, offer: { ...input.offer, quote: { ...quote, reviewed: false, ...patch } } });
+    const next = { ...quote, reviewed: false, ...patch };
+    const reviewOnly = Object.keys(patch).every((key) => key === "reviewed");
+    replace({ ...input, offer: { ...input.offer, quote: next } }, reviewOnly);
   }
   function validEntry() {
     const parsed = listingSchema.safeParse(worksheet);
@@ -132,11 +147,18 @@ export default function OfferEditor({ panel, show, commit }: Props) {
       setChecking(true);
       setError("");
       try {
-        const result = await compare({ ...original, listings: [valid] });
+        const result = await compare({ ...original, listings: [{ ...valid, dealerOption: undefined }] });
         setCheck({ day: today, result: result.results[0] });
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Couldn’t check this quote.");
       } finally { setChecking(false); }
+      return;
+    }
+    if (pairing) {
+      const method = pairing.method;
+      if (!method || !pairing.checked || (editedText && clearEarlier)) return;
+      await run(() => save(keepEnteredPrices(original, valid, method, !!answering),
+        answering ? "Both prices saved. Follow-up completed." : "Both prices saved on one offer."));
       return;
     }
     const saved = updateListing(listing ?? initial, valid);
@@ -148,15 +170,17 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     const next = answering ? closeRequest(updated, "reply", updated.updated) : updated;
     const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
       : [...original.listings, next];
-    const copy = { ...original, listings };
-    await run(async () => {
-      try {
-        await commit(copy, answering ? "Dealer reply saved. Follow-up completed." : listing ? "Offer updated." : "Offer saved.");
-      } catch (reason) {
-        setUnsaved(copy);
-        throw reason;
-      }
-    });
+    await run(() => save({ ...original, listings },
+      answering ? "Dealer reply saved. Follow-up completed." : listing ? "Offer updated." : "Offer saved."));
+  }
+
+  async function save(copy: Plan, message: string) {
+    try {
+      await commit(copy, message);
+    } catch (reason) {
+      setUnsaved(copy);
+      throw reason;
+    }
   }
 
   return <Modal eyebrow={original.name} title={reply ? "Enter dealer reply" : revision ? "Revised quote" : listing ? "Edit offer" : "Add offer"} onClose={() => close()} onBack={() => close(true)} busy={disabled} dirty={hasChanges} wide>
@@ -166,7 +190,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     }}>
       <div className="modal-body stack editor">
         {answering && <p className="inset">Saving this reply completes the follow-up for {listing?.dealer}. Check the new figures against the written quote before comparing.</p>}
-        {revision && <p className="example-note">Enter the new reply on a blank worksheet. Your previous quote stays in the offer history once you save.</p>}
+        {revision && <p className="example-note">Start with the new reply. Saving a revision moves the previous quote to history. If both prices still apply with different lenders, you can keep them together.</p>}
         <fieldset className="stack" disabled={disabled}>
           <ListingFields listing={input} update={(patch) => replace(changed(input, patch))}/>
           {!reply && !listing?.offer.quote && <div className="segment" role="group" aria-label="Offer type">
@@ -182,7 +206,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         </fieldset>
         {!withQuote ? <p className="hint">Track the listing now. You can request an itemized price and add the reply later.</p> :
           <>
-            <QuoteSource listing={worksheet} onText={(source) => changeQuote({ source })} onApply={replace}
+            <QuoteSource listing={worksheet} onText={(source) => changeQuote({ source })} onApply={(next) => replace(next)}
               busy={disabled} setBusy={setBusy} />
             {untouchedRevision && !!quote.source.trim() && <p className="example-note">
               No new price on the worksheet. Find or enter a selling price or total before saving.
@@ -190,7 +214,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
             </p>}
             {editedText ? <div className="history-option inset">
               <label className="check-field">
-                <input type="checkbox" checked={clearEarlier} disabled={disabled}
+                <input type="checkbox" checked={clearEarlier} disabled={disabled || !!pairing}
                   aria-describedby="history-effect" onChange={(event) => setClearEarlier(event.target.checked)}/>
                 Clear text from earlier quotes on save
               </label>
@@ -198,9 +222,21 @@ export default function OfferEditor({ panel, show, commit }: Props) {
                 This permanently clears their dealer text for this offer. Figures, notes, messages and existing downloads stay intact.</p>
             </div> : listing?.offer.quote && <p className="hint">When figures change, we keep up to 20 earlier quotes with this offer.</p>}
             <fieldset className="stack" disabled={disabled}>
-              <QuoteFields quote={quote} change={changeQuote} />
-              {revision && listing?.offer.quote && !noFigures && listingSchema.safeParse(worksheet).success &&
-                <RevisionPreview before={listing.offer.quote} after={quote}/>}
+              <QuoteFields quote={quote} change={changeQuote}/>
+              {revision && listing?.offer.quote && !noFigures && listingSchema.safeParse(worksheet).success && <>
+                <RevisionPreview before={listing.offer.quote} after={quote} incoming={!!pairing}/>
+                {canPair && <label className="check-field">
+                  <input type="checkbox" checked={!!pairing} disabled={editedText && clearEarlier}
+                    onChange={(event) => assign(event.target.checked ? {} : undefined)}/>
+                  <span><strong>Both prices still apply</strong>
+                    {editedText && clearEarlier ? "Keep the earlier text to compare these prices." :
+                      "Keep both messages on this offer to compare dealer financing with my lender."}</span>
+                </label>}
+                {pairing && <PaymentChoice prior={listing} incoming={quote} value={pairing} change={assign}/>}
+              </>}
+              {listing && activeOption(listing) && !pairing && (revision || hasChanges) && <p className="hint">
+                Changing the quote or car will pause the linked loan comparison.
+              </p>}
             </fieldset>
           </>}
         <div ref={last} aria-live="polite">
@@ -221,8 +257,8 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         {withQuote && <button className="btn tinted" type="button" disabled={disabled || untouchedRevision}
           onClick={(e) => { if (e.currentTarget.form?.reportValidity()) void submit(true); }}>
           {checking ? <LoaderCircle className="spin" /> : <ClipboardCheck/>}Check figures</button>}
-        <button className="btn primary" type="submit" disabled={disabled || untouchedRevision}>
-          {reply ? "Save reply" : revision ? "Save revision" : listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
+        <button className="btn primary" type="submit" disabled={disabled || untouchedRevision || undecided}>
+          {pairing ? "Save both prices" : reply ? "Save reply" : revision ? "Save revision" : listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
         </button>
       </footer>
     </form>

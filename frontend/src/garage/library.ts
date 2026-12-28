@@ -21,7 +21,7 @@ let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
 function openGarage() {
   // Prior clients cannot preserve all messages, pending reminders and price matches on save.
   // Keep the records and close writers using an older schema.
-  connection ??= openDB<GarageDB>("out-the-door", 7, {
+  connection ??= openDB<GarageDB>("out-the-door", 8, {
     upgrade(db, old) {
       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
     },
@@ -69,7 +69,12 @@ function recoverOffers(record: unknown): Plan | null {
   const listings = active.filter(unique);
   const archive = archived.filter((item) => unique(item.listing));
   if (!listings.length && !archive.length) return null;
-  for (const { offer } of all) {
+  for (const { offer, dealerOption } of all) {
+    if (dealerOption) {
+      dealerOption.quote.reviewed = false;
+      dealerOption.detached = true;
+      dealerOption.id = crypto.randomUUID();
+    }
     if (offer.quote) offer.quote.reviewed = false;
   }
   return planSchema.parse({ ...blankPlan(), name: "Recovered purchase", listings, archive });
@@ -117,7 +122,9 @@ export function backup(plan: Plan) {
   const items = [...plan.listings, ...(plan.archive ?? []).map((row) => row.listing)];
   const responses = items.some((item) => item.messages?.some(({ outcome }) =>
     outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
-  const version = items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
+  const twoPrices = items.some((item) => item.dealerOption || item.history.some((h) => h.dealerFinance)) ||
+    plan.scenarios.some((scenario) => scenario.pairId);
+  const version = twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;
   return JSON.stringify({
@@ -127,7 +134,7 @@ export function backup(plan: Plan) {
 
 const backupSchema = z.object({
   format: z.literal("out-the-door"),
-  version: z.literal([1, 2, 3, 4, 5, 6, 7]),
+  version: z.literal([1, 2, 3, 4, 5, 6, 7, 8]),
   plan: planSchema,
 });
 

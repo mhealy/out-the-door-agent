@@ -3,6 +3,7 @@ import { ChevronDown, ShieldCheck } from "lucide-react";
 
 import { portable } from "./edition";
 import type { Listing, Plan } from "./model";
+import { activeOption } from "./paymentOptions";
 import { PersonalDetails } from "./PersonalDetails";
 import { findDetails, restoreSelection, type ImportEdits } from "./privacy";
 import { money } from "./ui";
@@ -14,18 +15,30 @@ type Props = {
   cancel?: () => void;
 };
 
-function OfferChoice({ item, edits, setEdits }: {
-  item: Listing;
-  edits: ImportEdits;
-  setEdits: (edits: ImportEdits) => void;
-}) {
-  const { id, reference, quote, advertised_price } = item.offer;
-  const included = !edits.excluded.includes(id);
-  const original = quote?.source ?? "";
+type Edits = { edits: ImportEdits; setEdits: (edits: ImportEdits) => void };
+
+function ReviewText({ edits, setEdits, id, label, original }: Edits & { id: string; label: string; original: string }) {
+  if (!original) return null;
   const text = edits.text.get(id) ?? original;
   function edit(value: string) {
     setEdits({ ...edits, text: new Map(edits.text).set(id, value) });
   }
+  return <>
+    <label className="field">{label}
+      <textarea rows={4} value={text} maxLength={20_000} onChange={(e) => edit(e.target.value)}/>
+    </label>
+    <PersonalDetails text={text} disabled={false} onApply={edit}/>
+    {text !== original && <div className="hint">
+      Edited quote · review again before comparing.{" "}
+      <button type="button" className="text-btn" onClick={() => edit(original)}>Undo edits</button>
+    </div>}
+  </>;
+}
+
+function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
+  const { id, reference, quote, advertised_price } = item.offer;
+  const included = !edits.excluded.includes(id);
+  const option = activeOption(item);
   return <div className="restore-item stack">
     <label className="check-field">
       <input type="checkbox" checked={included} onChange={() => setEdits({
@@ -36,15 +49,17 @@ function OfferChoice({ item, edits, setEdits }: {
       </span>
     </label>
     {included && quote && <>
-      {!!original && <>
-        <label className="field">Dealer text for {item.dealer}
-          <textarea rows={4} value={text} maxLength={20_000} onChange={(e) => edit(e.target.value)}/>
-        </label>
-        <PersonalDetails text={text} disabled={false} onApply={edit}/>
-        {text !== original && <div className="hint">
-          Edited quote · review again before comparing.{" "}
-          <button type="button" className="text-btn" onClick={() => edit(original)}>Undo edits</button>
-        </div>}
+      <ReviewText original={quote.source} edits={edits} setEdits={setEdits} id={id} label={"Dealer text for " + item.dealer}/>
+      {option && <>
+        <strong>Dealer financing · {money(option.quote.claimed_otd)}</strong>
+        <ReviewText original={option.quote.source} edits={edits} setEdits={setEdits} id={id + ":dealer"}
+          label={"Financing text for " + item.dealer}/>
+        <p className="hint">Editing either message pauses the linked loan comparison.</p>
+        <details className="disclosure"><summary>Financing figures and fee labels<ChevronDown size={16}/></summary>
+          <div><p>Selling price · {money(option.quote.selling_price)}</p>
+            {option.quote.charges.map((line, i) => <p key={i}>{line.name} · {money(line.amount)}</p>)}
+          </div>
+        </details>
       </>}
       <details className="disclosure">
         <summary>Figures and fee labels<ChevronDown size={16}/></summary>
@@ -62,9 +77,11 @@ function OfferChoice({ item, edits, setEdits }: {
 export function RestoreCopy({ source, pending, onRestore, cancel }: Props) {
   const [expanded, toggle] = useState(false);
   const [edits, setEdits] = useState<ImportEdits>({ excluded: [], omitBudget: false, text: new Map() });
-  const alerts = useMemo(() => source.listings.reduce((count, { offer }) => {
+  const alerts = useMemo(() => source.listings.reduce((count, item) => {
+    const { offer } = item;
     if (edits.excluded.includes(offer.id)) return count;
-    return count + findDetails(edits.text.get(offer.id) ?? offer.quote?.source ?? "").length;
+    return count + findDetails(edits.text.get(offer.id) ?? offer.quote?.source ?? "").length +
+      findDetails(edits.text.get(offer.id + ":dealer") ?? activeOption(item)?.quote.source ?? "").length;
   }, 0), [source, edits]);
   const count = source.listings.length - edits.excluded.length;
   const archived = source.archive?.length ?? 0;
@@ -72,7 +89,7 @@ export function RestoreCopy({ source, pending, onRestore, cancel }: Props) {
     <div className="restore-disclosure">
       <h3><ShieldCheck size={19}/>{portable ? "Checked on this device" : "Before the server checks prices"}</h3>
       {portable ? <p>This copy stays in this tab. The portable edition sends nothing to a server or OpenAI.</p> :
-        <p>Opening the copy sends active quote text, vehicle IDs, prices, fee labels, terms and any included budget to the app server for checks. This does not call OpenAI.</p>}
+        <p>Opening the copy sends active quote text for both payment methods, vehicle IDs, prices, fee labels, terms and any included budget to the app server for checks. This does not call OpenAI.</p>}
       <p>Notes, messages, earlier quotes and archived offers stay on this device.</p>
     </div>
     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.

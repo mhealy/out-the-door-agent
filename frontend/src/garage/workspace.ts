@@ -20,7 +20,7 @@ export type Panel =
   | { kind: "inbox" }
   | { kind: "quick"; original: Plan; incoming?: Incoming; replyTo?: ReplyTarget }
   | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: Entry }
-  | { kind: "details" | "verify" | "draft" | "archive" | "remove" | "reply"; original: Plan; entry: Entry;
+  | { kind: "details" | "verify" | "draft" | "archive" | "remove" | "reply" | "relink" | "retire"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };
 
 type OfferView = {

@@ -7,6 +7,7 @@ import { useAction } from "./actions";
 import { compareLoans, type LoanSummary } from "./api";
 import { maxScenarios, type Loan, type Scenario } from "./model";
 import { Alert, dateText, money, Pending } from "./ui";
+import { availablePair, pairLink } from "./pairedLoans";
 import { useGarage } from "./workspace";
 
 function Figures({ row, loan, compare }: { row: LoanSummary; loan: Loan; compare: boolean }) {
@@ -40,7 +41,8 @@ function Figures({ row, loan, compare }: { row: LoanSummary; loan: Loan; compare
 export function LoanOptions({ input, valid, load }: {
   input: Loan; valid: boolean; load: (loan: Loan) => void;
 }) {
-  const { sample, plan, commit, link } = useGarage();
+  const { sample, plan, entries, replies, commit, link } = useGarage();
+  const current = new Set(entries.map((entry) => availablePair(entry, replies.affected)?.id).filter(Boolean));
   const [params] = useSearchParams();
   const section = useRef<HTMLElement>(null);
   const showing = params.get("show") === "options";
@@ -57,11 +59,15 @@ export function LoanOptions({ input, valid, load }: {
   const [removing, remove] = useState("");
   const options = sample ? temporary : plan.scenarios;
   const { run, pending, error, setError } = useAction();
-  const loans = options.map((s) => s.loan);
+  // Earlier prices remain readable but no longer set the lowest cost or
+  // change another option's premium, including on the printed comparison.
+  const comparable = options.filter(({ pairId }) => !pairId || current.has(pairId));
+  const loans = comparable.map((s) => s.loan);
+  const rows = new Map(comparable.map(({ id }, i) => [id, i]));
   const figures = useQuery({
     queryKey: ["loan-comparison", plan.id, loans],
     queryFn: ({ signal }) => compareLoans(loans, signal),
-    enabled: options.length > 0, gcTime: 0, staleTime: Infinity, retry: false,
+    enabled: loans.length > 0, gcTime: 0, staleTime: Infinity, retry: false,
   });
 
   async function change(scenarios: Scenario[], message: string) {
@@ -107,7 +113,7 @@ export function LoanOptions({ input, valid, load }: {
     </div>
     {error && <Alert>{error}</Alert>}
     {options.length > 0 && <>
-      {figures.isPending && <Pending>Comparing options…</Pending>}
+      {loans.length > 0 && figures.isPending && <Pending>Comparing options…</Pending>}
       {figures.error && <div className="split">
         <Alert>{figures.error.message}</Alert>
         <button className="btn ghost" onClick={() => void figures.refetch()}>Retry comparison</button>
@@ -119,25 +125,36 @@ export function LoanOptions({ input, valid, load }: {
           <Link className="text-btn screen-only" to={link("/financing/trade")}>Compare a trade with selling separately</Link>
         </div>}
       <div className="scenario-cards">
-        {options.map(({ id, name, loan, saved }, i) => <article key={id} aria-label={name}>
-          <h3>{name}</h3>
-          <p className="hint">{loan.apr}% APR · {loan.months} mo · {dateText(saved)}</p>
-          {!figures.error && !figures.isFetching && figures.data?.[i] && <Figures row={figures.data[i]} loan={loan} compare={options.length > 1}/>}
-          <div className="split screen-only">
-            {removing === id ? <>
-              <button className="text-btn" disabled={pending} onClick={() => remove("")}>Keep option</button>
-              <button className="text-btn delete" disabled={pending}
-                onClick={() => void run(() => change(options.filter((s) => s.id !== id), "Financing option removed."))}>
-                Remove option
-              </button>
-            </> : <>
-              <button className="text-btn" aria-label={`Use ${name}`} onClick={() => load(loan)}>Use</button>
-              <button className="icon-btn" aria-label={`Remove ${name}`} disabled={pending} onClick={() => remove(id)}><Trash2/></button>
-            </>}
-          </div>
-        </article>)}
+        {options.map(({ id, name, loan, saved, pairId }) => {
+          const index = rows.get(id);
+          const row = index === undefined ? undefined : figures.data?.[index];
+          return <article key={id} aria-label={name}>
+            <h3>{name}</h3>
+            {pairId && <p className="hint">{current.has(pairId)
+              ? "Estimate only · Check both prices and terms."
+              : "Earlier estimate · The linked prices need a fresh check."}</p>}
+            <p className="hint">{loan.apr}% APR · {loan.months} mo · {dateText(saved)}</p>
+            {index === undefined ? <dl className="figure-list">
+              <div><dt>Earlier price</dt><dd>{money(loan.price, true)}</dd></div>
+              <div><dt>Cash down</dt><dd>{money(loan.down, true)}</dd></div>
+            </dl> : !figures.error && !figures.isFetching && row && <Figures row={row} loan={loan} compare={loans.length > 1}/>}
+            <div className="split screen-only">
+              {removing === id ? <>
+                <button className="text-btn" disabled={pending} onClick={() => remove("")}>Keep option</button>
+                <button className="text-btn delete" disabled={pending}
+                  onClick={() => void run(() => change(options.filter((s) => s.id !== id), "Financing option removed."))}>
+                  Remove option
+                </button>
+              </> : <>
+                {pairId ? current.has(pairId) && <Link className="text-btn" to={pairLink(plan.id, pairId)}>Check prices</Link> :
+                  <button className="text-btn" aria-label={`Use ${name}`} onClick={() => load(loan)}>Use</button>}
+                <button className="icon-btn" aria-label={`Remove ${name}`} disabled={pending} onClick={() => remove(id)}><Trash2/></button>
+              </>}
+            </div>
+          </article>;
+        })}
       </div>
-      <p className="hint">Total cash includes your down payment and loan payments. Trade equity reduces the cash you pay. Price + interest excludes your trade and old loan balance. Each difference is measured from the lowest figure in that category.</p>
+      {loans.length > 0 && <p className="hint">Total cash includes your down payment and loan payments. Trade equity reduces the cash you pay. Price + interest excludes your trade and old loan balance. Each difference is measured from the lowest figure in that category.</p>}
     </>}
   </section>;
 }

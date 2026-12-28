@@ -64,7 +64,8 @@ export function evidenceAlreadySaved(plans: Plan[], text: string) {
     if (plan.id === exampleId) continue;
     const listings = [...plan.listings, ...(plan.archive ?? []).map(({ listing }) => listing)];
     for (const item of listings) {
-      if (item.offer.quote?.source === text || item.history.some((row) => row.quote.source === text) ||
+      if (item.offer.quote?.source === text || item.dealerOption?.quote.source === text ||
+          item.history.some((row) => row.quote.source === text) ||
           item.messages?.some((message) => message.outcome?.note === text) ||
           item.replies?.some((reply) => reply.note === text.trim())) return item.dealer;
     }

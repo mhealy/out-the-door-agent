@@ -397,6 +397,33 @@ for the exact fixture replies and local drafting and research providers. In
 **Live AI** mode the three model tasks use the server's paid API account.
 Dealer delivery and research retrieval remain simulated in either mode.
 
+### Try a different search
+
+The guided sample covers Houston-area Hyundai Tucson Hybrids. It uses a
+limited vocabulary in both modes. Try the following goals on **Agent demo**
+and choose **Search inventory** each time.
+
+| Example goal | What to check |
+| --- | --- |
+| New Hyundai Tucson Hybrid. Must have heated seats. | Baytown and Katy qualify. Houston needs confirmation because the equipment list is incomplete. |
+| New Hyundai Tucson Hybrid. Prefer a gray interior. | Baytown and Katy appear first. Houston still qualifies. |
+| New Hyundai Tucson Hybrid. Under $39k advertised. | Houston and Baytown qualify based on the ads. |
+| New Hyundai Tucson Hybrid. Under $39k out the door. | All three cars need a written total. None can be selected. |
+| New Hyundai Tucson Hybrid. No sunroof. | The absence of a sunroof from an equipment list cannot verify this exclusion. |
+| New Hyundai Tucson Hybrid. Under $400/month. | The sample asks for a vehicle price. Explore a monthly budget separately in **Financing**. |
+
+Read the interpreted terms and expand **Search details** to check all
+assumptions. Price and distance limits include the boundary. An unknown
+detail that matters to a hard requirement gets a specific question under
+**Needs confirmation**. A car with a known conflict is excluded. The
+sample shows up to five cars in each group and gives the full counts.
+
+Use **Edit search** to return to your goal or **Use sample goal** to restore
+the original example. Review the text before searching again. Real inventory,
+live availability and the buyer's own garage are separate from this exercise.
+
+### Start a simulated purchase
+
 1. Leave the prefilled Tucson goal in place. Choose **Search inventory**.
    Select Baytown Hyundai, Houston Hyundai and Katy Hyundai. Choose
    **Start buying agent**. Each dealer has a separate workflow. No messages

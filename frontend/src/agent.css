@@ -21,6 +21,9 @@
 .demo-goal, .demo-steps { min-width: 0; padding: 26px; border-radius: var(--radius); }
 .demo-goal { display: flex; flex-direction: column; align-items: flex-start; }
 .demo-goal label { font-size: 18px; letter-spacing: -.03em; }
+.goal-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; width: 100%; justify-content: space-between; }
+.demo-goal .reset-goal { width: auto; padding: 4px 0; border: 0; margin: 0; min-height: 32px; font-size: 13px; color: var(--green); background: transparent; }
+.demo-goal .reset-goal:hover { text-decoration: underline; }
 .demo-goal textarea { flex: 1; border: 1px solid #cdd9d3; border-radius: 10px; font-weight: 460; font-size: 16px; line-height: 1.55; resize: vertical; }
 .demo-goal p { margin: 12px 0 0; font-size: 14px; color: var(--subtle); }
 .demo-goal button { margin-top: 19px; align-self: flex-start; }
@@ -33,12 +36,24 @@
 .demo-steps a { width: fit-content; }
 .demo-steps a:hover, .purchase-jumps a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .demo-home .results { margin-top: 26px; }
-.demo-home .criteria { font-size: 14px; }
+.demo-home .criteria { font-size: 14px; padding: clamp(16px, 2.5vw, 24px); }
+.demo-home .search-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.search-heading button { flex: none; }
+.demo-home .search-heading .eyebrow { margin: 0 0 4px; }
+.demo-home .criteria-area { color: var(--subtle); }
+.demo-home .search-limits { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 12px 0 0; }
+.demo-home .search-limits:empty { display: none; }
+.search-limits div { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.search-limits dt { font-weight: 500; color: var(--subtle); }
+.search-limits dd { margin: 0; font-weight: 740; }
+.demo-home .criteria details { margin-top: 8px; }
+.demo-home .criteria summary { padding-block: 6px; cursor: pointer; color: var(--green); font-weight: 640; width: fit-content; }
 .demo-home .criteria h2 { margin: 0; font-size: 20px; }
 .demo-home .criteria ul { display: flex; flex-wrap: wrap; padding: 0; gap: 8px; list-style: none; }
 .demo-home .criteria li { border-radius: 8px; padding: 5px 9px; background: #f0f4f2; }
 .demo-home .criteria p { margin: 6px 0; }
 .demo-home .candidate-grid-heading { margin-top: 26px; }
+.demo-home .candidate-grid-heading + .candidate-grid { margin-top: 14px; }
 .demo-home .candidate-grid-heading h2, .agent-root .purchase-decision-summary h2,
 .agent-root .purchase-attention h2, .agent-root .purchase-dealer-workflows h2,
 .agent-root .purchase-activity h2, .agent-root .verified-offers h2, .demo-lab .quote-analysis h2 { font-size: 22px; }
@@ -48,6 +63,24 @@
 .demo-home .candidate-grid .eyebrow { margin: 0; font-size: 12px; }
 .demo-home .candidate-grid h3 { font-size: 17px; margin-top: 17px; }
 .demo-home .candidate-grid p:last-child { margin: 0; font-size: 14px; color: var(--subtle); }
+.demo-home .candidate-grid .price small { font-size: 13px; color: var(--subtle); font-weight: 550; }
+.demo-home .edit-search { margin: 0; padding: 9px 14px; font-size: 14px; color: var(--green); background: #fff; border: 1px solid var(--line); }
+.demo-home .search-edited { font-weight: 650; color: var(--green); }
+.check-listings { margin-top: 24px; padding: clamp(16px, 3vw, 26px); background: #fffaf0; border: 1px solid #e8d6ae; border-radius: var(--radius); }
+.check-listings-head, .check-listing-rows > li {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 5px 16px;
+}
+.check-listings-head h2 { margin: 0; display: flex; align-items: center; gap: 9px; font-size: 20px; }
+.check-listings-head h2 svg { flex: none; color: #865411; }
+.check-listings-head span, .check-question, .check-questions { font-weight: 680; color: #73480a; }
+.check-listings p { margin: 5px 0 0; }
+.check-questions { padding-left: 20px; margin: 12px 0; }
+.check-listing-rows { margin: 16px 0 0; padding: 0; list-style: none; }
+.check-listing-rows > li { border-top: 1px solid #e8d6ae; padding-block: 14px; }
+.check-listing-rows > li:last-child { padding-bottom: 0; }
+.check-listing-rows > li > span { font-weight: 650; }
+.check-listing-rows p { font-size: 14px; color: var(--subtle); }
+.check-listing-rows .check-question { color: #73480a; }
 .demo-home .purchase-start { background: var(--deep); color: #fff; border: 0; }
 .demo-home .purchase-start span { color: #e1efe8; }
 .demo-home .purchase-start button { background: #daf3ae; color: var(--deep); }
@@ -113,6 +146,11 @@
   .demo-goal, .demo-steps, .demo-lab form, .demo-lab article { padding: 17px; }
   .demo-goal textarea { min-height: 165px; }
   .demo-goal button { width: 100%; justify-content: center; }
+  .demo-home .criteria h2 { font-size: 18px; }
+  .demo-home .edit-search { padding: 9px 10px; font-size: 13px; }
+  .demo-home .search-limits { flex-direction: column; gap: 4px; }
+  .demo-home .candidate-grid article { padding: 16px; }
+  .demo-home .candidate-selection-heading { flex-wrap: wrap; gap: 8px; }
   .demo-lab .quote-analysis-form .fixture-picker { min-width: 0; max-width: 100%; }
   .agent-root .purchase-decision-summary { padding: 15px; }
   .agent-root .purchase-decision-stats li { font-size: 13px; }

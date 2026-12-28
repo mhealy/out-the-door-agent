@@ -1,0 +1,198 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./inspection";
+
+const goal = (page: Page) => page.getByRole("textbox", { name: "Purchase goal" });
+const run = (page: Page) => page.getByRole("button", { name: "Search inventory" });
+const start = (page: Page) => page.getByRole("button", { name: "Start buying agent" });
+const box = (page: Page, name: string) => page.getByRole("checkbox", { name: "Select " + name });
+
+async function submit(page: Page, text: string) {
+  await goal(page).fill("New Hyundai Tucson Hybrid near Houston. " + text);
+  await run(page).focus();
+  await page.keyboard.press("Enter");
+}
+
+test("a missing feature stays outside the buying agent and edited requirements need a fresh search", async ({ page }) => {
+  const created: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/purchase-runs")) created.push(r.method()); });
+  await page.goto("/agent");
+  await submit(page, "Must have heated seats.");
+  await expect(page.getByRole("heading", { name: "2 qualified candidates" })).toBeVisible();
+  const pending = page.getByRole("region", { name: "Needs confirmation" });
+  await expect(pending).toContainText("Houston Hyundai");
+  await expect(pending).toContainText("Confirm the car includes heated seats");
+  await expect(pending.getByRole("checkbox")).toHaveCount(0);
+  await expect(box(page, "Houston Hyundai")).toHaveCount(0);
+  await box(page, "Baytown Hyundai").check();
+  await box(page, "Katy Hyundai").check();
+  await expect(start(page)).toBeEnabled();
+  await expectAccessible(page);
+
+  await goal(page).fill("New Hyundai Tucson Hybrid near Houston. No sunroof.");
+  await expect(start(page)).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Search again");
+  await run(page).click();
+  await expect(pending).toContainText("Confirm the car has no sunroof");
+  await expect(pending).toContainText("Baytown Hyundai");
+  await expect(pending).toContainText("Katy Hyundai");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(start(page)).toHaveCount(0);
+  expect(created).toEqual([]);
+});
+
+test("a final price cannot be confirmed by an ad and a color preference only changes order", async ({ page }) => {
+  await page.goto("/agent");
+  await submit(page, "Under $39,000 out the door.");
+  await expect(page.getByRole("heading", { name: "No confirmed matches" })).toBeVisible();
+  const pending = page.getByRole("region", { name: "Needs confirmation" });
+  await expect(pending).toContainText("written out-the-door total at or below $39,000");
+  await expect(pending).toContainText("$37,250");
+  await expect(pending).toContainText("$39,500");
+  await expect(pending).toContainText("advertised");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Edit search", exact: true }).click();
+  await expect(goal(page)).toBeFocused();
+  await submit(page, "Under $40k. Prefer a gray interior.");
+  await expect(page.getByRole("heading", { name: "3 qualified candidates" })).toBeVisible();
+  const cards = page.locator(".candidate-grid > article");
+  await expect(cards.first()).toContainText("Baytown Hyundai");
+  await expect(cards.first()).toContainText("Gray interior");
+  await expect(cards.nth(1)).toContainText("Katy Hyundai");
+  await expect(cards.last()).toContainText("Houston Hyundai");
+  await expect(pending).toHaveCount(0);
+});
+
+test("the displayed shortlist explains the count without hiding more eligible matches", async ({ page }) => {
+  await page.route("**/api/candidates/search", async (route) => {
+    const response = await route.fetch();
+    const result = await response.json();
+    result.qualified_count = 11;
+    result.candidates = Array.from({ length: 5 }, (_, i) => ({
+      ...result.candidates[0], id: "car-" + i, dealer_name: "Sample " + i, dealer_id: "shop-" + i,
+    }));
+    await route.fulfill({ response, json: result });
+  });
+  await page.goto("/agent");
+  await run(page).click();
+  await expect(page.getByText(/Showing 5 of 11 qualified candidates/)).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(5);
+  await expectAccessible(page);
+});
+
+test("a narrow phone explains a rejected limit and keeps it editable", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/agent");
+  await submit(page, "Within 0 miles.");
+  await expect(page.getByRole("alert")).toContainText("positive radius");
+  await expect(goal(page)).toHaveValue(/Within 0 miles/);
+  await expect(goal(page)).toBeFocused();
+  await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await expect(goal(page)).toHaveAccessibleDescription(/positive radius/);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await submit(page, "Must have heated seats.");
+  await expect(page.getByRole("region", { name: "Needs confirmation" })).toContainText("Houston Hyundai");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expectAccessible(page);
+});
+
+
+test("two different price limits remain visible through no results and a correction", async ({ page }) => {
+  await page.goto("/agent");
+  await submit(page, "Under $37,249.99 advertised, OTD under $40k.");
+  const results = page.getByRole("region", { name: "Sample inventory results" });
+  await expect(results).toBeFocused();
+  await expect(results.getByText("No confirmed matches")).toBeVisible();
+  await expect(results.getByText(/No cars in this sample/)).toBeVisible();
+  await expect(results.getByText("$37,249.99 advertised · $40,000 out the door")).toBeVisible();
+  await expect(results.getByRole("region", { name: "Needs confirmation" })).toHaveCount(0);
+  await expect(results.getByRole("checkbox")).toHaveCount(0);
+  const details = results.getByText("Search details and assumptions", { exact: true });
+  await details.focus();
+  await page.keyboard.press("Enter");
+  await expect(results.getByText("No trim was specified", { exact: false })).toBeVisible();
+  await expect(results.getByText("advertised price <= $37,249.99", { exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await results.getByRole("button", { name: "Edit search" }).click();
+  await expect(goal(page)).toBeFocused();
+  await submit(page, "Under $37,250 advertised.");
+  await expect(results.getByText("1 qualified candidate")).toBeVisible();
+  await expect(box(page, "Houston Hyundai")).toBeVisible();
+  await expect(start(page)).toBeDisabled();
+});
+
+test("a changed listing asks for a fresh search before any purchase retry", async ({ page }) => {
+  let creates = 0;
+  await page.route("**/api/purchase-runs", async (route) => {
+    creates += 1;
+    await route.fulfill({ status: 422, json: {
+      detail: { code: "invalid_purchase_selection", message: "The selection no longer matches. Search again." },
+    } });
+  });
+  await page.goto("/agent");
+  await submit(page, "Must have heated seats.");
+  await box(page, "Baytown Hyundai").check();
+  await box(page, "Katy Hyundai").check();
+  await start(page).click();
+  await expect(page.getByRole("alert")).toContainText("Search again");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry buying agent" })).toHaveCount(0);
+  await expect(goal(page)).toHaveValue(/Must have heated seats/);
+  await run(page).click();
+  await expect(box(page, "Katy Hyundai")).not.toBeChecked();
+  await expect(start(page)).toBeDisabled();
+  await box(page, "Baytown Hyundai").check();
+  await box(page, "Katy Hyundai").check();
+  await expect(start(page)).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(creates).toBe(1);
+});
+
+test("an identical selection after a lost response recovers the original purchase", async ({ page }) => {
+  const ids: string[] = [];
+  await page.route("**/api/purchase-runs", async (route) => {
+    ids.push(route.request().postDataJSON().creation_id);
+    const created = await route.fetch();
+    expect(created.status()).toBe(201);
+    if (ids.length === 1) return route.abort();
+    await route.fulfill({ response: created });
+  });
+  await page.goto("/agent");
+  const select = async () => {
+    await run(page).click();
+    await box(page, "Baytown Hyundai").check();
+    await box(page, "Katy Hyundai").check();
+  };
+  await select();
+  await start(page).click();
+  const retry = page.getByRole("button", { name: "Retry buying agent" });
+  await expect(retry).toBeVisible();
+  await select();
+  await retry.click({ timeout: 5000 });
+  await expect(page.getByRole("heading", { name: "Buying agent", exact: true })).toBeVisible();
+  expect(ids.length).toBe(2);
+  expect(ids[1]).toEqual(ids[0]);
+});
+
+
+test("the example is a deliberate reset after an unsupported search", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  let searches = 0;
+  page.on("request", (r) => { if (r.url().endsWith("/candidates/search")) searches += 1; });
+  await page.goto("/agent");
+  const original = await goal(page).inputValue();
+  await submit(page, "Under $400/month.");
+  await expect(page.getByRole("alert")).toContainText("total US dollar");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Use sample goal" }).click({ timeout: 4000 });
+  await expect(goal(page)).toBeFocused();
+  await expect(goal(page)).toHaveValue(original);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  expect(searches).toBe(1);
+  await run(page).click();
+  await expect(page.getByRole("checkbox")).toHaveCount(3);
+  expect(searches).toBe(2);
+});

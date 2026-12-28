@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
@@ -9,32 +9,14 @@ import { getCapabilities } from "./garage/api";
 import "./styles.css";
 import "./agent.css";
 
-import type { OutreachCandidate } from "./components/OutreachApproval";
+import { InventoryResults, type SearchResult } from "./components/InventoryResults";
 import {
   PurchaseWorkspace,
   type PurchaseWorkspaceModel,
 } from "./components/PurchaseWorkspace";
 import { QuoteAnalysisWorkspace } from "./components/QuoteAnalysisWorkspace";
 
-type Criteria = {
-  make: string;
-  model: string;
-  hard_constraints: string[];
-  soft_preferences: string[];
-};
-type Interpretation = {
-  criteria: Criteria;
-  assumptions: string[];
-  unresolved_ambiguities: string[];
-};
-type Candidate = OutreachCandidate & {
-  advertised_price: string | null;
-  exterior_color: string | null;
-  distance_miles: number | null;
-  features: string[];
-};
-type SearchResult = { interpretation: Interpretation; candidates: Candidate[] };
-type ApiErrorPayload = { detail?: string | { message?: string } };
+type ApiErrorPayload = { detail?: string | { code?: string; message?: string } };
 type PurchaseCreationAttempt = {
   creationId: string;
   normalizedGoal: string;
@@ -75,9 +57,14 @@ function DemoBar({ active, lab }: { active: boolean; lab: boolean }) {
   </div>;
 }
 
+class SelectionChanged extends Error {}
+
 async function responseError(response: Response, fallback: string): Promise<Error> {
   const payload = (await response.json().catch(() => null)) as ApiErrorPayload | null;
   const detail = payload?.detail;
+  if (typeof detail === "object" && (detail?.code === "candidate_not_found" || detail?.code === "invalid_purchase_selection")) {
+    return new SelectionChanged("We couldn’t confirm all selected cars. Search again to check the current matches.");
+  }
   const message = typeof detail === "string" ? detail : detail?.message;
   return new Error(message ?? fallback);
 }
@@ -102,7 +89,7 @@ async function createPurchase(
   const response = await fetch(`${apiBaseUrl}/purchase-runs`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ creation_id: creationId, goal, vehicle_ids: vehicleIds }),
+    body: JSON.stringify({ creation_id: creationId, goal, vehicle_ids: vehicleIds, from_search: true }),
   });
   if (!response.ok) {
     throw await responseError(response, "The purchase workspace could not be created.");
@@ -123,132 +110,49 @@ function creationAttemptMatches(
 
 function PurchaseGoalForm({
   goal,
-  isPending,
+  searching,
+  creating,
+  error,
+  edited,
   onGoalChange,
   onSubmit,
 }: {
   goal: string;
-  isPending: boolean;
+  searching: boolean;
+  creating: boolean;
+  error: string | undefined;
+  edited: boolean;
   onGoalChange: (goal: string) => void;
   onSubmit: (event: FormEvent) => void;
 }) {
+  const pending = searching || creating;
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (error) field.current?.focus();
+  }, [error]);
+
   return <form className="demo-goal" onSubmit={onSubmit}>
-    <label htmlFor="goal">Purchase goal</label>
-    <textarea id="goal" value={goal} disabled={isPending} maxLength={1500} onChange={(event) => onGoalChange(event.target.value)} />
-    <p>This search covers sample Tucson Hybrid inventory around Houston. Use fictional details. Demo purchases are saved on the server.</p>
-    <button disabled={isPending || !goal.trim()}><Search size={17}/>
-      {isPending ? "Searching…" : "Search inventory"}
+    <div className="goal-header">
+      <label htmlFor="goal">Purchase goal</label>
+      {goal.trim() !== exampleGoal && <button
+        type="button" className="reset-goal" disabled={pending}
+        onClick={() => { onGoalChange(exampleGoal); field.current?.focus(); }}
+      >Use sample goal</button>}
+    </div>
+    <textarea
+      id="goal" ref={field} value={goal} disabled={pending} maxLength={1500}
+      aria-describedby={error ? "goal-error goal-hint" : "goal-hint"}
+      onChange={(event) => onGoalChange(event.target.value)}
+    />
+    {error && <p id="goal-error" className="error" role="alert">{error}</p>}
+    {edited && <p className="search-edited" role="status">
+      Your goal changed. Search again to check these requirements.
+    </p>}
+    <p id="goal-hint">Try sample Tucson Hybrids around Houston. Use fictional details. The server saves demo purchases.</p>
+    <button type="submit" disabled={pending || !goal.trim()}><Search size={17}/>
+      {searching ? "Searching…" : "Search inventory"}
     </button>
   </form>;
-}
-
-function InterpretedCriteria({ interpretation }: { interpretation: Interpretation }) {
-  const { criteria } = interpretation;
-  return <div className="criteria">
-    <p className="eyebrow">Interpreted criteria</p>
-    <h2>{criteria.make} {criteria.model}</h2>
-    <ul>{criteria.hard_constraints.map((item) => <li key={item}>{item}</li>)}</ul>
-    {!!criteria.soft_preferences.length && <p>
-      <strong>Preferences:</strong> {criteria.soft_preferences.join(", ")}
-    </p>}
-    {!!interpretation.assumptions.length && <p>
-      <strong>Assumptions:</strong> {interpretation.assumptions.join(" ")}
-    </p>}
-    {!!interpretation.unresolved_ambiguities.length && <p>
-      <strong>Needs clarification:</strong> {interpretation.unresolved_ambiguities.join(" ")}
-    </p>}
-  </div>;
-}
-
-function CandidateCard({
-  candidate,
-  disabled,
-  onSelectionChange,
-  selected,
-}: {
-  candidate: Candidate;
-  disabled: boolean;
-  onSelectionChange: (candidateId: string, selected: boolean) => void;
-  selected: boolean;
-}) {
-  return <article className={selected ? "candidate-selected" : undefined}>
-    <div className="candidate-selection-heading">
-      <p className="eyebrow">{candidate.dealer_name} · {candidate.distance_miles} mi</p>
-      <label className="candidate-selector">
-        <input
-          aria-label={`Select ${candidate.dealer_name}`}
-          checked={selected}
-          disabled={disabled}
-          onChange={(event) => onSelectionChange(candidate.id, event.target.checked)}
-          type="checkbox"
-        />
-        <span>{selected ? "Selected" : "Select"}</span>
-      </label>
-    </div>
-    <h3>{candidate.year} {candidate.make} {candidate.model} {candidate.trim}</h3>
-    <p className="price">
-      {candidate.advertised_price
-        ? `$${Number(candidate.advertised_price).toLocaleString()}`
-        : "Price unavailable"}
-    </p>
-    <p>{candidate.exterior_color} · {candidate.features.join(" · ")}</p>
-  </article>;
-}
-
-function CandidateGrid({
-  candidates,
-  creationError,
-  isCreating,
-  isRetry,
-  onCreate,
-  onSelectionChange,
-  selectedIds,
-}: {
-  candidates: Candidate[];
-  creationError: string | null;
-  isCreating: boolean;
-  isRetry: boolean;
-  onCreate: () => void;
-  onSelectionChange: (candidateId: string, selected: boolean) => void;
-  selectedIds: Set<string>;
-}) {
-  const selectionCount = selectedIds.size;
-  return <>
-    <div className="candidate-grid-heading">
-      <div>
-        <h2>{candidates.length} qualified candidates</h2>
-        <p>Choose two to five dealers. You’ll review each message before simulated delivery.</p>
-      </div>
-      <span>{selectionCount} selected</span>
-    </div>
-    <div className="candidate-grid">{candidates.map((candidate) => <CandidateCard
-      candidate={candidate}
-      disabled={isCreating || (!selectedIds.has(candidate.id) && selectionCount >= 5)}
-      key={candidate.id}
-      onSelectionChange={onSelectionChange}
-      selected={selectedIds.has(candidate.id)}
-    />)}</div>
-    {!candidates.length && <p>No vehicles meet every hard constraint. No limits were relaxed.</p>}
-    {!!candidates.length && <div className="purchase-start">
-      <div>
-        <strong>{selectionCount} dealer{selectionCount === 1 ? "" : "s"} selected</strong>
-        <span>{selectionCount < 2 ? "Select at least two dealers to start." : "Starting the agent prepares messages for your approval."}</span>
-      </div>
-      <button
-        disabled={isCreating || selectionCount < 2 || selectionCount > 5}
-        onClick={onCreate}
-        type="button"
-      >
-        {isCreating
-          ? "Starting buying agent…"
-          : isRetry ? "Retry buying agent" : "Start buying agent"}
-      </button>
-    </div>}
-    {creationError && <>
-      <p className="error" role="alert">{creationError}</p>
-      <p>Retry checks the same purchase attempt so you won’t create a duplicate.</p>
-    </>}
-  </>;
 }
 
 export default function AgentDemo() {
@@ -266,6 +170,9 @@ export default function AgentDemo() {
       purchaseGoal: string;
       vehicleIds: string[];
     }) => createPurchase(creationId, purchaseGoal, vehicleIds),
+    onError: (error) => {
+      if (error instanceof SelectionChanged) setPurchaseAttempt(null);
+    },
     onSuccess: (workspace) => {
       setPurchaseAttempt(null);
       try { localStorage.setItem(latestRunKey, workspace.id); }
@@ -275,13 +182,23 @@ export default function AgentDemo() {
     retry: false,
   });
 
+  const normalizedGoal = goal.trim();
+  const changed = searchMutation.variables !== undefined && searchMutation.variables.trim() !== normalizedGoal;
+  // Edits cannot carry an old shortlist into a different purchase. Ignore
+  // outer whitespace so a retry still uses the original creation ID.
+  const staleSelection = purchaseMutation.error instanceof SelectionChanged ? purchaseMutation.error : null;
+  const result = changed || staleSelection ? undefined : searchMutation.data;
+  const results = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (searchMutation.data) results.current?.focus();
+  }, [searchMutation.data]);
+
   const orderedSelectedVehicleIds = useMemo(() => (
-    searchMutation.data?.candidates
+    result?.candidates
       .filter((candidate) => selectedVehicleIds.has(candidate.id))
       .map((candidate) => candidate.id.trim()) ?? []
-  ), [searchMutation.data, selectedVehicleIds]);
-  const normalizedGoal = goal.trim();
-  const isPurchaseRetry = purchaseMutation.isError && creationAttemptMatches(
+  ), [result, selectedVehicleIds]);
+  const isPurchaseRetry = !purchaseMutation.isPending && creationAttemptMatches(
     purchaseAttempt,
     normalizedGoal,
     orderedSelectedVehicleIds,
@@ -302,7 +219,8 @@ export default function AgentDemo() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setPurchaseAttempt(null);
+    // A repeated search can follow a lost response. Retain the last attempt
+    // until the buyer starts a genuinely different purchase.
     setSelectedVehicleIds(new Set());
     purchaseMutation.reset();
     searchMutation.mutate(goal);
@@ -344,7 +262,10 @@ export default function AgentDemo() {
     <div className="demo-search">
       <PurchaseGoalForm
         goal={goal}
-        isPending={searchMutation.isPending || purchaseMutation.isPending}
+        searching={searchMutation.isPending}
+        creating={purchaseMutation.isPending}
+        error={changed ? undefined : (staleSelection ?? searchMutation.error)?.message}
+        edited={changed && !!searchMutation.data}
         onGoalChange={setGoal}
         onSubmit={submit}
       />
@@ -356,12 +277,10 @@ export default function AgentDemo() {
         <Link to="/" state={{ startQuote: true }}>Work with your own quotes <ArrowRight size={16}/></Link>
       </aside>
     </div>
-    {searchMutation.isError && <p className="error" role="alert">{searchMutation.error.message}</p>}
-    {searchMutation.data && <section className="results">
-      <InterpretedCriteria interpretation={searchMutation.data.interpretation} />
-      <CandidateGrid
-        candidates={searchMutation.data.candidates}
-        creationError={isPurchaseRetry ? purchaseMutation.error.message : null}
+    {result && <section className="results" ref={results} tabIndex={-1} aria-label="Sample inventory results">
+      <InventoryResults
+        result={result}
+        creationError={isPurchaseRetry ? purchaseMutation.error?.message ?? null : null}
         isCreating={purchaseMutation.isPending}
         isRetry={isPurchaseRetry}
         onCreate={startPurchase}

@@ -406,6 +406,27 @@ prepare a bounded clarification, or finish.
 | Add-on context | Bounded research with target, freshness and source checks |
 | Activity timeline | Read-only projection of child events |
 
+The guided search uses the same small Houston fixture in both modes.
+`POST /candidates/search` returns the interpreted limits, up to five selectable
+cars and up to five separate `needs_confirmation` entries. Both groups have
+counts before truncation. `screen_candidates` excludes a known conflict even
+when other details are missing. A required option needs positive evidence.
+Excluding equipment needs explicit absence in `absent_features`. An ad alone
+cannot verify an out-the-door total. Color preferences affect ordering before
+price, distance and ID. A missing or zero ad sorts after a known price within
+the same preference group.
+
+The guided client discards the visible shortlist on a material goal edit and
+posts `from_search: true` to `POST /purchase-runs`. Before creating a new
+purchase, the service checks the selected listings by ID against the goal using
+the same deterministic interpreter and filter. A stale selection returns the
+buyer to search. If a response was lost, an identical retry uses the existing
+creation ID and resumes the saved workflow without reinterpreting the goal.
+Direct callers that omit the flag retain the original free-form comparison
+API. This distinction is a workflow choice. It provides no authorization or
+guarantee of availability. A live provider will need its own freshness,
+identity and evidence checks.
+
 Application SQLite holds purchases, proposed actions, decisions, deliveries,
 responses, analyzed facts, evidence and research. A separate SQLite file
 holds LangGraph checkpoints. A graph phase records the last observation.

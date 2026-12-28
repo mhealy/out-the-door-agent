@@ -49,6 +49,18 @@ configured paid provider.
 
 ## Take it shopping
 
+**Still looking for a car?** Choose [Find cars](http://localhost:5173/search).
+Start with the fictional Houston exercise. Switch the $31,000 limit from
+**Ad price** to **Out the door**, then choose **Try one change**. Check what
+Summit would need to prove, compare up to three ads or review the unsent
+request for an exact car. Use **Edit filters → Reset filters** to explore
+models by budget or required equipment.
+
+For real listings, use **Check an ad** with your own details or follow the
+[private inventory guide](docs/INVENTORY.md) to validate a permitted dealer
+export. An optional Auto.dev adapter is for viewing only. Both connections
+are off by default. No model key is needed for search.
+
 **Have one reply already?** Choose **Check a quote** on the opening screen.
 Paste the reply, scan a photo or import a document, review the text and
 choose **Check quote**. Inspect any flagged conditions and copy questions
@@ -153,7 +165,10 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
 - File parsing runs in the browser. The server receives current quote text,
   prices, vehicle references and budget for checks, and loan inputs for estimates.
   The buyer API processes those requests without saving them in the demo database.
-  Listing links, private notes, messages and revision history stay in the browser.
+  Those checks omit listing links, private notes, messages and revision history.
+  Find cars sends structured filters to the app server. A listing recheck
+  also sends the selected ad back to that server. Optional external searches
+  share only the [supported location and vehicle fields](docs/INVENTORY.md).
   Remove sensitive details from correspondence before using the reader.
   The browser can help you find email addresses, U.S. phone numbers and
   labeled Social Security numbers. Check the rest yourself. Editing a saved
@@ -182,7 +197,7 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   Confirm time-of-day deadlines with the dealer. Compare equipment, mileage,
   and condition yourself. Loan calculations assume monthly interest at a fixed
   annual rate. A lender's daily interest and fees can differ.
-- The app has no account sync, live inventory feed, dealer transport, lending,
+- The app has no account sync, background inventory monitoring, dealer transport, lending,
   deposit or purchase execution. It needs the app server for fresh checks.
   If checks fail after the UI loads, saved offers remain readable and exportable.
 
@@ -261,12 +276,15 @@ npm test
 npm run build
 npx playwright install --with-deps --only-shell chromium
 npm run test:e2e
+npm run test:inventory
 ```
 
 The browser tests launch an isolated API on `8174` and a production frontend
 on `5177`. Set `OTD_CHROMIUM` to an existing Chromium executable to use it
 instead of installing the Playwright browser. CI also tests the two Compose
-images together. Default tests exclude paid evaluations.
+images together. The separate inventory journey on ports 8178 and 5178
+changes a fictional dealer file and uses an in-process provider simulation.
+Default tests exclude paid evaluations.
 
 The [architecture guide](docs/ARCHITECTURE.md) describes the React, TypeScript,
 TanStack Query and FastAPI boundaries, including the separate SQLite and

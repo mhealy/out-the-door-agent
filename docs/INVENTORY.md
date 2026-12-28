@@ -1,0 +1,327 @@
+# Find cars and connect inventory
+
+Start with **Find cars** in the [server edition](../README.md). The default
+Houston market uses fictional cars, prices and replies. No key, payment,
+geolocation permission or dealer contact is required. You can also
+[try four of the cars offline](PORTABLE.md).
+
+For a first trial with real cars, ask **one participating store** for an
+authorized full US retail export and a field dictionary. Check the output
+against the dealer's own stock report. A private file lets you test the
+entire path through a written quote while you settle each field's permitted
+uses. For a broader US coverage test there is a separate opt-in Auto.dev
+adapter. It has been exercised with synthetic transport and public response
+examples only. **No live inventory, partner agreement, availability
+measurement or verified rate card comes with the app.**
+
+## Choose what to try
+
+| Goal | Path | What can be kept |
+| --- | --- | --- |
+| See how the screen works | Practice market, near ZIP 77002 | Saved filters only. Practice requests and vehicles stay outside purchases. |
+| Check a car you already found | Check an ad | Review your own inputs before saving to a purchase. |
+| Search a partner's entire snapshot | [Dealer feed](#import-a-dealer-file) | Viewing only unless the operator confirms permission for all saved fields and uses. |
+| Inspect a sample of broader coverage | [Auto.dev](#try-an-authorized-api-search) | Viewing and voluntary link visits only. No direct import, generated request, result cache, photo download or automatic refresh. |
+
+**Keep the server private.** It assumes a trusted single user. Anyone who can
+reach this API could search the configured feed or consume its quota. The
+consent checkbox communicates the buyer's intent. It provides no account
+authentication. Use loopback, keep traffic and infrastructure logs private,
+and disable request-body logging and third-party telemetry. Keep credentials
+and data out of Git, frontend builds, screenshots and public issues.
+
+## Understand the results
+
+1. Start with an exact car or leave the model open. **Describe a car** can
+   turn supported phrases into editable fields on the device. For example,
+   try “New 2026 Alder Cove Touring under $31k out the door, must have heated
+   seats.” This replaces the vehicle and filter choices while keeping your
+   location and radius unless you give new ones. Check each field before
+   searching. Use **Edit filters** for other makes, models and trims.
+2. Choose an advertised or out-the-door ceiling. An advertised amount can
+   omit taxes, fees, accessories and conditions. A conditional amount is
+   insufficient proof of the price available to you. A real ad can never
+   establish your final cost. Only the fictional exercise includes written
+   totals in search. The garage separately checks your reviewed quotes.
+3. **Matches** meet the selected filters on the available evidence.
+   **Needs proof** has no known conflict but lacks evidence. **Ruled out**
+   has at least one conflict, including a sold or withdrawn listing. Confirm
+   the exact car, current availability, price eligibility and taxes before
+   traveling. The 48-hour freshness window is a screening rule, never a
+   guarantee. Future or missing timestamps stay unverified.
+4. **Browse models** appears on broad searches with named leads. Counts
+   cover the ads checked, including leads below the display cutoff. A
+   search with a VIN, stock number or vehicle choices keeps that scope.
+   Browse up to 100 model groups and 12 exact year-and-trim options per
+   group. Pick up to three vehicle choices. An unreported year and a
+   separately reported trim cannot create an invented combination.
+5. **Try one change** appears when one supported edit would add a lead or
+   resolve a match. Check a radius, an equipment preference or the previous
+   model year. Each preview uses the same ads. Applying an edit reruns the
+   search. The dealer file may have changed. A commercial lookup requires
+   another review. Comparing two or three ads does not rank written quotes.
+6. Open **Review car** on an eligible practice or save-enabled partner
+   listing. Check the dealer, VIN or stock number, amount and conditions.
+   A changed listing needs another review. A different car, removed stock,
+   conflicting seller ads, a failed refresh or partial coverage stops the save.
+   A report can contain multiple sellers for one VIN or reused stock numbers.
+   Each seller is a separate offer.
+7. Choose a purchase or create one, check the unsent text and save. The app
+   rechecks the file again. When the dealer replies, open that offer and
+   choose **Add quote**. Review the evidence before comparison. Updates to
+   the inventory file cannot overwrite a saved offer, a written price or its
+   history. Confirm availability yourself even for a previously saved car.
+
+**Limits.** Each group shows up to 60 ads. Counts refer to distinct ads,
+including separate sellers. Exact repeats count once. Radius is a straight-line
+estimate from a [Census ZIP area point](../backend/app/data/README.md) to
+another ZIP area or the provider's listing coordinates. Some ZIP codes have
+no matching area. No road distance, travel time or nationwide coverage is
+implied. Comparisons use unrounded distance and decimal prices. “Under” is
+strict. “Within” and “up to” include their stated boundary.
+
+## Import a dealer file
+
+Agree on permission to receive, normalize, display and replace the snapshot
+before using any real data. Ask for the store identifier, VIN or stock code,
+listing ID, vehicle page, condition, odometer unit, exact trim, source update
+time with offset, status and all price qualifications. Collect no buyer,
+lead, employee or contact records. Agree on the refresh schedule, how to
+handle corrections and deletion, and who can see the result.
+
+### Validate locally
+
+With the [backend environment](../README.md#develop-on-the-host) active,
+run these commands from `backend/` using only the supplied fictional files.
+
+```sh
+python -m app.dealer_feed --template
+python -m app.dealer_feed --map ../docs/inventory/example-map.json ../docs/inventory/fictional-export.csv
+```
+
+Expect three valid rows and zero errors. They are deliberately old or
+undated. The fictional CSV is a format test. Keep it out of a real feed.
+See the [header](inventory/template.csv), [dealer-style example](inventory/fictional-export.csv)
+and [column mapping](inventory/example-map.json).
+
+- Supply a complete UTF-8 CSV, with optional BOM, up to 4 MiB and 5,000
+  records. The normalized file must fit the same size. Every row needs
+  `listing_id`. A canonical file may omit other columns. Unknown or duplicate
+  header names fail. The mapping allows a named subset of a dealer export.
+  Only selected fields reach the app. Check the meaning of each with the store.
+- Use stable seller IDs per location. A VIN is 17 characters. Keep stock
+  codes and ZIPs as text to preserve leading zeros. Use a direct HTTPS
+  vehicle page without credentials or tracking parameters. Never use URLs
+  that require confidential tokens. No webpage scraping occurs.
+- Use `new` or `used` and an optional `true` or `false` for certified.
+  Odometers are whole miles. Separate features with `|`. Use
+  `absent_features` only for equipment the source explicitly rules out.
+  Omission means unknown.
+- Use USD decimal amounts without grouping or currency symbols in a
+  canonical file. Keep `msrp` separate. Set `price_terms` to `conditional`,
+  `unconditional` or `unknown`. Put only the applicable terms in
+  `price_note`. A quoted amount of zero becomes unknown. No file may supply
+  a written out-the-door total. In a mapped export, conventional dollar
+  grouping, a dollar sign, a trailing USD or odometer mi are accepted.
+- Set `availability` to `listed`, `sold`, `removed`, `in_transit` or
+  `unknown`. Use an actual source observation in `updated_at`, such as
+  `2025-01-07T15:10:00-06:00`. Leave missing data blank. File creation,
+  ingestion time and a missing ID do not establish current availability.
+- The optional mapping is JSON up to 64 KiB. `columns` maps each target name
+  to a distinct exact source header. `dealer` can set only fixed seller
+  details. `values` translates the store's exact condition, certification,
+  availability and price codes. An unexpected code fails validation.
+  `feature_separator` accepts a pipe, semicolon or comma. No expressions
+  or scripts are executed. An incorrect code map can still misrepresent a
+  price. Have the dealer confirm the meanings, especially unconditional
+  eligibility.
+
+### Install an approved snapshot
+
+The command without `--publish` only validates the file and prints aggregate
+counts and row diagnostics. **Publishing replaces the complete configured
+inventory.** Inspect row counts and dates first. A valid but truncated export
+can silently omit cars. Run one publisher at a time. Keep the original in an
+approved location subject to the retention agreement.
+
+For a native backend set `OTD_INVENTORY_CSV` to a separate absolute path
+ending in `.csv` in a private writable directory. Use the same setting for
+the operator command and the server. These examples assume the shell
+remains in `backend/` and a permitted export is available in the ignored
+`private/` directory.
+
+```sh
+mkdir -p ../private
+export OTD_INVENTORY_CSV="$(cd ../private && pwd)/inventory.csv"
+python -m app.dealer_feed --map ../private/map.json ../private/export.csv
+python -m app.dealer_feed --map ../private/map.json ../private/export.csv --publish
+```
+
+For a canonical file omit `--map ../private/map.json`. Restart the backend
+when the configuration changes. Replacing the snapshot itself needs no
+restart. Make sure the service user can read the new owner-only file.
+
+For Compose run from the **repository root**. The optional overlay chooses
+`/data/inventory.csv` in the private backend volume. The app can report an
+unavailable source until a valid file arrives. The commands below stream
+a canonical export into the existing container without mounting the original
+directory or copying private input into an image.
+
+```sh
+export COMPOSE_FILE=docker-compose.yml:docker-compose.inventory.yml
+docker compose up --build --wait
+docker compose exec -T backend python -m app.dealer_feed - < private/export.csv
+docker compose exec -T backend python -m app.dealer_feed --publish - < private/export.csv
+```
+
+For a mapped export in Compose, replace the last two commands with these.
+
+```sh
+docker compose exec -T backend sh -c 'umask 077 && cat > /tmp/columns.json' < private/map.json
+docker compose exec -T backend python -m app.dealer_feed --map /tmp/columns.json - < private/export.csv
+docker compose exec -T backend python -m app.dealer_feed --map /tmp/columns.json --publish - < private/export.csv
+```
+
+Keep the same Compose file selection for subsequent commands. On Windows
+use the platform path separator or explicitly pass
+`-f docker-compose.yml -f docker-compose.inventory.yml`. The mapping in the
+container is temporary. The normalized snapshot in the volume persists.
+Keep that volume private. Removing the overlay from the configuration
+disables the feed after recreating the backend. It does not erase the file.
+
+A bad delivery leaves the previous snapshot intact. The command refuses
+an empty replacement unless you deliberately supply a valid header with
+zero rows and `--publish --allow-empty`. Use this to withdraw the inventory
+when appropriate. A direct file edit bypasses the publishing checks. An
+inconsistent file can yield partial, view-only results. A purchase already in
+a buyer's browser or backup is independent of the server file.
+
+### Allow saving only with permission
+
+The default `OTD_INVENTORY_ALLOW_SAVE=false` permits display alone.
+Only set it to `true` and restart the private backend when the agreement
+explicitly permits all of the following.
+
+- Retention in browser storage and unencrypted, portable purchase backups,
+  including offline and later restored copies. Confirm retention after the
+  provider removes the car. The app cannot recall a downloaded file.
+- Dealer and listing IDs, seller, VIN, stock number, vehicle description,
+  exterior color, distance, listing link, ad amount, price conditions and
+  source and observation times. Buyers may edit a listing or add a draft.
+- Use of the retained details in buyer-controlled drafts, quote checks,
+  purchase review, print and sharing features. A saved quote follows the
+  existing [garage privacy rules](../README.md). Confirm attribution and
+  any required deletion process.
+
+If any use remains disputed, keep saving off. Do not install a file for which
+even display is unresolved.
+
+## Try an authorized API search
+
+This is independent of OpenAI. Before a live query, confirm licensed display
+and use, attribution, plan terms, per-call cost, provider-side hard limits,
+geographic coverage and whether the host permits outbound HTTPS to
+`api.auto.dev`. Never put a provider key into this repository, a
+`VITE_` setting, a shell command, an issue or a chat.
+
+1. Configure the backend-only secret `OTD_AUTODEV_API_KEY` in the runtime's
+   secret manager. A private development install can use the ignored root
+   `.env`. Avoid printing the expanded Compose configuration.
+2. Set `OTD_AUTODEV_ENABLED=true` and `OTD_AUTODEV_MONTHLY_LIMIT=1` for
+   a single first attempt. Both the flag and positive limit are required.
+   Restart the backend. Confirm **Auto.dev** under the source picker.
+   This confirms configuration only.
+3. Choose one page, a permitted US ZIP and radius. Check the shared make,
+   model and condition, then confirm the disclosure and run the search.
+   The provider receives those supported fields plus pagination, sort and
+   coverage options. The request omits budget, mileage preference, equipment,
+   VIN or stock filter, loan, purchase history and message text. Only a make
+   or model shared by all alternatives is eligible to leave the app server.
+   Exact vehicle filters are checked on the returned pages.
+4. Check the attribution, source updates and vehicle pages before expanding
+   scope. A partial or empty response can miss real cars. Disable the flag
+   and restart after the trial. Review actual account usage with the provider.
+
+The adapter uses a fixed HTTPS URL, a Bearer header, no redirects and no
+automatic retries. It checks one to three pages of up to 20 rows in a
+12-second window with a 1 MiB limit per page. Each attempted page reserves
+a shared SQLite slot before transmission. The cap accepts 0 to 1,000 calls
+per UTC calendar month. A failed or cancelled call can count. Reservations
+are at least 250 ms apart within that month's counter. The local cap covers
+only this database. Losing the volume, using multiple databases or sharing
+the key outside the app defeats that accounting. Use a provider-side hard
+cap as well. It is a request limit, never a guarantee of a dollar amount.
+
+### What the adapters can establish
+
+| Source | Evidence and coverage | Unknowns to verify before use |
+| --- | --- | --- |
+| [Auto.dev listings v2][listings] | US retail query by ZIP, distance, new, used and certified. [Public types][types] distinguish seller location, VIN, stock, ad price and vehicle page. [Published parameters][params] allow unpriced cars or missing photos and links. | Redisplay terms, attribution, retention, true update and removal delay, equipment coverage, seller price conditions, skipped rows and customer eligibility. |
+| [MarketCheck active inventory][mc] | Public wrapper describes US and Canadian results, dealer codes, last-seen filters and [equipment options][mcfeatures]. Offset pagination up to 50 rows through that wrapper. | Validate actual REST contract, costs, licence and dealership attribution. [Off-market data][mcoff] does not prove a sale. Code rights and data rights are separate. |
+| Participating dealer | Snapshot from stores that opt in. [One published format][example] illustrates a daily file by location. New, used and certified stock depend on what a store includes. No query pagination during intake. | Frequency, omissions, sold-car handling, complete price disclosures, export rights, geographic limits, partner fees and correction process all require agreement. |
+
+Reviewed pinned developer publications on 28 December 2026. These are
+provisional signals. The [vendor's pricing reference][pricing] lists a
+1,000-call free monthly tier with a hard stop and five requests per second.
+It lists Growth at $299 monthly plus $0.0015 per call. At 400 calls the
+latter would be $299.60 before tax or other usage. Verify current account
+terms and any rate changes first. The free tier does not establish a right
+to display or keep data.
+
+A local replay of four [published example records][examples] supplied a VIN,
+seller ID, ad amount and listing link for each, but no reliable update time
+or current availability. Creation time never substitutes for last observed.
+These were documentation examples. They do not measure live coverage.
+The [decision record](https://github.com/mhealy/out-the-door-agent/issues/50)
+tracks remaining authorizations and alternatives.
+
+[listings]: https://github.com/drivly/auto-dev-skill/blob/ebf962f253f6dd61b58700466f3d0a6bf1157be9/v2-listings-api.md
+[pricing]: https://github.com/drivly/auto-dev-skill/blob/ebf962f253f6dd61b58700466f3d0a6bf1157be9/pricing.md
+[types]: https://github.com/auto-dot-dev/sdk/blob/7e07c343867b8bbccbdd7b062b08e5bd5393d17f/src/core/types.generated.ts#L53-L141
+[params]: https://github.com/auto-dot-dev/sdk/blob/7e07c343867b8bbccbdd7b062b08e5bd5393d17f/src/core/types.generated.ts#L1499-L1513
+[examples]: https://github.com/auto-dot-dev/sdk/blob/7e07c343867b8bbccbdd7b062b08e5bd5393d17f/src/docs/data.ts#L16
+[mc]: https://github.com/MarketcheckHub/marketcheck-api-mcp/blob/86e645c9b927ec99ccae2a8e9cff8408e129a5b1/docs/search_active_cars.md
+[mcfeatures]: https://github.com/MarketcheckHub/marketcheck-api-mcp/blob/86e645c9b927ec99ccae2a8e9cff8408e129a5b1/docs/search_active_cars.md#L148-L155
+[mcoff]: https://github.com/MarketcheckHub/marketcheck-mcp/blob/47bd183cd2511571402627c883e7bcc59509973a/README.md#L21-L39
+[example]: https://github.com/dealerexpress/dx-blvd-feed-guidelines/blob/ae6d2813c8d0389f562e63681a6430fa15afc344/README.md#L12-L64
+
+## Check a first trial
+
+After explicit approval, start with one area, one page and an agreed list
+of cars from a dealer at a recorded time. The next pilot could compare
+urban, suburban and rural ZIP areas and both new and used cars. Record
+which searches were capped. Keep raw samples private only where permitted.
+
+| What to measure | How to calculate or verify |
+| --- | --- |
+| Coverage | Count distinct dealer locations and VINs. Compare with the authorized same-time reference set for the same area, vehicle criteria and status. List unknowns separately. |
+| Identity | Check VIN, physical seller location, model year, trim and stock against the original. Distinguish duplicate rows, two sellers for one VIN and stock numbers reused for a different vehicle. |
+| Price accuracy | Compare ad amount and eligibility side by side. Record missing conditions, required add-ons, trade, loyalty and financing discrepancies. Never compare ad price directly to a written final total as an error. |
+| Freshness | Measure hours since the provider update where known. Recheck a known removal, correction and price change against the next delivery. Record how long each takes to appear. |
+| Usable leads | Count distinct seller and VIN pairs with a current, traceable ad that satisfies the agreed criteria. Report unknowns and conditional prices separately. A successful search with zero usable leads has no calculable cost per usable lead. |
+| Cost | Divide actual provider charges, including allocated recurring costs and failed attempts, by the usable lead count. Show calls, pages, partial responses and unknown charge amounts. |
+
+Stop and investigate any wrong-car handoff, unexplained missing condition,
+unauthorized data disclosure, unexpected charge or loss of a buyer's
+existing offer. Report only aggregate counts, sources, timestamps, limitations
+and reproducible synthetic cases in [#50](https://github.com/mhealy/out-the-door-agent/issues/50).
+Do not extrapolate a one-store sample to nationwide coverage.
+
+### Reproduce the offline checks
+
+From `backend/` with the test dependencies installed, run the default
+`python -m pytest`. From `frontend/` with Playwright's Chromium available,
+run the following commands.
+
+```sh
+npm test -- src/search
+npm run test:e2e -- dealer-search.spec.ts
+npm run test:inventory
+```
+
+The last command starts a separate loopback harness. It writes a temporary
+fictional CSV, simulates changed or missing records, and substitutes a local
+HTTP transport for the commercial provider. It exercises the actual UI,
+API, database reservation and garage. No live provider, dealer message or
+account is required. See [architecture](ARCHITECTURE.md#find-cars) and
+[the buyer issue](https://github.com/mhealy/out-the-door-agent/issues/51).

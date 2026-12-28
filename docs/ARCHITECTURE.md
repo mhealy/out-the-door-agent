@@ -10,6 +10,10 @@ Browser                                 Application server
   IndexedDB           current inputs          └── explicit OpenAI reading
   Local PDF / photo processing
 
+  Find cars        ── /api/inventory/* ► deterministic screening and review
+  Optional saved filters                     ├── practice market or private CSV
+                                             └── opt-in Auto.dev and SQLite usage
+
   Guided demo      ── /api/* ─────────► purchase, dealer and research services
                                               ├── SQLAlchemy + application SQLite
                                               ├── LangGraph + checkpoint SQLite
@@ -63,7 +67,7 @@ next action too, particularly opening the quote reader.
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
-  Database version 8 retains the original store and prevents earlier tabs
+  Database version 9 retains the original store and prevents earlier tabs
   from silently removing newer fields. Each stored purchase is read separately.
   A damaged record stays out of the query cache and cannot be overwritten or
   deleted through normal edits. Recovery copies only intact, unambiguous
@@ -385,6 +389,43 @@ checks the disclosure. Returning to a tab or refreshing the purchase does
 not resubmit the figures. If the starting quote changes, a buyer can keep
 their disclosure and enter the price again without referencing that quote.
 
+## Find cars
+
+The hosted app loads `/search` on demand. Quick fill accepts a bounded
+vocabulary in the browser. A sentence with unrecognized terms stops for
+clarification. Buyers can always enter their own make, model and trim.
+Structured filters have a separate, opt-in browser library. Neither raw
+sentences nor saved filters enter purchase backups.
+
+| FastAPI route | Responsibility |
+| --- | --- |
+| `GET /inventory/sources` | Report which providers the operator configured. This makes no inventory lookup and cannot verify connectivity. |
+| `POST /inventory/search` | Validate the request, reduce it to a provider lookup, read one bounded batch, then screen, group and rank the ads. |
+| `POST /inventory/recheck` | Read the current practice or partner snapshot, check the selected seller and listing across all records, and return changes or an unsent draft. |
+
+The guided demo retains its fixture provider. The shared `InventorySearch`
+protocol also accepts richer page results that distinguish missing data,
+partial coverage, disabled sources and failed lookups. Only an explicit
+external query can use the commercial adapter. Its SQLite reservation table
+holds a monthly count and timestamp. The server never stores search history
+or a copy of the provider response. Operator-installed inventory files
+remain on the private server until replaced or withdrawn.
+
+`services/dealer_search.py` applies hard criteria, then marks missing evidence.
+Model and trim pairs, strict price boundaries and missing equipment matter.
+Separate sellers can list one VIN. A repeated identical record counts once.
+Model summaries and single-filter previews cover the checked set before
+the display limit. Only the practice provider has fictional written totals.
+No provider ad establishes an eligible cash quote.
+
+The partner must permit retention before the operator enables reviewed saves.
+The UI rechecks once to draft and again to save. It never updates a previous
+offer on refresh. Imported listings use new local IDs. Conditional and
+unverified ad prices stay in the listing snapshot outside the quote payload.
+Only backups containing a snapshot use version 9. Web and portable readers
+also accept versions 1 through 8. The [inventory guide](INVENTORY.md)
+describes the controls, assumptions and limitations.
+
 ## Guided agent
 
 `/agent` uses the original persisted purchase APIs. `/?purchase=…` remains valid.
@@ -441,8 +482,8 @@ buyer to search. If a response was lost, an identical retry uses the existing
 creation ID and resumes the saved workflow without reinterpreting the goal.
 Direct callers that omit the flag retain the original free-form comparison
 API. This distinction is a workflow choice. It provides no authorization or
-guarantee of availability. A live provider will need its own freshness,
-identity and evidence checks.
+guarantee of availability. The separate Find cars route checks freshness,
+identity and evidence without creating a guided workflow.
 
 Application SQLite holds purchases, proposed actions, decisions, deliveries,
 responses, analyzed facts, evidence and research. A separate SQLite file

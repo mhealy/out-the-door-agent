@@ -1,0 +1,273 @@
+"""A dealer advertisement is never a buyer's reviewed quote."""
+
+import re
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
+
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from app.domain.buyer import Price
+
+Source = Literal["sample", "dealer", "autodev"]
+Group = Literal["match", "check", "outside"]
+Status = Literal[
+    "ok",
+    "partial",
+    "disabled",
+    "unavailable",
+    "rate_limited",
+    "quota",
+    "invalid",
+    "access",
+    "unsupported_area",
+]
+Zip = Annotated[str, StringConstraints(pattern=r"^[0-9]{5}$")]
+Year = Annotated[int, Field(strict=True, ge=1900, le=2100)]
+Mileage = Annotated[int, Field(strict=True, ge=0, le=9_999_999)]
+Vin = Annotated[str, StringConstraints(pattern=r"^[A-HJ-NPR-Z0-9]{17}$")]
+
+
+def _plain(value: str) -> str:
+    # Dealer labels can appear in drafts. Reject control and direction changes.
+    if not value.isprintable() or value.strip().casefold() in {
+        "",
+        "unknown",
+        "n/a",
+        "tbd",
+        "--",
+        "null",
+    }:
+        raise ValueError("Use printable text.")
+    return " ".join(value.split())
+
+
+def _dealer_link(value: str) -> str:
+    parts = urlsplit(value)
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+        or parts.port not in (None, 443)
+        or "\\" in value
+        or any(c.isspace() for c in value)
+        or not value.isprintable()
+    ):
+        raise ValueError("Use an HTTPS vehicle page without credentials.")
+    return value
+
+
+Stock = Annotated[
+    str,
+    StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$"),
+    AfterValidator(_plain),
+]
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+    AfterValidator(_plain),
+]
+Identifier = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=160),
+    AfterValidator(_plain),
+]
+SourceLink = Annotated[str, Field(max_length=2048), AfterValidator(_dealer_link)]
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class VehicleChoice(Model):
+    """Keep each choice intact. A year and trim pair must match the same choice."""
+
+    make: Name | None = None
+    model: Name | None = None
+    trim: Name | None = None
+    min_year: Year | None = None
+    max_year: Year | None = None
+
+    @model_validator(mode="after")
+    def check_range(self) -> Self:
+        if self.min_year and self.max_year and self.min_year > self.max_year:
+            raise ValueError("The first model year must be at or before the last.")
+        if not any(self.model_dump().values()):
+            raise ValueError(
+                "Choose at least one vehicle detail or remove this choice."
+            )
+        return self
+
+
+_FEATURE_NAMES = {
+    "all wheel drive": "awd",
+    "four wheel drive": "4wd",
+    "4x4": "4wd",
+    "carplay": "apple carplay",
+    "3rd row": "third row",
+    "third row seats": "third row",
+    "third row seating": "third row",
+    "front heated seats": "heated front seats",
+}
+
+
+def feature_name(text: str) -> str:
+    key = " ".join(re.findall(r"[^\W_]+", text.casefold()))
+    if not key:
+        raise ValueError("Use a feature name.")
+    return _FEATURE_NAMES.get(key, key)
+
+
+class Filters(Model):
+    zip_code: Zip
+    radius: int = Field(strict=True, ge=1, le=500)
+    under_radius: bool = Field(default=False, strict=True)
+    choices: list[VehicleChoice] = Field(default_factory=list, max_length=3)
+    condition: Literal["any", "new", "used", "cpo"] = "any"
+    max_mileage: Mileage | None = None
+    body: Name | None = None
+    price_limit: Price | None = None
+    price_basis: Literal["ad", "otd"] = "ad"
+    under_price: bool = Field(default=False, strict=True)
+    required: list[Name] = Field(default_factory=list, max_length=10)
+    avoided: list[Name] = Field(default_factory=list, max_length=10)
+    preferred: list[Name] = Field(default_factory=list, max_length=10)
+    exterior: Name | None = None
+    avoid_interior: Name | None = None
+    reference: Stock | None = None
+
+    @model_validator(mode="after")
+    def check_features(self) -> Self:
+        selected = self.required + self.avoided + self.preferred
+        if len({feature_name(x) for x in selected}) != len(selected):
+            raise ValueError("Choose one priority for each feature.")
+        return self
+
+
+class Lookup(Model):
+    """The allowlist of inputs that can reach a listing provider."""
+
+    zip_code: Zip
+    radius: int
+    make: Name | None = None
+    model: Name | None = None
+    condition: Literal["new", "used", "cpo", "any"] = "any"
+    pages: int = Field(default=1, ge=1, le=3)
+
+
+class Search(Model):
+    source: Source
+    filters: Filters
+    pages: int = Field(default=1, strict=True, ge=1, le=3)
+
+    def lookup(self) -> Lookup:
+        f = self.filters
+        makes = {choice.make for choice in f.choices}
+        models = {choice.model for choice in f.choices}
+        return Lookup(
+            zip_code=f.zip_code,
+            radius=f.radius,
+            make=makes.pop() if len(makes) == 1 else None,
+            model=models.pop() if len(models) == 1 else None,
+            condition=f.condition,
+            pages=self.pages,
+        )
+
+
+class Ad(Model):
+    listing_id: Identifier
+    dealer_id: Identifier | None = None
+    dealer: (
+        Annotated[
+            str, StringConstraints(min_length=1, max_length=120), AfterValidator(_plain)
+        ]
+        | None
+    ) = None
+    city: Name | None = None
+    state: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")] | None = None
+    dealer_zip: Zip | None = None
+    vin: Vin | None = None
+    stock: Stock | None = None
+    year: Year | None = None
+    make: Name | None = None
+    model: Name | None = None
+    trim: Name | None = None
+    body: Name | None = None
+    condition: Literal["new", "used"] | None = None
+    certified: bool | None = Field(default=None, strict=True)
+    mileage: Mileage | None = None
+    exterior: Name | None = None
+    interior: Name | None = None
+    features: list[Name] = Field(default_factory=list, max_length=64)
+    absent_features: list[Name] = Field(default_factory=list, max_length=64)
+    price: Price | None = None
+    price_terms: Literal["unknown", "conditional", "unconditional"] = "unknown"
+    price_note: (
+        Annotated[str, StringConstraints(max_length=300), AfterValidator(_plain)] | None
+    ) = None
+    msrp: Price | None = None
+    distance_miles: float | None = Field(default=None, ge=0, le=15_000)
+    distance_basis: Literal["sample", "zip", "location"] | None = None
+    availability: Literal["listed", "sold", "removed", "in_transit", "unknown"] = (
+        "unknown"
+    )
+    updated_at: AwareDatetime | None = None
+    url: SourceLink | None = None
+
+    @model_validator(mode="after")
+    def check_evidence(self) -> Self:
+        if self.condition == "new" and self.certified:
+            raise ValueError("A new vehicle cannot be certified pre-owned.")
+        if set(map(feature_name, self.features)) & set(
+            map(feature_name, self.absent_features)
+        ):
+            raise ValueError("Conflicting equipment evidence.")
+        if (self.distance_basis is None) != (self.distance_miles is None):
+            raise ValueError("A distance needs its source.")
+        if self.price_terms == "unconditional" and self.price_note:
+            raise ValueError("A price with qualifications cannot be unconditional.")
+        return self
+
+
+class InventoryPage(Model):
+    """Provider coverage travels with its rows, even for an empty page."""
+
+    status: Status
+    observed_at: datetime
+    ads: list[Ad] = Field(default_factory=list)
+    total: int | None = None
+    pages: int = 0
+    skipped: int = 0
+    interrupted: Status | None = None
+
+
+class Candidate(Model):
+    ad: Ad
+    group: Group
+    confirmed: list[str]
+    missing: list[str]
+    conflicts: list[str]
+    preferences: list[str]
+    reviewable: bool
+    shared_vin: bool = False
+    conflicting_ads: bool = False
+    example_total: Decimal | None = None
+
+
+class Results(Model):
+    rows: list[Candidate]
+    counts: dict[Group, int]
+    repeated: int
+    distinct_vins: int
+    extend_to: int | None = None
+    extend_count: int = 0

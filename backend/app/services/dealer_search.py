@@ -1,0 +1,292 @@
+"""Screen ads using explicit evidence. No price assumptions or fuzzy fallback."""
+
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
+from decimal import Decimal
+from math import ceil, floor
+
+from app.domain.criteria import price_label
+from app.domain.dealer_search import (
+    Ad,
+    Candidate,
+    Filters,
+    Group,
+    Results,
+    VehicleChoice,
+    feature_name,
+)
+from app.services.inventory import _color_words, _has_color
+
+FRESH_FOR = timedelta(hours=48)
+GROUPS: tuple[Group, ...] = ("match", "check", "outside")
+DISPLAY_LIMIT = 60  # Per group. Count everything, including ads beyond the display cap.
+
+
+def _choice_gaps(ad: Ad, choice: VehicleChoice) -> list[str] | None:
+    gaps = []
+    for field in ("make", "model", "trim"):
+        expected = getattr(choice, field)
+        actual = getattr(ad, field)
+        if expected and not actual:
+            gaps.append(field)
+        elif expected and actual.casefold() != expected.casefold():
+            return None
+    if not ad.year and (choice.min_year or choice.max_year):
+        gaps.append("year")
+    elif ad.year and not (choice.min_year or 0) <= ad.year <= (choice.max_year or 2100):
+        return None
+    return gaps
+
+
+def _vehicle(ad: Ad, choices: list[VehicleChoice]) -> tuple[list[str], list[str]]:
+    if not choices:
+        return [], []
+    possibilities = [_choice_gaps(ad, x) for x in choices]
+    if [] in possibilities:
+        return [], []
+    unresolved = {name for gaps in possibilities if gaps for name in gaps}
+    if unresolved:
+        return ["Confirm " + ", ".join(sorted(unresolved)) + "."], []
+    return [], ["Different year, make, model or trim."]
+
+
+def _distance_limit(ad: Ad, f: Filters) -> bool:
+    distance = ad.distance_miles
+    return distance is not None and (
+        distance > f.radius or (f.under_radius and distance == f.radius)
+    )
+
+
+def evaluate(
+    ad: Ad,
+    f: Filters,
+    now: datetime,
+    *,
+    example_total: Decimal | None = None,
+    conflicting_ads: bool = False,
+    shared_vin: bool = False,
+) -> Candidate:
+    missing, conflicts = _vehicle(ad, f.choices)
+    confirmed: list[str] = []
+    if not missing and not conflicts and f.choices:
+        confirmed.append("Vehicle choice")
+    identifiable = bool(ad.dealer and ad.dealer_id and (ad.vin or ad.stock))
+    if not ad.dealer or not ad.dealer_id:
+        missing.append("Confirm the selling dealership.")
+    if not ad.stock and not ad.vin:
+        missing.append("Ask for the VIN or stock number.")
+    if not (ad.make and ad.model and ad.year):
+        missing.append("Check the full vehicle description.")
+    if conflicting_ads:
+        missing.append("Conflicting ads from this seller. Check the unit and terms.")
+    if f.reference:
+        refs = {x.upper() for x in (ad.stock, ad.vin) if x}
+        if f.reference.upper() in refs:
+            confirmed.append("Exact reference")
+        elif refs:
+            conflicts.append("Different VIN or stock number.")
+
+    fresh = bool(ad.updated_at and now - FRESH_FOR < ad.updated_at <= now)
+    if not ad.updated_at or ad.updated_at > now:
+        missing.append("No reliable listing update time.")
+    elif not fresh:
+        missing.append("Listing is at least 48 hours old. Recheck with the dealer.")
+    if ad.availability in ("sold", "removed"):
+        conflicts.append(
+            "Reported sold." if ad.availability == "sold" else "Listing removed."
+        )
+    elif ad.availability == "in_transit":
+        missing.append("In transit. Confirm the arrival date.")
+    elif ad.availability == "unknown":
+        missing.append("Listing status unknown.")
+
+    if f.condition != "any":
+        desired = "used" if f.condition == "cpo" else f.condition
+        if ad.condition and ad.condition != desired:
+            conflicts.append("Different vehicle condition.")
+        elif f.condition == "cpo" and ad.certified is False:
+            conflicts.append("Not certified pre-owned.")
+        elif f.condition == "cpo" and not ad.certified:
+            missing.append("Ask for proof of certification.")
+        elif not ad.condition and not (f.condition == "cpo" and ad.certified):
+            missing.append("Confirm whether this car is new or used.")
+        else:
+            confirmed.append(
+                "Certified pre-owned" if f.condition == "cpo" else desired.title()
+            )
+    if f.body:
+        if not ad.body:
+            missing.append("Confirm the body style.")
+        elif ad.body.casefold() != f.body.casefold():
+            conflicts.append("Different body style.")
+        else:
+            confirmed.append(f.body)
+    if f.max_mileage is not None:
+        if ad.mileage is None:
+            missing.append("Ask for the odometer reading.")
+        elif ad.mileage > f.max_mileage:
+            conflicts.append(
+                f"{ad.mileage - f.max_mileage:,} miles over the odometer limit."
+            )
+        else:
+            confirmed.append("Mileage in range")
+
+    if ad.distance_miles is None:
+        missing.append("Confirm the dealer location and distance.")
+    elif _distance_limit(ad, f):
+        bound = "under" if f.under_radius else "within"
+        conflicts.append(f"Outside the search area ({bound} {f.radius} mi).")
+    else:
+        confirmed.append("Within radius")
+
+    if f.price_limit is not None:
+        final = f.price_basis == "otd"
+        price = example_total if final else ad.price
+        label = "Written total" if final else "Ad"
+        if final and not price:
+            missing.append("Get a written, itemized out-the-door total.")
+        elif not price:
+            missing.append("Ask for the advertised price without conditions.")
+        elif not final and ad.price_terms != "unconditional":
+            missing.append(
+                "Get the price without a trade, financing or other conditions."
+            )
+        elif price > f.price_limit:
+            conflicts.append(
+                f"{label} is {price_label(price - f.price_limit)} over your limit."
+            )
+        elif f.under_price and price == f.price_limit:
+            conflicts.append(f"{label} is exactly at your strict limit.")
+        else:
+            confirmed.append(f"{label} fits")
+
+    present = {feature_name(x) for x in ad.features}
+    absent = {feature_name(x) for x in ad.absent_features}
+    for name in f.required:
+        key = feature_name(name)
+        if key in absent:
+            conflicts.append(f"Missing {name}.")
+        elif key in present:
+            confirmed.append(name)
+        else:
+            missing.append(f"Confirm {name}.")
+    for name in f.avoided:
+        key = feature_name(name)
+        if key in present:
+            conflicts.append(f"Has {name}.")
+        elif key in absent:
+            confirmed.append("No " + name)
+        else:
+            missing.append(f"Confirm there is no {name}.")
+    for expected, color, side, avoid in (
+        (f.exterior, ad.exterior, "exterior", False),
+        (f.avoid_interior, ad.interior, "interior", True),
+    ):
+        if not expected:
+            continue
+        words = _color_words(color)
+        if not words or not _color_words(expected):
+            missing.append(f"Confirm the {side} color.")
+        elif _has_color(words, [expected]) == avoid:
+            conflicts.append(f"Different {side} color than requested.")
+        else:
+            confirmed.append(f"{side.title()} color")
+    preferences = [x for x in f.preferred if feature_name(x) in present]
+    return Candidate(
+        ad=ad,
+        group="outside" if conflicts else "check" if missing else "match",
+        confirmed=confirmed,
+        missing=missing,
+        conflicts=conflicts,
+        preferences=preferences,
+        example_total=example_total,
+        conflicting_ads=conflicting_ads,
+        shared_vin=shared_vin,
+        reviewable=bool(
+            identifiable
+            and ad.make
+            and ad.model
+            and ad.year
+            and fresh
+            and ad.availability == "listed"
+            and not conflicts
+            and not conflicting_ads
+        ),
+    )
+
+
+def _seller_keys(ad: Ad) -> list[tuple[str, str, str]]:
+    seller = ad.dealer_id or ""
+    return [
+        (seller, field, value)
+        for field, value in (
+            ("id", ad.listing_id),
+            ("vin", ad.vin),
+            ("stock", (ad.stock or "").upper()),
+        )
+        if value
+    ]
+
+
+def _rank(row: Candidate):
+    car = row.ad
+    return (
+        GROUPS.index(row.group),
+        len(row.conflicts),
+        -len(row.preferences),
+        car.distance_miles if car.distance_miles is not None else float("inf"),
+        car.price
+        if car.price_terms == "unconditional" and car.price
+        else Decimal("Infinity"),
+        car.dealer or "",
+        car.listing_id,
+    )
+
+
+def search_ads(
+    ads: list[Ad],
+    f: Filters,
+    now: datetime,
+    *,
+    example_totals: dict[str, Decimal] | None = None,
+) -> Results:
+    # Only collapse exact repeats. Two stores can reuse a stock number and
+    # two dealers can advertise a single VIN. Conflicts must remain visible.
+    unique = {ad.model_dump_json(): ad for ad in ads}.values()
+    keys = Counter(key for ad in unique for key in _seller_keys(ad))
+    sellers: dict[str, set[str]] = defaultdict(set)
+    for ad in unique:
+        if ad.vin and ad.dealer_id:
+            sellers[ad.vin].add(ad.dealer_id)
+    candidates = []
+    radius_changes: Counter[int] = Counter()
+    for ad in unique:
+        row = evaluate(
+            ad,
+            f,
+            now,
+            example_total=(example_totals or {}).get(ad.listing_id),
+            conflicting_ads=any(keys[key] > 1 for key in _seller_keys(ad)),
+            shared_vin=bool(ad.vin and len(sellers[ad.vin]) > 1),
+        )
+        candidates.append(row)
+        if _distance_limit(ad, f) and len(row.conflicts) == 1 and not row.missing:
+            distance = ad.distance_miles
+            required = floor(distance) + 1 if f.under_radius else ceil(distance)
+            if required <= 500:
+                radius_changes[required] += 1
+    counts: dict[Group, int] = {group: 0 for group in GROUPS}
+    rows = []
+    for row in sorted(candidates, key=_rank):
+        counts[row.group] += 1
+        if counts[row.group] <= DISPLAY_LIMIT:
+            rows.append(row)
+    extend_to = min(radius_changes, default=None)
+    return Results(
+        rows=rows,
+        counts=counts,
+        repeated=len(ads) - len(unique),
+        distinct_vins=len({ad.vin for ad in unique if ad.vin}),
+        extend_to=extend_to,
+        extend_count=radius_changes[extend_to] if extend_to else 0,
+    )

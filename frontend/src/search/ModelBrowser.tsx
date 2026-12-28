@@ -16,7 +16,8 @@ function inventory(group: { matches: number; checks: number }) {
     " · " + group.checks + (group.checks === 1 ? " needs proof" : " need proof");
 }
 
-export default function ModelBrowser({ catalog, partial, close, review }: {
+export default function ModelBrowser({ catalog, partial, years, close, review }: {
+  years?: Choice;
   catalog: Catalog; partial: boolean; close: () => void; review: (choices: Choice[]) => void;
 }) {
   const [term, setTerm] = useState("");
@@ -28,15 +29,17 @@ export default function ModelBrowser({ catalog, partial, close, review }: {
   }
   function checkbox(family: Family, car?: Variant) {
     const { make, model } = family;
-    const year = car?.year ?? null;
+    const min_year = car?.year ?? years?.min_year ?? null;
+    const max_year = car?.year ?? years?.max_year ?? null;
     const trim = car?.trim ?? null;
-    const index = picks.findIndex((c) => c.make === make && c.model === model && c.trim === trim && c.min_year === year);
+    const index = picks.findIndex((c) => c.make === make && c.model === model && c.trim === trim && c.min_year === min_year);
     const selected = index >= 0;
     const overlaps = picks.some((c) => c.make === make && c.model === model && (!car || !c.trim));
     return <label className="find-model-choice">
       <input type="checkbox" checked={selected} disabled={!selected && (n >= 3 || overlaps)}
-        onChange={() => selected ? remove(index) : select([...picks, { make, model, trim, min_year: year, max_year: year }])}/>
-      <span><span className="sr-only">{make} {model} </span>{car ? car.year + " " + car.trim : "Any year and trim"}</span>
+        onChange={() => selected ? remove(index) : select([...picks, { make, model, trim, min_year, max_year }])}/>
+      <span><span className="sr-only">{make} {model} </span>{car ? car.year + " " + car.trim :
+        years ? choiceLabel(years) + " · Any trim" : "Any year and trim"}</span>
       {car && <span className="hint">{inventory(car)}</span>}
     </label>;
   }

@@ -37,28 +37,42 @@ function thousands(value: string, k?: string) {
   return String(Number(whole + decimal.padEnd(3, "0")));
 }
 
+const years = /^((?:19|20)\d{2})(?:\s*(?:[-–—]|to |through )\s*((?:19|20)\d{2})|(\+| or newer))?(?=$|[\s,;.])/;
+
 function vehicle(words: string) {
-  const year = /^(19\d{2}|20\d{2})\s+/.exec(words);
-  let rest = words.slice(year?.[0].length ?? 0);
+  const year = years.exec(words);
+  const min_year = year?.[1] ?? "";
+  const max_year = year?.[3] ? "" : year?.[2] ?? min_year;
+  if (max_year && min_year > max_year) throw new Error("Put the earlier model year first.");
+  let rest = words.slice(year?.[0].length ?? 0).trimStart();
   const make = prefix(rest, Object.keys(models));
-  if (!make) return null;
+  if (!make) return year ? { choice: { ...emptyChoice, min_year, max_year }, rest } : null;
   rest = rest.slice(make.length).trimStart();
-  const model = prefix(rest, models[make]);
-  if (!model) throw new Error("Enter that make and model in the vehicle filters.");
-  rest = rest.slice(model.length).trimStart();
+  // Normalize only known model spellings. Preserve suffixes such as Hybrid
+  // as part of a model when supplied, independently of equipment filters.
+  const spellings = models[make].flatMap((model) =>
+    [model, model.replaceAll("-", ""), model.replaceAll("-", " "), model.replace("RAV4", "RAV 4")]
+      .map((text) => ({ model, text })));
+  const entered = prefix(rest, spellings.map((entry) => entry.text));
+  const model = spellings.find((entry) => entry.text === entered)?.model;
+  if (!entered || !model) throw new Error("Enter that make and model in the vehicle filters.");
+  rest = rest.slice(entered.length).trimStart();
   const trim = /^blue exterior\b/.test(rest) ? "" : prefix(rest, trims) ?? "";
   rest = rest.slice(trim.length).trimStart();
-  return { choice: { ...emptyChoice, make, model, trim, min_year: year?.[1] ?? "", max_year: year?.[1] ?? "" }, rest };
+  return { choice: { ...emptyChoice, make, model, trim, min_year, max_year }, rest };
 }
 
 export const missingBasis = "Choose whether this limit means the ad price or the out-the-door total.";
+export const missingMiles = "Do these miles mean the search radius or the odometer limit?";
+export type MilesMeaning = "radius" | "odometer";
 
-export function parseSentence(input: string, current: FilterDraft, basis?: "ad" | "otd"): FilterDraft {
+export function parseSentence(input: string, current: FilterDraft, basis?: "ad" | "otd", miles?: MilesMeaning): FilterDraft {
   if (!input.trim()) throw new Error("Describe a vehicle or a filter.");
   if (input.length > 500) throw new Error("Use a shorter description, up to 500 characters.");
   if (/\b(?:monthly|per month|mo)\b|\/month/i.test(input)) throw new Error("A monthly payment depends on loan terms. Use an ad price or an out-the-door limit.");
   if (/\b(?:minutes?|mins?|hours?)\b/i.test(input)) throw new Error("Choose a radius in miles. Driving time varies.");
-  let words = input.toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\s+/g, " ").trim();
+  let words = input.toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\s+/g, " ").trim()
+    .replace(/^(?:(?:i['’]m |i am )?looking for |i (?:need|want) )(?:an? )?/, "");
   let draft = {
     ...toDraft(initialSearch(current.source, false)), radius: current.radius, zip_code: current.zip_code,
     under_radius: current.under_radius, pages: current.pages,
@@ -76,19 +90,36 @@ export function parseSentence(input: string, current: FilterDraft, basis?: "ad" 
     } else if ((found = /^(new|used|cpo|certified pre[- ]owned)\b/.exec(words))) {
       once("condition");
       draft.condition = found[1] === "new" ? "new" : found[1] === "used" ? "used" : "cpo";
-    } else if ((found = /^(under|up to|at most) \$?(\d{1,8}(?:\.\d{1,2})?)(k)?\s*(?:miles? )?on the odometer\b/.exec(words))) {
-      once("mileage limit");
-      const count = Number(thousands(found[2], found[3]));
-      if (!Number.isInteger(count)) throw new Error("Enter a whole number of miles.");
-      draft.max_mileage = String(count - (found[1] === "under" ? 1 : 0));
-    } else if ((found = /^(within|under|up to) (\d+) (?:miles?|mi)\b(?: (?:of|from) (\d{5})\b)?/.exec(words))) {
-      once("radius");
-      if (Number(found[2]) < 1 || Number(found[2]) > 500) throw new Error("Choose a radius between 1 and 500 miles.");
-      draft.radius = found[2];
-      draft.under_radius = found[1] === "under";
-      if (found[3]) {
-        once("ZIP");
-        draft.zip_code = found[3];
+    } else if ((found = /^(within|under|up to|at most|less than|below) (\$?)(\d{1,8}(?:\.\d{1,2})?)(k)?\s*(?:((?:(?:miles?|mi) )?on the odometer)|(?:miles?|mi)(?: (?:of|from) (\d{5})\b)?)\b/.exec(words))) {
+      const [, operator, dollars, amount, k, odometer, zip] = found;
+      const count = Number(thousands(amount, k));
+      const strict = ["under", "below", "less than"].includes(operator);
+      if (dollars || !Number.isInteger(count)) throw new Error("Enter a whole number of miles without a dollar sign.");
+      let meaning: MilesMeaning;
+      if (operator === "within" || zip) {
+        if (odometer) throw new Error("Use a separate odometer limit and travel radius.");
+        meaning = "radius";
+      } else if (odometer || count >= 5000) {
+        meaning = "odometer";
+      } else {
+        once("ambiguous distance or odometer limit");
+        if (!miles) throw new Error(missingMiles);
+        meaning = miles;
+      }
+      if (meaning === "odometer") {
+        once("mileage limit");
+        const max = count - (strict ? 1 : 0);
+        if (max < 0 || max > 9999999) throw new Error("Choose a valid odometer limit.");
+        draft.max_mileage = String(max);
+      } else {
+        once("radius");
+        if (count < 1 || count > 500) throw new Error("Choose a radius between 1 and 500 miles.");
+        draft.radius = String(count);
+        draft.under_radius = strict;
+        if (zip) {
+          once("ZIP");
+          draft.zip_code = zip;
+        }
       }
     } else if ((found = /^(?:near|zip) (\d{5})\b/.exec(words))) {
       once("ZIP");
@@ -115,7 +146,7 @@ export function parseSentence(input: string, current: FilterDraft, basis?: "ad" 
         words = first.rest;
         while (words.startsWith("or ")) {
           const next = vehicle(words.slice(3));
-          if (!next || draft.choices.length === 3) throw new Error("Use up to three full make and model choices in the filters.");
+          if (!first.choice.model || !next?.choice.model || draft.choices.length === 3) throw new Error("Use up to three full make and model choices in the filters.");
           draft.choices.push(next.choice);
           words = next.rest;
         }

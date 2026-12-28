@@ -145,6 +145,34 @@ test("quick fill asks for the price basis and never transmits the original text"
   expect(sent.join(" ")).not.toMatch(/35 minutes|prefer AWD|under \$27k/);
 });
 
+test("clarify a short distance and a budget, then narrow the same years to a model", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("request", (req) => { if (req.method() === "POST") sent.push(req.postData() ?? ""); });
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  const before = sent.length;
+  await button(page, "Describe a car").click();
+  await dialog(page).getByLabel("Describe what you want").fill("I want a 2025-2026 SUV, under $31k, under 200 miles");
+  await button(page, "Review filters").click();
+  await button(page, "Use ad price").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("odometer");
+  await button(page, "Use odometer").click();
+  await expect(dialog(page)).toContainText("199 mi max on odometer");
+  await expect(dialog(page).getByLabel("Radius (mi)")).toHaveValue("25");
+  await expect(dialog(page).getByLabel("Price limit")).toHaveValue("31000");
+  expect(sent).toHaveLength(before);
+  await button(page, "Search practice cars").click();
+  await page.getByRole("button", { name: /Browse \d+ models?/ }).click();
+  await dialog(page).getByRole("checkbox", { name: /Alder Cove 2025–2026 · Any trim/ }).check();
+  await button(page, "Review 1 choice").click();
+  await expect(dialog(page).getByLabel("Year from")).toHaveValue("2025");
+  await expect(dialog(page).getByLabel("Through year")).toHaveValue("2026");
+  await expect(dialog(page).getByLabel("Max odometer (mi)")).toHaveValue("199");
+  await expect(dialog(page).getByLabel("Model", { exact: true })).toHaveValue("Cove");
+  expect(sent).toHaveLength(before + 1);
+  expect(sent.join(" ")).not.toMatch(/I want|under 200 miles/);
+});
+
 test("compare single changes against the same ads before acting, apply one, then undo", async ({ page }) => {
   let requests = 0;
   page.on("request", (r) => { if (r.url().endsWith("/inventory/search")) requests++; });

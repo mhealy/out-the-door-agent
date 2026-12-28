@@ -38,6 +38,11 @@ and data out of Git, frontend builds, screenshots and public issues.
    seats.” This replaces the vehicle and filter choices while keeping your
    location and radius unless you give new ones. Check each field before
    searching. Use **Edit filters** for other makes, models and trims.
+   Year ranges can stand alone or stay attached to a particular model.
+   Try “Used 2022–2024 Honda CR-V or 2023+ Toyota RAV4, under 45k miles,
+   within 30 miles of 02116.” For unqualified mileage limits, quick fill
+   asks below 5,000 miles and otherwise treats the limit as odometer mileage.
+   Use “on the odometer” or “within” for explicit intent.
 2. Choose an advertised or out-the-door ceiling. An advertised amount can
    omit taxes, fees, accessories and conditions. A conditional amount is
    insufficient proof of the price available to you. A real ad can never
@@ -51,7 +56,8 @@ and data out of Git, frontend builds, screenshots and public issues.
    guarantee. Future or missing timestamps stay unverified.
 4. **Browse models** appears on broad searches with named leads. Counts
    cover the ads checked, including leads below the display cutoff. A
-   search with a VIN, stock number or vehicle choices keeps that scope.
+   single year range is preserved when picking models. A search with a
+   VIN, stock number or named vehicle choices keeps that scope.
    Browse up to 100 model groups and 12 exact year-and-trim options per
    group. Pick up to three vehicle choices. An unreported year and a
    separately reported trim cannot create an invented combination.

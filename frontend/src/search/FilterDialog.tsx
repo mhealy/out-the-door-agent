@@ -7,7 +7,7 @@ import {
   bodies, colors, conditionName, emptyChoice, featurePriority, features, initialSearch, searchSummary, setPriority,
   referenceLabel, sourceName, toDraft, toSearch, type ChoiceFields, type FilterDraft, type Priority,
 } from "./filters";
-import { missingBasis, models, parseSentence } from "./sentence";
+import { missingBasis, missingMiles, models, parseSentence, type MilesMeaning } from "./sentence";
 
 export function PriceBasis({ value, choose, disabled }: {
   value: Filters["price_basis"]; choose: (value: Filters["price_basis"]) => void; disabled?: boolean;
@@ -50,12 +50,14 @@ function VehicleFields({ value, index, update, remove }: {
 }
 
 export type Edit = { search: Search; describe?: boolean };
+type Answers = { basis?: Filters["price_basis"]; miles?: MilesMeaning };
 type Props = { initial: Edit; close: () => void; run: (search: Search, approved: boolean) => void };
 
 export default function FilterDialog({ initial, close, run }: Props) {
   const [draft, set] = useState(() => toDraft(initial.search));
   const [typing, setTyping] = useState(!!initial.describe);
   const [words, write] = useState("");
+  const [answers, clarify] = useState<Answers>({});
   const [message, warn] = useState("");
   const [preview, showPreview] = useState(false);
   const [share, consent] = useState(false);
@@ -87,11 +89,19 @@ export default function FilterDialog({ initial, close, run }: Props) {
     showPreview(false);
     warn("");
   }
-  function describe(basis?: Filters["price_basis"]) {
+  function rewrite(text: string) {
+    clarify({});
+    write(text);
+    warn("");
+  }
+  function describe(answer?: Answers) {
+    const next = { ...answers, ...answer };
+    clarify(next);
     try {
-      update(parseSentence(words, draft, basis));
+      update(parseSentence(words, draft, next.basis, next.miles));
       setTyping(false);
       showPreview(true);
+      requestAnimationFrame(() => feedback.current?.closest("dialog")?.scrollTo(0, 0));
     } catch (reason) { error(reason); }
   }
   function submit() {
@@ -114,7 +124,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
       {typing ? <div className="modal-body stack">
         <label className="field">Describe what you want
           <textarea autoFocus value={words} maxLength={500} rows={4} placeholder="New SUV under $31k out the door, must have heated seats, prefer AWD"
-            onChange={(e) => { write(e.target.value); warn(""); }}/>
+            onChange={(e) => rewrite(e.target.value)}/>
         </label>
         <p className="hint">Quick fill works on this device with common phrases. It replaces your vehicle and filters, keeping the ZIP and radius unless you give new ones. Review every choice before searching.</p>
         <div className="find-phrases">
@@ -125,16 +135,20 @@ export default function FilterDialog({ initial, close, run }: Props) {
             "SUV, must have hybrid, no sunroof",
           ] : [
             "New Hyundai Tucson Hybrid Limited, under $39k out the door",
-            "Used Toyota RAV4 Hybrid or Honda CR-V, up to $29.5k advertised",
+            "Used 2022–2025 Toyota RAV4 Hybrid or 2023+ Honda CR-V, under 40k miles, up to $29.5k advertised",
             "SUV, must have a third row, prefer all-wheel drive",
-          ]).map((text) => <button type="button" className="find-phrase" key={text} onClick={() => { write(text); warn(""); }}>
+          ]).map((text) => <button type="button" className="find-phrase" key={text} onClick={() => rewrite(text)}>
             {text}<ArrowRight size={17}/>
           </button>)}
         </div>
         {problem}
         {message === missingBasis && <div className="button-line">
-          <button type="button" className="btn ghost" onClick={() => describe("ad")}>Use ad price</button>
-          <button type="button" className="btn ghost" onClick={() => describe("otd")}>Use out-the-door total</button>
+          <button type="button" className="btn ghost" onClick={() => describe({ basis: "ad" })}>Use ad price</button>
+          <button type="button" className="btn ghost" onClick={() => describe({ basis: "otd" })}>Use out-the-door total</button>
+        </div>}
+        {message === missingMiles && <div className="button-line">
+          <button type="button" className="btn ghost" onClick={() => describe({ miles: "radius" })}>Use radius</button>
+          <button type="button" className="btn ghost" onClick={() => describe({ miles: "odometer" })}>Use odometer</button>
         </div>}
       </div> : <div className="modal-body stack">
         {blocked && !checking && <div className="find-caution" role="status">
@@ -146,7 +160,7 @@ export default function FilterDialog({ initial, close, run }: Props) {
           </div>
         </div>}
         <div className="split">
-          <button type="button" className="text-btn" onClick={() => { setTyping(true); consent(false); warn(""); }}>
+          <button type="button" className="text-btn" onClick={() => { setTyping(true); clarify({}); consent(false); warn(""); }}>
             <TextCursorInput/>Describe a car
           </button>
           <button type="button" className="text-btn" onClick={() => update({

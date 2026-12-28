@@ -93,3 +93,19 @@ def test_never_suggest_replacing_existing_choices_or_ids_and_never_invent_year_t
     assert model.variants == 0 and not model.options
     assert search(rows, choices=[{"make": "Alder"}]).catalog is None
     assert search(rows, reference="1").catalog is None
+
+
+def test_year_only_search_can_narrow_to_models_within_the_same_range():
+    rows = [
+        listing(1),
+        listing(2, year=2025),
+        listing(3, year=2024),
+        listing(4, year=None),
+    ]
+    scoped = search(rows, choices=[{"min_year": 2025, "max_year": 2026}])
+    assert scoped.catalog.items[0].matches == 2
+    assert scoped.catalog.items[0].checks == 1
+    assert {x.year for x in scoped.catalog.items[0].options} == {2025, 2026}
+    assert (
+        search(rows, choices=[{"min_year": 2025}, {"max_year": 2023}]).catalog is None
+    )

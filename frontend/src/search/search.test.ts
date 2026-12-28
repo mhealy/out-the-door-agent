@@ -104,6 +104,38 @@ describe("optional on-device quick fill always returns to editable filters", () 
       price_limit: "29500",
     });
   });
+  it("keeps year ranges, aliases, trims and strict odometer limits with the right cars", () => {
+    const typed = "I'm looking for a used 2022–2024 Honda CRV EX-L or 2023+ Toyota Rav 4 XLE, under 45k miles within 30 mi of 02116, under $30k OTD";
+    expect(toSearch(parseSentence(typed, toDraft(dealer))).filters).toMatchObject({
+      condition: "used", zip_code: "02116", radius: 30, max_mileage: 44999, price_basis: "otd",
+      price_limit: "30000", under_price: true, under_radius: false,
+      choices: [
+        { make: "Honda", model: "CR-V", trim: "EX-L", min_year: 2022, max_year: 2024 },
+        { make: "Toyota", model: "RAV4", trim: "XLE", min_year: 2023, max_year: null },
+      ],
+    });
+    const lightTruck = parseSentence("CPO 2021 or newer Ford F150 XLT, up to 42,500 mi", toDraft(sample));
+    expect(toSearch(lightTruck).filters).toMatchObject({ condition: "cpo", max_mileage: 42500,
+      choices: [{ make: "Ford", model: "F-150", trim: "XLT", min_year: 2021, max_year: null }] });
+  });
+  it("keeps a year range without requiring the buyer to name a model", () => {
+    const broad = parseSentence("I need a 2022 through 2025 SUV, must have AWD, at most 30k miles, prefer a third row", toDraft(sample));
+    expect(toSearch(broad).filters).toMatchObject({
+      choices: [{ min_year: 2022, max_year: 2025, make: null, model: null }], body: "SUV",
+      max_mileage: 30000, preferred: ["Third row"], required: ["AWD"],
+    });
+  });
+  it("asks whether a small unqualified mileage is travel or an odometer", () => {
+    const text = "new SUV, under 200 miles";
+    expect(() => parseSentence(text, toDraft(sample))).toThrow(/radius.*odometer/i);
+    const car = toSearch(parseSentence(text, toDraft(sample), undefined, "odometer")).filters;
+    expect(car).toMatchObject({ max_mileage: 199, radius: 25, under_radius: false });
+    const area = toSearch(parseSentence(text, toDraft(sample), undefined, "radius")).filters;
+    expect(area).toMatchObject({ max_mileage: null, radius: 200, under_radius: true });
+    expect(() => parseSentence("under 600 miles", toDraft(sample))).toThrow(/radius.*odometer/i);
+    expect(() => parseSentence("under 600 miles", toDraft(sample), undefined, "radius")).toThrow(/500/);
+    expect(() => parseSentence("under 100 mi and under 150 miles", toDraft(sample), undefined, "radius")).toThrow(/one|filter/i);
+  });
   it("keeps an explicit blue exterior out of trim and leaves ambiguous styling for review", () => {
     const rated = toSearch(parseSentence("Alder Cove blue exterior", toDraft(sample)));
     expect(rated.filters.exterior).toBe("Blue");
@@ -123,6 +155,11 @@ describe("optional on-device quick fill always returns to editable filters", () 
     ["under $31k", /ad.*out.the.door/i], ["$490 per month", /monthly/i],
     ["35 minutes drive", /mile/i], ["about $31k advertised", /limit|filter/i],
     ["within 0 miles", /mile|radius/i], ["under $31,00 advertised", /limit|amount|filter/i],
+    ["used SUV, under $27k miles on the odometer", /mile|odometer|filter/i],
+    ["2025 to 2023 Toyota Camry", /year/i], ["2022-2024 or 2026 Ford F150", /year|choice/i],
+    ["under 700 miles from 77002", /radius/i], ["within 700 miles", /mile|radius/i],
+    ["under 0 miles on the odometer", /odometer/i], ["under 1.5 miles", /mile/i],
+    ["under 39,00 miles", /mile|amount|filter/i],
     ["new and used", /condition|filter/i], ["new under $20k advertised up to $22k OTD", /one|price/i],
     ["new 2026 Alder Cove Touring or a bigger car", /choice|model|filter/i],
     ["New Hyundai Tucson Hybrid Nonsense", /trim|filter/i],

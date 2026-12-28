@@ -415,6 +415,11 @@ def search_ads(
         ),
         None,
     )
+    # A single year window can be carried over to every model choice. Never
+    # replace a buyer's make, trim, ID or alternative year-and-model pairs.
+    year_only = len(f.choices) == 1 and not any(
+        (f.choices[0].make, f.choices[0].model, f.choices[0].trim)
+    )
     return Results(
         rows=rows,
         counts=counts,
@@ -422,7 +427,7 @@ def search_ads(
         distinct_vins=len({ad.vin for ad in ads if ad.vin}),
         alternatives=alternatives,
         catalog=model_groups(candidates)
-        if not (f.choices or f.reference or reviewing)
+        if (not f.choices or year_only) and not (f.reference or reviewing)
         else None,
         extend_to=wider.value if wider else None,
         extend_count=wider.matches - counts["match"] if wider else 0,

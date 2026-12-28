@@ -175,7 +175,9 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const groups = { leads: "All leads", ...groupText };
   const full = shortlist.length === 3;
   const count = shortlist.length;
-  const hasModels = !!catalog?.items.length && !filters.choices.length && !filters.reference && group !== "outside";
+  const yearWindow = filters.choices[0];
+  const hasModels = !!catalog?.items.length && !filters.reference && group !== "outside" &&
+    filters.choices.length <= 1 && !yearWindow?.make && !yearWindow?.model && !yearWindow?.trim;
   const remove = (row: Candidate) => change(shortlist.filter((x) => x !== row));
   return <section className="find-list" aria-label="Search results">
     {partial && <div role="status" className="find-caution">
@@ -242,7 +244,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       {" "}{sample ? "Illustrations, distances and replies are fictional." : "Illustrations aren’t dealer photos. Distances are straight-line ZIP estimates."}
     </p>
     {compare && <CompareAds list={shortlist} close={() => show(false)} filters={filters} sample={sample}/>}
-    {browse && catalog && <ModelBrowser catalog={catalog} partial={partial} close={() => openCatalog(false)}
+    {browse && catalog && <ModelBrowser catalog={catalog} partial={partial} years={yearWindow} close={() => openCatalog(false)}
       review={(vehicles) => { openCatalog(false); chooseModels(vehicles); }}/>}
     {explore && <ChangeFilter close={() => preview(false)} options={options} report={report} filters={filters}
       picked={count > 0} change={(option) => { preview(false); tryOption(option); }}/>}

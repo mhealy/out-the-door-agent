@@ -17,8 +17,9 @@ itemizes an existing charge. Both examples use the regular order reader.
 
 ## Take the garage offline
 
-The [portable build](docs/PORTABLE.md) produces a small, script-free phone
-example (about 68 KB) and the full garage in one HTML file (about 22 MB).
+The [portable build](docs/PORTABLE.md) produces two script-free phone
+examples for search (87 KB) and order review (68 KB), plus the full
+garage in a separate HTML file (about 22 MB).
 For personal quotes, download the full file to a computer, open it in a
 current desktop browser and choose **Use my quotes**. Quote reading, photo
 and PDF imports, comparisons and financing run entirely on your device.
@@ -26,8 +27,8 @@ Use **Save copy** for each purchase before closing or reloading. Reopen the
 JSON file with **Open backup → Import backup**. Both editions understand
 the same backups.
 
-Use the server edition below for automatic browser storage, optional
-OpenAI readings or the simulated agent.
+Use the server edition below for [Find cars](docs/INVENTORY.md),
+automatic browser storage, optional OpenAI readings or the simulated agent.
 
 ## Start with Docker
 

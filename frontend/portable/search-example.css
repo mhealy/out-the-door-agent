@@ -1,0 +1,74 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f6f8f5; color: #18322f; font: 15px/1.43 DM,system-ui,sans-serif }
+h1,h2,p,dd,dl,fieldset,blockquote { margin: 0 }
+main { max-width: 880px; margin: auto; padding: 22px }
+header { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 815; letter-spacing: -.04em; color: #093d36 }
+header span { font-size: 12px; font-weight: 700; letter-spacing: 0; margin-left: auto; background: #e2eee9; border-radius: 8px; padding: 5px 10px }
+h1 { font-size: clamp(23px,6vw,38px); line-height: 1.18; letter-spacing: -.04em; margin: 24px 0 8px }
+main>p,footer { color: #4b635e; max-width: 74ch }
+.controls { display: grid; gap: 7px; padding: 16px; margin: 18px 0; background: #0f4b43; border-radius: 16px; color: white }
+fieldset { border: none; min-inline-size: 0; padding: 0 }
+legend { float: left; font-weight: 620; width: 31%; padding: 11px 0 }
+fieldset div { display: flex; background: #0a3b35; border-radius: 11px; padding: 3px }
+label { flex: 1; position: relative; text-align: center; font-weight: 680; padding: 10px 3px; cursor: pointer; border-radius: 8px }
+input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+label:has(:checked) { background: #fff; color: #104b40 }
+label:has(:focus-visible) { outline: 3px solid #feb855; outline-offset: 1px }
+[role=status] { font-size: 14px; margin: 20px 0 12px; color: #4b635e }
+[role=status] strong { font-size: 22px; letter-spacing: -.03em; color: #103c35 }
+[role=status] span::before { content: " · "; margin: 0 4px; color: #51706a }
+.results { display: grid; gap: 14px; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start }
+article { background: white; border: 1px solid #d9e3de; border-radius: 16px; padding: 18px; box-shadow: 0 2px 3px #0b392905 }
+.lead { display: flex; align-items: center; gap: 16px }
+.visual { width: 45%; background: linear-gradient(165deg,#e8f0eb,#f4f8f5 62%,#e0ebe5 63%,#edf3ee); border-radius: 12px }
+svg { display: block; width: 100%; height: auto }
+h2 { font-size: 22px; margin-top: 4px; line-height: 1.25; letter-spacing: -.03em }
+small,dt { color: #485f59; font-size: 13px }
+.lead span { width: fit-content; font-size: 12px; font-weight: 740; border-radius: 7px; padding: 3px 8px }
+.match { color: #075749; background: #dff4e8 }
+.check { color: #7b470c; background: #fff0cf }
+.outside { color: #79443e; background: #f7ebe7 }
+dl { display: flex; margin: 12px 0; gap: 8px }
+dl div { flex: 1; padding: 8px 12px; border-radius: 9px }
+main:has(#ad:checked) dl div:first-child,main:has(#otd:checked) dl div:last-child { background: #e8f2ee; color: #0c5144 }
+dd { font-size: 20px; letter-spacing: -.02em; font-weight: 730 }
+.condition { color: #84450a }
+.over { color: #903626 }
+main:has(#otd:checked) .over { display:none }
+summary { color: #075849; font-weight: 670; cursor: pointer; margin-top: 12px; padding: 12px 0 0; border-top: 1px solid #dde7e1 }
+blockquote { margin-top: 12px; white-space: pre-line; font-size: 14px }
+footer { margin: 24px 0; font-size: 13px }
+.case,.unsupported { display: none }
+@supports not selector(:has(*)) { .controls { display: none } .unsupported,.c0 { display:block } }
+@media(max-width:690px) {
+ main { max-width: 470px; padding: 16px }
+ .results { grid-template-columns: 1fr }
+ article { padding: 15px }
+ .controls { padding: 12px; font-size: 13px }
+ legend { width: 33%; letter-spacing: -.02em }
+ .lead { gap: 12px }
+ h2 { font-size: 20px }
+ body { font-size: 14px }
+ [role=status] strong { font-size: 20px }
+ [role=status] span::before { margin: 0 1px }
+}
+@media(max-width:360px) {
+ main { padding: 12px }
+ .controls { padding: 10px; font-size: 12px }
+ legend { padding-inline-end: 3px }
+ [role=status] { font-size: 12px }
+}
+@media print {
+ @page { size: letter; margin: 0.35in }
+ * { print-color-adjust: exact }
+ main { padding: 0 }
+ h1 { font-size: 26px; margin-top: 8px }
+ body,fieldset,label { font-size: 12px }
+ .controls { padding: 8px; gap: 2px }
+ legend,label,article { padding: 6px }
+ article { break-inside: avoid }
+ .visual { width: 32% }
+ dl { margin: 6px 0 }
+ details { display: none !important }
+ footer,[role=status],.controls { margin: 8px 0 }
+}

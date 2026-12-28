@@ -49,7 +49,7 @@ const chunks = outputs.filter((item) => item.type === "chunk");
 assert.equal(chunks.length, 1, "The portable app must have one JS entry.");
 const code = chunks[0].code;
 const stylesheet = outputs.find((item) => item.fileName.endsWith(".css")).source.toString();
-assert(!/\/api\/agent|\/agent-runs|Send text to OpenAI|OTD_OPENAI_API_KEY/.test(code));
+assert(!/\/api\/agent|\/agent-runs|Send text to OpenAI|OTD_OPENAI_API_KEY|OTD_AUTODEV_API_KEY|\/inventory\/(?:sources|search|recheck)/.test(code));
 assert(!outputs.some((item) => item.type === "asset" && !/\.(md|css)$/.test(item.fileName)),
   "Unexpected external runtime assets. The portable file must be self-contained.");
 const legal = [

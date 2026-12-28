@@ -1,13 +1,22 @@
 # Shopping with the portable edition
 
-Choose the file that fits the task. Both work without a network connection.
+Choose the file that fits the task. All three work without a network connection.
 
 | File | Approximate size | What you can do |
 | --- | ---: | --- |
 | `OutTheDoor-Example.html` | 68 KB | Switch between two fictional $40,315 orders. Read the underlying quote and see what to ask. Print both versions on one page. |
+| `OutTheDoor-Search.html` | 87 KB | Explore four fictional cars around Houston with an ad or out-the-door limit, a seat preference and a travel radius. Read an unsent question. |
 | `OutTheDoor.html` | 22 MB | Check your own offers, read documents, review messages, compare prices, check a loan and export a purchase. |
 
-For a phone, try the small sample in a browser. Use **Order A** and **Order B**
+For a phone, open the small examples in a recent browser.
+In **Search**, change the $31,000 limit from the ad price to the written
+total. What happens to Brookside? Try requiring heated seats versus
+preferring them, then widen the radius. The eight outcomes and questions
+come from the same screening and draft services as [Find cars](INVENTORY.md).
+This four-car exercise excludes the eleven unrelated practice listings.
+It uses CSS `:has()` and radio buttons. No server or live listings are involved.
+
+In the order example, use **Order A** and **Order B**
 or arrow keys, then **Original documents**. The comparison is computed at build
 time from the app’s sample quote and order reader. Native browser controls
 work with JavaScript disabled. No personal data can be entered. Some chat and
@@ -50,16 +59,18 @@ separate from the Tucson example.
 The app checks deadlines against your device's UTC date. Check the date and
 confirm any time-of-day deadline directly. Saved listing links open external
 websites only if you choose them. The portable app has no model connection,
-account, agent simulation, message delivery or automatic sync.
+account, inventory connection, agent simulation, message delivery or automatic sync.
+It can open authorized listing snapshots saved in a version 9 garage backup.
+Browser-only saved search filters stay on their original device.
 
 ## Build and verify
 
 Use the Python and frontend dependencies from the [host setup](../README.md#develop-on-the-host).
-From `frontend/`, run `npm run build:example` for only the small file. It uses
+From `frontend/`, run `npm run build:example` for just the two small files. It uses
 the installed app dependencies and the synthetic provider, without Pyodide,
 network downloads or a model key.
 
-To build both files and run the offline browser checks, use these commands.
+To build all three files and run the offline browser checks, use these commands.
 
 ```sh
 npm ci --prefix portable --ignore-scripts
@@ -68,7 +79,7 @@ npx playwright install --with-deps --only-shell chromium
 npm run test:portable
 ```
 
-Both files are written under `frontend/portable/dist/`. The full build needs
+All files are written under `frontend/portable/dist/`. The full build needs
 network access the first time for the pinned runtime, five Python wheels and
 license files. The builder verifies downloaded bytes before use and caches
 them under `frontend/.vite/portable`. No API key or database is required.

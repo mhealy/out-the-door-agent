@@ -264,6 +264,42 @@ test("clear empty and offline states preserve a manual path and the exact filter
   await expect(dialog(page)).toContainText("Full price needed");
 });
 
+test("a requested ID prioritizes exact ads across sellers, missing IDs and inactive cars", async ({ page }) => {
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  const enter = async (words: string) => {
+    await button(page, "Describe a car").click();
+    await dialog(page).getByLabel("Describe what you want").fill(words);
+    await button(page, "Review filters").click();
+    await button(page, "Search practice cars").click();
+  };
+  const cards = page.getByRole("region", { name: "Search results" }).getByRole("article");
+  await enter("VIN 1test2345r0000012");
+  await expect(count(page, "2 ads report this VIN")).toBeVisible();
+  await expect(cards).toHaveCount(2);
+  await expect(listing(page, "Elm Park")).toContainText("E-814");
+  await expect(listing(page, "Pine Ridge")).toContainText("P-851");
+  await expect(page.getByText(/2 sellers report the same VIN/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Search results" })).toContainText("1TEST2345R0000012");
+  await expectAccessible(page);
+  await enter("VIN 1TEST2345T0000003");
+  await expect(count(page, "No ad reports this VIN")).toBeVisible();
+  await expect(page.getByText(/13 ads omit/)).toBeVisible();
+  await expect(cards).toHaveCount(0);
+  await button(page, "See all results").click();
+  await expect(cards).toHaveCount(15);
+  await expect(button(page, "Review car")).toHaveCount(0);
+  await button(page, "Back to ID check").click();
+  await expect(cards).toHaveCount(0);
+  await enter("stock B-901");
+  await expect(count(page, "1 ad reports this stock number")).toBeVisible();
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("Reported sold");
+  await expect(cards).toContainText("Ruled out");
+  await expect(button(page, "Review car")).toHaveCount(0);
+  await expectAccessible(page);
+});
+
 test("save a personal ad without provider access, fetching a link or exposing a private note", async ({ page }) => {
   const paths: string[] = [];
   const checks: string[] = [];

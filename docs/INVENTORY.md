@@ -71,6 +71,13 @@ notes, links and drafts stay in this browser and purchase backups.
    the exact car, current availability, price eligibility and taxes before
    traveling. The 48-hour freshness window is a screening rule, never a
    guarantee. Future or missing timestamps stay unverified.
+   With a VIN or stock number, search shows exact ads first, including
+   ones ruled out by another limit or marked sold. Try “VIN
+   1TEST2345R0000012” for two fictional sellers or “stock B-901” for a
+   sold car. **See all results** includes ads with missing or different
+   IDs from the same lookup. A stock number can refer to different cars
+   at different stores. A missing ID or an empty result cannot establish
+   availability.
 4. **Browse models** appears on broad searches with named leads. Counts
    cover the ads checked, including leads below the display cutoff. A
    single year range is preserved when picking models. A search with a

@@ -1,4 +1,4 @@
-import { searchSchema, vinPattern, type Choice, type Filters, type Search, type Source } from "./api";
+import { requestedField, searchSchema, vinPattern, type Choice, type Filters, type Search, type Source } from "./api";
 import { money } from "../garage/ui";
 
 // Text stays editable while the user is typing a number, never coercing
@@ -116,8 +116,7 @@ export function budgetLabel(f: Filters) {
 
 export function referenceLabel(f: Pick<Filters, "reference" | "reference_kind">) {
   if (!f.reference) return "";
-  const vin = f.reference_kind === "vin" || (f.reference_kind === "auto" && vinPattern.test(f.reference));
-  return (vin ? "VIN " : "Stock ") + f.reference;
+  return (requestedField(f) === "vin" ? "VIN " : "Stock ") + f.reference;
 }
 
 export function searchSummary(f: Filters) {

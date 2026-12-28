@@ -74,13 +74,13 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
   const Icon = groupIcon[group];
   const title = group !== "match" ? groupText[group] :
     limit ? filters.price_basis === "ad" ? "Ad fits" : "Written total fits" : "Matches filters";
+  const inactive = ad.availability === "removed" || ad.availability === "sold";
   const reasons = group === "match" ? row.preferences.length ?
     ["Preferred " + row.preferences.join(", ")] :
     row.confirmed.filter((x) => !["Vehicle choice", "Ad fits", "Written total fits", "Within radius", "New", "Used"].includes(x))
-    : [...row.conflicts, ...row.missing];
+    : [...row.conflicts, ...row.missing].filter((text) => !inactive || text !== availability[ad.availability] + ".");
   const canAsk = (report.can_save || sample) && row.reviewable;
   const allowance = !total && feeRoom(filters, ad);
-  const inactive = ad.availability === "removed" || ad.availability === "sold";
   const ident = adLabel(ad);
   return <article aria-label={ident} className={"find-card card find-" + group}>
     <div className="find-card-content">
@@ -107,6 +107,7 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
       </div>
     </div>
     <div className="find-proof">
+      {sample && inactive && <p className="find-warning">{availability[ad.availability]}</p>}
       {ad.price_terms !== "unconditional" && ad.price && <p className="find-warning">{priceTerms(ad)}</p>}
       {total && <p>Example written total <strong>{money(total)}</strong>
         {limit && <span className={cents(total) > cents(limit) || (filters.under_price && cents(total) === cents(limit)) ? "find-over" : ""}>
@@ -149,6 +150,37 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
   </article>;
 }
 
+type Reference = NonNullable<Report["results"]["reference"]>;
+const hitCount = ({ counts }: Reference) => counts.match + counts.check + counts.outside;
+
+function ReferenceResults({ info, code, total, focused, toggle, edit }: {
+  info: Reference; code: string; total: number; focused: boolean; toggle: () => void; edit: () => void;
+}) {
+  const { counts, sellers, inactive, unreported } = info;
+  const hits = hitCount(info);
+  const vin = info.kind === "vin";
+  const id = vin ? "VIN" : "stock number";
+  const headline = hits === 0 ? "No ad reports" : hits === 1 ? "1 ad reports" : hits + " ads report";
+  return <div className={inactive || sellers > 1 ? "find-caution" : "find-note"}>
+    <div role="status">
+      <h2>{headline} this {id}</h2>
+      <p className="find-id">{vin ? code.toUpperCase() : code}</p>
+      {hits > 0 && <p>{counts.match} {counts.match === 1 ? "match" : "matches"} · {counts.check} {counts.check === 1 ? "needs" : "need"} proof · {counts.outside} ruled out</p>}
+    </div>
+    {sellers > 1 && <strong>{vin ? sellers + " sellers report the same VIN. Confirm who has the car." :
+      sellers + " sellers use this stock number. Check the VINs before comparing cars."}</strong>}
+    {inactive > 0 && <p>{inactive} marked sold or removed.</p>}
+    {!hits && <p>This only covers the ads checked. Verify the {id} and the seller before ruling out the car.</p>}
+    {unreported > 0 && <p>{unreported} {unreported === 1 ? "ad omits" : "ads omit"} the {id}.</p>}
+    <div className="button-line">
+      {total > hits && <button className="text-btn" onClick={toggle}>
+        {focused ? "See all results" : "Back to ID check"}<ArrowRight aria-hidden/>
+      </button>}
+      <button className="text-btn" onClick={edit}>Edit ID or filters</button>
+    </div>
+  </div>;
+}
+
 export function Results({ report, filters, change: tryOption, undo, review, edit, plan, chooseModels }: {
   report: Report; filters: Filters; change: (option: Adjustment) => void; undo?: { label: string; apply: () => void };
   review: (item: Candidate) => void; edit: () => void; plan?: Plan;
@@ -160,7 +192,9 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const [compare, show] = useState(false);
   const [explore, preview] = useState(false);
   const [browse, openCatalog] = useState(false);
-  const { catalog } = report.results;
+  const [focus, setFocus] = useState(true);
+  const { catalog, reference } = report.results;
+  const exact = focus && reference;
   const { counts, rows, alternatives, repeated, distinct_vins: vins } = report.results;
   const options = alternatives.filter((option) =>
     !(report.source === "autodev" && option.kind === "radius") && applyAdjustment(filters, option));
@@ -168,11 +202,13 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
   const eligible = counts.match;
   const leads = eligible + counts.check;
   const all = leads + counts.outside;
-  const visible = rows.filter((x) => group === "leads" ? x.group !== "outside" : x.group === group);
-  const showing = group === "leads" ? leads : counts[group];
+  const primary = reference ? all : leads;
+  const visible = rows.filter((x) => exact ? x.reference_fit === "exact" :
+    group === "leads" ? !!reference || x.group !== "outside" : x.group === group);
+  const showing = exact ? hitCount(exact) : group === "leads" ? primary : counts[group];
   const partial = report.status === "partial";
   const sample = report.source === "sample";
-  const groups = { leads: "All leads", ...groupText };
+  const groups = { leads: reference ? "All results" : "All leads", ...groupText };
   const full = shortlist.length === 3;
   const count = shortlist.length;
   const yearWindow = filters.choices[0];
@@ -186,7 +222,9 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
         {report.skipped > 0 && " Skipped " + report.skipped + " unreadable " + (report.skipped === 1 ? "row." : "rows.")}
         {report.interrupted && " " + statusText[report.interrupted]} Counts apply only to these results.</p>
     </div>}
-    <div className="find-lead">
+    {reference && filters.reference && <ReferenceResults info={reference} code={filters.reference} total={all} focused={focus} edit={edit}
+      toggle={() => { setFocus(!focus); filter("leads"); }}/>}
+    {!exact && <><div className="find-lead">
       <div className="find-tally" role="status">
         <h2>{eligible ? eligible === 1 ? "1 match" : eligible + " matches" : "No confirmed matches"}</h2>
         <p>{counts.check > 0 ? counts.check + " " + (counts.check === 1 ? "listing needs" : "listings need") + " proof" :
@@ -198,9 +236,9 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
     <div className="find-tabs" role="group" aria-label="Show results">
       {(["leads", "match", "check", "outside"] as const).map((key) =>
         <button type="button" key={key} onClick={() => filter(key)} aria-pressed={group === key}>
-          {groups[key]} <span>{key === "leads" ? leads : counts[key]}</span>
+          {groups[key]} <span>{key === "leads" ? primary : counts[key]}</span>
         </button>)}
-    </div>
+    </div></>}
     {(visible.length > 1 || hasModels) && <div className="find-order">
       {hasModels && <button className="btn ghost find-browse" onClick={() => openCatalog(true)}>
         Browse {catalog.models} {catalog.models === 1 ? "model" : "models"}<ArrowRight aria-hidden/>
@@ -222,7 +260,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
       {count >= 2 ? <button type="button" className="btn primary" onClick={() => show(true)}>
         <Columns2 aria-hidden/>Compare {count} cars</button> : <span className="find-pick" role="status">Choose one more to compare</span>}
     </div>}
-    {eligible === 0 && <div className="find-note">
+    {!exact && eligible === 0 && <div className="find-note">
       <p>{filters.price_basis === "otd" && filters.price_limit ? "An ad alone can’t prove an out-the-door total. " : ""}
         {leads ? "Check what’s missing before ruling a car out." : all ? "See the ruled-out cars for the exact conflicts, or edit your filters." :
           "No ads came back from this source. Try another source or edit your search."}</p>
@@ -236,7 +274,7 @@ export function Results({ report, filters, change: tryOption, undo, review, edit
     {sortShown(visible, sort).map((row) => <ResultCard key={rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
       picked={shortlist.includes(row)} full={full} review={() => review(row)}
       pick={() => shortlist.includes(row) ? remove(row) : change([...shortlist, row])}/>)}
-    {!visible.length && (group !== "leads" || !!leads) && <p className="find-empty">No ads in this group.</p>}
+    {!exact && !visible.length && (group !== "leads" || !!leads) && <p className="find-empty">No ads in this group.</p>}
     <p className="hint find-bottom">{sourceName[report.source]} · Checked {dateTimeText(report.observed_at)}.
       {" "}{all} distinct {all === 1 ? "ad" : "ads"} · {vins} unique {vins === 1 ? "VIN" : "VINs"} supplied.
       {repeated > 0 && " Removed " + repeated + " exact repeats."}

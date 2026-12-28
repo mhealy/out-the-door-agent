@@ -14,6 +14,8 @@ from app.domain.dealer_search import (
     Equipment,
     Filters,
     Group,
+    ReferenceFit,
+    ReferenceSummary,
     Results,
     VehicleChoice,
     feature_name,
@@ -83,14 +85,18 @@ def evaluate(
         missing.append("Check the full vehicle description.")
     if conflicting_ads:
         missing.append("Conflicting ads from this seller. Check the unit and terms.")
+    reference_fit: ReferenceFit | None = None
     if f.reference:
         ref, name = (ad.vin, "VIN") if f.wants_vin else (ad.stock, "stock number")
         if not ref:
+            reference_fit = "unreported"
             missing.append(f"Confirm the requested {name}.")
             identifiable = False
         elif f.reference.upper() == ref.upper():
+            reference_fit = "exact"
             confirmed.append("Exact reference")
         else:
+            reference_fit = "different"
             conflicts.append(f"Different {name}.")
 
     if ad.availability in ("sold", "removed"):
@@ -206,6 +212,7 @@ def evaluate(
     preferences = [x for x in f.preferred if equipment[x] == "listed"]
     return Candidate(
         ad=ad,
+        reference_fit=reference_fit,
         group="outside" if conflicts else "check" if missing else "match",
         confirmed=confirmed,
         missing=missing,
@@ -245,6 +252,7 @@ def _rank(row: Candidate):
     car = row.ad
     return (
         GROUPS.index(row.group),
+        row.reference_fit != "exact",
         len(row.conflicts),
         -len(row.preferences),
         car.distance_miles if car.distance_miles is not None else float("inf"),
@@ -388,6 +396,20 @@ def screen_ads(
     return candidates, len(ads) - len(unique)
 
 
+def _references(candidates: list[Candidate], f: Filters) -> ReferenceSummary | None:
+    if not f.reference:
+        return None
+    exact = [row for row in candidates if row.reference_fit == "exact"]
+    by_group = Counter(row.group for row in exact)
+    return ReferenceSummary(
+        kind="vin" if f.wants_vin else "stock",
+        counts={group: by_group[group] for group in GROUPS},
+        sellers=len({row.ad.dealer_id for row in exact if row.ad.dealer_id}),
+        inactive=sum(row.ad.availability in ("sold", "removed") for row in exact),
+        unreported=sum(row.reference_fit == "unreported" for row in candidates),
+    )
+
+
 def search_ads(
     ads: list[Ad],
     f: Filters,
@@ -423,6 +445,7 @@ def search_ads(
     return Results(
         rows=rows,
         counts=counts,
+        reference=_references(candidates, f),
         repeated=repeated,
         distinct_vins=len({ad.vin for ad in ads if ad.vin}),
         alternatives=alternatives,

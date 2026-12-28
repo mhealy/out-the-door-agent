@@ -21,6 +21,7 @@ from app.domain.buyer import Price
 Source = Literal["sample", "dealer", "autodev"]
 Group = Literal["match", "check", "outside"]
 Equipment = Literal["listed", "absent", "unknown"]
+ReferenceFit = Literal["exact", "unreported", "different"]
 Status = Literal[
     "ok",
     "partial",
@@ -270,6 +271,7 @@ class InventoryPage(Model):
 
 class Candidate(Model):
     ad: Ad
+    reference_fit: ReferenceFit | None = None
     group: Group
     confirmed: list[str]
     missing: list[str]
@@ -315,6 +317,14 @@ class Catalog(Model):
     items: list[ModelGroup]
 
 
+class ReferenceSummary(Model):
+    kind: Literal["stock", "vin"]
+    counts: dict[Group, int]
+    sellers: int
+    inactive: int
+    unreported: int
+
+
 class Results(Model):
     rows: list[Candidate]
     counts: dict[Group, int]
@@ -324,6 +334,7 @@ class Results(Model):
     extend_count: int = 0
     alternatives: list[Alternative] = Field(default_factory=list)
     catalog: Catalog | None = None
+    reference: ReferenceSummary | None = None
 
 
 class CallBudget(Model):

@@ -64,6 +64,7 @@ export type Ad = z.infer<typeof ad>;
 
 export const candidateSchema = z.object({
   ad, group, confirmed: z.array(z.string()), missing: z.array(z.string()), conflicts: z.array(z.string()),
+  reference_fit: z.enum(["exact", "unreported", "different"]).nullable().default(null),
   preferences: z.array(z.string()), reviewable: z.boolean(), shared_vin: z.boolean(),
   equipment: z.record(bounded, z.enum(["listed", "absent", "unknown"])).default({}),
   conflicting_ads: z.boolean(), example_total: amount.nullable(),
@@ -89,12 +90,16 @@ const catalog = z.object({ models: count, unnamed: count, items: z.array(family)
   .refine((table) => table.items.length === Math.min(table.models, 100));
 export type Catalog = z.infer<typeof catalog>;
 
+const countsSchema = z.object({ match: count, check: count, outside: count });
 const results = z.object({
   source, status, observed_at: time, total: count.nullable(), pages: count,
   skipped: count, interrupted: status.nullable(), can_save: z.boolean(),
   results: z.object({
     rows: z.array(candidateSchema).max(180),
-    counts: z.object({ match: count, check: count, outside: count }),
+    counts: countsSchema,
+    reference: z.object({
+      kind: z.enum(["vin", "stock"]), counts: countsSchema, sellers: count, inactive: count, unreported: count,
+    }).nullable().default(null),
     repeated: count, distinct_vins: count, extend_to: count.nullable(), extend_count: count,
     alternatives: z.array(adjustment).max(12).default([]),
     catalog: catalog.nullable().default(null),
@@ -112,10 +117,50 @@ function invalid(): never {
   throw new Error("We couldn’t verify these listings. Try the search again.");
 }
 
-export function readResults(value: unknown, expected: Source): Report {
+export function requestedField(f: Pick<Filters, "reference" | "reference_kind">) {
+  return f.reference_kind === "vin" ||
+    (f.reference_kind === "auto" && vinPattern.test(f.reference ?? "")) ? "vin" : "stock";
+}
+
+function checkReference({ rows, counts, reference: ref }: Report["results"], f?: Filters) {
+  if (!f?.reference) {
+    if (ref || rows.some((row) => row.reference_fit)) return invalid();
+    return;
+  }
+  if (!ref || ref.kind !== requestedField(f)) return invalid();
+  const all = counts.match + counts.check + counts.outside;
+  const exact = ref.counts.match + ref.counts.check + ref.counts.outside;
+  if (exact + ref.unreported > all || ref.sellers > exact || ref.inactive > ref.counts.outside ||
+    ref.counts.match !== counts.match) return invalid();
+  // Exact IDs come first in each group, even when other filters exclude the car.
+  for (const name of group.options) {
+    const shown = rows.filter((r) => r.group === name && r.reference_fit === "exact");
+    if (ref.counts[name] > counts[name] || Math.min(ref.counts[name], 60) !== shown.length) return invalid();
+  }
+  const sellers = new Set<string>();
+  let missing = 0, inactive = 0, hits = 0;
+  for (const row of rows) {
+    const id = row.ad[ref.kind];
+    const fit = !id ? "unreported" : id.toUpperCase() === f.reference.toUpperCase() ? "exact" : "different";
+    if (row.reference_fit !== fit || (fit !== "exact" && row.reviewable) ||
+      (fit === "different" && row.group !== "outside")) return invalid();
+    if (fit === "unreported") missing++;
+    if (fit === "exact") {
+      hits++;
+      if (row.ad.dealer_id) sellers.add(row.ad.dealer_id);
+      if (row.ad.availability === "sold" || row.ad.availability === "removed") inactive++;
+    }
+  }
+  if (missing > ref.unreported || missing + all - rows.length < ref.unreported ||
+    inactive > ref.inactive || inactive + exact - hits < ref.inactive ||
+    sellers.size > ref.sellers || sellers.size + exact - hits < ref.sellers) return invalid();
+}
+
+export function readResults(value: unknown, expected: Source, f?: Filters): Report {
   const result = results.safeParse(value);
   if (!result.success) return invalid();
   const report = result.data;
+  checkReference(report.results, f);
   const { rows, counts } = report.results;
   const models = report.results.catalog;
   if (models) {
@@ -154,7 +199,7 @@ export async function runSearch(search: Search, signal: AbortSignal, approved = 
   const fields = searchSchema.parse(search);
   if (fields.source === "autodev" && !approved) throw new Error("Review what goes to Auto.dev and confirm this search.");
   const report = await request("/inventory/search", { ...fields, allow_external: fields.source === "autodev" && approved }, signal);
-  return readResults(report, fields.source);
+  return readResults(report, fields.source, fields.filters);
 }
 
 export async function recheck(search: Search, previous: Ad) {
@@ -164,6 +209,9 @@ export async function recheck(search: Search, previous: Ad) {
   if (!parsed.success) return invalid();
   const result = parsed.data;
   if (result.can_save && (result.state !== "ready" || search.source !== "dealer")) return invalid();
+  const f = search.filters;
+  if (result.state === "ready" && f.reference && (result.candidate?.reference_fit !== "exact" ||
+    previous[requestedField(f)]?.toUpperCase() !== f.reference.toUpperCase())) return invalid();
   if (result.state === "ready" && (!result.candidate?.reviewable || !result.draft ||
     JSON.stringify(result.candidate.ad) !== JSON.stringify(previous))) return invalid();
   return result;

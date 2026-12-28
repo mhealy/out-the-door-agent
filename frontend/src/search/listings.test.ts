@@ -201,6 +201,22 @@ describe("inventory response boundary", () => {
     results: { rows: [ready().candidate!], counts: { match: 0, check: 1, outside: 0 },
       repeated: 0, distinct_vins: 1, extend_to: null, extend_count: 0 },
   });
+  it("checks the actual VIN or stock against an exact hit and validates the full group counts", () => {
+    const f = { ...initialSearch("dealer").filters, reference: vin };
+    const base = report();
+    const original = base.results.rows[0];
+    const counts = base.results.counts;
+    const reference = { counts, kind: "vin", sellers: 1, inactive: 0, unreported: 0 };
+    const payload = { ...base, results: { ...base.results, reference, rows: [{ ...original, reference_fit: "exact" }] } };
+    expect(readResults(payload, "dealer", f).results.reference?.sellers).toBe(1);
+    expect(() => readResults(payload, "dealer", { ...f, reference_kind: "stock" })).toThrow();
+    expect(() => readResults(payload, "dealer", { ...f, reference: "1TEST2345T0000002" })).toThrow();
+    expect(() => readResults(payload, "dealer", { ...f, reference: null })).toThrow();
+    expect(() => readResults(base, "dealer", f)).toThrow();
+    for (const bad of [{ sellers: 2 }, { unreported: 1 }, { inactive: 1 }, { counts: { ...counts, check: 0 } }]) {
+      expect(() => readResults({ ...payload, results: { ...payload.results, reference: { ...reference, ...bad } } }, "dealer", f)).toThrow();
+    }
+  });
   it("refuses crossed sources, hidden conflicts, unsafe links, fake totals and off-by-one counts", () => {
     expect(readResults(report(), "dealer").results.rows).toHaveLength(1);
     expect(() => readResults(report(), "sample")).toThrow();

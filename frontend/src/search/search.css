@@ -142,6 +142,7 @@
   display: grid; gap: 6px; padding: 15px 17px; border-radius: 13px; font-size: 14px; color: #164b41; background: #e4f3eb;
 }
 .find-notice { margin-bottom: 12px; }
+.find-id { font-family: ui-monospace, monospace; font-weight: 650; margin: 4px 0; overflow-wrap: anywhere; }
 .find-caution { background: #fff3de; color: #724115; }
 .find-warning { color: #87490b; font-weight: 680; }
 .find-bottom { padding-top: 4px; }

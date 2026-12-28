@@ -386,6 +386,49 @@ def test_whole_market_explicitly_allowed_and_no_buyer_history_in_lookup():
     )
 
 
+def test_exact_vin_is_visible_even_when_unknown_ids_and_other_stock_fill_the_screen():
+    missing = [ad(dealer_id=f"D{i}", vin=None, distance_miles=1) for i in range(70)]
+    others = [
+        ad(dealer_id=f"S{i}", vin="1TEST2345T0000002", distance_miles=1)
+        for i in range(70)
+    ]
+    target = ad(features=[], price=None)
+    sold = ad(dealer_id="second", availability="sold", distance_miles=127, year=2024)
+    rows = missing + others + [target, target, sold]
+    result = search_ads(rows, filters(reference=VIN.lower()), NOW)
+    assert result.rows[0].ad == target
+    assert result.rows[60].ad == sold
+    assert result.rows[60].reference_fit == "exact"
+    assert result.rows[1].reference_fit == "unreported"
+    assert not result.rows[1].reviewable
+    assert result.rows[61].reference_fit == "different"
+    assert result.reference.kind == "vin"
+    assert result.reference.counts == {"match": 0, "check": 1, "outside": 1}
+    assert result.reference.sellers == 2
+    assert result.reference.inactive == 1
+    assert result.reference.unreported == 70
+    assert result.repeated == 1
+    assert result.counts == {"match": 0, "check": 71, "outside": 71}
+
+
+def test_stock_belongs_to_the_seller_and_cannot_be_combined_with_vin_evidence():
+    rows = [
+        ad(stock=VIN.lower()),
+        ad(dealer_id="b", vin=None, stock=VIN),
+        ad(dealer_id="c", stock=None),
+        ad(dealer_id="d", stock="R-2"),
+    ]
+    result = search_ads(rows, filters(reference=VIN, reference_kind="stock"), NOW)
+    assert result.reference.kind == "stock"
+    assert result.reference.counts == {"match": 2, "check": 0, "outside": 0}
+    assert result.reference.sellers == 2 and result.reference.unreported == 1
+    absent = search_ads(rows, filters(reference="R-1"), NOW)
+    assert not sum(absent.reference.counts.values())
+    assert absent.reference.unreported == 1
+    assert search_ads([], filters(reference=VIN), NOW).reference.sellers == 0
+    assert search_ads(rows, filters(), NOW).reference is None
+
+
 def test_front_seat_requirement_needs_explicit_front_seat_evidence():
     result = evaluate(ad(), filters(required=["heated front seats"]), NOW)
     assert result.group == "check"

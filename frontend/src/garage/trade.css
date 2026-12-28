@@ -1,0 +1,90 @@
+.trade-page { --pad: clamp(18px, 2.3vw, 28px); font-variant-numeric: tabular-nums; }
+.trade-grid {
+  display: grid; gap: 15px 24px; align-items: start;
+  grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr);
+}
+.trade-grid .card { padding: var(--pad); min-width: 0; }
+.trade-grid h2 { font-size: 21px; }
+.trade-form { grid-row: 1 / span 2; align-self: stretch; }
+.trade-form fieldset { margin: 0; padding: 0; border: none; min-width: 0; gap: 19px; }
+.trade-form select { text-overflow: ellipsis; }
+.trade-form h2 { margin-bottom: 6px; }
+.trade-form .fields { gap: 15px; align-items: end; }
+.trade-privacy { display: flex; gap: 8px; }
+.trade-privacy svg { flex: none; }
+.trade-empty {
+  display: grid; text-align: center; justify-items: center; align-self: stretch; grid-row: 1 / span 2;
+  gap: 10px; border-radius: 15px; border: 1px dashed #adcbc1; color: #425e55;
+  align-content: center; padding: var(--pad);
+}
+.trade-empty h2 { max-width: 22ch; }
+.trade-empty p { max-width: 38ch; }
+.trade-grid .trade-verdict {
+  background: radial-gradient(ellipse at bottom left, #216758, transparent 85%), #073d37; color: #fff;
+}
+.trade-verdict h2 { font-size: clamp(28px, 2.6vw, 37px); line-height: 1.15; letter-spacing: -.04em; margin: 10px 0; scroll-margin-top: 100px; }
+.trade-verdict h2:focus { outline: none; }
+.trade-verdict .kicker { color: #cbe7dd; }
+.trade-verdict p:last-child { color: #edf6ed; font-size: 15px; line-height: 1.5; }
+.trade-breakdown table { width: 100%; border-collapse: collapse; margin: 10px 0 13px; text-align: right; font-size: 15px; }
+.trade-breakdown :is(th,td) { padding: 8px 3px; border-bottom: 1px solid var(--line); }
+.trade-breakdown th { font-weight: 600; }
+.trade-breakdown :is(th,td):first-child { text-align: left; padding-left: 0; }
+.trade-breakdown .trade-equity { font-weight: 650; color: #3e5d54; }
+.trade-breakdown .trade-balance { font-weight: 720; color: var(--green); }
+.trade-breakdown .example-note { margin-top: 12px; }
+.trade-ties { padding-top: 15px; margin-top: 16px; border-top: 1px solid var(--line); }
+.trade-ties h3 { font-size: 17px; }
+.trade-ties dl { display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0; }
+.trade-ties dl > div { flex: 1 0 fit-content; }
+.trade-ties dt { color: var(--subtle); font-size: 13px; }
+.trade-ties dd { font-size: 18px; font-weight: 670; margin-top: 4px; }
+.trade-try { grid-column: 1/-1; }
+.trade-try h2 { display: flex; gap: 8px; align-items: center; }
+.trade-try .segment button { padding-inline: 14px; }
+.trade-test { display: grid; grid-template-columns: minmax(0, .9fr) auto minmax(0, 1.1fr); align-items: center; gap: 18px; margin: 18px 0 8px; }
+.trade-test > svg { color: #518577; }
+.bid-controls { display: flex; gap: 8px; align-items: end; }
+.bid-controls label { flex: 1; min-width: 0; }
+.bid-controls .btn { gap: 3px; padding-inline: 10px; min-height: 45px; }
+.trade-try .button-line { font-size: 14px; margin-bottom: 5px; }
+.trade-try .text-btn { min-height: 40px; }
+.bid-outcome { padding: 14px 18px; background: var(--mint); color: var(--deep); border-radius: 12px; }
+.bid-outcome strong { display: block; font-size: 20px; line-height: 1.35; margin-top: 3px; }
+.bid-outcome span { font-size: 13px; }
+@media screen and (max-width: 920px) {
+  .trade-page { margin-inline: auto; max-width: 660px; }
+  .trade-grid { grid-template-columns: minmax(0, 1fr); }
+  .trade-form, .trade-empty { grid-row: auto; }
+  .trade-verdict { grid-row: 1; }
+  .trade-empty { min-height: 160px; }
+  .trade-test { grid-template-columns: minmax(0, 1fr); }
+  .trade-test > svg { display: none; }
+}
+@media screen and (max-width: 560px) {
+  .trade-breakdown table { font-size: 13px; table-layout: fixed; overflow-wrap: anywhere; }
+  .trade-breakdown :is(th,td):first-child { width: 31%; }
+  .trade-form .fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 10px; }
+  .trade-try .split { gap: 12px; }
+  .trade-try .segment { width: 100%; }
+  .trade-try .segment button { padding-inline: 5px; }
+  .trade-ties dd { font-size: 16px; }
+  .bid-controls .btn { font-size: 13px; padding-inline: 6px; }
+}
+@media screen and (max-width: 359px) {
+  .trade-form .fields.two { grid-template-columns: minmax(0,1fr); }
+  .trade-grid .trade-breakdown { padding-inline: 11px; }
+  .trade-breakdown table { font-size: 12px; }
+  .bid-controls { flex-wrap: wrap; }
+  .bid-controls label { min-width: 100%; }
+}
+@media print {
+  .trade-page { --pad: 11pt; }
+  .trade-grid { display: block; }
+  .trade-grid .trade-verdict { background: none; }
+  .trade-verdict p, .trade-verdict p:last-child, .trade-verdict .kicker, .trade-grid .trade-verdict { color: var(--ink); }
+  .trade-verdict h2 { font-size: 15pt; }
+  .trade-grid h2, .trade-ties dd { font-size: 13pt; }
+  .trade-grid p, .trade-grid table, .trade-ties dt { font-size: 10pt; }
+  .trade-breakdown, .trade-ties { break-inside: avoid; }
+}

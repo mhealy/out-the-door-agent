@@ -23,6 +23,7 @@ from app.providers.quote_extraction import (
     UnavailableQuoteExtractor,
 )
 from app.providers.research import FixtureResearchProvider, ResearchProvider
+from app.providers.sample import SampleFollowupDrafter, SampleQuoteExtractor, SampleResearchSynthesizer
 from app.providers.research_synthesis import (
     OpenAIResearchSynthesizer,
     ResearchSynthesizer,
@@ -64,6 +65,14 @@ def get_research_provider() -> ResearchProvider:
 @lru_cache
 def get_quote_extractor() -> QuoteExtractor:
     settings = get_settings()
+    if settings.demo_mode == "sample":
+        return SampleQuoteExtractor()
+    return get_live_quote_extractor()
+
+
+@lru_cache
+def get_live_quote_extractor() -> QuoteExtractor:
+    settings = get_settings()
     if (
         settings.openai_api_key is None
         or not settings.openai_api_key.get_secret_value().strip()
@@ -78,6 +87,8 @@ def get_quote_extractor() -> QuoteExtractor:
 @lru_cache
 def get_followup_drafter() -> FollowupDrafter:
     settings = get_settings()
+    if settings.demo_mode == "sample":
+        return SampleFollowupDrafter()
     if (
         settings.openai_api_key is None
         or not settings.openai_api_key.get_secret_value().strip()
@@ -92,6 +103,8 @@ def get_followup_drafter() -> FollowupDrafter:
 @lru_cache
 def get_research_synthesizer() -> ResearchSynthesizer:
     settings = get_settings()
+    if settings.demo_mode == "sample":
+        return SampleResearchSynthesizer()
     if (
         settings.openai_api_key is None
         or not settings.openai_api_key.get_secret_value().strip()

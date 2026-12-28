@@ -1,0 +1,64 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./inspection";
+
+const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
+const modal = (p: Page) => p.getByRole("dialog");
+const example = (p: Page) => button(p, "Try an example");
+
+test("compare two sample orders without changing a visit or starting a purchase", async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/compare");
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(example(page)).toBeInViewport();
+  await expect(button(page, "Check a quote")).toBeInViewport();
+  const original = page.url();
+  const calls: string[] = [];
+  page.on("request", (req) => { if (req.method() === "POST") calls.push(req.url()); });
+  await example(page).click();
+  const view = modal(page);
+  await expect(view).toContainText("Same total, different charges");
+  const comparison = view.getByRole("table");
+  await expect(comparison).toContainText("Protection package");
+  await expect(comparison).toContainText("$895");
+  await expect(comparison).toContainText("$2,140");
+  await expect(comparison).toContainText("$1,245");
+  await expect(view).toContainText("$40,315");
+  await expect(view).not.toContainText("42,000");
+  await expectAccessible(page);
+  await button(page, "Order B").click();
+  await expect(view).toContainText("Same fees, separate lines");
+  await expect(comparison).toContainText("$1,910");
+  await expect(comparison).toContainText("$85");
+  await expect(comparison).toContainText("$145");
+  await expect(comparison).toContainText("$2,140");
+  await expect(view).not.toContainText("Protection package");
+  await view.getByText("Original documents", { exact: true }).click();
+  await expect(view).toContainText("KM8JCDD10SU000001");
+  await expectAccessible(page);
+  await page.goBack();
+  await expect(view).toHaveCount(0);
+  await expect(page).toHaveURL(original);
+  await expect(example(page)).toBeFocused();
+  expect(calls).toEqual([]);
+  await example(page).click();
+  await button(page, "Check my quote").click();
+  await expect(page.getByRole("textbox", { name: "Dealer text", exact: true })).toBeEmpty();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await expect(page.getByRole("textbox", { name: "Buyer’s order total" })).toBeEmpty();
+  await expect(page.locator(".visit-quote")).toContainText("0 of 3 checked");
+});
+
+test("the example cannot overwrite an in-progress sample order", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  const total = page.getByRole("textbox", { name: "Buyer’s order total" });
+  await total.fill("41040");
+  await page.getByRole("link", { name: "Back to offers" }).click();
+  await example(page).click();
+  await expect(modal(page)).not.toContainText("41040");
+  await button(page, "Order B").click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await expect(total).toHaveValue("41040");
+});

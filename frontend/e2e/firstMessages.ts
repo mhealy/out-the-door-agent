@@ -1,0 +1,13 @@
+// Fictional dealer messages from the first-contact review. Use the same
+// wording in the app and the network-disabled edition.
+export const ad = "$24,490 internet price! New '26 Civic Sport sedan. Includes $1,250 loyalty + $750 when financed through us. Plus tax, tags and $799 admin fee.";
+export const other = "New 2026 Civic Sport sedan $25,920 plus tax, tag, $699 doc fee. Window film already installed $399.";
+export const totalOnly = "Here's our firm cash price on the new 2026 Toyota Corolla LE, stock T610. " +
+  "$26,781.42 out the door including all taxes, title, plates and dealer fees. No trade or financing required.";
+export const cash = "2026 Honda Civic LX sedan, unit H64. Final cash breakdown: car $25,200, doc $250, " +
+  "sales tax $1,527, registration and title $198. Total out the door $27,175. No extras to buy.";
+export const paymentOnly = "We can do $399/mo for 72 with 6k down today. When can you come by? Every car gets our $995 protection plan.";
+export const pineReply = "P812 blue Civic Sport $25,920 + film $399 + doc $699 + estimated tax $811 + title/tag $137 = $27,966 out the door. " +
+  "No other fees. Outside financing OK. Through Friday at 5.";
+export const pineAlternative = "New manager offer on P812: $27,554 OTD, only if you finance with us at 7.9% for 60 months. " +
+  "Original $27,966 still stands with your bank.";

@@ -1,0 +1,248 @@
+import { describe, expect, it } from "vitest";
+
+import { savedPair, savePair } from "./lenders";
+import { archiveOffer, restoreOffer } from "./archive";
+import { currentRequest, draftSnapshot, logSent, withMessage } from "./contact";
+import { quoteBasis, reviewBasis } from "./continuity";
+import { recordDealerReply } from "./dealerNotes";
+import { evidenceAlreadySaved } from "./inboxMatch";
+import { possibleRevisions } from "./identity";
+import { backup, readBackup } from "./library";
+import { blankListing, blankPlan, blankQuote, listingSchema, planSchema, updateListing } from "./model";
+import { clearHistoryText, restoreSelection } from "./privacy";
+import { fileEarlierQuote, keepRevision } from "./quick";
+import { activeOption, reviewOffers } from "./paymentOptions";
+import { fileDealerOption, keepBothPrices, keepEnteredPrices, recheckOption } from "./paymentEdits";
+
+const stamp = "2026-11-02T00:30:00.000Z";
+const quote = {
+  ...blankQuote(), claimed_otd: "27966", terms: "cash" as const, source: "Outside OK. OTD $27,966.", reviewed: true,
+};
+const car = {
+  ...blankListing(), dealer: "Pine Auto", vehicle: "Civic Sport", color: "Blue", notes: "private ceiling", updated: stamp,
+  offer: { id: "car", reference: "P812", advertised_price: "25920", quote },
+};
+const option = { ...quote, claimed_otd: "27554", terms: "finance" as const, source: "Dealer only $27,554 OTD." };
+const incoming = { ...blankListing(), offer: { ...car.offer, id: "incoming", quote: option } };
+const plan = { ...blankPlan(), name: "New Civic", listings: [car], revision: 1 };
+const keep = () => keepBothPrices(plan, "car", incoming, "dealer", false);
+
+describe("different payment methods on one selected vehicle", () => {
+  it("keeps the primary and its review intact, storing a separately dated dealer quote", () => {
+    const saved = keep();
+    expect(saved.listings).toHaveLength(1);
+    expect(possibleRevisions(saved.listings)).toEqual([]);
+    const row = saved.listings[0];
+    expect(row.offer).toEqual(car.offer);
+    expect(quoteBasis(row)).toBe(quoteBasis(car));
+    expect(row.history).toEqual([]);
+    expect(row.dealerOption).toMatchObject({
+      quote: { ...option, reviewed: false }, reference: "P812", dealer: car.dealer, vehicle: car.vehicle,
+      at: expect.any(String), id: expect.any(String),
+    });
+    expect(activeOption(row)).toEqual(row.dealerOption);
+    expect(evidenceAlreadySaved([saved], option.source)).toBe(car.dealer);
+    expect(plan.listings[0]).not.toHaveProperty("dealerOption");
+    expect(keepBothPrices(plan, "car", incoming, "dealer", true).listings[0].dealerOption?.quote.reviewed).toBe(true);
+  });
+
+  it("works if the dealer price arrived first and never checks the incoming bank price automatically", () => {
+    const first = withMessage(plan, { ...car, offer: { ...car.offer, quote: option } });
+    const second = { ...incoming, offer: { ...incoming.offer, quote } };
+    const saved = keepBothPrices(first, "car", second, "outside", false);
+    const row = saved.listings[0];
+    expect(row.offer).toEqual({ ...car.offer, quote: { ...quote, reviewed: false } });
+    expect(row.history).toEqual([]);
+    expect(row.dealerOption).toMatchObject({ at: stamp, quote: option });
+    expect(activeOption(row)).toBeTruthy();
+    expect(row.quoteAt ?? row.updated).not.toBe(stamp);
+    expect(row.dealer).toBe("Pine Auto");
+    expect(row.notes).toBe("private ceiling");
+    expect(keepBothPrices(first, "car", second, "outside", true).listings[0].offer.quote?.reviewed).toBe(true);
+  });
+
+  it("prevents the dealer-only quote being filed as an outside lender price in either direction", () => {
+    expect(() => keepBothPrices(plan, "car", incoming, "outside", false)).toThrow(/dealer financing/);
+    const other = withMessage(plan, { ...car, offer: { ...car.offer, quote: option } });
+    expect(() => keepBothPrices(other, "car", { ...incoming, offer: car.offer }, "dealer", true)).toThrow(/dealer financing/);
+    const voided = { ...option, source: "New OTD $27,554 replaces yesterday’s price." };
+    expect(() => keepBothPrices(plan, "car", { ...incoming, offer: { ...car.offer, quote: voided } }, "dealer", false)).toThrow(/replac/i);
+  });
+
+  it("keeps private worksheet edits on a direct reply without changing the dealer, vehicle or prior evidence", () => {
+    const worksheet = { ...car, notes: "Inspect paint", miles_away: 42, url: "https://example.test/car",
+      offer: { ...car.offer, advertised_price: "25800", quote: { ...option, reviewed: false } } };
+    const paired = keepEnteredPrices(plan, worksheet, "dealer");
+    const row = paired.listings[0];
+    expect(row).toMatchObject({ notes: worksheet.notes, miles_away: 42, url: worksheet.url });
+    expect(row.offer).toEqual({ ...car.offer, advertised_price: "25800" });
+    expect(activeOption(row)?.quote).toEqual(worksheet.offer.quote);
+    const open = logSent(car, draftSnapshot(car, "27966", "confirm", "Do you offer financing?"), "2099-01-04");
+    const closed = keepEnteredPrices(withMessage(plan, open), worksheet, "dealer", true);
+    expect(currentRequest(closed.listings[0])).toBeUndefined();
+    expect(closed.listings[0].messages?.[0].outcome?.kind).toBe("closed");
+    for (const patch of [{ dealer: "Paint" }, { vehicle: "Red Civic" }, { color: "Red" },
+      { offer: { ...worksheet.offer, id: "different" } }, { offer: { ...worksheet.offer, reference: "" } },
+      { offer: { ...worksheet.offer, reference: "P209" } }]) {
+      expect(() => keepEnteredPrices(plan, { ...worksheet, ...patch }, "dealer")).toThrow();
+    }
+  });
+
+  it("carries only the two checked sources into a fresh comparison and never includes names or notes", () => {
+    const saved = keep();
+    const withReply = recordDealerReply(saved, "car", "note", "Call me tomorrow.");
+    const offers = reviewOffers(withReply);
+    expect(offers).toEqual([{ ...car.offer, dealer_option: { ...option, reviewed: false } }]);
+    expect(JSON.stringify(offers)).not.toMatch(/private|Pine|Civic|Call me|Blue/);
+    const initial = reviewBasis(plan);
+    const latest = reviewBasis(saved, initial);
+    expect(latest).not.toBe(initial);
+    expect(reviewBasis(withReply, latest)).toBe(latest);
+    expect(reviewOffers(plan)).toEqual([car.offer]);
+  });
+
+  it("keeps follow-ups open unless chosen and never reports a different loan as a cash concession", () => {
+    const sent = logSent(car, draftSnapshot(car, "27966", "confirm", "Can I use my bank?"), "2099-01-04");
+    const waiting = withMessage(plan, sent);
+    const open = keepBothPrices(waiting, "car", incoming, "dealer", false);
+    expect(currentRequest(open.listings[0])).toEqual(currentRequest(sent));
+    const closed = keepBothPrices(waiting, "car", incoming, "dealer", false, true);
+    expect(currentRequest(closed.listings[0])).toBeUndefined();
+    expect(closed.listings[0].messages?.[0].outcome?.kind).toBe("closed");
+    expect(() => keepBothPrices(plan, "car", incoming, "dealer", false, true)).toThrow(/request/i);
+  });
+
+  it("requires a real matching vehicle and two distinct totals and makes no duplicate exception", () => {
+    for (const patch of [
+      { quote: null }, { quote: blankQuote() }, { quote }, { quote: { ...quote, claimed_otd: "27966.00" } },
+      { reference: "P813" },
+    ]) {
+      expect(() => keepBothPrices(plan, "car", { ...incoming, offer: { ...incoming.offer, ...patch } }, "dealer", false)).toThrow();
+    }
+    const missing = withMessage(plan, { ...car, offer: { ...car.offer, quote: blankQuote() } });
+    expect(() => keepBothPrices(missing, "car", incoming, "dealer", false)).toThrow();
+    expect(() => keepBothPrices(plan, "missing", incoming, "dealer", false)).toThrow();
+    expect(() => keepBothPrices(archiveOffer(plan, "car", "paused"), "car", incoming, "dealer", false)).toThrow();
+    expect(() => keepBothPrices({ ...plan, id: "sample" }, "car", incoming, "dealer", false)).toThrow();
+    const duplicate = { ...car, offer: { ...car.offer, id: "duplicate" } };
+    const both = keepBothPrices({ ...plan, listings: [car, duplicate] }, "car", incoming, "dealer", false);
+    expect(possibleRevisions(both.listings)).toEqual(["car", "duplicate"]);
+    const noId = withMessage(plan, { ...car, offer: { ...car.offer, reference: "" } });
+    const learned = keepBothPrices(noId, "car", incoming, "dealer", false).listings[0];
+    expect(learned.offer.reference).toBe("P812");
+    expect(learned.offer.quote?.reviewed).toBe(false);
+    expect(activeOption(learned)?.reference).toBe("P812");
+  });
+
+  it("keeps earlier filings and private edits independent but turns off a changed or withdrawn pair", () => {
+    const saved = keep();
+    const current = saved.listings[0];
+    const updated = { ...incoming, offer: { ...incoming.offer, quote: { ...quote, claimed_otd: "28000" } } };
+    const earlier = fileEarlierQuote(saved, "car", updated);
+    expect(activeOption(earlier.listings[0])).toBeTruthy();
+    const privateEdit = updateListing(current, { ...current, notes: "Changed notes" });
+    expect(activeOption(privateEdit)).toEqual(current.dealerOption);
+    const changed = keepRevision(saved, "car", updated, false);
+    const withdrawn = recordDealerReply(saved, "car", "withdrawn", "No longer available");
+    for (const revision of [changed.listings[0], withdrawn.listings[0],
+      ...[{ dealer: "East" }, { vehicle: "Cruze" }, { color: "Green" },
+        { offer: { ...current.offer, reference: "P813" } },
+        { offer: { ...current.offer, quote: { ...quote, source: "Different evidence" } } },
+      ].map((patch) => updateListing(current, { ...current, ...patch }))]) {
+      expect(activeOption(revision)).toBeUndefined();
+      expect(reviewOffers(withMessage(plan, revision))[0]).not.toHaveProperty("dealer_option");
+      expect(revision.dealerOption?.quote.source).toBe(option.source);
+    }
+    expect(changed.listings[0].history[0].quote).toEqual(quote);
+    const cleared = clearHistoryText(changed.listings[0]);
+    expect(cleared.dealerOption?.quote.source).toBe("");
+    expect(clearHistoryText(current).dealerOption?.quote.source).toBe(option.source);
+  });
+
+  it("preserves both sources in a versioned archive and supports deliberate retirement", () => {
+    const saved = keep();
+    const archived = archiveOffer(saved, "car", "paused");
+    const json = backup(archived);
+    expect(JSON.parse(json).version).toBe(8);
+    const restored = restoreOffer(readBackup(json), "car");
+    expect(restored.id).not.toBe(plan.id);
+    expect(reviewOffers(restored)).toEqual(reviewOffers(saved));
+    expect(activeOption(restored.listings[0])).toEqual(saved.listings[0].dealerOption);
+    const retired = fileDealerOption(restored, "car");
+    expect(retired.listings[0].offer).toEqual(car.offer);
+    expect(retired.listings[0].history[0]).toMatchObject({
+      filedEarlier: true, dealerFinance: true, quote: { ...option, reviewed: false },
+    });
+    expect(activeOption(retired.listings[0])).toBeUndefined();
+    expect(JSON.parse(backup(retired)).version).toBe(8);
+    const next = { ...incoming, offer: { ...incoming.offer, quote: { ...option, claimed_otd: "26666" } } };
+    const newer = keepBothPrices(restored, "car", next, "dealer", false);
+    expect(newer.listings[0].history).toEqual(retired.listings[0].history);
+    expect(newer.listings[0].dealerOption?.id).not.toBe(saved.listings[0].dealerOption?.id);
+    const full = withMessage(restored, { ...restored.listings[0], history: Array(20).fill(retired.listings[0].history[0]) });
+    expect(() => fileDealerOption(full, "car")).toThrow(/history/i);
+    expect(() => keepBothPrices(full, "car", next, "dealer", false)).toThrow(/history/i);
+  });
+
+  it("offers privacy edits to either source before restore, without keeping a hidden unredacted copy", () => {
+    const saved = keep();
+    const edited = restoreSelection(saved, {
+      excluded: [], omitBudget: true, text: new Map([["car:dealer", "Redacted OTD $27,554."]]),
+    });
+    expect(edited.listings[0].dealerOption?.quote.source).toEqual("Redacted OTD $27,554.");
+    expect(edited.listings[0].dealerOption?.quote.reviewed).toBe(false);
+    expect(edited.listings[0].offer).toEqual(car.offer);
+    expect(backup(edited)).not.toContain(option.source);
+    expect(reviewOffers(edited)[0]).not.toHaveProperty("dealer_option");
+    expect(reviewOffers(saved)[0].dealer_option?.source).toBe(option.source);
+    const original = restoreSelection(saved, {
+      excluded: [], omitBudget: false, text: new Map([["car", "Redacted OTD $27,966."]]),
+    });
+    expect(reviewOffers(original)[0]).not.toHaveProperty("dealer_option");
+    expect(backup(original)).not.toContain(quote.source);
+  });
+
+  it("only pairs an earlier message again after checking the same dealer, car and current totals", () => {
+    const saved = keep();
+    const old = saved.listings[0];
+    const next = keepRevision(saved, "car", { ...incoming, offer: {
+      ...incoming.offer, quote: { ...quote, claimed_otd: "28000" },
+    } }, false);
+    expect(activeOption(next.listings[0])).toBeUndefined();
+    const again = recheckOption(next, "car");
+    expect(activeOption(again.listings[0])?.id).not.toBe(old.dealerOption?.id);
+    expect(activeOption(again.listings[0])?.quote).toEqual(old.dealerOption?.quote);
+    expect(again.listings[0].offer.quote?.reviewed).toBe(false);
+    expect(again.listings[0].history).toEqual(next.listings[0].history);
+    expect(() => recheckOption(saved, "car")).toThrow();
+    expect(() => recheckOption(recordDealerReply(saved, "car", "withdrawn", ""), "car")).toThrow();
+    expect(() => recheckOption(withMessage(saved, { ...old, dealer: "Another" }), "car")).toThrow();
+  });
+
+  it("names both saved loans and never treats matching figures on a different pair as the same decision", () => {
+    const saved = keep();
+    const row = saved.listings[0];
+    const pairId = row.dealerOption!.id;
+    const same = { down: "6000", months: 60, extra: "0", trade_value: "0", trade_payoff: "0" };
+    const dealer = { ...same, price: "27554", apr: "7.9" };
+    const bank = { ...same, price: "27966", apr: "5.9" };
+    const next = savePair(saved, [dealer, bank], pairId);
+    expect(next.scenarios.map((item) => item.name)).toEqual(["Dealer loan · Pine Auto · P812", "My lender · Pine Auto · P812"]);
+    expect(savedPair(next, [dealer, bank], pairId)).toBe(true);
+    expect(savedPair(next, [dealer, bank], crypto.randomUUID())).toBe(false);
+    expect(readBackup(backup(next)).scenarios[0].pairId).toBe(pairId);
+    expect(() => savePair(saved, [bank, dealer], pairId)).toThrow();
+    expect(() => savePair(saved, [dealer, bank], crypto.randomUUID())).toThrow();
+    expect(() => savePair(recordDealerReply(saved, "car", "withdrawn", ""), [dealer, bank], pairId)).toThrow();
+  });
+
+  it("rejects malformed options or an ambiguous pair identifier even on restore", () => {
+    const row = keep().listings[0];
+    for (const patch of [{ id: "wrong" }, { at: "Tue" }, { basis: 0 }, { quote: blankQuote() }]) {
+      expect(listingSchema.safeParse({ ...row, dealerOption: { ...row.dealerOption, ...patch } }).success).toBe(false);
+    }
+    const duplicate = { ...row, offer: { ...row.offer, id: "other" } };
+    expect(planSchema.safeParse({ ...plan, listings: [row, duplicate] }).success).toBe(false);
+    expect(planSchema.safeParse({ ...plan, archive: [{ listing: duplicate, at: stamp, reason: "sold" }], listings: [row] }).success).toBe(false);
+  });
+});

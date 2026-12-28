@@ -280,6 +280,17 @@ class Candidate(Model):
     example_total: Decimal | None = None
 
 
+class Alternative(Model):
+    """Outcome of a single change, over the same set of ads."""
+
+    kind: Literal["radius", "prefer", "year"]
+    value: int | Name
+    matches: int
+    checks: int
+    example: int | None
+    example_group: Literal["match", "check"] | None
+
+
 class Results(Model):
     rows: list[Candidate]
     counts: dict[Group, int]
@@ -287,6 +298,7 @@ class Results(Model):
     distinct_vins: int
     extend_to: int | None = None
     extend_count: int = 0
+    alternatives: list[Alternative] = Field(default_factory=list)
 
 
 class Sources(Model):

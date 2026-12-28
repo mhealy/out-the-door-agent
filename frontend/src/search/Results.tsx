@@ -1,8 +1,10 @@
 import { Fragment, useState } from "react";
-import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Undo2 } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleCheck, CircleHelp, Columns2, ExternalLink, MapPin, MinusCircle, Plus, Split, Undo2 } from "lucide-react";
 import { cents, type Plan } from "../garage/model";
 import { dateTimeText, Modal, money } from "../garage/ui";
-import type { Ad, Candidate, Filters, Group, Report } from "./api";
+import type { Ad, Adjustment, Candidate, Filters, Group, Report } from "./api";
+import ChangeFilter from "./ChangeFilter";
+import { applyAdjustment } from "./tradeoffs";
 import { CarArt } from "./CarArt";
 import { duplicates, priceTerms, referenceLine, vehicle } from "./listings";
 import { budgetLabel, sourceName } from "./filters";
@@ -198,14 +200,18 @@ function CompareAds({ list, filters, close, sample }: {
   </Modal>;
 }
 
-export function Results({ report, filters, extend, undo, review, edit, plan }: {
-  report: Report; filters: Filters; extend: (mi: number) => void; undo?: () => void;
+export function Results({ report, filters, change: tryOption, undo, review, edit, plan }: {
+  report: Report; filters: Filters; change: (option: Adjustment) => void; undo?: { label: string; apply: () => void };
   review: (item: Candidate) => void; edit: () => void; plan?: Plan;
 }) {
   const [group, filter] = useState<Group | "leads">("leads");
   const [shortlist, change] = useState<Candidate[]>([]);
   const [compare, show] = useState(false);
-  const { counts, rows, extend_to: more, extend_count, repeated, distinct_vins: vins } = report.results;
+  const [explore, preview] = useState(false);
+  const { counts, rows, alternatives, repeated, distinct_vins: vins } = report.results;
+  const options = alternatives.filter((option) =>
+    !(report.source === "autodev" && option.kind === "radius") && applyAdjustment(filters, option));
+  const wider = options.find((option) => option.kind === "radius" && option.matches > 0);
   const eligible = counts.match;
   const leads = eligible + counts.check;
   const all = leads + counts.outside;
@@ -231,7 +237,9 @@ export function Results({ report, filters, extend, undo, review, edit, plan }: {
       </div>
       {count >= 2 ? <button type="button" className="btn primary" onClick={() => show(true)}>
         <Columns2 aria-hidden/>Compare {count} cars</button> : count === 1 ? <span className="find-pick" role="status">Choose one more to compare</span> :
-        <span className="find-sort">Preferences first, then distance</span>}
+        options.length ? <button className="text-btn find-explore" onClick={() => preview(true)}>
+          <Split aria-hidden/>Try one change</button> :
+          <span className="find-sort">Preferences first, then distance</span>}
     </div>
     <div className="find-tabs" role="group" aria-label="Show results">
       {(["leads", "match", "check", "outside"] as const).map((key) =>
@@ -247,12 +255,12 @@ export function Results({ report, filters, extend, undo, review, edit, plan }: {
       <p>{filters.price_basis === "otd" && filters.price_limit ? "An ad alone can’t prove an out-the-door total. " : ""}
         {leads ? "Check what’s missing before ruling a car out." : all ? "See the ruled-out cars for the exact conflicts, or edit your filters." :
           "No ads came back from this source. Try another source or edit your search."}</p>
-      {more && report.source !== "autodev" && <button type="button" className="text-btn" onClick={() => extend(more)}>
-        Extend to {more} mi for {extend_count === 1 ? "1 match" : extend_count + " matches"}<ArrowRight aria-hidden/>
+      {wider && <button type="button" className="text-btn" onClick={() => tryOption(wider)}>
+        Extend to {filters.under_radius && "under "}{wider.value} mi for {wider.matches === 1 ? "1 match" : wider.matches + " matches"}<ArrowRight aria-hidden/>
       </button>}
-      {!more && <button type="button" className="text-btn" onClick={edit}>Review search limits<ArrowRight aria-hidden/></button>}
+      {!wider && <button type="button" className="text-btn" onClick={edit}>Review search limits<ArrowRight aria-hidden/></button>}
     </div>}
-    {undo && <button type="button" className="text-btn" onClick={undo}><Undo2/>Undo radius change</button>}
+    {undo && <button type="button" className="text-btn" onClick={undo.apply}><Undo2/>{undo.label}</button>}
     {showing > visible.length && <p className="hint">Showing {visible.length} of {showing}. Narrow your search to see more detail.</p>}
     {visible.map((row) => <ResultCard key={rows.indexOf(row)} row={row} filters={filters} report={report} plan={plan}
       picked={shortlist.includes(row)} full={full} review={() => review(row)} pick={() => change(
@@ -266,5 +274,7 @@ export function Results({ report, filters, extend, undo, review, edit, plan }: {
       {" "}{sample ? "Illustrations, distances and replies are fictional." : "Illustrations aren’t dealer photos. Distances are straight-line ZIP estimates."}
     </p>
     {compare && <CompareAds list={shortlist} close={() => show(false)} filters={filters} sample={sample}/>}
+    {explore && <ChangeFilter close={() => preview(false)} options={options} report={report} filters={filters}
+      picked={count > 0} change={(option) => { preview(false); tryOption(option); }}/>}
   </section>;
 }

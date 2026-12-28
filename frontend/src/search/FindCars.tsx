@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 
 import { Alert, Pending } from "../garage/ui";
-import { inventorySources, runSearch, type Candidate, type Filters, type Report, type Search, type Sources } from "./api";
+import { inventorySources, runSearch, type Adjustment, type Candidate, type Filters, type Report, type Search, type Sources } from "./api";
+import { applyAdjustment, undoLabel } from "./tradeoffs";
 import { budgetLabel, choicesLabel, initialSearch, referenceLabel, sourceName } from "./filters";
 import FilterDialog, { PriceBasis, type Edit } from "./FilterDialog";
 import { Results, statusText } from "./Results";
@@ -15,6 +16,7 @@ import { SearchLibrary, SourcePicker } from "./SearchOptions";
 import "./search.css";
 
 type Props = GarageAccess & { manual: () => void };
+type Undo = { search: Search; label: string };
 type Panel = { type: "edit"; initial: Edit } | { type: "review"; row: Candidate } | { type: "save" | "saved" | "sources" };
 
 function Manual({ manual }: Pick<Props, "manual">) {
@@ -66,7 +68,7 @@ function Criteria({ search, edit, save, changeBasis, pending, hasResults }: {
 function Market({ sources, ...props }: Props & { sources: Sources }) {
   const [query, setQuery] = useState(() => initialSearch(sources.dealer ? "dealer" : sources.autodev ? "autodev" : "sample"));
   const [response, setResponse] = useState<Report>();
-  const [beforeRadius, setBefore] = useState<Search>();
+  const [before, setBefore] = useState<Undo>();
   const [panel, show] = useState<Panel | null>(null);
   const [pending, wait] = useState(query.source === "sample");
   const [failure, warn] = useState("");
@@ -76,7 +78,7 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
   const external = query.source === "autodev";
   const close = () => show(null);
   const edit = (describe = false, search = query) => show({ type: "edit", initial: { search, describe } });
-  async function run(search: Search, previous?: Search) {
+  async function run(search: Search, previous?: Undo) {
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
@@ -106,10 +108,14 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
     if (query.source === "sample") void run(query);
     return () => active.current?.abort();
   }, []);
-  function adjust(patch: Partial<Filters>, canUndo = false) {
+  function adjust(patch: Partial<Filters>, label?: string) {
     const next = { ...query, filters: { ...query.filters, ...patch } };
     if (external) edit(false, next);
-    else void run(next, canUndo ? query : undefined);
+    else void run(next, label ? { search: query, label } : undefined);
+  }
+  function change(option: Adjustment) {
+    const filters = applyAdjustment(query.filters, option);
+    if (filters) adjust(filters, undoLabel[option.kind]);
   }
   function refresh() {
     if (external) edit();
@@ -159,7 +165,7 @@ function Market({ sources, ...props }: Props & { sources: Sources }) {
             <button className="btn ghost" onClick={() => show({ type: "sources" })}>Change source</button>
           </div>
         </div> : response ? <Results report={response} filters={query.filters} edit={() => edit()} plan={props.selected}
-          extend={(radius) => adjust({ radius }, true)} undo={beforeRadius ? () => void run(beforeRadius) : undefined}
+          change={change} undo={before ? { label: before.label, apply: () => void run(before.search) } : undefined}
           review={(row) => show({ type: "review", row })}/> :
           <section className="find-intro card">
             <Magnifier size={32} aria-hidden/>

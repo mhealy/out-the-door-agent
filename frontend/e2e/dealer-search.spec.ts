@@ -109,6 +109,35 @@ test("quick fill asks for the price basis and never transmits the original text"
   expect(sent.join(" ")).not.toMatch(/35 minutes|prefer AWD|under \$27k/);
 });
 
+test("compare single changes against the same ads before acting, apply one, then undo", async ({ page }) => {
+  let requests = 0;
+  page.on("request", (r) => { if (r.url().endsWith("/inventory/search")) requests++; });
+  await page.goto("/search");
+  await expect(count(page, "1 match")).toBeVisible();
+  await button(page, "Out the door").click();
+  await expect(count(page, "No confirmed matches")).toBeVisible();
+  const before = requests;
+  await button(page, "Try one change").click();
+  const seats = dialog(page).getByRole("article", { name: /heated seats/i });
+  const radius = dialog(page).getByRole("article", { name: /28 mi/ });
+  await expect(seats).toContainText(/1 match.*1 needs proof/);
+  await expect(seats).toContainText(/Summit.*S-216/);
+  await expect(radius).toContainText(/1 match.*2 need proof/);
+  await expect(radius).toContainText(/Willow.*W-428/);
+  await expect(dialog(page)).toContainText("$31,000 out the door");
+  await expectAccessible(page);
+  expect(requests).toBe(before);
+  await seats.getByRole("button").click();
+  await expect(count(page, "1 match")).toBeVisible();
+  await expect(listing(page, "Summit")).toContainText("Written total fits");
+  await expect(page.getByText("Heated seats preferred")).toBeVisible();
+  await expect(page.getByText(/Within 25 mi of 77002/)).toBeVisible();
+  await button(page, "Undo priority change").click();
+  await expect(count(page, "No confirmed matches")).toBeVisible();
+  await expect(page.getByText("Heated seats required")).toBeVisible();
+  await expect(button(page, "Out the door")).toHaveAttribute("aria-pressed", "true");
+});
+
 test("clear empty and offline states preserve a manual path and the exact filters", async ({ page }) => {
   await page.goto("/search");
   await expect(count(page, "1 match")).toBeVisible();

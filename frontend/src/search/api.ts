@@ -67,6 +67,14 @@ export const candidateSchema = z.object({
 }).refine((row) => row.group === (row.conflicts.length ? "outside" : row.missing.length ? "check" : "match"));
 export type Candidate = z.infer<typeof candidateSchema>;
 
+const impact = { matches: count, checks: count, example: count.nullable(), example_group: z.enum(["match", "check"]).nullable() };
+const adjustment = z.discriminatedUnion("kind", [
+  z.object({ ...impact, kind: z.literal("radius"), value: count.min(1).max(500) }),
+  z.object({ ...impact, kind: z.literal("year"), value: year }),
+  z.object({ ...impact, kind: z.literal("prefer"), value: bounded }),
+]);
+export type Adjustment = z.infer<typeof adjustment>;
+
 const results = z.object({
   source, status, observed_at: time, total: count.nullable(), pages: count,
   skipped: count, interrupted: status.nullable(), can_save: z.boolean(),
@@ -74,6 +82,7 @@ const results = z.object({
     rows: z.array(candidateSchema).max(180),
     counts: z.object({ match: count, check: count, outside: count }),
     repeated: count, distinct_vins: count, extend_to: count.nullable(), extend_count: count,
+    alternatives: z.array(adjustment).max(12).default([]),
   }),
 });
 export type Report = z.infer<typeof results>;
@@ -93,6 +102,14 @@ export function readResults(value: unknown, expected: Source): Report {
   if (!result.success) return invalid();
   const report = result.data;
   const { rows, counts } = report.results;
+  for (const edit of report.results.alternatives) {
+    const leads = edit.matches + edit.checks;
+    if (edit.matches < counts.match || leads < counts.match + counts.check ||
+      leads > counts.match + counts.check + counts.outside ||
+      (edit.example === null) !== (edit.example_group === null) ||
+      (edit.example !== null && (!rows[edit.example] || rows[edit.example].group === "match" ||
+        rows[edit.example].group === edit.example_group))) return invalid();
+  }
   if (report.source !== expected || (report.can_save && (expected !== "dealer" || report.status !== "ok")) ||
     (expected !== "sample" && rows.some((row) => row.example_total || row.ad.distance_basis === "sample")) ||
     (!["ok", "partial"].includes(report.status) && rows.length) ||

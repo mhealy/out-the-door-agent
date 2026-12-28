@@ -42,6 +42,11 @@
 .find-lead h2 { color: var(--deep); font-size: 27px; margin-bottom: 4px; }
 .find-lead p, .find-pick { color: var(--subtle); font-size: 14px; }
 .find-sort { align-self: end; }
+.find-explore { min-height: 36px; font-size: 13.5px; }
+.find-change { display: grid; gap: 6px; padding: 16px; border-radius: 14px; border: 1px solid var(--line); }
+.find-change h3 { display: flex; align-items: center; gap: 9px; }
+.find-change h3 svg { color: var(--green); }
+.find-change .btn { justify-self: start; margin-top: 5px; }
 .find-tabs { gap: 6px; border-bottom: 1px solid #d6e0dc; margin-bottom: 4px; }
 .find-tabs button {
   white-space: nowrap; color: #49645e; display: flex; align-items: center; gap: 7px; padding: 9px 14px 11px;
@@ -173,6 +178,9 @@ button.find-option:hover strong { color: var(--green); text-decoration: underlin
   .find-lead h2 { font-size: 23px; }
   .find-lead p { font-size: 13px; }
   .find-lead { min-height: auto; flex-wrap: wrap; }
+  .find-lead:has(.find-explore) { gap: 3px 9px; }
+  .find-lead .find-explore { font-size: 12.5px; }
+  .find-lead:has(.find-explore) .find-tally { display: block; }
   .find-top { gap: 12px; }
   .find-top .btn { font-size: 13px; padding: 8px 10px; min-height: 38px; gap: 5px; }
   .find-top .btn svg { width: 16px; }

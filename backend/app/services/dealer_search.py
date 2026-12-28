@@ -4,10 +4,12 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from decimal import Decimal
 from math import ceil, floor
+from typing import Literal
 
 from app.domain.criteria import price_label
 from app.domain.dealer_search import (
     Ad,
+    Alternative,
     Candidate,
     Filters,
     Group,
@@ -246,6 +248,100 @@ def _rank(row: Candidate):
     )
 
 
+def _alternatives(
+    ranked: list[Candidate],
+    shown: list[Candidate],
+    f: Filters,
+    counts: dict[Group, int],
+) -> list[Alternative]:
+    # Exactly one reason can be removed. A check can become a match, or
+    # a car with one conflict can join the leads with any other gaps intact.
+    type Move = tuple[Candidate, Literal["match", "check"]]
+    type Edit = tuple[Literal["radius", "prefer", "year"], str | int]
+    moves: dict[Edit, list[Move]] = defaultdict(list)
+    travel: dict[int, list[Move]] = defaultdict(list)
+    required = (
+        {feature_name(name): name for name in f.required}
+        if len(f.preferred) < 10
+        else {}
+    )
+    choice = f.choices[0] if len(f.choices) == 1 else None
+    older = (
+        choice.model_copy(update={"min_year": choice.min_year - 1})
+        if choice and choice.min_year and choice.min_year > 1900
+        else None
+    )
+    for row in ranked:
+        ad = row.ad
+        if row.group == "check" and len(row.missing) == 1 and required:
+            unknown = required.keys() - set(map(feature_name, ad.features))
+            if len(unknown) == 1:
+                moves["prefer", required[unknown.pop()]].append((row, "match"))
+        if len(row.conflicts) != 1:
+            continue
+        target = "check" if row.missing else "match"
+        if ad.distance_miles is not None and _distance_limit(ad, f):
+            miles = (
+                floor(ad.distance_miles) + 1
+                if f.under_radius
+                else ceil(ad.distance_miles)
+            )
+            if miles <= 500:
+                travel[miles].append((row, target))
+        elif older and ad.year and ad.year == older.min_year:
+            # A single mismatch may combine a year, model and trim. Verify
+            # the entire choice before claiming the older car becomes a lead.
+            gaps = _choice_gaps(ad, older)
+            if gaps is not None:
+                moves["year", ad.year].append((row, "check" if gaps else target))
+        elif required:
+            for name in required.keys() & set(map(feature_name, ad.absent_features)):
+                moves["prefer", required[name]].append((row, target))
+
+    if travel:
+        # Choose the nearest radius yielding a match, or the nearest new
+        # lead if all would still need proof. Count every stop along the way.
+        nearest = min(
+            (
+                d
+                for d, changes in travel.items()
+                if any(g == "match" for _, g in changes)
+            ),
+            default=min(travel),
+        )
+        moves["radius", nearest] = [
+            item for d, changes in travel.items() if d <= nearest for item in changes
+        ]
+
+    positions = {id(row): i for i, row in enumerate(shown)}
+    options = []
+    for (kind, value), changes in moves.items():
+        matches, checks = counts["match"], counts["check"]
+        example = None
+        example_group = None
+        for row, group in changes:
+            matches += group == "match"
+            checks += (group == "check") - (row.group == "check")
+            if id(row) in positions and (
+                example is None or (group == "match" and example_group != "match")
+            ):
+                example, example_group = positions[id(row)], group
+        options.append(
+            Alternative(
+                kind=kind,
+                value=value,
+                matches=matches,
+                checks=checks,
+                example=example,
+                example_group=example_group,
+            )
+        )
+    return sorted(
+        options,
+        key=lambda item: (-item.matches, -item.checks, item.kind, str(item.value)),
+    )
+
+
 def search_ads(
     ads: list[Ad],
     f: Filters,
@@ -262,7 +358,6 @@ def search_ads(
         if ad.vin and ad.dealer_id:
             sellers[ad.vin].add(ad.dealer_id)
     candidates = []
-    radius_changes: Counter[int] = Counter()
     for ad in unique:
         row = evaluate(
             ad,
@@ -273,23 +368,28 @@ def search_ads(
             shared_vin=bool(ad.vin and len(sellers[ad.vin]) > 1),
         )
         candidates.append(row)
-        if _distance_limit(ad, f) and len(row.conflicts) == 1 and not row.missing:
-            distance = ad.distance_miles
-            required = floor(distance) + 1 if f.under_radius else ceil(distance)
-            if required <= 500:
-                radius_changes[required] += 1
     counts: dict[Group, int] = {group: 0 for group in GROUPS}
     rows = []
-    for row in sorted(candidates, key=_rank):
+    candidates.sort(key=_rank)
+    for row in candidates:
         counts[row.group] += 1
         if counts[row.group] <= DISPLAY_LIMIT:
             rows.append(row)
-    extend_to = min(radius_changes, default=None)
+    alternatives = _alternatives(candidates, rows, f, counts)
+    wider = next(
+        (
+            item
+            for item in alternatives
+            if item.kind == "radius" and item.matches > counts["match"]
+        ),
+        None,
+    )
     return Results(
         rows=rows,
         counts=counts,
         repeated=len(ads) - len(unique),
         distinct_vins=len({ad.vin for ad in unique if ad.vin}),
-        extend_to=extend_to,
-        extend_count=radius_changes[extend_to] if extend_to else 0,
+        alternatives=alternatives,
+        extend_to=wider.value if wider else None,
+        extend_count=wider.matches - counts["match"] if wider else 0,
     )

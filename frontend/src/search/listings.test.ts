@@ -156,6 +156,16 @@ describe("inventory response boundary", () => {
     const wrong = report();
     wrong.results.counts.check = 0;
     expect(() => readResults(wrong, "dealer")).toThrow();
+    for (const edit of [
+      { kind: "radius", value: 501, matches: 1, checks: 0 },
+      { kind: "prefer", value: "Heated seats", matches: 1, checks: 1 },
+      { kind: "year", value: 2025, matches: 1, checks: 0, example: 1, example_group: "match" },
+      { kind: "budget", value: 30000, matches: 1, checks: 0 },
+    ]) {
+      const bad = report();
+      const alternatives = [{ example: null, example_group: null, ...edit }];
+      expect(() => readResults({ ...bad, results: { ...bad.results, alternatives } }, "dealer")).toThrow();
+    }
     const unconfirmed = report();
     unconfirmed.results.rows[0].group = "match";
     unconfirmed.results.counts = { match: 1, check: 0, outside: 0 };

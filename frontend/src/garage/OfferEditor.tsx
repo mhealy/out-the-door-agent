@@ -68,6 +68,7 @@ function ListingFields({ listing, update }: { listing: Listing; update: (patch: 
 
 export default function OfferEditor({ panel, show, commit }: Props) {
   const { original, listing, revision, reply } = panel;
+  const answering = reply && currentRequest(reply);
   const [initial] = useState(() => {
     if (!listing) return { ...blankListing(), vehicle: original.name };
     if (!revision) return listing;
@@ -140,17 +141,17 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     }
     const saved = updateListing(listing ?? initial, valid);
     const updated = editedText && clearEarlier ? clearHistoryText(saved) : saved;
-    if (reply && !currentRequest(updated)) {
+    if (answering && !currentRequest(updated)) {
       setError("This reply must be for the same dealer and vehicle as your request. Save a different car as a separate offer.");
       return;
     }
-    const next = reply ? closeRequest(updated, "reply", updated.updated) : updated;
+    const next = answering ? closeRequest(updated, "reply", updated.updated) : updated;
     const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
       : [...original.listings, next];
     const copy = { ...original, listings };
     await run(async () => {
       try {
-        await commit(copy, reply ? "Dealer reply saved. Follow-up completed." : listing ? "Offer updated." : "Offer saved.");
+        await commit(copy, answering ? "Dealer reply saved. Follow-up completed." : listing ? "Offer updated." : "Offer saved.");
       } catch (reason) {
         setUnsaved(copy);
         throw reason;
@@ -164,7 +165,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
       void submit(false);
     }}>
       <div className="modal-body stack editor">
-        {reply && <p className="inset">Saving this reply completes the follow-up for {listing?.dealer}. Check the new figures against the written quote before comparing.</p>}
+        {answering && <p className="inset">Saving this reply completes the follow-up for {listing?.dealer}. Check the new figures against the written quote before comparing.</p>}
         {revision && <p className="example-note">Enter the new reply on a blank worksheet. Your previous quote stays in the offer history once you save.</p>}
         <fieldset className="stack" disabled={disabled}>
           <ListingFields listing={input} update={(patch) => replace(changed(input, patch))}/>

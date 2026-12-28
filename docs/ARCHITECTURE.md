@@ -39,14 +39,15 @@ which mobile browsers may skip.
 
 - `frontend/src/garage/model.ts` defines the validated purchase format. Each
   purchase owns independent listings, their current quotes, up to 20 earlier
-  versions per offer, one draft and up to 20 recorded messages per offer,
+  versions per offer, one draft, up to 20 recorded outbound messages and
+  up to 20 independent replies per offer,
   plus up to four loan scenarios. The backend receives only
   the data needed for the requested calculation.
 - `library.ts` validates stored records and JSON imports. An IndexedDB
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
-  Database version 3 retains the original store and prevents earlier tabs
+  Database version 7 retains the original store and prevents earlier tabs
   from silently removing newer fields. Each stored purchase is read separately.
   A damaged record stays out of the query cache and cannot be overwritten or
   deleted through normal edits. Recovery copies only intact, unambiguous
@@ -64,14 +65,23 @@ which mobile browsers may skip.
   sent for checks. Only the latest request can be open. Follow-up dates use
   the buyer's local calendar. A reply comparison requires the same vehicle,
   the linked revision and two eligible prices. Editing notes or confirming
-  review leaves the written revision intact. A backup with messages uses
-  format version 2 so older readers cannot silently drop the buyer's history.
+  review leaves the written revision intact.
+- `dealerNotes.ts` stores a buyer-selected private reply with its recording
+  time and a snapshot of the dealer and vehicle. An independent note leaves
+  the quote timestamp, order check, draft and reminder untouched. Recording
+  a price withdrawal or sale needs a separate choice. The picker checks the
+  purchase revision, offer ID and open request again before saving. The
+  comparison API, drafts and shared summaries exclude private replies.
+- Backups use the earliest format that can represent the purchase. Basic
+  offers use v1, correspondence v2, archive v3, classified follow-ups v4,
+  price matches or earlier filings v5, pending reply checks v6 and private
+  replies v7. This includes archived offers. Readers reject unknown versions
+  to guard against silent loss during a downgrade.
 - `archive.ts` moves an intact listing between the active set and the private
   archive. Each set holds at most 25 listings, with unique offer IDs across
   both. Only the active set feeds comparisons, reminders and dealer visits.
-  Restoring rechecks eligibility on the current date. Backups with archived
-  offers use format version 3. Recovery preserves the separation and skips
-  duplicates spanning both sets.
+  Restoring rechecks eligibility on the current date. Recovery preserves the
+  separation and skips duplicates spanning both sets.
 - TanStack Query associates reports with the purchase ID, revision and UTC
   day. The API supplies the comparison date. A clock change on wake or a new
   UTC day triggers a fresh check. While waiting, no prior ranking or dealer

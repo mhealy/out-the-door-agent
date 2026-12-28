@@ -89,12 +89,24 @@ export const messageLimit = 20;
 export type Draft = z.infer<typeof draftSchema>;
 export type Sent = z.infer<typeof sentSchema>;
 
+export const replyLimit = 20;
+export const noteLimit = 2_000;
+export const dealerReplySchema = z.object({
+  id: z.uuid(), at: z.iso.datetime(),
+  dealer: shortName, vehicle: shortName, reference: offerSchema.shape.reference,
+  kind: z.enum(["note", "confirmed", "withdrawn", "sold"]),
+  note: z.string().trim().max(noteLimit),
+}).refine((reply) => reply.kind !== "note" || !!reply.note);
+export type RecordedReply = z.infer<typeof dealerReplySchema>;
+
 export const listingSchema = listingFields.extend({
   url: link,
   notes: z.string().max(3000),
   quoteAt: z.iso.datetime().optional(),
   checkLatest: z.literal(true).optional(),
   draft: draftSchema.optional(),
+  replies: z.array(dealerReplySchema).max(replyLimit).refine((items) =>
+    new Set(items.map(({ id }) => id)).size === items.length).optional(),
   messages: z.array(sentSchema).max(messageLimit).refine((items) =>
     items.slice(1).every((item) => !!item.outcome) &&
     new Set(items.map((item) => item.id)).size === items.length).optional(),

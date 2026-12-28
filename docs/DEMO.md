@@ -162,6 +162,22 @@ Save it as Birch Motor, 2026 Civic Sport. Look for **Advertised price** and
 for an itemized price without the loyalty discount, financing or a trade.
 Do not add the discounts back yourself. The selling price and tax may change.
 
+Close the draft. Open **Inbox → Paste reply** and add this fictional response.
+
+```text
+We can do $399/mo for 72 with 6k down today. When can you come by? Every car gets our $995 protection plan.
+```
+
+Choose **Keep with offer → Birch Motor → Keep as private note**. Check the
+text and choose **Save private note**. The $24,490 is still the advertised
+price. The pitch did not establish a cash total or create a reminder.
+Open Birch Motor and expand **Private replies**. Use **Enter dealer reply**
+for a call or a message received outside the app. If you started with
+**Check a quote** instead, choose **Keep with offer** before checking to
+save a private note without submitting the text. If you already checked,
+**Save to garage → Keep with offer** carries
+the text forward when there’s no new price.
+
 Now check this separate reply.
 
 ```text

@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { ArrowLeft, Download, FolderPlus, History } from "lucide-react";
+import { ArrowLeft, Download, FolderPlus, History, MessageSquareReply } from "lucide-react";
 
 import { useAction, type Commit } from "./actions";
-import { linkRevision } from "./inboxMatch";
+import { hasReplyTarget, linkRevision, type ReplyTarget } from "./inboxMatch";
 import { currentRequest } from "./contact";
 import { possibleRevision, revisionChoices } from "./identity";
 import { portable } from "./edition";
@@ -19,7 +19,8 @@ import { referenceKey, vinWarning } from "./vehicleReference";
 type Props = {
   item: Listing;
   order?: OrderInputs;
-  replyTo?: string;
+  replyTo?: ReplyTarget;
+  keepReply: () => void;
   mailDate?: string;
   original: Plan;
   plans: Plan[];
@@ -56,7 +57,7 @@ function QuoteChoice({ saved, incoming, mailDate, value, change }: {
   </fieldset>;
 }
 
-export function QuickSave({ item, original, plans, back, commit, setBusy, order, replyTo, mailDate }: Props) {
+export function QuickSave({ item, original, plans, back, commit, setBusy, order, replyTo, mailDate, keepReply }: Props) {
   const [visits, setVisits] = useVisits();
   // Keep an immutable snapshot for optimistic concurrency. A different tab
   // changing this purchase must never change which version the buyer saw.
@@ -82,6 +83,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
   const full = !prior && plan.listings.length >= offerLimit;
   const { reference, quote } = item.offer;
   const price = writtenPrice(item.offer);
+  const canRecord = !price.amount && !!quote?.source.trim() && hasReplyTarget(plans);
   const duplicate = otherDealer(plan, reference);
   const warning = vinWarning(reference || prior?.offer.reference || "", prior?.vehicle || vehicle);
   const separate = { ...item, dealer, vehicle };
@@ -141,8 +143,18 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
     });
   }}>
     <div className="modal-body stack">
-      <p className="example-note">{price.label} <strong>{money(price.amount)}</strong>{reference && ` · ${reference}`}</p>
+      {price.amount ? <p className="example-note">{price.label} <strong>{money(price.amount)}</strong>{reference && ` · ${reference}`}</p>
+        : <div className="inset stack">
+          <strong>No new price found{reference && ` · ${reference}`}</strong>
+          {canRecord ? <>
+            <p>Keep this message on an existing offer. You can save a note without changing the price.</p>
+            <button type="button" className="btn tinted" disabled={pending} onClick={keepReply}>
+              <MessageSquareReply/>Keep with offer
+            </button>
+          </> : <p>Save this as a lead and ask for the full price in writing.</p>}
+        </div>}
       <fieldset className="stack" disabled={pending}>
+        {canRecord && <h3>Or add a separate offer</h3>}
         {choices.length > 1 && <label className="field">Purchase
           <select value={plan.id} onChange={(event) => {
             const chosen = choices.find((option) => option.id === event.target.value)!;
@@ -155,8 +167,8 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
             </option>)}
           </select>
         </label>}
-        {replyTo && !linked && plan.id === original.id && !prior && <p className="example-note">
-          This reply has no new price or its vehicle ID differs from the chosen follow-up. Check the original. No reminder will close automatically.
+        {replyTo && !!price.amount && !linked && plan.id === original.id && !prior && <p className="example-note">
+          This price or vehicle ID does not match the chosen offer. Check the original. No reminder will close automatically.
         </p>}
         {prior ? <>
           <div className="quick-target">
@@ -178,9 +190,6 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
         </> : <>
           {duplicate && <p role="status" className="example-note">
             {duplicate} already has this vehicle ID in this purchase.{!likely.length && hasQuotePrice(quote) && " Check Archived offers before saving."}
-          </p>}
-          {!price.amount && !!plan.listings.length && <p className="example-note">
-            No new price found. To record a message about an existing offer, use Enter reply in Follow-ups.
           </p>}
           {likely.length > 0 && <div className="quick-matches">
             <h3>Is this a new quote for the same car?</h3>
@@ -207,14 +216,14 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
         {warning && <p className="example-note">{warning}</p>}
         {!plan.revision && <p className="hint">{plan.name ? `New purchase · ${plan.name}` :
           "We’ll name the new purchase after this vehicle. You can change it later."}</p>}
-        {!historical && !adOnly(item) && <fieldset disabled={undecided}>
+        {!historical && hasQuotePrice(quote) && !adOnly(item) && <fieldset disabled={undecided}>
           <ReviewField reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
         </fieldset>}
       </fieldset>
       {order && orderStarted(order) && <p className="example-note">{historical ? "The temporary order check for this earlier quote will be discarded." :
         "Order entries stay in this tab only. Review this same quote to resume the check from the saved offer."}</p>}
       <p className="hint">{historical ? "An earlier quote won’t enter comparisons." :
-        adOnly(item) ? "Keep this ad and ask for an itemized quote. Ads stay out of price comparisons." :
+        !price.amount ? "This message has no price to compare." : adOnly(item) ? "Keep this ad and ask for an itemized quote. Ads stay out of price comparisons." :
         "You can save before reviewing. Only checked and reviewed cash prices can rank."}
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}

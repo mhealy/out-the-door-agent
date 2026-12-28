@@ -326,3 +326,35 @@ test("a message without a new price never silently replaces a quote", async ({ p
   await expect(row(page)).toContainText("26,975");
   await expect(visit(page)).toContainText("Juniper");
 });
+
+test("keeping an inbox reply privately leaves the sent request and its due date open", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  await inboxReply(page, active);
+  await b(page, "Log reply").click();
+  await response(page, /Juniper.*JH-101/).click();
+  await response(page, /Keep as private note/).click();
+  await expect(note(page)).toHaveValue(active);
+  await expect(d(page)).toContainText("Keep waiting");
+  await b(page, "Save private note").click();
+  await expect(d(page)).toHaveCount(0);
+  await expect(b(page, "1 follow-up due")).toBeVisible();
+  await expect(queue(page)).toContainText("Juniper");
+  await expect(row(page)).toContainText("26,975");
+  expect(posts).toEqual([]);
+  await page.reload();
+  await row(page).click();
+  await expect(d(page).getByLabel("Follow-up date")).toHaveValue("2026-01-01");
+  await d(page).getByText("Private replies (1)").click();
+  await expect(d(page).getByText(active)).toBeVisible();
+  await d(page).getByText("Message history (1)").click();
+  await expect(d(page)).toContainText("Waiting for reply");
+  await expect(d(page)).toContainText("Are we still on?");
+  await b(page, "Close").click();
+  await visit(page).click();
+  await expect(page.locator("main")).not.toContainText(active);
+  expect(await printedText(page)).not.toContain("See you at noon");
+  expect(posts.join("")).not.toContain("See you at noon");
+});

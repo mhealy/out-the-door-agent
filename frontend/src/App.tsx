@@ -351,7 +351,7 @@ function Workspace() {
         : panel.kind === "inbox"
           ? <Inbox items={inbox} change={setInbox} plans={plans} save={saveIncoming} close={() => show(null)}
               review={(incoming, match) => show({
-                kind: "quick", original: match?.plan ?? personal ?? blankPlan(), incoming, replyTo: match?.listing.offer.id,
+                kind: "quick", original: match?.plan ?? personal ?? blankPlan(), incoming, replyTo: match,
               })}/>
         : panel.kind === "quick"
           ? <QuickCheck original={panel.original} plans={plans} messages={inbox} incoming={panel.incoming}

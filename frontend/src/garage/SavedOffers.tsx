@@ -1,6 +1,7 @@
 import { ChevronDown, Download, RefreshCw } from "lucide-react";
 
 import { backup, download } from "./library";
+import { PrivateReplies } from "./PrivateReplies";
 import { currentRequest } from "./contact";
 import { archiveReasons, type Listing, type Plan } from "./model";
 import { QuoteFigures, WrittenSource } from "./QuoteReview";
@@ -41,7 +42,8 @@ export function SavedDetails({ item, paused = false, compact = false }: { item: 
       <QuoteFigures quote={offer.quote}/>
       <WrittenSource text={offer.quote.source}/>
     </>}
-    {notes && <div><h3>Private notes</h3><p className="notes">{notes}</p></div>}
+    {notes && <div className="screen-only"><h3>Private notes</h3><p className="notes">{notes}</p></div>}
+    <PrivateReplies replies={item.replies}/>
     <SavedMessages item={item} paused={paused}/>
     {item.history.map(({ at, quote, dealer, vehicle, reference, filedEarlier }, index) => <details className="disclosure" key={index}>
       <summary>{filedEarlier ? "Filed as earlier" : "Earlier quote"} · {dateText(at)} · {money(quote.claimed_otd)}<ChevronDown size={16}/></summary>

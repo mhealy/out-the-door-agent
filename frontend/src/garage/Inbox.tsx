@@ -2,10 +2,10 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Laptop, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
 import { type Incoming, inboxFiles, inboxPacket, mergeInbox, pastedReply } from "./incoming";
 import type { Commit } from "./actions";
-import { DealerReply } from "./DealerReply";
-import { currentFollowUps, evidenceAlreadySaved, inboxClues, isCurrentMatch, type FollowUp } from "./inboxMatch";
+import { ReplyPicker } from "./ReplyPicker";
+import { currentFollowUps, evidenceAlreadySaved, hasReplyTarget, inboxClues, type ReplyTarget } from "./inboxMatch";
 import type { Plan } from "./model";
-import { Alert, CopyButton, dateText, dateTimeText, Modal, Pending } from "./ui";
+import { Alert, CopyButton, dateTimeText, Modal, Pending } from "./ui";
 import { localApp } from "./assistantTransfer";
 import "./inbox.css";
 
@@ -42,12 +42,12 @@ type Props = {
   change: (items: Incoming[]) => void;
   plans: Plan[];
   save: (id: string) => Commit;
-  review: (item: Incoming, match?: FollowUp) => void;
+  review: (item: Incoming, match?: ReplyTarget) => void;
   close: () => void;
 };
 
-function Version({ text, label, use, previous, log }: {
-  text: string; label?: string; use: () => void; previous: string | null; log?: () => void;
+function Version({ text, label, use, previous, log, waiting }: {
+  text: string; label?: string; use: () => void; previous: string | null; log?: () => void; waiting: boolean;
 }) {
   return <div className="inbox-version">
     {previous && <p className="example-note">Already saved · {previous}. Check the date and dealer before using this message again.</p>}
@@ -58,7 +58,7 @@ function Version({ text, label, use, previous, log }: {
     </details>
     <div className="button-line">
       {log && <button type="button" className="btn ghost" onClick={log}>
-        {label ? "Log " + label + " reply" : "Log reply"}
+        {waiting ? label ? "Log " + label + " reply" : "Log reply" : label ? "Keep " + label + " with offer" : "Keep with offer"}
       </button>}
       <button type="button" className="btn tinted" onClick={use}>
         Review {label ?? "quote"}<ArrowRight/>
@@ -70,12 +70,11 @@ function Version({ text, label, use, previous, log }: {
 export default function Inbox({ items, change, plans, save, review, close }: Props) {
   const [receiving, receive] = useState(false);
   const [message, link] = useState<Incoming>();
-  const [match, choose] = useState<FollowUp>();
-  const requests = currentFollowUps(plans);
-  function returnToInbox() { link(undefined); choose(undefined); }
+  const canRecord = hasReplyTarget(plans);
+  const waiting = currentFollowUps(plans).length > 0;
   function version(item: Incoming, label?: string) {
     return <Version text={item.text} label={label} previous={evidenceAlreadySaved(plans, item.text)}
-      use={() => review(item)} log={requests.length ? () => link(item) : undefined}/>;
+      use={() => review(item)} waiting={waiting} log={canRecord ? () => link(item) : undefined}/>;
   }
   const file = useRef<HTMLInputElement>(null);
   const [pasting, paste] = useState<"reply" | "assistant">();
@@ -116,27 +115,8 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
       undo(undefined); report(""); fail(""); receive(false);
     }}/>
   </Suspense>;
-  if (message && match) return <DealerReply original={match.plan} entry={match.listing}
-    incoming={message.text} commit={save(message.id)} stale={!isCurrentMatch(match, plans)}
-    enterQuote={() => review(message, match)} exit={returnToInbox}/>;
-  if (message) return <Modal key="match" title="Choose a follow-up" eyebrow="Private · Match this reply" onClose={returnToInbox}>
-    <div className="modal-body stack">
-      <blockquote className="quote-text">{message.text}</blockquote>
-      <p>Which request does this answer? You’ll review the change before saving.</p>
-      {requests.length ? <div className="response-choices">
-        {requests.map((target) => {
-          const { listing, request, plan } = target;
-          return <button key={plan.id + ":" + listing.offer.id} onClick={() => choose(target)}>
-            <MessagesSquare/>
-            <span><strong>{[listing.dealer, listing.offer.reference].filter(Boolean).join(" · ")}</strong>
-              {plan.name} · {listing.vehicle} · Sent {dateText(request.sentAt)}</span>
-            <ArrowRight/>
-          </button>;
-        })}
-      </div> : <Alert>No open request remains. Check the offer before recording this message.</Alert>}
-    </div>
-    <footer className="modal-actions"><button className="btn ghost" onClick={returnToInbox}>Back to inbox</button></footer>
-  </Modal>;
+  if (message) return <ReplyPicker plans={plans} incoming={message.text} commit={save(message.id)}
+    review={(target) => review(message, target)} exit={() => link(undefined)}/>;
 
   return <Modal key="inbox" title="Review inbox" eyebrow="Private · This tab only" wide busy={busy} dirty={dirty} onClose={leave}>
     <div className="modal-body stack">

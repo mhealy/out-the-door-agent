@@ -39,7 +39,8 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   const { pending, error, run } = useAction();
   const [reason, setReason] = useState<ArchiveReason>("paused");
   const close = () => show(null);
-  if (panel.kind === "reply") return <DealerReply original={original} entry={entry} exit={close} stale={stale}
+  if (panel.kind === "reply") return <DealerReply original={original} entry={entry} stale={stale}
+    exit={currentRequest(entry) ? close : () => show({ ...panel, kind: "details" })}
     commit={commit} enterQuote={() => show({
       kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
     })}/>;

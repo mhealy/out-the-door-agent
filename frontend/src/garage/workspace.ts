@@ -3,6 +3,7 @@ import { createContext, useContext, useState } from "react";
 import type { Check, Report } from "./api";
 import type { Commit } from "./actions";
 import type { useReplyReview } from "./useReplyReview";
+import type { ReplyTarget } from "./inboxMatch";
 import type { Incoming } from "./incoming";
 import type { Filter } from "./discovery";
 import { amountSchema, cents, type Draft, type Listing, type Plan } from "./model";
@@ -17,7 +18,7 @@ export type Panel =
   | { kind: "delete"; original: Plan }
   | { kind: "archived"; original: Plan }
   | { kind: "inbox" }
-  | { kind: "quick"; original: Plan; incoming?: Incoming; replyTo?: string }
+  | { kind: "quick"; original: Plan; incoming?: Incoming; replyTo?: ReplyTarget }
   | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: Entry }
   | { kind: "details" | "verify" | "draft" | "archive" | "remove" | "reply"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };

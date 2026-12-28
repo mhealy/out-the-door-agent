@@ -1,10 +1,11 @@
 import { Activity, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardCheck, FolderPlus, Pencil } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, FolderPlus, MessageSquareReply, Pencil } from "lucide-react";
 
 import type { Commit } from "./actions";
 import type { Incoming } from "./incoming";
-import { pendingVehicles } from "./inboxMatch";
+import { ReplyPicker } from "./ReplyPicker";
+import { hasReplyTarget, pendingVehicles, type ReplyTarget } from "./inboxMatch";
 import { mentionedReferences } from "./vehicleReference";
 import { compare } from "./api";
 import { amountSchema, blankListing, blankQuote, quoteSchema, type Listing, type Plan } from "./model";
@@ -33,7 +34,7 @@ const titles = {
 };
 type Props = {
   messages: Incoming[];
-  original: Plan; plans: Plan[]; close: () => void; commit: Commit; inbox: () => void; incoming?: Incoming; replyTo?: string;
+  original: Plan; plans: Plan[]; close: () => void; commit: Commit; inbox: () => void; incoming?: Incoming; replyTo?: ReplyTarget;
 };
 
 export default function QuickCheck({ original, plans, close, commit, inbox, incoming, messages, replyTo }: Props) {
@@ -44,6 +45,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     if (incoming) listing.offer.quote = { ...blankQuote(), source: incoming.text };
     return listing;
   });
+  const [recording, record] = useState(false);
   const [revision, setRevision] = useState(0);
   const [order, setOrder] = useState<TemporaryCheck>();
   const [message, editMessage] = useState<string>();
@@ -147,7 +149,8 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
       <TemporaryOrder order={order} back={() => go("result")} save={() => go("save")} close={leave}
         update={(inputs) => setOrder({ ...order, inputs })}/>
     </Suspense>}
-    <Activity mode={comparing ? "hidden" : "visible"}>
+    {recording && <ReplyPicker plans={plans} incoming={quote.source} commit={commit} exit={() => record(false)}/>}
+    <Activity mode={comparing || recording ? "hidden" : "visible"}>
       <Modal title={titles[stage]} eyebrow={incoming ? "Inbox · Review before saving" : "Temporary check"}
         busy={busy} dirty={dirty} wide={stage !== "save"}
         onBack={back}
@@ -172,6 +175,12 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <button className="text-btn" disabled={busy} onClick={() => {
                 if (container.current?.querySelector("textarea")?.reportValidity()) go("figures");
               }}><Pencil/>{revision ? "Edit figures" : "Enter figures manually"}</button>
+              {!revision && !!quote.source.trim() && hasReplyTarget(plans) && <div className="button-line">
+                <button type="button" className="text-btn" disabled={busy} onClick={() => record(true)}>
+                  <MessageSquareReply/>Keep with offer
+                </button>
+                <p className="hint">Save a private note without sending this text for a quote check.</p>
+              </div>}
               {revision > 0 && <p className="hint">Checking the text again replaces your worksheet with a fresh reading.</p>}
             </div>
           </div>
@@ -234,7 +243,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
           </footer>
         </>}
         {revision > 0 && <div hidden={stage !== "save"} key={revision}>
-          <QuickSave replyTo={replyTo} item={item} order={order?.inputs} original={original} plans={plans} mailDate={incoming?.mailDate}
+          <QuickSave keepReply={() => record(true)} replyTo={replyTo} item={item} order={order?.inputs} original={original} plans={plans} mailDate={incoming?.mailDate}
             back={() => go("result")} commit={commit} setBusy={setBusy}/>
         </div>}
       </Modal>

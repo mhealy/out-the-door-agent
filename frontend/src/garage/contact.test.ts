@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { currentFollowUps, isCurrentMatch, evidenceAlreadySaved, linkRevision } from "./inboxMatch";
+import { replyTargets, currentFollowUps, isCurrentMatch, evidenceAlreadySaved, linkRevision } from "./inboxMatch";
+import { recordDealerReply, removeDealerReply } from "./dealerNotes";
 import { restoreOffer } from "./archive";
 import { backup, readBackup } from "./library";
 import { blankListing, blankPlan, blankQuote, listingSchema, updateListing, type Listing } from "./model";
@@ -33,10 +34,10 @@ describe("requests the buyer tracks in the garage", () => {
     expect(isCurrentMatch(all[0], [other])).toBe(false);
     expect(isCurrentMatch(all[0], [closed])).toBe(false);
     expect(isCurrentMatch(all[0], [{ ...waiting, revision: 9 }])).toBe(false);
-    expect(linkRevision(waiting, listing, "a")).toBe("a");
-    expect(linkRevision(closed, listing, "a")).toBe("");
-    expect(linkRevision(waiting, { ...listing, offer: { ...listing.offer, reference: "AB124" } }, "a")).toBe("");
-    expect(linkRevision(waiting, { ...listing, offer: { ...listing.offer, quote: blankQuote() } }, "a")).toBe("");
+    expect(linkRevision(waiting, listing, all[0])).toBe("a");
+    expect(linkRevision(closed, listing, all[0])).toBe("");
+    expect(linkRevision(waiting, { ...listing, offer: { ...listing.offer, reference: "AB124" } }, all[0])).toBe("");
+    expect(linkRevision(waiting, { ...listing, offer: { ...listing.offer, quote: blankQuote() } }, all[0])).toBe("");
     expect(evidenceAlreadySaved([closed], "Thursday at 3.")).toBe("Hilltop");
     expect(evidenceAlreadySaved([closed], "Thursday at 3. Price changed.")).toBeNull();
     expect(evidenceAlreadySaved([closed], listing.notes)).toBeNull();
@@ -227,5 +228,99 @@ describe("requests the buyer tracks in the garage", () => {
     expect(currentRequest({ ...item, offer: { ...item.offer, reference: "WRONG" } })).toBeUndefined();
     expect(item.messages?.at(-1)?.body).toBe(draft.body);
     expect(JSON.stringify(item.messages)).not.toMatch(/ceiling|30,000/);
+  });
+});
+
+describe("replies that are independent of sent requests", () => {
+  const pitch = "We can do $399/mo for 72 with 6k down. Private reminder.";
+  it("keeps each offer addressable even when two dealers reuse a stock number", () => {
+    const second = { ...listing, dealer: "West", offer: { ...listing.offer, id: "b" } };
+    const group = { ...offer, listings: [listing, second] };
+    const archived = recordDealerReply(group, "a", "sold", "");
+    const targets = replyTargets([{ ...group, id: "sample" }, group, archived]);
+    expect(targets.map(({ listing }) => listing.dealer)).toEqual(["Hilltop", "West", "West"]);
+    expect(isCurrentMatch(targets[1], [group])).toBe(true);
+    expect(isCurrentMatch(targets[0], [archived])).toBe(false);
+    expect(isCurrentMatch(targets[0], [{ ...group, revision: 5 }])).toBe(false);
+    expect(isCurrentMatch(targets[0], [withMessage(group, logSent(listing, draft, due))])).toBe(false);
+    expect(linkRevision(group, listing, targets[1])).toBe("b");
+    expect(linkRevision(group, listing)).toBe("");
+    expect(linkRevision(group, { ...listing, offer: { ...listing.offer, reference: "AB124" } }, targets[1])).toBe("");
+    expect(linkRevision({ ...group, id: "another" }, listing, targets[1])).toBe("");
+    const first = recordDealerReply(group, "a", "note", pitch);
+    const both = recordDealerReply(first, "b", "note", pitch);
+    expect(both.listings.map((row) => row.replies?.[0].dealer)).toEqual(["Hilltop", "West"]);
+  });
+
+  it("preserves a dated note through a revision, backup and archive with no imaginary sent message", () => {
+    const next = recordDealerReply(offer, "a", "note", "  " + pitch + "  ", sent);
+    const first = next.listings[0];
+    expect(first.messages).toBeUndefined();
+    expect(first.updated).toBe(listing.updated);
+    expect(first.offer).toEqual(listing.offer);
+    expect(first.history).toEqual([]);
+    expect(first.replies).toEqual([{
+      id: expect.any(String), at: sent, kind: "note", note: pitch, dealer: "Hilltop", vehicle: "Civic", reference: "AB123",
+    }]);
+    expect(evidenceAlreadySaved([next], pitch)).toBe("Hilltop");
+    expect(evidenceAlreadySaved([next], "$399/mo")).toBeNull();
+    const edited = updateListing(first, { ...first, dealer: "New name" });
+    const sold = recordDealerReply(withMessage(next, edited), "a", "sold", "Sold Friday.", sent);
+    expect(sold.listings).toEqual([]);
+    expect(evidenceAlreadySaved([sold], pitch)).toBe("New name");
+    const file = backup(sold);
+    expect(JSON.parse(file).version).toBe(7);
+    const restored = restoreOffer(readBackup(file), "a");
+    expect(restored.listings[0].replies?.[1]).toEqual(first.replies?.[0]);
+    expect(restored.listings[0].messages).toBeUndefined();
+    expect(collectFollowUps(restored.listings, due)).toEqual([]);
+    const removed = removeDealerReply(restored, "a", first.replies![0].id);
+    expect(removed.listings[0].replies).toHaveLength(1);
+    expect(backup(removed)).not.toContain("Private reminder");
+    expect(() => removeDealerReply(removed, "a", first.replies![0].id)).toThrow(/no longer/i);
+    expect(() => recordDealerReply(sold, "a", "note", pitch)).toThrow(/active/i);
+  });
+
+  it("keeps open requests, draft, checks, quote time and follow-up dates intact", () => {
+    const waiting = { ...logSent(listing, draft, due, sent), checkLatest: true as const };
+    const original = withMessage(offer, waiting);
+    const next = recordDealerReply(original, "a", "note", pitch);
+    const first = next.listings[0];
+    expect(currentRequest(first)).toEqual(currentRequest(waiting));
+    expect(currentFollowUps([next])).toHaveLength(1);
+    expect(collectFollowUps(next.listings, due)[0]?.kind).toBe("today");
+    expect(first.checkLatest).toBe(true);
+    expect(replyResult(first, "27000")).toBeNull();
+    expect(first.offer).toEqual(listing.offer);
+    expect(recordDealerReply(withMessage(offer, saveDraft(listing, draft)), "a", "note", pitch).listings[0].draft).toEqual(draft);
+    for (const kind of ["confirmed", "withdrawn", "sold"] as const)
+      expect(() => recordDealerReply(original, "a", kind, pitch)).toThrow(/follow-up/i);
+  });
+
+  it("handles a withdrawal deliberately without reactivating a quote or fabricating a follow-up", () => {
+    const confirmed = recordDealerReply(offer, "a", "confirmed", "");
+    expect(confirmed.listings[0].offer).toEqual(listing.offer);
+    const next = recordDealerReply(confirmed, "a", "withdrawn", "Clerical error.");
+    expect(next.listings[0].offer.quote).toBeNull();
+    expect(next.listings[0].history[0].quote.claimed_otd).toBe("27000");
+    expect(next.listings[0].messages).toBeUndefined();
+    expect(() => recordDealerReply(next, "a", "confirmed", "")).toThrow(/price|quote/i);
+    expect(() => recordDealerReply(next, "a", "withdrawn", "")).toThrow(/price|quote/i);
+  });
+
+  it("requires an active personal listing and never silently duplicates, truncates or evicts notes", () => {
+    expect(() => recordDealerReply({ ...offer, id: "sample" }, "a", "note", pitch)).toThrow();
+    expect(() => recordDealerReply(offer, "a", "note", "  ")).toThrow();
+    expect(() => recordDealerReply(offer, "a", "note", "x".repeat(2001))).toThrow();
+    let plan = recordDealerReply(offer, "a", "note", pitch);
+    expect(() => recordDealerReply(plan, "a", "note", pitch + " ")).toThrow(/already/i);
+    const row = plan.listings[0];
+    const reply = row.replies![0];
+    expect(listingSchema.safeParse({ ...row, replies: [reply, reply] }).success).toBe(false);
+    expect(listingSchema.safeParse({ ...row, replies: [{ ...reply, at: "Tuesday" }] }).success).toBe(false);
+    expect(listingSchema.safeParse({ ...row, replies: [{ ...reply, note: " " }] }).success).toBe(false);
+    for (let i = 1; i < 20; i++) plan = recordDealerReply(plan, "a", "note", "Appointment " + i);
+    expect(() => recordDealerReply(plan, "a", "note", "One more")).toThrow(/20/);
+    expect(plan.listings[0].replies?.at(-1)?.note).toBe(pitch);
   });
 });

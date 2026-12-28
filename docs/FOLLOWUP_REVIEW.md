@@ -53,7 +53,7 @@ These are scripted [rechecks of the original scenarios](../frontend/e2e/signing.
 
 ## What earns a second visit
 
-A third reviewer tried two ads, several replies, revisions, saved options and a return visit on a 375 × 667 Chromium viewport. A reply with only a payment led to three pastes and a suggestion to use a screen that required logging an earlier sent request. [#48](https://github.com/mhealy/out-the-door-agent/issues/48) tracks that gap.
+A third reviewer tried two ads, several replies, revisions, saved options and a return visit on a 375 × 667 Chromium viewport. A reply with only a payment led to three pastes and a suggestion to use a screen that required logging an earlier sent request. The [#48](https://github.com/mhealy/out-the-door-agent/issues/48) [replay](../frontend/e2e/dealer-notes.spec.ts) now keeps the original text through the quote check, offer selection and private note. A buyer who skips analysis can paste once and save a note without a server request. The test checks that reminders survive, vehicle conflicts need confirmation, and the note stays off the printout.
 
 The buyer also had two current prices for one car. At $6,000 down over 60 months, $27,554 at 7.9% cost $32,160.38 in total. The higher price of $27,966 at 5.9% cost $31,418.64. The difference is **$741.74** with the simulated payment schedule. The calculator got it right. The reviewer had to leave the quote and retype both prices. [#49](https://github.com/mhealy/out-the-door-agent/issues/49) tracks the path from dealer messages to that decision.
 

@@ -4,6 +4,8 @@ import { useAction, type Commit } from "./actions";
 import {
   currentDraft, currentRequest, latestReply, moveReminder, replyResult, trackedTarget, withMessage,
 } from "./contact";
+import { PrivateReplies } from "./PrivateReplies";
+import { removeDealerReply } from "./dealerNotes";
 import type { Listing, Plan, Sent } from "./model";
 import { useCalendarDay } from "./useCalendarDay";
 import { Alert, dateText, money } from "./ui";
@@ -53,7 +55,6 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
   const [due, setDue] = useState(open?.due ?? "");
   const { run, pending, error } = useAction();
   const today = useCalendarDay("local");
-  if (!entry.draft && !entry.messages?.length) return null;
   function store(next: Listing, message: string) {
     void run(() => commit(withMessage(original, next), message));
   }
@@ -66,14 +67,19 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
       store({ ...entry, draft: undefined }, "Draft discarded.");
     }
   }
-  return <section className="stack correspondence">
+  function forgetReply(id: string) {
+    if (!window.confirm("Delete this private reply? The current quote, reminders and previous backups stay unchanged.")) return;
+    void run(() => commit(removeDealerReply(original, entry.offer.id, id), "Private reply deleted."));
+  }
+  const reply = <button className={open ? "text-btn" : "btn tinted"} disabled={pending} onClick={() => show({
+    kind: "reply", entry, original,
+  })}><MessageSquareReply/>Enter dealer reply</button>;
+  return <section className="stack correspondence screen-only">
     <ReplySummary entry={entry}/>
-    {open && <div className="inset stack">
+    {open ? <div className="inset stack">
       <div className="split">
         <h3><CalendarClock size={18}/>Waiting for a reply</h3>
-        <button className="text-btn" disabled={pending} onClick={() => show({
-          kind: "reply", entry, original,
-        })}><MessageSquareReply/>Enter dealer reply</button>
+        {reply}
       </div>
       <p className="hint">Sent {dateText(open.sentAt)}{trackedTarget(open) ? ` · Asked for ${money(open.target, true)} out the door` : ""}</p>
       <div className="button-line">
@@ -85,7 +91,8 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
           onClick={() => store(moveReminder(entry, due), "Follow-up date updated.")}>Move reminder</button>
       </div>
       <p className="hint">Use Enter dealer reply to confirm terms, close a reminder or archive a sold vehicle.</p>
-    </div>}
+    </div> : <div className="button-line">{reply}</div>}
+    <PrivateReplies replies={entry.replies} pending={pending} remove={forgetReply}/>
     {entry.draft && <details className="disclosure">
       <summary>{draft ? "Saved draft" : "Earlier draft · Offer has changed"} <ChevronDown size={16}/></summary>
       <div className="stack">

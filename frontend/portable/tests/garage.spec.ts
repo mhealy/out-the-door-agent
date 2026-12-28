@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { loadArtifact } from "./offline";
-import { ad, cash } from "../../e2e/firstMessages";
+import { ad, cash, paymentOnly } from "../../e2e/firstMessages";
 import { pricingCase } from "../../e2e/pricingCases";
 
 const quote = [
@@ -408,5 +408,43 @@ test("an offline ad keeps eligibility and a separate cash breakdown needs explic
   await button("I confirmed cash terms").click();
   await expect(button("Check buyer’s order")).toBeVisible();
   await expect(dialog.locator(".check-headline")).toContainText("$27,175");
+  await verify();
+});
+
+test("a private note survives a saved offline copy without a prior sent message", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(ad);
+  await button("Check quote").click();
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Birch");
+  await field("Vehicle").fill("Civic");
+  await button("Save offer").click();
+  const row = page.getByRole("button", { name: /Review Birch/ });
+  await expect(row).toContainText("$24,490");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(paymentOnly);
+  await button("Check quote").click();
+  await button("Save to garage").click();
+  await button("Keep with offer").click();
+  await dialog.getByRole("button", { name: /Birch/ }).click();
+  await dialog.getByRole("button", { name: /Keep as private note/ }).click();
+  await expect(field("Private reply or note")).toHaveValue(paymentOnly);
+  await button("Save private note").click();
+  await expect(dialog).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const file = await (await download).path();
+  const data = JSON.parse(await readFile(file, "utf8"));
+  expect(data.version).toBe(7);
+  expect(data.plan.listings[0].replies[0].note).toBe(paymentOnly);
+  expect(data.plan.listings[0].messages).toBeUndefined();
+  await button("My garage").click();
+  await dialog.locator('input[type="file"]').setInputFiles(file);
+  await button("Restore a copy").click();
+  await row.click();
+  await dialog.getByText("Private replies (1)").click();
+  await expect(dialog.getByText(paymentOnly)).toBeVisible();
   await verify();
 });

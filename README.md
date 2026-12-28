@@ -64,7 +64,12 @@ backup contains the quote only.
 
 **Working from email or ChatGPT?** Open **Inbox** to read saved .eml files,
 or copy a prompt and paste the assistant's reply as an inbox update. Check
-each message before saving. Download a reply as an unsent email draft.
+each message before saving. For a payment pitch or appointment, use
+**Keep with offer** (or **Log reply** with an open follow-up). Choose the
+vehicle and **Keep as private note** to preserve the price and reminders.
+Open any personal offer and choose **Enter dealer reply** to add one
+directly. If you pasted into **Check a quote**, you can use **Keep with offer**
+before submitting the text for analysis. You can also download your own draft as an unsent email.
 The [assistant and email guide](docs/ASSISTANT.md) includes a practice
 update, the optional local MCP tools and their privacy boundaries.
 

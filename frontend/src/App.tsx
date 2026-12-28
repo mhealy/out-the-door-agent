@@ -18,7 +18,7 @@ import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, 
 import { blankPlan, exampleId, type Plan } from "./garage/model";
 import { eligibleTotal, GarageContext, useOfferView, type Garage, type Panel } from "./garage/workspace";
 import { VisitMemory } from "./garage/VisitMemory";
-import { Alert, Pending } from "./garage/ui";
+import { Alert, Pending, useModalNavigation } from "./garage/ui";
 import { CheckIntro, Overview } from "./garage/Overview";
 import { PurchaseDialogs } from "./garage/PurchaseDialogs";
 import { SavedOffers } from "./garage/SavedOffers";
@@ -74,6 +74,7 @@ function CheckedPage({ current, failure, children }: {
 }
 
 function Workspace() {
+  useModalNavigation();
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   const cache = useQueryClient();

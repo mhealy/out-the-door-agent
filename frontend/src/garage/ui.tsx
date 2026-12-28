@@ -45,20 +45,30 @@ export function DealerMark({ listing }: { listing: Listing }) {
   </div>;
 }
 
+// React Router supports one blocker. Keep it above Activity and Suspense
+// so restoring a hidden worksheet can't leave a stale blocker behind.
+// Native dialogs close on layout cleanup. Only the open dialog gets Back,
+// with the same busy and unsaved-work handling as Escape.
+export function useModalNavigation() {
+  const target = useRef<HTMLDialogElement | null>(null);
+  const blocker = useBlocker(({ historyAction }) => {
+    if (historyAction !== "POP") return false;
+    target.current = document.querySelector<HTMLDialogElement>("dialog.modal[open]");
+    return !!target.current;
+  });
+  useEffect(() => {
+    if (blocker.state !== "blocked" || !target.current) return;
+    const dialog = target.current;
+    target.current = null;
+    blocker.reset();
+    if (dialog.open) dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+  }, [blocker]);
+}
+
 export function Modal({ title, eyebrow, onClose, onBack = onClose, children, wide = false, busy = false, dirty = false }: {
   title: string; eyebrow?: string; onClose: () => void; onBack?: () => void;
   children: ReactNode; wide?: boolean; busy?: boolean; dirty?: boolean;
 }) {
-  // The router restores the underlying location on Back. Don't add
-  // entries for individual dialogs or put any draft data into history.
-  const blocker = useBlocker(({ historyAction }) => historyAction === "POP");
-  const handled = useRef<typeof blocker | null>(null);
-  useEffect(() => {
-    if (blocker.state !== "blocked" || handled.current === blocker) return;
-    handled.current = blocker;
-    blocker.reset();
-    if (!busy) onBack();
-  }, [blocker, busy, onBack]);
   useEffect(() => {
     if (!dirty && !busy) return;
     const guard = (event: BeforeUnloadEvent) => {

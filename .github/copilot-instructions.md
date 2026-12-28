@@ -1,0 +1,1 @@
+Follow [AGENTS.md](../AGENTS.md). Start with the [GitHub backlog](https://github.com/mhealy/out-the-door-agent/issues/37) and the relevant issue, handoff and open pull request. Use [CONTRIBUTING.md](../CONTRIBUTING.md) to leave the next contributor the decision, verification and next action.

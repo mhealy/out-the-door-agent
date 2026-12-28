@@ -378,7 +378,13 @@ Read the resulting aggregate JSON as follows.
 ### Reproduce the offline checks
 
 From `backend/` with the test dependencies installed, run the default
-`python -m pytest`. From `frontend/` with Playwright's Chromium available,
+`python -m pytest`. For an optional capacity check use
+`python -m tests.inventory_capacity`. It generates two fictional 5,000-row
+files in memory, checks the display limit and exact-car lookup, prints
+local timings and compares each preview with a full rerun across 750
+seeded searches. Timings omit the network and browser.
+
+From `frontend/` with Playwright's Chromium available,
 run the following commands.
 
 ```sh

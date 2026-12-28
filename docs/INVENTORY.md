@@ -319,6 +319,62 @@ existing offer. Report only aggregate counts, sources, timestamps, limitations
 and reproducible synthetic cases in [#50](https://github.com/mhealy/out-the-door-agent/issues/50).
 Do not extrapolate a one-store sample to nationwide coverage.
 
+### Compare two approved snapshots locally
+
+The optional command below reads two independent files and a trial
+description. It never installs them, writes to the garage, reaches a provider
+or prints listing details. Use only material you are allowed to compare.
+Keep source files, filters and any real output outside the repository.
+
+Rehearse from `backend/` with the supplied fictional files.
+
+```sh
+python -m app.inventory_pilot ../docs/inventory/fictional-export.csv \
+  ../docs/inventory/fictional-reference.csv \
+  --map ../docs/inventory/example-map.json \
+  --trial ../docs/inventory/fictional-trial.json
+```
+
+One usable vehicle agrees between the files. One eligible reference vehicle
+is missing from the export. One other ad still looks active despite the
+reference marking that car sold. That pair also has a price and eligibility
+difference. Those counts overlap. The $0.0015 total is a fictional input.
+
+For a real trial, align the area, time, dealer location IDs, units and
+coverage of both files first. The second file should come independently
+from the dealer. Use `--reference-map` if it also needs a column mapping.
+Do not use the candidate as its own reference. The command refuses the same
+file twice, unreadable rows and invalid settings. Independently confirm how
+the files were created, including any pagination or omissions.
+
+Copy the [trial settings](inventory/fictional-trial.json) privately. Set
+`as_of` to an ISO timestamp with timezone and `filters` to the agreed
+[search fields](../backend/app/domain/dealer_search.py). Omit
+`total_cost_usd` when unknown. Otherwise include all actual charges as
+a decimal string with up to four fraction digits. Use an advertised cap
+for this test. A required written total cannot be established by two ads.
+
+Read the resulting aggregate JSON as follows.
+
+- The two summaries count exact repeats before screening. Price, date and
+  status counts describe distinct observations. `seller_vin_pairs` requires
+  both identifiers. Ambiguous pairs include any collision on a seller’s
+  listing ID, VIN or stock. A shared VIN at another store is a separate pair.
+- `paired` includes ambiguous pairs. Detailed differences compare only
+  pairs clear on both sides. Missing evidence is reported separately.
+  `stock_with_different_vin` checks the reverse direction using the same
+  seller and stock with one known VIN per side.
+- `verified_usable` counts clear pairs meeting every selected hard filter
+  on both sides, with current listed status, matching year, make, model,
+  trim, condition, dealer ZIP and unconditional price. Stock numbers
+  and certification must agree when both files report them. This excludes
+  some worthwhile leads. It cannot prove a car is still available.
+- Compare that count with `reference.usable_pairs`. Only reference pairs
+  absent from the candidate count as `usable_reference_missing`. Investigate
+  discrepancies individually before drawing conclusions about accuracy.
+  `cost_per_verified_usd` is null without a supplied cost or usable match.
+  Otherwise the report divides by verified pairs, rounded to eight places.
+
 ### Reproduce the offline checks
 
 From `backend/` with the test dependencies installed, run the default

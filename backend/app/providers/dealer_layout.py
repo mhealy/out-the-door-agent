@@ -99,12 +99,16 @@ def _distinct(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
-def read_layout(path: Path) -> DealerLayout:
+def read_config(path: Path) -> object:
+    """Local operator configuration with bounded size and distinct keys."""
     if not path.is_file():
-        raise ValueError("No mapping file.")
+        raise ValueError("No configuration file.")
     with path.open("rb") as stream:
         data = stream.read(_MAX_LAYOUT + 1)
     if len(data) > _MAX_LAYOUT:
-        raise ValueError("Mapping too large.")
-    value = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_distinct)
-    return DealerLayout.model_validate(value)
+        raise ValueError("Configuration too large.")
+    return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_distinct)
+
+
+def read_layout(path: Path) -> DealerLayout:
+    return DealerLayout.model_validate(read_config(path))

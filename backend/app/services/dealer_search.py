@@ -350,14 +350,15 @@ def _alternatives(
     )
 
 
-def search_ads(
+def screen_ads(
     ads: list[Ad],
     f: Filters,
     now: datetime,
     *,
     example_totals: dict[str, Decimal] | None = None,
     reviewing: Ad | None = None,
-) -> Results:
+) -> tuple[list[Candidate], int]:
+    """Screen the full set and return the number of exact repeats removed."""
     # Only collapse exact repeats. Two stores can reuse a stock number and
     # two dealers can advertise a single VIN. Conflicts must remain visible.
     unique = {ad.model_dump_json(): ad for ad in ads}.values()
@@ -384,6 +385,20 @@ def search_ads(
             shared_vin=bool(ad.vin and len(sellers[ad.vin]) > 1),
         )
         candidates.append(row)
+    return candidates, len(ads) - len(unique)
+
+
+def search_ads(
+    ads: list[Ad],
+    f: Filters,
+    now: datetime,
+    *,
+    example_totals: dict[str, Decimal] | None = None,
+    reviewing: Ad | None = None,
+) -> Results:
+    candidates, repeated = screen_ads(
+        ads, f, now, example_totals=example_totals, reviewing=reviewing
+    )
     counts: dict[Group, int] = {group: 0 for group in GROUPS}
     rows = []
     candidates.sort(key=_rank)
@@ -403,8 +418,8 @@ def search_ads(
     return Results(
         rows=rows,
         counts=counts,
-        repeated=len(ads) - len(unique),
-        distinct_vins=len({ad.vin for ad in unique if ad.vin}),
+        repeated=repeated,
+        distinct_vins=len({ad.vin for ad in ads if ad.vin}),
         alternatives=alternatives,
         catalog=model_groups(candidates)
         if not (f.choices or f.reference or reviewing)

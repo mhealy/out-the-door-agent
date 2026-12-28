@@ -23,6 +23,9 @@ test("start with an ad ceiling, ask about a specific lead and change only the ra
   await expect(page.getByText(/fictional listings/i).first()).toBeVisible();
   await expect(listing(page, "Brookside")).toContainText("Ad fits");
   await expect(listing(page, "Summit")).toContainText(/Confirm heated seats/i);
+  await page.getByRole("button", { name: /^Ruled out / }).click();
+  await expect(listing(page, "North Bend N-125")).toContainText("You asked for model year 2026 and trim Touring.");
+  await page.getByRole("button", { name: /^All leads / }).click();
   await expect(listing(page, "Copper Hill")).toContainText("Trade-in required");
   await expectAccessible(page);
   await button(page, "Out the door").click();

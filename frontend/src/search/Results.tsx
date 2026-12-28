@@ -33,7 +33,7 @@ export function ListingFacts({ row, filters }: { row: Candidate; filters: Filter
     ["Vehicle", identity(ad)], ["Dealer", [ad.dealer, ad.city, ad.state, ad.dealer_zip].filter(Boolean).join(" · ")],
     ["Reference", referenceLine(ad)], ["Advertised", ad.price ? money(ad.price) + " · " + priceTerms(ad) : "Price unknown"],
     ["MSRP", ad.msrp ? money(ad.msrp) : null], ["Example written total", row.example_total && money(row.example_total)],
-    ["Location", distance(ad) + (ad.distance_basis === "zip" ? " between ZIP areas" : ad.distance_basis === "location" ? " from ZIP area to listing" : "")],
+    ["Location", distance(ad, filters.radius) + (ad.distance_basis === "zip" ? " between ZIP areas" : ad.distance_basis === "location" ? " from ZIP area to listing" : "")],
     ["Status", availability[ad.availability]], ["Source update", ad.updated_at ? dateTimeText(ad.updated_at) : "No update date"],
     ["Colors", (ad.exterior || "Unknown exterior") + " · " + (ad.interior || "Unknown interior")],
     ["Listed equipment", ad.features.join(", ") || "Unreported"],
@@ -101,7 +101,7 @@ function ResultCard({ row, report, filters, pick, picked, full, review, plan }: 
           </div>
         </div>
         <p className="find-dealer"><strong>{ad.dealer || "Seller unknown"}</strong>
-          <span><MapPin aria-hidden size={15}/>{distance(ad)}</span>
+          <span><MapPin aria-hidden size={15}/>{distance(ad, filters.radius)}</span>
         </p>
         <p className="find-meta">{identity(ad)}</p>
       </div>

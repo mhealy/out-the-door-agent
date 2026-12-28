@@ -165,6 +165,37 @@ def test_alternatives_are_not_a_cartesian_product():
     assert evaluate(ad(make="Briar", model="Coast"), criteria, NOW).group == "match"
 
 
+@pytest.mark.parametrize(
+    ("choice", "required"),
+    [
+        ({"trim": "SEL"}, "trim SEL"),
+        ({"model": "Cove Plus"}, "model Cove Plus"),
+        ({"make": "Briar"}, "make Briar"),
+        ({"min_year": 2027, "max_year": 2027}, "model year 2027"),
+        ({"min_year": 2027}, "model year 2027 or newer"),
+        ({"max_year": 2024}, "model year 2024 or older"),
+        ({"min_year": 2023, "max_year": 2024}, "model year 2023–2024"),
+        ({"max_year": 2024, "trim": "SEL"}, "model year 2024 or older and trim SEL"),
+    ],
+)
+def test_rule_out_explains_only_the_incompatible_parts_of_a_choice(choice, required):
+    row = evaluate(ad(), filters(choices=[choice]), NOW)
+    assert row.conflicts == [f"You asked for {required}."]
+
+
+def test_choice_explanations_do_not_mix_paired_alternatives_or_unknowns():
+    f = filters(choices=[{"max_year": 2025, "trim": "Touring"}, {"trim": "Limited"}])
+    row = evaluate(ad(), f, NOW)
+    assert row.conflicts == [
+        "Choice 1 requires model year 2025 or older. Choice 2 requires trim Limited."
+    ]
+    uncertain = evaluate(ad(trim=None), f, NOW)
+    assert not uncertain.conflicts and uncertain.missing == ["Confirm trim."]
+    f = filters(choices=[{"max_year": 2025}, {"trim": "Limited"}])
+    unknown = evaluate(ad(year=None, trim=None), f, NOW)
+    assert "Confirm year for choice 1 or trim for choice 2." in unknown.missing
+
+
 def test_absence_needs_direct_evidence_and_features_use_word_aliases():
     f = filters(required=["AWD"], avoided=["sunroof"], preferred=["Apple CarPlay"])
     row = ad(features=["All-wheel drive", "CarPlay"])

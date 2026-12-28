@@ -28,32 +28,64 @@ GROUPS: tuple[Group, ...] = ("match", "check", "outside")
 DISPLAY_LIMIT = 60  # Per group. Count everything, including ads beyond the display cap.
 
 
-def _choice_gaps(ad: Ad, choice: VehicleChoice) -> list[str] | None:
-    gaps = []
+def _years(first: int | None, last: int | None) -> str:
+    if first and last:
+        return str(first) if first == last else f"{first}–{last}"
+    return f"{first} or newer" if first else f"{last} or older"
+
+
+def _choice_evidence(ad: Ad, choice: VehicleChoice) -> tuple[list[str], list[str]]:
+    gaps: list[str] = []
+    differences: list[str] = []
+    first, last = choice.min_year, choice.max_year
+    if not ad.year and (first or last):
+        gaps.append("year")
+    elif ad.year and not (first or 0) <= ad.year <= (last or 2100):
+        differences.append("model year " + _years(first, last))
     for field in ("make", "model", "trim"):
         expected = getattr(choice, field)
         actual = getattr(ad, field)
         if expected and not actual:
             gaps.append(field)
         elif expected and actual.casefold() != expected.casefold():
-            return None
-    if not ad.year and (choice.min_year or choice.max_year):
-        gaps.append("year")
-    elif ad.year and not (choice.min_year or 0) <= ad.year <= (choice.max_year or 2100):
-        return None
-    return gaps
+            differences.append(f"{field} {expected}")
+    return gaps, differences
+
+
+def _join(items: list[str]) -> str:
+    if len(items) < 3:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + ", and " + items[-1]
 
 
 def _vehicle(ad: Ad, choices: list[VehicleChoice]) -> tuple[list[str], list[str]]:
     if not choices:
         return [], []
-    possibilities = [_choice_gaps(ad, x) for x in choices]
-    if [] in possibilities:
-        return [], []
-    unresolved = {name for gaps in possibilities if gaps for name in gaps}
+    # Keep each alternative intact in the explanation as well as the test.
+    # A previous model year can only help when the other requirements agree.
+    unresolved: dict[str, int] = {}
+    conflicts = []
+    for number, choice in enumerate(choices, 1):
+        gaps, differences = _choice_evidence(ad, choice)
+        if differences:
+            prefix = (
+                "You asked for" if len(choices) == 1 else f"Choice {number} requires"
+            )
+            conflicts.append(f"{prefix} {_join(differences)}.")
+        elif gaps:
+            unresolved.setdefault(_join(gaps), number)
+        else:
+            return [], []
     if unresolved:
-        return ["Confirm " + ", ".join(sorted(unresolved)) + "."], []
-    return [], ["Different year, make, model or trim."]
+        needed = (
+            next(iter(unresolved))
+            if len(unresolved) == 1
+            else " or ".join(
+                f"{fields} for choice {i}" for fields, i in unresolved.items()
+            )
+        )
+        return [f"Confirm {needed}."], []
+    return [], [" ".join(conflicts)]
 
 
 def _distance_limit(ad: Ad, f: Filters) -> bool:
@@ -307,8 +339,8 @@ def _alternatives(
         elif older and ad.year and ad.year == older.min_year:
             # A single mismatch may combine a year, model and trim. Verify
             # the entire choice before claiming the older car becomes a lead.
-            gaps = _choice_gaps(ad, older)
-            if gaps is not None:
+            gaps, differences = _choice_evidence(ad, older)
+            if not differences:
                 moves["year", ad.year].append((row, "check" if gaps else target))
         elif required:
             for name in required.keys() & set(map(feature_name, ad.absent_features)):

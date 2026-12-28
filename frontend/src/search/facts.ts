@@ -9,12 +9,17 @@ export const availability = {
 };
 export const groupText = { match: "Matches", check: "Needs proof", outside: "Ruled out" };
 
-export function distance(ad: Ad) {
+export function distance(ad: Ad, radius: number) {
   const miles = ad.distance_miles;
   if (miles === null) return "Distance unknown";
   if (ad.distance_basis === "sample") return miles + " mi";
   if (miles === 0 && ad.distance_basis === "zip") return "Same ZIP area";
-  return "≈ " + (miles < 0.1 ? "<0.1" : miles.toFixed(1)) + " mi";
+  if (miles < 0.1) return "<0.1 mi";
+  const rounded = miles.toFixed(1);
+  if (Number(rounded) === radius && miles !== radius) {
+    return (miles > radius ? "Just over " : "Just under ") + radius + " mi";
+  }
+  return "≈ " + rounded + " mi";
 }
 
 export function identity(ad: Ad) {

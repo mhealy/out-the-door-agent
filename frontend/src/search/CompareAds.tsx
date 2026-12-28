@@ -29,7 +29,7 @@ export default function CompareAds({ list, filters, close, sample }: {
     ["Written total", (row) => row.example_total ? money(row.example_total) + " (example)" : "Not supplied"],
     ...priorities(filters),
     ["Vehicle", (row) => vehicle(row.ad)], ["Reference", (row) => referenceLine(row.ad) || "Unreported"],
-    ["Distance", (row) => distance(row.ad)],
+    ["Distance", (row) => distance(row.ad, filters.radius)],
     ["Location", (row) => [row.ad.city, row.ad.state, row.ad.dealer_zip].filter(Boolean).join(" · ") || "Unknown"],
     ["Details", (row) => identity(row.ad)],
     ["Interior", (row) => row.ad.interior || "Unknown"],

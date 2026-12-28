@@ -7,7 +7,7 @@ import { reviewOffers } from "../garage/paymentOptions";
 import { candidateSchema, readResults, type Candidate, type Review } from "./api";
 import { addToPurchase, duplicates, importListing, priceTerms, questionChanges } from "./listings";
 import { sortShown } from "./sort";
-import { feeRoom } from "./facts";
+import { distance, feeRoom } from "./facts";
 import { initialSearch } from "./filters";
 
 const now = "2026-12-23T11:45:00Z";
@@ -32,6 +32,17 @@ function ready(changes: Partial<Candidate["ad"]> = {}): Review {
 }
 const original = () => ({ ...blankPlan(), name: "Our next car" });
 const searched = () => importListing("dealer", ready(), "Check stock S-216 please.");
+
+it("keeps the direction of the radius test visible when a ZIP estimate rounds to the limit", () => {
+  const measure = (miles: number | null) => distance(ready({ distance_miles: miles }).candidate!.ad, 25);
+  expect(measure(25.00001)).toBe("Just over 25 mi");
+  expect(measure(24.99999)).toBe("Just under 25 mi");
+  expect(measure(25)).toBe("≈ 25.0 mi");
+  expect(measure(24.93)).toBe("≈ 24.9 mi");
+  expect(measure(0)).toBe("Same ZIP area");
+  expect(measure(0.004)).toBe("<0.1 mi");
+  expect(measure(null)).toBe("Distance unknown");
+});
 
 describe("permissioned search handoff", () => {
   it("creates a fresh attributed listing with an editable, unsent request and no quote", () => {

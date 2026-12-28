@@ -9,10 +9,11 @@ from app.services.quote_excerpts import DealerText
 _AMOUNT = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?"
 _PERCENT = r"\d{1,3}(?:\.\d{1,4})? *%"
 _PRICE = r"(?:otd|out[ -]the[ -]door|drive[ -]away|total|amount|quote|prices?|pricing)"
+_INSPECTION = r"(?:(?:(?:state|mandatory|smog|safety|vehicle|emissions?) )?inspection|(?:smog|emissions?) (?:test|check))"
 _CHARGE = (
     r"(?:(?:(?:all |your own |their own |our |the |your |new )?(?:applicable |actual |final |required )?)"
     r"(?:(?:(?:state and local|state|local|county|city)(?: sales)?|sales|use|government|dmv|dealer) )?"
-    r"(?:tax(?:es)?|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
+    rf"(?:(?:excise )?tax(?:es)?|{_INSPECTION}|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
     r"registration|license(?: plates?)?|ttl|tt&l|admin|processing|doc(?:umentation)?\.?|"
     r"d&h|shipping|handling|service charge|markup|market adjustment|(?:dealer |retail )?prep)"
     r"(?: (?:fees?|charges?))?|(?:dealer[ -])?installed (?:options|accessories|extras|gps))"
@@ -24,6 +25,24 @@ _EXCLUDED = re.compile(
     rf"\b(?:(?:the |this |your |all )?{_PRICE} (?:listed |shown |advertised )?)?"
     rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)?(?: not|n't) include|before|plus) (?:{_AMOUNT} )?{_CHARGE}|"
     rf"{_CHARGES} (?:(?:is|are) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))\b",
+    re.IGNORECASE,
+)
+# "Freight isn't in the selling price" is different from "freight isn't
+# in the numbers above". The former may still be a line in the total.
+_FIGURES = (
+    r"(?:(?:this|these|the|that|those|your|our) )?(?:(?:above|quoted|final|written) )?"
+    r"(?:figures?|numbers?|totals?|quote|otd|out[ -]the[ -]door|price|amount|invoice)"
+)
+_COMPONENT = re.compile(
+    r"\b(?:(?:selling|sale|sticker|car|vehicle|advertised|list) price|msrp|subtotal) $",
+    re.IGNORECASE,
+)
+_MISSING = re.compile(
+    rf"\b(?:{_CHARGES} (?:(?:is|are|was|were)(?: not|n't)|not) "
+    rf"(?:(?:(?:included|factored) )?in|part of) {_FIGURES}|"
+    rf"(?:(?:have|has|had)(?: not|n't) (?:yet )?(?:added|included|put|factored in)|"
+    rf"(?:do|does|did)(?: not|n't) (?:add|include|put|factor in)) {_CHARGE}"
+    rf"(?= *[.!?;,]|$| yet\b| (?:in|into|to|on) (?:there\b|{_FIGURES}\b)))\b",
     re.IGNORECASE,
 )
 _DEFERRED = re.compile(
@@ -78,7 +97,10 @@ _ESTIMATE = re.compile(
     r"(?:subject to change|may (?:vary|change)|(?:an )?(?:estimat(?:es?|ed)|approximat(?:e|ion))|recalculated|"
     r"based on (?:zip|postal code) [\d-]+ and subject to change)|"
     r"registration address and may (?:vary|change)|"
-    rf"estimat(?:e|ed) (?:only|{_PRICE}|{_CHARGE}))\b",
+    rf"estimat(?:e|ed) (?:only|{_PRICE}|{_CHARGE})|"
+    rf"(?:this|that|these numbers|these figures|{_PRICE}|{_CHARGE}) (?:is|are) "
+    r"(?:(?:only|just|still) )?(?:a |an )?(?:ballpark|rough estimate|estimate)|"
+    rf"ballpark (?:figure for )?(?:{_PRICE}|{_CHARGE}))\b",
     re.IGNORECASE,
 )
 _PERCENT_CHARGE = re.compile(
@@ -126,6 +148,7 @@ def coverage_questions(
     """Keep evidence as written. Never add an estimated charge to the worksheet."""
     for pattern in (
         _EXCLUDED,
+        _MISSING,
         _DEFERRED,
         _EXTRA,
         _ESTIMATE,
@@ -142,24 +165,29 @@ def coverage_questions(
                 continue
             if _DENIAL.search(prefix):
                 continue
+            if pattern is _MISSING and _COMPONENT.search(prefix):
+                continue
             detail = "The fine print may exclude taxes, fees or other required costs."
             topic: CostTopic | None = None
             if pattern is _ESTIMATE:
                 detail = "The written total is described as an estimate."
-            elif pattern is _PERCENT_CHARGE:
+            if pattern is _PERCENT_CHARGE:
                 topic = "percentage"
                 detail = "A percentage fee may be extra. Confirm its dollar amount and whether the total includes it."
             elif pattern is _RECURRING:
                 topic = "recurring"
                 detail = "A required membership or subscription may add ongoing costs. Ask for the total commitment and cancellation terms."
+            elif re.search(rf"\b{_INSPECTION}\b", match[0], re.IGNORECASE):
+                topic = "inspection"
+                detail = "A required inspection may cost extra."
             elif re.search(
-                r"\b(?:tax(?:es)?|title|registration|plates?|ttl|tt&l|dmv)\b",
-                match[0],
+                r"\b(?:tax(?:es)?|title|registration|plates?|ttl|tt&l|dmv|zip|postal code)\b",
+                source.excerpt(match) if pattern is _ESTIMATE else match[0],
                 re.IGNORECASE,
             ):
                 topic = "tax"
             elif re.search(
-                r"\b(?:shipping|freight|(?<!at )(?<!upon )(?<!on )delivery|d&h)\b",
+                r"\b(?:shipping|freight|destination|(?<!at )(?<!upon )(?<!on )delivery|d&h)\b",
                 match[0],
                 re.IGNORECASE,
             ):

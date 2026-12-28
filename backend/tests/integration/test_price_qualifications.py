@@ -325,7 +325,9 @@ def test_manually_identified_financing_quote_rechecks_restrictions_in_evidence()
         (FINANCE + " Valid through 2025-12-31.", False),
     ],
 )
-def test_order_review_is_available_only_for_a_simple_financing_condition(text, can_review):
+def test_order_review_is_available_only_for_a_simple_financing_condition(
+    text, can_review
+):
     quote = read_local(text).quote
     assert not quote.reviewed
     for reviewed in (False, True):
@@ -383,3 +385,174 @@ def test_same_terms_and_negated_fees_are_not_new_restrictions(footer):
     row = decision(BASE, footer).results[0]
     assert not row.restrictions
     assert row.rank == 1
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "The selling price is net of the $1,500 deposit.",
+        "The dealer has already netted your down payment from the price.",
+        "Your cash down has already been netted out of that amount.",
+        "We've taken your $500 deposit off the vehicle price.",
+        "We took your deposit of $500 out before printing this quote.",
+        "Your down payment was subtracted from the out-the-door number.",
+        "Dealer price after subtracting your cash down.",
+        "The deposit is already reflected in that total.",
+        "We've netted the trade allowance out of this quote.",
+        "We haven't applied your deposit yet. We did deduct your cash down.",
+        "The loan is separate, but we did subtract your deposit.",
+        "We didn't subtract the trade. We netted out your deposit instead.",
+        "We have not yet deducted the deposit, but the advertised price already credits your cash down.",
+    ],
+)
+def test_netted_contribution_prevents_a_second_deduction(footer):
+    for source in (BASE, FINANCE):
+        row = withheld(source, footer, "partial_total")
+        assert not row.finance_review
+        assert read_local(source + "\n" + footer).fine_print
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "We have not yet subtracted your $500 deposit.",
+        "We haven’t deducted your refundable deposit from the vehicle price.",
+        "We didn't subtract your $1,500 cash down.",
+        "Your deposit hasn't been netted out of this price.",
+        "We have not applied your down payment to this worksheet.",
+        "We never deducted the trade allowance.",
+        "We have not credited your deposit toward the selling price.",
+        "The separate loan balance is after your down payment.",
+        "The total is before your cash down.",
+        "A deposit will be credited to the balance at delivery.",
+    ],
+)
+def test_undiscounted_price_is_usable_before_a_buyer_contribution(footer):
+    cash = decision(BASE, footer).results[0]
+    assert cash.rank == 1, cash.issues
+    finance = decision(FINANCE, footer).results[0]
+    assert finance.finance_price == 30100, finance.issues
+
+
+@pytest.mark.parametrize(
+    ("footer", "topic", "keyword"),
+    [
+        ("The OTD is only a ballpark pending confirmation of tax.", "tax", "tax"),
+        ("This is an estimate until I get your ZIP.", "tax", "tax"),
+        ("We haven't included your local sales tax in the total yet.", "tax", "tax"),
+        ("I have not yet added the county excise tax.", "tax", "tax"),
+        ("City sales tax isn't part of that figure.", "tax", "tax"),
+        (
+            "Selling price doesn't include tax. We haven't added county tax to the total.",
+            "tax",
+            "tax",
+        ),
+        ("This out-the-door price doesn't include local tax.", "tax", "tax"),
+        ("Freight is not included in these figures.", "delivery", "freight"),
+        (
+            "We didn't include the destination fee in that number.",
+            "delivery",
+            "freight",
+        ),
+        (
+            "The safety inspection will be billed separately.",
+            "inspection",
+            "inspection",
+        ),
+        ("The emissions test is extra.", "inspection", "inspection"),
+        ("Smog check isn't in the quoted total.", "inspection", "inspection"),
+        (
+            "We already netted the refundable deposit out.",
+            "deposit_basis",
+            "before any deposit",
+        ),
+        ("You've got our members’ price.", "membership", "membership"),
+        ("The member-only pricing applies here.", "membership", "membership"),
+        ("Please show your membership card to qualify.", "membership", "membership"),
+        ("That figure includes your private offer.", "private_offer", "code"),
+        ("Your targeted offer has been applied.", "private_offer", "code"),
+        ("Price requires a valid offer code.", "private_offer", "code"),
+        ("We already used your personal offer code.", "private_offer", "code"),
+    ],
+)
+def test_a_held_price_gives_the_buyer_a_specific_question(footer, topic, keyword):
+    for basis in (BASE, FINANCE):
+        reason = (
+            "conditional"
+            if topic in {"membership", "private_offer"}
+            else "partial_total"
+        )
+        first = withheld(basis, footer, reason)
+        question = next(i for i in first.issues if i.code == reason)
+        assert question.topic == topic
+        assert keyword in question.request.lower()
+        assert footer not in question.request
+        assert not first.finance_review
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "No special offer code needed.",
+        "No matching offer code is required.",
+        "No private offer is included.",
+        "Price does not require a valid offer code.",
+        "No membership card is required to qualify.",
+        "We haven’t applied any private offer.",
+        "Sticker price doesn't include state taxes. Tax is in the total.",
+        "The car price doesn't include fees. They are in the total.",
+        "We didn't apply your private offer. You can use it later.",
+        "There’s no need for a membership card here.",
+        "The $600 employee incentive isn't included in this quote.",
+        "You can ask about a military rebate. It would be extra savings.",
+        "The loyalty discount is not part of this price.",
+        "The member discount isn't in this price.",
+        "The inspection fee is already in these figures.",
+        "No emissions test required.",
+        "An optional inspection is billed separately.",
+        "We included the mandatory inspection and freight.",
+        "Freight isn’t in the selling price. It’s in the total.",
+        "We haven't added optional delivery to the quote.",
+        "We didn't include the optional inspection.",
+        "We have already added all county taxes.",
+        "The trade estimate is a ballpark until you come in.",
+        "Your loan payment is a ballpark based on your credit.",
+        "This is not a ballpark. It’s final.",
+        "No minimum amount to finance.",
+        "There is no minimum loan amount.",
+    ],
+)
+def test_unrelated_estimates_and_excluded_benefits_are_not_conditions(footer):
+    cash = decision(BASE, footer).results[0]
+    assert cash.rank == 1, cash.issues
+    finance = decision(FINANCE, footer).results[0]
+    assert finance.finance_price == 30100, finance.issues
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "No offer code needed. We already used your private offer.",
+        "Your private offer isn't included, but the price assumes a valid loyalty discount.",
+        "No private offer code required. This is our members' price.",
+        "A military rebate isn't included in this price. Your employee pricing is.",
+        "A military rebate isn't included in this price unless you qualify. This number includes a loyalty rebate.",
+        "The discount isn't in the original ad. It is a military rebate.",
+    ],
+)
+def test_disclaiming_one_benefit_does_not_disclaim_another(footer):
+    assert "other" in withheld(BASE, footer, "conditional").restrictions
+
+
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "Minimum amount to finance is $15,000.",
+        "Minimum amount to be financed is $15,000.",
+        "You must finance a minimum of $10,000.",
+    ],
+)
+def test_mandatory_borrowing_is_a_price_condition_even_with_an_earlier_denial(footer):
+    for basis in (BASE, FINANCE):
+        first = withheld(basis, footer, "finance_terms")
+        assert "finance" in first.restrictions

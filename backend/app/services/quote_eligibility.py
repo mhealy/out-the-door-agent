@@ -6,6 +6,7 @@ additional constraints that matter only when entering a dealer loan scenario.
 
 import re
 
+from app.domain.buyer import CostTopic
 from app.services.quote_adjustments import TERM_VALUE
 
 _COUNT = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
@@ -38,7 +39,7 @@ _BORROWING_RULE = re.compile(
     r"no (?:pay[ -]?off|prepayment|refinancing) (?:within|before|until|for)|"
     r"early pay[ -]?off (?:requires?|results in|triggers?)|only (?:be )?paid in full after|"
     rf"{_SCORE}|(?:loan )?(?:origination|processing) (?:fees?|surcharges?)|"
-    rf"(?:min(?:imum)?|max(?:imum)?)\.? (?:loan(?: amount)?|(?:amount )?financed|financing|down payment|cash down|term|"
+    rf"(?:min(?:imum)?|max(?:imum)?)\.? (?:loan(?: amount)?|(?:amount )?financed|amount to (?:finance|be financed)|financing|down payment|cash down|term|"
     r"(?:of )?(?:\d+|[a-z]{3,8}) (?:monthly )?(?:payments?|months?))|"
     rf"(?:must finance|financing (?:is )?required|finance for|finance at|borrow at least) "
     rf"(?:(?:for|at|at least|a minimum of) )?{TERM_VALUE}|"
@@ -106,3 +107,36 @@ _QUALIFIED = re.compile(
 
 def disputed_benefit(text: str) -> re.Match[str] | None:
     return _DISPUTED_BENEFIT.search(text) or _QUALIFIED.search(text)
+
+
+# Require an applied benefit or an explicit qualification. An optional
+# invitation to ask about a code or card is not itself a restriction.
+_MEMBERSHIP = re.compile(
+    r"\b(?:(?<!no )(?<!without )(?<!not )members?'?(?:[ -]only)? (?:price|pricing)|"
+    r"(?:bring|show|present|provide) (?:[\w-]+ ){0,5}membership (?:card|id) (?:to|for)|"
+    r"(?:membership|member) (?:id|card) (?:is )?(?:required|needed) to qualify|"
+    r"(?:only|exclusively) for members)\b",
+    re.IGNORECASE,
+)
+_OFFER = r"(?:(?:private|personal|targeted|exclusive) (?:offer|coupon)(?: code)?|(?:offer|incentive|coupon) code)"
+_PRIVATE_OFFER = re.compile(
+    rf"\b(?:(?<!not )(?<!didn't )(?<!never )(?:applied|used|includes?|reflects?|requires?|assumes?|depends on|after) "
+    rf"(?:(?:your|the|a) )?(?:valid |matching )?(?:{TERM_VALUE} )?{_OFFER}|"
+    rf"{_OFFER} (?:(?:has been|was|is) )?(?:already )?(?:included|applied|used|pending|required|needed)|"
+    rf"(?:need|must have|must provide) (?:a |your )?(?:matching |valid )?{_OFFER} to qualify)\b",
+    re.IGNORECASE,
+)
+_DECLINED = re.compile(
+    r"\b(?:no|without|not) (?:(?:a|any|special|valid|matching|private) ){0,2}$",
+    re.IGNORECASE,
+)
+
+
+def personal_price(text: str) -> tuple[CostTopic, re.Match[str]] | None:
+    for pattern in (_MEMBERSHIP, _PRIVATE_OFFER):
+        for match in pattern.finditer(text):
+            if not _DECLINED.search(text[max(0, match.start() - 36) : match.start()]):
+                return (
+                    "membership" if pattern is _MEMBERSHIP else "private_offer"
+                ), match
+    return None

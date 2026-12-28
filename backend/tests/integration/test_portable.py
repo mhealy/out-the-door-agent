@@ -1,6 +1,7 @@
 """Compare the local browser adapter with the public buyer API."""
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -183,3 +184,85 @@ def test_portable_missing_gps_charge_survives_a_balanced_total():
     row = report["results"][0]
     assert row["difference"] == "0" and row["rank"] is None
     assert "GPS $899 (required)." in row["issues"][0]["excerpts"]
+
+
+FOLLOWUP = json.loads(
+    (Path(__file__).parent / "examples" / "buyer_review_followup.json").read_text()
+)
+
+
+def _checked_source(name, message):
+    reading = check("/buyer/read", {"mode": "local", "text": message})
+    return {
+        "id": name,
+        "reference": reading["reference"] or "",
+        "quote": reading["quote"] | {"reviewed": True},
+    }
+
+
+@pytest.mark.parametrize(
+    "case", FOLLOWUP["pairs"] + FOLLOWUP["contributions"], ids=lambda row: row["id"]
+)
+def test_followup_decisions_in_both_editions(case):
+    # Keep the reviewer’s expectations intact. A specific APR with approved
+    # credit or a minimum financed amount is outside our simple loan path.
+    key = case["id"]
+    expected = "hold" if key in {"S19", "S21"} else case["expected"]
+    candidate = _checked_source("candidate", case["text"])
+    other = _checked_source("other", FOLLOWUP["reference"]["text"])
+    pair = check(
+        "/buyer/compare",
+        {"budget": FOLLOWUP["budget"], "offers": [other, candidate]},
+    )
+    control, row = pair["results"]
+    assert control["status"] == "ready"
+    assert Decimal(control["calculated_total"]) == Decimal("30962.00")
+    assert row["finance_review"] is False
+    if expected == "cash":
+        assert row["status"] == "ready", row["issues"]
+        assert pair["best_ids"] == ["candidate"] and row["rank"] == 1
+        assert Decimal(row["budget_remaining"]) == Decimal("50.00")
+        assert Decimal(pair["savings"]) == Decimal("212.00")
+    else:
+        assert row["rank"] is row["budget_remaining"] is pair["savings"] is None
+        assert control["rank"] == 1 and pair["best_ids"] == ["other"]
+    if expected == "finance_only":
+        assert row["finance_price"] and Decimal(row["finance_price"]) == Decimal(
+            "30750.00"
+        )
+    else:
+        assert row["finance_price"] is None
+    if expected != "hold":
+        return
+    # A financial issue must have inspectable evidence even if the worksheet
+    # balances. Never put dealer prose directly into a suggested question.
+    issues = {issue["code"]: issue for issue in row["issues"]}
+    if key == "S24":
+        assert "math" in issues
+    else:
+        reason = (
+            "conditional"
+            if key in {"S06", "S08", "S16", "S20"}
+            else "finance_terms"
+            if key in {"S19", "S21"}
+            else "partial_total"
+        )
+        assert reason in issues, issues
+        issue = issues[reason]
+        assert issue["request"]
+        assert issue["excerpts"] and all(
+            phrase in case["text"] and phrase not in issue["request"]
+            for phrase in issue["excerpts"]
+        )
+        if reason == "conditional":
+            assert "other" in row["restrictions"]
+    # Preview and manual confirmation are separate gates. A user changing
+    # the payment dropdown cannot undo the warning in the original text.
+    for reviewed, terms in ((False, candidate["quote"]["terms"]), (True, "cash")):
+        offer = candidate | {
+            "quote": candidate["quote"] | {"terms": terms, "reviewed": reviewed}
+        }
+        retry = check("/buyer/compare", {"offers": [offer]})
+        result = retry["results"][0]
+        assert not retry["best_ids"] and not result["finance_review"]
+        assert result["rank"] is result["finance_price"] is None

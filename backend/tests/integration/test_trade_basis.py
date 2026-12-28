@@ -19,6 +19,8 @@ TRADE = "Trade allowance $9,500. Trade payoff $5,000. "
     "context",
     [
         TRADE + "Your equity has already been applied to this price.",
+        TRADE
+        + "The total does not include your trade. We already netted your equity out of the selling price.",
         TRADE + "I included your equity when working up these numbers.",
         TRADE + "The price already factors in the equity from your trade.",
         "Your trade-in value is already reflected in the total.",

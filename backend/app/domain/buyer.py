@@ -92,7 +92,17 @@ class CompareRequest(BuyerModel):
         return self
 
 
-CostTopic = Literal["tax", "delivery", "trade_basis", "recurring", "percentage"]
+CostTopic = Literal[
+    "tax",
+    "delivery",
+    "trade_basis",
+    "recurring",
+    "percentage",
+    "deposit_basis",
+    "inspection",
+    "membership",
+    "private_offer",
+]
 
 
 class Issue(BuyerModel):

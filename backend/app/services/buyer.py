@@ -29,9 +29,13 @@ from app.services.quote_text import Occurrence, SourceFacts, scan_source
 from app.services.vehicle_reference import find_references
 
 _COST_QUESTIONS: dict[CostTopic, str] = {
+    "deposit_basis": "What is the full price before any deposit or down payment? Please show each credit and the remaining balance separately.",
+    "inspection": "Is the inspection required? Please show the inspection cost and include every required charge in the total.",
+    "membership": "What is the itemized cash price without a membership or any other conditional discount?",
+    "private_offer": "What is the itemized cash price without a private offer or code? Please list any conditional discounts separately.",
     "trade_basis": "What is the all-in price before my trade? Please show the allowance, loan payoff and net equity separately.",
     "tax": "Please include all sales and use tax, title and registration for my address. What will I still owe at registration?",
-    "delivery": "Is delivery required? Please show all shipping and handling in the total and the pickup price if different.",
+    "delivery": "Is delivery required? Please include all freight, shipping and handling in the total and show the pickup price if different.",
     "percentage": "What dollar amount does the percentage fee add, what is it based on and is it in the total?",
     "recurring": "Please list all required recurring charges, how long I must pay and any cancellation fees.",
 }
@@ -311,9 +315,12 @@ def _check(
             "Paying cash or using your own lender may increase this price."
             if findings.surcharge and restrictions == ["finance"]
             else f"This price depends on {condition}.",
-            "What is the full itemized price if I pay cash, including any surcharge?"
+            _COST_QUESTIONS[findings.eligibility_topic]
+            if findings.eligibility_topic
+            else "What is the full itemized price if I pay cash, including any surcharge?"
             if findings.surcharge and restrictions == ["finance"]
             else f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
+            topic=findings.eligibility_topic,
         )
 
     if "finance" in restrictions and findings.loan_condition:

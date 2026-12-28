@@ -11,6 +11,7 @@ from app.services.quote_eligibility import (
     REQUIRED_LOAN,
     disputed_benefit,
     loan_commitment,
+    personal_price,
 )
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
@@ -31,6 +32,7 @@ class FinePrint:
     unclear_deadline: bool = False
     partial_total: str | None = None
     cost_topic: CostTopic | None = None
+    eligibility_topic: CostTopic | None = None
     surcharge: bool = False
     loan_condition: str | None = None
     required_products: set[str] = field(default_factory=set)
@@ -110,7 +112,7 @@ _PAYMENT_CHOICES = re.compile(
     r"finance (?:through|with) us or (?:pay cash|bring your own check)|"
     r"can arrange financing with us|with (?:dealer )?financing available|"
     r"prefer (?:that )?you finance with us,? but (?:the )?cash price is (?:the same|identical|unchanged)|"
-    r"no (?:minimum amount financed|minimum financing(?: or trade[ -]?in required)?|discount for financing with us)|"
+    r"no (?:minimum amount (?:financed|to finance|to be financed)|minimum financing(?: or trade[ -]?in required)?|discount for financing with us)|"
     r"not contingent (?:on|upon) (?:dealer )?financing|"
     r"no (?:military|loyalty)(?: or (?:military|loyalty))? discounts? (?:required|included)|"
     r"(?:can|may) (?:pay|purchase) with (?:your )?own financing)\b",
@@ -148,7 +150,7 @@ _FINANCE_REQUIRED = re.compile(
     r"(?:dealer |dealership )?financing (?:is )?(?:required|mandatory|only)|"
     r"finance through|financ(?:e|ing) with us|for financing (?:with|through)|"
     r"finance with (?:[\w&.-]+ ){1,5}(?:for (?:this|the) price|to qualify)|"
-    r"(?:minimum amount financed|minimum financing|subject to credit approval))\b",
+    r"(?:minimum amount (?:financed|to finance|to be financed)|minimum financing|subject to credit approval))\b",
     re.IGNORECASE,
 )
 _SPECIAL = re.compile(
@@ -177,6 +179,10 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     benefit = disputed_benefit(rest)
     if benefit:
         report.record("credit", source.excerpt(benefit))
+    personal = personal_price(rest)
+    if personal:
+        report.eligibility_topic = personal[0]
+        report.record("conditional", source.excerpt(personal[1]))
     matches: dict[Terms, re.Match[str] | None] = {
         "trade": surcharge
         or _TRADE_REQUIRED.search(rest)
@@ -186,7 +192,8 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         or _FINANCE_REQUIRED.search(rest)
         or adjustments.LENDER_REQUIREMENT.search(rest)
         or REQUIRED_LOAN.search(rest),
-        "other": benefit
+        "other": (personal[1] if personal else None)
+        or benefit
         or _SPECIAL.search(rest)
         or adjustments.SPECIAL_PROGRAM.search(rest),
     }
@@ -248,7 +255,7 @@ _PURCHASE_REQUIRED = re.compile(
 
 def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
     text = source.normal
-    if equity := adjustments.trade_basis(prices):
+    if equity := adjustments.trade_basis(prices, text):
         report.cost_topic = "trade_basis"
         report.partial_total = (
             "Check whether trade equity or a payoff is already in this price. "
@@ -258,6 +265,7 @@ def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
     if prepaid := adjustments.PREPAID.search(prices) or adjustments.DOWN_OFFSET.search(
         prices
     ):
+        report.cost_topic = report.cost_topic or "deposit_basis"
         report.partial_total = report.partial_total or (
             "The price may already subtract a down payment or deposit."
         )

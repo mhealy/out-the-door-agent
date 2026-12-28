@@ -17,7 +17,9 @@ function engine() {
   if (worker) return worker;
   const source = URL.createObjectURL(new Blob([workerCode], { type: "text/javascript" }));
   try {
-    const instance = new Worker(source, { type: "module" });
+    // Chromium can reject a blob module worker from file: before any code runs.
+    // Start a classic worker. The engine imports its two bundled modules itself.
+    const instance = new Worker(source);
     instance.onmessage = ({ data }) => {
       if (worker !== instance) return;
       if (data.failure) reset();

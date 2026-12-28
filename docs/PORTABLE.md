@@ -78,11 +78,15 @@ The browser tests open the file directly with networking disabled. On managed
 test hosts that restrict file URLs, set `OTD_PORTABLE_TEST_ORIGIN=local` to
 supply the same bytes as a browser-intercepted document on localhost. This
 exercises network isolation and the UI without testing OS file handling.
+Always check a direct file open before distributing a new build. A browser
+can allow a module worker on localhost and refuse it from a downloaded file.
+Both suites exercise the payment calculation with that restriction simulated.
 
 ## How it works
 
 The React client switches to hash navigation and a tab-local storage adapter.
-A dedicated worker hosts the bundled Python runtime and exposes eight operations
+The calculation engine starts as a classic worker and dynamically imports
+two embedded JavaScript modules. It hosts the Python runtime and exposes eight operations
 through `backend/app/portable.py`. They use the same buyer models, local quote
 reader, ranking policy and fixed-rate loan services as FastAPI. Dealer text
 enters as a data argument. The worker resolves its standard library and wheels

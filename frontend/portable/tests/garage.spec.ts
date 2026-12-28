@@ -16,10 +16,33 @@ const quote = [
 
 async function openFile(page: Page) {
   const verify = await loadArtifact(page, "OutTheDoor.html");
-  await expect(page.getByRole("heading", { name: /Price gap.*1,465/ })).toBeVisible({ timeout: 40_000 });
+  const ready = page.getByRole("heading", { name: /Price gap.*1,465/ });
+  const failed = page.getByText(/Couldn’t load the sample/);
+  await expect(ready.or(failed)).toBeVisible({ timeout: 40_000 });
+  if (await failed.isVisible()) throw new Error("The offline engine failed to initialize the sample.");
+  await expect(ready).toBeVisible();
   await verify();
   return verify;
 }
+
+test("offline calculations work when the browser refuses module workers from a file", async ({ page }) => {
+  // Also exercise this file-origin restriction on hosts that replay the bytes at localhost.
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (options?.type === "module" && String(url).startsWith("blob:")) {
+          throw new DOMException("Module workers unavailable for this file", "SecurityError");
+        }
+        super(url, options);
+      }
+    };
+  });
+  const verify = await openFile(page);
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("textbox", { name: "Cash down" }).fill("5000");
+  await expect(page.getByRole("heading", { name: /690\.98/ })).toBeVisible();
+  await verify();
+});
 
 test("compares and finances the example without any connection or personal storage", async ({ page }) => {
   const verify = await openFile(page);

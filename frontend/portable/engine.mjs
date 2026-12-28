@@ -1,5 +1,7 @@
 // Dedicated worker for the standalone HTML. The only executable inputs are
 // first-party source files and pinned runtime modules supplied at build time.
+"use strict";
+
 const root = "https://outthedoor.invalid/";
 
 function bytes(text) {

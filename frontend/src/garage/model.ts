@@ -110,7 +110,19 @@ const dealerOption = z.object({
 export type DealerOption = z.infer<typeof dealerOption>;
 export type ReviewOffer = z.infer<typeof offerSchema> & { dealer_option?: Quote };
 
+// Only retained fields from a permissioned dealer file. The original ad
+// belongs to the listing, separate from personal notes and written quotes.
+const savedAd = z.object({
+  source: z.literal("dealer"), listingId: z.string().min(1).max(160), dealerId: z.string().min(1).max(160),
+  observed: z.iso.datetime(), updated: z.iso.datetime(),
+  vin: z.string().regex(/^[A-HJ-NPR-Z0-9]{17}$/).nullable(),
+  stock: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$/).nullable(),
+  price: price.nullable(), terms: z.enum(["conditional", "unconditional", "unknown"]),
+  note: z.string().max(300).nullable(),
+}).refine((record) => !!(record.vin || record.stock) && !(record.note && record.terms === "unconditional"));
+
 export const listingSchema = listingFields.extend({
+  inventory: savedAd.optional(),
   url: link,
   notes: z.string().max(3000),
   quoteAt: z.iso.datetime().optional(),
@@ -244,8 +256,9 @@ export function blankQuote(): Quote {
 const writtenTerms = quoteSchema.omit({ reviewed: true }).nullable();
 export function updateListing(previous: Listing, next: Listing): Listing {
   const prior = previous.offer.quote;
-  const different = previous.vehicle !== next.vehicle || previous.dealer !== next.dealer ||
-    previous.offer.reference !== next.offer.reference ||
+  const identityChanged = previous.vehicle !== next.vehicle || previous.dealer !== next.dealer ||
+    previous.offer.reference !== next.offer.reference;
+  const different = identityChanged ||
     JSON.stringify(writtenTerms.parse(prior)) !== JSON.stringify(writtenTerms.parse(next.offer.quote));
   const quoteAt = previous.quoteAt ?? previous.updated;
   const history = different && prior
@@ -257,6 +270,7 @@ export function updateListing(previous: Listing, next: Listing): Listing {
   const now = new Date();
   if (now.toISOString() === quoteAt) now.setMilliseconds(now.getMilliseconds() + 1);
   const updated = { ...next, updated: now.toISOString(), quoteAt: different ? undefined : quoteAt, history };
+  if (identityChanged) delete updated.inventory;
   if (updated.dealerOption && (different || previous.color !== next.color)) {
     updated.dealerOption = { ...updated.dealerOption, detached: true };
   }

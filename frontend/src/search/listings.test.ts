@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+
+import { backup, readBackup } from "../garage/library";
+import { blankListing, blankPlan, blankQuote, updateListing, type Listing } from "../garage/model";
+import { currentDraft } from "../garage/contact";
+import { reviewOffers } from "../garage/paymentOptions";
+import { candidateSchema, readResults, type Candidate, type Review } from "./api";
+import { addToPurchase, duplicates, importListing, questionChanges } from "./listings";
+
+const now = "2026-12-23T11:45:00Z";
+const vin = "1TEST2345T0000001";
+const ad = {
+  listing_id: "123", dealer_id: "sum", dealer: "Summit", city: "Houston", state: "TX", dealer_zip: "77005",
+  vin, stock: "S-216", year: 2026, make: "Alder", model: "Cove", trim: "Touring", body: "SUV",
+  condition: "new", certified: null, mileage: 7, exterior: "Pearl White", interior: "Gray",
+  features: ["AWD"], absent_features: [], price: "29870.15", price_terms: "unconditional", price_note: null,
+  msrp: "32400", distance_miles: 4.3654, distance_basis: "zip", availability: "listed",
+  updated_at: "2026-12-23T11:42:12Z", url: "https://example.test/ad",
+} as const;
+function ready(changes: Partial<Candidate["ad"]> = {}): Review {
+  return {
+    state: "ready", can_save: true, observed_at: now, draft: "Check stock S-216 please.",
+    candidate: candidateSchema.parse({
+      ad: { ...ad, ...changes }, group: "check", confirmed: ["New"], preferences: [],
+      conflicts: [], missing: ["Confirm heated seats."], conflicting_ads: false,
+      reviewable: true, shared_vin: false, example_total: null,
+    }),
+  };
+}
+const original = () => ({ ...blankPlan(), name: "Our next car" });
+const searched = () => importListing("dealer", ready(), "Check stock S-216 please.");
+
+describe("permissioned search handoff", () => {
+  it("creates a fresh attributed listing with an editable, unsent request and no quote", () => {
+    const item = searched();
+    expect(item.offer).toEqual({ id: expect.any(String), reference: vin, advertised_price: "29870.15", quote: null });
+    expect(item.offer.id).not.toBe(ad.listing_id);
+    expect(item.vehicle).toBe("2026 Alder Cove Touring");
+    expect(item.notes).toBe("");
+    expect(item.url).toBe(ad.url);
+    expect(item.messages).toBeUndefined();
+    expect(currentDraft(item, null)?.body).toBe("Check stock S-216 please.");
+    expect(item.inventory).toMatchObject({
+      source: "dealer", dealerId: "sum", listingId: "123", vin, stock: "S-216", price: "29870.15",
+      terms: "unconditional", observed: "2026-12-23T11:45:00.000Z", updated: "2026-12-23T11:42:12.000Z",
+    });
+    const plan = addToPurchase(original(), item);
+    const text = backup(plan);
+    expect(JSON.parse(text).version).toBe(9);
+    expect(readBackup(text).listings[0]).toEqual(item);
+    for (const omitted of ["32400", "features", "AWD", "77005", "Confirm heated seats"]) {
+      expect(text).not.toContain(omitted);
+    }
+    const compare = JSON.stringify(reviewOffers(plan));
+    for (const omitted of ["inventory", "Summit", "example.test", "S-216", "Pearl"]) expect(compare).not.toContain(omitted);
+  });
+
+  it("preserves conditional ad evidence without inserting it into calculations or free-text notes", () => {
+    const item = importListing("dealer", ready({
+      price_terms: "conditional", price_note: "With a trade", vin: null,
+    }), null);
+    expect(item.offer.reference).toBe("S-216");
+    expect(item.draft).toBeUndefined();
+    expect(item.offer.advertised_price).toBeNull();
+    expect(item.inventory?.terms).toBe("conditional");
+    expect(item.inventory?.note).toBe("With a trade");
+    expect(item.notes).toBe("");
+    expect(item.inventory?.price).toBe("29870.15");
+    expect(reviewOffers(addToPurchase(original(), item))[0].advertised_price).toBeNull();
+    const edited = updateListing(item, { ...item, dealer: "Different seller" });
+    expect(edited.inventory).toBeUndefined();
+    expect(currentDraft(edited, null)).toBeUndefined();
+  });
+
+  it("keeps a saved written quote and its history intact on a duplicate or changed ad", () => {
+    const plan = addToPurchase(original(), searched());
+    const item = plan.listings[0];
+    item.offer.quote = { ...blankQuote(), claimed_otd: "30970", reviewed: true };
+    const before = JSON.stringify(plan);
+    const latest = ready({ price: "30400" });
+    const updated = importListing("dealer", latest, null);
+    expect(duplicates(plan, latest.candidate!.ad)).toMatchObject([{ kind: "same", archived: false, priceChanged: true }]);
+    expect(() => addToPurchase(plan, updated)).toThrow(/already|existing/i);
+    expect(JSON.stringify(plan)).toBe(before);
+    const revised = updateListing(item, { ...item, notes: "Local change" });
+    expect(revised.inventory).toEqual(item.inventory);
+    const archived = { ...original(), archive: [{ listing: item, reason: "sold" as const, at: now }] };
+    expect(duplicates(archived, latest.candidate!.ad)[0].archived).toBe(true);
+    expect(() => addToPurchase(archived, updated)).toThrow();
+  });
+
+  it("flags the same car at another seller but allows an unrelated dealer's stock number", () => {
+    const plan = addToPurchase(original(), searched());
+    const other = ready({ dealer_id: "east", dealer: "Summit East", url: null });
+    expect(duplicates(plan, other.candidate!.ad)[0].kind).toBe("shared");
+    expect(addToPurchase(plan, importListing("dealer", other, null)).listings).toHaveLength(2);
+    const different = ready({ dealer_id: "east", dealer: "East", vin: "1TEST2345T0000002", url: null });
+    expect(duplicates(plan, different.candidate!.ad)).toEqual([]);
+    const changed = ready({ vin: "1TEST2345T0000002", stock: "S-789" });
+    expect(duplicates(plan, changed.candidate!.ad)[0].kind).toBe("replaced");
+    expect(() => addToPurchase(plan, importListing("dealer", changed, null))).toThrow();
+  });
+
+  it("also spots manually added units without matching a year or VIN suffix", () => {
+    const manual: Listing = { ...blankListing(), dealer: "SUMMIT ", vehicle: "My test car" };
+    manual.offer.reference = "Stock #S-216";
+    const plan = { ...original(), listings: [manual] };
+    expect(duplicates(plan, ready().candidate!.ad)[0].kind).toBe("same");
+    manual.offer.reference = "VIN " + vin;
+    expect(duplicates(plan, ready().candidate!.ad)[0].kind).toBe("same");
+    for (const reference of ["2026", "216", "000001", ""]) {
+      manual.offer.reference = reference;
+      expect(duplicates(plan, ready().candidate!.ad)).toEqual([]);
+    }
+  });
+
+  it("requires a fresh, permitted, identifiable car and a real destination", () => {
+    for (const source of ["sample", "autodev"] as const) {
+      expect(() => importListing(source, ready(), null)).toThrow();
+    }
+    for (const review of [
+      { ...ready(), state: "changed" as const }, { ...ready(), can_save: false },
+      ready({ dealer_id: null }), ready({ vin: null, stock: null }), ready({ availability: "sold" }),
+    ]) expect(() => importListing("dealer", review, null)).toThrow();
+    expect(() => addToPurchase({ ...original(), id: "sample" }, searched())).toThrow();
+    expect(() => addToPurchase(original(), blankListing())).toThrow();
+  });
+
+  it("shows price, conditions, time and equipment changes without collapsing a VIN substitution", () => {
+    const before = ready().candidate!.ad;
+    const after = ready({ price: "30299", price_terms: "conditional", price_note: "Must finance",
+      features: ["AWD", "heated seats"], updated_at: "2026-12-23T11:44:00Z" }).candidate!.ad;
+    expect(questionChanges(before, after).join(" ")).toMatch(/28|29,870/);
+    for (const term of ["30,299", "Must finance", "heated seats", "updated"]) {
+      expect(questionChanges(before, after).join(" ").toLowerCase()).toContain(term.toLowerCase());
+    }
+  });
+});
+
+describe("inventory response boundary", () => {
+  const report = () => ({
+    source: "dealer", status: "ok", can_save: true, pages: 1, skipped: 0,
+    total: 1, observed_at: now, interrupted: null,
+    results: { rows: [ready().candidate!], counts: { match: 0, check: 1, outside: 0 },
+      repeated: 0, distinct_vins: 1, extend_to: null, extend_count: 0 },
+  });
+  it("refuses crossed sources, hidden conflicts, unsafe links, fake totals and off-by-one counts", () => {
+    expect(readResults(report(), "dealer").results.rows).toHaveLength(1);
+    expect(() => readResults(report(), "sample")).toThrow();
+    expect(() => readResults({ ...report(), source: "autodev" }, "autodev")).toThrow();
+    for (const url of ["javascript:alert(1)", "http://example.test", "https://a:b@example.test", "https://["]) {
+      const bad = report();
+      bad.results.rows[0].ad.url = url;
+      expect(() => readResults(bad, "dealer")).toThrow();
+    }
+    const wrong = report();
+    wrong.results.counts.check = 0;
+    expect(() => readResults(wrong, "dealer")).toThrow();
+    const unconfirmed = report();
+    unconfirmed.results.rows[0].group = "match";
+    unconfirmed.results.counts = { match: 1, check: 0, outside: 0 };
+    expect(() => readResults(unconfirmed, "dealer")).toThrow();
+    const fake = report();
+    fake.results.rows[0].example_total = "1000";
+    expect(() => readResults(fake, "dealer")).toThrow();
+  });
+});

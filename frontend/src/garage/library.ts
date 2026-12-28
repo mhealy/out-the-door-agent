@@ -21,7 +21,7 @@ let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
 function openGarage() {
   // Prior clients cannot preserve all messages, pending reminders and price matches on save.
   // Keep the records and close writers using an older schema.
-  connection ??= openDB<GarageDB>("out-the-door", 8, {
+  connection ??= openDB<GarageDB>("out-the-door", 9, {
     upgrade(db, old) {
       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
     },
@@ -124,7 +124,8 @@ export function backup(plan: Plan) {
     outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
   const twoPrices = items.some((item) => item.dealerOption || item.history.some((h) => h.dealerFinance)) ||
     plan.scenarios.some((scenario) => scenario.pairId);
-  const version = twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
+  const version = items.some((item) => item.inventory) ? 9 :
+    twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;
   return JSON.stringify({
@@ -134,7 +135,7 @@ export function backup(plan: Plan) {
 
 const backupSchema = z.object({
   format: z.literal("out-the-door"),
-  version: z.literal([1, 2, 3, 4, 5, 6, 7, 8]),
+  version: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9]),
   plan: planSchema,
 });
 

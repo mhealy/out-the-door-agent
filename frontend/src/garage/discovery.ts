@@ -73,15 +73,17 @@ function searchTerms(text: string): SearchTerm[] {
 function search(entries: Entry[], text: string) {
   const terms = searchTerms(text);
   if (!terms.length) return entries;
-  return entries.filter(({ dealer, vehicle, color, offer }) => {
+  return entries.filter(({ dealer, vehicle, color, offer, inventory }) => {
     const code = referenceKey(offer.reference);
     // An explicitly labeled VIN ending can help find a record. It never
     // becomes a full VIN for display, quote matching or comparison.
     const vin = /^\s*vin\b/i.test(offer.reference) || looksLikeFullVin(offer.reference, code);
     const kind = vin ? "VIN" : "stock";
     const ref = fold(vin ? code.replace(/^ending\b(?:\s+in\b)?/i, "") : code);
+    const stock = fold(inventory?.stock ?? "");
     const fields = [dealer, vehicle, color, offer.reference].map(fold);
     return terms.every(({ scope, value }) => {
+      if (scope !== "VIN" && stock && stock.includes(value)) return true;
       if (scope) return kind === scope && !!ref && ref.includes(value);
       if (/^gr[ae]y$/.test(value) && /\bgr[ae]y\b/i.test(color)) return true;
       return ref.includes(value) || fields.some((field) => field.includes(value));

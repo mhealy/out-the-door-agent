@@ -38,6 +38,18 @@ const ids = (found: Entry[]) => found.map((e) => e.offer.id);
 const find = (text = "", filter = "all", sort = "rank") => findOffers(entries, today, { text, filter, sort });
 
 describe("finding a specific vehicle", () => {
+  it("finds a retained stock number alongside the primary VIN without searching source notes", () => {
+    const offer = { ...second, inventory: {
+      source: "dealer" as const, dealerId: "hiddenId", listingId: "linkKey", stock: "S-216", vin: "1HGCM82633A004352",
+      price: "30900", terms: "conditional" as const, note: "Loyalty", observed: "2028-01-31T12:00:00Z", updated: "2028-01-30T18:00:00Z",
+    } };
+    const search = (text: string) => findOffers([offer, first], today, { text, filter: "all", sort: "rank" }).visible;
+    for (const term of ["S-216", "stock S 216", "vin 4352 stock 216", "VIN 4352"]) {
+      expect(ids(search(term))).toEqual(["second"]);
+    }
+    for (const term of ["vin 216", "stock 4352", "Loyalty", "hiddenId", "linkKey"]) expect(search(term)).toEqual([]);
+  });
+
   it("supports combined dealer, color, vehicle and punctuated stock or VIN searches", () => {
     expect(ids(find("Civic SAO JOSE b037 blue").visible)).toEqual(["first", "old"]);
     expect(ids(find("stock # B-037").visible)).toEqual(["first", "other", "old"]);

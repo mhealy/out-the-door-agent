@@ -58,13 +58,14 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         <p>Drafts are yours to copy and send. {portable ? "This file cannot contact a dealer or call OpenAI." :
           <>The <Link to="/agent" onClick={close}>agent demo</Link> uses sample dealers and simulated delivery.</>}</p>
         <h3>Where your information goes</h3>
+        {!portable && <p>Find cars sends your filters to OutTheDoor. Only a search you run with Auto.dev shares a ZIP, radius, condition and supported make and model with that service. Saved searches stay in this browser, separate from purchase backups. Opening a listing visits an outside site.</p>}
         <p>Photos and PDFs are read in your browser. A scan can miss digits or fine print. Check the original and remove personal details from the text before using it.</p>
         <p>This device flags some email addresses, U.S. phone numbers and labeled Social Security numbers. Check for other details yourself. Editing a saved quote keeps a previous copy unless you choose to clear earlier text. Old downloads stay unchanged.</p>
         {portable ? <p>Price checks, text recognition and loan calculations run here, even without a connection. The date on this device determines whether an offer is current. A saved listing link opens the dealer’s website if you choose it.</p>
           : <p>Use a trusted, private server. It checks the quote text, vehicle ID and amounts without saving them. For your own quotes, only confirming “Send text to OpenAI” shares the displayed text with OpenAI and uses the server’s paid account.</p>}
         <h3>Keep a private copy</h3>
         <p>{portable ? "This tab starts empty each time you open or reload the file. Use Save copy before leaving, then My garage → Import backup next time." :
-          "Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage."} The file includes quote history, messages and private notes in plain text.</p>
+          "Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage."} The file includes saved listing details, quote history, messages and private notes in plain text.</p>
         <p>The loan contract check is temporary. Its private printout includes financial details. Contract fields and visit notes clear when you leave and stay out of backups.</p>
         <p>Sharing with a dealer? Use the dealer visit sheet to leave out your budget, notes and other offers.</p>
       </div>

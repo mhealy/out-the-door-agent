@@ -47,6 +47,7 @@ function ListingFields({ listing, update }: { listing: Listing; update: (patch: 
           onChange={(event) => update({ offer: { ...offer, reference: event.target.value } })} />
       </label>
     </div>
+    {listing.inventory && <p className="hint">Changing the dealer, vehicle or reference disconnects this offer from the original dealer listing.</p>}
     {warning && <p role="status" className="example-note" id="vin-check">{warning}</p>}
     <details className="disclosure">
       <summary>Color, distance, listing link and notes <ChevronDown size={16}/></summary>

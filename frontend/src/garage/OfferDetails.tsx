@@ -8,7 +8,7 @@ import { DealerRequests, QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSour
 import { ConfirmQuote } from "./ConfirmQuote";
 import { needsOnlyReview } from "./review";
 import { RevisionReview } from "./RevisionReview";
-import { Alert, dateText, Modal, money, Pending, Status } from "./ui";
+import { Alert, dateText, dateTimeText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
 import { DealerReply } from "./DealerReply";
 import DraftMessage from "./DraftMessage";
@@ -104,7 +104,8 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     </footer>
   </Modal>;
 
-  const meta = [entry.color, offer.reference, entry.miles_away !== null ? `${entry.miles_away} mi away` : ""].filter(Boolean);
+  const meta = [entry.color, offer.reference, entry.miles_away !== null
+    ? entry.inventory ? `About ${entry.miles_away} mi from search ZIP` : `${entry.miles_away} mi away` : ""].filter(Boolean);
   function clearEarlierText() {
     if (pending || sample || !window.confirm(
       `Permanently clear dealer text from ${oldTexts} earlier ${oldTexts === 1 ? "quote" : "quotes"} for ${entry.dealer}? ` +
@@ -129,6 +130,16 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
           show({ ...panel, kind: "archive" });
         }}><Archive/>Archive offer</button>}
       </div>}
+      {entry.inventory && <section className="inset screen-only">
+        <h3>Original dealer listing</h3>
+        <p>{[entry.inventory.stock && "Stock " + entry.inventory.stock, entry.inventory.price && money(entry.inventory.price),
+          entry.inventory.terms === "conditional" ? "Conditional price" :
+            entry.inventory.terms === "unknown" ? "Conditions unknown" : "No conditions listed"]
+          .filter(Boolean).join(" · ")}</p>
+        {entry.inventory.note && <p>{entry.inventory.note}</p>}
+        <p className="hint">Updated {dateTimeText(entry.inventory.updated)}. Saved from the dealer feed {dateTimeText(entry.inventory.observed)}.</p>
+        <p className="hint">This copy doesn’t track availability. Confirm the price with the dealer.</p>
+      </section>}
       <div className="detail-metrics">
         <span>{firstPrice(offer).label}<strong>{money(firstPrice(offer).amount)}</strong></span>
         <span>Written total<strong>{money(quote?.claimed_otd)}</strong></span>

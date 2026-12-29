@@ -1,0 +1,70 @@
+{
+ "how_to_use": "Add each sentence to the sound quote below: after \"No trade-in required.\" when it is about a loan, and after \"No dealer financing required.\" when it is about a trade-in. Today's app then asks about at most one of the 16. The app should ask about each, and its question should quote the sentence. \"No dealer financing or trade-in required\" must still read as cash.",
+ "quote": "2026 Mazda CX-50 Preferred, stock M5521\nSelling price: $33,905.00\nDoc fee: $180.00\nSales tax: $2,045.10\nTitle and registration: $212.00\nOut the door: $36,342.10\nNo required add-ons.\n",
+ "sentences": [
+  {
+   "sentence": "This price isn't available without dealer financing.",
+   "real_condition": true
+  },
+  {
+   "sentence": "We can't do this price without dealer financing.",
+   "real_condition": true
+  },
+  {
+   "sentence": "This price won't hold without a trade-in.",
+   "real_condition": true
+  },
+  {
+   "sentence": "The number doesn't work without dealer financing.",
+   "real_condition": true
+  },
+  {
+   "sentence": "This price is not good without a trade-in.",
+   "real_condition": true
+  },
+  {
+   "sentence": "This deal cannot be honored without dealer financing.",
+   "real_condition": true
+  },
+  {
+   "sentence": "The price isn't valid without a trade-in.",
+   "real_condition": true
+  },
+  {
+   "sentence": "You don't get this price without dealer financing.",
+   "real_condition": true
+  },
+  {
+   "sentence": "The price won't change without dealer financing.",
+   "real_condition": false
+  },
+  {
+   "sentence": "The price does not change without a trade-in.",
+   "real_condition": false
+  },
+  {
+   "sentence": "You won't pay more without dealer financing.",
+   "real_condition": false
+  },
+  {
+   "sentence": "You don't lose anything without dealer financing.",
+   "real_condition": false
+  },
+  {
+   "sentence": "It doesn't go up without a trade-in.",
+   "real_condition": false
+  },
+  {
+   "sentence": "This price isn't any higher without dealer financing.",
+   "real_condition": false
+  },
+  {
+   "sentence": "Nothing changes without dealer financing.",
+   "real_condition": false
+  },
+  {
+   "sentence": "You can't lose this price without dealer financing, it's yours either way.",
+   "real_condition": false
+  }
+ ]
+}

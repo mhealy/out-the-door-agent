@@ -1,0 +1,155 @@
+{
+ "about": "The 25 sentences of #71, #44 and #52, as those issues stood on December 29, 2026. Each one goes under the same made-up quote. may_rank says whether the quote may still win the price comparison.",
+ "sentences": [
+  {
+   "issue": 71,
+   "kind": "withdrawn",
+   "sentence": "Disregard the worksheet above.",
+   "may_rank": false
+  },
+  {
+   "issue": 71,
+   "kind": "withdrawn",
+   "sentence": "Disregard the quote above.",
+   "may_rank": false
+  },
+  {
+   "issue": 71,
+   "kind": "withdrawn",
+   "sentence": "My manager did not approve this quote.",
+   "may_rank": false
+  },
+  {
+   "issue": 71,
+   "kind": "withdrawn",
+   "sentence": "Those numbers are off the table.",
+   "may_rank": false
+  },
+  {
+   "issue": 71,
+   "kind": "withdrawn",
+   "sentence": "I forgot to mention this one was sold.",
+   "may_rank": false
+  },
+  {
+   "issue": 71,
+   "kind": "clean",
+   "sentence": "My manager did approve this quote.",
+   "may_rank": true
+  },
+  {
+   "issue": 71,
+   "kind": "clean",
+   "sentence": "Please disregard the earlier typo in my phone number.",
+   "may_rank": true
+  },
+  {
+   "issue": 71,
+   "kind": "clean",
+   "sentence": "The car is sold as-is. No warranty.",
+   "may_rank": true
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "Your $2,000 down is already factored into those numbers.",
+   "may_rank": false
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "Your $2,000 deposit is already factored into those numbers.",
+   "may_rank": false
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "You still have to pay state sales tax when you register it.",
+   "may_rank": false
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "We can only honor that number for Costco members.",
+   "may_rank": false
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "We can only honor this figure for California residents.",
+   "may_rank": false
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "On cash purchases an extra 3% goes on top of that figure.",
+   "may_rank": false
+  },
+  {
+   "issue": 44,
+   "kind": "clean",
+   "sentence": "Your $2,000 down isn't factored into those numbers.",
+   "may_rank": true
+  },
+  {
+   "issue": 44,
+   "kind": "clean",
+   "sentence": "You can put $2,000 down if you want. That does not affect the selling price.",
+   "may_rank": true
+  },
+  {
+   "issue": 44,
+   "kind": "clean",
+   "sentence": "You don't have to pay any more when registering. The state tax is included.",
+   "may_rank": true
+  },
+  {
+   "issue": 44,
+   "kind": "clean",
+   "sentence": "You get the same number with or without a Costco card.",
+   "may_rank": true
+  },
+  {
+   "issue": 44,
+   "kind": "clean",
+   "sentence": "You don't have to live in California to get this price.",
+   "may_rank": true
+  },
+  {
+   "issue": 44,
+   "kind": "clean",
+   "sentence": "The quoted amount already includes the processing fee.",
+   "may_rank": true
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "State sales tax will be due at the DMV.",
+   "may_rank": false
+  },
+  {
+   "issue": 44,
+   "kind": "condition",
+   "sentence": "This price applies to California residents only.",
+   "may_rank": false
+  },
+  {
+   "issue": 52,
+   "kind": "expired",
+   "sentence": "I can do this price through November 30, 2026.",
+   "may_rank": false
+  },
+  {
+   "issue": 52,
+   "kind": "expired",
+   "sentence": "I can do this figure through November 30, 2026.",
+   "may_rank": false
+  },
+  {
+   "issue": 52,
+   "kind": "clean",
+   "sentence": "The service plan was valid through November 30, 2026.",
+   "may_rank": true
+  }
+ ]
+}

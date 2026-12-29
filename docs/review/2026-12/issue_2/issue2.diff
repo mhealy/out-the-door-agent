@@ -1,0 +1,387 @@
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index 27275b2..b28bc37 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -145,6 +145,8 @@ def _unassigned(
+             if value > 0 and group in {"unlabeled", "addon", "unresolved"}
+             for hit in hits
+             if hit.start not in used
++            # "$36,405.74 due at delivery" repeats the total. Nothing is left out.
++            and not (group == "unresolved" and value == quote.claimed_otd)
+             and (
+                 (group == "unlabeled" and hit.text.startswith("$"))
+                 or group == "unresolved"
+@@ -185,12 +187,45 @@ def _unassigned(
+     )
+ 
+ 
++def _uncounted(
++    quote: Quote, source: SourceFacts, evidence: dict[str, Occurrence]
++) -> list[Decimal]:
++    """Money the reader could not place. An amount that is mentioned again is not a gap."""
++    used = {hit.start for hit in evidence.values()}
++    counted = set(amount_fields(quote).values())
++    return [
++        value
++        for (group, value), hits in source.amounts.items()
++        if value > 0 and group in {"unlabeled", "unresolved"} and value not in counted
++        for hit in hits
++        if hit.start not in used
++        and (hit.text.startswith("$") or re.search(r"\.\d\d$", hit.text))
++    ]
++
++
+ def _difference(
+-    quote: Quote, source: SourceFacts, calculated: Decimal, difference: Decimal
++    quote: Quote,
++    source: SourceFacts,
++    calculated: Decimal,
++    difference: Decimal,
++    uncounted: list[Decimal],
+ ) -> Issue:
+     """An amount match is a reason to ask a question, never an automatic edit."""
+     detail = f"Line items add up to ${calculated:,.2f}, a ${abs(difference):,.2f} difference."
+     request = "Please reconcile the itemized charges with the written total."
++    # The gap can only be ours if counting an amount would make it smaller. A sticker
++    # price of $35,480 does not explain a gap of $500.
++    fits = [value for value in uncounted if value < 2 * abs(difference)]
++    if fits:
++        others = " and others" if len(fits) > 3 else ""
++        shown = ", ".join(f"${value:,.2f}" for value in fits[:3])
++        detail = (
++            f"We counted ${calculated:,.2f}, which is ${abs(difference):,.2f} away from the total. "
++            f"We did not count {shown}{others}, so the gap may be ours."
++        )
++        request = (
++            "Could you label each amount and confirm which ones the total includes?"
++        )
+     support: list[str] = []
+     for discount in source.discounts:
+         if (
+@@ -526,7 +561,15 @@ def _check(
+         if total is not None:
+             difference = calculated - total
+             if difference:
+-                issues.append(_difference(quote, source, calculated, difference))
++                issues.append(
++                    _difference(
++                        quote,
++                        source,
++                        calculated,
++                        difference,
++                        _uncounted(quote, source, evidence) if quote.source else [],
++                    )
++                )
+     if not separate and not quote.reviewed:
+         issue(
+             "review",
+diff --git a/backend/app/services/quote_discounts.py b/backend/app/services/quote_discounts.py
+index 301f558..0eeade4 100644
+--- a/backend/app/services/quote_discounts.py
++++ b/backend/app/services/quote_discounts.py
+@@ -49,7 +49,7 @@ _CONDITIONAL_HEADING = re.compile(
+ )
+ _PRICE_AMOUNT = r"\$? *(?P<amount>(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,8})(?:\.\d{1,2})?)"
+ _STICKER = re.compile(
+-    rf"\b(?:msrp|sticker price|list price) *[:=]? *{_PRICE_AMOUNT}[.;]?(?: less:?)?$",
++    rf"\b(?:msrp|m\.s\.r\.p\.|retail(?: price)?|sticker price|list price) *[:=]? *{_PRICE_AMOUNT}[.;]?(?: less:?)?$",
+     re.IGNORECASE,
+ )
+ _SELLING = re.compile(
+diff --git a/backend/app/services/quote_labels.py b/backend/app/services/quote_labels.py
+index 617ee76..7a6f7bb 100644
+--- a/backend/app/services/quote_labels.py
++++ b/backend/app/services/quote_labels.py
+@@ -21,7 +21,7 @@ from app.services.quote_products import (
+ )
+ 
+ _EXCLUSIONS = re.compile(
+-    r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
++    r"[^\S\r\n]*(?:[*†‡¹²³]+[^\S\r\n]*)?(?:[,;][^\S\r\n]*)?(?:\([^\S\r\n]*)?(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+     r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
+     r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
+     r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"
+@@ -32,7 +32,7 @@ _EXCLUSIONS = re.compile(
+     re.IGNORECASE,
+ )
+ _OTHER_PRICE = re.compile(
+-    r"\b(?:msrp|sticker price|list price|advertised price|monthly payment|amount financed|"
++    r"\b(?:msrp|m\.s\.r\.p\.?|(?:suggested )?retail(?: price)?|sticker price|list price|advertised price|monthly payment|amount financed|"
+     r"payment|cash down|total due (?:today|at signing)|deposit|loan balance|"
+     r"trade(?:[ -]?in)? (?:value|allowance|payoff)|value of (?:your |the )?trade|interest charge|"
+     r"(?:blue book|insurance|market|resale|appraised) value|starting bid|target(?: price)?|"
+@@ -60,7 +60,7 @@ _MARKERS = (
+     ),
+     (
+         "selling_price",
+-        r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price",
++        r"(?:(?<!total )(?:sales?|cash|purchase|net)|selling|vehicle|agreed|discounted|base) price",
+     ),
+     ("advertised_price", r"(?:advertised|internet|online) price"),
+     (
+@@ -78,7 +78,7 @@ _MARKERS = (
+         "dealer",
+         (
+             r"(?:(?:dealer )?(?:doc(?:umentation|ument|umentary)?|processing|admin(?:istrative)?|"
+-            r"filing|electronic filing|(?:home )?delivery|transport to your home|conveyance|handling)|destination(?: (?:and|&) handling)?|"
++            r"filing|electronic filing|(?:home )?(?<!\bat )(?<!\bon )(?<!\bupon )delivery|transport to your home|conveyance|handling)|destination(?: (?:and|&) handling)?|"
+             r"freight|reconditioning|(?:dealer )?market adjustment|dealer markup|additional charge|"
+             r"(?:mandatory|required) adjustment|dealer prep|dealer)\.?(?: fees?| charges?| costs?)?"
+         ),
+@@ -101,6 +101,13 @@ _CREDIT_AFTER = re.compile(
+     r"(?:discount|rebate|credit|incentive|coupon|savings|off)\b|^dealer cash\b",
+     re.IGNORECASE,
+ )
++_DUE_LATER = re.compile(r"^due (?:today|at signing|at delivery)\b", re.IGNORECASE)
++# "Total before tax: $26,995" is a running total. It is not a tax of $26,995.
++_BEFORE_TAX = re.compile(
++    r"\b(?:before|excluding|without|not including|pre)[ -](?:any |all |the )?"
++    r"(?:(?:tax(?:es)?|title|registration|license|tags?|plates?|fees?|dmv)(?:,? (?:and|&) |, | ?/ ?))*$",
++    re.IGNORECASE,
++)
+ _OTHER_AFTER = re.compile(
+     r"^(?:msrp|sticker price|list price|(?:monthly |down |initial )?payments?|"
+     r"(?:refundable |non-?refundable |holding )?deposit|cash down|loan balance|"
+@@ -193,8 +200,8 @@ _AD_CONTRIBUTION = re.compile(
+     re.IGNORECASE,
+ )
+ _NON_PRICE = re.compile(
+-    r"^\s*(?:rebate|discount|off|incentive|credit|savings|cash back|"
+-    r"for \d{1,3} (?:mo|months?)|payment|deposit|cash down)\b",
++    r"^(?:[^\S\r\n]*(?:rebate|discount|off|incentive|credit|savings|cash back|"
++    r"payment|deposit|cash down)|\s*for \d{1,3} (?:mo|months?))\b",
+     re.IGNORECASE,
+ )
+ 
+@@ -228,16 +235,149 @@ def _fee(
+     return Label(kind, name, start, end, "dealer" if kind == "dealer" else "government")
+ 
+ 
++# What may stand in front of the first amount of a row: "- ", "\u2022 ", "2) " or a sign.
++_BULLET = re.compile(r"[^\S\r\n]*(?:(?:[-*\u2022]|\d{1,2}[.)])[^\S\r\n]*)?")
++_LIST_NUMBER = re.compile(r"[^\S\r\n]*\d{1,2}[.)][^\S\r\n]+[$\w]")
++# "$349 - Doc fee" or "349 doc fee" on its own row. A label that is followed by an
++# amount on the same row belongs to that later amount instead.
++_OWN_ROW = re.compile(
++    r"^[^\S\r\n]*(?:--?|[\u2013\u2014:=|]|->|\.{2,})?[^\S\r\n]*(?=[A-Za-z])"
++)
++_NEXT_AMOUNT = re.compile(
++    r"^[-\u2013\u2014:=|. ]*(?:(?:is|are|of|comes to|runs) )?[$]?\d(?![\d.]* ?%)"
++)
++# "101 Doc fee, dealer 199.00": the row has its own amount, so 101 is a row code.
++_ROW_CODE = re.compile(r"\$\s?\d|\d\.\d\d(?!\d|%| %)|\d,\d{3}\b")
++# Only these may follow a fee on its row: more names of the same charge, a plain word such
++# as "required", a rate, a county or a second item. "$500 - Dealer prep, dropped" and
++# "$36,405 - taxes and fees included" have other words. That amount stays visible as one
++# that was not counted.
++_FEE_TAIL = re.compile(
++    r"(?:(?: ?[,(/-] ?| )(?:(?:and|&|n) )?(?:tax(?:es)?|title|tags?|licen[cs]e|registration|plates?|"
++    r"documentation|processing|handling|fees?|charges?|new|transfer|required|taxable|standard|"
++    r"estimated)\b\)?)*"
++    r"(?: ?[-,(@]? ?(?:at |of )?\d{1,2}(?:\.\d{1,4})? ?%(?:[^.;]|\.\d){0,30})?"
++    r"(?: ?[-,(]? ?(?:for |in )?(?:[a-z.]+ ){0,2}(?:county|cty|state|city))?"
++    r"(?: ?[-,(]? ?(?:for )?\d{1,2} (?:months?|years?|yrs?))?"
++    r"(?:[ )*†‡.,;]*$|, ?\$?\d)",
++    re.IGNORECASE,
++)
++# "$1,500 - Sale price reduction" is not a price and "$500 - OTD discount" not a total.
++_PRICE_TAIL = re.compile(
++    r"(?!.*\b(?:before (?!(?:your |any )?trade)|msrp|sticker|removed|void(?:ed)?\b))"
++    r"(?:$|[-,.;:(*†‡!]|(?:of|for|on|after|before|incl(?:uding|udes)?|with|if|is|good|through|"
++    r"until|ends|today|cash|total)\b)",
++    re.IGNORECASE,
++)
++
++
++def _own_row(text: str, start: int, end: int) -> Label | None:
++    # A bare "1", "12" or "2026" at the start of a row is a line number or a year.
++    if text[start] != "$" and not re.fullmatch(
++        r"\d{1,3}(?:,\d{3})+(?:\.\d\d)?|(?!(?:19|20)\d\d$)\d{3,6}(?:\.\d\d)?|\d{1,2}\.\d\d",
++        text[start:end],
++    ):
++        return None
++    if not _BULLET.fullmatch(text, text.rfind("\n", 0, start) + 1, start):
++        return None
++    after = text[end : end + 160].splitlines()
++    gap = _OWN_ROW.match(after[0]) if after else None
++    if not gap or (text[start:end].isdigit() and _ROW_CODE.search(after[0])):
++        return None
++    line = DealerText(" " + after[0][gap.end() :])
++    unplaced = Label("unlabeled", "", start, end)
++    for kind, pattern in _SUFFIX:
++        match = pattern.match(line.normal)
++        if not match or match["name"].casefold() == "dealer":
++            continue
++        edge = end + gap.end() + line.original_at(match.end() - 1)
++        rest = text[edge : edge + 160].splitlines()
++        tail = DealerText(rest[0]).normal if rest else ""
++        if _NEXT_AMOUNT.match(tail):
++            return None
++        if kind == "claimed_otd" and _excluded_total(text[edge : edge + 120]):
++            return Label("excluded", "", start, end)
++        if kind in _FEES:
++            spaced = " " + tail if rest and rest[0][:1].isspace() and tail else tail
++            if not _FEE_TAIL.match(spaced) or CANCELLED.match(tail):
++                return unplaced
++            return _fee(text, kind, match["name"], start, edge)
++        if not _PRICE_TAIL.match(tail):
++            return unplaced
++        return Label(kind, match["name"], start, edge)
++    return None
++
++
++# A limit can stand on a line of its own under the total, as in "+ tax". It must name
++# a cost, a down payment or an estimate. "Plus two keys" and "Est. arrival" do not.
++_COST = (
++    r"(?:tax(?:es)?|fees?|charges?|title|registration|licen[cs]e|plates?|tags?|ttl|tt&l|t&l|dmv|"
++    r"doc|freight|destination|delivery|shipping|prep|add[ -]?ons?|accessories|options|package|"
++    r"items|wheel locks?|tint)"
++)
++_NEXT_LINE_LIMIT = re.compile(
++    r"[^\S\r\n]*[*†‡¹²³]*[.,;]?[^\S\n]*\n\s*(?:[(\[*†‡¹²³•–—-][^\S\r\n]*)*(?:"
++    r"(?![^.\n]{0,60}\b(?:free|no charge|hidden|optional)\b)"
++    r"(?:plus\b|\+|before\b|excl(?:udes?|uding)?\b\.?|not includ(?:ed|ing)\b|"
++    r"does(?: not|n't) include\b|subject to\b)[^.\n]{0,40}?(?<![\w&])" + _COST + r"(?![\w&])|"
++    r"without (?:the |any |your )?(?:(?:state|local|sales|dealer|doc) )*"
++    r"(?:tax(?:es)?|fees?|title|registration|licen[cs]e|plates?|ttl|tt&l|t&l)\b|"
++    + _COST + r"(?:(?:,? (?:and |& )?|/)" + _COST + r")*,? (?:(?:is|are) )?"
++    r"(?:extra|excluded|additional|not included)\b|"
++    r"(?:approx|est(?:imate|imated)?)\b\.?[^\S\r\n]*(?=$|[\r\n,;:(–—-]|(?:only|total|figures?|numbers?|price|amount)\b)|"
++    r"(?:after|less|net of|including|with) (?:your |a |the )?(?:\$?[\d,.]+ )?(?:cash down|down|deposit)[^\S\r\n]*[.;)]?(?=\s*?$|\s*?[\r\n]))",
++    re.IGNORECASE,
++)
++
++
+ def _excluded_total(after: str) -> bool:
+-    return bool(_EXCLUSIONS.match(after) and not FULL_PRICE.match(after))
++    return bool(
++        (_EXCLUSIONS.match(after) or _NEXT_LINE_LIMIT.match(after))
++        and not FULL_PRICE.match(after)
++    )
++
++
++_SEPARATED = re.compile(r"[^\S\r\n]*(?:--?|[\u2013\u2014:=|]|->|\.{2,})[^\S\r\n]*[A-Za-z]")
++_MONEY_FIRST = re.compile(
++    _BULLET.pattern + r"(?:\$[^\S\r\n]*\d[\d,]*(?:\.\d\d)?|\d{1,3}(?:,\d{3})+(?:\.\d\d)?|"
++    r"(?!(?:19|20)\d\d\b)\d{3,6}(?:\.\d\d)?|\d{1,2}\.\d\d)"
++    r"[^\S\r\n]*(?:--?|[\u2013\u2014:=|]|->|\.{2,})?[^\S\r\n]*[A-Za-z][^\n]*[^:\s]\s*$",
++    re.MULTILINE,
++)
++
++
++def _dash_bullet(text: str, row: int, start: int, above: int) -> bool:
++    """"- $199 Doc fee" under or above another such row is a list, not a minus sign."""
++    below = text.find("\n", start) + 1
++    return bool(re.fullmatch(r"[^\S\r\n]*-[^\S\r\n]+", text[row:start])) and any(
++        near != row and re.match(r"[^\S\r\n]*-[^\S\r\n]+\$?\d", text[near : near + 24])
++        for near in (above, below)
++        if near or near == above
++    )
+ 
+ 
+ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+     start, end = token.span()
+     left = max(consumed, start - 192)
++    row = text.rfind("\n", 0, start) + 1
++    if len(token[0]) <= 2 and not text[row:start].strip() and _LIST_NUMBER.match(text, row):
++        return Label("excluded", "", start, end)
++    above = text.rfind("\n", 0, max(row - 1, 0)) + 1
++    if left <= row and _dash_bullet(text, row, start, above):
++        left = start
++    elif (
++        left < row
++        and _BULLET.fullmatch(text, row, start)
++        and _MONEY_FIRST.match(text, row)
++        and _MONEY_FIRST.match(text, above, row)
++    ):
++        # Two rows that both start with an amount. Each keeps its own label.
++        left = row
+     before = DealerText(text[left:start])
+     after = text[end : end + 160]
+     excluded = Label("excluded", "", start, end)
++    if _SEPARATED.match(after) and (own := _own_row(text, start, end)):
++        return own
+     for kind, pattern in _PREFIX:
+         match = pattern.search(before.normal)
+         if not match:
+@@ -256,6 +396,15 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+             or (kind == "claimed_otd" and _excluded_total(after))
+         ):
+             return excluded
++        if kind == "government" and (
++            lead_in := _BEFORE_TAX.search(before.normal[: match.start()])
++        ):
++            running = re.search(
++                r"\b(?:total|subtotal|price|amount)[ ,(-]*$",
++                before.normal[: lead_in.start()],
++                re.IGNORECASE,
++            ) or re.match(r"pre", lead_in[0], re.IGNORECASE)
++            return excluded if running else Label("unresolved", "", start, end)
+         edge = left + before.original_at(match.start())
+         if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
+             return Label("unlabeled", "", start, end)
+@@ -307,7 +456,8 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+     if _CREDIT.search(before.normal):
+         return Label("credit", "", start, end)
+ 
+-    # An amount-first label needs a currency sign and sits on the same row.
++    # An amount-first label sits on the same row. Without a currency sign the
++    # amount must also start the row, see _own_row.
+     # A newline can introduce a different field, e.g. "$25,000\nTax $900".
+     unlabeled = Label("unlabeled", "", start, end)
+     # Do not let an ID, date or separate payment supply a missing field merely
+@@ -327,15 +477,22 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+         and re.match(r"[, ]*sold separately\b", after, re.IGNORECASE)
+     ):
+         return excluded
+-    if not re.match(r"[^\S\r\n]", after):
++    plain = token[0].startswith("$") and re.match(r"[^\S\r\n]", after)
++    if after[:1].strip():
++        line = DealerText(" ")
++    elif not re.match(r"[^\S\r\n]", after):
+         return unlabeled
+-    line = DealerText(after.splitlines()[0])
++    else:
++        line = DealerText(after.splitlines()[0])
++    if _DUE_LATER.match(line.normal) and token[0].startswith("$"):
++        # Keep it visible as a leftover amount. It may be a deposit or an extra charge.
++        return Label("unresolved", "", start, end)
+     if _OTHER_AFTER.match(line.normal) or CASH_AFTER.match(line.normal):
+         return excluded
+     if _CREDIT_AFTER.match(line.normal) or BENEFIT_AFTER.match(line.normal):
+         return Label("credit", "", start, end)
+-    if not token[0].startswith("$"):
+-        return unlabeled
++    if not plain:
++        return _own_row(text, start, end) or unlabeled
+     for kind, pattern in _SUFFIX:
+         match = pattern.match(line.normal)
+         if not match:
+diff --git a/backend/app/services/quote_terms.py b/backend/app/services/quote_terms.py
+index 659c465..2a9f2d3 100644
+--- a/backend/app/services/quote_terms.py
++++ b/backend/app/services/quote_terms.py
+@@ -73,7 +73,7 @@ def _mask(pattern: re.Pattern[str], text: str) -> str:
+ 
+ def _denial(requirement: str) -> re.Pattern[str]:
+     return re.compile(
+-        rf"\b(?:(?:no|without|does not require|do not require|don't require) {requirement}"
++        rf"\b(?:without {requirement} (?:being )?(?:required|needed|necessary)|(?:no|does not require|do not require|don't require) {requirement}"
+         r"(?: (?:is |are )?(?:required|needed|necessary)|(?=\s*(?:[.,;!?]|$)))|"
+         rf"{requirement} (?:is |are )?not (?:required|needed))\b",
+         re.IGNORECASE,
+diff --git a/backend/app/services/quote_text.py b/backend/app/services/quote_text.py
+index 4f8044d..5e2ca46 100644
+--- a/backend/app/services/quote_text.py
++++ b/backend/app/services/quote_text.py
+@@ -24,8 +24,8 @@ AMOUNT = re.compile(
+     r"(?![\w%]|[.,]\d)"
+ )
+ _INSTALLMENT = re.compile(
+-    r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
+-    r"down\b|%|[-/]\d)",
++    r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )(?:mo|month|week)\b)|"
++    r"[^\S\r\n]*(?:(?:mo|month|monthly|week|weekly)\b|down\b|%|[-/]\d)",
+     re.IGNORECASE,
+ )
+ _NO_DEALER_FEES = re.compile(

@@ -1,0 +1,47 @@
+--- a/frontend/e2e/contract.spec.ts
++++ b/frontend/e2e/contract.spec.ts
+@@ -73,6 +73,7 @@
+   await enterDisclosure(page);
+   await count(page, 1).fill("59");
+   await button(page, "Add payment group").click();
++  await expect(count(page, 2)).toBeFocused();
+   await count(page, 2).fill("1");
+   await field(page, "Payment amount 2").fill("550.01");
+   const request = page.waitForRequest(path);
+@@ -241,6 +242,7 @@
+   await count(page, 1).fill("59");
+   await field(page, "Payment amount 1").fill("650");
+   await button(page, "Add payment group").click();
++  await expect(count(page, 2)).toBeFocused();
+   await count(page, 2).fill("1");
+   const summary = result(page).locator(".contract-summary");
+   for (const last of [648, 2200]) {
+--- a/frontend/e2e/replies.spec.ts
++++ b/frontend/e2e/replies.spec.ts
+@@ -273,6 +273,7 @@
+   await expect(d(page).getByText(active, { exact: false }).last()).toBeVisible();
+   await b(page, "Close").click();
+   await visit(page).click();
++  await expect(page.getByRole("heading", { name: "Dealer visit", exact: true })).toBeVisible();
+   await expect(page.locator("main")).toContainText("JH-101");
+   const print = await printedText(page);
+   expect(print).toContain("26,975");
+@@ -354,6 +355,7 @@
+   await expect(d(page)).toContainText("Are we still on?");
+   await b(page, "Close").click();
+   await visit(page).click();
++  await expect(page.getByRole("heading", { name: "Dealer visit", exact: true })).toBeVisible();
+   await expect(page.locator("main")).not.toContainText(active);
+   expect(await printedText(page)).not.toContain("See you at noon");
+   expect(posts.join("")).not.toContain("See you at noon");
+--- a/frontend/src/garage/DisclosureForm.tsx
++++ b/frontend/src/garage/DisclosureForm.tsx
+@@ -49,7 +49,7 @@
+   }
+   function add() {
+     update({ payments: [...payments, { count: "", amount: "" }] });
+-    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>("div:last-child input[type=number]")?.focus());
++    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>(":scope > div:last-child input[type=number]")?.focus());
+   }
+   return <>
+     <div className="contract-label">

@@ -216,7 +216,7 @@ No required add-ons. No trade-in required. This price isn’t available without 
 - **Smallest fix:** put the 144 quotes in the repo as a practice file and print the score on every pull request. A separate session writes the exam quotes, and they stay outside the repo until the code is frozen. The check must also fail when fewer totals, prices or conditions are read, or a reader that finds nothing would pass.
 - **Done when:** every pull request shows the score, and a change that reads a wrong total, or finds fewer right totals, prices or conditions, turns the check red.
 
-To repeat it, score the 144 practice quotes with commit [988613f](https://github.com/mhealy/out-the-door-agent/commit/988613f) and with the one before it, [30290ec](https://github.com/mhealy/out-the-door-agent/commit/30290ec). The script is quote_test/score_reader.py in the starter kit, and the README in that folder has the command.
+To repeat it, score the 144 practice quotes with commit [988613f](https://github.com/mhealy/out-the-door-agent/commit/988613f) and with the one before it, [30290ec](https://github.com/mhealy/out-the-door-agent/commit/30290ec). The script is quote_test/score_reader.py in the starter kit, and the README in that folder has the command. Copy that folder to demo/quote_test/ in the repo first, because the command expects it there.
 
 #### F7. There is no supported way to check a quote on a phone
 

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { portable } from "./edition";
 import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
-import { archiveOffer } from "./archive";
+import { archiveOffer, removeOffer } from "./archive";
 import { archiveReasons, exampleId, firstPrice, offerLimit, updateListing, type ArchiveReason, type Plan } from "./model";
 import { DealerRequests, QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
 import { ConfirmQuote } from "./ConfirmQuote";
@@ -100,9 +100,8 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     </div>
     <footer className="modal-actions">
       <button className="btn ghost" disabled={pending} onClick={() => show({ ...panel, kind: "details" })}>Keep offer</button>
-      <button className="btn danger" disabled={pending || sample} onClick={() => void run(() => commit({
-        ...original, listings: original.listings.filter((item) => item.offer.id !== offer.id),
-      }, "Offer removed."))}>Remove offer</button>
+      <button className="btn danger" disabled={pending || sample} onClick={() => void run(() =>
+        commit(removeOffer(original, offer.id), "Offer removed."))}>Remove offer</button>
     </footer>
   </Modal>;
 

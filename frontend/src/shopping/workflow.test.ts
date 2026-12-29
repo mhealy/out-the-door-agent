@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { blankListing, blankPlan, blankQuote, planSchema, type Plan } from "../garage/model";
 import { backup, readBackup } from "../garage/library";
 import { reviewOffers } from "../garage/paymentOptions";
+import { restoreSelection } from "../garage/privacy";
+import { archiveOffer, removeArchivedOffer, removeOffer, restoreOffer } from "../garage/archive";
 import {
   addContact, beginShopping, capture, closeSeller, draftFor, holdPrice, logOutgoing,
   markAside, markWithdrawn, pause, recordDraft, resume, setDecision, stop, updateReceipt,
@@ -118,7 +120,9 @@ describe("one purchase, one dedicated mailbox", () => {
     const withdrawn = markWithdrawn(incoming, "west", email.id);
     expect(thread(withdrawn).closed).toBe(true);
     expect(holdPrice(withdrawn, "west")).toBe(true);
-    expect(reviewOffers(withdrawn)[0].quote?.reviewed).toBe(false);
+    expect(reviewOffers(withdrawn)).toEqual([]);
+    expect(withdrawn.archive?.[0].listing.offer.quote?.claimed_otd).toBe("30400");
+    expect(reviewOffers(restoreOffer(withdrawn, "west"))[0].quote?.reviewed).toBe(false);
   });
 
   it("deduplicates message IDs and copies, holds redirects, conflicting IDs, old replies and unfamiliar senders", () => {
@@ -136,6 +140,44 @@ describe("one purchase, one dedicated mailbox", () => {
     expect(batch.plan.shopping!.held.map((item) => item.reason)).toEqual(["conflict", "older", "stranger", "redirect"]);
     expect(batch.plan.shopping!.threads).toHaveLength(1);
     expect(() => send(batch.plan)).toThrow();
+  });
+
+  it("erases the associated messages on permanent removal but keeps them on archive and restore", () => {
+    const plan = capture(send(setup()), [letter(), letter({ body: "Earlier terms" })]).plan;
+    const archived = archiveOffer(plan, "west", "paused");
+    expect(thread(restoreOffer(archived, "west"))).toEqual(thread(plan));
+    for (const erased of [
+      removeOffer(plan, "west"), removeArchivedOffer(archived, "west"),
+      restoreSelection(plan, { excluded: ["west"], omitBudget: false, text: new Map() }),
+    ]) {
+      expect(erased.shopping?.threads).toEqual([]);
+      expect(erased.shopping?.held).toEqual([]);
+      expect(JSON.stringify(erased)).not.toContain(seller);
+    }
+  });
+
+  it("never restores a held offer into the ranking by leaving out emails or editing the source", () => {
+    const pending = capture(setup(), [letter()]).plan;
+    const archived = markWithdrawn(pending, "west", thread(pending).messages[0].id);
+    const omit = { excluded: [], omitBudget: false, omitMail: true, text: new Map<string, string>() };
+    const copy = restoreSelection(pending, omit);
+    expect(copy.shopping).toBeUndefined();
+    expect(copy.listings[0].offer.quote?.reviewed).toBe(false);
+    expect(restoreOffer(restoreSelection(archived, omit), "west").listings[0].offer.quote?.reviewed).toBe(false);
+    const clean = restoreSelection(pending, { ...omit, omitMail: false, text: new Map([["west", "Edited terms"]]) });
+    expect(clean.listings[0].offer.quote?.reviewed).toBe(false);
+    expect(JSON.stringify(clean)).not.toContain(seller);
+  });
+
+  it("honors an explicit request for no further mail, even when older terms were approved", () => {
+    const prior = send(setup());
+    for (const body of ["Please do not email me again.", "Stop contacting us.", "Take me off your list."]) {
+      const plan = capture(prior, [letter({ body })]).plan;
+      expect(thread(plan).closed).toBe(true);
+      expect(() => send(plan)).toThrow();
+    }
+    const footer = capture(prior, [letter({ body: "To unsubscribe, click here." })]).plan;
+    expect(thread(footer).closed).toBe(false);
   });
 
   it("never spends two rounds on one source or more than three on a seller", () => {

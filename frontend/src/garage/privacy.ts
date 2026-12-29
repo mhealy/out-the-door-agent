@@ -1,3 +1,5 @@
+import { holdPrice } from "../shopping/schema";
+import { forgetConversation } from "./archive";
 import { activeOption } from "./paymentOptions";
 import { updateListing, type Listing, type Plan } from "./model";
 
@@ -65,11 +67,12 @@ export function clearHistoryText(listing: Listing): Listing {
   };
 }
 
-export type ImportEdits = { excluded: string[]; omitBudget: boolean; text: Map<string, string> };
+export type ImportEdits = { excluded: string[]; omitBudget: boolean; omitMail?: boolean; text: Map<string, string> };
 
 // Make edits before a new record exists. Never copy the original transcript
 // into the new quote's history or inherit buyer review on altered evidence.
 export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
+  const removed = new Set(edits.excluded);
   const listings = plan.listings.filter(({ offer }) => !edits.excluded.includes(offer.id)).map((item) => {
     const { offer } = item;
     const dealerOption = activeOption(item);
@@ -80,10 +83,26 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
       },
     } : item;
     const source = edits.text.get(offer.id);
+    if (next !== item || (source != null && source !== offer.quote?.source)) removed.add(offer.id);
     if (source == null || !offer.quote || source === offer.quote.source) return next;
     const edited = { ...offer, quote: { ...offer.quote, source, reviewed: false } };
     const updated = updateListing(item, { ...next, offer: edited });
     return { ...updated, history: item.history };
   });
-  return { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
+  let copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
+  if (!plan.shopping) return copy;
+  if (edits.omitMail) delete copy.shopping;
+  else for (const id of removed) copy = forgetConversation(copy, id);
+  // Never let dropping a message resurrect an old price or linked loan.
+  function recheck(item: Listing): Listing {
+    if (!holdPrice(plan, item.offer.id) || holdPrice(copy, item.offer.id)) return item;
+    const { quote } = item.offer;
+    return {
+      ...item,
+      offer: { ...item.offer, quote: quote && { ...quote, reviewed: false } },
+      ...(item.dealerOption && { dealerOption: { ...item.dealerOption, detached: true as const } }),
+    };
+  }
+  return { ...copy, listings: listings.map(recheck),
+    ...(copy.archive && { archive: copy.archive.map((row) => ({ ...row, listing: recheck(row.listing) })) }) };
 }

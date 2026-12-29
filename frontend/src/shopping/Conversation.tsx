@@ -242,10 +242,10 @@ export function Conversation(props: Props) {
     {locked && <div className="mail-warning">Mail is locked. <button className="text-btn" onClick={props.unlock}>Unlock inbox</button></div>}
     {unresolved(thread) && <VerifySubmission {...props}/>}
     {failed && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
-    {!current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
-      : thread.withdrawn ? <div className="mail-focus stack">
+    {thread.withdrawn ? <div className="mail-focus stack">
         <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
-      </div> : mail ? result && reading ?
+      </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
+      : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
           review={() => { setProof(reading); show("price"); }} retire={() => props.end(true)}
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}

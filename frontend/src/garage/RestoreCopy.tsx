@@ -90,7 +90,15 @@ export function RestoreCopy({ source, pending, onRestore, cancel }: Props) {
       <h3><ShieldCheck size={19}/>{portable ? "Checked on this device" : "Before the server checks prices"}</h3>
       {portable ? <p>This copy stays in this tab. The portable edition sends nothing to a server or OpenAI.</p> :
         <p>Opening the copy sends active quote text for both payment methods, vehicle IDs, prices, fee labels, terms and any included budget to the app server for checks. This does not call OpenAI.</p>}
-      <p>Notes, messages, earlier quotes and archived offers stay on this device.</p>
+      <p>Notes, earlier quotes and archived offers stay on this device.</p>
+      {source.shopping && <label className="check-field">
+        <input type="checkbox" disabled={pending} checked={!edits.omitMail} onChange={(event) =>
+          setEdits({ ...edits, omitMail: !event.target.checked })}/>
+        <span>Include shopping inbox addresses, drafts and messages. {portable ?
+          "Connected mail stays offline." : "Opening the inbox sends pending replies to the app server for price checks."}
+          {" "}Editing active quote text or excluding an offer leaves its conversation out.
+          Quote text and history can still contain personal details.</span>
+      </label>}
     </div>
     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.
       Check names, addresses and other details yourself.</p>}

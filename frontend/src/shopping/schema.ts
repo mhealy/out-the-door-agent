@@ -43,6 +43,7 @@ const threadSchema = z.object({
   listingId: z.string().regex(/^[\w-]{1,64}$/), recipient: addressSchema,
   dealer: z.string().min(1).max(120), vehicle: z.string().min(1).max(120),
   reference: referenceSchema, closed: z.boolean(), withdrawn: z.boolean().optional(),
+  optedOut: z.boolean().optional(),
   draft: draftSchema.optional(), skipped: z.string().max(64).optional(),
   messages: z.array(incomingSchema).max(60), outgoing: z.array(outgoing).max(40),
 });

@@ -231,7 +231,7 @@ export function Board({ plan, report, save, picker, focus, visit }: Props) {
       eyebrow={panel === "stop" ? plan.name : open.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">
         <p>{panel === "stop" ? "This permanently ends new drafts and submissions for this purchase. To take a break, use Pause instead."
-          : panel === "retire" ? "This permanently closes the conversation and removes the price from comparison. The written evidence stays in the garage."
+          : panel === "retire" ? "This closes contact and moves the offer to Archived offers in My garage. Its price stays out of comparison, even if you restore it."
           : "No more requests will be prepared for this dealer. You’ll keep the current price and correspondence."}</p>
         <p>This cannot recall a message already being submitted or stop a draft in another mail app.</p>
         {error && <Alert>{error}</Alert>}

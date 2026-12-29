@@ -14,11 +14,37 @@ export function archiveOffer(plan: Plan, id: string, reason: ArchiveReason, at =
   };
 }
 
-export function removeArchivedOffer(plan: Plan, id: string): Plan {
+// Permanently removing a car must also remove its mail and matching held
+// messages from this local copy. Archiving and restoring keep them intact.
+export function forgetConversation(plan: Plan, id: string): Plan {
+  const box = plan.shopping;
+  const thread = box?.threads.find((item) => item.listingId === id);
+  if (!box || !thread) return plan;
+  const address = thread.recipient.toLowerCase();
+  return { ...plan, shopping: {
+    ...box,
+    threads: box.threads.filter((item) => item !== thread),
+    held: box.held.filter(({ message }) => message.sender.toLowerCase() !== address &&
+      message.replyTo?.toLowerCase() !== address &&
+      !(message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo))),
+  } };
+}
+
+export function removeOffer(plan: Plan, id: string): Plan {
+  const listings = plan.listings.filter((item) => item.offer.id !== id);
+  if (listings.length === plan.listings.length) throw new Error("This offer is no longer active.");
+  return { ...forgetConversation(plan, id), listings };
+}
+
+function withoutArchiveEntry(plan: Plan, id: string): Plan {
   const { archive, ...rest } = plan;
   const next = archive?.filter((item) => item.listing.offer.id !== id);
   if (!next || next.length === archive?.length) throw new Error("This offer is no longer archived.");
   return next.length ? { ...rest, archive: next } : rest;
+}
+
+export function removeArchivedOffer(plan: Plan, id: string): Plan {
+  return forgetConversation(withoutArchiveEntry(plan, id), id);
 }
 
 export function restoreOffer(plan: Plan, id: string): Plan {
@@ -26,7 +52,7 @@ export function restoreOffer(plan: Plan, id: string): Plan {
   if (!archived) throw new Error("This offer is no longer archived.");
   if (plan.listings.length >= offerLimit) throw new Error(`A purchase holds up to ${offerLimit} active offers.`);
   return {
-    ...removeArchivedOffer(plan, id),
+    ...withoutArchiveEntry(plan, id),
     listings: [...plan.listings, archived.listing],
   };
 }

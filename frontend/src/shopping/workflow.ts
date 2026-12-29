@@ -1,3 +1,4 @@
+import { archiveOffer } from "../garage/archive";
 import { referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
@@ -96,6 +97,20 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
     a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo;
 }
 
+// Act only on an explicit instruction. A footer offering an unsubscribe
+// link, a quoted line or a request to stop *calling* isn't an email opt-out.
+const noMoreMail = /(?:^|[.!?]\s+)(?:please\s+)?(?:(?:do not|don['’]t|never)\s+(?:e-?mail|contact|message)\s+(?:me|us)|stop\s+(?:e-?mailing|contacting|messaging)\s+(?:me|us)|(?:remove|take)\s+(?:me|us)\s+(?:from|off)\s+(?:your|the|this)\s+(?:(?:mailing|e-?mail|contact)\s+)?list)\b/i;
+
+function requestsStop(mail: IncomingMail) {
+  const lines = [mail.subject, ...mail.body.split("\n")];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (/^on .{1,180} wrote:$|^-{2,}\s*original message/i.test(line)) break;
+    if (!line.startsWith(">") && noMoreMail.test(line)) return true;
+  }
+  return false;
+}
+
 export function capture(plan: Plan, incoming: IncomingMail[]) {
   // Work on a detached, validated copy. Save the complete batch and any
   // IMAP cursor together. Partial writes must not make a later page skip mail.
@@ -116,6 +131,10 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
       held++;
     } else {
       thread.messages.unshift(mail);
+      if (requestsStop(mail)) {
+        thread.closed = true;
+        thread.optedOut = true;
+      }
       delete thread.draft;
       delete thread.skipped;
       added++;
@@ -144,15 +163,19 @@ export function markAside(plan: Plan, id: string, source: string) {
 
 export function markWithdrawn(plan: Plan, id: string, source: string) {
   const thread = getThread(plan, id);
-  if (pending(thread)?.id !== source) throw new Error("Check the latest reply first.");
-  return changeThread(plan, id, {
+  const reply = pending(thread);
+  if (!reply || reply.id !== source) throw new Error("Check the latest reply first.");
+  const retired = changeThread(plan, id, {
     closed: true, withdrawn: true, draft: undefined,
-    messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "withdrawn" } : item),
+    messages: thread.messages.map((item) => item.decision !== "pending" ? item :
+      { ...item, decision: item.id === source ? "withdrawn" : "superseded" }),
   });
+  return archiveOffer(retired, id, /\bsold\b/i.test(reply.body) ? "sold" : "other");
 }
 
 export function sendBlock(plan: Plan, thread: Thread) {
   const box = mailbox(plan);
+  if (thread.optedOut) return "The dealer asked for no more emails. Outreach is closed.";
   if (thread.closed || thread.withdrawn) return "Contact with this dealer has ended.";
   if (box.phase !== "active") return box.phase === "paused" ? "Outreach is paused." : "Outreach has ended.";
   if (!matchingCar(plan, thread)) return "The saved car or dealer has changed. Check the original listing.";

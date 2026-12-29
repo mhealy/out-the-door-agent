@@ -120,6 +120,8 @@
 .mail-focus .mail-eyebrow { color: var(--green); }
 .mail-focus h3 { font-size: clamp(21px, 2vw, 26px); letter-spacing: -.035em; }
 .mail-focus > div > p { margin-top: 9px; color: #435a55; }
+.mail-focus .gap-warning, .mail-focus > div > p.mail-difference { font-size: 15px; line-height: 1.5; }
+.mail-focus.is-held > div > p.mail-difference { color: #734214; }
 .mail-focus .btn { align-self: flex-start; min-height: 44px; }
 .mail-focus.is-ready { background: #eef9f1; border-color: #c3e3cf; }
 .mail-focus.is-held { background: #fffbf3; border-color: #eedcbb; }

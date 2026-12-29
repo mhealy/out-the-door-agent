@@ -13,7 +13,7 @@ import "./shopping.css";
 
 type Props = {
   plans: Plan[]; selected?: Plan; focus: string | null;
-  storageReady: boolean; loading: boolean; save: Save; report?: Report;
+  storageReady: boolean; loading: boolean; save: Save; report?: Report; affected: string[]; retryCompare?: () => void;
 };
 
 export function inboxPath(plan: Plan, focus?: string | null) {
@@ -39,6 +39,7 @@ export default function ShoppingInbox(props: Props) {
 
   if (selected?.shopping) {
     return <Board key={selected.id} plan={selected} picker={picker} save={props.save} focus={props.focus}
+      affected={props.affected} retryCompare={props.retryCompare}
       report={props.report} visit={(id) => void navigate(inboxPath(selected, id), { replace: true, preventScrollReset: true })}/>;
   }
   return <section className="mail-page">

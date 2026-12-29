@@ -40,6 +40,8 @@ test("requests, dealer conditions, human approval and a changed winner use the r
   await dealer(page, "Lakeview Motors").click();
   await simulate(page);
   await expect(page.getByText("This price has conditions", { exact: true })).toBeVisible();
+  await expect(page.locator("main")).toContainText("$1,360 below Hawthorn Mazda");
+  await expect(dealer(page, "Lakeview Motors")).toContainText("Cash price needed");
   await expect(button(page, "Review price")).toHaveCount(0);
   await button(page, "Review follow-up").click();
   await expect(dialog(page).getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/);
@@ -57,6 +59,7 @@ test("requests, dealer conditions, human approval and a changed winner use the r
   await dealer(page, "Hawthorn Mazda").click();
   await simulate(page, "Review final ask");
   await expect(page.getByText("$29,905", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("main")).toContainText("$595 lower than this dealer’s previous $30,500 cash quote.");
   await acceptPrice(page);
   await page.getByRole("link", { name: "Compare offers", exact: true }).click();
   await expect(page).toHaveURL(/\/compare\?plan=/);

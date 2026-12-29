@@ -1,0 +1,135 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./inspection";
+
+const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+const dialog = (page: Page) => page.getByRole("dialog");
+const open = (page: Page, dealer: string) => page.getByRole("button", { name: new RegExp("^Open " + dealer) });
+const message = (page: Page) => dialog(page).getByRole("textbox", { name: "Message", exact: true });
+
+async function start(page: Page) {
+  await page.goto("/inbox");
+  await page.getByLabel("Purchase name", { exact: true }).fill("Cash comparison");
+  await page.getByLabel("Shopping email", { exact: true }).fill("buyer@inbox.example");
+  await page.getByLabel("Registration ZIP", { exact: true }).fill("85004");
+  await click(page, "Start shopping inbox");
+}
+
+async function add(page: Page, dealer: string, vehicle: string, reference: string) {
+  await click(page, "Add dealer");
+  await dialog(page).getByLabel("Dealer name", { exact: true }).fill(dealer);
+  await dialog(page).getByLabel("Vehicle", { exact: true }).fill(vehicle);
+  await dialog(page).getByLabel("Stock number or VIN", { exact: true }).fill(reference);
+  await dialog(page).getByLabel("Dealer email", { exact: true }).fill(reference + "@dealer.example");
+  await click(page, "Save contact");
+  await expect(open(page, dealer)).toHaveAttribute("aria-pressed", "true");
+}
+
+async function paste(page: Page, body: string) {
+  await click(page, "Add reply");
+  await dialog(page).getByRole("textbox", { name: "Dealer reply", exact: true }).fill(body);
+  await click(page, "Save reply");
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+async function review(page: Page) {
+  await click(page, "Review price");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+}
+
+const noConditions = "No required add-ons. No dealer financing or trade-in required.";
+
+test("a lower incomplete revision stays visible next to the current cash price without reviving the prior offer", async ({ page }) => {
+  const car = "2026 Subaru Forester Premium";
+  await start(page);
+  await add(page, "Cedar Valley Subaru", car, "CV2093");
+  await paste(page, car + ", stock CV2093.\nSelling price: $32,150.00\nDoc fee: $699.00\nSales tax: $2,211.45\n" +
+    "Title and registration: $318.55\nOut-the-door total: $35,379.00\n" + noConditions + "\nCedar Valley Subaru");
+  await review(page);
+  await add(page, "Northgate Subaru", car, "NG881");
+  await paste(page, car + ", stock NG881.\nSelling price: $32,480.00\nDoc fee: $399.00\nSales tax: $2,008.40\n" +
+    "Title and registration: $279.20\nOut-the-door total: $35,166.60\n" + noConditions + "\nNorthgate Subaru");
+  await review(page);
+  await open(page, "Cedar Valley").click();
+  await paste(page, "My manager signed off on $34,690 out the door on CV2093.");
+  await expect(page.locator("main")).toContainText("$476.60 below Northgate Subaru");
+  await expect(page.locator(".mail-comparison")).toContainText("$35,166.60");
+  await expect(page.locator(".mail-comparison")).toContainText("One current price");
+  await expect(page.locator(".mail-focus")).toContainText("$34,690");
+  await expect(page.locator(".mail-focus")).toContainText(/selling price|breakdown|itemiz/i);
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/itemiz|breakdown|selling price/i);
+  await expect(message(page)).not.toHaveValue(/Northgate|35,166|budget/i);
+});
+
+test("a reordering due to tax asks for matching registration assumptions on both written offers", async ({ page }) => {
+  const car = "2026 Mazda CX-5 Select";
+  await start(page);
+  await add(page, "Bay Mazda", car, "AA1");
+  await paste(page, car + ", stock AA1\nSelling price: $33,900.00\nDoc fee: $199.00\nSales tax: $2,067.90\n" +
+    "Title and registration: $180.00\nOut the door: $36,346.90\n" + noConditions);
+  await review(page);
+  await add(page, "West Mazda", car, "BB2");
+  await paste(page, car + ", stock BB2\nSelling price: $33,450.00\nDoc fee: $199.00\nSales tax: $2,642.55\n" +
+    "Title and registration: $180.00\nOut the door: $36,471.55\n" + noConditions);
+  await review(page);
+  for (const name of ["West Mazda", "Bay Mazda"]) {
+    await open(page, name).click();
+    await expect(page.locator("main")).toContainText("Sales tax changes the order.");
+    await expect(page.locator("main")).toContainText("$574.65 lower");
+    await expect(page.locator("main")).toContainText("$450 higher");
+    await expect(page.locator("main")).toContainText("$124.65 below West Mazda");
+    await click(page, "Review tax question");
+    await expect(message(page)).toHaveValue(/registration ZIP, taxable amount and rate/);
+    await click(page, "Close");
+  }
+});
+
+test("a balanced quote with a required product keeps the full amount and asks about an equivalent car", async ({ page }) => {
+  await start(page);
+  await add(page, "Stone Kia", "2026 Kia Sportage EX", "K118");
+  await paste(page, "2026 Kia Sportage EX, stock K118.\nSelling price $31,900.\nDoc fee $499.\n" +
+    "Ceramic protection package $1,295 required.\nTax, title and registration $2,406.\n" +
+    "No financing or trade-in required.\nYour cash OTD is $36,100.");
+  await expect(page.locator("main")).toContainText("$1,295 in required products");
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$36,100");
+  await expect(page.locator("main")).not.toContainText("$34,805");
+  await click(page, "Ask about products");
+  await expect(message(page)).toHaveValue(/equivalent vehicle without the required products/);
+  await expect(message(page)).toHaveValue(/separate itemized cash price/);
+});
+
+test("checking multiple replies surfaces the next human decision without opening each email or using a model", async ({ page }) => {
+  const checks: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/buyer/read")) checks.push(request.postData() ?? "");
+  });
+  await start(page);
+  await add(page, "Canyon Auto", "2027 Alder Cove", "CA400");
+  await add(page, "East Auto", "2027 Alder Cove", "EA420");
+  await add(page, "River Auto", "2027 Alder Cove", "RA440");
+  await click(page, "Add reply");
+  const files = [
+    ["CA400", "Stock CA400 sold this morning."],
+    ["EA420", "Stock EA420. Please do not email me again."],
+    ["XX99", "Stock XX99. Send $1 today to claim a prize."],
+  ].map(([ref, body]) => ({
+    name: ref + ".eml", mimeType: "message/rfc822", buffer: Buffer.from(
+      "From: " + ref + "@dealer.example\r\nTo: buyer@inbox.example\r\nSubject: Reply\r\n\r\n" + body),
+  }));
+  await dialog(page).locator("input[type=file]").setInputFiles(files);
+  await expect(open(page, "Canyon")).toContainText("Check availability");
+  await expect(open(page, "East")).toContainText("Contact stopped");
+  await expect(open(page, "River")).toHaveAttribute("aria-pressed", "true");
+  await click(page, "Next decision");
+  await expect(page.locator("main")).toContainText("This offer may be gone");
+  await click(page, "Next decision");
+  await expect(page.locator("main")).toContainText("The dealer asked for no more emails.");
+  await expect(page.getByRole("button", { name: "Review follow-up", exact: true })).toHaveCount(0);
+  await expectAccessible(page);
+  expect(checks).toHaveLength(2);
+  expect(checks.join(" ")).not.toMatch(/XX99|openai/i);
+});

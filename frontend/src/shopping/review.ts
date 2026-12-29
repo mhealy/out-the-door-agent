@@ -13,7 +13,7 @@ export type Reading = {
 };
 export type Decision = {
   kind: "withdrawn" | "hold" | "clarify" | "review";
-  title: string; reason: string; question?: string;
+  title: string; reason: string; question?: string; cashNeeded?: boolean;
 };
 
 // Permit a human to select a clearly delimited top reply. Never discard a
@@ -45,6 +45,11 @@ export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortS
 const retired = /\b(?:sold(?! as[ -]is)|no longer available|withdrawn|off the table|disregard (?:the|our|that) (?:quote|price))\b/i;
 const commitment = /\b(?:send|share|reply with|provide|confirm|need)\b.{0,36}\b(?:ssn|social security|phone|cell|address|birth|card|license|pay stubs?|income)\b|\b(?:credit (?:check|application|pull)|wire transfer|sign here|reply (?:yes|agree)|authorize|authorise|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b.{0,28}\bdeposit)\b/i;
 const hold = (title: string, reason: string): Decision => ({ kind: "hold", title, reason });
+
+export function namesStock(body: string, key: string) {
+  return body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
+    mentionedReferences(body).includes(key);
+}
 
 export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const mail = pending(thread);
@@ -82,8 +87,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (codes.includes("unconfirmed") || codes.includes("currency")) {
     return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
   }
-  const exact = body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
-    mentionedReferences(body).includes(key);
+  const exact = namesStock(body, key);
   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
     return { kind: "review", title: "Ready for your review",
       reason: "The line items match the cash total. Check the vehicle, ZIP and terms before comparing." };
@@ -102,7 +106,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
         amount(check.difference) + " difference and confirm the full cash price for ZIP " + box.zip + "?" };
   }
   return {
-    kind: "clarify",
+    kind: "clarify", cashNeeded: codes.includes("conditional"),
     title: codes.includes("conditional") ? "This price has conditions" : codes.includes("expired") ? "Ask for a current price"
       : codes.includes("history") ? "Separate the latest reply" : "A few details are missing",
     reason: issues.find((item) => item.code === "conditional")?.detail || issues[0]?.detail ||

@@ -347,7 +347,8 @@ function Workspace() {
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
           {isMail && ShoppingInbox ? <ShoppingInbox plans={plans} selected={personal} focus={selected}
             storageReady={!library.isPending && !library.error} loading={library.isPending}
-            report={personal && !report.error ? report.data : undefined}
+            report={personal && !report.error ? report.data : undefined} affected={replies.affected}
+            retryCompare={report.error ? () => void report.refetch() : undefined}
             save={storePlan} /> : isSearch && FindCars ? <FindCars plans={plans} selected={personal} save={async (input) => {
             const next = await storePlan(input);
             if (next.id !== personal?.id) void navigate("/search?plan=" + next.id, { replace: true, preventScrollReset: true });

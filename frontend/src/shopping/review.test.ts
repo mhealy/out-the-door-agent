@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { blankQuote } from "../garage/model";
 import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
+import { cashSummary, leadFor, nextDecision, priceChange, sellerStatus } from "./attention";
 import { decide, keepPrice, type Reading, newestSection } from "./review";
 import { capture, draftFor, getThread, latest, markAside, now } from "./workflow";
 import type { IncomingMail, Thread } from "./schema";
@@ -98,6 +99,45 @@ it("asks about conditions and the exact itemized gap without pasting dealer inst
     issues: [{ code: "math", detail: "Gap", request: null }] });
   gap.quote.claimed_otd = "30540";
   expect(decide(plan, thread, gap).question).toContain("$300");
+});
+
+it("flags a lower conditional lead against a comparable reviewed price without upgrading the lead", () => {
+  const { plan, mail, thread } = exercise();
+  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const seller = saved.shopping!.threads[1];
+  const updated = simulate(saved, seller.listingId, draftFor(saved, seller.listingId));
+  const second = getThread(updated, seller.listingId);
+  const written = reading(second, latest(second)!, {
+    effective_terms: "finance", status: "conditional", restrictions: ["finance"],
+    issues: [{ code: "conditional", detail: "Requires financing", request: null }],
+  });
+  written.quote.claimed_otd = "29140";
+  const checked = { ...base, id: thread.listingId, status: "ready" as const, rank: 1, issues: [] };
+  const best = cashSummary(updated, [checked], []).best;
+  expect(best?.dealer).toBe("Hawthorn Mazda");
+  expect(leadFor(updated, second, written, best)).toMatchObject({ difference: 136000, reason: "Requires financing" });
+  expect(leadFor(updated, second, { ...written, reference: "another-car" }, best)).toBeNull();
+  expect(leadFor(updated, second, written, { ...best!, vehicle: "Different trim" })).toBeNull();
+  expect(cashSummary(updated, [checked], [checked.id]).best).toBeUndefined();
+  expect(cashSummary(updated, [{ ...checked, status: "expired" as const, rank: null }], []).best).toBeUndefined();
+  expect(nextDecision(updated, thread)?.listingId).toBe(second.listingId);
+  expect(sellerStatus(updated, second, decide(updated, second, written))).toContain("Cash price");
+  expect(keepPrice.bind(null, updated, second.listingId, written)).toThrow();
+});
+
+it("describes a price revision in cents only for a reviewed prior price on this exact listing", () => {
+  const { plan, mail, thread } = exercise();
+  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const revised = simulate(saved, thread.listingId, draftFor(saved, thread.listingId));
+  const next = getThread(revised, thread.listingId);
+  const result = reading(next, latest(next)!, { calculated_total: "29905", subtotals: { ...base.subtotals, government: "1920" } });
+  result.quote.selling_price = "27760";
+  result.quote.charges[1].amount = "1920";
+  result.quote.claimed_otd = "29905";
+  expect(priceChange(revised, next, result)).toEqual({ prior: "30500", cents: -59500 });
+  expect(priceChange(revised, next, { ...result, id: crypto.randomUUID() })).toBeNull();
+  expect(priceChange(plan, thread, reading(thread, mail))).toBeNull();
+  expect(priceChange(revised, next, { ...result, reference: "wrong" })).toBeNull();
 });
 
 it("allows the buyer to inspect only a clearly separated top reply without dropping unquoted terms", () => {

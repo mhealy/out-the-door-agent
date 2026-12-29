@@ -8,9 +8,12 @@ import { Alert, Modal, money } from "../garage/ui";
 import type { Plan } from "../garage/model";
 import type { Report } from "../garage/api";
 import type { Thread } from "./schema";
+import type { Decision } from "./review";
+import { cashSummary, needsAttention, nextDecision, sellerStatus, type CashSummary } from "./attention";
+import { useReadings } from "./useReadings";
 import {
-  actionableHolds, awaiting, closeSeller, declined, latest, mailbox, markWithdrawn, matchingCar,
-  pause, pending, resume, stop, submitted, unresolved,
+  actionableHolds, awaiting, closeSeller, latest, mailbox, markWithdrawn, matchingCar,
+  pause, pending, resume, sendBlock, stop, unresolved,
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
 import { type Command, type PrivateMailbox, type Save, MailError, withControls } from "./connector";
@@ -19,28 +22,18 @@ import { useMailTask } from "./tasks";
 
 type Props = {
   plan: Plan; report?: Report; save: Save; picker: ReactNode;
-  focus: string | null; visit: (id: string) => void;
+  focus: string | null; visit: (id: string) => void; affected: string[]; retryCompare?: () => void;
 };
 
 type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire";
 
-function label(plan: Plan, thread: Thread) {
-  if (thread.withdrawn) return "Retired";
-  if (unresolved(thread)) return "Check submission";
-  if (!matchingCar(plan, thread)) return "Check listing";
-  if (awaiting(thread)) return "Waiting for reply";
-  if (pending(thread)) return "Review reply";
-  if (thread.closed) return "Closed";
-  if (declined(thread)) return "Draft set aside";
-  if (latest(thread)?.decision === "applied") return "Price saved";
-  return thread.draft ? "Draft saved" : "Draft ready";
-}
-
-function DealerButton({ thread, plan, active, open }: { thread: Thread; plan: Plan; active: boolean; open: () => void }) {
-  const status = label(plan, thread);
+function DealerButton({ thread, plan, active, open, decision, error }: {
+  thread: Thread; plan: Plan; active: boolean; open: () => void; decision?: Decision; error: boolean;
+}) {
+  const status = error ? "Retry check" : sellerStatus(plan, thread, decision);
   const name = thread.dealer.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const color = thread.dealer.charCodeAt(0) % 4;
-  const flag = !!unresolved(thread) || !!pending(thread);
+  const flag = needsAttention(plan, thread);
   return <button className={"mail-dealer" + (active ? " current" : "")}
     aria-pressed={active} onClick={open}>
     <span className={"mail-monogram tone-" + color} aria-hidden>{name}</span>
@@ -50,27 +43,36 @@ function DealerButton({ thread, plan, active, open }: { thread: Thread; plan: Pl
   </button>;
 }
 
-function ComparisonLink({ plan, report }: Pick<Props, "plan" | "report">) {
-  const ranked = report?.results.filter((r) => r.rank != null) || [];
-  const best = ranked.find((r) => r.rank === 1);
-  const dealer = plan.listings.find((item) => item.offer.id === best?.id);
+function ComparisonLink({ plan, summary, loading, retry }: {
+  plan: Plan; summary: CashSummary; loading: boolean; retry?: () => void;
+}) {
+  const { best, ranked, gap } = summary;
   return <div className="mail-comparison">
     <div><span className="mail-eyebrow"><Columns3 size={15}/>Cash comparison</span>
-      {best ? <>
-        <strong>{money(best.calculated_total)}</strong>
-        <p>{ranked.length === 1 ? "One current price" : "Lowest of " + ranked.length} · {dealer?.dealer}</p>
-      </> : <p>{report ? "No current cash offers yet. Check a written price to add it here." : "Checking saved prices…"}</p>}
+      {retry ? <>
+        <p>Couldn’t check the saved prices.</p>
+        <button className="text-btn" onClick={retry}>Retry comparison</button>
+      </> : best ? <>
+        <strong>{money(best.check.calculated_total)}</strong>
+        <p>{ranked.length === 1 ? "One current price" : gap?.difference === 0 ? "Tied for lowest" :
+          "Lowest of " + ranked.length} · {best.dealer}</p>
+        {gap && !!gap.difference && <p>{gap.caution ? "Check the vehicles before comparing totals." :
+          money(gap.difference / 100) + " below " + gap.higher.dealer + "."}</p>}
+      </> : <p>{loading ? "Checking saved prices…" : "No current cash offers yet. Check a written price to add it here."}</p>}
     </div>
     <Link className="text-btn" to={"/compare?plan=" + plan.id}>Compare offers <ArrowRight/></Link>
   </div>;
 }
 
-export function Board({ plan, report, save, picker, focus, visit }: Props) {
+export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit }: Props) {
   const box = mailbox(plan);
   const { threads } = box;
+  const readings = useReadings(plan);
+  const summary = cashSummary(plan, report?.results, affected);
   const practice = box.mode === "practice";
   const connected = box.mode === "connected";
-  const open = threads.find((t) => t.listingId === focus) || threads[0];
+  const [start] = useState(() => (threads.find(unresolved) ?? threads.find((t) => needsAttention(plan, t)))?.listingId);
+  const open = threads.find((t) => t.listingId === (focus || start)) || threads[0];
   const chosen = !!focus && !threads.some((t) => t.listingId === focus) && plan.listings.some((v) => v.offer.id === focus);
   const [panel, show] = useState<Panel | undefined>(() => chosen && !practice && box.phase === "active" ? "dealer" : undefined);
   const [snapshot, remember] = useState(plan.revision);
@@ -82,12 +84,12 @@ export function Board({ plan, report, save, picker, focus, visit }: Props) {
   const [unsynced, setUnsynced] = useState(false);
   const { error, setError, run, busy } = useMailTask();
   const held = actionableHolds(box);
-  const attention = threads.filter((t) => unresolved(t) || (pending(t) && !awaiting(t))).length;
-  const waiting = threads.filter(awaiting).length;
-  const drafts = threads.filter((t) => !latest(t) && !t.closed && !declined(t) && !awaiting(t) && !unresolved(t)).length;
+  const attention = threads.filter((t) => needsAttention(plan, t)).length;
+  const waiting = threads.filter((t) => awaiting(t) && !t.closed && matchingCar(plan, t)).length;
+  const drafts = threads.filter((t) => !latest(t) && !sendBlock(plan, t)).length;
   const canAdd = !practice && box.phase === "active" && threads.length < 25 &&
     (plan.listings.length < 25 || plan.listings.some((car) => !threads.some((t) => t.listingId === car.offer.id)));
-  const next = open && threads.length > 1 ? threads[(threads.indexOf(open) + 1) % threads.length] : undefined;
+  const next = open && nextDecision(plan, open);
   const confirmPanel = panel === "stop" || panel === "close" || panel === "retire";
 
   useEffect(() => {
@@ -216,13 +218,15 @@ export function Board({ plan, report, save, picker, focus, visit }: Props) {
             {box.phase === "active" ? drafts + (drafts === 1 ? " draft ready" : " drafts ready") : "Outreach " + box.phase}
           </p>
           <div className={"mail-rail" + (threads.length <= 3 ? " compact" : "")}>
-            {threads.map((thread) => <DealerButton key={thread.listingId} thread={thread}
+            {threads.map((thread, i) => <DealerButton key={thread.listingId} thread={thread}
+              decision={readings[i].decision} error={!!readings[i].error}
               active={thread === open} plan={plan} open={() => visit(thread.listingId)}/>)}
           </div>
         </section>
-        <ComparisonLink plan={plan} report={report}/>
+        <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}/>
       </div>
       <Conversation key={open.listingId} plan={plan} thread={open} api={api} canSend={!!connection?.canSend}
+        summary={summary} checking={!report && !retryCompare} nextReview={!!next && needsAttention(plan, next)}
         save={save} notice={reportNotice} add={() => present("reply")} unlock={() => present("unlock")} busy={busy}
         end={(retire) => present(retire ? "retire" : "close")} next={next ? () => visit(next.listingId) : undefined}/>
     </div>}

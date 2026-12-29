@@ -5,11 +5,15 @@ import {
   History, LockKeyhole, MailPlus, MessageSquarePlus, ShieldCheck, Sparkles,
 } from "lucide-react";
 import { getCapabilities } from "../garage/api";
+import { requiredProducts } from "../garage/decision";
+import { ProductsNotice, TaxNotice } from "../garage/DecisionNotice";
 import type { Plan } from "../garage/model";
 import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
 import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import { Composer } from "./Composer";
+import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
+import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
 import { decide, inspect, keepPrice, newestSection, type Decision, type Reading } from "./review";
 import type { IncomingMail, Outgoing, Thread } from "./schema";
@@ -76,6 +80,7 @@ type Props = {
   plan: Plan; thread: Thread; api?: PrivateMailbox; canSend: boolean; save: Save;
   notice: (text: string) => void; add: () => void; end: (retire: boolean) => void;
   unlock: () => void; busy: boolean; next?: () => void;
+  summary: CashSummary; checking: boolean; nextReview: boolean;
 };
 
 function PriceReview({ plan, thread, reading, save, close, notice }: Props & { reading: Reading; close: () => void }) {
@@ -142,12 +147,15 @@ function VerifySubmission({ api, thread, save, plan, notice }: Props) {
   </section>;
 }
 
-function DecisionCard({ result, reading, mail, action, review, retire, aside, isolate, complete, ai, askAI, busy }: {
+function DecisionCard({ result, reading, mail, action, review, retire, aside, isolate, complete, ai, askAI, busy, plan, thread, summary }: {
+  plan: Plan; thread: Thread; summary: CashSummary;
   result: Decision; reading: Reading; mail: IncomingMail; action: React.ReactNode;
   review: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
   ai: boolean; askAI: () => void; busy: boolean;
 }) {
   const ready = result.kind === "review";
+  const lead = result.kind === "clarify" ? leadFor(plan, thread, reading, summary.best) : null;
+  const change = ready ? priceChange(plan, thread, reading) : null;
   const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
     ["history", "unconfirmed", "identity", "currency"].includes(i.code));
   return <div className={"mail-focus stack " + (ready ? "is-ready" : "is-held")}>
@@ -159,8 +167,15 @@ function DecisionCard({ result, reading, mail, action, review, retire, aside, is
         <strong>{money(reading.quote.claimed_otd)}</strong>
         <span>{ready ? "Written cash total" : "Quoted · out of the ranking"}</span>
       </div>}
+      {lead && <p className="mail-difference"><b>{money(lead.difference / 100)} below {summary.best?.dealer}</b>
+        {" "}if the dealer confirms this amount for cash. It isn’t a comparable price yet.</p>}
+      {change && <p className="mail-difference">{change.cents === 0
+        ? "Same total as the last quote. Check the terms for changes."
+        : <><b>{money(Math.abs(change.cents) / 100)} {change.cents > 0 ? "higher" : "lower"}</b>
+          {" "}than this dealer’s previous {money(change.prior)} cash quote.</>}</p>}
       <p>{result.reason}</p>
     </div>
+    {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
     {reading.check.valid_through && showAmount && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
     <div className="button-line">
@@ -206,11 +221,7 @@ export function Conversation(props: Props) {
   const mail = pending(thread);
   const isolated = !!mail && section === mail.id;
   const day = useCalendarDay("utc");
-  const local = useQuery({
-    queryKey: ["shopping-reading", plan.id, id, mail?.id, isolated, day],
-    queryFn: ({ signal }) => inspect(thread, mail!, signal, isolated),
-    enabled: !!mail, gcTime: 0, staleTime: Infinity, retry: false,
-  });
+  const local = useQuery(readingQuery(plan, thread, day, isolated));
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, staleTime: 60000,
     enabled: !!mail && !practice, retry: false });
   const reading = model && mail?.id === model.id && isolated === !!model.section ? model : local.data;
@@ -219,13 +230,15 @@ export function Conversation(props: Props) {
   const sent = submitted(thread);
   const done = practice && sent.length >= 2;
   const ready = !mail && latest(thread)?.decision === "applied";
+  const saved = ready ? savedPrice(thread, props.summary) : undefined;
   const canWrite = !block && !done && !locked && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
   const wait = props.busy || busy;
   const [proof, setProof] = useState<Reading>();
   const close = () => { show(undefined); setProof(undefined); };
   const compose = canWrite ? <button disabled={wait} className="btn primary" onClick={() => show("compose")}>
-    {ready ? "Review final ask" : mail ? "Review follow-up" : "Review request"}<ArrowRight/>
+    {ready ? saved?.tax ? "Review tax question" : saved?.products ? "Ask about products" : "Review final ask"
+      : mail ? "Review follow-up" : "Review request"}<ArrowRight/>
   </button> : null;
   const failed = thread.outgoing[0]?.status === "refused";
   return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
@@ -247,6 +260,7 @@ export function Conversation(props: Props) {
       </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
       : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
+          plan={plan} thread={thread} summary={props.summary}
           review={() => { setProof(reading); show("price"); }} retire={() => props.end(true)}
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
           complete={() => { setModel(undefined); setSection(undefined); }}
@@ -258,11 +272,19 @@ export function Conversation(props: Props) {
           <button className="text-btn" onClick={() => void local.refetch()}>Check again</button>
           <button className="text-btn" onClick={() => show("aside")}>Keep current terms</button>
         </div> : <Pending>Checking this reply…</Pending>
-      : ready ? <section className="mail-focus stack is-ready">
+      : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
+      : saved ? <section className="mail-focus stack is-ready">
         <span className="mail-eyebrow"><Check size={16}/>Reviewed by you</span>
-        <div className="mail-amount"><strong>{money(current.offer.quote?.claimed_otd)}</strong><span>Saved cash total</span></div>
-        <p>{done ? "Your revised quote is saved. Review current eligibility and other offers in Compare."
+        <div className="mail-amount"><strong>{money(saved.entry.check.calculated_total)}</strong><span>Saved cash total</span></div>
+        <TaxNotice gap={saved.tax}/>
+        <ProductsNotice products={saved.products}/>
+        <p>{awaiting(thread) ? "Waiting for a reply. This is the last price you checked."
+          : done ? "Your revised quote is saved. Review current eligibility and other offers in Compare."
           : "Check the latest rankings in Compare. You can also ask for a better itemized price without revealing your budget."}</p>
+        {compose}
+      </section> : ready ? <section className="mail-focus stack is-held">
+        <h3>Check the saved offer</h3>
+        <p>This reply no longer matches a verified current cash quote. Check the latest terms and dates in Compare.</p>
         {compose}
       </section> : awaiting(thread) ? <section className="mail-focus stack">
         <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>
@@ -283,11 +305,11 @@ export function Conversation(props: Props) {
       <span><LockKeyhole size={15}/>{sent.length} of 3 messages used</span>
       {!thread.closed && box.phase !== "stopped" &&
         <button disabled={wait || locked} className="text-btn" onClick={() => props.end(false)}><Ban/>Stop seller</button>}
-      {props.next && <button className="text-btn" onClick={props.next}>Next dealer<ArrowRight/></button>}
+      {props.next && <button className="text-btn" onClick={props.next}>{props.nextReview ? "Next decision" : "Next dealer"}<ArrowRight/></button>}
     </div>
     <HistoryList thread={thread}/>
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
-      question={result?.question} api={api} canSend={props.canSend}/>}
+      question={result?.question ?? saved?.question} api={api} canSend={props.canSend}/>}
     {modal === "price" && proof && <PriceReview {...props} reading={proof} close={close}/>}
     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">

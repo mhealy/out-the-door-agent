@@ -1,0 +1,86 @@
+import { cheaperUnresolved, productQuestion, registrationQuestion, requiredProducts, taxReversal } from "../garage/decision";
+import { cents, type Plan } from "../garage/model";
+import { priceGap } from "../garage/priceGap";
+import { reconciledCosts, type Check } from "../garage/review";
+import type { Entry } from "../garage/workspace";
+import { decide, evidence, namesStock, newestSection, type Decision, type Reading } from "./review";
+import type { Thread } from "./schema";
+import { awaiting, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
+
+export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: string[]) {
+  const ranked = (checks ?? []).flatMap((check) => {
+    const car = plan.listings.find((item) => item.offer.id === check.id);
+    if (!car?.offer.quote?.reviewed || !check.rank || check.status !== "ready" || check.issues.length ||
+      check.effective_terms !== "cash" || affected.includes(check.id) || holdPrice(plan, check.id) ||
+      !reconciledCosts(car.offer.quote, check)) return [];
+    return [{ ...car, check }];
+  }).sort((a, b) => a.check.rank! - b.check.rank!);
+  const best = ranked.find((entry) => entry.check.rank === 1);
+  const gap = best ? priceGap(best, ranked[1]) : null;
+  return { best, ranked, gap };
+}
+export type CashSummary = ReturnType<typeof cashSummary>;
+
+// A lower number may justify a question. Never turn it into a savings claim
+// or a counteroffer. Neither a subject line nor a quoted history proves stock.
+export function leadFor(plan: Plan, thread: Thread, reading: Reading, best?: Entry) {
+  const car = matchingCar(plan, thread);
+  const mail = pending(thread);
+  if (!mail || !car || !best || decide(plan, thread, reading).kind !== "clarify") return null;
+  const body = reading.section ? newestSection(mail.body) : mail.body;
+  if (!body || !namesStock(body, thread.reference)) return null;
+  const entry = { ...car, offer: { ...car.offer, quote: reading.quote }, check: reading.check };
+  const lead = cheaperUnresolved(best, entry);
+  return lead ? { ...lead, entry } : null;
+}
+
+export function priceChange(plan: Plan, thread: Thread, reading: Reading) {
+  const previous = matchingCar(plan, thread)?.offer.quote;
+  const total = reading.quote.claimed_otd;
+  if (!previous?.reviewed || !previous.claimed_otd || previous.terms !== "cash" || !total ||
+    decide(plan, thread, reading).kind !== "review") return null;
+  return { prior: previous.claimed_otd, cents: cents(total) - cents(previous.claimed_otd) };
+}
+
+export function savedPrice(thread: Thread, summary: CashSummary) {
+  const mail = latest(thread);
+  const entry = summary.ranked.find((item) => item.offer.id === thread.listingId);
+  if (!entry || !mail || mail.decision !== "applied") return;
+  const quote = entry.offer.quote!;
+  if (quote.source !== evidence(mail) && !(newestSection(mail.body) && quote.source === evidence(mail, true))) return;
+  const products = requiredProducts(quote, entry.check);
+  const gap = summary.gap;
+  const tax = (gap?.higher === entry || gap?.lower === entry) && taxReversal(gap) ? gap : null;
+  const question = tax ? registrationQuestion : products ? productQuestion : undefined;
+  return { entry, products, tax, question };
+}
+
+export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision) {
+  if (unresolved(thread)) return "Check submission";
+  if (thread.withdrawn) return "Retired";
+  if (!matchingCar(plan, thread)) return "Check listing";
+  if (thread.optedOut) return "Contact stopped";
+  if (awaiting(thread)) return "Waiting for reply";
+  if (decision?.kind === "withdrawn") return "Check availability";
+  if (decision?.kind === "hold") return "Check terms";
+  if (decision?.kind === "review") return "Review price";
+  if (decision?.cashNeeded) return "Cash price needed";
+  if (pending(thread)) return "Review reply";
+  if (thread.closed) return "Closed";
+  if (declined(thread)) return "Draft set aside";
+  if (latest(thread)?.decision === "applied") return "Price saved";
+  if (mailbox(plan).phase !== "active") return "No outreach";
+  return thread.draft ? "Draft saved" : "Draft ready";
+}
+
+export function needsAttention(plan: Plan, thread: Thread) {
+  return !!unresolved(thread) || !!(!thread.withdrawn && matchingCar(plan, thread) && pending(thread) && !awaiting(thread));
+}
+
+export function nextDecision(plan: Plan, open: Thread) {
+  const { threads } = mailbox(plan);
+  const index = threads.findIndex((t) => t.listingId === open.listingId);
+  const others = [...threads.slice(index + 1), ...threads.slice(0, index)];
+  return others.find(unresolved) ?? others.find((t) => needsAttention(plan, t)) ??
+    others.find((t) => !sendBlock(plan, t) && (t.draft || !latest(t))) ?? others[0];
+}

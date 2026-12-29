@@ -1,0 +1,204 @@
+import { useState } from "react";
+import { FileUp, LockKeyhole, ShieldCheck } from "lucide-react";
+import { blankListing, offerLimit, updateListing, type Plan } from "../garage/model";
+import { Alert, Modal, dateTimeText } from "../garage/ui";
+import { referenceKey, vinWarning } from "../garage/vehicleReference";
+import { addressSchema, referenceSchema, type Held, type Thread } from "./schema";
+import { type PrivateMailbox, type Save, hasConnector, mailAllowed, privateMailbox } from "./connector";
+import { useMailTask } from "./tasks";
+import { addContact, capture, changeBox, dismissHeld, mailbox } from "./workflow";
+import { useQuery } from "@tanstack/react-query";
+
+type Props = { plan: Plan; close: () => void; save: Save };
+
+export function AddDealer({ plan, close, save, focus, visit }: Props & { focus: string | null; visit: (id: string) => void }) {
+  const candidates = plan.listings.filter((item) => !mailbox(plan).threads.some((t) => t.listingId === item.offer.id));
+  const [choice, choose] = useState(candidates.find((item) => item.offer.id === focus)?.offer.id || candidates[0]?.offer.id || "");
+  const existing = candidates.find((item) => item.offer.id === choice);
+  const [dealer, setDealer] = useState("");
+  const [vehicle, setVehicle] = useState("");
+  const [reference, setReference] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const { busy, error, run } = useMailTask();
+  const proposed = referenceKey(existing?.offer.reference || reference);
+  const warning = proposed && vinWarning(proposed, existing?.vehicle || vehicle);
+  const blocked = !!warning || !!(existing?.offer.quote && !existing.offer.reference);
+  return <Modal title="Add a dealer" eyebrow={plan.name} busy={busy} onClose={close}>
+    <form onSubmit={(e) => {
+      e.preventDefault();
+      void run(async () => {
+        if (!referenceSchema.safeParse(proposed).success) throw new Error("Use a single stock number or VIN without spaces.");
+        const car = existing || blankListing();
+        const next = { ...car, vehicle: existing?.vehicle || vehicle.trim(), dealer: existing?.dealer || dealer.trim(),
+          offer: { ...car.offer, reference: car.offer.reference || proposed } };
+        const listings = existing ? plan.listings.map((item) => item !== existing || item.offer.reference
+          ? item : updateListing(item, next)) : [...plan.listings, next];
+        await save(addContact({ ...plan, listings }, next.offer.id, recipient));
+        close();
+        visit(next.offer.id);
+      });
+    }}>
+      <div className="modal-body stack">
+        {!!candidates.length && <label className="field">Choose a car
+          <select value={choice} onChange={(e) => { choose(e.target.value); setReference(""); setRecipient(""); }}>
+            {candidates.map((item) => <option key={item.offer.id} value={item.offer.id}>
+              {item.dealer} · {item.vehicle} {item.offer.reference}
+            </option>)}
+            {plan.listings.length < offerLimit && <option value="">Add a new listing</option>}
+          </select>
+        </label>}
+        {!existing && <>
+          <label className="field">Dealer name<input required maxLength={120} value={dealer} placeholder="Dealer or store"
+            onChange={(e) => setDealer(e.target.value)}/></label>
+          <label className="field">Vehicle<input required maxLength={120} value={vehicle} placeholder="Year, make, model and trim"
+            onChange={(e) => setVehicle(e.target.value)}/></label>
+        </>}
+        {!existing?.offer.reference && <label className="field">Stock number or VIN
+          <input required maxLength={60} value={reference} placeholder="From the listing" onChange={(e) => setReference(e.target.value)}/>
+        </label>}
+        {blocked && <Alert>{warning || "Add the vehicle ID on the saved quote in your garage before contacting this seller."}</Alert>}
+        <label className="field">Dealer email<input required maxLength={254} value={recipient} type="email"
+          autoComplete="off" placeholder="sales@dealer.com" onChange={(e) => setRecipient(e.target.value)}/></label>
+        <p className="hint">Verify the address on the dealer’s own site. One address per car. Replies cannot change who you write to.</p>
+        {error && <Alert>{error}</Alert>}
+      </div>
+      <footer className="modal-actions">
+        <button disabled={busy} className="btn ghost" type="button" onClick={close}>Cancel</button>
+        <button disabled={busy || blocked} className="btn primary" type="submit">Save contact</button>
+      </footer>
+    </form>
+  </Modal>;
+}
+
+export function AddReply({ plan, close, save, thread, notice }: Props & { thread: Thread; notice: (text: string) => void }) {
+  const [text, edit] = useState("");
+  const { busy, error, run } = useMailTask();
+  const leave = () => { if (!text.trim() || window.confirm("Discard this unsaved reply?")) close(); };
+  async function add(files?: File[]) {
+    if (files && (files.length > 12 || files.some((f) => !/\.eml$/i.test(f.name)) ||
+      files.reduce((sum, f) => sum + f.size, 0) > 8_000_000)) {
+      throw new Error("Select up to 12 .eml files under 8 MB combined.");
+    }
+    const { importMail, pasteMail } = await import("./email");
+    const letters = files ? await Promise.all(files.map(async (file) =>
+      importMail(await file.arrayBuffer(), mailbox(plan).address))) : [pasteMail(thread.recipient, text)];
+    const batch = capture(plan, letters);
+    await save(batch.plan);
+    close();
+    notice(batchText(batch));
+  }
+  return <Modal title="Add a dealer reply" eyebrow={thread.dealer + " · " + thread.reference}
+    onClose={leave} busy={busy} dirty={!!text.trim()}>
+    <div className="modal-body stack">
+      <p>Paste the complete reply from <strong>{thread.recipient}</strong>, including any conditions in the subject.</p>
+      <label className="field">Dealer reply
+        <textarea rows={7} value={text} placeholder="Paste the latest dealer message…" onChange={(e) => edit(e.target.value)}/>
+      </label>
+      <div className="mail-or"><span>or</span></div>
+      <label className="field"><span><FileUp size={16}/> Import saved emails for any dealer</span>
+        <input disabled={busy || !!text.trim()} type="file" accept=".eml,message/rfc822" multiple onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          if (files.length) void run(() => add(files));
+        }}/>
+      </label>
+      <p className="hint">Up to 12 emails, 2 MB each. We save the text and contact details in this browser. Attachments stay in your mail app. The app server checks the text using rules. No AI request is made.</p>
+      {error && <Alert>{error}</Alert>}
+    </div>
+    <footer className="modal-actions">
+      <button disabled={busy} className="btn ghost" onClick={leave}>Cancel</button>
+      <button disabled={busy || !text.trim()} className="btn primary" onClick={() => void run(() => add())}>Save reply</button>
+    </footer>
+  </Modal>;
+}
+
+export function batchText({ added, duplicates, held }: { added: number; duplicates: number; held: number }) {
+  const items = [added && (added === 1 ? "1 new reply" : added + " new replies"),
+    held && held + " held for review", duplicates && (duplicates === 1 ? "1 duplicate skipped" : duplicates + " duplicates skipped")];
+  return items.filter(Boolean).join(" · ") || "No new mail.";
+}
+
+const heldReasons: Record<Held["reason"], string> = {
+  stranger: "The sender isn’t a saved dealer.",
+  redirect: "Reply-To points to a different address.",
+  conflict: "Two messages share an ID but their contents differ.",
+  older: "The date on this email is earlier than another reply.",
+  headers: "Check the sender and addresses on the original message.",
+  identity: "This appears to reference a different conversation.",
+  unreadable: "This message was too large or unreadable. Review it in your mail app.",
+  bounce: "This may be a delivery failure. Verify the original submission in your mailbox.",
+};
+
+export function HeldMail({ plan, item, save, close }: Props & { item: Held }) {
+  const { busy, error, run } = useMailTask();
+  const mail = item.message;
+  return <Modal title="Check this message" eyebrow="Held separately" onClose={close} busy={busy}>
+    <div className="modal-body stack">
+      <p><strong>{heldReasons[item.reason]}</strong></p>
+      <div className="mail-meta">
+        <div><span>From</span><b>{mail.sender || "Unverified sender"}</b></div>
+        {mail.replyTo && <div><span>Reply-To</span><b>{mail.replyTo}</b></div>}
+        {mail.date && <div><span>Dated</span><b>{dateTimeText(mail.date)}</b></div>}
+        <div><span>Subject</span><b>{mail.subject || "No subject"}</b></div>
+      </div>
+      {mail.body && <div className="mail-letter">{mail.body}</div>}
+      {mail.alternative && <div className="mail-letter">{mail.alternative}</div>}
+      <p>Verify it independently. Keeping this aside preserves the original contact and any saved price. If it changes an offer, paste the verified terms into the right conversation first.</p>
+      {error && <Alert>{error}</Alert>}
+    </div>
+    <footer className="modal-actions">
+      <button className="btn ghost" disabled={busy} onClick={close}>Decide later</button>
+      <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
+        await save(dismissHeld(plan, mail.id)); close();
+      })}>Keep aside</button>
+    </footer>
+  </Modal>;
+}
+
+export function Connect({ plan, close, unlock }: { plan: Plan; close: () => void;
+  unlock: (api: PrivateMailbox, candidate: Plan) => Promise<void>;
+}) {
+  const configured = useQuery({ queryKey: ["shopping-connector"], queryFn: hasConnector, retry: false });
+  const { busy, error, run } = useMailTask();
+  const box = mailbox(plan);
+  const first = box.mode === "manual";
+  const ready = configured.data && mailAllowed();
+  return <Modal title={first ? "Connect a dedicated mailbox" : "Unlock this inbox"} eyebrow={box.address}
+    onClose={close} busy={busy}>
+    <form onSubmit={(e) => {
+      e.preventDefault();
+      const key = new FormData(e.currentTarget).get("owner");
+      void run(async () => {
+        if (!ready || typeof key !== "string" || !addressSchema.safeParse(box.address).success) return;
+        const candidate = changeBox(plan, { mode: "connected" });
+        await unlock(privateMailbox(candidate, key.trim()), candidate);
+        close();
+      });
+    }}>
+      <div className="modal-body stack">
+        <p><strong>Use a separate mailbox just for this purchase.</strong> Checking mail reads the entire Inbox in batches, including messages from unfamiliar senders.</p>
+        <p>Message text and addresses are saved in this browser and included in your purchase backups. The app server checks quotes and keeps submission records. Each send needs your approval.</p>
+        {configured.isPending ? <p role="status">Checking server settings…</p> : ready ? <>
+          <label className="field">Private inbox key
+            <input type="password" name="owner" required minLength={32} autoComplete="off"/>
+          </label>
+          <p className="hint">Use the access key from your private installation. Never enter an email password here. Leaving the inbox locks the connection.</p>
+          {first && <label className="check-field">
+            <input required type="checkbox"/><span>I own {box.address} and want to pair it with this purchase only.</span>
+          </label>}
+        </> : <div className="mail-warning stack">
+          <strong>Mail access is off on this installation.</strong>
+          <p>Keep using pasted replies and unsent drafts. To connect, use a private installation with a dedicated IMAP account and the optional SMTP settings.</p>
+          <p>See <code>docs/SHOPPING_INBOX.md</code> in the project for setup and privacy limits.</p>
+        </div>}
+        {error && <Alert>{error}</Alert>}
+      </div>
+      <footer className="modal-actions">
+        <button type="button" disabled={busy} className="btn ghost" onClick={close}>{ready ? "Cancel" : "Done"}</button>
+        {ready && <button type="submit" disabled={busy} className="btn primary">
+          {first ? <ShieldCheck/> : <LockKeyhole/>}{first ? "Pair mailbox" : "Unlock inbox"}
+        </button>}
+      </footer>
+    </form>
+  </Modal>;
+}

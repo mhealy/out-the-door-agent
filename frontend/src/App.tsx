@@ -3,7 +3,7 @@ import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-quer
 import { createBrowserRouter, createHashRouter, Link, NavLink, Navigate, useLocation, useNavigate } from "react-router";
 import {
   Calculator, CarFront, ChevronDown, CircleHelp, Columns3, LayoutDashboard,
-  Download, FolderOpen, Inbox as InboxIcon, Plus, Route, Search, ShieldCheck,
+  Download, FolderOpen, Inbox as InboxIcon, Mail, Plus, Route, Search, ShieldCheck,
 } from "lucide-react";
 
 import { onDemand } from "./garage/onDemand";
@@ -26,6 +26,7 @@ import { SavedOffers } from "./garage/SavedOffers";
 
 const AgentDemo = portable ? null : onDemand("agent demo", () => import("./AgentDemo"));
 const FindCars = portable ? null : onDemand("car search", () => import("./search/FindCars"));
+const ShoppingInbox = portable ? null : onDemand("shopping inbox", () => import("./shopping/ShoppingInbox"));
 const Comparison = onDemand("comparison", () => import("./garage/Comparison"));
 const Financing = onDemand("financing", () => import("./garage/Financing"));
 const LoanContract = onDemand("loan contract", () => import("./garage/LoanContract"));
@@ -41,6 +42,7 @@ const OfferDetails = onDemand("offer", () => import("./garage/OfferDetails"));
 const pages = [
   { path: "/", name: "Overview", icon: LayoutDashboard },
   ...(portable ? [] : [{ path: "/search", name: "Find cars", icon: Search }]),
+  ...(portable ? [] : [{ path: "/inbox", name: "Shopping inbox", icon: Mail }]),
   { path: "/compare", name: "Compare", icon: Columns3 },
   { path: "/financing", name: "Financing", icon: Calculator },
   ...(portable ? [] : [{ path: "/agent", name: "Agent demo", icon: Route }]),
@@ -87,6 +89,7 @@ function Workspace() {
   const isDiscount = pathname === "/financing/discount";
   const isAgent = !portable && (pathname === "/agent" || !!params.get("purchase"));
   const isSearch = !portable && !isAgent && pathname === "/search";
+  const isMail = !portable && !isAgent && pathname === "/inbox";
   const [panel, show] = useState<Panel | null>(null);
   const [inbox, setInbox] = useState<Incoming[]>([]);
   const openInbox = () => show({ kind: "inbox" });
@@ -125,7 +128,7 @@ function Workspace() {
   const sample = !personal;
   const example = useQuery({
     queryKey: ["example"], queryFn: getExample, staleTime: Infinity, retry: false,
-    enabled: !isAgent && !isSearch && sample && !library.isPending,
+    enabled: !isAgent && !isSearch && !isMail && sample && !library.isPending,
   });
   const plan = personal ?? example.data;
   const offerView = useOfferView(plan);
@@ -136,7 +139,7 @@ function Workspace() {
   const report = useQuery({
     queryKey: ["review", plan?.id, revision, reviewDay],
     queryFn: ({ signal }) => compare(plan!, signal),
-    enabled: !!plan && !isAgent && !isSearch, retry: false,
+    enabled: !!plan && !isAgent && !isSearch && (!isMail || !!personal), retry: false,
     staleTime: 60_000, gcTime: 0,
   });
   const link = (path: string) =>
@@ -290,8 +293,9 @@ function Workspace() {
           <img width="36" height="36" src={markUrl} alt="" />OutTheDoor
         </Link>
         <nav className="main-nav" aria-label="Main">
-          {pages.filter(({ path }) => path === "/agent" ? isAgent : path !== "/search" || !isAgent).map(({ path, name, icon: Icon }) =>
-            <NavLink to={path === "/financing" ? financePath : link(path)} end={path !== "/financing"} key={path}><Icon size={17} aria-hidden/>{name}</NavLink>)}
+          {pages.filter(({ path }) => path === "/agent" ? isAgent : !isAgent || !["/search", "/inbox"].includes(path)).map(({ path, name, icon: Icon }) =>
+            <NavLink to={path === "/financing" ? financePath : link(path)} end={path !== "/financing"} key={path}
+              aria-label={path === "/inbox" ? name : undefined}><Icon size={17} aria-hidden/>{path === "/inbox" ? "Inbox" : name}</NavLink>)}
         </nav>
         <div className="nav-tools">
           {!isAgent && <div className="inbox-control">
@@ -341,7 +345,10 @@ function Workspace() {
           {sample && !library.isPending && pathname === "/" &&
             <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
-          {isSearch && FindCars ? <FindCars plans={plans} selected={personal} save={async (input) => {
+          {isMail && ShoppingInbox ? <ShoppingInbox plans={plans} selected={personal} focus={selected}
+            storageReady={!library.isPending && !library.error} loading={library.isPending}
+            report={personal && !report.error ? report.data : undefined}
+            save={storePlan} /> : isSearch && FindCars ? <FindCars plans={plans} selected={personal} save={async (input) => {
             const next = await storePlan(input);
             if (next.id !== personal?.id) void navigate("/search?plan=" + next.id, { replace: true, preventScrollReset: true });
             return next;

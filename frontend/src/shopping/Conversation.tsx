@@ -1,0 +1,306 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowDownLeft, ArrowRight, ArrowUpRight, Ban, Check, CircleAlert, FileText,
+  History, LockKeyhole, MailPlus, MessageSquarePlus, ShieldCheck, Sparkles,
+} from "lucide-react";
+import { getCapabilities } from "../garage/api";
+import type { Plan } from "../garage/model";
+import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
+import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
+import { useCalendarDay } from "../garage/useCalendarDay";
+import { Composer } from "./Composer";
+import type { PrivateMailbox, Resolution, Save } from "./connector";
+import { decide, inspect, keepPrice, newestSection, type Decision, type Reading } from "./review";
+import type { IncomingMail, Outgoing, Thread } from "./schema";
+import { useMailTask } from "./tasks";
+import {
+  awaiting, declined, draftFor, latest, mailbox, markAside, matchingCar, pending,
+  sendBlock, setDecision, submitted, unresolved,
+} from "./workflow";
+
+const statusText: Record<Outgoing["status"], string> = {
+  recorded: "Recorded by you", simulated: "Simulated send", submitted: "Submitted to mail server",
+  refused: "Not submitted", submitting: "Checking submission", unknown: "Submission uncertain",
+  verified_sent: "You verified it went out", verified_not_sent: "You verified it didn’t go out",
+  discarded: "Approval cancelled",
+};
+const decisionText: Record<IncomingMail["decision"], string> = {
+  pending: "Needs review", ignored: "Kept aside", applied: "Used for comparison",
+  superseded: "Earlier reply", withdrawn: "Offer retired",
+};
+
+export function Original({ mail }: { mail: IncomingMail }) {
+  return <>
+    <div className="mail-letter">{mail.body}</div>
+    {mail.alternative && <>
+      <strong>Other version of this email</strong>
+      <div className="mail-letter">{mail.alternative}</div>
+    </>}
+    {!!mail.attachments && <p className="hint">Attachments left in your mailbox · {mail.attachments}</p>}
+    <p className="hint">{mail.byHand ? "Pasted by you" : "Sender and date are unverified"} · Saved {dateTimeText(mail.receivedAt)}</p>
+  </>;
+}
+
+function HistoryList({ thread }: { thread: Thread }) {
+  const entries = [
+    ...thread.messages.map((item) => ({ at: item.receivedAt, mail: item, out: null })),
+    ...thread.outgoing.map((item) => ({ at: item.at, mail: null, out: item })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  if (!entries.length) return null;
+  return <section className="mail-history">
+    <h3><History size={17}/>Conversation <span>{entries.length}</span></h3>
+    {entries.map(({ at, mail, out }) => {
+      const item = mail ?? out;
+      return <details key={item.id} className="mail-event">
+        <summary>
+          {mail ? <ArrowDownLeft size={17}/> : <ArrowUpRight size={17}/>}
+          <span><b>{mail ? thread.dealer : "You"}</b>
+            {mail ? decisionText[mail.decision] : statusText[out.status]}</span>
+          <time dateTime={at}>{dateText(at)}</time>
+        </summary>
+        <div className="stack">
+          <b>{item.subject || "Pasted reply"}</b>
+          {mail ? <><p className="hint">From {mail.sender}{mail.date ? " · Dated " + dateTimeText(mail.date) : ""}</p>
+            <Original mail={mail}/></> :
+            <><p className="hint">To {thread.recipient} · {dateTimeText(out.at)}</p>
+              <div className="mail-letter">{out.body}</div></>}
+          {item.messageId && <p className="hint">Message ID {item.messageId}</p>}
+        </div>
+      </details>;
+    })}
+  </section>;
+}
+
+type Props = {
+  plan: Plan; thread: Thread; api?: PrivateMailbox; canSend: boolean; save: Save;
+  notice: (text: string) => void; add: () => void; end: (retire: boolean) => void;
+  unlock: () => void; busy: boolean; next?: () => void;
+};
+
+function PriceReview({ plan, thread, reading, save, close, notice }: Props & { reading: Reading; close: () => void }) {
+  const [checked, confirm] = useState(false);
+  const [revision] = useState(plan.revision);
+  const { busy, error, run } = useMailTask();
+  const previous = matchingCar(plan, thread)?.offer.quote?.claimed_otd;
+  return <Modal title="Check the written price" eyebrow={thread.dealer + " · " + thread.reference}
+    onClose={close} busy={busy} wide>
+    <div className="modal-body stack offer-detail">
+      <p><strong>{thread.vehicle}</strong> · Registration ZIP {mailbox(plan).zip}</p>
+      {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
+      {reading.section && <p className="mail-warning">You selected the top reply. Review the rest of the conversation for terms that still apply.</p>}
+      <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
+      <label className="check-field">
+        <input type="checkbox" checked={checked} onChange={(e) => confirm(e.target.checked)}/>
+        <span>I checked the car, ZIP, figures, conditions and dates against the latest reply. This is the current cash quote.</span>
+      </label>
+      {plan.revision !== revision && <Alert>New information arrived. Close this view and review the latest reply.</Alert>}
+      {error && <Alert>{error}</Alert>}
+    </div>
+    <footer className="modal-actions">
+      <button className="btn ghost" disabled={busy} onClick={close}>Back</button>
+      <button className="btn primary" disabled={busy || !checked || plan.revision !== revision} onClick={() => void run(async () => {
+        await save(keepPrice(plan, thread.listingId, reading)); close(); notice("Price saved. Compare will recheck it against your other offers.");
+      })}><Check/>Add to Compare</button>
+    </footer>
+  </Modal>;
+}
+
+function VerifySubmission({ api, thread, save, plan, notice }: Props) {
+  const { run, busy, error } = useMailTask();
+  const [choice, choose] = useState<Resolution>();
+  const entry = unresolved(thread)!;
+  const reconcile = (decision?: Resolution) => void run(async () => {
+    if (!api) return;
+    const next = await api.reconcile(plan, thread.listingId, decision);
+    await save(next);
+    choose(undefined);
+    notice("Mailbox status refreshed.");
+  });
+  return <section className="mail-warning stack">
+    <h3>This message may already be out</h3>
+    <p>Don’t send another copy. Check the status first. If it’s still uncertain, verify with your mail provider.
+      A missing copy in Sent alone doesn’t prove a failure.</p>
+    <p>Message ID {entry.messageId}</p>
+    {api && <>
+      <div className="button-line">
+        <button className="btn ghost" disabled={busy} onClick={() => reconcile()}>Refresh status</button>
+      </div>
+      <details>
+        <summary>I checked with the provider</summary>
+        <p>If the connection was interrupted, allow three minutes for an in-progress submission to finish.</p>
+        <div className="button-line">
+          <button className="text-btn" onClick={() => choose("verified_sent")}>It went out</button>
+          <button className="text-btn" onClick={() => choose("verified_not_sent")}>It didn’t go out</button>
+        </div>
+        {choice && <button disabled={busy} className="btn ghost" onClick={() => reconcile(choice)}>
+          {choice === "verified_sent" ? "Confirm it went out" : "Confirm no submission and release hold"}
+        </button>}
+      </details>
+    </>}
+    {error && <Alert>{error}</Alert>}
+  </section>;
+}
+
+function DecisionCard({ result, reading, mail, action, review, retire, aside, isolate, complete, ai, askAI, busy }: {
+  result: Decision; reading: Reading; mail: IncomingMail; action: React.ReactNode;
+  review: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
+  ai: boolean; askAI: () => void; busy: boolean;
+}) {
+  const ready = result.kind === "review";
+  const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
+    ["history", "unconfirmed", "identity", "currency"].includes(i.code));
+  return <div className={"mail-focus stack " + (ready ? "is-ready" : "is-held")}>
+    <span className="mail-eyebrow">{ready ? <ShieldCheck size={16}/> : <CircleAlert size={16}/>}
+      {reading.ai ? "AI reading · Check the original" : "Dealer reply"}</span>
+    <div>
+      <h3>{result.title}</h3>
+      {showAmount && reading.quote.claimed_otd && <div className="mail-amount">
+        <strong>{money(reading.quote.claimed_otd)}</strong>
+        <span>{ready ? "Written cash total" : "Quoted · out of the ranking"}</span>
+      </div>}
+      <p>{result.reason}</p>
+    </div>
+    {reading.check.valid_through && showAmount && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
+    {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
+    <div className="button-line">
+      {ready && <button disabled={busy} className="btn primary" onClick={review}><FileText/>Review price</button>}
+      {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
+      {action}
+      <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
+    </div>
+    <details className="mail-proof">
+      <summary>Read the original reply</summary>
+      <div className="stack">
+        {mail.subject && <b>{mail.subject}</b>}
+        <Original mail={mail}/>
+        {reading.section && <button className="text-btn" onClick={complete}>Check the whole email</button>}
+      </div>
+    </details>
+    {!ready && reading.check.issues.length > 0 && <details className="mail-proof">
+      <summary>See all price checks</summary>
+      <ReviewIssues check={reading.check}/>
+    </details>}
+    {!reading.section && newestSection(mail.body) && <button disabled={busy} className="text-btn" onClick={isolate}>
+      Check only the top reply
+    </button>}
+    {!ready && ai && !reading.ai && <details className="mail-proof">
+      <summary>Get a second reading with AI</summary>
+      <p>Only use this if the text is safe to share. The displayed message text and subject go to OpenAI. This can incur API charges. No sending permission is granted.</p>
+      <button disabled={busy} className="text-btn" onClick={askAI}><Sparkles/>Share this text with OpenAI</button>
+    </details>}
+    {reading.ai && <button className="text-btn" onClick={complete}>Return to the rule-based check</button>}
+  </div>;
+}
+
+export function Conversation(props: Props) {
+  const { plan, thread, api, save, notice } = props;
+  const id = thread.listingId;
+  const box = mailbox(plan);
+  const practice = box.mode === "practice";
+  const locked = box.mode === "connected" && !api;
+  const [modal, show] = useState<"compose" | "price" | "aside">();
+  const [section, setSection] = useState<string>();
+  const [model, setModel] = useState<Reading>();
+  const { run, busy, error } = useMailTask();
+  const mail = pending(thread);
+  const isolated = !!mail && section === mail.id;
+  const day = useCalendarDay("utc");
+  const local = useQuery({
+    queryKey: ["shopping-reading", plan.id, id, mail?.id, isolated, day],
+    queryFn: ({ signal }) => inspect(thread, mail!, signal, isolated),
+    enabled: !!mail, gcTime: 0, staleTime: Infinity, retry: false,
+  });
+  const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, staleTime: 60000,
+    enabled: !!mail && !practice, retry: false });
+  const reading = model && mail?.id === model.id && isolated === !!model.section ? model : local.data;
+  const result = mail && reading && decide(plan, thread, reading);
+  const block = sendBlock(plan, thread);
+  const sent = submitted(thread);
+  const done = practice && sent.length >= 2;
+  const ready = !mail && latest(thread)?.decision === "applied";
+  const canWrite = !block && !done && !locked && (!mail || result?.kind === "clarify");
+  const current = matchingCar(plan, thread);
+  const wait = props.busy || busy;
+  const [proof, setProof] = useState<Reading>();
+  const close = () => { show(undefined); setProof(undefined); };
+  const compose = canWrite ? <button disabled={wait} className="btn primary" onClick={() => show("compose")}>
+    {ready ? "Review final ask" : mail ? "Review follow-up" : "Review request"}<ArrowRight/>
+  </button> : null;
+  const failed = thread.outgoing[0]?.status === "refused";
+  return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
+    <header className="mail-party">
+      <div>
+        <h2>{thread.dealer}</h2>
+        <p>{thread.vehicle} · <b>{thread.reference}</b></p>
+        <p className="hint">{thread.recipient}</p>
+      </div>
+      {!practice && box.mode !== "copy" && <button disabled={wait} className="btn ghost" onClick={props.add}>
+        <MessageSquarePlus/>Add reply
+      </button>}
+    </header>
+    {locked && <div className="mail-warning">Mail is locked. <button className="text-btn" onClick={props.unlock}>Unlock inbox</button></div>}
+    {unresolved(thread) && <VerifySubmission {...props}/>}
+    {failed && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
+    {!current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
+      : thread.withdrawn ? <div className="mail-focus stack">
+        <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
+      </div> : mail ? result && reading ?
+        <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
+          review={() => { setProof(reading); show("price"); }} retire={() => props.end(true)}
+          aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
+          complete={() => { setModel(undefined); setSection(undefined); }}
+          ai={!practice && !!capabilities.data?.ai_available} askAI={() => void run(async () => {
+            setModel(await inspect(thread, mail, new AbortController().signal, isolated, true));
+          })}/>
+        : local.error ? <div className="stack">
+          <Alert>Couldn’t verify this reading. The original is saved. This price stays out of Compare.</Alert>
+          <button className="text-btn" onClick={() => void local.refetch()}>Check again</button>
+          <button className="text-btn" onClick={() => show("aside")}>Keep current terms</button>
+        </div> : <Pending>Checking this reply…</Pending>
+      : ready ? <section className="mail-focus stack is-ready">
+        <span className="mail-eyebrow"><Check size={16}/>Reviewed by you</span>
+        <div className="mail-amount"><strong>{money(current.offer.quote?.claimed_otd)}</strong><span>Saved cash total</span></div>
+        <p>{done ? "Your revised quote is saved. Review current eligibility and other offers in Compare."
+          : "Check the latest rankings in Compare. You can also ask for a better itemized price without revealing your budget."}</p>
+        {compose}
+      </section> : awaiting(thread) ? <section className="mail-focus stack">
+        <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>
+        <h3>Waiting for the dealer</h3>
+        <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
+          {box.mode === "connected" ? "Check mail for a reply." : "Paste the reply or add a saved email when it arrives."}</p>
+      </section> : <section className="mail-focus stack">
+        <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
+        <h3>Get a written cash price</h3>
+        {box.phase === "active" && !thread.closed && <div className="mail-letter">{draftFor(plan, id).body}</div>}
+        {compose}
+      </section>}
+    {block && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+    {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
+      void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
+    {error && <Alert>{error}</Alert>}
+    <div className="mail-foot">
+      <span><LockKeyhole size={15}/>{sent.length} of 3 messages used</span>
+      {!thread.closed && box.phase !== "stopped" &&
+        <button disabled={wait || locked} className="text-btn" onClick={() => props.end(false)}><Ban/>Stop seller</button>}
+      {props.next && <button className="text-btn" onClick={props.next}>Next dealer<ArrowRight/></button>}
+    </div>
+    <HistoryList thread={thread}/>
+    {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
+      question={result?.question} api={api} canSend={props.canSend}/>}
+    {modal === "price" && proof && <PriceReview {...props} reading={proof} close={close}/>}
+    {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
+      <div className="modal-body stack">
+        <p>Only continue if this message doesn’t change the car, price, availability or conditions. The saved price may return to the ranking.</p>
+        <Original mail={mail}/>
+        {error && <Alert>{error}</Alert>}
+      </div>
+      <footer className="modal-actions">
+        <button disabled={busy} className="btn ghost" onClick={close}>Back</button>
+        <button disabled={busy} className="btn primary" onClick={() => void run(async () => {
+          await save(markAside(plan, id, mail.id)); close();
+        })}>No change to the offer</button>
+      </footer>
+    </Modal>}
+  </article>;
+}

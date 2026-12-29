@@ -1,0 +1,135 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./inspection";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const dialog = (page: Page) => page.getByRole("dialog");
+
+async function tryInbox(page: Page) {
+  await page.goto("/inbox");
+  await expect(page.getByRole("heading", { name: "Shopping inbox", exact: true })).toBeVisible();
+  await button(page, "Try a shopping week").click();
+  await expect(page).toHaveURL(/inbox\?plan=/);
+}
+
+async function simulate(page: Page, action = "Review request") {
+  await button(page, action).click();
+  await expect(dialog(page)).toContainText("Practice");
+  await expect(dialog(page).getByRole("textbox", { name: "Message", exact: true })).not.toHaveValue(/30,000|30000|budget/);
+  await button(page, "Simulate send").click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+async function acceptPrice(page: Page) {
+  await button(page, "Review price").click();
+  await expect(button(page, "Add to Compare")).toBeDisabled();
+  await dialog(page).getByRole("checkbox").check();
+  await button(page, "Add to Compare").click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+const dealer = (page: Page, name: string) => page.getByRole("button", { name: new RegExp("^Open " + name) });
+
+test("requests, dealer conditions, human approval and a changed winner use the real comparison", async ({ page }) => {
+  const disallowed: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/shopping/") && r.method() === "POST" || r.postData()?.includes('"mode":"openai"')) disallowed.push(r.url());
+  });
+  await tryInbox(page);
+  await simulate(page);
+  await acceptPrice(page);
+  await dealer(page, "Lakeview Motors").click();
+  await simulate(page);
+  await expect(page.getByText("This price has conditions", { exact: true })).toBeVisible();
+  await expect(button(page, "Review price")).toHaveCount(0);
+  await button(page, "Review follow-up").click();
+  await expect(dialog(page).getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/);
+  await button(page, "Simulate send").click();
+  await acceptPrice(page);
+  await dealer(page, "Eastline Auto").click();
+  await simulate(page);
+  await expect(page.getByText("This offer may be gone", { exact: true })).toBeVisible();
+  await expect(button(page, "Review follow-up")).toHaveCount(0);
+  await button(page, "Retire offer").click();
+  await button(page, "Retire and stop").click();
+  await expect(dealer(page, "Eastline Auto")).toContainText("Retired");
+  await page.reload();
+  await expect(dealer(page, "Eastline Auto")).toContainText("Retired");
+  await dealer(page, "Hawthorn Mazda").click();
+  await simulate(page, "Review final ask");
+  await expect(page.getByText("$29,905", { exact: true }).first()).toBeVisible();
+  await acceptPrice(page);
+  await page.getByRole("link", { name: "Compare offers", exact: true }).click();
+  await expect(page).toHaveURL(/\/compare\?plan=/);
+  await expect(page.locator("main")).toContainText("$85");
+  await expect(page.locator("main")).toContainText("$29,990");
+  expect(disallowed).toEqual([]);
+});
+
+test("a purchase can start without a mailbox and use paste, file import, holds and unsent email handoff", async ({ page }) => {
+  await page.goto("/inbox");
+  await page.getByLabel("Purchase name", { exact: true }).fill("Phoenix");
+  await page.getByLabel("Shopping email", { exact: true }).fill("mycar@shop.example");
+  await page.getByLabel("Registration ZIP", { exact: true }).fill("85004");
+  await button(page, "Start shopping inbox").click();
+  await button(page, "Add dealer").click();
+  await dialog(page).getByLabel("Dealer name", { exact: true }).fill("Canyon Cars");
+  await dialog(page).getByLabel("Vehicle", { exact: true }).fill("2027 Alder Cove");
+  await dialog(page).getByLabel("Stock number or VIN", { exact: true }).fill("CC445");
+  await dialog(page).getByLabel("Dealer email", { exact: true }).fill("west@dealer.example");
+  await button(page, "Save contact").click();
+  await button(page, "Review request").click();
+  await dialog(page).getByRole("textbox", { name: "Message", exact: true }).fill("My edited message for CC445.");
+  await button(page, "Save draft").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(dealer(page, "Canyon Cars")).toContainText("Draft saved");
+  await page.reload();
+  await button(page, "Review request").click();
+  await expect(dialog(page).getByRole("textbox", { name: "Message", exact: true })).toHaveValue("My edited message for CC445.");
+  const download = page.waitForEvent("download");
+  await button(page, "Download draft").click();
+  expect((await download).suggestedFilename()).toMatch(/\.eml$/);
+  await expect(dialog(page)).toContainText(/unsent/i);
+  await button(page, "Close").click();
+  await expect(button(page, "Review request")).toBeVisible();
+  await button(page, "Add reply").click();
+  await dialog(page).getByRole("textbox", { name: "Dealer reply", exact: true }).fill(
+    "Stock CC445, ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\n" +
+    "Out the door $30,500\nNo required add-ons. No dealer financing or trade-in required. Valid through January 5, 2099.");
+  await button(page, "Save reply").click();
+  await acceptPrice(page);
+  await button(page, "Add reply").click();
+  const incoming = "From: west@dealer.example\r\nTo: mycar@shop.example\r\nMessage-ID: <one@dealer.example>\r\n" +
+    "Reply-To: stranger@dealer.example\r\nSubject: Price change\r\n\r\nStock CC445 sold.";
+  await dialog(page).locator("input[type=file]").setInputFiles({ name: "saved.eml", mimeType: "message/rfc822", buffer: Buffer.from(incoming) });
+  await expect(button(page, "Review held mail")).toBeVisible();
+  await page.reload();
+  await button(page, "Review held mail").click();
+  await expect(dialog(page)).toContainText("stranger@dealer.example");
+  await button(page, "Keep aside").click();
+  await expect(button(page, "Review held mail")).toHaveCount(0);
+  await button(page, "Pause outreach").click();
+  await expect(button(page, "Resume outreach")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Resume outreach")).toBeVisible();
+  await button(page, "Resume outreach").click();
+  await button(page, "End outreach").click();
+  await button(page, "End all outreach").click();
+  await expect(button(page, "Resume outreach")).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("Outreach ended");
+});
+
+test("the inbox starts at a useful width, works by keyboard and has accessible names", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Shopping inbox", exact: true }).first().click();
+  await expect(button(page, "Try a shopping week")).toBeVisible();
+  await expectAccessible(page);
+  await button(page, "Try a shopping week").click();
+  await expect(button(page, "Review request")).toBeVisible();
+  await expectAccessible(page);
+  await button(page, "Review request").press("Enter");
+  await expect(dialog(page)).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

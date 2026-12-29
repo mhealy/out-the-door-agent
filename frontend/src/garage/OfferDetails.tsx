@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { portable } from "./edition";
 import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import { archiveOffer } from "./archive";
@@ -123,6 +124,9 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
         <Status check={check} />
       </div>
       {(entry.url || !sample) && <div className="button-line">
+        {!portable && !sample && <Link className="text-btn" to={"/inbox?plan=" + original.id + "&offer=" + offer.id} onClick={close}>
+          <MessageSquareText/>Shopping inbox
+        </Link>}
         {!sample && !quote && <button className="text-btn"
           onClick={() => show({ kind: "offer", original, listing: entry })}><Pencil/>Edit listing</button>}
         {entry.url && <a href={entry.url} target="_blank" rel="noreferrer noopener" className="text-btn">Open listing <ExternalLink /></a>}

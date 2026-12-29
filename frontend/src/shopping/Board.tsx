@@ -1,0 +1,247 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import {
+  ArrowRight, ChevronRight, CircleAlert, Columns3, Inbox, LockKeyhole, MailCheck,
+  MailPlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Square, Unplug,
+} from "lucide-react";
+import { Alert, Modal, money } from "../garage/ui";
+import type { Plan } from "../garage/model";
+import type { Report } from "../garage/api";
+import type { Thread } from "./schema";
+import {
+  actionableHolds, awaiting, closeSeller, declined, latest, mailbox, markWithdrawn, matchingCar,
+  pause, pending, resume, stop, submitted, unresolved,
+} from "./workflow";
+import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
+import { type Command, type PrivateMailbox, type Save, MailError, withControls } from "./connector";
+import { Conversation } from "./Conversation";
+import { useMailTask } from "./tasks";
+
+type Props = {
+  plan: Plan; report?: Report; save: Save; picker: ReactNode;
+  focus: string | null; visit: (id: string) => void;
+};
+
+type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire";
+
+function label(plan: Plan, thread: Thread) {
+  if (thread.withdrawn) return "Retired";
+  if (unresolved(thread)) return "Check submission";
+  if (!matchingCar(plan, thread)) return "Check listing";
+  if (awaiting(thread)) return "Waiting for reply";
+  if (pending(thread)) return "Review reply";
+  if (thread.closed) return "Closed";
+  if (declined(thread)) return "Draft set aside";
+  if (latest(thread)?.decision === "applied") return "Price saved";
+  return thread.draft ? "Draft saved" : "Draft ready";
+}
+
+function DealerButton({ thread, plan, active, open }: { thread: Thread; plan: Plan; active: boolean; open: () => void }) {
+  const status = label(plan, thread);
+  const name = thread.dealer.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  const color = thread.dealer.charCodeAt(0) % 4;
+  const flag = !!unresolved(thread) || !!pending(thread);
+  return <button className={"mail-dealer" + (active ? " current" : "")}
+    aria-pressed={active} onClick={open}>
+    <span className={"mail-monogram tone-" + color} aria-hidden>{name}</span>
+    <span><b><span className="sr-only">Open </span>{thread.dealer}</b><small>{thread.reference}</small>
+      <span className={"mail-state" + (flag ? " attention" : "")}>{status}</span>
+    </span><ChevronRight size={17} aria-hidden/>
+  </button>;
+}
+
+function ComparisonLink({ plan, report }: Pick<Props, "plan" | "report">) {
+  const ranked = report?.results.filter((r) => r.rank != null) || [];
+  const best = ranked.find((r) => r.rank === 1);
+  const dealer = plan.listings.find((item) => item.offer.id === best?.id);
+  return <div className="mail-comparison">
+    <div><span className="mail-eyebrow"><Columns3 size={15}/>Cash comparison</span>
+      {best ? <>
+        <strong>{money(best.calculated_total)}</strong>
+        <p>{ranked.length === 1 ? "One current price" : "Lowest of " + ranked.length} · {dealer?.dealer}</p>
+      </> : <p>{report ? "No current cash offers yet. Check a written price to add it here." : "Checking saved prices…"}</p>}
+    </div>
+    <Link className="text-btn" to={"/compare?plan=" + plan.id}>Compare offers <ArrowRight/></Link>
+  </div>;
+}
+
+export function Board({ plan, report, save, picker, focus, visit }: Props) {
+  const box = mailbox(plan);
+  const { threads } = box;
+  const practice = box.mode === "practice";
+  const connected = box.mode === "connected";
+  const open = threads.find((t) => t.listingId === focus) || threads[0];
+  const chosen = !!focus && !threads.some((t) => t.listingId === focus) && plan.listings.some((v) => v.offer.id === focus);
+  const [panel, show] = useState<Panel | undefined>(() => chosen && !practice && box.phase === "active" ? "dealer" : undefined);
+  const [snapshot, remember] = useState(plan.revision);
+  const [connection, setConnection] = useState<{ api: PrivateMailbox; canSend: boolean }>();
+  const api = connection?.api;
+  const locked = connected && !api;
+  const [notice, reportNotice] = useState("");
+  const [rescan, setRescan] = useState(false);
+  const { error, setError, run, busy } = useMailTask();
+  const held = actionableHolds(box);
+  const attention = threads.filter((t) => unresolved(t) || (pending(t) && !awaiting(t))).length;
+  const waiting = threads.filter(awaiting).length;
+  const drafts = threads.filter((t) => !latest(t) && !t.closed && !declined(t) && !awaiting(t) && !unresolved(t)).length;
+  const canAdd = !practice && box.phase === "active" && threads.length < 25 &&
+    (plan.listings.length < 25 || plan.listings.some((car) => !threads.some((t) => t.listingId === car.offer.id)));
+  const next = open && threads.length > 1 ? threads[(threads.indexOf(open) + 1) % threads.length] : undefined;
+  const confirmPanel = panel === "stop" || panel === "close" || panel === "retire";
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => reportNotice(""), 5500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const present = (name: Panel) => {
+    setError("");
+    remember(plan.revision);
+    show(name);
+  };
+  const close = () => { show(undefined); setError(""); };
+  const common = { plan, save, close };
+
+  function control(action: Command, retire = false) {
+    void run(async () => {
+      if (confirmPanel && snapshot !== plan.revision) throw new Error("This purchase changed. Close this dialog and review the latest version.");
+      let next: Plan;
+      if (action === "pause") next = pause(plan);
+      else if (action === "resume") next = resume(plan);
+      else if (action === "stop") next = stop(plan);
+      else next = retire ? markWithdrawn(plan, open.listingId, pending(open)!.id) : closeSeller(plan, open.listingId);
+      if (connected) {
+        if (!api) throw new MailError("owner_required");
+        next = withControls(next, await api.control(action, action === "close" ? open.listingId : undefined));
+      }
+      await save(next);
+      close();
+    });
+  }
+
+  function checkMail() {
+    void run(async () => {
+      if (!api) return;
+      try {
+        const status = await api.status();
+        const batch = await api.check(withControls(plan, status), rescan);
+        await save(batch.plan);
+        setConnection({ api, canSend: status.send_enabled });
+        reportNotice(batchText(batch));
+        setRescan(false);
+      } catch (error) {
+        if (error instanceof MailError && error.code === "mailbox_changed") setRescan(true);
+        if (error instanceof MailError && error.code === "owner_required") setConnection(undefined);
+        throw error;
+      }
+    });
+  }
+
+  const addButton = canAdd && <button className="text-btn" disabled={busy} onClick={() => present("dealer")}>
+    <Plus/>Add dealer
+  </button>;
+  return <section className={"mail-page mail-board" + (practice ? " training" : "")}>
+    <header className="mail-heading">
+      <h1>Shopping inbox</h1>
+      {picker}
+    </header>
+    <section className="mail-account" aria-label="Shopping account">
+      <div className="mail-source">
+        <div className="mail-symbol">{connected ? <MailCheck/> : <Inbox/>}</div>
+        <div>
+          <b>{box.address}</b>
+          <p>{practice ? "Practice · No real email" : connected ? locked ? "Mailbox locked" : connection?.canSend ?
+            "Connected · Approval required" : "Connected · Read only" : box.mode === "copy" ? "Restored mail history" :
+              "Saved emails & drafts"} · ZIP {box.zip}</p>
+        </div>
+      </div>
+      <div className="button-line">
+        {connected && api && <>
+          <button className="btn primary" disabled={busy} onClick={checkMail}><RefreshCw size={16}/>
+            {rescan ? "Recheck from start" : box.more ? "Check next batch" : "Check mail"}</button>
+          <button className="text-btn" disabled={busy} onClick={() => setConnection(undefined)}><LockKeyhole/>Lock</button>
+        </>}
+        {(locked || box.mode === "manual" && box.phase !== "stopped") &&
+          <button className="btn ghost" disabled={busy} onClick={() => present("unlock")}><Unplug/>{locked ? "Unlock inbox" : "Connect mailbox"}</button>}
+        {box.phase !== "stopped" ? <>
+          {box.phase === "paused" ?
+            <button className="text-btn" disabled={busy || locked} onClick={() => control("resume")}><Play/>Resume outreach</button> :
+            <button className="text-btn" disabled={busy || locked} onClick={() => control("pause")}><Pause/>Pause outreach</button>}
+          <button className="text-btn" disabled={busy || locked} onClick={() => present("stop")}><Square/>End outreach</button>
+        </> : <span className="mail-state">Outreach ended</span>}
+      </div>
+    </section>
+    {practice && <p className="mail-brief">
+      <ShieldCheck size={17}/><span><b>Practice week</b> · Try each request, check the replies, then compare. Every simulated send reveals a fictional response.</span>
+    </p>}
+    {box.phase === "paused" && <p className="mail-warning">Outreach is paused for all dealers. You can still review incoming mail.</p>}
+    {connected && api && (!box.cursor || box.more) && <p className="mail-warning">Check {box.more ? "the rest of your mail" : "your mailbox"} before sending a message.</p>}
+    {held.length > 0 && <div className="mail-warning mail-hold">
+      <span><CircleAlert size={17}/> {held.length === 1 ? "One message needs a closer look." : held.length + " messages need a closer look."}</span>
+      <button className="btn ghost" onClick={() => present("held")}>Review held mail</button>
+    </div>}
+    {!!error && !panel && <Alert>{error}</Alert>}
+    {busy && !panel && <p role="status" className="hint">Updating your inbox…</p>}
+    {notice && <div className="mail-toast" role="status">{notice}</div>}
+    {!open ? <section className="mail-card mail-empty stack">
+      <div className="mail-symbol"><MailPlus/></div>
+      <h2>Add your first dealer</h2>
+      <p>Choose a saved car or enter the listing details. You’ll get a request for the full cash price to review.</p>
+      {addButton}
+      <Link className="text-btn" to={"/search?plan=" + plan.id}>Find cars <ArrowRight/></Link>
+    </section> : <div className="mail-grid">
+      <div className="mail-side">
+        <section className="mail-card mail-list" aria-label="Dealer conversations">
+          <header><h2>Dealers <span>{threads.length}</span></h2>{addButton}</header>
+          <p className="mail-counts">
+            {attention ? attention + " to review · " : ""}{waiting ? waiting + " waiting · " : ""}
+            {box.phase === "active" ? drafts + (drafts === 1 ? " draft ready" : " drafts ready") : "Outreach " + box.phase}
+          </p>
+          <div className={"mail-rail" + (threads.length <= 3 ? " compact" : "")}>
+            {threads.map((thread) => <DealerButton key={thread.listingId} thread={thread}
+              active={thread === open} plan={plan} open={() => visit(thread.listingId)}/>)}
+          </div>
+        </section>
+        <ComparisonLink plan={plan} report={report}/>
+      </div>
+      <Conversation key={open.listingId} plan={plan} thread={open} api={api} canSend={!!connection?.canSend}
+        save={save} notice={reportNotice} add={() => present("reply")} unlock={() => present("unlock")} busy={busy}
+        end={(retire) => present(retire ? "retire" : "close")} next={next ? () => visit(next.listingId) : undefined}/>
+    </div>}
+    {box.held.some((h) => h.dismissed) && <details className="mail-card mail-held-list">
+      <summary>Messages kept aside</summary>
+      {box.held.filter((h) => h.dismissed).map(({ message }) => <details key={message.id}>
+        <summary>{message.sender} · {message.subject}</summary>
+        <div className="mail-letter">{message.body || "Open this message in your original mailbox."}</div>
+      </details>)}
+    </details>}
+    <p className="mail-privacy"><ShieldCheck size={17}/>Mail is saved in this browser. Purchase backups include messages and addresses. Keep them private.</p>
+    {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit}/>}
+    {panel === "reply" && open && <AddReply {...common} thread={open} notice={reportNotice}/>}
+    {panel === "held" && held[0] && <HeldMail {...common} item={held[0]}/>}
+    {panel === "unlock" && <Connect plan={plan} close={close} unlock={async (client, candidate) => {
+      const current = await client.connect();
+      const updated = withControls(candidate, current);
+      await save(updated);
+      setConnection({ api: client, canSend: current.send_enabled });
+      reportNotice("Mailbox unlocked on this page. Choose Check mail to read replies.");
+    }}/>}
+    {confirmPanel && <Modal title={panel === "stop" ? "End all outreach?" : panel === "retire" ? "Retire this offer?" : "Stop contacting this seller?"}
+      eyebrow={panel === "stop" ? plan.name : open.dealer} busy={busy} onClose={close}>
+      <div className="modal-body stack">
+        <p>{panel === "stop" ? "This permanently ends new drafts and submissions for this purchase. To take a break, use Pause instead."
+          : panel === "retire" ? "This permanently closes the conversation and removes the price from comparison. The written evidence stays in the garage."
+          : "No more requests will be prepared for this dealer. You’ll keep the current price and correspondence."}</p>
+        <p>This cannot recall a message already being submitted or stop a draft in another mail app.</p>
+        {error && <Alert>{error}</Alert>}
+      </div>
+      <footer className="modal-actions">
+        <button className="btn ghost" disabled={busy} onClick={close}>Cancel</button>
+        <button className="btn danger" disabled={busy} onClick={() => control(panel === "stop" ? "stop" : "close", panel === "retire")}>
+          {panel === "stop" ? "End all outreach" : panel === "retire" ? "Retire and stop" : "Confirm stop"}
+        </button>
+      </footer>
+    </Modal>}
+  </section>;
+}

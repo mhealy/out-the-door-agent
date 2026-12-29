@@ -1,3 +1,4 @@
+import { referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
   addressSchema, draftSchema, incomingSchema, referenceSchema, shoppingSchema,
@@ -59,11 +60,12 @@ export function addContact(plan: Plan, id: string, address: string) {
   if (!addressSchema.safeParse(recipient).success || sameAddress(box.address, recipient)) {
     throw new Error("Use one dealer email address, without a name or other recipients.");
   }
-  if (!referenceSchema.safeParse(car.offer.reference).success) {
+  const reference = referenceKey(car.offer.reference);
+  if (!referenceSchema.safeParse(reference).success) {
     throw new Error("Save a stock number or VIN with this listing first.");
   }
   const thread: Thread = {
-    listingId: id, recipient, dealer: car.dealer, vehicle: car.vehicle, reference: car.offer.reference,
+    listingId: id, recipient, dealer: car.dealer, vehicle: car.vehicle, reference,
     closed: false, outgoing: [], messages: [],
   };
   return changeBox(plan, { threads: [...box.threads, thread] });
@@ -71,7 +73,7 @@ export function addContact(plan: Plan, id: string, address: string) {
 
 export function matchingCar(plan: Plan, thread: Thread) {
   return plan.listings.find((item) => thread.listingId === item.offer.id &&
-    item.dealer === thread.dealer && item.vehicle === thread.vehicle && item.offer.reference === thread.reference);
+    item.dealer === thread.dealer && item.vehicle === thread.vehicle && referenceKey(item.offer.reference) === thread.reference);
 }
 
 // Never send or change an address on the strength of an inbound header. A

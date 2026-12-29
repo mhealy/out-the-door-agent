@@ -14,6 +14,8 @@ if __name__ == "__main__":
             OTD_LANGGRAPH_CHECKPOINT_PATH=str(root / "checkpoints.db"),
             OTD_OPENAI_API_KEY="",
             OTD_DEMO_MODE="sample",
+            OTD_SHOPPING_ENABLED="false",
+            OTD_SHOPPING_SEND_ENABLED="false",
             OTD_AUTODEV_ENABLED="false",
             OTD_AUTODEV_API_KEY="",
             OTD_INVENTORY_CSV="",

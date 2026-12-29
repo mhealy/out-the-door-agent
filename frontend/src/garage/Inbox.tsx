@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router";
+import { portable } from "./edition";
 import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Laptop, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
 
 import { onDemand } from "./onDemand";
@@ -122,6 +124,9 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
 
   return <Modal key="inbox" title="Review inbox" eyebrow="Private · This tab only" wide busy={busy} dirty={dirty} onClose={leave}>
     <div className="modal-body stack">
+      {!portable && !busy && !pasting && <Link to="/inbox" className="text-btn" onClick={close}>
+        <Mail/>Keep dealer conversations in the shopping inbox <ArrowRight/>
+      </Link>}
       {!items.length && !pasting && <p>Paste a dealer reply, open saved emails or bring in an update from an assistant. Review each message before changing your garage.</p>}
       <fieldset className="stack" disabled={busy}>
         <input hidden ref={file} type="file" accept=".eml,message/rfc822,.json,application/json" multiple

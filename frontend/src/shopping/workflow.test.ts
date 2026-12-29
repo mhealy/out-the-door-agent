@@ -68,6 +68,14 @@ describe("one purchase, one dedicated mailbox", () => {
     expect(() => beginShopping(plan, { mode: "manual", address: sender, zip: "77002" })).toThrow();
   });
 
+  it("uses a labeled listing stock number without editing the saved car", () => {
+    const car = { ...listing, offer: { ...listing.offer, reference: "Stock #QT-17" } };
+    const plan = addContact(beginShopping({ ...buyer, listings: [car] }, { mode: "manual", address: sender, zip: "77002" }), "west", seller);
+    expect(draftFor(plan, "west").subject).toContain("QT-17");
+    expect(plan.listings[0].offer.reference).toBe("Stock #QT-17");
+    expect(() => send(plan)).not.toThrow();
+  });
+
   it("never introduces private context in an initial request", () => {
     const draft = draftFor(setup(), "west");
     expect(draft.body).toContain("QT-17");

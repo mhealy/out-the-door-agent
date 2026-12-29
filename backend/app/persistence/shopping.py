@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from hashlib import sha256
 from time import time
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
@@ -109,3 +109,14 @@ class ShoppingStore:
         if listing:
             query = query.where(ShoppingSubmission.listing_id == listing)
         self.db.execute(query.values(status="discarded", updated_at=int(time())))
+
+    def erase_stopped(self, confirmation: str) -> None:
+        """Local owner maintenance only. Serialize against in-flight approvals."""
+        with self.locked() as account:
+            if confirmation != self.purchase_id or account.phase != "stopped":
+                raise MailConflict("stop_and_confirm")
+            if any(row.status in {"unknown", "submitting"} for row in self.proposals()):
+                raise MailConflict("unknown")
+            for table in (ShoppingSubmission, ShoppingContact):
+                self.db.execute(delete(table).where(table.account == self.key))
+            self.db.delete(account)

@@ -32,16 +32,13 @@ class SubmissionDisabled(Exception):
     pass
 
 
-class ShoppingService:
+class MailLedger:
+    """Purchase controls and receipt recovery can operate without a provider."""
+
     def __init__(
-        self,
-        store: ShoppingStore,
-        provider: Mailbox,
-        account: Account,
-        send_enabled: bool,
+        self, store: ShoppingStore, account: Account, send_enabled: bool = False
     ):
         self.store = store
-        self.provider = provider
         self.account = account
         self.send_enabled = send_enabled
 
@@ -72,6 +69,65 @@ class ShoppingService:
                     if item.status != "discarded"
                 ],
             )
+
+    def control(self, action: Control) -> MailStatus:
+        with self.store.locked() as account:
+            if action.listing_id:
+                recipient = (
+                    fingerprint(action.recipient.casefold())
+                    if action.recipient
+                    else None
+                )
+                self.store.contact(
+                    action.listing_id, recipient, closing=True
+                ).closed = True
+            elif account.phase == "stopped" and action.action != "stop":
+                raise MailConflict("stopped")
+            else:
+                account.phase = {
+                    "pause": "paused",
+                    "resume": "active",
+                    "stop": "stopped",
+                }[action.action]
+            self.store.discard_previews(action.listing_id)
+        return self.status()
+
+    def lookup(self, ticket_id: str) -> Receipt:
+        with self.store.db.begin():
+            self.store.account()
+            return self.receipt(self.store.proposal(ticket_id))
+
+    def resolve(self, request: Resolution) -> Receipt:
+        with self.store.locked():
+            row = self.store.proposal(str(request.id))
+            now = int(time())
+            if request.decision == "discard" and row.status == "prepared":
+                row.status = "discarded"
+            elif request.decision != "discard" and (
+                row.status == "unknown"
+                or (
+                    row.status == "submitting"
+                    and now - row.updated_at >= STALLED_SECONDS
+                )
+            ):
+                # A buyer's attestation is distinct from a provider receipt.
+                row.status = request.decision
+            else:
+                raise MailConflict("stale_preview")
+            row.updated_at = now
+            return self.receipt(row)
+
+
+class ShoppingService(MailLedger):
+    def __init__(
+        self,
+        store: ShoppingStore,
+        provider: Mailbox,
+        account: Account,
+        send_enabled: bool,
+    ):
+        super().__init__(store, account, send_enabled)
+        self.provider = provider
 
     def connect(self) -> MailStatus:
         try:
@@ -106,28 +162,6 @@ class ShoppingService:
                 account.validity = page.cursor.validity
                 account.uid = next_uid
         return page
-
-    def control(self, action: Control) -> MailStatus:
-        with self.store.locked() as account:
-            if action.listing_id:
-                recipient = (
-                    fingerprint(action.recipient.casefold())
-                    if action.recipient
-                    else None
-                )
-                self.store.contact(
-                    action.listing_id, recipient, closing=True
-                ).closed = True
-            elif account.phase == "stopped" and action.action != "stop":
-                raise MailConflict("stopped")
-            else:
-                account.phase = {
-                    "pause": "paused",
-                    "resume": "active",
-                    "stop": "stopped",
-                }[action.action]
-            self.store.discard_previews(action.listing_id)
-        return self.status()
 
     def check_contact(self, account: ShoppingAccount, mail: Letter) -> None:
         if account.phase != "active":
@@ -218,28 +252,3 @@ class ShoppingService:
                 item.status = result
                 item.updated_at = int(time())
             return self.receipt(item)
-
-    def lookup(self, ticket_id: str) -> Receipt:
-        with self.store.db.begin():
-            self.store.account()
-            return self.receipt(self.store.proposal(ticket_id))
-
-    def resolve(self, request: Resolution) -> Receipt:
-        with self.store.locked():
-            row = self.store.proposal(str(request.id))
-            now = int(time())
-            if request.decision == "discard" and row.status == "prepared":
-                row.status = "discarded"
-            elif request.decision != "discard" and (
-                row.status == "unknown"
-                or (
-                    row.status == "submitting"
-                    and now - row.updated_at >= STALLED_SECONDS
-                )
-            ):
-                # A buyer's attestation is distinct from a provider receipt.
-                row.status = request.decision
-            else:
-                raise MailConflict("stale_preview")
-            row.updated_at = now
-            return self.receipt(row)

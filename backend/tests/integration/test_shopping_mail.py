@@ -244,6 +244,72 @@ def test_exact_preview_and_atomic_approval_even_across_processes(mailbox):
             assert value not in all_rows
 
 
+def test_offline_owner_controls_need_no_browser_or_live_mailbox(mailbox, capsys):
+    from app.shopping_admin import main
+
+    client, provider, settings, sessions, _ = mailbox
+    bind(client)
+    first = preview(client)
+    assert approve(client, first).json()["status"] == "submitted"
+    mail = {**MAIL, "source_id": str(uuid4())}
+    fresh = preview(client, mail)
+    reads = provider.connected
+
+    def command(*args):
+        return main(list(args), config=settings, sessions=sessions)
+
+    assert command("status") == 0
+    raw = capsys.readouterr().out
+    for secret in (
+        KEY,
+        MAIL["recipient"],
+        MAIL["body"],
+        MAIL["subject"],
+        "fictional-password",
+        ACCOUNT["address"],
+    ):
+        assert secret not in raw
+    data = json.loads(raw)
+    assert data["purchase_id"] == ACCOUNT["purchase_id"]
+    assert {row["status"] for row in data["receipts"]} == {"submitted", "prepared"}
+    assert command("pause") == 0
+    assert approve(client, fresh, mail).status_code == 409
+    assert client.post("/shopping/status", json=ACCOUNT).json()["phase"] == "paused"
+    assert command("stop") == 0
+    assert client.post("/shopping/status", json=ACCOUNT).json()["phase"] == "stopped"
+    assert command("erase", "--confirm-purchase", ACCOUNT["purchase_id"]) == 1
+    settings.shopping_enabled = False
+    assert command("erase", "--confirm-purchase", str(uuid4())) == 1
+    assert command("erase", "--confirm-purchase", ACCOUNT["purchase_id"]) == 0
+    assert command("status") == 1
+    assert provider.connected == reads
+    assert len(provider.accepted) == 1
+
+
+def test_erasure_cannot_clear_a_live_or_unconfirmed_delivery(mailbox):
+    from app.shopping_admin import main
+
+    client, provider, settings, sessions, _ = mailbox
+    bind(client)
+    provider.problem = "timeout"
+    ticket = preview(client)
+    assert approve(client, ticket).json()["status"] == "unknown"
+    settings.shopping_enabled = False
+
+    def command(*args):
+        return main(list(args), config=settings, sessions=sessions)
+
+    erase = ("erase", "--confirm-purchase", ACCOUNT["purchase_id"])
+    assert command(*erase) == 1
+    assert command("stop") == 0
+    assert command(*erase) == 1
+    assert command("verify", ticket["id"], "sent") == 1
+    assert command("verify", ticket["id"], "sent", "--checked-with-provider") == 0
+    assert command("verify", ticket["id"], "not-sent", "--checked-with-provider") == 1
+    assert command(*erase) == 0
+    assert len(provider.accepted) == 1
+
+
 def test_stop_before_first_request_blocks_the_address_across_cars(mailbox):
     client, provider, _, _, fresh = mailbox
     bind(client)

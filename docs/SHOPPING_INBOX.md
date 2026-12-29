@@ -86,6 +86,30 @@ A server contact is pinned to a listing and a dealer address when a preview is p
 - **Backups.** A restore creates a new purchase. A connected backup opens as stopped history and cannot reconnect or submit. You may omit shopping mail while restoring. Quote evidence and older price history can still contain personal details. Keep the original purchase and browser profile for access to the paired mailbox. Deleting local data cannot erase mail at the provider, old backups or the server ledger.
 - **Limits.** A shopping inbox holds 25 contacts, 60 incoming and 40 outgoing entries per conversation, 100 held messages and two million message body characters. Each checked page covers at most 12 messages, 4 MB of raw mail and a range of 20,000 IMAP UIDs. A single email can be up to 2 MB and its subject plus text up to 20,000 characters. Large or unreadable mail needs a direct check. Manual import accepts up to 12 files and 8 MB combined.
 
+## If you lose access to the browser
+
+The private server owner can review submission status, pause or stop the purchase from a terminal. The command uses the configured shopping address and the local application database. It requires no mailbox password, inbox key or live mail connection. It cannot retrieve email, unlock a copy or send. Restrict shell and database access to the owner. Keep the output private.
+
+Use the same backend directory, virtual environment and database settings as the app. With Compose, run the command inside the backend instead.
+
+```sh
+# Native backend, from backend/
+python -m app.shopping_admin status
+
+# Compose, from the repository root
+docker compose -f docker-compose.yml -f docker-compose.mail.yml exec backend python -m app.shopping_admin status
+```
+
+The report lists the purchase ID, phase, number of closed contacts and receipt IDs, Message IDs, outcomes and update times in Unix seconds. Replace `status` with `pause` or `stop` to block new submissions and cancel open approvals. Stop is permanent for the pairing. To record an independently confirmed outcome when the browser is lost, use `verify RECEIPT_ID sent --checked-with-provider` or `verify RECEIPT_ID not-sent --checked-with-provider`. A stalled submission still has a minimum three-minute hold. If in doubt, leave it unresolved.
+
+### Remove the pairing and its records
+
+1. Save any private copies you need, end outreach and resolve uncertain submissions with your provider. Record the exact purchase ID from `status`.
+2. Stop the application server. Disable `OTD_SHOPPING_ENABLED` and `OTD_SHOPPING_SEND_ENABLED`, keep the shopping address and database location configured, and revoke the app password at the provider.
+3. Only if you intend to delete this account's pairing, stops and submission history, run `python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` from the backend. For Compose use `docker compose -f docker-compose.yml -f docker-compose.mail.yml run --rm --no-deps backend python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` with the existing project and volume. This command refuses active pairings and unresolved submissions.
+4. Remove the remaining mailbox settings. Deleting these database rows does not wipe backups, local browser purchases, provider mail or copies received by others. Remove those separately where appropriate. Use a fresh address for a future purchase.
+
+
 ## Verification
 
 From the backend virtual environment, with the development dependencies installed, run the focused tests. The browser journey also needs the frontend dependencies, Playwright Chromium and OpenSSL.

@@ -19,6 +19,40 @@ class Base(DeclarativeBase):
     pass
 
 
+class ShoppingAccount(Base):
+    """One owner and purchase per dedicated mailbox. No mail or credentials."""
+
+    __tablename__ = "shopping_accounts"
+    account: Mapped[str] = mapped_column(String(64), primary_key=True)
+    purchase_id: Mapped[str] = mapped_column(String(36))
+    phase: Mapped[str] = mapped_column(String(12), default="active")
+    validity: Mapped[int | None] = mapped_column(Integer)
+    uid: Mapped[int | None] = mapped_column(Integer)
+
+
+class ShoppingContact(Base):
+    __tablename__ = "shopping_contacts"
+    __table_args__ = (UniqueConstraint("account", "recipient"),)
+    account: Mapped[str] = mapped_column(ForeignKey("shopping_accounts.account"), primary_key=True)
+    listing_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    recipient: Mapped[str | None] = mapped_column(String(64))
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ShoppingSubmission(Base):
+    """A time-limited approval and durable submission record for one envelope."""
+
+    __tablename__ = "shopping_submissions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    account: Mapped[str] = mapped_column(ForeignKey("shopping_accounts.account"), index=True)
+    listing_id: Mapped[str] = mapped_column(String(64))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    source_id: Mapped[str | None] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(24))
+    expires_at: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[int] = mapped_column(Integer)
+
+
 class InventoryUsage(Base):
     """A shared counter for one read-only provider. No query or buyer data."""
 

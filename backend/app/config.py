@@ -33,6 +33,17 @@ class Settings(BaseSettings):
     autodev_enabled: bool = False
     autodev_api_key: SecretStr | None = None
     autodev_monthly_limit: int = Field(default=0, ge=0, le=1000)
+    # One owner-operated, dedicated shopping account. A separate switch
+    # enables SMTP. The guided demo never reads these settings.
+    shopping_enabled: bool = False
+    shopping_send_enabled: bool = False
+    shopping_access_key: SecretStr | None = None
+    shopping_address: str = ""
+    shopping_password: SecretStr | None = None
+    shopping_imap_host: str = ""
+    shopping_imap_port: int = Field(default=993, ge=1, le=65535)
+    shopping_smtp_host: str = ""
+    shopping_smtp_port: int = Field(default=465, ge=1, le=65535)
 
     @property
     def autodev_available(self) -> bool:

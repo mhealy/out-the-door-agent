@@ -1,0 +1,102 @@
+# Shopping inbox
+
+Use **Inbox** in the navigation bar of the server edition. The shopping inbox keeps one set of dealer conversations with a purchase. The tray icon in the toolbar opens [temporary email and assistant imports](ASSISTANT.md). The offline HTML edition can read a purchase backup but has no shopping inbox connection.
+
+## Try it without a mailbox
+
+1. [Start the server edition](../README.md#start-with-docker). Open [the local inbox](http://localhost:5173/inbox) and choose **Try a shopping week**.
+2. Review Hawthorn’s request. **Simulate send** reveals a fictional reply. Check the figures, car, ZIP and dates in **Review price** before adding it to Compare.
+3. Repeat with Lakeview. Its cheaper figure requires dealer financing. Review the follow-up for a cash price, simulate it, then check the new quote.
+4. Eastline’s stock has sold. Read its reply and retire the offer. This archives the listing and stops contact.
+5. Revisit Hawthorn and review a final ask. Compare the revised prices. The gap between the two reviewed cash totals is $85.
+
+Only the messages and contacts are scripted. The regular rule-based reader, price checks, approval screens and saved purchase are used. Practice needs no OpenAI key and cannot be connected to a mail server. Nothing is submitted to a dealer.
+
+## Shop with saved messages
+
+Choose a purchase or create one in the inbox. Enter a shopping address you own and the registration ZIP. Before adding a dealer, verify its address independently. Use one car and one dealer address per conversation. A dealer reply cannot change the destination.
+
+- **Review request** lets you edit the subject and text. **Save draft** keeps it locally. **Set aside** skips it. A saved draft does not authorize delivery.
+- **Download draft** creates an addressed, unsent `.eml`. Mail apps vary in their support for unsent files. Check the account and recipient in your mail app or copy the text. Use **I sent it myself** only for a message you already sent.
+- **Add reply** accepts a complete pasted reply or saved emails for multiple dealers. Include the conditions in the subject when pasting. Files are matched to saved contacts. The sender header is unverified.
+- Review held mail in the original mailbox. If a verified reply changes a price, paste the corrected terms into the right conversation **before** keeping the held copy aside. The app does not open links, render HTML mail or use attachments as offer evidence.
+- A pending revision holds the prior quote out of the ranking. **Keep current terms** is for mail you checked that does not change price, eligibility, vehicle or availability. **Review price** can apply a checked revision. Earlier terms remain in quote history. A financing condition, unexplained gap or missing itemization can lead to a question instead.
+- Use **Next decision** to move between dealers who need you. A possible withdrawal or request for money, credit or personal details needs human judgment. Do not rely on the reader to catch every request or condition.
+
+## Connect a private mailbox
+
+This option is for **one trusted owner on one private installation**. Set up a separate email account used only for one car purchase. An alias on a personal account is unsuitable. **Check mail** can read the entire Inbox, including unrelated messages and password resets. Avoid forwarding personal mail to it.
+
+The provider must support IMAP over implicit TLS with password authentication. Optional sending uses SMTP over implicit TLS with the same account. The login name must be the full email address. Prefer a revocable app-specific password. OAuth-only providers, STARTTLS-only services, shared mailboxes and different SMTP credentials are unsupported. Never enter your mail password or OpenAI key into the inbox form.
+
+### Server settings
+
+Keep the server private and use one stable browser origin. The browser requires a same-origin API through the app proxy on HTTPS or loopback. Keep both service ports on loopback. A public preview, shared server or untrusted reverse proxy is inappropriate for personal mail.
+
+Set these values in private backend configuration or the ignored repository-root `.env`. With Compose, provide the values for interpolation to the optional overlay. Protect the file with owner-only permissions. Never put these settings in frontend variables, source control, screenshots, issues or chat.
+
+| Setting | Value |
+| --- | --- |
+| `OTD_SHOPPING_ENABLED` | `true` to enable the private connector |
+| `OTD_SHOPPING_ADDRESS` | The exact dedicated email address |
+| `OTD_SHOPPING_PASSWORD` | Provider-issued app password |
+| `OTD_SHOPPING_ACCESS_KEY` | A separate random secret for this app. Generate it locally with `openssl rand -hex 32` and keep it in a password manager. The minimum is 32 printable ASCII characters without spaces. |
+| `OTD_SHOPPING_IMAP_HOST`, `OTD_SHOPPING_IMAP_PORT` | Provider hostname without a scheme or path. Port defaults to `993`. |
+| `OTD_SHOPPING_SEND_ENABLED` | Leave `false` for the first connection. |
+| `OTD_SHOPPING_SMTP_HOST`, `OTD_SHOPPING_SMTP_PORT` | Only needed for submissions. Provider hostname, default port `465`. |
+
+Restart the [native backend](../README.md#develop-on-the-host) or start Compose from the repository root.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.mail.yml up --build --wait
+```
+
+Use the same files when restarting after a settings change. Avoid printing resolved Compose settings. The runtime environment contains the secrets. Restrict Docker access to the owner.
+
+### Pair and check first
+
+1. In the browser where you keep your garage, start a shopping inbox using the exact configured address. Verify your purchase and dealers.
+2. Choose **Connect mailbox**. Enter the separate **private inbox key**. Confirm ownership. The first connection checks IMAP and pairs the address to this purchase ID in the server database.
+3. Choose **Check mail**. Keep checking batches until caught up. The connector requests the Inbox read-only without marking messages read. It does not monitor mail in the background, watch other folders or fetch Sent mail.
+4. Check the original messages and confirm that the right dealer and vehicle are shown. If a provider resets the mailbox index, use **Recheck from start** and review any duplicates or conflicts.
+5. To enable submission later, configure the SMTP host, set `OTD_SHOPPING_SEND_ENABLED=true`, restart the backend and unlock again. Keep sending off to continue using your own mail app.
+
+**Lock** discards the page's access to the connection. Leaving the page also requires a new unlock. Local saved mail remains visible in this browser. To revoke provider access, disable the connector, restart the backend and revoke its app password at the provider. Rotate the separate access key if exposed.
+
+## What approving does
+
+Inspect **From**, **To**, car, subject and message. Choose **Check before sending**, review the exact proposal, check the confirmation and choose **Approve and send** once. The submission has one recipient and no attachments or copies. A changed draft needs a new approval. A preview lasts ten minutes. New mail detected at approval requires another check. A reply can still arrive between that check and SMTP acceptance.
+
+A server contact is pinned to a listing and a dealer address when a preview is prepared or a stop is recorded. There is a maximum of three submitted messages per dealer and one per reply or initial request. This is a ceiling, never a schedule. There are no autonomous sends or retries. Any mail you send separately is outside the connector's control.
+
+| What you see | What to do |
+| --- | --- |
+| Submitted to mail server | SMTP accepted it. Delivery and a copy in Sent are not guaranteed. Watch for replies or bounces. |
+| Not submitted | Check provider settings and the address before preparing a new draft. |
+| Submission uncertain, or a tab closed during approval | Unlock and **Refresh status**. Do not send a second copy. A saved submission can be matched by Message ID. A preview that never reached submission is discarded. |
+| Still uncertain | Verify with the provider. A missing copy in Sent is insufficient proof. Record what you verified. A stalled server reservation has a three-minute hold before manual resolution. Leave the hold in place if uncertain. |
+| Pause outreach | Stops new submissions across the purchase until you resume. |
+| Stop seller or end outreach | Permanently stops new submissions to that contact or across the purchase. This cannot recall a message in progress or control another mail app. |
+
+## Data and recovery
+
+- **Browser.** This site’s IndexedDB holds addresses, saved text, drafts, conversation history and price evidence. Anyone with the same profile can read it. Keep purchase backups private. They include this information in plain JSON. A fresh backup is especially useful before a device change.
+- **Server.** A connected check passes complete MIME messages through the private server to the browser, including any attachment bytes within the size limit. The browser extracts text and counts attachments. The mailbox service stores a purchase ID, account and recipient fingerprints, IMAP position, stops, proposal fingerprints, IDs, times and outcomes in SQLite. It does not store message bodies, raw recipient addresses or credentials in this ledger. These records persist with the server database. Keep request and header logging off.
+- **Price checks.** Opening the shopping inbox can send the subject and text of each current matched reply to the private server for rule-based checks. Active quote text is also checked with the garage. An optional second reading shares the selected reply text with OpenAI only after your explicit choice. It may incur charges. No mailbox key is supplied to a model.
+- **Backups.** A restore creates a new purchase. A connected backup opens as stopped history and cannot reconnect or submit. You may omit shopping mail while restoring. Quote evidence and older price history can still contain personal details. Keep the original purchase and browser profile for access to the paired mailbox. Deleting local data cannot erase mail at the provider, old backups or the server ledger.
+- **Limits.** A shopping inbox holds 25 contacts, 60 incoming and 40 outgoing entries per conversation, 100 held messages and two million message body characters. Each checked page covers at most 12 messages, 4 MB of raw mail and a range of 20,000 IMAP UIDs. A single email can be up to 2 MB and its subject plus text up to 20,000 characters. Large or unreadable mail needs a direct check. Manual import accepts up to 12 files and 8 MB combined.
+
+## Verification
+
+From the backend virtual environment, with the development dependencies installed, run the focused tests. The browser journey also needs the frontend dependencies, Playwright Chromium and OpenSSL.
+
+```sh
+cd backend
+python -m pytest tests/integration/test_shopping_mail.py tests/integration/test_mail_transport.py
+cd ../frontend
+npm test -- src/shopping
+npm run test:e2e -- shopping
+npm run test:mailbox
+```
+
+The last test runs isolated, synthetic IMAP and SMTP servers over TLS. It exercises approval, mail checks, review, a lost response, an interrupted browser and a stop. This establishes local protocol behavior. Deliverability and provider-specific account policies require a separate owner trial.

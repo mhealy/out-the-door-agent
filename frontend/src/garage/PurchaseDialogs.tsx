@@ -57,7 +57,14 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
         <h3>You control contact</h3>
         <p>Drafts are yours to copy and send. {portable ? "This file cannot contact a dealer or call OpenAI." :
           <>The <Link to="/agent" onClick={close}>agent demo</Link> uses sample dealers and simulated delivery.</>}</p>
+        {!portable && <p>The <Link to="/inbox" onClick={close}>shopping inbox</Link> saves messages for one purchase.
+          Import saved emails or connect a separate mailbox on a private installation. Checking a connected inbox
+          reads all mail in its Inbox in batches. Sending requires a separate setting and your approval each time.
+          The tray icon opens temporary imports for saved emails and assistant updates.</p>}
         <h3>Where your information goes</h3>
+        {!portable && <p>The app server checks new dealer reply text, including subjects, against pricing rules.
+          Sharing a message with OpenAI requires a separate choice. Locking a connection leaves the messages
+          already saved in this browser available to anyone with access to it.</p>}
         {!portable && <p>Find cars sends your filters to OutTheDoor. Only a search you run with Auto.dev shares a ZIP, radius, condition and supported make and model with that service. Saved searches stay in this browser, separate from purchase backups. Opening a listing visits an outside site.</p>}
         <p>Photos and PDFs are read in your browser. A scan can miss digits or fine print. Check the original and remove personal details from the text before using it.</p>
         <p>This device flags some email addresses, U.S. phone numbers and labeled Social Security numbers. Check for other details yourself. Editing a saved quote keeps a previous copy unless you choose to clear earlier text. Old downloads stay unchanged.</p>
@@ -161,6 +168,10 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
     return <Modal title={`Remove ${panel.original.name}?`} onClose={close} busy={pending}>
       <div className="modal-body prose">
         <p>This deletes every offer, quote revision, message and note in this purchase from this {portable ? "tab" : "browser"}.</p>
+        {panel.original.shopping?.mode === "connected" && <p>This purchase is paired with a mailbox.
+          Deleting the local copy leaves the server pairing and submission records in place. You won’t be able
+          to reconnect from a backup. Check for uncertain submissions and end outreach in the inbox first.
+          This cannot recall a submitted email or erase it from your provider.</p>}
         <button className="text-btn" onClick={() => exportPlan(panel.original)}><Download />Save a backup first</button>
         {error && <Alert>{error}</Alert>}
       </div>

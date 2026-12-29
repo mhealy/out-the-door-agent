@@ -10,6 +10,10 @@ Browser                                 Application server
   IndexedDB           current inputs          └── explicit OpenAI reading
   Local PDF / photo processing
 
+  Shopping inbox   ── /api/shopping/* ► single-owner mailbox controls
+  Local messages                             ├── SQLite pairing and receipts
+  Exact approval                             └── optional IMAP and SMTP over TLS
+
   Find cars        ── /api/inventory/* ► deterministic screening and review
   Optional saved filters                     ├── practice market or private CSV
                                              └── opt-in Auto.dev and SQLite usage
@@ -23,7 +27,26 @@ Browser                                 Application server
 
 Vite and Nginx strip `/api` at the proxy. Direct FastAPI paths below omit that prefix.
 The app assumes one trusted user and a private server. CORS and loopback bindings
-only limit exposure. There are no application-level accounts or per-user access rules.
+only limit exposure. There are no hosted buyer accounts. The optional mailbox
+has a separate owner key and one purchase binding.
+
+## Shopping inbox
+
+The server edition exposes `/inbox`. React uses an existing purchase or a
+separate fictional exercise. IndexedDB holds conversations, receipts, the
+IMAP cursor and its purchase revision. A page of mail and its cursor are
+saved together. The existing quote reader and comparison service check the
+current reply. The buyer resolves holds and explicitly applies any revision.
+Pending evidence removes rank and loan eligibility from the old offer without
+overwriting it. The local assistant import in the tray stays temporary.
+
+Only a private installation with separate configuration accepts
+`/shopping/*` operations beyond the capability check. FastAPI validates a
+single envelope, serializes the approval in SQLite, and rechecks the mailbox
+before reserving a submission. It commits the reservation before SMTP.
+A lost acknowledgement stays unresolved until receipt reconciliation or
+explicit provider verification. See [setup, limits and recovery](SHOPPING_INBOX.md).
+No agent or model can access the connector through the assistant tools.
 
 ## Personal garage
 

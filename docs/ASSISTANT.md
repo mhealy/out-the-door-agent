@@ -4,7 +4,9 @@ People already negotiate in mail and chat. Let those tools bring evidence into O
 
 ## What runs today
 
-OutTheDoor stores purchases in the browser. A URL identifies a record in that browser. There is no hosted buyer account, password or service-side copy that an assistant can update by ID. No app feature connects to a real inbox, contacts a dealer or marks a message sent on the buyer's behalf.
+OutTheDoor stores purchases in the browser. A URL identifies a record in that browser. There is no hosted buyer account or service-side purchase that an assistant can update by ID. The assistant tools here have no mailbox access or sending permission.
+
+This guide covers the **tray icon** for temporary imports. For saved conversations and optional IMAP and SMTP on a private server, use **Inbox** in the navigation bar and see the [dedicated shopping inbox guide](SHOPPING_INBOX.md). Every submission through that connector requires your approval.
 
 The review inbox accepts saved .eml messages and a small versioned file from an assistant. It reads the message locally. Sender and recipient headers, embedded resources, and attachments stay out of the worksheet. The subject and body can still contain private data. Check the original, remove personal details, and review important attachments independently. Only check one current message at a time. Checking a quote in the web app sends its selected text to your app server. A private note saved directly from the inbox stays in the browser and in any private purchase backups you make. Reading with OpenAI is an additional, explicit action on a configured server. The offline edition keeps these calculations on the device. Pending messages live in this tab and disappear on reload.
 

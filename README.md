@@ -28,7 +28,8 @@ JSON file with **Open backup → Import backup**. Both editions understand
 the same backups.
 
 Use the server edition below for [Find cars](docs/INVENTORY.md),
-automatic browser storage, optional OpenAI readings or the simulated agent.
+the [shopping inbox](docs/SHOPPING_INBOX.md), automatic browser storage,
+optional OpenAI readings or the simulated agent.
 
 ## Start with Docker
 
@@ -77,7 +78,19 @@ stays the same. **Save quote** can carry the order to a dealer visit for
 that reviewed quote in this tab. Reloading drops the order. The purchase
 backup contains the quote only.
 
-**Working from email or ChatGPT?** Open **Inbox** to read saved .eml files,
+**Collecting several dealer quotes?** Open **Inbox** in the navigation bar
+and choose **Try a shopping week**. Three fictional sellers answer your
+requests. Review an itemized price, challenge a financing condition, retire
+a sold vehicle and check which offer wins after a revision.
+
+For your own purchase, use a separate shopping address, add a verified
+dealer contact and stock number, then review the request. Paste replies
+or add saved emails. A [private mailbox connection](docs/SHOPPING_INBOX.md)
+can check a dedicated Inbox over IMAP and submit an exact message over SMTP
+after you approve it. Reading and sending have separate switches, both off
+by default. No OpenAI account is needed.
+
+**Importing a one-off email or ChatGPT update?** Open the **Inbox tray icon** to read saved .eml files,
 or copy a prompt and paste the assistant's reply as an inbox update. Check
 each message before saving. For a payment pitch or appointment, use
 **Keep with offer** (or **Log reply** with an open follow-up). Choose the
@@ -162,10 +175,18 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   still download a backup. It only includes saved work. Before reloading,
   keep a separate copy of temporary checks and inbox messages you need.
   For a whole trip without service, use the [offline edition](docs/PORTABLE.md).
+- The shopping inbox stores addresses, drafts and message text with the purchase.
+  Backups include them in plain text. Opening that inbox sends current pending
+  dealer replies to the app server for rule-based checks. A connected check
+  reads the entire dedicated Inbox in batches. The server keeps pairing,
+  stop and submission records separately. A restored backup cannot unlock
+  the mailbox. [Read the setup and retention details](docs/SHOPPING_INBOX.md)
+  before connecting.
 - File parsing runs in the browser. The server receives current quote text,
   prices, vehicle references and budget for checks, and loan inputs for estimates.
   The buyer API processes those requests without saving them in the demo database.
-  Those checks omit listing links, private notes, messages and revision history.
+  The comparison request omits listing links, private notes, other messages
+  and revision history.
   Find cars sends structured filters to the app server. A listing recheck
   also sends the selected ad back to that server. Optional external searches
   share only the [supported location and vehicle fields](docs/INVENTORY.md).
@@ -197,7 +218,7 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   Confirm time-of-day deadlines with the dealer. Compare equipment, mileage,
   and condition yourself. Loan calculations assume monthly interest at a fixed
   annual rate. A lender's daily interest and fees can differ.
-- The app has no account sync, background inventory monitoring, dealer transport, lending,
+- The app has no account sync, background mail or inventory monitoring, lending,
   deposit or purchase execution. It needs the app server for fresh checks.
   If checks fail after the UI loads, saved offers remain readable and exportable.
 
@@ -277,6 +298,8 @@ npm run build
 npx playwright install --with-deps --only-shell chromium
 npm run test:e2e
 npm run test:inventory
+npm run test:assistant
+npm run test:mailbox
 ```
 
 The browser tests launch an isolated API on `8174` and a production frontend
@@ -286,6 +309,8 @@ images together. To replay just the 24 labeled buyer requests on phone and
 desktop, use `npm run test:e2e -- search-goals.spec.ts`.
 The separate inventory journey on ports 8178 and 5178
 changes a fictional dealer file and uses an in-process provider simulation.
+The mailbox journey uses 8182 and 5182, a temporary database and local TLS
+mail servers. It requires OpenSSL and sends no real email.
 Default tests exclude paid evaluations.
 
 The [architecture guide](docs/ARCHITECTURE.md) describes the React, TypeScript,

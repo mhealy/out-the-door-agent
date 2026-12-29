@@ -308,6 +308,7 @@ function ProposalStatus({ proposal, error }: { proposal: OutreachProposal; error
     return <div className="outreach-result outreach-result-pending" role="status">
       <strong>Approved</strong>
       <span>Delivery has not been confirmed.</span>
+      <span>This message may already be out. Check before contacting this dealer again.</span>
     </div>;
   }
   return null;

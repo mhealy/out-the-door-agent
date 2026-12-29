@@ -1072,6 +1072,46 @@ async def test_approved_unconfirmed_followup_blocks_same_source_preparation(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["timeout", "mismatch", "unexpected"])
+async def test_lost_followup_receipt_does_not_release_the_reserved_round(
+    followup_client, monkeypatch, mode
+):
+    client, messaging, drafter, session_factory = followup_client
+    initial = _send_initial(client)
+    iid = str(initial["id"])
+    _persist_analysis(session_factory, iid, missing_for_comparison=["claimed_otd"])
+    action = _prepare_followup(client, iid).json()
+    record = messaging.send
+
+    async def lose_receipt(message):
+        receipt = await record(message)
+        if mode == "timeout":
+            raise TimeoutError("private details")
+        if mode == "mismatch":
+            return receipt.model_copy(update={"action_id": "different"})
+        raise RuntimeError("private details")
+
+    monkeypatch.setattr(messaging, "send", lose_receipt)
+    path = f"/outreach/proposals/{action['id']}"
+    result = client.post(f"{path}/approve", json={})
+    assert result.status_code == 502
+    assert result.json()["detail"]["code"] == "outreach_delivery_unconfirmed"
+    assert "private details" not in result.text
+    assert client.get(path).json()["status"] == "APPROVED"
+    data = client.get(f"/outreach/proposals/{iid}/interaction").json()
+    assert data["sent_followup_count"] == 0
+    assert data["latest_response_followup_status"] == "APPROVED"
+    assert client.post(f"{path}/approve", json={}).status_code == 409
+    assert _prepare_followup(client, iid).status_code == 409
+    assert len(drafter.calls) == 1
+    assert len(messaging.calls) == 2
+    with session_factory() as session:
+        assert session.scalar(text("select reserved_count from dealer_interaction_followup_states")) == 1
+
+
+@pytest.mark.asyncio
+
+
 async def test_cancelled_send_remains_approved_and_keeps_its_reserved_round(
     followup_client: tuple[
         TestClient,

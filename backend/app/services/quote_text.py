@@ -25,7 +25,7 @@ AMOUNT = re.compile(
 )
 _INSTALLMENT = re.compile(
     r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
-    r"down\b|%|[-/]\d)",
+    r"down\b(?! payment (?:is )?not (?:needed|required))|%|[-/]\d)",
     re.IGNORECASE,
 )
 _NO_DEALER_FEES = re.compile(

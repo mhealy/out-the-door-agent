@@ -119,7 +119,22 @@ _PAYMENT_CHOICES = re.compile(
     r"(?:can|may) (?:pay|purchase) with (?:your )?own financing)\b",
     re.IGNORECASE,
 )
-_UNAVAILABLE = r"not (?:available|valid|offered|applicable) without"
+# Inspect the whole prerequisite before masking "without financing" as a
+# denial. "Won't hold" and "won't change" carry opposite meanings.
+_UNAVAILABLE = (
+    r"(?:(?:not|isn't|aren't) (?:available|valid|offered|applicable|good)|"
+    r"(?:can(?:not|'t| not)|won't|will not|do(?:es)?(?: not|n't)) "
+    r"(?:hold|apply|work|stand|be (?:honou?red|offered|matched)|"
+    r"(?:get|do|offer|match|honou?r) (?:(?:you|this|the|that|our|a|your|discount|same|cash) ){0,3}"
+    r"(?:number|price|figure|deal|total|offer|quote))) without"
+)
+# A single "no" scopes a complete list only when the sentence explicitly
+# denies all three prerequisites. A separate condition remains visible.
+_NO_LIST = re.compile(
+    rf"\bno (?:{_FINANCE}, {_TRADE}|{_TRADE}, {_FINANCE}),? (?:or|and) "
+    rf"(?:{_INCENTIVE}|(?:special )?discounts?) (?:are )?(?:required|needed|necessary)\b",
+    re.IGNORECASE,
+)
 _TRADE_REQUIRED = re.compile(
     r"\b(?:(?:assumes?|with|after|requires?) (?:a |the )?(?:qualifying )?"
     r"(?:(?:19|20)\d\d or newer )?trade|"
@@ -170,8 +185,10 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     surcharge = _NO_TRADE_SURCHARGE.search(normalized)
     cash_charge = adjustments.LENDER_SURCHARGE.search(normalized)
     report.surcharge = bool(cash_charge)
-    neither = bool(_NEITHER.search(normalized))
-    normalized = _mask(_NEITHER, normalized)
+    unavailable = _NO_FINANCE_SURCHARGE.search(normalized)
+    # The discount pass may have masked the entire list as a denied benefit.
+    neither = bool(_NEITHER.search(normalized) or _NO_LIST.search(source.normal))
+    normalized = _mask(_NEITHER, _mask(_NO_LIST, normalized))
     no_trade = bool(_NO_TRADE.search(normalized))
     no_finance = bool(_NO_FINANCING.search(normalized))
     report.no_trade = neither or no_trade
@@ -194,13 +211,19 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         or _TRADE_REQUIRED.search(rest)
         or adjustments.TRADE_ADJUSTMENT.search(rest),
         "finance": cash_charge
-        or _NO_FINANCE_SURCHARGE.search(normalized)
+        or unavailable
         or _FINANCE_REQUIRED.search(rest)
         or adjustments.LENDER_REQUIREMENT.search(rest)
         or REQUIRED_LOAN.search(rest),
         "other": (personal[1] if personal else None)
         or benefit
         or _SPECIAL.search(rest)
+        or re.search(
+            r"\bonly (?:honou?r|offer|give) (?:this|that|the) "
+            r"(?:deal|price|figure|number|quote) (?:to|for) (?:[\w'-]+ ){0,4}residents\b",
+            rest,
+            re.IGNORECASE,
+        )
         or adjustments.SPECIAL_PROGRAM.search(rest),
     }
     for kind, match in matches.items():

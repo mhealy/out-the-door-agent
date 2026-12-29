@@ -9,21 +9,30 @@ import re
 from app.domain.buyer import Issue
 from app.services.quote_excerpts import DealerText, excerpt_at
 
-_PRICE = r"(?:price|amount|bid|offer|request|quote|deal|total|otd|out[ -]the[ -]door)"
+_PRICE = r"(?:price|amount|bid|offer|request|quote|deal|total|otd|out[ -]the[ -]door|worksheet|figures?|numbers?)"
 _OBJECT = rf"(?:(?:(?:a|an|this|the|that|your|our|previous|earlier|original|requested|written|current|cash) ){{0,3}}{_PRICE}|\$ *\d[\d,.]*|that\b|it (?:at|for) \$?\d[\d,.]*)"
 _REFUSAL = re.compile(
-    rf"\b(?:(?:can(?:not|'t| not| no longer)|won't|will not|unable to|couldn't|not able to) "
+    rf"\b(?:(?:can(?:not|'t| not| no longer)|won't|will not|unable to|couldn't|not able to|didn't|did not) "
     rf"(?:do|take|match|accept|honou?r|offer|sell|approve|agree to) {_OBJECT}|"
     rf"(?:declined|withdrawn|rejected|revoked|cancell?ed|disregard|ignore) {_OBJECT}|"
-    rf"{_PRICE}(?: (?:of |is )?\$?[\d,.]+)? (?:is |was |has been |now )?"
+    rf"{_PRICE}(?: (?:of |is )?\$?[\d,.]+)? (?:is |are |was |were |has been |have been |now )?"
     r"(?:rejected|declined|withdrawn|revoked|off the table|no longer (?:available|valid|good)|"
     r"not (?:valid|available|approved)|(?:falls |is )?below (?:our |my )?cost)|"
     rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE}|"
-    r"(?:car|vehicle|truck|unit|suv) (?:is |was |has )?(?:already )?(?:been )?"
+    r"(?:car|vehicle|truck|unit|suv|this one) (?:is |was |has )?(?:already )?(?:been )?"
     r"(?:sold(?! as[ -]is)|no longer available)|"
     r"(?:it(?:'s| is| has| was)|that one(?:'s| is| has| was)) (?:already )?(?:been )?sold\b(?! as[ -]is)|"
     r"(?:^|(?<=\. )|(?<=! )|(?<=; )|(?<=sorry, )|(?<=sorry ))"
     r"(?:already |just )?sold(?=[.!;,]|$))",
+    re.IGNORECASE,
+)
+# A seller often names just the stock number or VIN in a withdrawal.
+# Require an identifier with a digit, or an explicit stock label, so
+# "the other one sold" and "sold as-is" don't retire a different offer.
+_SOLD_REFERENCE = re.compile(
+    r"\b(?:(?:stock|vin|unit) *(?:number|no\.?)? *#? *[a-z0-9][a-z0-9./_-]{0,39}|"
+    r"(?=[a-z0-9_-]{0,39}\d)(?=[a-z0-9_-]{0,39}[a-z])[a-z0-9][a-z0-9_-]{1,39}) "
+    r"(?:(?:is|was|has|just|already|been|now) ){0,4}(?:sold\b(?! as[ -]is)|no longer available\b)",
     re.IGNORECASE,
 )
 _PENDING = re.compile(
@@ -71,15 +80,19 @@ def scope_issues(source: DealerText) -> list[Issue]:
         )
     # A conditional discount is reviewed as a discount. It says nothing
     # about whether a separately stated total came from the buyer.
-    disputed = _REFUSAL.search(source.normal) or next(
-        (
-            match
-            for match in _PENDING.finditer(source.normal)
-            if not _BENEFIT.search(
-                source.normal[max(0, match.start() - 60) : match.start()]
-            )
-        ),
-        None,
+    disputed = (
+        _SOLD_REFERENCE.search(source.normal)
+        or _REFUSAL.search(source.normal)
+        or next(
+            (
+                match
+                for match in _PENDING.finditer(source.normal)
+                if not _BENEFIT.search(
+                    source.normal[max(0, match.start() - 60) : match.start()]
+                )
+            ),
+            None,
+        )
     )
     if disputed:
         issues.append(

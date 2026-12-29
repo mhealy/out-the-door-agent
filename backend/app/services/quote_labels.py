@@ -71,7 +71,8 @@ _MARKERS = (
             r"(?: and | & | */ *)(?:registration|title|license))?|"
             r"(?:title|dmv)(?: and | & | */ *)(?:license|registration|tags?)|"
             r"(?:registration|tags?)(?: and | & | */ *)title|tags?(?: fees?)?|"
-            r"tt&?l|t&l|title|registration|license|dmv|government fees?"
+            r"tt&?l|t&l|title|registration|license|dmv|government fees?|"
+            r"(?:license )?plates?(?: filing| fees?)?"
         ),
     ),
     (
@@ -193,7 +194,7 @@ _AD_CONTRIBUTION = re.compile(
     re.IGNORECASE,
 )
 _NON_PRICE = re.compile(
-    r"^\s*(?:rebate|discount|off|incentive|credit|savings|cash back|"
+    r"^[^\S\r\n]*(?:rebate|discount|off|incentive|credit|savings|cash back|"
     r"for \d{1,3} (?:mo|months?)|payment|deposit|cash down)\b",
     re.IGNORECASE,
 )
@@ -228,7 +229,21 @@ def _fee(
     return Label(kind, name, start, end, "dealer" if kind == "dealer" else "government")
 
 
+# An email can wrap "plus taxes" onto a line of its own. Preserve the
+# exclusion, but don't read a new sentence about hours, delivery dates
+# or an optional trade as part of the price label.
+_SEPARATE_LINE = re.compile(
+    r"^[ \t]*[\r\n]\s*(?:before (?:you|we) |plus you |excluding holidays\b|"
+    r"(?:estimated|est\.) (?:arrival|delivery) |not including any trade[ -]?in "
+    r"you may have\b|\+ free |down payment (?:is )?not (?:needed|required))",
+    re.IGNORECASE,
+)
+_ROW_SEPARATOR = re.compile(r"[ \t]*(?:[:–—-][ \t]*)?")
+
+
 def _excluded_total(after: str) -> bool:
+    if _SEPARATE_LINE.match(after):
+        return False
     return bool(_EXCLUSIONS.match(after) and not FULL_PRICE.match(after))
 
 
@@ -327,20 +342,29 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         and re.match(r"[, ]*sold separately\b", after, re.IGNORECASE)
     ):
         return excluded
-    if not re.match(r"[^\S\r\n]", after):
+    separator = _ROW_SEPARATOR.match(after)
+    if not separator or not separator.end():
         return unlabeled
-    line = DealerText(after.splitlines()[0])
+    same_line = after[separator.end() :]
+    if not same_line or same_line[0] in "\r\n":
+        return unlabeled
+    line = DealerText(same_line.splitlines()[0])
     if _OTHER_AFTER.match(line.normal) or CASH_AFTER.match(line.normal):
         return excluded
     if _CREDIT_AFTER.match(line.normal) or BENEFIT_AFTER.match(line.normal):
         return Label("credit", "", start, end)
-    if not token[0].startswith("$"):
+    # An unsigned amount without a dollar sign needs a whole, labeled
+    # row. Never take a bare number inside prose as a price suffix.
+    bare = not token[0].startswith("$")
+    if bare and text[text.rfind("\n", 0, start) + 1 : start].strip():
         return unlabeled
     for kind, pattern in _SUFFIX:
         match = pattern.match(line.normal)
         if not match:
             continue
-        edge = end + line.original_at(match.end() - 1) + 1
+        if bare and match.end() != len(line.normal):
+            continue
+        edge = end + separator.end() + line.original_at(match.end() - 1) + 1
         remaining = text[edge : edge + 120]
         if kind == "addon" and CANCELLED_BEFORE.search(before.normal):
             return excluded

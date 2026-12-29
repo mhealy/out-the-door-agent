@@ -525,7 +525,12 @@ def _check(
         )
         if total is not None:
             difference = calculated - total
-            if difference:
+            # A gap with unverified or omitted figures could be our own
+            # transcription. Preserve balanced arithmetic and its separate
+            # evidence warnings, but never ask a seller to reconcile this.
+            if difference and any(i.code in {"unassigned", "source"} for i in issues):
+                calculated = difference = None
+            elif difference:
                 issues.append(_difference(quote, source, calculated, difference))
     if not separate and not quote.reviewed:
         issue(

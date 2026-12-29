@@ -53,7 +53,7 @@ _DEFERRED = re.compile(
     r"(?:must be )?purchased separately|in addition to|not included in (?:the )?(?:total|otd)|"
     r"handled (?:directly )?(?:by|in)|at (?:your |the )?(?:local )?dmv|"
     r"(?:your|(?:the )?(?:customer|buyer)(?:'s)?) responsibility))|"
-    rf"(?:buyers?|customers?|you)(?:'ll| will| must)? (?:also )?pay(?:s)? (?:for )?{_CHARGE}(?: separately)?|"
+    rf"(?:buyers?|customers?|you)(?:'ll| will| must| (?:still )?(?:have|need) to)? (?:also )?pay(?:s)? (?:for )?{_CHARGE}(?: separately)?|"
     rf"(?:you|buyers?|customers?) take(?:s)? care of {_CHARGE}|"
     rf"(?:buyer|customer|you) (?:(?:is |are )?responsible for|must cover) {_CHARGE}|"
     rf"(?:buyer|customer|you) (?:still )?owes? (?:your |the |any )?{_CHARGE}|"
@@ -107,6 +107,7 @@ _PERCENT_CHARGE = re.compile(
     rf"\b(?:(?:before |plus |add |we charge |subject to (?:an? )?(?:additional )?){_PERCENT}"
     r" (?:[\w-]+ ){0,5}(?:fees?|charges?|surcharges?|costs?|cash deals?)|"
     rf"{_PERCENT} (?:[\w-]+ ){{0,4}}(?:fees?|charges?|surcharges?) (?:applies|on|for)|"
+    rf"(?:extra |additional )?{_PERCENT} (?:goes on top|is added|will be added)|"
     rf"(?:cash|check) (?:is |are )?subject to (?:an? )?(?:additional )?{_PERCENT}|"
     rf"{_CHARGE} (?:is |at ){_PERCENT} of (?:the )?(?:price|total))(?!\w)",
     re.IGNORECASE,

@@ -40,7 +40,7 @@ _DEADLINE = re.compile(
 # hours and product expiration dates do not create a price condition.
 _SHORT_END = re.compile(r"\b(?:only )?(?:until|till|through|thru)\b", re.IGNORECASE)
 _END_CONTEXT = re.compile(
-    rf"\b{_OFFER}(?: (?:is )?(?:held|honou?red|locked(?: in)?|firm))? *$|"
+    rf"\b(?:{_OFFER}|(?:this|that|the|these|those) (?:figures?|numbers?))(?: (?:is )?(?:held|honou?red|locked(?: in)?|firm))? *$|"
     r"\$\s*\d[\d,]*(?:\.\d\d)? *(?:otd|out the door)? *$|"
     r"\botd *$",
     re.IGNORECASE,
@@ -63,7 +63,7 @@ _CALENDAR = re.compile(
 _PRODUCT_DATE = re.compile(
     r"\b(?:warranty|coverage|roadside assistance|registration|insurance|inspection|"
     r"driver's license|plates?|tags?|hours|service(?: plan)?|appointments?|test drives?|"
-    r"maintenance|parts) (?:(?:is|are) )?$",
+    r"maintenance|parts) (?:(?:is|are|was|were) )?$",
     re.IGNORECASE,
 )
 

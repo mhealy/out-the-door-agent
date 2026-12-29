@@ -115,6 +115,8 @@ _MEMBERSHIP = re.compile(
     r"\b(?:(?<!no )(?<!without )(?<!not )members?'?(?:[ -]only)? (?:price|pricing)|"
     r"(?:bring|show|present|provide) (?:[\w-]+ ){0,5}membership (?:card|id) (?:to|for)|"
     r"(?:membership|member) (?:id|card) (?:is )?(?:required|needed) to qualify|"
+    r"only (?:honou?r|offer|give) (?:this|that|the) (?:deal|price|number|figure|quote) "
+    r"(?:for|to) (?:[\w'-]+ ){0,4}members|"
     r"(?:only|exclusively) for members)\b",
     re.IGNORECASE,
 )

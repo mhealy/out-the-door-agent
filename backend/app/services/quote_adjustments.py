@@ -175,7 +175,7 @@ PREPAID = re.compile(
     rf"\$ *\d[\d,.]{{0,12}} with {TERM_VALUE} {_DOWN}\b|"
     rf"\b{_DOWN}{_DEDUCTION}|"
     rf"\b{_DOWN}(?: of {TERM_VALUE})? (?:is |was |has )?(?:already )?(?:been )?"
-    r"(?:applied|deducted|subtracted)\b",
+    r"(?:applied|deducted|subtracted|factored (?:in|into))\b",
     re.IGNORECASE,
 )
 TRADE_ADJUSTMENT = re.compile(

@@ -7,8 +7,12 @@ import { markUrl, portable } from "./edition";
 import { download, readBackup, readRecovery, type Recovery } from "./library";
 import { blankPlan, exampleId, type Plan } from "./model";
 import { Alert, dateText, Modal, money, MoneyField } from "./ui";
-import { RestoreCopy } from "./RestoreCopy";
+import { onDemand } from "./onDemand";
 import type { Panel } from "./workspace";
+
+// Keep local records and backup download available immediately. Load the
+// redaction and restore editor only when a buyer is opening a copy.
+const RestoreCopy = onDemand("backup review", () => import("./RestoreCopy"));
 
 type Props = {
   panel: Extract<Panel, { kind: "create" | "library" | "settings" | "delete" | "help" }>;
@@ -87,7 +91,8 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
     if (restore) return <Modal key={restore.id} title={`Restore ${restore.name}?`} eyebrow="Review backup"
       onClose={close} onBack={cancel} busy={pending}>
       <div className="modal-body stack">
-        <RestoreCopy source={restore} pending={pending} cancel={cancel} onRestore={(copy) =>
+        <RestoreCopy exit={{ label: "Cancel restore", back: cancel }}
+          source={restore} pending={pending} cancel={cancel} onRestore={(copy) =>
           void run(() => commit(copy, "Purchase restored."))}/>
         {error && <Alert>{error}</Alert>}
       </div>
@@ -124,7 +129,8 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
                     download(file, `outthedoor-recovery-${index + 1}.json`, "application/json")}>
                     <Download/>Save recovery file
                   </button> : <p className="hint">This record can’t be saved to a JSON file.</p>}
-                  {candidate && <RestoreCopy source={candidate} pending={pending} onRestore={(copy) =>
+                  {candidate && <RestoreCopy exit={{ label: "Back to My garage", back: () => setRecovery(null) }}
+                    source={candidate} pending={pending} onRestore={(copy) =>
                     void run(() => commit(copy, "Recovered a copy. Review each offer before comparing."))}/>}
                 </div>;
               })}

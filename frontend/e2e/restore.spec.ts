@@ -37,6 +37,26 @@ async function open(page: Page) {
   return bodies;
 }
 
+test("a lost backup editor can be retried without reloading, releasing private text or importing a purchase", async ({ page }) => {
+  const module = /\/(?:assets\/RestoreCopy-[a-zA-Z0-9_-]+\.js|src\/garage\/RestoreCopy\.tsx)(?:\?.*)?$/;
+  await page.route(module, (route) => route.abort("failed"));
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Review Houston/ })).toBeVisible();
+  const sent: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") sent.push(r.postData() || ""); });
+  await b(page, "My garage").click();
+  await page.getByRole("dialog").locator("input[type=file]").setInputFiles(backup);
+  await expect(page.getByRole("dialog")).toContainText("Couldn’t open backup review");
+  await expect(b(page, "Restore a copy")).toHaveCount(0);
+  await page.unroute(module);
+  await b(page, "Try again").click();
+  await expect(stage(page)).toContainText("1 possible personal detail");
+  await b(page, "Cancel restore").click();
+  await expect(b(page, "Import backup")).toBeVisible();
+  expect(sent.join(" ")).not.toContain("buyer@example.org");
+});
+
+
 test("canceling a backup review neither sends its contents nor creates a purchase", async ({ page }) => {
   const calls = await open(page);
   await expectAccessible(page);

@@ -74,7 +74,7 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
   </div>;
 }
 
-export function RestoreCopy({ source, pending, onRestore, cancel }: Props) {
+export default function RestoreCopy({ source, pending, onRestore, cancel }: Props) {
   const [expanded, toggle] = useState(false);
   const [edits, setEdits] = useState<ImportEdits>({ excluded: [], omitBudget: false, text: new Map() });
   const alerts = useMemo(() => source.listings.reduce((count, item) => {

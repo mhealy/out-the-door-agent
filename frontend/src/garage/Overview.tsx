@@ -16,7 +16,9 @@ import { collectFollowUps, currentRequest } from "./contact";
 import { useCalendarDay } from "./useCalendarDay";
 import { useNarrowScreen } from "./useNarrowScreen";
 import { FollowUps } from "./FollowUps";
-import { cautionText, pairCaution } from "./priceGap";
+import { cautionText, pairCaution, priceGap } from "./priceGap";
+import { unresolvedLead } from "./decision";
+import { LeadNotice, TaxNotice } from "./DecisionNotice";
 import { dateText, money } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace";
@@ -113,6 +115,7 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
   const gap = report.savings;
   const ask = over && !(first.draft || currentRequest(first));
   const caution = second && pairCaution(first, second);
+  const lowerLead = unresolvedLead(first, entries, []);
   const paired = entries.filter((entry) => availablePair(entry, []));
   const focus = paired.length === 1 && (!first || first.offer.id === paired[0].offer.id) && !second && !over ? paired[0] : undefined;
 
@@ -151,6 +154,8 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
         <p>{entries.length ? "No comparable cash quotes yet. Check the figures and confirm the terms to get a reliable comparison."
           : "A low advertised price can hide expensive extras. Start with a listing and ask the dealer for an itemized cash quote."}</p>
       </>}
+      <TaxNotice gap={priceGap(first, second)}/>
+      <LeadNotice lead={lowerLead}/>
       {first && !over && <p className="brief-context">
         {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
         {!tied && <span>{first.check.valid_through ? "Valid through " + dateText(first.check.valid_through) : "Confirm when this price expires."}</span>}

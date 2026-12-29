@@ -3,6 +3,8 @@ import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion, Plus, 
 
 import type { Check } from "./api";
 import { DraftDownload } from "./DraftDownload";
+import { requiredProducts, productQuestion } from "./decision";
+import { ProductsNotice } from "./DecisionNotice";
 import { PocketDisclosure } from "./Pocket";
 import { questionCard } from "./pocket";
 import { adOnly, writtenPrice, type Listing } from "./model";
@@ -93,7 +95,8 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
     !((deferGaps || price.amount) && note === missing) && !issues.some(({ detail }) => detail === note));
   const warning = vinWarning(reference, "");
   const questions = questionsForDealer(issues);
-  const suggestion = shortReply(reference, issues.map(({ code }) => code),
+  const products = requiredProducts(quote, check);
+  const suggestion = products && !hasRequest ? productQuestion : shortReply(reference, issues.map(({ code }) => code),
     check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined,
     firstQuestion(issues), !!check.valid_through);
   const reply = message ?? suggestion;
@@ -126,6 +129,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
     </div>
     {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
     <DealerRequests check={check}/>
+    <ProductsNotice products={products}/>
     {onlyDate ? <ConfirmDay excerpts={issues[0].excerpts} confirm={(expires_on) => confirm({ expires_on })}/>
       : onlyTerms ? <div className="inset stack">
       <p><strong>The numbers add up.</strong> Confirm that the cash price requires no trade, dealer financing or special eligibility.</p>

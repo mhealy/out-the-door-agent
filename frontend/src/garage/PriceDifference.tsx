@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Calculator, ChevronDown, MessageSquareText } from "lucide-react";
 
 import { currentDraft, currentRequest } from "./contact";
+import { TaxNotice } from "./DecisionNotice";
 import { cents } from "./model";
 import { cautionText, matchingTarget, sameDealer, type Gap } from "./priceGap";
 import { money } from "./ui";
@@ -55,6 +56,7 @@ export function PriceDifference({ gap }: { gap: Gap }) {
         </div>)}
       </dl>
       {caution && <p className="gap-warning">{cautionText[caution]}</p>}
+      {!provisional && <TaxNotice gap={gap}/>}
       {over && <p className="gap-warning screen-only">Both prices exceed your budget. Even the lower price is <strong>{money(-remaining / 100)} over budget</strong>.</p>}
       {!provisional && gap.canMatch && <label className="gap-check screen-only">
         <input type="checkbox" checked={checked} onChange={(event) => confirm(event.target.checked)}/>

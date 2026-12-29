@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blankListing, blankPlan, blankQuote, type Charge } from "./model";
 import { matchingTarget, priceGap, savedMatchCurrent } from "./priceGap";
 import { draftSnapshot, logSent, saveDraft } from "./contact";
+import { requiredProducts, taxReversal, cheaperUnresolved } from "./decision";
 import { backup, readBackup } from "./library";
 import type { Entry } from "./workspace";
 
@@ -33,6 +34,55 @@ function vehicle(id: string, price: string, dealer: string, tax: string, total: 
 }
 
 const low = vehicle("Baytown", "37950", "225", "2140", "40315");
+describe("facts that could change the buyer’s next decision", () => {
+  const a = vehicle("Baytown", "34000", "225", "2121.90", "36346.90");
+  const b = vehicle("Houston", "33550", "225", "2696.55", "36471.55", [], 2);
+  it("explains the written order and the reversed order before separately stated tax", () => {
+    expect(taxReversal(priceGap(b, a))).toEqual({ beforeTax: 45000, tax: 57465 });
+    const one = vehicle("A", "10000.01", "225", "700", "10925.01");
+    const two = vehicle("B", "10000", "225", "700.02", "10925.02", [], 2);
+    expect(taxReversal(priceGap(one, two))).toEqual({ beforeTax: 1, tax: 2 });
+    expect(taxReversal(priceGap(one, vehicle("B", "10000", "225", "700", "10925", [], 2)))).toBeNull();
+  });
+
+  it("doesn’t derive tax from a combined charge, a fee including tax or an unverified price", () => {
+    for (const name of ["Tax, title and registration", "Estimated fees", "Tax + license"]) {
+      const changed = structuredClone(a);
+      changed.offer.quote!.charges[1].name = name;
+      expect(taxReversal(priceGap(changed, b))).toBeNull();
+    }
+    const included = structuredClone(a);
+    included.offer.quote!.charges[0].name = "Doc fee with tax";
+    expect(taxReversal(priceGap(included, b))).toBeNull();
+    expect(taxReversal(priceGap({ ...a, check: { ...a.check, rank: null } }, b))).toBeNull();
+  });
+
+  it("surfaces required products exactly once without confusing optional products or unpriced items", () => {
+    const car = vehicle("North", "32000", "225", "2580", "36100", [
+      { kind: "addon", amount: "1295", name: "Protection" },
+      { kind: "optional", amount: "2099", name: "Maintenance" },
+    ]);
+    expect(requiredProducts(car.offer.quote, car.check)).toEqual({ amount: 129500, names: ["Protection"] });
+    expect(requiredProducts(a.offer.quote, a.check)).toBeNull();
+    car.offer.quote!.charges[2].amount = null;
+    expect(requiredProducts(car.offer.quote, car.check)).toBeNull();
+  });
+
+  it("shows the cent gap for a cheaper incomplete update without ranking or reviving it", () => {
+    const current = vehicle("North", "32000", "225", "2941.60", "35166.60");
+    const lead = vehicle("South", "32000", "225", "2465", "34690");
+    lead.offer.quote!.selling_price = null;
+    lead.check = { ...lead.check, status: "incomplete", rank: null, calculated_total: null, difference: null,
+      issues: [{ code: "selling_price", detail: "Please check the selling price.", request: null }] };
+    expect(cheaperUnresolved(current, lead)).toEqual({ difference: 47660, total: "34690", reason: "Please check the selling price." });
+    for (const code of ["identity", "currency", "expired", "history", "source", "duplicate", "unconfirmed", "review"]) {
+      const invalid = { ...lead, check: { ...lead.check, issues: [{ code, detail: "Hold", request: null }] } };
+      expect(cheaperUnresolved(current, invalid)).toBeNull();
+    }
+    expect(cheaperUnresolved(current, { ...lead, vehicle: "Other car" })).toBeNull();
+    expect(cheaperUnresolved(current, { ...lead, dealer: current.dealer })).toBeNull();
+  });
+});
 const high = vehicle("Houston", "37500", "225", "2160", "41780", [
   { kind: "addon", name: "Dealer protection", amount: "1895" },
   { kind: "optional", name: "Warranty", amount: "2999" },

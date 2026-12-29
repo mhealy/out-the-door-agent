@@ -7,6 +7,8 @@ import { ArchiveButton } from "./ArchiveButton";
 import { offerLimit, termsText } from "./model";
 import { priceGap, sameDealer } from "./priceGap";
 import { PriceDifference } from "./PriceDifference";
+import { LeadNotice } from "./DecisionNotice";
+import { unresolvedLead } from "./decision";
 import { dateText, money, Status } from "./ui";
 import { eligibleTotal, sortedEntries, useGarage, type Entry } from "./workspace";
 import { useNarrowScreen } from "./useNarrowScreen";
@@ -108,7 +110,8 @@ export default function Comparison() {
   const context = pair.length ? sortedEntries(focus) : visible;
   const comparable = context.filter((entry) => eligibleTotal(entry.check));
   const gap = priceGap(first, second, plan.budget);
-  const pending = context.find((entry) => !eligibleTotal(entry.check));
+  const cheaper = unresolvedLead(comparable[0], context, replies.affected);
+  const pending = cheaper?.entry ?? context.find((entry) => !eligibleTotal(entry.check));
   const many = visible.length > 3;
   const provisional = visible.some((row) => replies.affected.includes(row.offer.id));
   const visit = !provisional && comparable.find((item) => Number(item.check.budget_remaining) >= 0);
@@ -160,7 +163,7 @@ export default function Comparison() {
             <h2>{!comparable.length ? "No comparable cash quotes in this view" : comparable.length === 1 ?
               `${comparable[0].dealer} · ${money(comparable[0].check.calculated_total)} out the door` :
               "Check the itemization before comparing totals"}</h2>
-            <p>Choose two reviewed cash quotes to see the price difference.</p>
+            {cheaper ? <LeadNotice lead={cheaper}/> : <p>Choose two reviewed cash quotes to see the price difference.</p>}
           </div>
           {provisional ? <p>These are saved figures. Check recent replies before planning a visit.</p> : pending ? <button className="btn primary screen-only" onClick={() =>
             show({ kind: "details", original: plan, entry: pending })}>Review {pending.dealer} <ArrowRight/></button>

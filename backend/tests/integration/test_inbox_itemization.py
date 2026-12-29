@@ -65,6 +65,27 @@ def test_wrapped_exclusion_does_not_become_total(extra):
     assert read_local("Out the door $31,000\n" + extra).quote.claimed_otd is None
 
 
+def test_unknown_extras_do_not_hide_a_gap_in_otherwise_complete_visible_lines():
+    source = """Stock QT-17, ZIP 77002.
+Cash with no financing, trade-in or rebate required.
+Selling price $28,080.
+Doc fee $210.
+Sales tax $1,755.
+Title and registration $160.
+Plate filing $35.
+Cash out the door $30,540.
+This amount includes all mandatory items."""
+    quote = read_local(source).quote
+    quote.reviewed = True
+    row = compare(
+        CompareRequest(offers=[Offer(id="q", quote=quote)]), today=date(2027, 3, 5)
+    ).results[0]
+    assert row.calculated_total == Decimal(30240)
+    assert row.difference == Decimal(-300)
+    assert row.rank is None and row.budget_remaining is None
+    assert {"addons", "math"} <= {i.code for i in row.issues}
+
+
 def test_known_line_and_unassigned_line_do_not_accuse_dealer():
     quote = """Selling price: $29,640.00
 Highway use tax: $889.20

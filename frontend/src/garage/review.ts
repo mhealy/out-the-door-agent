@@ -80,9 +80,9 @@ function groupedCosts(quote: Quote) {
   };
 }
 
-function lineAmounts(quote: Quote, fees: ReturnType<typeof groupedCosts>) {
+function lineAmounts(quote: Quote, fees: ReturnType<typeof groupedCosts>, visibleGap = false) {
   if (!quote.selling_price || fees.dealer == null || fees.government == null ||
-      (quote.addons !== "none" && fees.addon == null) ||
+      (quote.addons !== "none" && fees.addon == null && !visibleGap) ||
       quote.charges.some((line) => line.kind === "unknown" || (line.amount == null && line.kind !== "optional"))) return null;
   const amounts = {
     selling: cents(quote.selling_price), dealer: fees.dealer, addon: fees.addon ?? 0,
@@ -116,7 +116,9 @@ function displayedCosts(quote: Quote | null, row: Check) {
   if (!sameCharges(fees, row)) return false;
   const mathIssue = row.issues.some((issue) => issue.code === "math");
   if (row.calculated_total == null) return row.difference == null && !mathIssue;
-  const result = quote && fees && lineAmounts(quote, fees);
+  const visibleGap = quote?.addons === "unknown" && row.status === "mismatch" &&
+    mathIssue && row.issues.some((issue) => issue.code === "addons");
+  const result = quote && fees && lineAmounts(quote, fees, visibleGap);
   if (!result || !quote) return false;
   const { sum } = result;
   const delta = quote.claimed_otd ? sum - cents(quote.claimed_otd) : null;

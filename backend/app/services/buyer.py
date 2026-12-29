@@ -503,6 +503,18 @@ def _check(
     if separate:
         issues = list(findings.scope)
     calculated = difference = None
+    # "All mandatory items included" doesn't tell us if there are extras.
+    # A gap between otherwise well-sourced lines and the written price is
+    # still worth showing. Never present an apparent match as a complete sum.
+    partial_lines = (
+        quote.addons == "unknown"
+        and subtotals.addon is None
+        and total is not None
+        and not missing_products
+        and not findings.required_products
+        and bool(quote.source)
+        and all(i.code in {"review", "addons", "terms", "validity"} for i in issues)
+    )
     if (
         not separate
         and not (multiple_totals and total is None)
@@ -514,7 +526,7 @@ def _check(
             c.kind != "unknown" and (c.kind != "addon" or c.amount is not None)
             for c in quote.charges
         )
-        and (quote.addons == "none" or subtotals.addon is not None)
+        and (quote.addons == "none" or subtotals.addon is not None or partial_lines)
     ):
         calculated = (
             quote.selling_price
@@ -528,7 +540,9 @@ def _check(
             # A gap with unverified or omitted figures could be our own
             # transcription. Preserve balanced arithmetic and its separate
             # evidence warnings, but never ask a seller to reconcile this.
-            if difference and any(i.code in {"unassigned", "source"} for i in issues):
+            if partial_lines and not difference:
+                calculated = difference = None
+            elif difference and any(i.code in {"unassigned", "source"} for i in issues):
                 calculated = difference = None
             elif difference:
                 issues.append(_difference(quote, source, calculated, difference))

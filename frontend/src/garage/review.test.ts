@@ -200,6 +200,18 @@ describe("the boundary between saved offers and their current checks", () => {
     ]) expect(() => check(patch)).toThrow(/verify/i);
   });
 
+  it("allows a verified gap with an explicit warning about unknown extras, never a ranking", () => {
+    const current = [{ ...offers[0], quote: { ...quote, addons: "unknown" as const, claimed_otd: "22500.50" } }];
+    const partial = { ...verified, status: "mismatch", rank: null, difference: "-300",
+      issues: [{ code: "math", detail: "Visible lines are short", request: null },
+        { code: "addons", detail: "Check required extras", request: null }] };
+    const check = (patch: object) => readReport({ ...review, best_ids: [], results: [{ ...partial, ...patch }] }, current);
+    expect(check({}).results[0].difference).toBe("-300");
+    expect(() => check({ issues: partial.issues.slice(0, 1) })).toThrow(/verify/i);
+    expect(() => check({ difference: "300" })).toThrow(/verify/i);
+    expect(() => check({ rank: 1 })).toThrow(/verify/i);
+  });
+
   it("a missing price or unclassified cost must never turn into a displayed total", () => {
     const partial = { ...verified, status: "incomplete", rank: null, calculated_total: null, difference: null,
       issues: [{ code: "addons", detail: "Please clarify", request: null }] };

@@ -1,0 +1,198 @@
+import { z } from "zod";
+import type { Plan } from "../garage/model";
+import { apiBase } from "../garage/transport";
+import { addressSchema, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
+import {
+  capture, changeBox, getThread, latest, logOutgoing, mailbox, now, recordDraft, unresolved, updateReceipt,
+} from "./workflow";
+
+const ticket = z.object({ id: z.uuid(), message_id: messageIdSchema, expires_at: z.number().int() });
+const receipt = ticket.extend({
+  listing_id: z.string(), updated_at: z.number().int(),
+  status: z.enum(["prepared", "discarded", "submitting", "unknown", "submitted", "refused", "verified_sent", "verified_not_sent"]),
+});
+const status = z.object({
+  address: addressSchema, send_enabled: z.boolean(), phase: z.enum(["active", "paused", "stopped"]),
+  closed: z.array(z.string()), receipts: z.array(receipt),
+});
+const page = z.object({
+  cursor: cursorSchema, more: z.boolean(),
+  messages: z.array(z.object({ uid: z.number().int().positive(), raw: z.string().max(2_700_000).nullable() })).max(12),
+});
+export type MailStatus = z.infer<typeof status>;
+export type Save = (plan: Plan) => Promise<Plan>;
+export type Command = "pause" | "resume" | "stop" | "close";
+export type Resolution = "verified_not_sent" | "verified_sent";
+export type PrivateMailbox = ReturnType<typeof privateMailbox>;
+export type Preview = Awaited<ReturnType<PrivateMailbox["prepare"]>>;
+
+const errors: Record<string, string> = {
+  disabled: "Dedicated mail is off on this server. You can still use saved emails.",
+  owner_required: "Check the private mailbox key for this installation.",
+  address_mismatch: "Use the dedicated address configured on this server.",
+  invalid_mail: "Check the mailbox address, subject and plain text.",
+  purchase_mismatch: "This mailbox is paired with a different purchase. Open the original in My garage.",
+  contact_changed: "A contact changed or is closed. Check the original dealer address and car.",
+  contact_limit: "This mailbox has reached its contact limit.",
+  paused: "Outreach has been paused. Refresh your mailbox status.",
+  stopped: "Outreach has ended for this purchase.",
+  mailbox_changed: "The provider reset the inbox index. Recheck this inbox from the beginning.",
+  mail_unavailable: "The mail service couldn’t be reached. Check the mailbox settings and connection.",
+  check_mail: "New or unchecked mail may affect this conversation. Check mail before preparing another message.",
+  submission_disabled: "This installation allows reading only. You can still save an unsent draft.",
+  stale_preview: "This approval is no longer current. Check the latest status before continuing.",
+  already_submitted: "A message was already submitted for this reply.",
+  unknown: "The previous submission is unresolved. Check its status before writing again.",
+};
+
+export class MailError extends Error {
+  constructor(public code: string) {
+    super(Object.hasOwn(errors, code) ? errors[code] : "Couldn’t verify the mailbox connection. Check your settings and try again.");
+  }
+}
+
+export function mailAllowed() {
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  return new URL(apiBase || "/", location.href).origin === location.origin && (location.protocol === "https:" || local);
+}
+
+export async function hasConnector() {
+  if (!mailAllowed()) return false;
+  try {
+    const response = await fetch(apiBase + "/shopping/capabilities", {
+      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
+    });
+    return response.ok && (await response.json()).enabled === true;
+  } catch { return false; }
+}
+
+export function withControls(plan: Plan, current: MailStatus) {
+  const box = mailbox(plan);
+  if (box.address !== current.address || box.mode !== "connected") throw new MailError("address_mismatch");
+  return changeBox(plan, {
+    phase: current.phase,
+    threads: box.threads.map((thread) => ({
+      ...thread, closed: thread.closed || current.closed.includes(thread.listingId),
+      draft: current.phase === "stopped" || current.closed.includes(thread.listingId) ? undefined : thread.draft,
+    })),
+  });
+}
+
+// The key lives in this closure for the open page only. Never put it in
+// React Query, browser storage, purchase backups, URLs or an error message.
+export function privateMailbox(original: Plan, key: string) {
+  const box = mailbox(original);
+  if (box.mode !== "connected" || !mailAllowed()) throw new MailError("disabled");
+  if (!/^[!-~]{32,}$/.test(key)) throw new MailError("owner_required");
+  const account = { purchase_id: original.id, address: box.address };
+
+  function assertBound(plan: Plan) {
+    if (plan.id !== account.purchase_id || plan.shopping?.mode !== "connected" ||
+      plan.shopping.address !== account.address) throw new MailError("purchase_mismatch");
+  }
+
+  async function post<T>(path: string, payload: unknown, schema: z.ZodType<T>): Promise<T> {
+    const response = await fetch(apiBase + "/shopping/" + path, {
+      method: "POST", redirect: "error", cache: "no-store", credentials: "omit",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(60_000),
+    }).catch(() => { throw new MailError("network"); });
+    const value = await response.json().catch(() => null);
+    if (!response.ok) throw new MailError(typeof value?.detail === "string" && Object.hasOwn(errors, value.detail) ? value.detail : "network");
+    const result = schema.safeParse(value);
+    if (!result.success) throw new MailError("malformed");
+    return result.data;
+  }
+
+  async function check(plan: Plan, restart = false) {
+    assertBound(plan);
+    const current = restart ? undefined : mailbox(plan).cursor;
+    const result = await post("check", { ...account, cursor: current }, page);
+    if (current && current.validity !== result.cursor.validity) throw new MailError("mailbox_changed");
+    let last = current?.uid ?? 0;
+    const incoming: IncomingMail[] = [];
+    const { importMail } = await import("./email");
+    for (const item of result.messages) {
+      if (item.uid <= last || item.uid > result.cursor.uid) throw new MailError("malformed");
+      last = item.uid;
+      if (item.raw) {
+        try {
+          const data = Uint8Array.from(atob(item.raw), (letter) => letter.charCodeAt(0));
+          incoming.push(await importMail(data.buffer, account.address));
+          continue;
+        } catch { /* Keep a visible hold without storing unparsed email or attachments. */ }
+      }
+      incoming.push({
+        id: crypto.randomUUID(), receivedAt: now(), sender: "", body: "", attachments: 0, decision: "pending",
+        subject: "Message " + result.cursor.validity + " / " + item.uid + " · Check in your mail app",
+      });
+    }
+    if (result.cursor.uid < last) throw new MailError("malformed");
+    const batch = capture(plan, incoming);
+    return { ...batch, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more }) };
+  }
+
+  function envelope(plan: Plan, listing: string, draft: Draft) {
+    assertBound(plan);
+    const current = mailbox(plan);
+    if (!current.cursor || current.more) throw new MailError("check_mail");
+    const thread = getThread(recordDraft(plan, listing, draft), listing);
+    return {
+      ...account, listing_id: listing, recipient: thread.recipient, subject: draft.subject, body: draft.body,
+      source_id: draft.source, in_reply_to: latest(thread)?.messageId ?? null, cursor: current.cursor,
+    };
+  }
+
+  async function prepare(plan: Plan, listing: string, draft: Draft) {
+    const mail = envelope(plan, listing, draft);
+    const token = await post("prepare", mail, ticket);
+    return { ...token, mail, revision: plan.revision };
+  }
+
+  async function submit(plan: Plan, preview: Awaited<ReturnType<typeof prepare>>, save: Save) {
+    const { listing_id: listing, source_id: source, subject, body } = preview.mail;
+    const draft = { source, subject, body };
+    if (plan.revision !== preview.revision || JSON.stringify(preview.mail) !== JSON.stringify(envelope(plan, listing, draft))) {
+      throw new Error("The conversation changed. Review the new version before sending.");
+    }
+    // A conflict here prevents the HTTP request entirely. A crash after the
+    // save can be reconciled by id, even if the network request never began.
+    const claimed = await save(logOutgoing(plan, listing, {
+      ...draft, at: now(), id: preview.id, messageId: preview.message_id, status: "submitting",
+    }));
+    let result: "unknown" | "refused" | "submitted" = "unknown";
+    try {
+      const answer = await post("approve", { id: preview.id, approved: true, mail: preview.mail }, receipt);
+      if (answer.id === preview.id && answer.listing_id === listing && answer.message_id === preview.message_id &&
+        (answer.status === "refused" || answer.status === "submitted")) result = answer.status;
+    } catch { /* The buyer can check the durable receipt. Never re-submit. */ }
+    return save(updateReceipt(claimed, preview.id, result));
+  }
+
+  async function reconcile(plan: Plan, listing: string, decision?: Resolution) {
+    assertBound(plan);
+    const entry = unresolved(getThread(plan, listing));
+    if (!entry) throw new MailError("stale_preview");
+    const query = { ...account, id: entry.id };
+    const current = decision ? await post("resolve", { ...query, decision }, receipt) : await post("receipt", query, receipt);
+    const match = (item: z.infer<typeof receipt>) => {
+      if (item.id !== entry.id || item.listing_id !== listing || item.message_id !== entry.messageId) {
+        throw new MailError("stale_preview");
+      }
+    };
+    match(current);
+    // An interrupted preview must be revoked before another can take its
+    // place. The server serializes discard with concurrent approvals.
+    const result = current.status === "prepared" ? await post("resolve", { ...query, decision: "discard" }, receipt) : current;
+    match(result);
+    if (result.status === "prepared") throw new MailError("stale_preview");
+    return updateReceipt(plan, entry.id, result.status === "submitting" ? "unknown" : result.status);
+  }
+
+  return {
+    connect: () => post("connect", account, status),
+    status: () => post("status", account, status),
+    control: (action: Command, listing_id?: string) => post("control", { ...account, action, listing_id }, status),
+    check, prepare, submit, reconcile,
+  };
+}

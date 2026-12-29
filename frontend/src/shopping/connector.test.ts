@@ -1,0 +1,100 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { blankListing, blankPlan, type Plan } from "../garage/model";
+import { privateMailbox } from "./connector";
+import { addContact, beginShopping, draftFor, getThread } from "./workflow";
+
+const owner = "buyer@shopping.example";
+const key = "A-very-long-fake-owner-key-for-this-test";
+const seller = "west@dealer.example";
+const id = "a";
+const cursor = { uid: 20, validity: 7 };
+const ticket = { id: crypto.randomUUID(), message_id: "<123@shopping.example>", expires_at: 2_100_000_000 };
+const receipt = { ...ticket, listing_id: id, status: "submitted", updated_at: 1_900_000_000 };
+function setup() {
+  const car = { ...blankListing(), vehicle: "2027 Alder", dealer: "West",
+    offer: { ...blankListing().offer, reference: "QT-17", id } };
+  const empty = { ...blankPlan(), name: "Car shopping", listings: [car] };
+  const plan = addContact(beginShopping(empty, { mode: "connected", address: owner, zip: "77002" }), id, seller);
+  plan.shopping!.cursor = cursor;
+  return plan;
+}
+
+const ok = (value: unknown) => ({ ok: true, json: async () => value });
+afterEach(() => vi.unstubAllGlobals());
+
+it("never pairs a practice inbox or sends keys in a URL, body, local purchase or error message", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ detail: "raw " + key }) });
+  vi.stubGlobal("fetch", mock);
+  expect(() => privateMailbox({ ...plan, shopping: { ...plan.shopping!, mode: "practice" } }, key)).toThrow();
+  const api = privateMailbox(plan, key);
+  await expect(api.connect()).rejects.toThrow(/connection|mailbox/i);
+  expect(mock).toHaveBeenCalledTimes(1);
+  const [url, config] = mock.mock.calls[0];
+  expect(url).toBe("/api/shopping/connect");
+  expect(config.headers.Authorization).toBe("Bearer " + key);
+  expect(config.redirect).toBe("error");
+  expect(JSON.parse(config.body)).toEqual({ address: owner, purchase_id: plan.id });
+  expect(JSON.stringify([plan, api])).not.toContain(key);
+});
+
+it("processes a page as one save and surfaces an oversized message to the buyer", async () => {
+  const plan = setup();
+  const raw = btoa("From: " + seller + "\r\nTo: " + owner + "\r\nSubject: New quote\r\n\r\nPlease see stock QT-17.");
+  const mock = vi.fn().mockResolvedValue(ok({ cursor: { ...cursor, uid: 22 }, more: false,
+    messages: [{ uid: 21, raw }, { uid: 22, raw: null }] }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const batch = await api.check(plan);
+  expect(batch.added).toBe(1);
+  expect(batch.held).toBe(1);
+  expect(batch.plan.shopping?.held[0].reason).toBe("unreadable");
+  expect(batch.plan.shopping?.cursor?.uid).toBe(22);
+  expect(plan.shopping?.cursor?.uid).toBe(20);
+  expect(JSON.stringify(batch.plan)).not.toContain(raw);
+  await expect(api.check({ ...plan, id: crypto.randomUUID() })).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(1);
+});
+
+it("persists the exact reviewed text before calling approve, never retries a lost result, then reconciles", async () => {
+  const plan = setup();
+  const states: Plan[] = [];
+  const save = vi.fn(async (p: Plan) => {
+    const next = { ...p, revision: p.revision + 1 };
+    states.push(next);
+    return next;
+  });
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket)).mockImplementationOnce(() => {
+    expect(getThread(states[0], id).outgoing[0].status).toBe("submitting");
+    throw new Error("private network error");
+  }).mockResolvedValueOnce(ok(receipt));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const draft = draftFor(plan, id);
+  const preview = await api.prepare(plan, id, draft);
+  expect(preview.mail.recipient).toBe(seller);
+  expect(preview.mail.body).toBe(draft.body);
+  await expect(api.submit({ ...plan, revision: 99 }, preview, save)).rejects.toThrow(/changed/i);
+  expect(save).not.toHaveBeenCalled();
+  expect(mock).toHaveBeenCalledTimes(1);
+  const waiting = await api.submit(plan, preview, save);
+  expect(getThread(waiting, id).outgoing[0].status).toBe("unknown");
+  const body = JSON.parse(mock.mock.calls[1][1].body);
+  expect(body).toEqual({ id: ticket.id, approved: true, mail: preview.mail });
+  expect(mock).toHaveBeenCalledTimes(2);
+  const restored = await api.reconcile(waiting, id);
+  expect(getThread(restored, id).outgoing[0].status).toBe("submitted");
+  expect(mock.mock.calls.map(([url]) => url)).toEqual(["/api/shopping/prepare", "/api/shopping/approve", "/api/shopping/receipt"]);
+});
+
+it("never submits if local storage conflicts and never trusts another action’s receipt", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket)).mockResolvedValueOnce(ok({ ...receipt, id: crypto.randomUUID() }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const preview = await api.prepare(plan, id, draftFor(plan, id));
+  await expect(api.submit(plan, preview, async () => { throw new Error("Conflict"); })).rejects.toThrow("Conflict");
+  expect(mock).toHaveBeenCalledTimes(1);
+  const next = await api.submit(plan, preview, async (p) => p);
+  expect(getThread(next, id).outgoing[0].status).toBe("unknown");
+});

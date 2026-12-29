@@ -212,6 +212,11 @@ class ShoppingService:
                 item.updated_at = int(time())
             return self.receipt(item)
 
+    def lookup(self, ticket_id: str) -> Receipt:
+        with self.store.db.begin():
+            self.store.account()
+            return self.receipt(self.store.proposal(ticket_id))
+
     def resolve(self, request: Resolution) -> Receipt:
         with self.store.locked():
             row = self.store.proposal(str(request.id))

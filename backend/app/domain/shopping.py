@@ -150,8 +150,11 @@ class Approval(Record):
         return value
 
 
-class Resolution(Account):
+class Lookup(Account):
     id: UUID
+
+
+class Resolution(Lookup):
     decision: Literal["discard", "verified_sent", "verified_not_sent"]
 
 

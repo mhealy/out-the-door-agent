@@ -16,6 +16,7 @@ from app.domain.shopping import (
     CheckMail,
     Control,
     Letter,
+    Lookup,
     MailPage,
     MailStatus,
     Receipt,
@@ -150,6 +151,11 @@ def prepare(mail: Letter, mailbox: Private) -> Ticket:
 @router.post("/approve")
 def approve(request: Approval, mailbox: Private) -> Receipt:
     return mailbox(request.mail).approve(request)
+
+
+@router.post("/receipt")
+def receipt(request: Lookup, mailbox: Private) -> Receipt:
+    return mailbox(request).lookup(str(request.id))
 
 
 @router.post("/resolve")

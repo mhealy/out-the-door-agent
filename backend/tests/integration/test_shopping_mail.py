@@ -317,6 +317,48 @@ def test_uncertainty_holds_the_whole_contact_until_a_human_verifies(mailbox, pro
     assert len(provider.calls) == 1
 
 
+def test_reload_can_distinguish_no_approval_from_a_lost_acknowledgement(mailbox):
+    client, provider, _, sessions, fresh = mailbox
+    bind(client)
+    draft = preview(client)
+    lookup = {**ACCOUNT, "id": draft["id"]}
+    assert fresh().post("/shopping/receipt", json=lookup).json()["status"] == "prepared"
+    assert client.post(
+        "/shopping/control", json={**ACCOUNT, "action": "pause"}
+    ).is_success
+    assert (
+        fresh().post("/shopping/receipt", json=lookup).json()["status"] == "discarded"
+    )
+    assert approve(client, draft).status_code == 409
+    assert client.post(
+        "/shopping/control", json={**ACCOUNT, "action": "resume"}
+    ).is_success
+    next_draft = preview(client)
+    lookup["id"] = next_draft["id"]
+    # The process died between committing the claim and recording its result.
+    with sessions() as session:
+        session.execute(
+            text(
+                "UPDATE shopping_submissions SET status = 'submitting' WHERE id = :id"
+            ),
+            {"id": lookup["id"]},
+        )
+        session.commit()
+    decision = {**lookup, "decision": "verified_not_sent"}
+    assert fresh().post("/shopping/resolve", json=decision).status_code == 409
+    assert fresh().post("/shopping/prepare", json=MAIL).status_code == 409
+    with sessions() as session:
+        session.execute(text("UPDATE shopping_submissions SET updated_at = 0"))
+        session.commit()
+    assert (
+        fresh().post("/shopping/resolve", json=decision).json()["status"]
+        == "verified_not_sent"
+    )
+    assert approve(client, next_draft).status_code == 409
+    assert preview(fresh())["id"] != next_draft["id"]
+    assert not provider.calls
+
+
 def test_expired_or_abandoned_tickets_do_not_authorize_delivery(mailbox):
     client, provider, _, sessions, _ = mailbox
     bind(client)

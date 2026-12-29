@@ -124,7 +124,7 @@ export function backup(plan: Plan) {
     outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
   const twoPrices = items.some((item) => item.dealerOption || item.history.some((h) => h.dealerFinance)) ||
     plan.scenarios.some((scenario) => scenario.pairId);
-  const version = items.some((item) => item.inventory) ? 9 :
+  const version = plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;
@@ -135,13 +135,19 @@ export function backup(plan: Plan) {
 
 const backupSchema = z.object({
   format: z.literal("out-the-door"),
-  version: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+  version: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
   plan: planSchema,
 });
 
 export function readBackup(text: string): Plan {
   const { plan } = backupSchema.parse(JSON.parse(text));
   // Restore into a fresh record, including when the original still exists.
+  // A backup cannot grant mail access or carry approval into a new purchase.
+  if (plan.shopping?.mode === "connected") {
+    plan.shopping.mode = "copy";
+    plan.shopping.phase = "stopped";
+    for (const thread of plan.shopping.threads) delete thread.draft;
+  }
   return { ...plan, id: crypto.randomUUID(), revision: 0 };
 }
 

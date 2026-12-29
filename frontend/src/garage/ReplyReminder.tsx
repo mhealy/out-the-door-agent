@@ -1,4 +1,7 @@
 import { Inbox } from "lucide-react";
+import { Link } from "react-router";
+import { holdPrice } from "../shopping/schema";
+import { portable } from "./edition";
 import { useAction } from "./actions";
 import { clearReminder } from "./pendingReplies";
 import { replyReference } from "./replyIdentity";
@@ -17,6 +20,20 @@ export function ReplyReminder() {
     <button className="text-btn" onClick={open}><Inbox/>{replies.messages} {replies.messages === 1 ? "message" : "messages"} to review</button>
   </div> : null;
   const waiting = replies.waiting.includes(id);
+  if (holdPrice(plan, id)) {
+    const withdrawn = plan.shopping?.threads.find((thread) => thread.listingId === id)?.withdrawn;
+    return <section className="reply-reminder" aria-label="Shopping inbox update">
+      <Inbox size={24}/>
+      <div>
+        <h2>{withdrawn ? "Offer withdrawn" : "Check the latest dealer reply"}</h2>
+        <p><strong>{entry.dealer}</strong> · {replyReference(entry)} is out of the ranking.
+          {withdrawn ? " The prior price is kept for reference." : " Your saved figures haven’t changed."}</p>
+        {!portable && <Link className="text-btn screen-only" to={"/inbox?plan=" + plan.id + "&offer=" + id}>
+          Open shopping inbox
+        </Link>}
+      </div>
+    </section>;
+  }
   return <section className="reply-reminder" aria-label="Check recent replies">
     <Inbox size={24}/>
     <div>

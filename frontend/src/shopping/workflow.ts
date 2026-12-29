@@ -1,0 +1,236 @@
+import { planSchema, type Plan } from "../garage/model";
+import {
+  addressSchema, draftSchema, incomingSchema, referenceSchema, shoppingSchema,
+  type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
+} from "./schema";
+
+export { holdPrice } from "./schema";
+
+export const now = () => new Date().toISOString();
+export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export const latest = (thread: Thread) => thread.messages.find((item) => item.decision !== "ignored");
+export const pending = (thread: Thread) => thread.messages.find((item) => item.decision === "pending");
+export const unresolved = (thread: Thread) => thread.outgoing.find((item) =>
+  item.status === "submitting" || item.status === "unknown");
+export const submitted = (thread: Thread) => thread.outgoing.filter((item) =>
+  ["submitted", "recorded", "simulated", "verified_sent"].includes(item.status));
+const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
+export const declined = (thread: Thread) => thread.skipped === (sourceId(thread) ?? "initial");
+export const awaiting = (thread: Thread) => submitted(thread).some((item) => item.source === sourceId(thread));
+export const actionableHolds = (box: Shopping) => box.held.filter((item) => !item.dismissed);
+export const concerns = (box: Shopping, thread: Thread) => actionableHolds(box).filter((item) =>
+  sameAddress(item.message.sender, thread.recipient) || ["bounce", "unreadable"].includes(item.reason));
+
+export function mailbox(plan: Plan) {
+  if (!plan.shopping) throw new Error("Set up this purchase’s inbox first.");
+  return plan.shopping;
+}
+
+export function getThread(plan: Plan, id: string) {
+  const current = mailbox(plan).threads.find((t) => t.listingId === id);
+  if (!current) throw new Error("This conversation is no longer available.");
+  return current;
+}
+
+export function changeBox(plan: Plan, patch: Partial<Shopping>) {
+  return planSchema.parse({ ...plan, shopping: { ...mailbox(plan), ...patch } });
+}
+
+export function changeThread(plan: Plan, id: string, patch: Partial<Thread>) {
+  const current = getThread(plan, id);
+  return changeBox(plan, { threads: mailbox(plan).threads.map((t) => t === current ? { ...t, ...patch } : t) });
+}
+
+export function beginShopping(plan: Plan, input: Pick<Shopping, "address" | "mode" | "zip">) {
+  if (plan.shopping) throw new Error("This purchase already has an inbox.");
+  const box = shoppingSchema.safeParse({ ...input, phase: "active", threads: [], held: [] });
+  if (!box.success) throw new Error("Use a single shopping address and a five-digit registration ZIP.");
+  return planSchema.parse({ ...plan, shopping: box.data });
+}
+
+export function addContact(plan: Plan, id: string, address: string) {
+  const box = mailbox(plan);
+  const car = plan.listings.find((item) => item.offer.id === id);
+  if (!car || box.phase !== "active") throw new Error("Choose a current listing in an active purchase.");
+  const recipient = address.trim();
+  if (box.threads.some((t) => t.listingId === id || sameAddress(t.recipient, recipient))) {
+    throw new Error("Use one conversation per car and dealer address.");
+  }
+  if (!addressSchema.safeParse(recipient).success || sameAddress(box.address, recipient)) {
+    throw new Error("Use one dealer email address, without a name or other recipients.");
+  }
+  if (!referenceSchema.safeParse(car.offer.reference).success) {
+    throw new Error("Save a stock number or VIN with this listing first.");
+  }
+  const thread: Thread = {
+    listingId: id, recipient, dealer: car.dealer, vehicle: car.vehicle, reference: car.offer.reference,
+    closed: false, outgoing: [], messages: [],
+  };
+  return changeBox(plan, { threads: [...box.threads, thread] });
+}
+
+export function matchingCar(plan: Plan, thread: Thread) {
+  return plan.listings.find((item) => thread.listingId === item.offer.id &&
+    item.dealer === thread.dealer && item.vehicle === thread.vehicle && item.offer.reference === thread.reference);
+}
+
+// Never send or change an address on the strength of an inbound header. A
+// matching From is a sorting hint only. Date may hold mail, never promote it.
+function route(box: Shopping, thread: Thread | undefined, mail: IncomingMail): Held["reason"] | undefined {
+  if (!mail.body.trim()) return "unreadable";
+  if (/^(?:mailer-daemon|postmaster)@/i.test(mail.sender) ||
+    /delivery (?:status notification|failure)|undeliverable|returned mail/i.test(mail.subject)) return "bounce";
+  if (mail.ambiguous) return "headers";
+  if (!thread) return "stranger";
+  if (mail.replyTo && !sameAddress(mail.replyTo, mail.sender)) return "redirect";
+  if (mail.inReplyTo && box.threads.some((t) => t !== thread && t.outgoing.some((m) => m.messageId === mail.inReplyTo))) {
+    return "identity";
+  }
+  if (mail.date && thread.messages.some((m) => m.date && m.date > mail.date! && m.decision !== "ignored")) return "older";
+}
+
+function sameMail(a: IncomingMail, b: IncomingMail) {
+  return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative &&
+    a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo;
+}
+
+export function capture(plan: Plan, incoming: IncomingMail[]) {
+  // Work on a detached, validated copy. Save the complete batch and any
+  // IMAP cursor together. Partial writes must not make a later page skip mail.
+  const box = shoppingSchema.parse(mailbox(plan));
+  const known = [...box.threads.flatMap((t) => t.messages), ...box.held.map((h) => h.message)];
+  let added = 0, duplicates = 0, held = 0;
+  for (const item of incoming) {
+    const mail = incomingSchema.parse({ ...item, decision: "pending" });
+    const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
+    const reason = route(box, thread, mail);
+    if (known.some((m) => m.id === mail.id || sameMail(m, mail))) {
+      duplicates++;
+      continue;
+    }
+    const conflict = mail.messageId && known.some((m) => m.messageId === mail.messageId);
+    if (!thread || reason || conflict) {
+      box.held.push({ reason: reason ?? (conflict ? "conflict" : "stranger"), message: mail });
+      held++;
+    } else {
+      thread.messages.unshift(mail);
+      delete thread.draft;
+      delete thread.skipped;
+      added++;
+    }
+    known.push(mail);
+  }
+  if (!shoppingSchema.safeParse(box).success) {
+    throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
+  }
+  return { plan: { ...plan, shopping: box }, added, duplicates, held };
+}
+
+export function dismissHeld(plan: Plan, id: string) {
+  return changeBox(plan, { held: mailbox(plan).held.map((entry) =>
+    entry.message.id === id ? { ...entry, dismissed: true } : entry) });
+}
+
+export function markAside(plan: Plan, id: string, source: string) {
+  const thread = getThread(plan, id);
+  if (pending(thread)?.id !== source) throw new Error("Check the latest reply first.");
+  return changeThread(plan, id, {
+    messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "ignored" } : item),
+    draft: undefined, skipped: undefined,
+  });
+}
+
+export function markWithdrawn(plan: Plan, id: string, source: string) {
+  const thread = getThread(plan, id);
+  if (pending(thread)?.id !== source) throw new Error("Check the latest reply first.");
+  return changeThread(plan, id, {
+    closed: true, withdrawn: true, draft: undefined,
+    messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "withdrawn" } : item),
+  });
+}
+
+export function sendBlock(plan: Plan, thread: Thread) {
+  const box = mailbox(plan);
+  if (thread.closed || thread.withdrawn) return "Contact with this dealer has ended.";
+  if (box.phase !== "active") return box.phase === "paused" ? "Outreach is paused." : "Outreach has ended.";
+  if (!matchingCar(plan, thread)) return "The saved car or dealer has changed. Check the original listing.";
+  if (unresolved(thread)) return "Check whether your previous message went out before writing again.";
+  if (concerns(box, thread).length) return "Review the held mail first.";
+  if (box.more) return "Check the rest of your mail before replying.";
+  if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";
+  if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
+  if (declined(thread)) return "You set this draft aside.";
+  return "";
+}
+
+export function draftFor(plan: Plan, id: string, question?: string): Draft {
+  const thread = getThread(plan, id);
+  const source = sourceId(thread);
+  if (thread.draft && thread.draft.source === source) return thread.draft;
+  const reference = thread.reference;
+  const zip = mailbox(plan).zip;
+  const initial = "Is stock " + reference + " still available? Please send a written cash out-the-door quote for registration in " + zip +
+    ".\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. " +
+    "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.";
+  const text = source ? (question || "Could you confirm your best itemized cash out-the-door price for stock " +
+    reference + " and ZIP " + zip + ", with no dealer financing or trade-in? Please include the expiration date.") : initial;
+  return { source, subject: (source ? "Re: " : "") + "Written cash price · " + reference,
+    body: "Hello,\n\n" + text + "\n\nEmail is best for me. Thank you!" };
+}
+
+function assertCurrent(plan: Plan, id: string, draft: Draft) {
+  const thread = getThread(plan, id);
+  const reason = sendBlock(plan, thread);
+  if (reason) throw new Error(reason);
+  if (draft.source !== sourceId(thread)) throw new Error("A newer reply arrived. Review it before continuing.");
+  if (!draftSchema.safeParse(draft).success) throw new Error("Use a short subject and plain text without hidden characters.");
+  return thread;
+}
+
+export function setDecision(plan: Plan, id: string, skip: boolean) {
+  const source = sourceId(getThread(plan, id));
+  return changeThread(plan, id, { skipped: skip ? (source ?? "initial") : undefined });
+}
+
+export function recordDraft(plan: Plan, id: string, draft: Draft) {
+  assertCurrent(plan, id, draft);
+  return changeThread(plan, id, { draft });
+}
+
+export function logOutgoing(plan: Plan, id: string, mail: Outgoing) {
+  const thread = assertCurrent(plan, id, mail);
+  const mode = mailbox(plan).mode;
+  if ((mail.status === "simulated") !== (mode === "practice") ||
+    (mail.status !== "simulated" && mail.status !== "recorded" && !(mode === "connected" && mail.status === "submitting"))) {
+    throw new Error("Choose a valid submission method for this inbox.");
+  }
+  return changeThread(plan, id, { outgoing: [mail, ...thread.outgoing], draft: undefined, skipped: undefined });
+}
+
+export function updateReceipt(plan: Plan, id: string, status: Outgoing["status"]) {
+  const thread = mailbox(plan).threads.find((t) => unresolved(t)?.id === id);
+  if (!thread || !["submitted", "refused", "unknown", "discarded", "verified_sent", "verified_not_sent"].includes(status)) {
+    throw new Error("Refresh the status of this submission before updating it.");
+  }
+  return changeThread(plan, thread.listingId, {
+    outgoing: thread.outgoing.map((item) => item.id === id ? { ...item, status } : item),
+  });
+}
+
+export function pause(plan: Plan) {
+  if (mailbox(plan).phase !== "active") throw new Error("This purchase isn’t active.");
+  return changeBox(plan, { phase: "paused" });
+}
+
+export function resume(plan: Plan) {
+  if (mailbox(plan).phase !== "paused") throw new Error("This purchase isn’t paused.");
+  return changeBox(plan, { phase: "active" });
+}
+
+export function stop(plan: Plan) {
+  return changeBox(plan, { phase: "stopped", threads: mailbox(plan).threads.map((t) => ({ ...t, draft: undefined })) });
+}
+
+export function closeSeller(plan: Plan, id: string) {
+  return changeThread(plan, id, { closed: true, draft: undefined });
+}

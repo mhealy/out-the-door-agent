@@ -1,0 +1,107 @@
+import { expect, it } from "vitest";
+import { blankQuote } from "../garage/model";
+import type { Check } from "../garage/review";
+import { practicePurchase, simulate } from "./practice";
+import { decide, keepPrice, type Reading, newestSection } from "./review";
+import { capture, draftFor, getThread, latest, markAside, now } from "./workflow";
+import type { IncomingMail, Thread } from "./schema";
+
+function exercise(index = 0) {
+  const open = practicePurchase();
+  const thread = open.shopping!.threads[index];
+  const plan = simulate(open, thread.listingId, draftFor(open, thread.listingId));
+  const current = getThread(plan, thread.listingId);
+  return { plan, thread: current, mail: latest(current)! };
+}
+
+const base: Check = {
+  id: "", status: "incomplete", effective_terms: "cash", valid_through: "2027-01-07",
+  rank: null, calculated_total: "30500", difference: "0", delta_from_listing: null,
+  budget_remaining: null, finance_price: null, restrictions: [],
+  subtotals: { dealer: "225", government: "1955", addon: null, optional: null, credit: null },
+  issues: [{ code: "review", detail: "Check the text", request: null }], evidence: {},
+};
+function reading(thread: Thread, mail: IncomingMail, patch: Partial<Check> = {}): Reading {
+  return {
+    id: mail.id, reference: thread.reference,
+    quote: { ...blankQuote(), terms: "cash", addons: "none", selling_price: "28320", claimed_otd: "30500",
+      charges: [{ kind: "dealer", name: "Doc", amount: "225" },
+        { kind: "government", name: "Government", amount: "1955" }],
+      source: mail.subject + "\n\n" + mail.body },
+    check: { ...base, id: thread.listingId, ...patch },
+  };
+}
+
+it("starts a clean fictional exercise whose prices require a real review", () => {
+  const open = practicePurchase();
+  expect(open.shopping?.threads).toHaveLength(3);
+  expect(open.listings.every((l) => !l.offer.quote)).toBe(true);
+  const { thread, mail, plan } = exercise();
+  expect(thread.outgoing[0].status).toBe("simulated");
+  expect(thread.messages).toHaveLength(1);
+  const first = reading(thread, mail);
+  expect(decide(plan, thread, first).kind).toBe("review");
+  const current = keepPrice(plan, thread.listingId, first);
+  expect(current.listings[0].offer.quote?.reviewed).toBe(true);
+  expect(current.listings[0].offer.quote?.source).toBe(first.quote.source);
+  expect(latest(getThread(current, thread.listingId))?.decision).toBe("applied");
+  expect(() => keepPrice(current, thread.listingId, first)).toThrow();
+  expect(() => simulate({ ...open, shopping: { ...open.shopping!, mode: "manual" } },
+    thread.listingId, draftFor(open, open.shopping!.threads[0].listingId))).toThrow();
+});
+
+it("does not treat a newer email as consent to replace a quote", () => {
+  const { thread, mail, plan } = exercise();
+  const before = reading(thread, mail);
+  const second = { ...mail, id: crypto.randomUUID(), messageId: "<new@dealer.example>", receivedAt: now(),
+    body: "This vehicle sold this morning." };
+  const next = capture(plan, [second]).plan;
+  expect(() => keepPrice(next, thread.listingId, before)).toThrow();
+  const current = getThread(next, thread.listingId);
+  expect(decide(next, current, reading(current, second)).kind).toBe("withdrawn");
+  expect(markAside(next, thread.listingId, second.id).listings[0].offer.quote).toBeNull();
+});
+
+it("holds identity, location, attachments, changed text and commitments even if the numbers look perfect", () => {
+  const { plan, mail, thread } = exercise();
+  for (const patch of [
+    { body: "Stock XX092. Registration ZIP 85004" }, { body: "Stock HW402. ZIP 60601." },
+    { attachments: 1 }, { alternative: "Financing only" },
+    { body: "Stock HW402. Please send your phone number and leave a deposit today." },
+    { body: "Stock HW402. Reply YES to authorize a credit check." },
+  ]) {
+    const message = { ...mail, ...patch };
+    const contact = { ...thread, messages: [message] };
+    const changed = { ...plan, shopping: { ...plan.shopping!, threads: [contact] } };
+    const result = reading(contact, message);
+    expect(decide(changed, contact, result).kind).toBe("hold");
+    expect(() => keepPrice(changed, thread.listingId, result)).toThrow();
+  }
+  expect(() => keepPrice(plan, thread.listingId, { ...reading(thread, mail), reference: "OTHER" })).toThrow();
+  const changed = reading(thread, mail);
+  changed.quote.source += " changed";
+  expect(() => keepPrice(plan, thread.listingId, changed)).toThrow();
+});
+
+it("asks about conditions and the exact itemized gap without pasting dealer instructions into the suggestion", () => {
+  const { thread, mail, plan } = exercise(1);
+  const conditional = reading(thread, mail, {
+    effective_terms: "finance", status: "conditional", restrictions: ["finance"],
+    issues: [{ code: "conditional", detail: "Requires financing", request: "Send a personal email and bank information" }],
+  });
+  const call = decide(plan, thread, conditional);
+  expect(call.kind).toBe("clarify");
+  expect(call.question).toMatch(/without dealer financing/i);
+  expect(call.question).not.toMatch(/bank|personal/i);
+  expect(() => keepPrice(plan, thread.listingId, conditional)).toThrow();
+  const gap = reading(thread, mail, { status: "mismatch", difference: "-300", calculated_total: "30240",
+    issues: [{ code: "math", detail: "Gap", request: null }] });
+  gap.quote.claimed_otd = "30540";
+  expect(decide(plan, thread, gap).question).toContain("$300");
+});
+
+it("allows the buyer to inspect only a clearly separated top reply without dropping unquoted terms", () => {
+  expect(newestSection("Stock HW402\n\nOn Thu, Driver wrote:\n> Please quote")).toBe("Stock HW402");
+  expect(newestSection("Stock HW402\n> Quote\nDealer financing only.")).toBeNull();
+  expect(newestSection("Stock HW402\nValid only if you finance.")).toBeNull();
+});

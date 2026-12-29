@@ -5,6 +5,7 @@ import type { Incoming } from "./incoming";
 import type { Plan } from "./model";
 import { reviewState } from "./pendingReplies";
 import { pendingReply } from "./replyIdentity";
+import { holdPrice } from "../shopping/schema";
 
 const key = "otd:interrupted-inbox";
 const identifiers = z.array(z.tuple([z.uuid(), z.string().regex(/^[\w-]{1,64}$/)]));
@@ -43,5 +44,6 @@ export function useReplyReview(plans: Plan[] | undefined, plan: Plan | undefined
     { waiting: [], missing: [], messages: items.length }, [plan, items, lost]);
   const release = (planId: string, offerId: string) => setLost((previous) =>
     previous.filter(([pid, oid]) => pid !== planId || oid !== offerId));
-  return { ...state, affected: [...state.waiting, ...state.missing], release };
+  const shopping = plan?.shopping ? plan.listings.filter((item) => holdPrice(plan, item.offer.id)).map((v) => v.offer.id) : [];
+  return { ...state, affected: [...new Set([...shopping, ...state.waiting, ...state.missing])], release };
 }

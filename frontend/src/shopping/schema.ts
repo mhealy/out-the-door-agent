@@ -1,0 +1,96 @@
+import { z } from "zod";
+import type { Plan } from "../garage/model";
+
+// One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
+const domain = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
+const addressPattern = new RegExp("^[a-zA-Z0-9_+'%-]+(?:\\.[a-zA-Z0-9_+'%-]+)*@(?:" + domain + "\\.)+" + domain + "$");
+export const addressSchema = z.string().max(254).regex(addressPattern)
+  .refine((address) => address.split("@")[0].length <= 64);
+export const referenceSchema = z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9./_-]{0,39}$/);
+export const messageIdSchema = z.string().max(255).regex(/^<[A-Za-z0-9_+%./=-]+@[A-Za-z0-9.-]+>$/);
+export const controlText = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
+const plain = z.string().min(1).refine((value) => value.trim().length > 0 && !controlText.test(value));
+export const draftSchema = z.object({
+  source: z.uuid().nullable(),
+  subject: plain.max(200).refine((s) => !s.includes("\n") && !s.includes("\t")),
+  body: plain.max(6000),
+});
+export const mailStatus = z.enum([
+  "recorded", "simulated", "submitting", "unknown", "submitted", "refused",
+  "verified_sent", "verified_not_sent", "discarded",
+]);
+const outgoing = draftSchema.extend({
+  id: z.uuid(), at: z.iso.datetime(), status: mailStatus,
+  messageId: messageIdSchema.optional(),
+});
+
+export const incomingSchema = z.object({
+  id: z.uuid(), receivedAt: z.iso.datetime(), date: z.iso.datetime().optional(),
+  subject: z.string().max(500), body: z.string().max(20_000),
+  sender: z.string().max(320), replyTo: z.string().max(320).optional(),
+  byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
+  messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
+  alternative: z.string().max(20_000).optional(),
+  attachments: z.number().int().min(0).max(200),
+  decision: z.enum(["pending", "applied", "ignored", "superseded", "withdrawn"]),
+});
+const heldSchema = z.object({
+  message: incomingSchema,
+  reason: z.enum(["stranger", "redirect", "older", "conflict", "headers", "bounce", "unreadable", "identity"]),
+  dismissed: z.boolean().optional(),
+});
+const threadSchema = z.object({
+  listingId: z.string().regex(/^[\w-]{1,64}$/), recipient: addressSchema,
+  dealer: z.string().min(1).max(120), vehicle: z.string().min(1).max(120),
+  reference: referenceSchema, closed: z.boolean(), withdrawn: z.boolean().optional(),
+  draft: draftSchema.optional(), skipped: z.string().max(64).optional(),
+  messages: z.array(incomingSchema).max(60), outgoing: z.array(outgoing).max(40),
+});
+export const cursorSchema = z.object({
+  validity: z.number().int().positive(), uid: z.number().int().nonnegative(),
+});
+
+export const shoppingSchema = z.object({
+  mode: z.enum(["manual", "connected", "practice", "copy"]),
+  address: addressSchema, zip: z.string().regex(/^\d{5}$/),
+  phase: z.enum(["active", "paused", "stopped"]),
+  cursor: cursorSchema.optional(), more: z.boolean().optional(),
+  threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(100),
+}).refine((box) => {
+  const contacts = new Set([box.address.toLowerCase()]);
+  const ids = new Set<string>();
+  const keys = new Set<string>();
+  let characters = 0;
+  for (const thread of box.threads) {
+    if (ids.has(thread.listingId) || contacts.has(thread.recipient.toLowerCase())) return false;
+    contacts.add(thread.recipient.toLowerCase());
+    ids.add(thread.listingId);
+    if (box.mode === "practice" && !thread.recipient.endsWith(".example")) return false;
+    if (thread.messages.some((mail) => mail.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
+        mail.ambiguous || mail.replyTo && mail.replyTo.toLowerCase() !== thread.recipient.toLowerCase())) return false;
+  }
+  const records = [...box.held.map(({ message }) => message),
+    ...box.threads.flatMap((thread) => [...thread.messages, ...thread.outgoing])];
+  for (const record of records) {
+    if (keys.has(record.id)) return false;
+    keys.add(record.id);
+    characters += record.body.length + ("alternative" in record ? record.alternative?.length ?? 0 : 0);
+  }
+  return characters <= 2_000_000 && (box.mode !== "copy" || box.phase === "stopped") &&
+    (box.mode !== "practice" || box.address.endsWith(".example"));
+}, "Check the mailbox, unique contacts and size of this purchase.");
+
+export type Shopping = z.infer<typeof shoppingSchema>;
+export type Thread = z.infer<typeof threadSchema>;
+export type IncomingMail = z.infer<typeof incomingSchema>;
+export type Outgoing = z.infer<typeof outgoing>;
+export type Held = z.infer<typeof heldSchema>;
+export type Draft = z.infer<typeof draftSchema>;
+
+export function holdPrice(plan: Plan, id: string) {
+  const box = plan.shopping;
+  const thread = box?.threads.find((item) => item.listingId === id);
+  if (!thread || !box) return false;
+  return !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
+    box.held.some(({ message, dismissed }) => !dismissed && message.sender.toLowerCase() === thread.recipient.toLowerCase());
+}

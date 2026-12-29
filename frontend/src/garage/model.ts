@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { shoppingSchema } from "../shopping/schema";
 
 export const amountSchema = z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/);
 const price = amountSchema.refine((v) => Number(v) > 0, "Enter a positive price.");
@@ -182,6 +183,7 @@ export const archivedSchema = z.object({
 export type Archived = z.infer<typeof archivedSchema>;
 
 export const planSchema = z.object({
+  shopping: shoppingSchema.optional(),
   id: z.uuid(),
   revision: z.number().int().nonnegative(),
   updated: z.iso.datetime(),

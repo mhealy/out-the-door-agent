@@ -1,3 +1,4 @@
+import { holdPrice } from "../shopping/schema";
 import { cents, type Listing, type Plan, type Quote, type ReviewOffer } from "./model";
 
 export type PaymentMethod = "outside" | "dealer";
@@ -39,6 +40,11 @@ export function mayRecheck(row: Listing) {
 // information in the option snapshot. The cache and the API use this same list.
 export function reviewOffers(plan: Plan): ReviewOffer[] {
   return plan.listings.map((row) => {
+    // Keep the saved worksheet intact. Withhold its rank and linked loan
+    // price until the buyer has dealt with the new dealer evidence.
+    if (holdPrice(plan, row.offer.id)) {
+      return { ...row.offer, quote: row.offer.quote && { ...row.offer.quote, reviewed: false } };
+    }
     const option = activeOption(row);
     return option ? { ...row.offer, dealer_option: option.quote } : row.offer;
   });

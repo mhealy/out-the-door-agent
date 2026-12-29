@@ -1,0 +1,127 @@
+import { planSchema, type Plan, type Quote } from "../garage/model";
+import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
+import { readQuote } from "../garage/quoteReader";
+import { needsOnlyReview, readReport, type Check } from "../garage/review";
+import { request } from "../garage/transport";
+import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
+import type { Thread, IncomingMail } from "./schema";
+import { changeThread, concerns, getThread, mailbox, matchingCar, pending } from "./workflow";
+
+export type Reading = {
+  id: string; quote: Quote; check: Check; reference: string;
+  section?: boolean; ai?: boolean;
+};
+export type Decision = {
+  kind: "withdrawn" | "hold" | "clarify" | "review";
+  title: string; reason: string; question?: string;
+};
+
+// Permit a human to select a clearly delimited top reply. Never discard a
+// condition typed after a quoted line, and always keep the complete original.
+export function newestSection(body: string) {
+  const parts = body.split("\n");
+  const start = parts.findIndex((line) => /^on .{1,180} wrote:\s*$/i.test(line.trim()));
+  if (start < 1 || !parts.slice(start + 1).some((s) => s.trim().startsWith(">")) ||
+    parts.slice(start + 1).some((s) => s.trim() && !s.trim().startsWith(">"))) return null;
+  return parts.slice(0, start).join("\n").trim() || null;
+}
+
+export function evidence(mail: IncomingMail, section = false) {
+  const body = section ? newestSection(mail.body) : mail.body;
+  if (!body) throw new Error("Review the complete dealer reply.");
+  return (mail.subject ? mail.subject + "\n\n" : "") + body;
+}
+
+export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, ai = false): Promise<Reading> {
+  const draft = await readQuote(evidence(mail, section), ai ? "openai" : "local", signal);
+  // Use the saved reference, never a different vehicle suggested by the dealer.
+  const offer = { id: thread.listingId, advertised_price: null, reference: thread.reference, quote: draft.quote };
+  const offers = [offer];
+  const data = await request("/buyer/compare", { offers }, signal);
+  const check = readReport(data, offers).results[0];
+  return { id: mail.id, quote: draft.quote, reference: draft.reference, check, section, ai };
+}
+
+const retired = /\b(?:sold(?! as[ -]is)|no longer available|withdrawn|off the table|disregard (?:the|our|that) (?:quote|price))\b/i;
+const commitment = /\b(?:send|share|reply with|provide|confirm|need)\b.{0,36}\b(?:ssn|social security|phone|cell|address|birth|card|license|pay stubs?|income)\b|\b(?:credit (?:check|application|pull)|wire transfer|sign here|reply (?:yes|agree)|authorize|authorise|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b.{0,28}\bdeposit)\b/i;
+const hold = (title: string, reason: string): Decision => ({ kind: "hold", title, reason });
+
+export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+  const mail = pending(thread);
+  const box = mailbox(plan);
+  const car = matchingCar(plan, thread);
+  const { quote, check } = reading;
+  if (!mail || mail.id !== reading.id || !car || thread.withdrawn ||
+    quote.source !== evidence(mail, reading.section) || check.id !== thread.listingId) {
+    return hold("Check the conversation", "The latest reply or the original listing has changed.");
+  }
+  const body = (reading.section ? newestSection(mail.body) : mail.body) || "";
+  const key = referenceKey(thread.reference);
+  const issues = check.issues.filter((item) => item.code !== "review");
+  const codes = issues.map(({ code }) => code);
+  const ids = mentionedReferences(quote.source);
+  if (retired.test(quote.source)) return {
+    kind: "withdrawn", title: "This offer may be gone",
+    reason: "Check the dealer’s words. If this car sold or the price was withdrawn, end contact and retire the price.",
+  };
+  if (concerns(box, thread).length) return hold("Review held mail", "Check the address and the newest terms first.");
+  if (mail.alternative || mail.attachments) return hold("Check the original email", mail.alternative
+    ? "The HTML and plain text differ. Check both versions before relying on this price."
+    : "An attachment may contain different terms. Check it in your mailbox before using any amount.");
+  if (commitment.test(quote.source) || check.deposit_request) {
+    return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
+  }
+  if (codes.includes("identity") || ids.some((id) => id !== key) ||
+    (reading.reference && referenceKey(reading.reference) !== key) || vinWarning(key, thread.vehicle)) {
+    return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
+  }
+  if ([...body.matchAll(/\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*[:#-]?\s*(\d{5})\b/gi)]
+    .some((m) => m[1] !== box.zip)) {
+    return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.");
+  }
+  if (codes.includes("unconfirmed") || codes.includes("currency")) {
+    return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
+  }
+  const exact = body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
+    mentionedReferences(body).includes(key);
+  if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
+    return { kind: "review", title: "Ready for your review",
+      reason: "The line items match the cash total. Check the vehicle, ZIP and terms before comparing." };
+  }
+  if (!exact && !issues.length) return {
+    kind: "clarify", title: "Confirm the stock number", reason: "The reply doesn’t identify the saved car in its text.",
+    question: "Can you confirm the itemized cash price applies to stock " + key + " for registration in " + box.zip + "?",
+  };
+  const question = shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
+  if (codes.includes("math") && check.difference && check.calculated_total && quote.claimed_otd) {
+    const value = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const amount = (s: string) => value.format(Math.abs(Number(s)));
+    return { kind: "clarify", title: "The amounts differ", reason: issues.find((item) => item.code === "math")!.detail,
+      question: "For stock " + key + ", the listed items add up to " + amount(check.calculated_total) +
+        " and the written total is " + amount(quote.claimed_otd) + ". Could you itemize the " +
+        amount(check.difference) + " difference and confirm the full cash price for ZIP " + box.zip + "?" };
+  }
+  return {
+    kind: "clarify",
+    title: codes.includes("conditional") ? "This price has conditions" : codes.includes("expired") ? "Ask for a current price"
+      : codes.includes("history") ? "Separate the latest reply" : "A few details are missing",
+    reason: issues.find((item) => item.code === "conditional")?.detail || issues[0]?.detail ||
+      "Confirm the current itemized cash quote in writing.",
+    question,
+  };
+}
+
+export function keepPrice(plan: Plan, id: string, reading: Reading) {
+  const thread = getThread(plan, id);
+  const listing = matchingCar(plan, thread);
+  if (!listing || decide(plan, thread, reading).kind !== "review") throw new Error("Review the latest written terms first.");
+  const item = { ...listing, offer: { ...listing.offer, quote: reading.quote } };
+  // Manual outreach in the older offer log may be a different conversation.
+  // Keep its follow-up open until the buyer explicitly closes it.
+  const updated = keepRevision(plan, id, item, true);
+  return planSchema.parse(changeThread(updated, id, {
+    messages: thread.messages.map((mail) => mail.decision !== "pending" ? mail :
+      { ...mail, decision: mail.id === reading.id ? "applied" : "superseded" }),
+    draft: undefined, skipped: undefined,
+  }));
+}

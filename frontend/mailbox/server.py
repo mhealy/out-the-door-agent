@@ -1,0 +1,82 @@
+"""Run the buyer app against fictional loopback TLS mail servers, never a real account."""
+
+import os
+import sys
+from datetime import UTC, datetime, timedelta
+from email import message_from_bytes, policy
+from email.message import EmailMessage
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import uvicorn
+
+OWNER = "driver@shopping.example"
+KEY = "fictional-inbox-for-the-local-browser-test-only"
+
+
+def reply_to(accepted, imap, smtp):
+    sent = message_from_bytes(accepted, policy=policy.default)
+    assert sent["From"] == OWNER
+    assert str(sent["To"]).endswith("@dealer.example")
+    assert not sent["Cc"] and not sent["Bcc"]
+    assert sent.get_content_type() == "text/plain"
+    number = len(smtp.received)
+    smtp.mode = "lost" if sent["To"] == "storm@dealer.example" else "normal"
+    response = EmailMessage(policy=policy.SMTP)
+    response["From"] = sent["To"]
+    response["To"] = OWNER
+    response["Message-ID"] = f"<reply{number}@dealer.example>"
+    response["In-Reply-To"] = sent["Message-ID"]
+    response["Subject"] = "Re: " + sent["Subject"]
+    expiry = (datetime.now(UTC) + timedelta(days=6)).strftime("%B %d, %Y")
+    if number == 1:
+        assert "CC445" in sent.get_content()
+        terms = (
+            "No trade-in required. This price isn’t available without dealer financing."
+        )
+    elif number == 2:
+        assert sent["In-Reply-To"] == "<reply1@dealer.example>"
+        assert "without dealer financing" in sent.get_content()
+        terms = "No dealer financing or trade-in required."
+    else:
+        response.set_content(f"Accepted message {number}. Please allow one day.")
+        imap.messages[number] = response.as_bytes()
+        return
+    response.set_content(
+        "New 2027 Alder Cove, stock CC445. Registration ZIP 85004.\n"
+        "Selling price $28,320\nDoc fee $225\nSales tax $1,770\n"
+        "Title and registration $185\nOut the door $30,500\n"
+        f"No required add-ons. {terms} Valid through {expiry}."
+    )
+    imap.messages[number] = response.as_bytes()
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+    from tests.loopback_mail import mail_peers
+
+    with TemporaryDirectory(prefix="otd-mailbox-") as directory:
+        root = Path(directory)
+        with mail_peers(root) as (imap, smtp, cert):
+            smtp.after_data = lambda message: reply_to(message, imap, smtp)
+            os.environ.update(
+                OTD_DATABASE_URL=f"sqlite:///{root / 'mail.db'}",
+                OTD_LANGGRAPH_CHECKPOINT_PATH=str(root / "checkpoints.db"),
+                OTD_OPENAI_API_KEY="",
+                OPENAI_API_KEY="",
+                OTD_DEMO_MODE="sample",
+                OTD_AUTODEV_ENABLED="false",
+                OTD_AUTODEV_API_KEY="",
+                OTD_INVENTORY_CSV="",
+                OTD_SHOPPING_ENABLED="true",
+                OTD_SHOPPING_SEND_ENABLED="true",
+                OTD_SHOPPING_ACCESS_KEY=KEY,
+                OTD_SHOPPING_ADDRESS=OWNER,
+                OTD_SHOPPING_PASSWORD="fictional",
+                OTD_SHOPPING_IMAP_HOST="127.0.0.1",
+                OTD_SHOPPING_IMAP_PORT=str(imap.server_address[1]),
+                OTD_SHOPPING_SMTP_HOST="127.0.0.1",
+                OTD_SHOPPING_SMTP_PORT=str(smtp.server_address[1]),
+                SSL_CERT_FILE=str(cert),
+            )
+            uvicorn.run("app.main:app", host="127.0.0.1", port=8182, access_log=False)

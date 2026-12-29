@@ -1,0 +1,126 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "../e2e/inspection";
+
+const key = "fictional-inbox-for-the-local-browser-test-only";
+const owner = "driver@shopping.example";
+const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
+const dialog = (p: Page) => p.getByRole("dialog");
+const thread = (p: Page, name: string) => p.getByRole("button", { name: new RegExp("^Open " + name) });
+
+async function add(page: Page, dealer: string, stock: string) {
+  await button(page, "Add dealer").click();
+  await dialog(page).getByLabel("Dealer name", { exact: true }).fill(dealer);
+  await dialog(page).getByLabel("Vehicle", { exact: true }).fill("2027 Alder Cove");
+  await dialog(page).getByLabel("Stock number or VIN", { exact: true }).fill(stock);
+  await dialog(page).getByLabel("Dealer email", { exact: true }).fill(dealer.toLowerCase() + "@dealer.example");
+  await button(page, "Save contact").click();
+  await expect(thread(page, dealer)).toHaveAttribute("aria-pressed", "true");
+}
+
+async function unlock(page: Page) {
+  await button(page, "Unlock inbox").first().click();
+  await dialog(page).getByLabel("Private inbox key").fill(key);
+  await dialog(page).getByRole("button", { name: "Unlock inbox" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+async function prepare(page: Page, follow = false) {
+  await button(page, follow ? "Review follow-up" : "Review request").click();
+  const body = await dialog(page).getByRole("textbox", { name: "Message", exact: true }).inputValue();
+  await button(page, "Check before sending").click();
+  await expect(dialog(page)).toContainText(body);
+  await expect(button(page, "Approve and send")).toBeDisabled();
+  await dialog(page).getByRole("checkbox").check();
+}
+
+test("the buyer can approve a message, check IMAP, recover a closed tab and resolve uncertain SMTP", async ({ page, context }) => {
+  const requests: string[] = [];
+  const offsite: string[] = [];
+  context.on("request", (request) => {
+    if (request.url().includes("/api/shopping/approve")) requests.push(request.method());
+    if (request.url().includes(key) || request.postData()?.includes(key) ||
+      /^https?:/.test(request.url()) && !request.url().startsWith("http://127.0.0.1:5182/")) offsite.push("unexpected request");
+  });
+  await page.goto("/inbox");
+  await page.getByLabel("Purchase name", { exact: true }).fill("Phoenix");
+  await page.getByLabel("Shopping email", { exact: true }).fill(owner);
+  await page.getByLabel("Registration ZIP", { exact: true }).fill("85004");
+  await button(page, "Start shopping inbox").click();
+  await add(page, "West", "CC445");
+  await button(page, "Connect mailbox").click();
+  await dialog(page).getByLabel("Private inbox key").fill("wrong-key");
+  await dialog(page).getByRole("checkbox").check();
+  await dialog(page).getByLabel("Private inbox key").fill(key);
+  await button(page, "Pair mailbox").click();
+  await button(page, "Check mail").click();
+  await expect(page.getByText("No new mail.", { exact: true })).toBeVisible();
+  await prepare(page);
+  expect(requests).toEqual([]);
+  // Editing a reviewed preview must not carry the confirmation forward.
+  await button(page, "Edit").click();
+  await dialog(page).getByRole("textbox", { name: "Message", exact: true }).fill("Please confirm stock CC445 in writing.");
+  await button(page, "Check before sending").click();
+  await expect(button(page, "Approve and send")).toBeDisabled();
+  await dialog(page).getByRole("checkbox").check();
+  await button(page, "Approve and send").click();
+  await expect(thread(page, "West")).toContainText("Waiting for reply");
+  await button(page, "Check mail").click();
+  await expect(page.getByText("This price has conditions", { exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await prepare(page, true);
+  await button(page, "Approve and send").click();
+  await expect(thread(page, "West")).toContainText("Waiting for reply");
+  await button(page, "Check mail").click();
+  await button(page, "Review price").click();
+  await expect(dialog(page)).toContainText("$30,500");
+  await dialog(page).getByRole("checkbox").check();
+  await button(page, "Add to Compare").click();
+  await expect(thread(page, "West")).toContainText("Price saved");
+  expect(requests).toEqual(["POST", "POST"]);
+  await page.reload();
+  await expect(page.locator("main")).toContainText("Mailbox locked");
+  await expect(button(page, "Approve and send")).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(key);
+  await unlock(page);
+  await add(page, "River", "RV820");
+  await prepare(page);
+
+  // Lose only the browser response, after the server has recorded acceptance.
+  const url = page.url();
+  const lost = new Promise<void>((resolve) => {
+    void page.route("**/shopping/approve", async (route) => {
+      await route.fetch();
+      resolve();
+      await route.abort().catch(() => {});
+    });
+  });
+  await button(page, "Approve and send").click();
+  await lost;
+  await page.close();
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.goto(url);
+  await expect(phone.locator("main")).toContainText("This message may already be out");
+  await unlock(phone);
+  await button(phone, "Refresh status").click();
+  await expect(thread(phone, "River")).toContainText("Waiting for reply");
+  await button(phone, "Check mail").click();
+  await expect(thread(phone, "River")).toContainText("Review reply");
+  await expect(phone.locator("main")).toContainText("Accepted message 3");
+  await add(phone, "Storm", "ST803");
+  await prepare(phone);
+  await button(phone, "Approve and send").click();
+  await expect(phone.locator("main")).toContainText("This message may already be out");
+  await expect(button(phone, "Review request")).toHaveCount(0);
+  await phone.getByText("I checked with the provider", { exact: true }).click();
+  await button(phone, "It went out").click();
+  await button(phone, "Confirm it went out").click();
+  await expect(thread(phone, "Storm")).toContainText("Waiting for reply");
+  await button(phone, "Pause outreach").click();
+  await expect(button(phone, "Resume outreach")).toBeVisible();
+  await button(phone, "End outreach").click();
+  await button(phone, "End all outreach").click();
+  await expect(phone.getByText("Outreach ended", { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(4);
+  expect(offsite).toEqual([]);
+});

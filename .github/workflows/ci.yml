@@ -64,6 +64,9 @@ jobs:
       - name: Check dealer feed changes and provider limits with synthetic inventory
         working-directory: frontend
         run: npm run test:inventory
+      - name: Check dedicated mailbox approval and recovery on local TLS
+        working-directory: frontend
+        run: npm run test:mailbox
 
   frontend:
     name: Frontend

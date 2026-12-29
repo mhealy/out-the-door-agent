@@ -244,6 +244,46 @@ def test_exact_preview_and_atomic_approval_even_across_processes(mailbox):
             assert value not in all_rows
 
 
+def test_stop_before_first_request_blocks_the_address_across_cars(mailbox):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    stop = {
+        **ACCOUNT,
+        "action": "close",
+        "listing_id": "car-1",
+        "recipient": MAIL["recipient"],
+    }
+    for _ in range(2):
+        result = fresh().post("/shopping/control", json=stop)
+        assert result.status_code == 200, result.text
+        assert result.json()["closed"] == ["car-1"]
+        assert MAIL["recipient"] not in result.text
+    other = {**MAIL, "listing_id": "second", "recipient": MAIL["recipient"].upper()}
+    assert client.post("/shopping/prepare", json=other).status_code == 409
+    assert client.post("/shopping/prepare", json=MAIL).status_code == 409
+    assert (
+        client.post("/shopping/control", json={**stop, "action": "pause"}).status_code
+        == 422
+    )
+    assert not provider.calls
+
+
+def test_stop_does_not_silently_change_a_pinned_recipient(mailbox):
+    client, _, *_ = mailbox
+    bind(client)
+    ticket = preview(client)
+    close = {**ACCOUNT, "action": "close", "listing_id": MAIL["listing_id"]}
+    changed = {**close, "recipient": "someone-else@dealer.example"}
+    assert client.post("/shopping/control", json=changed).status_code == 409
+    assert (
+        client.post(
+            "/shopping/control", json={**close, "recipient": MAIL["recipient"]}
+        ).status_code
+        == 200
+    )
+    assert approve(client, ticket).status_code == 409
+
+
 def test_new_proposal_new_mail_and_pause_all_revoke_approval(mailbox):
     client, provider, *_ = mailbox
     bind(client)

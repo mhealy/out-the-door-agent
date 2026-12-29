@@ -104,6 +104,28 @@ export function privateMailbox(original: Plan, key: string) {
     return result.data;
   }
 
+  function control(action: Command, listing_id?: string, recipient?: string) {
+    return post("control", { ...account, action, listing_id, recipient }, status);
+  }
+
+  // A purchase can already be paused or have closed sellers when a buyer
+  // connects. Only propagate restrictions. Never reactivate anyone on sync.
+  async function syncStops(plan: Plan, current: MailStatus) {
+    assertBound(plan);
+    if (current.address !== account.address) throw new MailError("address_mismatch");
+    const { phase, threads } = mailbox(plan);
+    if (phase === "stopped" && current.phase !== "stopped") current = await control("stop");
+    if (current.phase === "stopped") return current;
+    if (phase === "paused" && current.phase === "active") current = await control("pause");
+    for (const thread of threads) {
+      if (thread.closed && !current.closed.includes(thread.listingId)) {
+        current = await control("close", thread.listingId, thread.recipient);
+        if (!current.closed.includes(thread.listingId)) throw new MailError("malformed");
+      }
+    }
+    return current;
+  }
+
   async function check(plan: Plan, restart = false) {
     assertBound(plan);
     const current = restart ? undefined : mailbox(plan).cursor;
@@ -192,7 +214,6 @@ export function privateMailbox(original: Plan, key: string) {
   return {
     connect: () => post("connect", account, status),
     status: () => post("status", account, status),
-    control: (action: Command, listing_id?: string) => post("control", { ...account, action, listing_id }, status),
-    check, prepare, submit, reconcile,
+    control, syncStops, check, prepare, submit, reconcile,
   };
 }

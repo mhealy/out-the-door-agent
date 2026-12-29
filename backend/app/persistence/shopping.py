@@ -62,13 +62,17 @@ class ShoppingStore:
             )
         )
 
-    def contact(self, listing: str, recipient: str | None = None) -> ShoppingContact:
+    def contact(
+        self, listing: str, recipient: str | None = None, *, closing: bool = False
+    ) -> ShoppingContact:
         # One conversation per dealer address in a purchase. Switching either
         # side must not work around a stop, unresolved claim or round limit.
         matches = self.contacts()
         for item in matches:
             if item.listing_id == listing:
-                if recipient and (item.closed or item.recipient != recipient):
+                if not closing and item.closed:
+                    raise MailConflict("contact_changed")
+                if recipient and item.recipient != recipient:
                     raise MailConflict("contact_changed")
                 return item
             if recipient and item.recipient == recipient:

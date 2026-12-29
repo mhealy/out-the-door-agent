@@ -79,6 +79,7 @@ export function Board({ plan, report, save, picker, focus, visit }: Props) {
   const locked = connected && !api;
   const [notice, reportNotice] = useState("");
   const [rescan, setRescan] = useState(false);
+  const [unsynced, setUnsynced] = useState(false);
   const { error, setError, run, busy } = useMailTask();
   const held = actionableHolds(box);
   const attention = threads.filter((t) => unresolved(t) || (pending(t) && !awaiting(t))).length;
@@ -113,21 +114,36 @@ export function Board({ plan, report, save, picker, focus, visit }: Props) {
       else next = retire ? markWithdrawn(plan, open.listingId, pending(open)!.id) : closeSeller(plan, open.listingId);
       if (connected) {
         if (!api) throw new MailError("owner_required");
-        next = withControls(next, await api.control(action, action === "close" ? open.listingId : undefined));
+        next = withControls(next, action === "close"
+          ? await api.control(action, open.listingId, open.recipient) : await api.control(action));
       }
       await save(next);
       close();
     });
   }
 
+  async function saveIncoming(next: Plan) {
+    // Keep the evidence and local stop even if the server is unavailable.
+    const saved = await save(next);
+    if (api && mailbox(saved).threads.some((t) => t.closed && !threads.find((prior) => prior.listingId === t.listingId)?.closed)) {
+      try {
+        await api.syncStops(saved, await api.status());
+      } catch {
+        setUnsynced(true);
+        setConnection(undefined);
+      }
+    }
+    return saved;
+  }
+
   function checkMail() {
     void run(async () => {
       if (!api) return;
       try {
-        const status = await api.status();
+        const status = await api.syncStops(plan, await api.status());
         const batch = await api.check(withControls(plan, status), rescan);
-        await save(batch.plan);
         setConnection({ api, canSend: status.send_enabled });
+        await saveIncoming(batch.plan);
         reportNotice(batchText(batch));
         setRescan(false);
       } catch (error) {
@@ -176,6 +192,7 @@ export function Board({ plan, report, save, picker, focus, visit }: Props) {
       <ShieldCheck size={17}/><span><b>Practice week</b> · Try each request, check the replies, then compare. Every simulated send reveals a fictional response.</span>
     </p>}
     {box.phase === "paused" && <p className="mail-warning">Outreach is paused for all dealers. You can still review incoming mail.</p>}
+    {unsynced && <Alert>Mail saved. A contact stop is saved only in this browser. Unlock to retry syncing it to the server.</Alert>}
     {connected && api && (!box.cursor || box.more) && <p className="mail-warning">Check {box.more ? "the rest of your mail" : "your mailbox"} before sending a message.</p>}
     {held.length > 0 && <div className="mail-warning mail-hold">
       <span><CircleAlert size={17}/> {held.length === 1 ? "One message needs a closer look." : held.length + " messages need a closer look."}</span>
@@ -218,12 +235,13 @@ export function Board({ plan, report, save, picker, focus, visit }: Props) {
     </details>}
     <p className="mail-privacy"><ShieldCheck size={17}/>Mail is saved in this browser. Purchase backups include messages and addresses. Keep them private.</p>
     {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit}/>}
-    {panel === "reply" && open && <AddReply {...common} thread={open} notice={reportNotice}/>}
+    {panel === "reply" && open && <AddReply {...common} save={saveIncoming} thread={open} notice={reportNotice}/>}
     {panel === "held" && held[0] && <HeldMail {...common} item={held[0]}/>}
     {panel === "unlock" && <Connect plan={plan} close={close} unlock={async (client, candidate) => {
-      const current = await client.connect();
+      const current = await client.syncStops(candidate, await client.connect());
       const updated = withControls(candidate, current);
       await save(updated);
+      setUnsynced(false);
       setConnection({ api: client, canSend: current.send_enabled });
       reportNotice("Mailbox unlocked on this page. Choose Check mail to read replies.");
     }}/>}

@@ -93,11 +93,18 @@ State = Literal[
 class Control(Account):
     action: Literal["pause", "resume", "stop", "close"]
     listing_id: ListingID | None = None
+    recipient: str | None = Field(default=None, max_length=254)
 
     @model_validator(mode="after")
     def target(self) -> Self:
         if (self.action == "close") != bool(self.listing_id):
             raise ValueError("Choose one conversation to close.")
+        if self.recipient is not None and (
+            self.action != "close"
+            or not valid_address(self.recipient)
+            or self.recipient.casefold() == self.address.casefold()
+        ):
+            raise ValueError("Choose one dealer to stop contacting.")
         return self
 
 

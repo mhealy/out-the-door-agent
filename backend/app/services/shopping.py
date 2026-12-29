@@ -110,7 +110,14 @@ class ShoppingService:
     def control(self, action: Control) -> MailStatus:
         with self.store.locked() as account:
             if action.listing_id:
-                self.store.contact(action.listing_id).closed = True
+                recipient = (
+                    fingerprint(action.recipient.casefold())
+                    if action.recipient
+                    else None
+                )
+                self.store.contact(
+                    action.listing_id, recipient, closing=True
+                ).closed = True
             elif account.phase == "stopped" and action.action != "stop":
                 raise MailConflict("stopped")
             else:

@@ -180,6 +180,15 @@ describe("one purchase, one dedicated mailbox", () => {
     expect(thread(footer).closed).toBe(false);
   });
 
+  it("keeps a fresh message with identical words and a new ID but never counts a reimport", () => {
+    const first = letter({ date: "2027-02-19T04:00:00.000Z" });
+    const next = letter({ messageId: "<repeated@dealer.example>", date: "2027-02-22T04:00:00.000Z" });
+    const { plan, added, duplicates } = capture(setup(), [first, next, { ...next, id: crypto.randomUUID() }]);
+    expect(added).toBe(2);
+    expect(duplicates).toBe(1);
+    expect(thread(plan).messages[0].id).toBe(next.id);
+  });
+
   it("never spends two rounds on one source or more than three on a seller", () => {
     let plan = send(setup());
     expect(() => send(plan)).toThrow();

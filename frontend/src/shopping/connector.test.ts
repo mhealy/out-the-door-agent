@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { blankListing, blankPlan, type Plan } from "../garage/model";
 import { privateMailbox } from "./connector";
-import { addContact, beginShopping, draftFor, getThread } from "./workflow";
+import { addContact, beginShopping, capture, draftFor, getThread, pause } from "./workflow";
 
 const owner = "buyer@shopping.example";
 const key = "A-very-long-fake-owner-key-for-this-test";
@@ -21,6 +21,26 @@ function setup() {
 
 const ok = (value: unknown) => ({ ok: true, json: async () => value });
 afterEach(() => vi.unstubAllGlobals());
+
+it("keeps outreach paused on pairing and records dealer opt-outs before new approvals", async () => {
+  const plan = pause(capture(setup(), [{
+    id: crypto.randomUUID(), sender: seller, subject: "West Motors", body: "Please stop contacting us.",
+    attachments: 0, receivedAt: new Date().toISOString(), decision: "pending",
+  }]).plan);
+  const initial = { address: owner, send_enabled: true, phase: "active" as const, closed: [], receipts: [] };
+  const paused = { ...initial, phase: "paused" as const };
+  const final = { ...paused, closed: [id] };
+  const mock = vi.fn().mockResolvedValueOnce(ok(paused)).mockResolvedValueOnce(ok(final));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const result = await api.syncStops(plan, initial);
+  expect(result).toEqual(final);
+  expect(mock.mock.calls.map(([url]) => url)).toEqual(["/api/shopping/control", "/api/shopping/control"]);
+  expect(JSON.parse(mock.mock.calls[0][1].body)).toMatchObject({ action: "pause" });
+  expect(JSON.parse(mock.mock.calls[1][1].body)).toMatchObject({ action: "close", recipient: seller, listing_id: id });
+  await api.syncStops(plan, result);
+  expect(mock).toHaveBeenCalledTimes(2);
+});
 
 it("never pairs a practice inbox or sends keys in a URL, body, local purchase or error message", async () => {
   const plan = setup();

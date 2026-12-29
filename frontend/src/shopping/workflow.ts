@@ -93,6 +93,8 @@ function route(box: Shopping, thread: Thread | undefined, mail: IncomingMail): H
 }
 
 function sameMail(a: IncomingMail, b: IncomingMail) {
+  if (a.messageId && b.messageId && a.messageId !== b.messageId) return false;
+  if (a.date && b.date && a.date !== b.date) return false;
   return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative &&
     a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo;
 }

@@ -476,6 +476,21 @@ def _check(
             if missing_fees:
                 prices, support = _omissions(quote, source, missing_fees, evidence)
                 detail = f"Check the dealer and government charges. Your worksheet is missing a match for {prices}."
+            elif (
+                missing == {"claimed_otd"}
+                and total is not None
+                and not source.too_long
+                and len(source.prices["claimed_otd"]) == 1
+                and total not in source.prices["claimed_otd"]
+            ):
+                # A buyer may have edited a total. Describe the discrepancy
+                # with the source separately from any dealer arithmetic.
+                written = next(iter(source.prices["claimed_otd"]))
+                detail = (
+                    f"Your worksheet shows ${total:,.2f}. The text shows "
+                    f"${written:,.2f}, a ${abs(written - total):,.2f} difference. "
+                    "Check the total against the latest quote."
+                )
             issue(
                 "source",
                 detail,
@@ -540,9 +555,8 @@ def _check(
             # A gap with unverified or omitted figures could be our own
             # transcription. Preserve balanced arithmetic and its separate
             # evidence warnings, but never ask a seller to reconcile this.
-            if partial_lines and not difference:
-                calculated = difference = None
-            elif difference and any(i.code in {"unassigned", "source"} for i in issues):
+            unverified = any(i.code in {"unassigned", "source"} for i in issues)
+            if (partial_lines and not difference) or (difference and unverified):
                 calculated = difference = None
             elif difference:
                 issues.append(_difference(quote, source, calculated, difference))

@@ -86,6 +86,26 @@ This amount includes all mandatory items."""
     assert {"addons", "math"} <= {i.code for i in row.issues}
 
 
+def test_source_reports_a_changed_worksheet_total_without_challenging_the_dealer():
+    source = """Selling price $24,500.
+Doc fee $225.
+Tax, title and registration $2,400.
+No required add-ons.
+No financing or trade-in required.
+Your cash OTD is $27,125."""
+    quote = read_local(source).quote
+    quote.claimed_otd = Decimal(27000)
+    result = compare(
+        CompareRequest(offers=[Offer(id="a", quote=quote)]), today=date(2027, 3, 5)
+    ).results[0]
+    warning = next(i for i in result.issues if i.code == "source")
+    assert "$125.00 difference" in warning.detail
+    assert "$27,125.00" in warning.detail and "$27,000.00" in warning.detail
+    assert "worksheet" in warning.detail
+    assert not any(i.code == "math" for i in result.issues)
+    assert result.rank is None and result.difference is None
+
+
 def test_known_line_and_unassigned_line_do_not_accuse_dealer():
     quote = """Selling price: $29,640.00
 Highway use tax: $889.20

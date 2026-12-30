@@ -38,6 +38,44 @@ async function review(page: Page) {
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
 
+test("a buyer can review another held message and file a verified salesperson reply without redirecting mail", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await click(page, "Add reply");
+  const file = (from: string, text: string) => ({
+    name: from + ".eml", mimeType: "message/rfc822", buffer: Buffer.from(
+      "From: " + from + "@dealer.example\r\nTo: buyer@inbox.example\r\nMessage-ID: <" + from + "@dealer.example>\r\n" +
+      "Reply-To: reception@dealer.example\r\nSubject: New message\r\n\r\n" + text),
+  });
+  await dialog(page).locator("input[type=file]").setInputFiles([
+    file("marketing", "Dealership newsletter."), file("jo", "Stock QT-17. OTD is $31,080 with dealer financing."),
+  ]);
+  await click(page, "Review held mail");
+  await expect(dialog(page)).toContainText("Dealership newsletter");
+  await expect(dialog(page).getByRole("checkbox")).toHaveCount(0);
+  await click(page, "Next held message");
+  await expect(dialog(page)).toContainText("jo@dealer.example");
+  await expect(dialog(page)).toContainText("QT-17@dealer.example");
+  const match = dialog(page).getByRole("button", { name: "File for review" });
+  await expect(match).toBeDisabled();
+  await expectAccessible(page);
+  await dialog(page).getByRole("checkbox").check();
+  await match.click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
+  await expect(page.locator(".mail-focus")).toContainText("jo@dealer.example");
+  await page.reload();
+  await click(page, "Review follow-up");
+  await expect(dialog(page)).toContainText("QT-17@dealer.example");
+  await expect(dialog(page)).not.toContainText("jo@dealer.example");
+  await expect(dialog(page)).not.toContainText("reception@dealer.example");
+  await click(page, "Close");
+  await click(page, "Review held mail");
+  await expect(dialog(page)).toContainText("Dealership newsletter");
+  await expect(dialog(page)).not.toContainText("jo@dealer.example");
+});
+
+
 const noConditions = "No required add-ons. No dealer financing or trade-in required.";
 
 test("a lower incomplete revision stays visible next to the current cash price without reviving the prior offer", async ({ page }) => {

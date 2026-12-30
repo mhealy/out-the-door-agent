@@ -42,6 +42,8 @@ export function Original({ mail }: { mail: IncomingMail }) {
       <div className="mail-letter">{mail.alternative}</div>
     </>}
     {!!mail.attachments && <p className="hint">Attachments left in your mailbox · {mail.attachments}</p>}
+    {mail.matchedAt && <p className="hint">Filed by you {dateTimeText(mail.matchedAt)}
+      {mail.replyTo && " · Original Reply-To " + mail.replyTo}</p>}
     <p className="hint">{mail.byHand ? "Pasted by you" : "Sender and date are unverified"} · Saved {dateTimeText(mail.receivedAt)}</p>
   </>;
 }
@@ -92,6 +94,8 @@ function PriceReview({ plan, thread, reading, save, close, notice }: Props & { r
     onClose={close} busy={busy} wide>
     <div className="modal-body stack offer-detail">
       <p><strong>{thread.vehicle}</strong> · Registration ZIP {mailbox(plan).zip}</p>
+      {pending(thread)?.matchedAt && <p className="mail-warning">You filed this reply from {pending(thread)?.sender}.
+        Check the original terms at the dealership before relying on the price.</p>}
       {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
       {reading.section && <p className="mail-warning">You selected the top reply. Review the rest of the conversation for terms that still apply.</p>}
       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
@@ -161,6 +165,7 @@ function DecisionCard({ result, reading, mail, action, review, retire, aside, is
   return <div className={"mail-focus stack " + (ready ? "is-ready" : "is-held")}>
     <span className="mail-eyebrow">{ready ? <ShieldCheck size={16}/> : <CircleAlert size={16}/>}
       {reading.ai ? "AI reading · Check the original" : "Dealer reply"}</span>
+    {mail.matchedAt && <p className="hint">Filed by you from <b>{mail.sender}</b>. The saved dealer address is unchanged.</p>}
     <div>
       <h3>{result.title}</h3>
       {showAmount && reading.quote.claimed_otd && <div className="mail-amount">

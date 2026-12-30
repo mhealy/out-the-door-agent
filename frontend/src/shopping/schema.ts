@@ -28,6 +28,7 @@ export const incomingSchema = z.object({
   id: z.uuid(), receivedAt: z.iso.datetime(), date: z.iso.datetime().optional(),
   subject: z.string().max(500), body: z.string().max(20_000),
   sender: z.string().max(320), replyTo: z.string().max(320).optional(),
+  matchedAt: z.iso.datetime().optional(),
   byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
   messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
   alternative: z.string().max(20_000).optional(),
@@ -67,8 +68,10 @@ export const shoppingSchema = z.object({
     contacts.add(thread.recipient.toLowerCase());
     ids.add(thread.listingId);
     if (box.mode === "practice" && !thread.recipient.endsWith(".example")) return false;
-    if (thread.messages.some((mail) => mail.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
-        mail.ambiguous || mail.replyTo && mail.replyTo.toLowerCase() !== thread.recipient.toLowerCase())) return false;
+    if (thread.messages.some((mail) => mail.ambiguous || (mail.matchedAt
+      ? !!mail.byHand || !addressSchema.safeParse(mail.sender).success || box.mode === "practice"
+      : mail.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
+        mail.replyTo && mail.replyTo.toLowerCase() !== thread.recipient.toLowerCase()))) return false;
   }
   const records = [...box.held.map(({ message }) => message),
     ...box.threads.flatMap((thread) => [...thread.messages, ...thread.outgoing])];

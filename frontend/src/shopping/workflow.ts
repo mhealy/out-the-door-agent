@@ -1,5 +1,5 @@
 import { archiveOffer } from "../garage/archive";
-import { referenceKey } from "../garage/vehicleReference";
+import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
   addressSchema, draftSchema, incomingSchema, referenceSchema, relatedMail, shoppingSchema,
@@ -96,7 +96,8 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
   if (a.messageId && b.messageId && a.messageId !== b.messageId) return false;
   if (a.date && b.date && a.date !== b.date) return false;
   return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative &&
-    a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo;
+    a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo &&
+    a.inReplyTo === b.inReplyTo && a.ambiguous === b.ambiguous;
 }
 
 // Act only on an explicit instruction. A footer offering an unsubscribe
@@ -113,6 +114,16 @@ function requestsStop(mail: IncomingMail) {
   return false;
 }
 
+function addMail(thread: Thread, mail: IncomingMail) {
+  thread.messages.unshift(mail);
+  if (requestsStop(mail)) {
+    thread.closed = true;
+    thread.optedOut = true;
+  }
+  delete thread.draft;
+  delete thread.skipped;
+}
+
 export function capture(plan: Plan, incoming: IncomingMail[]) {
   // Work on a detached, validated copy. Save the complete batch and any
   // IMAP cursor together. Partial writes must not make a later page skip mail.
@@ -121,6 +132,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
   let added = 0, duplicates = 0, held = 0;
   for (const item of incoming) {
     const mail = incomingSchema.parse({ ...item, decision: "pending" });
+    delete mail.matchedAt;
     const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
     const reason = route(box, thread, mail);
     if (known.some((m) => m.id === mail.id || sameMail(m, mail))) {
@@ -132,13 +144,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
       box.held.push({ reason: reason ?? (conflict ? "conflict" : "stranger"), message: mail });
       held++;
     } else {
-      thread.messages.unshift(mail);
-      if (requestsStop(mail)) {
-        thread.closed = true;
-        thread.optedOut = true;
-      }
-      delete thread.draft;
-      delete thread.skipped;
+      addMail(thread, mail);
       added++;
     }
     known.push(mail);
@@ -147,6 +153,40 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
   }
   return { plan: { ...plan, shopping: box }, added, duplicates, held };
+}
+
+// A handoff is a manual filing decision only. Never learn an address from
+// it. Even an exact stock number cannot override another conversation.
+export function matchSuggestion(plan: Plan, held: Held) {
+  const box = mailbox(plan);
+  const mail = held.message;
+  if (held.dismissed || !["stranger", "redirect"].includes(held.reason) ||
+    box.mode === "copy" || box.mode === "practice" || mail.matchedAt || mail.byHand || mail.ambiguous ||
+    !addressSchema.safeParse(mail.sender).success || sameAddress(mail.sender, box.address) ||
+    mail.replyTo && (!addressSchema.safeParse(mail.replyTo).success || sameAddress(mail.replyTo, box.address))) return;
+  if (mail.messageId && (box.threads.some((t) => [...t.messages, ...t.outgoing].some((m) => m.messageId === mail.messageId)) ||
+    box.held.some((h) => h.message.id !== mail.id && h.message.messageId === mail.messageId))) return;
+  const refs = mentionedReferences(mail.subject + "\n" + mail.body + "\n" + (mail.alternative ?? ""));
+  const options = box.threads.filter((t) => relatedMail(mail, t) || refs.includes(t.reference));
+  if (options.length !== 1) return;
+  const thread = options[0];
+  if (!matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||
+    thread.messages.length >= 60 || thread.messages.some((m) => m.decision !== "ignored" &&
+      (m.receivedAt > mail.receivedAt || m.date && mail.date && m.date > mail.date))) return;
+  return thread;
+}
+
+export function matchHeld(plan: Plan, messageId: string, listingId: string) {
+  const box = shoppingSchema.parse(mailbox(plan));
+  const item = box.held.find((h) => h.message.id === messageId);
+  if (!item || matchSuggestion(plan, item)?.listingId !== listingId) {
+    throw new Error("Couldn’t match this message safely. Check the original terms and dealer.");
+  }
+  const thread = box.threads.find((t) => t.listingId === listingId)!;
+  const matchedAt = now();
+  addMail(thread, { ...item.message, matchedAt, decision: "pending" });
+  box.held = box.held.filter((h) => h !== item);
+  return planSchema.parse({ ...plan, shopping: box });
 }
 
 export function dismissHeld(plan: Plan, id: string) {

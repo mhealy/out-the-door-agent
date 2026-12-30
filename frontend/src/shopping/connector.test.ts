@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { blankListing, blankPlan, type Plan } from "../garage/model";
 import { privateMailbox } from "./connector";
-import { addContact, beginShopping, capture, draftFor, getThread, pause } from "./workflow";
+import { addContact, beginShopping, capture, draftFor, getThread, matchHeld, pause } from "./workflow";
 
 const owner = "buyer@shopping.example";
 const key = "A-very-long-fake-owner-key-for-this-test";
@@ -74,6 +74,19 @@ it("processes a page as one save and surfaces an oversized message to the buyer"
   expect(JSON.stringify(batch.plan)).not.toContain(raw);
   await expect(api.check({ ...plan, id: crypto.randomUUID() })).rejects.toThrow();
   expect(mock).toHaveBeenCalledTimes(1);
+});
+
+it("never follows a new sender, Reply-To or Message-ID after a manual match", async () => {
+  const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: "new@dealer.example", replyTo: "crm@dealer.example", messageId: "<other@dealer.example>",
+    subject: "Quote", attachments: 0, body: "Stock QT-17 price." };
+  const plan = matchHeld(capture(setup(), [reply]).plan, reply.id, id);
+  const mock = vi.fn().mockResolvedValue(ok(ticket));
+  vi.stubGlobal("fetch", mock);
+  await privateMailbox(plan, key).prepare(plan, id, draftFor(plan, id));
+  const mail = JSON.parse(mock.mock.calls[0][1].body);
+  expect(mail).toMatchObject({ recipient: seller, in_reply_to: null, source_id: reply.id });
+  expect(JSON.stringify(mail)).not.toMatch(/(new|crm|other)@dealer/);
 });
 
 it("persists the exact reviewed text before calling approve, never retries a lost result, then reconciles", async () => {

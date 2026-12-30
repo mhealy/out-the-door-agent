@@ -254,7 +254,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     {panel === "drafts" && <DraftReview {...common} visit={visit} items={drafts} notice={reportNotice}
       api={api} canSend={!!connection?.canSend}/>}
     {panel === "reply" && open && <AddReply {...common} save={saveIncoming} thread={open} notice={reportNotice}/>}
-    {panel === "held" && held[0] && <HeldMail {...common} item={held[0]}/>}
+    {panel === "held" && held[0] && <HeldMail {...common} save={saveIncoming} items={held} visit={visit}/>}
     {panel === "unlock" && <Connect plan={plan} close={close} unlock={async (client, candidate) => {
       const current = await client.syncStops(candidate, connected ? await client.status() : await client.connect());
       const updated = withControls(candidate, current);

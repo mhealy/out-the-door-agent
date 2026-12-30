@@ -6,7 +6,7 @@ import { referenceKey, vinWarning } from "../garage/vehicleReference";
 import { addressSchema, referenceSchema, type Held, type Thread } from "./schema";
 import { type PrivateMailbox, type Save, hasConnector, mailAllowed, privateMailbox } from "./connector";
 import { useMailTask } from "./tasks";
-import { addContact, capture, changeBox, dismissHeld, mailbox } from "./workflow";
+import { addContact, capture, changeBox, dismissHeld, mailbox, matchHeld, matchSuggestion } from "./workflow";
 import { useQuery } from "@tanstack/react-query";
 
 type Props = { plan: Plan; close: () => void; save: Save };
@@ -129,11 +129,28 @@ const heldReasons: Record<Held["reason"], string> = {
   bounce: "This may be a delivery failure. Verify the original submission in your mailbox.",
 };
 
-export function HeldMail({ plan, item, save, close }: Props & { item: Held }) {
+type HeldProps = Props & { items: Held[]; visit: (id: string) => void };
+
+export function HeldMail(props: HeldProps) {
+  const [selected, setSelected] = useState(props.items[0].message.id);
+  const index = Math.max(0, props.items.findIndex((h) => h.message.id === selected));
+  const item = props.items[index];
+  return <CheckHeld {...props} key={item.message.id} index={index}
+    next={() => setSelected(props.items[(index + 1) % props.items.length].message.id)}/>;
+}
+
+function CheckHeld({ plan, items, index, next, visit, save, close }: HeldProps & { index: number; next: () => void }) {
   const { busy, error, run } = useMailTask();
+  const [verified, setVerified] = useState(false);
+  const [revision] = useState(plan.revision);
+  const stale = plan.revision !== revision;
+  const item = items[index];
   const mail = item.message;
-  return <Modal title="Check this message" eyebrow="Held separately" onClose={close} busy={busy}>
+  const match = matchSuggestion(plan, item);
+  return <Modal title="Check this message" eyebrow={"Held separately · " + (index + 1) + " of " + items.length}
+    onClose={close} busy={busy}>
     <div className="modal-body stack">
+      {items.length > 1 && <button className="text-btn" disabled={busy} onClick={next}>Next held message</button>}
       <p><strong>{heldReasons[item.reason]}</strong></p>
       <div className="mail-meta">
         <div><span>From</span><b>{mail.sender || "Unverified sender"}</b></div>
@@ -143,12 +160,29 @@ export function HeldMail({ plan, item, save, close }: Props & { item: Held }) {
       </div>
       {mail.body && <div className="mail-letter">{mail.body}</div>}
       {mail.alternative && <div className="mail-letter">{mail.alternative}</div>}
-      <p>Verify it independently. Keeping this aside preserves the original contact and any saved price. If it changes an offer, paste the verified terms into the right conversation first.</p>
+      {!!mail.attachments && <p className="hint">{mail.attachments} attachment(s) left in your mailbox.</p>}
+      {match ? <section className="mail-warning stack">
+        <strong>Could this be from {match.dealer}?</strong>
+        <p>{match.vehicle} · {match.reference}</p>
+        <p>Verify the sender and latest terms using the dealer’s published contact details.
+          Filing pauses the old price for review. Future drafts still go to <b>{match.recipient}</b>.</p>
+        <label className="check-field">
+          <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)}/>
+          <span>I independently verified this sender and car. File this as the latest reply.</span>
+        </label>
+        <button disabled={busy || stale || !verified} className="btn primary" onClick={() => void run(async () => {
+          await save(matchHeld(plan, mail.id, match.listingId));
+          close();
+          visit(match.listingId);
+        })}>File for review</button>
+      </section> : <p>Verify this independently. If it changes an offer, paste the verified terms into the right conversation first.</p>}
+      <p className="hint">Only keep this aside if it has no effect on your offers. Previous prices can return to the comparison.</p>
+      {stale && <Alert>This inbox has changed. Close this message and check the latest copy.</Alert>}
       {error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">
       <button className="btn ghost" disabled={busy} onClick={close}>Decide later</button>
-      <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
+      <button className="btn ghost" disabled={busy || stale} onClick={() => void run(async () => {
         await save(dismissHeld(plan, mail.id)); close();
       })}>Keep aside</button>
     </footer>

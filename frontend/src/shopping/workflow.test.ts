@@ -6,7 +6,7 @@ import { restoreSelection } from "../garage/privacy";
 import { archiveOffer, removeArchivedOffer, removeOffer, restoreOffer } from "../garage/archive";
 import {
   addContact, beginShopping, capture, closeSeller, dismissHeld, draftFor, holdPrice, logOutgoing,
-  markAside, markWithdrawn, pause, recordDraft, resume, setDecision, stop, updateReceipt,
+  markAside, markWithdrawn, matchHeld, matchSuggestion, pause, recordDraft, resume, setDecision, stop, updateReceipt,
 } from "./workflow";
 import type { IncomingMail, Outgoing, Shopping } from "./schema";
 
@@ -155,6 +155,66 @@ describe("one purchase, one dedicated mailbox", () => {
     }
     const stranger = capture(prior, [letter({ sender: "other@unrelated.example" })]);
     expect(holdPrice(stranger.plan, "west")).toBe(false);
+  });
+
+  it("lets a buyer link a verified salesperson without changing the saved recipient, evidence or accepted quote", () => {
+    const prior = setup();
+    const saved = recordDraft(prior, "west", draftFor(prior, "west"));
+    const reply = letter({ sender: "rep@dealer.example", replyTo: "desk@dealer.example" });
+    const batch = capture(saved, [reply]);
+    expect(batch.added).toBe(0);
+    const held = batch.plan.shopping!.held[0];
+    expect(matchSuggestion(batch.plan, held)?.listingId).toBe("west");
+    expect(() => matchHeld(batch.plan, reply.id, "east")).toThrow();
+    const matched = matchHeld(batch.plan, reply.id, "west");
+    expect(matched.shopping!.held).toHaveLength(0);
+    expect(thread(matched).messages[0]).toMatchObject({ ...reply, matchedAt: expect.any(String) });
+    expect(thread(matched).recipient).toBe(seller);
+    expect(thread(matched).draft).toBeUndefined();
+    expect(matched.listings).toEqual(prior.listings);
+    expect(holdPrice(matched, "west")).toBe(true);
+    expect(capture(matched, [{ ...reply, id: crypto.randomUUID() }]).duplicates).toBe(1);
+    expect(() => matchHeld(matched, reply.id, "west")).toThrow();
+    const restored = readBackup(backup(matched));
+    expect(thread(restored).messages).toEqual(thread(matched).messages);
+    expect(thread(restored).recipient).toBe(seller);
+    expect(holdPrice(restored, "west")).toBe(true);
+    expect(() => send(matched, thread(saved).draft)).toThrow();
+  });
+
+  it("honors verified requests to stop from a different sender and preserves the original Message ID", () => {
+    const previous = send(setup(), { messageId: "<request@buyer.example>" });
+    const reply = letter({ sender: "rep@dealer.example", inReplyTo: "<request@buyer.example>", body: "Please stop emailing us." });
+    const { plan } = capture(previous, [reply]);
+    const matched = matchHeld(plan, reply.id, "west");
+    expect(thread(matched).messages[0].messageId).toBe(reply.messageId);
+    expect(thread(matched).optedOut).toBe(true);
+    expect(() => send(matched)).toThrow();
+  });
+
+  it("doesn't accept contradictory routing clues, older mail, ambiguous identity or a repeated message ID as a handoff", () => {
+    const prior = send(setup(), { messageId: "<first@buyer.example>" });
+    const second = { ...listing, dealer: "East", offer: { ...listing.offer, id: "east", reference: "EA99" } };
+    const both = addContact({ ...prior, listings: [listing, second] }, "east", "east@dealer.example");
+    const known = capture(both, [letter({ body: "First price", date: "2027-02-01T00:00:00.000Z" })]).plan;
+    for (const change of [
+      { replyTo: "east@dealer.example" }, { body: "This is for stock EA99", inReplyTo: "<first@buyer.example>" },
+      { body: "Unrelated" }, { date: "2027-01-15T00:00:00.000Z" }, { ambiguous: true },
+      { sender }, { messageId: "<new@dealer.example>" }, { subject: "Delivery failure" },
+      { body: "Stock QT-17 and stock EA99" },
+    ]) {
+      const reply = letter({ sender: "rep@dealer.example", messageId: "<another@dealer.example>", ...change });
+      const { plan } = capture(known, [reply]);
+      expect(matchSuggestion(plan, plan.shopping!.held[0])).toBeUndefined();
+      expect(() => matchHeld(plan, reply.id, "west")).toThrow();
+    }
+  });
+
+  it("keeps conflicting reply references visible even when the message text was repeated", () => {
+    const initial = letter();
+    const batch = capture(setup(), [initial, { ...initial, id: crypto.randomUUID(), inReplyTo: "<other@dealer.example>" }]);
+    expect(batch.held).toBe(1);
+    expect(batch.plan.shopping!.held[0].reason).toBe("conflict");
   });
 
   it("erases the associated messages on permanent removal but keeps them on archive and restore", () => {

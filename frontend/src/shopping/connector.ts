@@ -159,9 +159,10 @@ export function privateMailbox(original: Plan, key: string) {
     const current = mailbox(plan);
     if (!current.cursor || current.more) throw new MailError("check_mail");
     const thread = getThread(recordDraft(plan, listing, draft), listing);
+    const reply = latest(thread);
     return {
       ...account, listing_id: listing, recipient: thread.recipient, subject: draft.subject, body: draft.body,
-      source_id: draft.source, in_reply_to: latest(thread)?.messageId ?? null, cursor: current.cursor,
+      source_id: draft.source, in_reply_to: reply?.matchedAt ? null : reply?.messageId ?? null, cursor: current.cursor,
     };
   }
 

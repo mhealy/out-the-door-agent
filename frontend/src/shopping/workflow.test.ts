@@ -5,7 +5,7 @@ import { reviewOffers } from "../garage/paymentOptions";
 import { restoreSelection } from "../garage/privacy";
 import { archiveOffer, removeArchivedOffer, removeOffer, restoreOffer } from "../garage/archive";
 import {
-  addContact, beginShopping, capture, closeSeller, draftFor, holdPrice, logOutgoing,
+  addContact, beginShopping, capture, closeSeller, dismissHeld, draftFor, holdPrice, logOutgoing,
   markAside, markWithdrawn, pause, recordDraft, resume, setDecision, stop, updateReceipt,
 } from "./workflow";
 import type { IncomingMail, Outgoing, Shopping } from "./schema";
@@ -142,6 +142,21 @@ describe("one purchase, one dedicated mailbox", () => {
     expect(() => send(batch.plan)).toThrow();
   });
 
+  it("holds a changed sender tied to the request, and releases the price only after the buyer checks", () => {
+    const prior = send(setup(), { messageId: "<my-request@buyer.example>" });
+    for (const link of [{ inReplyTo: "<my-request@buyer.example>" }, { replyTo: seller }]) {
+      const mail = letter({ sender: "unverified@dealer.example", body: "This car has sold.", ...link });
+      const batch = capture(prior, [mail]);
+      expect(batch.held).toBe(1);
+      expect(thread(batch.plan).messages).toHaveLength(0);
+      expect(holdPrice(batch.plan, "west")).toBe(true);
+      expect(reviewOffers(batch.plan)[0].quote?.reviewed).toBe(false);
+      expect(holdPrice(dismissHeld(batch.plan, mail.id), "west")).toBe(false);
+    }
+    const stranger = capture(prior, [letter({ sender: "other@unrelated.example" })]);
+    expect(holdPrice(stranger.plan, "west")).toBe(false);
+  });
+
   it("erases the associated messages on permanent removal but keeps them on archive and restore", () => {
     const plan = capture(send(setup()), [letter(), letter({ body: "Earlier terms" })]).plan;
     const archived = archiveOffer(plan, "west", "paused");
@@ -153,6 +168,21 @@ describe("one purchase, one dedicated mailbox", () => {
       expect(erased.shopping?.threads).toEqual([]);
       expect(erased.shopping?.held).toEqual([]);
       expect(JSON.stringify(erased)).not.toContain(seller);
+    }
+  });
+
+  it("removing mail that references two sellers never reinstates the other seller’s held quote", () => {
+    const prior = send(setup(), { messageId: "<west-request@buyer.example>" });
+    const second = { ...listing, dealer: "East", offer: { ...listing.offer, id: "east", reference: "EA99" } };
+    const east = "east@dealer.example";
+    const paired = addContact({ ...prior, listings: [listing, second] }, "east", east);
+    const batch = capture(paired, [letter({ sender: east, inReplyTo: "<west-request@buyer.example>" })]);
+    expect(batch.held).toBe(1);
+    for (const id of ["west", "east"]) {
+      expect(holdPrice(batch.plan, id)).toBe(true);
+      const one = removeOffer(batch.plan, id);
+      expect(one.shopping?.held).toEqual([]);
+      expect(reviewOffers(one)[0].quote?.reviewed).toBe(false);
     }
   });
 

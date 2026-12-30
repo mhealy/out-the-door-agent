@@ -88,10 +88,16 @@ export type Outgoing = z.infer<typeof outgoing>;
 export type Held = z.infer<typeof heldSchema>;
 export type Draft = z.infer<typeof draftSchema>;
 
+export function relatedMail(message: IncomingMail, thread: Thread) {
+  const address = thread.recipient.toLowerCase();
+  return message.sender.toLowerCase() === address || message.replyTo?.toLowerCase() === address ||
+    !!message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo);
+}
+
 export function holdPrice(plan: Plan, id: string) {
   const box = plan.shopping;
   const thread = box?.threads.find((item) => item.listingId === id);
   if (!thread || !box) return false;
   return !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
-    box.held.some(({ message, dismissed }) => !dismissed && message.sender.toLowerCase() === thread.recipient.toLowerCase());
+    box.held.some(({ message, dismissed }) => !dismissed && relatedMail(message, thread));
 }

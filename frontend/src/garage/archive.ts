@@ -1,4 +1,5 @@
-import { offerLimit, type ArchiveReason, type Plan } from "./model";
+import { holdPrice, relatedMail } from "../shopping/schema";
+import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
 
 // Move the original listing intact. In particular, don't change its quote
 // timestamp, fabricate a dealer response or reset a reminder's due date.
@@ -14,26 +15,44 @@ export function archiveOffer(plan: Plan, id: string, reason: ArchiveReason, at =
   };
 }
 
+// A message can refer to two contacts, e.g. a response with a different
+// From address. Deleting it is never confirmation that a price still holds.
+export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
+  const kept = new Set(copy.shopping?.held.map((item) => item.message.id));
+  const dropped = original.shopping?.held.filter(({ message, dismissed }) => !dismissed && !kept.has(message.id)) || [];
+  function recheck(item: Listing): Listing {
+    const id = item.offer.id;
+    const thread = original.shopping?.threads.find((t) => t.listingId === id);
+    if (!thread || !holdPrice(original, id)) return item;
+    if (holdPrice(copy, id) && !dropped.some(({ message }) => relatedMail(message, thread))) return item;
+    const { quote } = item.offer;
+    return {
+      ...item,
+      offer: { ...item.offer, quote: quote && { ...quote, reviewed: false } },
+      ...(item.dealerOption && { dealerOption: { ...item.dealerOption, detached: true as const } }),
+    };
+  }
+  return { ...copy, listings: copy.listings.map(recheck),
+    ...(copy.archive && { archive: copy.archive.map((row) => ({ ...row, listing: recheck(row.listing) })) }) };
+}
+
 // Permanently removing a car must also remove its mail and matching held
 // messages from this local copy. Archiving and restoring keep them intact.
 export function forgetConversation(plan: Plan, id: string): Plan {
   const box = plan.shopping;
   const thread = box?.threads.find((item) => item.listingId === id);
   if (!box || !thread) return plan;
-  const address = thread.recipient.toLowerCase();
-  return { ...plan, shopping: {
+  return protectRemovedEvidence(plan, { ...plan, shopping: {
     ...box,
     threads: box.threads.filter((item) => item !== thread),
-    held: box.held.filter(({ message }) => message.sender.toLowerCase() !== address &&
-      message.replyTo?.toLowerCase() !== address &&
-      !(message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo))),
-  } };
+    held: box.held.filter(({ message }) => !relatedMail(message, thread)),
+  } });
 }
 
 export function removeOffer(plan: Plan, id: string): Plan {
   const listings = plan.listings.filter((item) => item.offer.id !== id);
   if (listings.length === plan.listings.length) throw new Error("This offer is no longer active.");
-  return { ...forgetConversation(plan, id), listings };
+  return forgetConversation({ ...plan, listings }, id);
 }
 
 function withoutArchiveEntry(plan: Plan, id: string): Plan {

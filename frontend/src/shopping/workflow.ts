@@ -2,7 +2,7 @@ import { archiveOffer } from "../garage/archive";
 import { referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
-  addressSchema, draftSchema, incomingSchema, referenceSchema, shoppingSchema,
+  addressSchema, draftSchema, incomingSchema, referenceSchema, relatedMail, shoppingSchema,
   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
 } from "./schema";
 
@@ -21,7 +21,7 @@ export const declined = (thread: Thread) => thread.skipped === (sourceId(thread)
 export const awaiting = (thread: Thread) => submitted(thread).some((item) => item.source === sourceId(thread));
 export const actionableHolds = (box: Shopping) => box.held.filter((item) => !item.dismissed);
 export const concerns = (box: Shopping, thread: Thread) => actionableHolds(box).filter((item) =>
-  sameAddress(item.message.sender, thread.recipient) || ["bounce", "unreadable"].includes(item.reason));
+  relatedMail(item.message, thread) || ["bounce", "unreadable"].includes(item.reason));
 
 export function mailbox(plan: Plan) {
   if (!plan.shopping) throw new Error("Set up this purchase’s inbox first.");

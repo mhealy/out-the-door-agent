@@ -1,5 +1,4 @@
-import { holdPrice } from "../shopping/schema";
-import { forgetConversation } from "./archive";
+import { forgetConversation, protectRemovedEvidence } from "./archive";
 import { activeOption } from "./paymentOptions";
 import { updateListing, type Listing, type Plan } from "./model";
 
@@ -91,18 +90,10 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
   });
   let copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
   if (!plan.shopping) return copy;
-  if (edits.omitMail) delete copy.shopping;
-  else for (const id of removed) copy = forgetConversation(copy, id);
-  // Never let dropping a message resurrect an old price or linked loan.
-  function recheck(item: Listing): Listing {
-    if (!holdPrice(plan, item.offer.id) || holdPrice(copy, item.offer.id)) return item;
-    const { quote } = item.offer;
-    return {
-      ...item,
-      offer: { ...item.offer, quote: quote && { ...quote, reviewed: false } },
-      ...(item.dealerOption && { dealerOption: { ...item.dealerOption, detached: true as const } }),
-    };
+  if (edits.omitMail) {
+    delete copy.shopping;
+    return protectRemovedEvidence(plan, copy);
   }
-  return { ...copy, listings: listings.map(recheck),
-    ...(copy.archive && { archive: copy.archive.map((row) => ({ ...row, listing: recheck(row.listing) })) }) };
+  for (const id of removed) copy = forgetConversation(copy, id);
+  return copy;
 }

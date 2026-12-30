@@ -240,10 +240,17 @@ class Example(BuyerModel):
 class ReadRequest(BuyerModel):
     text: str = Field(min_length=1, max_length=20_000)
     mode: Literal["local", "openai"]
+    keep_supported_fields: StrictBool = False
+
+
+MoneyField = Literal[
+    "selling_price", "claimed_otd", "dealer_fees", "government_fees", "addons"
+]
 
 
 class SuggestedQuote(BuyerModel):
     quote: Quote
+    omitted_fields: list[MoneyField] = Field(default_factory=list, max_length=5)
     advertised_price: Price | None = None
     fine_print: list[str] = Field(default_factory=list)
     restrictions: list[Terms] = Field(default_factory=list)

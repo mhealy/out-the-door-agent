@@ -152,6 +152,7 @@ def test_explicit_ai_errors_are_safe_and_recoverable(reader, failure, status):
     extractor.extract.side_effect = failure
     response = client.post("/buyer/read", json={"mode": "openai", "text": REPLY})
     assert response.status_code == status
+    assert response.headers["cache-control"] == "no-store"
     assert "sensitive" not in response.text
     assert "manually" in response.text
 

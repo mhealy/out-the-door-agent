@@ -65,6 +65,9 @@ class BuyerRoute(APIRoute):
         async def private_response(request: Request):
             try:
                 response = await handle(request)
+            except HTTPException as exc:
+                exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}
+                raise
             except RequestValidationError as exc:
                 response = JSONResponse(
                     status_code=422,
@@ -134,7 +137,11 @@ async def read_quote(request: ReadRequest) -> SuggestedQuote:
         # FastAPI resolves dependencies before validating the request body.
         # Only construct a paid provider for an explicit, valid model request.
         extractor = get_live_quote_extractor()
-        return from_extraction(message, await extractor.extract(message))
+        return from_extraction(
+            message,
+            await extractor.extract(message),
+            keep_supported_fields=request.keep_supported_fields,
+        )
     except QuoteExtractorUnavailableError as exc:
         raise HTTPException(
             503,

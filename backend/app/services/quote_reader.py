@@ -3,13 +3,21 @@
 import re
 from decimal import Decimal
 
-from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote, Terms
+from app.domain.buyer import (
+    Charge,
+    ChargeKind,
+    MoneyField,
+    Quote,
+    SuggestedQuote,
+    Terms,
+)
 from app.domain.evidence import Evidence
 from app.domain.message import DealerMessage
 from app.domain.quote import QuoteExtraction
 from app.providers.quote_extraction import QuoteExtractorOutput
 from app.services.buyer import amount_evidence, amount_fields
 from app.services.evidence_validation import EvidenceValidationError, validate_evidence
+from app.services.quote_recovery import recover_excerpts, remove_conflicts
 from app.services.quote_terms import fine_print
 from app.services.quote_text import (
     SourceFacts,
@@ -94,8 +102,14 @@ def _supported_terms(
 
 
 def from_extraction(
-    message: DealerMessage, output: QuoteExtractorOutput
+    message: DealerMessage,
+    output: QuoteExtractorOutput,
+    *,
+    keep_supported_fields: bool = False,
 ) -> SuggestedQuote:
+    omitted: set[MoneyField] = set()
+    if keep_supported_fields:
+        output = recover_excerpts(message.body, output, omitted)
     citations = validate_evidence(message, output)
     by_id = {item.id: item.excerpt for item in citations}
     facts = output.extraction
@@ -118,17 +132,24 @@ def from_extraction(
                 evidence[field] = item.excerpt
                 break
         else:
+            if keep_supported_fields and field in ("selling_price", "claimed_otd"):
+                omitted.add(field)
+                continue
             raise EvidenceValidationError("The cited text does not contain the value.")
 
     charges = []
-    for group, items in (
-        ("dealer", facts.dealer_fees),
-        ("government", facts.government_fees),
-        ("addon", facts.addons),
+    groups: list[MoneyField] = []
+    for group, field, items in (
+        ("dealer", "dealer_fees", facts.dealer_fees),
+        ("government", "government_fees", facts.government_fees),
+        ("addon", "addons", facts.addons),
     ):
         for item in items:
             excerpt = by_id[item.evidence_id]
             if item.amount is not None and not _supports(excerpt, item.amount, group):
+                if keep_supported_fields:
+                    omitted.add(field)
+                    continue
                 raise EvidenceValidationError(
                     "A cited charge does not contain its amount."
                 )
@@ -150,11 +171,12 @@ def from_extraction(
             else:
                 kind = "dealer" if group == "dealer" else "government"
             evidence[f"charges.{len(charges)}"] = excerpt
+            groups.append(field)
             charges.append(Charge(kind=kind, name=item.name, amount=item.amount))
 
     quote = Quote(
-        selling_price=facts.selling_price,
-        claimed_otd=facts.claimed_otd,
+        selling_price=facts.selling_price if "selling_price" in evidence else None,
+        claimed_otd=facts.claimed_otd if "claimed_otd" in evidence else None,
         charges=charges,
         addons=(
             "none"
@@ -174,6 +196,11 @@ def from_extraction(
     observed = scan_source(message.body)
     _supported_terms(quote, observed, citations, warnings)
     supported = amount_evidence(quote, observed)
+    if keep_supported_fields and (
+        conflicts := amount_fields(quote).keys() - supported.keys()
+    ):
+        remove_conflicts(quote, evidence, groups, conflicts, omitted)
+        supported = amount_evidence(quote, observed)
     if amount_fields(quote).keys() - supported.keys():
         raise EvidenceValidationError("A number conflicts with the surrounding text.")
     # Even a precisely cited "Grand total" may exclude taxes and registration.
@@ -186,6 +213,7 @@ def from_extraction(
         quote.claimed_otd = None
     draft = SuggestedQuote(
         quote=quote,
+        omitted_fields=sorted(omitted),
         reference=facts.vehicle_vin or facts.stock_number or "",
         references=observed.identity.references,
         notes=[
@@ -199,6 +227,15 @@ def from_extraction(
         evidence=evidence,
     )
     apply_fine_print(draft, observed)
+    if omitted:
+        if not amount_fields(quote):
+            raise EvidenceValidationError("No supported amounts remain to review.")
+        # An incomplete extraction needs a fresh buyer decision even if the
+        # remaining numbers add up. Never clear a financing or trade hold.
+        if quote.terms == "cash":
+            quote.terms = "unknown"
+        if "addons" in omitted:
+            quote.addons = "unknown"
     for lines in warnings.values():
         for text in lines[:3]:
             if text not in draft.fine_print:

@@ -6,6 +6,7 @@ import fallback from "@ocr-core/tesseract-core-fallback.wasm?url";
 import english from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
 import { prepareGrid, joinGrid, projectWords } from "./scanGrid";
 import { scanNumbers } from "./scanNumbers";
+import { rowReading, separatedColumns } from "./scanRows";
 import type { ScanMessage } from "./scan";
 
 function report(message: ScanMessage) {
@@ -78,6 +79,22 @@ self.onmessage = async ({ data }: MessageEvent<Blob>) => {
       const text = engine.getText().trim();
       const numbers = text && text.length <= 20_000
         ? scanNumbers(text, engine.getTextBoxes("word"), image.width, image.height) : [];
+      if (!prepared && separatedColumns(text)) {
+        // The engine resets segmentation on load. Ask for one block of
+        // horizontal lines only when a normal scan left a detached column.
+        engine.loadImage(image);
+        engine.setVariable("tessedit_pageseg_mode", "6");
+        const lines = engine.getText().trim();
+        if (lines && lines.length <= 20_000) {
+          const words = engine.getTextBoxes("word");
+          const rows = rowReading(text, lines, words);
+          if (rows) {
+            const anchors = scanNumbers(lines, words, image.width, image.height);
+            report({ status: "done", text: lines, numbers: anchors, rows });
+            return;
+          }
+        }
+      }
       report({ status: "done", text, numbers, rows: 0 });
     } finally {
       engine.destroy();

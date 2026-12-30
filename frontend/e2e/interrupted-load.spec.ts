@@ -97,6 +97,24 @@ test("an interrupted review returns to the same private inbox with no submission
   await expectAccessible(page);
 });
 
+test("a failed purchase editor still allows a local backup and returns to the current offer", async ({ page }) => {
+  const interrupted = await block(page, "PurchaseForm");
+  await save(page);
+  await b(page, "New purchase").click();
+  await expect(dialog(page)).toContainText("Couldn’t open purchase details");
+  await interrupted();
+  await expectAccessible(page);
+  await b(page, "Back to garage").click();
+  await expect(saved(page)).toBeVisible();
+  await page.context().setOffline(true);
+  await b(page, "My garage").click();
+  const download = page.waitForEvent("download");
+  await b(page, "Download backup for Civic").click();
+  const file = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(file.plan.listings[0].offer.quote.source).toBe(quote);
+  await page.context().setOffline(false);
+});
+
 test("a failed offer panel leaves the purchase, original terms and backup available", async ({ page }) => {
   const interrupted = await block(page, "OfferDetails");
   await save(page);

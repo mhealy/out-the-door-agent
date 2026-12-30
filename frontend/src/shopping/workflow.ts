@@ -1,8 +1,9 @@
 import { archiveOffer } from "../garage/archive";
+import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
-  addressSchema, draftSchema, incomingSchema, mailReferences, referenceSchema, relatedMail, shoppingSchema,
+  addressSchema, controlText, draftSchema, incomingSchema, mailReferences, referenceSchema, relatedMail, shoppingSchema,
   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
 } from "./schema";
 
@@ -80,7 +81,7 @@ export function matchingCar(plan: Plan, thread: Thread) {
 // Never send or change an address on the strength of an inbound header. A
 // matching From is a sorting hint only. Date may hold mail, never promote it.
 function route(box: Shopping, thread: Thread | undefined, mail: IncomingMail): Held["reason"] | undefined {
-  if (!mail.body.trim()) return "unreadable";
+  if (!mail.body.trim() && !mail.attachments) return "unreadable";
   if (/^(?:mailer-daemon|postmaster)@/i.test(mail.sender) ||
     /delivery (?:status notification|failure)|undeliverable|returned mail/i.test(mail.subject)) return "bounce";
   if (mail.ambiguous) return "headers";
@@ -95,6 +96,7 @@ function route(box: Shopping, thread: Thread | undefined, mail: IncomingMail): H
 function sameMail(a: IncomingMail, b: IncomingMail) {
   if (a.messageId && b.messageId && a.messageId !== b.messageId) return false;
   if (a.date && b.date && a.date !== b.date) return false;
+  if (a.attachments && (!a.fileKey || a.fileKey !== b.fileKey)) return false;
   return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative &&
     a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo &&
     a.inReplyTo === b.inReplyTo && a.ambiguous === b.ambiguous;
@@ -108,7 +110,7 @@ const removeContact = /^(?:unsubscribe (?:me|us)|(?:remove|take) (?:me|us) (?:fr
 const directStop = /^(?:stop|no more (?:e-?mails?|messages?)|stop sending (?:me |us )?(?:e-?mails?|messages?))(?:,? please)?$/i;
 
 function requestsStop(mail: IncomingMail) {
-  for (const part of [mail.subject, mail.body, mail.alternative ?? ""]) {
+  for (const part of [mail.subject, mail.body, mail.alternative ?? "", mail.fileReview?.text ?? ""]) {
     for (const raw of part.split("\n")) {
       const line = raw.trim().replaceAll("’", "'").replace(/[ \t]+/g, " ");
       if (/^on .{1,180} wrote:$|^-{2,}\s*original message/i.test(line)) break;
@@ -141,6 +143,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
   for (const item of incoming) {
     const mail = incomingSchema.parse({ ...item, decision: "pending" });
     delete mail.matchedAt;
+    delete mail.fileReview;
     const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
     const reason = route(box, thread, mail);
     if (known.some((m) => m.id === mail.id || sameMail(m, mail))) {
@@ -197,6 +200,31 @@ export function matchHeld(plan: Plan, messageId: string, listingId: string) {
   return planSchema.parse({ ...plan, shopping: box });
 }
 
+export function reviewFiles(plan: Plan, id: string, source: string, input: string) {
+  const thread = getThread(plan, id);
+  const mail = pending(thread);
+  const box = mailbox(plan);
+  if (!mail || mail.id !== source || !mail.attachments || !matchingCar(plan, thread) ||
+    mail.alternative || thread.withdrawn || unresolved(thread) || awaiting(thread) ||
+    box.mode === "copy" || box.mode === "practice") {
+    throw new Error("Check the latest email and any conflicting terms first.");
+  }
+  const text = input.trim() ? pastedReply(input).text : "";
+  if (controlText.test(text)) throw new Error("Check the attachment text and remove hidden characters.");
+  if (!text && !mail.body.trim()) throw new Error("Add the missing quote text or keep the email aside.");
+  if ([mail.subject, mail.body, text].filter(Boolean).join("\n\n").length > 20_000) {
+    throw new Error("The combined reply and attachment text exceeds 20,000 characters. Nothing was saved.");
+  }
+  const fileReview = { at: now(), text };
+  const next = { ...mail, fileReview };
+  // A reviewed file cannot open another route or buy another round of mail.
+  return changeThread(plan, id, {
+    messages: thread.messages.map((item) => item.id === source ? next : item),
+    draft: undefined, skipped: undefined,
+    ...(requestsStop(next) && { closed: true, optedOut: true }),
+  });
+}
+
 export function dismissHeld(plan: Plan, id: string) {
   return changeBox(plan, { held: mailbox(plan).held.map((entry) =>
     entry.message.id === id ? { ...entry, dismissed: true } : entry) });
@@ -232,6 +260,8 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (unresolved(thread)) return "Check whether your previous message went out before writing again.";
   if (concerns(box, thread).length) return "Review the held mail first.";
   if (box.more) return "Check the rest of your mail before replying.";
+  const incoming = pending(thread);
+  if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
   if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";
   if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
   if (declined(thread)) return "You set this draft aside.";

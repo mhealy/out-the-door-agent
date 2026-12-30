@@ -28,7 +28,7 @@ function plain(html: string) {
   return parts.join("").split(/\n+/).map((s) => s.trim()).filter(Boolean).join("\n");
 }
 
-export async function decodeMail(data: ArrayBuffer) {
+export async function decodeMail(data: ArrayBuffer, attachmentsOnly = false) {
   const email = await PostalMime.parse(data, {
     forceRfc822Attachments: true, maxRfc822NestingDepth: 0, maxPartCount: 120,
     maxHeadersSize: 100_000, maxNestingDepth: 24,
@@ -38,7 +38,7 @@ export async function decodeMail(data: ArrayBuffer) {
   }
   const text = email.text?.trim().replace(/\r\n?/g, "\n");
   const html = email.html && plain(email.html);
-  if (!email.headers.length || !(text || html)) {
+  if (!email.headers.length || !(text || html || attachmentsOnly && email.attachments.length)) {
     throw new Error("No readable email body. If the quote is attached, open that file in Check a quote.");
   }
   return { email, text, html };

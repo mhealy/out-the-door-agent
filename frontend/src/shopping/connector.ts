@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Plan } from "../garage/model";
 import { apiBase } from "../garage/transport";
+import type { FileBatch } from "./documents";
 import { addressSchema, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
 import {
   capture, changeBox, getThread, latest, logOutgoing, mailbox, now, recordDraft, unresolved, updateReceipt,
@@ -133,6 +134,7 @@ export function privateMailbox(original: Plan, key: string) {
     if (current && current.validity !== result.cursor.validity) throw new MailError("mailbox_changed");
     let last = current?.uid ?? 0;
     const incoming: IncomingMail[] = [];
+    const files: FileBatch = new Map();
     const { importMail } = await import("./email");
     for (const item of result.messages) {
       if (item.uid <= last || item.uid > result.cursor.uid) throw new MailError("malformed");
@@ -140,7 +142,7 @@ export function privateMailbox(original: Plan, key: string) {
       if (item.raw) {
         try {
           const data = Uint8Array.from(atob(item.raw), (letter) => letter.charCodeAt(0));
-          incoming.push(await importMail(data.buffer, account.address));
+          incoming.push(await importMail(data.buffer, account.address, files));
           continue;
         } catch { /* Keep a visible hold without storing unparsed email or attachments. */ }
       }
@@ -151,7 +153,7 @@ export function privateMailbox(original: Plan, key: string) {
     }
     if (result.cursor.uid < last) throw new MailError("malformed");
     const batch = capture(plan, incoming);
-    return { ...batch, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
+    return { ...batch, files, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
   }
 
   function envelope(plan: Plan, listing: string, draft: Draft) {

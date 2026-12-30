@@ -25,8 +25,9 @@ function textProblem(text: string, order: boolean) {
 
 // File, photo and text editing are on-device. Only the quote-specific
 // controls outside this component can ask for a server reading.
-export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy, children, inbox }: {
-  purpose: "quote" | "quick" | "order"; source: string;
+export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy, children, inbox, attachments }: {
+  purpose: "quote" | "quick" | "order" | "mail"; source: string;
+  attachments?: { index: number; file: File }[];
   inbox?: () => void;
   onText: (text: string) => void; onReset: () => void;
   busy: boolean; setBusy: (busy: boolean) => void;
@@ -34,6 +35,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
 }) {
   const order = purpose === "order";
   const instant = purpose === "quick";
+  const mail = purpose === "mail";
   const textBox = useRef<HTMLTextAreaElement>(null);
   const top = order ? null : replyAtTop(source);
   const [thread, setThread] = useState<{ original: string; kept: string } | null>(null);
@@ -113,8 +115,17 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     }
   }
   return <section className="quote-source stack">
+    {mail && attachments?.map(({ index, file }) => {
+      const image = file.type.startsWith("image/");
+      const ext = file.name.split(".").at(-1)?.toUpperCase();
+      return <button key={index} type="button" className="btn tinted" disabled={busy} onClick={() => {
+        if (!source || window.confirm("Replace the text below with this attachment?")) void run(image ? "photo" : "file", file);
+      }}>
+        <ScanText/>{image ? "Scan" : "Read"} attachment {index} · {ext}
+      </button>;
+    })}
     <div className="split">
-      <h3>{order ? "Buyer’s order" : "Written quote"}</h3>
+      <h3>{order ? "Buyer’s order" : mail ? "Saved copy" : "Written quote"}</h3>
       <input ref={file} type="file" hidden accept=".txt,.pdf,text/plain,application/pdf" onChange={(event) => {
         const selected = event.target.files?.[0];
         event.target.value = "";
@@ -135,9 +146,10 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected} order={order}
       dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
     {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the PDF.</p>}
-    <label className="field">{order ? "Order text" : instant ? "Dealer text" : "Dealer text (optional)"}
+    <label className="field">{order ? "Order text" : mail ? "Attachment text" : instant ? "Dealer text" : "Dealer text (optional)"}
       <textarea ref={textBox} rows={instant || order ? 7 : 5} autoComplete="off" spellCheck={false}
-        placeholder={order ? "Paste itemized prices or scan the order." : instant
+        placeholder={order ? "Paste itemized prices or scan the order." :
+        mail ? "Paste all prices and conditions from the attachments or read a file above." : instant
         ? "Paste one dealer reply here, or import a photo or document."
         : "Paste one itemized quote here or enter the figures below."}
         value={source} readOnly={busy} aria-invalid={rejected} onChange={(event) => {

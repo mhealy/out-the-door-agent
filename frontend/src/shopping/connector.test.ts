@@ -76,6 +76,28 @@ it("processes a page as one save and surfaces an oversized message to the buyer"
   expect(mock).toHaveBeenCalledTimes(1);
 });
 
+it("keeps the staged download out of the server ledger and the saved purchase", async () => {
+  const plan = setup();
+  const raw = btoa([
+    "From: " + seller, "To: " + owner, "Subject: Your purchase", "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="abc"', "", "--abc", "Content-Type: text/plain", "",
+    "Stock QT-17 attached.", "--abc", "Content-Type: text/plain", "Content-Disposition: attachment", "",
+    "Confidential quote", "--abc--", "",
+  ].join("\r\n"));
+  const mock = vi.fn().mockResolvedValue(ok({ cursor: { ...cursor, uid: 21 }, more: false,
+    messages: [{ uid: 21, raw }] }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const batch = await api.check(plan);
+  const mail = getThread(batch.plan, id).messages[0];
+  expect(batch.files.get(mail.fileKey!)?.[0].file.size).toBe(18);
+  expect(JSON.stringify(batch.plan)).not.toContain("Confidential");
+  expect(JSON.stringify(mock.mock.calls)).not.toContain("Confidential");
+  await expect(api.prepare(batch.plan, id, draftFor(batch.plan, id))).rejects.toThrow(/attachments/);
+  expect(mock).toHaveBeenCalledTimes(1);
+});
+
+
 it("never follows a new sender, Reply-To or Message-ID after a manual match", async () => {
   const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
     sender: "new@dealer.example", replyTo: "crm@dealer.example", messageId: "<other@dealer.example>",

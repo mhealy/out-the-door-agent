@@ -29,8 +29,14 @@ export function newestSection(body: string) {
   return parts.slice(0, start).join("\n").trim() || null;
 }
 
-export function evidence(mail: IncomingMail, section = false) {
+export function replyBody(mail: IncomingMail, section = false) {
   const body = section ? newestSection(mail.body) : mail.body;
+  if (section && !body) return "";
+  return [body, mail.fileReview?.text].filter(Boolean).join("\n\n");
+}
+
+export function evidence(mail: IncomingMail, section = false) {
+  const body = replyBody(mail, section);
   if (!body) throw new Error("Review the complete dealer reply.");
   return (mail.subject ? mail.subject + "\n\n" : "") + body;
 }
@@ -81,7 +87,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     quote.source !== evidence(mail, reading.section) || check.id !== thread.listingId) {
     return hold("Check the conversation", "The latest reply or the original listing has changed.");
   }
-  const body = (reading.section ? newestSection(mail.body) : mail.body) || "";
+  const body = replyBody(mail, reading.section);
   const key = referenceKey(thread.reference);
   const issues = check.issues.filter((item) => item.code !== "review");
   const codes = issues.map(({ code }) => code);
@@ -95,7 +101,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     ? "This backup was made before all mail was checked. Use the original browser to finish."
     : "Later replies can change this price. Finish checking your inbox first.");
   if (concerns(box, thread).length) return hold("Review held mail", "Check the address and the newest terms first.");
-  if (mail.alternative || mail.attachments) return hold("Check the original email", mail.alternative
+  if (mail.alternative || mail.attachments && !mail.fileReview) return hold("Check the original email", mail.alternative
     ? "The HTML and plain text differ. Check both versions before relying on this price."
     : "An attachment may contain different terms. Check it in your mailbox before using any amount.");
   const words = quote.source.replaceAll("’", "'");
@@ -159,7 +165,7 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
   const mail = pending(thread);
   if (!mail || reading.check.issues.some((issue) =>
     ["expired", "not_started", "history", "identity", "unconfirmed", "currency"].includes(issue.code))) return false;
-  const body = reading.section ? newestSection(mail.body) : mail.body;
+  const body = replyBody(mail, reading.section);
   if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
   const { kind } = decide(plan, thread, reading);
   return (kind === "review" || kind === "clarify") && !!(reading.check.written_lines ||

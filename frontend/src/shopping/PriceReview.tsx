@@ -59,6 +59,9 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
     <p><strong>{thread.vehicle}</strong> · Registration ZIP {mailbox(plan).zip}</p>
     {mail?.matchedAt && <p className="mail-warning">You filed this reply from {mail.sender}.
       Check the original terms at the dealership before relying on the price.</p>}
+    {mail?.fileReview && <p className="mail-warning">{mail.fileReview.text ?
+      "Attachment text checked by you. Verify the transcription, fine print and cover email again." :
+      "You confirmed the attachments do not change the price or terms."}</p>}
     {reading.section && <p className="mail-warning">You selected the top reply. Review the rest of the conversation for terms that still apply.</p>}
   </>;
   const warning = stale && <Alert>Time or purchase details changed. Close this view and review the latest reply.</Alert>;

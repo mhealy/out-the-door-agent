@@ -8,6 +8,8 @@ import { getCapabilities } from "../garage/api";
 import { requiredProducts } from "../garage/decision";
 import { ProductsNotice, TaxNotice } from "../garage/DecisionNotice";
 import type { Plan } from "../garage/model";
+import { onDemand } from "../garage/onDemand";
+import type { FileBatch } from "./documents";
 import { ReviewIssues } from "../garage/QuoteReview";
 import { WrittenRows } from "../garage/WrittenRows";
 import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
@@ -17,13 +19,15 @@ import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention"
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
 import { PriceReview } from "./PriceReview";
-import { correctable, decide, inspect, newestSection, type Decision, type Reading } from "./review";
+import { correctable, decide, evidence, inspect, newestSection, type Decision, type Reading } from "./review";
 import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import {
   awaiting, concerns, declined, draftFor, latest, mailbox, markAside, matchingCar, pending,
   sendBlock, setDecision, submitted, unresolved,
 } from "./workflow";
+
+const FileReview = onDemand("attachment review", () => import("./FileReview"));
 
 const statusText: Record<Outgoing["status"], string> = {
   recorded: "Recorded by you", simulated: "Simulated send", submitted: "Submitted to mail server",
@@ -38,12 +42,16 @@ const decisionText: Record<IncomingMail["decision"], string> = {
 
 export function Original({ mail }: { mail: IncomingMail }) {
   return <>
-    <div className="mail-letter">{mail.body}</div>
+    {mail.body && <div className="mail-letter">{mail.body}</div>}
     {mail.alternative && <>
       <strong>Other version of this email</strong>
       <div className="mail-letter">{mail.alternative}</div>
     </>}
-    {!!mail.attachments && <p className="hint">Attachments left in your mailbox · {mail.attachments}</p>}
+    {mail.fileReview ? <>
+      <strong>{mail.fileReview.text ? "Attachment text checked by you" : "You confirmed no terms in the attachments"}</strong>
+      {mail.fileReview.text && <div className="mail-letter">{mail.fileReview.text}</div>}
+      <p className="hint">{mail.attachments} checked · {dateTimeText(mail.fileReview.at)}</p>
+    </> : !!mail.attachments && <p className="hint">Attachments to check · {mail.attachments}</p>}
     {mail.matchedAt && <p className="hint">Filed by you {dateTimeText(mail.matchedAt)}
       {mail.replyTo && " · Original Reply-To " + mail.replyTo}</p>}
     <p className="hint">{mail.byHand ? "Pasted by you" : "Sender and date are unverified"} · Saved {dateTimeText(mail.receivedAt)}</p>
@@ -85,6 +93,7 @@ type Props = {
   notice: (text: string) => void; add: () => void; end: (retire: boolean) => void;
   unlock: () => void; busy: boolean; next?: () => void;
   summary: CashSummary; checking: boolean; nextReview: boolean;
+  files: FileBatch; saveIncoming: Save;
 };
 
 function VerifySubmission({ api, thread, save, plan, notice }: Props) {
@@ -204,7 +213,8 @@ export function Conversation(props: Props) {
   const local = useQuery(readingQuery(plan, thread, day, isolated));
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, staleTime: 60000,
     enabled: !!mail && !practice, retry: false });
-  const reading = model && mail?.id === model.id && model.day === day && isolated === !!model.section ? model : local.data;
+  const reading = model && mail?.id === model.id && model.day === day && isolated === !!model.section &&
+    model.quote.source === evidence(mail, isolated) ? model : local.data;
   const result = mail && reading && decide(plan, thread, reading);
   const block = sendBlock(plan, thread);
   const sent = submitted(thread);
@@ -217,7 +227,12 @@ export function Conversation(props: Props) {
   const current = matchingCar(plan, thread);
   const wait = props.busy || busy;
   const [proof, setProof] = useState<Reading>();
-  const close = () => { show(undefined); setProof(undefined); };
+  const [documents, reviewDocuments] = useState<IncomingMail>();
+  const close = () => { show(undefined); setProof(undefined); reviewDocuments(undefined); };
+  const canCheckFiles = mail && !practice && box.mode !== "copy" && !mail.alternative &&
+    !awaiting(thread) && !unresolved(thread) && !thread.withdrawn && !!current;
+  const fileButton = canCheckFiles && <button disabled={wait} className={mail.fileReview ? "text-btn" : "btn primary"}
+    onClick={() => reviewDocuments(mail)}>{mail.fileReview ? "Recheck attachments" : "Review attachments"}</button>;
   const compose = canWrite ? <button disabled={wait} className="btn primary" onClick={() => show("compose")}>
     {ready ? saved?.tax ? "Review tax question" : saved?.products ? "Ask about products" : "Review final ask"
       : mail ? "Review follow-up" : "Review request"}<ArrowRight/>
@@ -245,7 +260,17 @@ export function Conversation(props: Props) {
     {thread.withdrawn ? <div className="mail-focus stack">
         <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
       </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
-      : mail ? result && reading ?
+      : mail?.attachments && !mail.fileReview && !mail.alternative ? <section className="mail-focus stack is-held">
+        <span className="mail-eyebrow"><FileText size={16}/>Dealer reply</span>
+        <h3>Check the attachments</h3>
+        <p>The email may leave out prices or conditions from the files. This offer is on hold.</p>
+        {mail.subject && <b>{mail.subject}</b>}
+        <Original mail={mail}/>
+        <div className="button-line">
+          {fileButton}
+          <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>
+        </div>
+      </section> : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
           plan={plan} thread={thread} summary={props.summary}
           review={() => { setProof(reading); show("price"); }}
@@ -289,6 +314,7 @@ export function Conversation(props: Props) {
         {box.phase === "active" && !thread.closed && <div className="mail-letter">{draftFor(plan, id).body}</div>}
         {compose}
       </section>}
+    {mail?.fileReview && fileButton}
     {block && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
     {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
@@ -300,6 +326,8 @@ export function Conversation(props: Props) {
       {props.next && <button className="text-btn" onClick={props.next}>{props.nextReview ? "Next decision" : "Next dealer"}<ArrowRight/></button>}
     </div>
     <HistoryList thread={thread}/>
+    {documents && <FileReview {...props} original={documents} close={close}
+      exit={{ dialog: true, label: "Back to email", back: close }}/>}
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
       question={result?.question ?? saved?.question} api={api} canSend={props.canSend}/>}
     {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}

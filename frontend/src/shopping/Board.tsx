@@ -21,6 +21,7 @@ import {
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
 import { type Command, type PrivateMailbox, type Save, MailError, withControls } from "./connector";
 import { Conversation } from "./Conversation";
+import type { FileBatch } from "./documents";
 import { useMailTask } from "./tasks";
 
 type Props = {
@@ -80,6 +81,10 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const [panel, show] = useState<Panel | undefined>(() => chosen && !practice && box.phase === "active" ? "dealer" : undefined);
   const [snapshot, remember] = useState(plan.revision);
   const [connection, setConnection] = useState<{ api: PrivateMailbox; canSend: boolean }>();
+  // At most one file-bearing batch in memory. No binary data in IndexedDB,
+  // React Query, downloaded backups, global caches or subsequent purchases.
+  const [files, stage] = useState<FileBatch>(new Map());
+  const lock = () => { setConnection(undefined); stage(new Map()); };
   const api = connection?.api;
   const locked = connected && !api;
   const [notice, reportNotice] = useState("");
@@ -127,15 +132,16 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     });
   }
 
-  async function saveIncoming(next: Plan) {
+  async function saveIncoming(next: Plan, incoming?: FileBatch) {
     // Keep the evidence and local stop even if the server is unavailable.
     const saved = await save(next);
+    if (incoming?.size) stage(incoming);
     if (api && mailbox(saved).threads.some((t) => t.closed && !threads.find((prior) => prior.listingId === t.listingId)?.closed)) {
       try {
         await api.syncStops(saved, await api.status());
       } catch {
         setUnsynced(true);
-        setConnection(undefined);
+        lock();
       }
     }
     return saved;
@@ -148,7 +154,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         const status = await api.syncStops(plan, await api.status());
         const batch = await api.check(withControls(plan, status), rescan);
         setConnection({ api, canSend: status.send_enabled });
-        await saveIncoming(batch.plan);
+        await saveIncoming(batch.plan, batch.files);
         reportNotice(batchText(batch));
         setRescan(false);
       } catch (error) {
@@ -156,7 +162,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
           setRescan(true);
           if (!box.more) await save(changeBox(plan, { more: true }));
         }
-        if (error instanceof MailError && error.code === "owner_required") setConnection(undefined);
+        if (error instanceof MailError && error.code === "owner_required") lock();
         throw error;
       }
     });
@@ -185,7 +191,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         {connected && api && <>
           <button className="btn primary" disabled={busy} onClick={checkMail}><RefreshCw size={16}/>
             {rescan ? "Recheck from start" : box.more ? "Check next batch" : "Check mail"}</button>
-          <button className="text-btn" disabled={busy} onClick={() => setConnection(undefined)}><LockKeyhole/>Lock</button>
+          <button className="text-btn" disabled={busy} onClick={lock}><LockKeyhole/>Lock</button>
         </>}
         {(locked || box.mode === "manual" && box.phase !== "stopped") &&
           <button className="btn ghost" disabled={busy} onClick={() => present("unlock")}><Unplug/>{locked ? "Unlock inbox" : "Connect mailbox"}</button>}
@@ -242,7 +248,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         </section>
         <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}/>
       </div>
-      <Conversation key={open.listingId} plan={plan} thread={open} api={api} canSend={!!connection?.canSend}
+      <Conversation key={open.listingId} plan={plan} files={files} saveIncoming={saveIncoming} thread={open} api={api} canSend={!!connection?.canSend}
         summary={summary} checking={!report && !retryCompare} nextReview={!!next && needsAttention(plan, next)}
         save={save} notice={reportNotice} add={() => present("reply")} unlock={() => present("unlock")} busy={busy}
         end={(retire) => present(retire ? "retire" : "close")} next={next ? () => visit(next.listingId) : undefined}/>

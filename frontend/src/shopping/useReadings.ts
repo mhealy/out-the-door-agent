@@ -10,9 +10,9 @@ import { mailbox, matchingCar, pending } from "./workflow";
 export function readingQuery(plan: Plan, thread: Thread, day: string, isolated = false) {
   const mail = pending(thread);
   return queryOptions({
-    queryKey: ["shopping-reading", plan.id, thread.listingId, mail?.id, isolated, day],
+    queryKey: ["shopping-reading", plan.id, thread.listingId, mail?.id, mail?.fileReview?.at, isolated, day],
     queryFn: ({ signal }) => inspect(thread, mail!, signal, isolated),
-    enabled: !!mail && !thread.withdrawn && !!matchingCar(plan, thread),
+    enabled: !!mail && (!mail.attachments || !!mail.fileReview || !!mail.alternative) && !thread.withdrawn && !!matchingCar(plan, thread),
     gcTime: 0, staleTime: Infinity, retry: false,
   });
 }

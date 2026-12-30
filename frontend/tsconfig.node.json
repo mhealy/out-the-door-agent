@@ -13,6 +13,6 @@
     "assistant/**/*.ts", "inventory/**/*.ts", "mailbox/**/*.ts",
     "portable/playwright.config.ts", "portable/tests/**/*.ts",
     "src/garage/financeReport.ts", "src/garage/loanProof.ts", "src/garage/model.ts",
-    "src/shopping/schema.ts"
+    "src/garage/vehicleReference.ts", "src/shopping/schema.ts"
   ]
 }

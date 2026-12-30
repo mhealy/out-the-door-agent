@@ -62,7 +62,10 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     detail: "Finish checking the original mailbox before relying on this price." };
   if (concerns(box, thread).length) return { focus: "check", action: "Review held mail",
     detail: "Verify the sender and message independently before relying on this offer." };
-  if (pending(thread)) {
+  const mail = pending(thread);
+  if (mail?.attachments && !mail.fileReview) return { focus: "check", action: "Check attachments",
+    detail: "Review every file and the cover message for changes to the offer." };
+  if (mail) {
     if (awaiting(thread)) return { focus: "waiting", action: "Waiting for clarification",
       detail: "A follow-up is on record. The prior price remains on hold." };
     const line = replyLine(plan, thread, reading, cash);

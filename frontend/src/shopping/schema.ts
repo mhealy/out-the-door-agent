@@ -34,6 +34,8 @@ export const incomingSchema = z.object({
   messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
   alternative: z.string().max(20_000).optional(),
   attachments: z.number().int().min(0).max(200),
+  fileKey: z.string().length(44).optional(),
+  fileReview: z.object({ text: z.string().max(20_000), at: z.iso.datetime() }).optional(),
   decision: z.enum(["pending", "applied", "ignored", "superseded", "withdrawn"]),
 });
 const heldSchema = z.object({
@@ -79,7 +81,15 @@ export const shoppingSchema = z.object({
   for (const record of records) {
     if (keys.has(record.id)) return false;
     keys.add(record.id);
-    characters += record.body.length + ("alternative" in record ? record.alternative?.length ?? 0 : 0);
+    characters += record.body.length;
+    if ("attachments" in record) {
+      const text = record.fileReview?.text ?? "";
+      characters += (record.alternative?.length ?? 0) + text.length;
+      if (record.decision === "applied" && (record.alternative || record.attachments && !record.fileReview ||
+        !record.body.trim() && !text.trim())) return false;
+      if (record.fileReview && (!record.attachments || !text && !record.body.trim() || controlText.test(text) ||
+        [record.subject, record.body, text].filter(Boolean).join("\n\n").length > 20_000)) return false;
+    }
   }
   return characters <= 2_000_000 && (box.mode !== "copy" || box.phase === "stopped") &&
     (box.mode !== "practice" || box.address.endsWith(".example"));

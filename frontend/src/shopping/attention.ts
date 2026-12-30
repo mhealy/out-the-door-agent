@@ -3,7 +3,7 @@ import { cents, type Plan } from "../garage/model";
 import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
-import { decide, evidence, namesStock, newestSection, type Decision, type Reading } from "./review";
+import { decide, evidence, namesStock, newestSection, replyBody, type Decision, type Reading } from "./review";
 import { uncheckedMail, type Thread } from "./schema";
 import { awaiting, concerns, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
 
@@ -27,7 +27,7 @@ export function leadFor(plan: Plan, thread: Thread, reading: Reading, best?: Ent
   const car = matchingCar(plan, thread);
   const mail = pending(thread);
   if (!mail || !car || !best || decide(plan, thread, reading).kind !== "clarify") return null;
-  const body = reading.section ? newestSection(mail.body) : mail.body;
+  const body = replyBody(mail, reading.section);
   if (!body || !namesStock(body, thread.reference)) return null;
   const entry = { ...car, offer: { ...car.offer, quote: reading.quote }, check: reading.check };
   const lead = cheaperUnresolved(best, entry);
@@ -68,7 +68,9 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision) {
   if (decision?.kind === "hold") return "Check terms";
   if (decision?.kind === "review") return "Review price";
   if (decision?.cashNeeded) return "Cash price needed";
-  if (pending(thread)) return "Review reply";
+  const mail = pending(thread);
+  if (mail?.attachments && !mail.fileReview) return "Check attachments";
+  if (mail) return "Review reply";
   if (thread.closed) return "Closed";
   if (declined(thread)) return "Draft set aside";
   if (latest(thread)?.decision === "applied") return "Price saved";

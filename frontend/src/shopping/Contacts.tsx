@@ -6,6 +6,7 @@ import { referenceKey, vinWarning } from "../garage/vehicleReference";
 import { addressSchema, referenceSchema, type Held, type Thread } from "./schema";
 import { type PrivateMailbox, type Save, hasConnector, mailAllowed, privateMailbox } from "./connector";
 import { useMailTask } from "./tasks";
+import type { FileBatch } from "./documents";
 import { addContact, capture, changeBox, dismissHeld, mailbox, matchHeld, matchSuggestion } from "./workflow";
 import { useQuery } from "@tanstack/react-query";
 
@@ -70,7 +71,9 @@ export function AddDealer({ plan, close, save, focus, visit }: Props & { focus: 
   </Modal>;
 }
 
-export function AddReply({ plan, close, save, thread, notice }: Props & { thread: Thread; notice: (text: string) => void }) {
+export function AddReply({ plan, close, save, thread, notice }: Omit<Props, "save"> & {
+  thread: Thread; notice: (text: string) => void; save: (next: Plan, files?: FileBatch) => Promise<Plan>;
+}) {
   const [text, edit] = useState("");
   const { busy, error, run } = useMailTask();
   const leave = () => { if (!text.trim() || window.confirm("Discard this unsaved reply?")) close(); };
@@ -80,10 +83,11 @@ export function AddReply({ plan, close, save, thread, notice }: Props & { thread
       throw new Error("Select up to 12 .eml files under 8 MB combined.");
     }
     const { importMail, pasteMail } = await import("./email");
+    const documents: FileBatch = new Map();
     const letters = files ? await Promise.all(files.map(async (file) =>
-      importMail(await file.arrayBuffer(), mailbox(plan).address))) : [pasteMail(thread.recipient, text)];
+      importMail(await file.arrayBuffer(), mailbox(plan).address, documents))) : [pasteMail(thread.recipient, text)];
     const batch = capture(plan, letters);
-    await save(batch.plan);
+    await save(batch.plan, documents);
     close();
     notice(batchText(batch));
   }
@@ -102,7 +106,7 @@ export function AddReply({ plan, close, save, thread, notice }: Props & { thread
           if (files.length) void run(() => add(files));
         }}/>
       </label>
-      <p className="hint">Up to 12 emails, 2 MB each. We save the text and contact details in this browser. Attachments stay in your mail app. The app server checks the text using rules. No AI request is made.</p>
+      <p className="hint">Up to 12 emails, 2 MB each and 8 MB combined. We save the text and contact details in this browser. Supported files stay available temporarily on this page. Choose one to read it. The app server checks saved text using rules. No AI request is made.</p>
       {error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">
@@ -160,7 +164,7 @@ function CheckHeld({ plan, items, index, next, visit, save, close }: HeldProps &
       </div>
       {mail.body && <div className="mail-letter">{mail.body}</div>}
       {mail.alternative && <div className="mail-letter">{mail.alternative}</div>}
-      {!!mail.attachments && <p className="hint">{mail.attachments} attachment(s) left in your mailbox.</p>}
+      {!!mail.attachments && <p className="hint">{mail.attachments === 1 ? "One attachment" : mail.attachments + " attachments"}. Check the original before using this message.</p>}
       {match ? <section className="mail-warning stack">
         <strong>Could this be from {match.dealer}?</strong>
         <p>{match.vehicle} · {match.reference}</p>

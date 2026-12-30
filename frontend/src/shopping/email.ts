@@ -1,6 +1,7 @@
 import { addressParser } from "postal-mime";
 import { draftEmail, pastedReply } from "../garage/incoming";
 import { decodeMail } from "../garage/mailReader";
+import { fileKey, stageFiles, type FileBatch } from "./documents";
 import {
   addressSchema, controlText, draftSchema, incomingSchema, messageIdSchema, type Draft, type IncomingMail,
 } from "./schema";
@@ -12,9 +13,9 @@ function safeText(value: string) {
   return value;
 }
 
-export async function importMail(data: ArrayBuffer, owner: string): Promise<IncomingMail> {
+export async function importMail(data: ArrayBuffer, owner: string, files?: FileBatch): Promise<IncomingMail> {
   if (data.byteLength > 2_000_000) throw new Error("Choose a saved email up to 2 MB or paste the reply.");
-  const { email, text, html } = await decodeMail(data);
+  const { email, text, html } = await decodeMail(data, true);
   const headers = (key: string) => email.headers.filter((header) => header.key === key);
   const sender = email.from?.address ?? "";
   const replyTo = email.replyTo?.[0]?.address;
@@ -32,6 +33,7 @@ export async function importMail(data: ArrayBuffer, owner: string): Promise<Inco
     ? safeText(html) : undefined;
   const parsed = incomingSchema.safeParse({
     sender, subject, body, alternative, attachments: email.attachments.length, replyTo,
+    fileKey: email.attachments.length ? await fileKey(data) : undefined,
     ambiguous: ambiguous || undefined, messageId: messageId.data, inReplyTo: parent.data,
     id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending",
     date: Number.isFinite(date) ? new Date(date).toISOString() : undefined,
@@ -39,6 +41,7 @@ export async function importMail(data: ArrayBuffer, owner: string): Promise<Inco
   if (!parsed.success || subject.length + body.length + 2 > 20_000) {
     throw new Error("This email won’t fit. Paste the current reply with its complete terms.");
   }
+  if (files && email.attachments.length) stageFiles(parsed.data.fileKey ?? parsed.data.id, email.attachments, files);
   return parsed.data;
 }
 

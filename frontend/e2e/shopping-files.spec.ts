@@ -410,7 +410,7 @@ test("a second reading previews exactly one scrubbed text and checks the result 
   checks.length = 0;
   await click(page, "Share this text with OpenAI");
   await expect(page.locator(".mail-focus")).toContainText("AI reading");
-  expect(shared).toEqual([{ mode: "openai", text }]);
+  expect(shared).toEqual([{ mode: "openai", text, keep_supported_fields: true }]);
   expect(checks.some((value) => value.includes("dealer@reply.example") && value.includes("$32,400"))).toBe(true);
   await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
   await expect(page.getByRole("button", { name: "Review price" })).toHaveCount(0);

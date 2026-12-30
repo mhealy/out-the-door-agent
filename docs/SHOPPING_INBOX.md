@@ -31,6 +31,12 @@ Choose a purchase or create one in the inbox. Enter a shopping address you own a
 - Check **Confirm deadline** when a reply or a previously saved price needs fresh dates. The comparison uses the UTC calendar day. Date-only end dates include that day. A recognized start or end time puts the offer on hold throughout the corresponding UTC day. The dealer’s local date or cutoff can differ. Verify the terms with the dealer. An older saved draft stays available while you review a new question about timing.
 - Use **Next decision** to move between dealers who need you. A possible withdrawal or request for money, credit or personal details needs human judgment. Do not rely on the reader to catch every request or condition.
 
+### When only part of an AI reading checks out
+
+For an unresolved reply, you can choose **Get a second reading with AI** and review exactly what would be shared. See the privacy details below. If one or more dollar amounts lack support in the message, the app can keep independently cited figures from that same response. **Check the partial AI reading** identifies what was left out. **Correct figures** shows the original alongside the fields that survived. Check all prices, fee types and purchase conditions, then choose **Check my figures**. Adding a price to Compare still requires your approval.
+
+A printed total may include only some costs. Confirm what it covers before using it as an out-the-door price. The app still rejects broken citation links, unsupported vehicle identification and responses without usable numbers after a failed check. It never retries a paid reading automatically. You can return to the rule-based reading at any time.
+
 ### When the quote is attached
 
 **Review attachments** appears on a matched reply, even if the only attachment is a logo. Check who sent it and look at the original before opening any files. The offer stays on hold.

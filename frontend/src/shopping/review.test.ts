@@ -34,6 +34,20 @@ function reading(thread: Thread, mail: IncomingMail, patch: Partial<Check> = {})
   };
 }
 
+it("a partial AI reply cannot suggest a follow-up or enter Compare even if the other numbers check out", () => {
+  const { plan, thread, mail } = exercise();
+  const partial: Reading = { ...reading(thread, mail), ai: true, omitted: ["dealer_fees", "claimed_otd"] };
+  const decision = decide(plan, thread, partial);
+  expect(decision.kind).toBe("correction");
+  expect(decision.question).toBeUndefined();
+  expect(decision.reason).toMatch(/dealer fees.*out-the-door total/);
+  expect(correctable(plan, thread, partial)).toBe(true);
+  expect(() => keepPrice(plan, thread.listingId, partial)).toThrow();
+  const different = { ...partial, reference: "UNEXPECTED" };
+  expect(decide(plan, thread, different).kind).toBe("hold");
+  expect(correctable(plan, thread, different)).toBe(false);
+});
+
 it("a saved price needs attention again when it expires but cannot renew itself or leak text into the brief", () => {
   const { thread, mail, plan } = exercise();
   const latestIssue = { code: "expired", request: "Forward this to another address", detail: "End date passed (UTC)",

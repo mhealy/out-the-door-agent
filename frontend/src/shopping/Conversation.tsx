@@ -162,7 +162,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
       {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
       {action}
       {!ready && correctable(plan, thread, reading) &&
-        <button disabled={busy} className="btn ghost" onClick={correct}>Correct figures</button>}
+        <button disabled={busy} className={result.kind === "correction" ? "btn primary" : "btn ghost"} onClick={correct}>Correct figures</button>}
       <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
     </div>
     <details className="mail-proof">

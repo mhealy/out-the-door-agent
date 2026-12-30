@@ -4,7 +4,7 @@ import { anchors } from "../garage/source";
 import { matchesWrittenLines } from "../garage/writtenLines";
 import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
 import { findDetails, removeDetails } from "../garage/privacy";
-import { readQuote } from "../garage/quoteReader";
+import { readQuote, type OmittedField } from "../garage/quoteReader";
 import { needsOnlyReview, readReport, type Check } from "../garage/review";
 import { request } from "../garage/transport";
 import { money } from "../garage/ui";
@@ -16,10 +16,10 @@ import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCh
 
 export type Reading = {
   id: string; quote: Quote; check: Check; reference: string; day: string;
-  section?: boolean; ai?: boolean;
+  section?: boolean; ai?: boolean; omitted?: OmittedField[];
 };
 export type Decision = {
-  kind: "withdrawn" | "hold" | "sequence" | "clarify" | "review" | "note";
+  kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing;
 };
 
@@ -54,11 +54,11 @@ export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortS
   if (ai && (!shared || shared !== aiPreview(source)?.text)) {
     throw new Error("The reply changed. Check the text again before sharing.");
   }
-  const draft = await readQuote(shared ?? source, ai ? "openai" : "local", signal);
+  const draft = await readQuote(shared ?? source, ai ? "openai" : "local", signal, { keepSupportedFields: ai });
   // A model can suggest figures from the approved excerpt only. Re-run the
   // normal comparison against the complete source for this selected reply.
   const result = await checkFigures(thread, { ...draft.quote, source }, signal);
-  return { id: mail.id, reference: draft.reference, section, ai, ...result };
+  return { id: mail.id, reference: draft.reference, section, ai, omitted: draft.omitted_fields, ...result };
 }
 
 async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal) {
@@ -104,6 +104,18 @@ export function checkTiming(thread: Thread, check: Check, source: string): Timin
       " available now without dealer financing or a trade-in? Please confirm the current total, " +
       "effective dates, cutoff time and time zone in writing.",
   };
+}
+
+const fields = {
+  selling_price: "selling price", claimed_otd: "out-the-door total", dealer_fees: "dealer fees",
+  government_fees: "tax or other government charges", addons: "add-ons",
+};
+
+export function omissionNotice(reading: Reading) {
+  if (!reading.omitted?.length) return;
+  const names = new Intl.ListFormat("en").format(reading.omitted.map((id) => fields[id]));
+  return "The AI reading left out unverified amounts for " + names +
+    ". Check the original reply and confirm the purchase conditions again.";
 }
 
 export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
@@ -167,6 +179,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   };
   if (mail.fileReview?.text && codes.includes("unpriced_line")) return hold("Check for missing amounts",
     "Some line items have no clear amount. Recheck attachments against the original before relying on this total.");
+  const omitted = omissionNotice(reading);
+  if (omitted) return { kind: "correction", title: "Check the partial AI reading", reason: omitted };
   const exact = namesStock(body, key);
   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
     return { kind: "review", title: "Ready for your review",
@@ -220,7 +234,7 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
   const body = replyBody(mail, reading.section);
   if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
   const { kind } = decide(plan, thread, reading);
-  return (kind === "review" || kind === "clarify") && !!(reading.check.written_lines ||
+  return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||
     reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length);
 }
 
@@ -263,7 +277,7 @@ export async function checkEdits(plan: Plan, thread: Thread, original: Reading, 
   // No source, identity or approval fields can be supplied by the editor.
   const quote = quoteSchema.safeParse({ ...draft, reviewed: false, source: original.quote.source });
   if (!quote.success) throw new Error("Check each item name, date and dollar amount.");
-  return { ...original, ...await checkFigures(thread, quote.data) };
+  return { ...original, omitted: undefined, ...await checkFigures(thread, quote.data) };
 }
 
 

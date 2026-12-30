@@ -333,6 +333,49 @@ test("a wrapped permit amount absent from the total blocks ranking and points to
 });
 
 
+test("a partial AI reading needs a correction with the original and cannot take a shortcut to Compare", async ({ page }) => {
+  const shared: Record<string, unknown>[] = [];
+  await page.route("**/api/capabilities", (route) => route.fulfill({ json: { demo_mode: "sample", ai_available: true } }));
+  await page.route("**/buyer/read", async (route) => {
+    const body = route.request().postDataJSON();
+    const response = await route.fetch({ postData: { text: body.text, mode: "local" } });
+    if (body.mode !== "openai") return route.fulfill({ response });
+    shared.push(body);
+    const draft = await response.json();
+    draft.omitted_fields = ["government_fees"];
+    draft.quote.terms = "unknown";
+    await route.fulfill({ json: draft });
+  });
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  const reply = unfamiliarFee + "\n" + noConditions;
+  await paste(page, reply);
+  await page.getByText("Get a second reading with AI", { exact: true }).click();
+  await click(page, "Share this text with OpenAI");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the partial AI reading");
+  await expect(focus).toContainText("government charges");
+  await expect(focus.getByRole("button", { name: /Review price|Review follow-up/ })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await click(page, "Correct figures");
+  const sheet = dialog(page);
+  await expect(sheet).toContainText("government charges");
+  await expect(sheet.getByLabel("Selling price")).toHaveValue("30000");
+  await expect(sheet.getByLabel("Purchase conditions")).toHaveValue("unknown");
+  await click(page, "Add County permit fee · $175");
+  await sheet.getByLabel("Item 4 type").selectOption("government");
+  await sheet.getByLabel("Purchase conditions").selectOption("cash");
+  await click(page, "Check my figures");
+  const save = sheet.getByRole("button", { name: "Add to Compare" });
+  await expect(save).toBeDisabled();
+  await expect(sheet.locator(".quote-text")).toContainText("County permit fee 175");
+  await sheet.getByRole("checkbox").check();
+  await save.click();
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
+  expect(shared).toEqual([{ mode: "openai", text: reply, keep_supported_fields: true }]);
+});
+
 test("correct a missing fee on the original reply, recheck the evidence, then explicitly approve for comparison", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

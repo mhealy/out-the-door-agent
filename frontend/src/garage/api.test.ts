@@ -29,6 +29,16 @@ describe("matching reader responses to what the buyer approved", () => {
     expect(response).toHaveBeenCalledOnce();
   });
 
+  it("keeps partial fields only in a requested AI correction", async () => {
+    supply({ ...good, omitted_fields: ["government_fees"] });
+    await expect(readQuote(source, "local")).rejects.toThrow();
+    await expect(readQuote(source, "openai")).rejects.toThrow();
+    expect((await readQuote(source, "openai", undefined, { keepSupportedFields: true })).omitted_fields)
+      .toEqual(["government_fees"]);
+    supply({ ...good, omitted_fields: ["A dealer-supplied message"] });
+    await expect(readQuote(source, "openai", undefined, { keepSupportedFields: true })).rejects.toThrow();
+  });
+
   it.each([
     { quote: { ...good.quote, source: "Earlier email with private information." } },
     { quote: { ...good.quote, reviewed: true } },

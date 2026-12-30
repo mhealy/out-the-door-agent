@@ -2,7 +2,11 @@ import { z } from "zod";
 import { amountSchema, cents, quoteSchema } from "./model";
 import { request } from "./transport";
 
+const moneyField = z.enum(["selling_price", "claimed_otd", "dealer_fees", "government_fees", "addons"]);
+export type OmittedField = z.infer<typeof moneyField>;
+
 const suggestion = z.object({
+  omitted_fields: z.array(moneyField).max(5).default([]),
   quote: quoteSchema, reference: z.string().max(60), notes: z.array(z.string()),
   advertised_price: amountSchema.refine((amount) => cents(amount) > 0).nullish(),
   references: z.array(z.string().max(60)).max(2).default([]),
@@ -22,14 +26,17 @@ function adMatches(draft: z.infer<typeof suggestion>) {
   return amounts.length === 1 && cents(amounts[0][1].replaceAll(",", "")) === cents(price);
 }
 
-export async function readQuote(text: string, mode: "local" | "openai", signal?: AbortSignal) {
-  const draft = suggestion.parse(await request("/buyer/read", { text, mode }, signal));
+export async function readQuote(text: string, mode: "local" | "openai", signal?: AbortSignal,
+  options?: { keepSupportedFields: boolean }) {
+  const partial = mode === "openai" && options?.keepSupportedFields;
+  const payload = partial ? { text, mode, keep_supported_fields: true } : { text, mode };
+  const draft = suggestion.parse(await request("/buyer/read", payload, signal));
   // Only Pydantic's trimming of surrounding whitespace is expected. Never
   // replace private edits with the server's echo or evidence for another reply.
   const source = draft.quote.source;
   const start = text.indexOf(source);
   const excerpts = [...Object.values(draft.evidence), ...draft.fine_print];
-  if (draft.quote.reviewed || !source || start < 0 || !adMatches(draft) ||
+  if ((!partial && draft.omitted_fields.length) || draft.quote.reviewed || !source || start < 0 || !adMatches(draft) ||
       !/^\p{White_Space}*$/u.test(text.slice(0, start) + text.slice(start + source.length)) ||
       excerpts.some((item) => !item.trim() || !source.includes(item))) {
     throw new Error("Couldn’t verify the reading against this text. Your edits are intact. Please check the quote manually.");

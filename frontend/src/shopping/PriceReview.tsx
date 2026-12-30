@@ -8,7 +8,7 @@ import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
 import { Alert, Modal, money } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import type { Save } from "./connector";
-import { checkEdits, correctable, decide, keepPrice, unfiledCharges, type Reading } from "./review";
+import { checkEdits, correctable, decide, keepPrice, omissionNotice, unfiledCharges, type Reading } from "./review";
 import { EarlierTerms } from "./ReplyEvidence";
 import type { Thread } from "./schema";
 import { useMailTask } from "./tasks";
@@ -66,6 +66,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
     {mail?.fileReview && <p className="mail-warning">{mail.fileReview.text ?
       "Attachment text checked by you. Verify the transcription, fine print and cover email again." :
       "You confirmed the attachments do not change the price or terms."}</p>}
+    {original.omitted?.length ? <p className="mail-warning">{omissionNotice(original)}</p> : null}
     <EarlierTerms thread={thread}/>
     {reading.section && <p className="mail-warning">You selected the top reply. Review the rest of the conversation for terms that still apply.</p>}
   </>;

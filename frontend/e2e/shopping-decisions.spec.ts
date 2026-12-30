@@ -780,6 +780,60 @@ test("a wrapped permit amount absent from the total blocks ranking and points to
 });
 
 
+test("an inspection charge in a pasted chat holds an incomplete price and a false discrepancy", async ({ page }) => {
+  await start(page);
+  await add(page, "Elk Street", "2027 Ridge Sport", "A771");
+  const reply = [
+    "Cash price for stock A771. ZIP 85004.",
+    "Selling price $20,000", "Doc fee $200", "Sales tax $1,400",
+    "[4:21 PM] Alex: DMV title/reg/plates approx 240",
+    "[4:22 PM] Alex: inspection 22",
+    "Cash OTD $21,862",
+    "No required add-ons. No dealer financing or trade required.",
+  ].join("\n");
+  await paste(page, reply);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("The worksheet leaves out $240.00, $22.00");
+  await expect(focus).not.toContainText("The amounts differ");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/label each|each amount/i);
+  await expect(message(page)).not.toHaveValue(/\$262|add up|discrepancy|difference/i);
+  await click(page, "Close");
+  await click(page, "Keep current terms");
+  await click(page, "No change to the offer");
+  await paste(page, reply.replace("$21,862", "$21,600"));
+  await expect(focus).toContainText("The worksheet leaves out $240.00, $22.00");
+  await expect(focus.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
+  await focus.getByText("Read the original reply").click();
+  await expect(focus).toContainText("[4:22 PM] Alex: inspection 22");
+});
+
+test("leaving a checked but unsaved correction keeps the original reply pending", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, unfamiliarFee + "\n" + noConditions);
+  await click(page, "Correct figures");
+  await click(page, "Add County permit fee · $175");
+  await dialog(page).getByLabel("Item 4 type").selectOption("government");
+  await click(page, "Check my figures");
+  await dialog(page).getByRole("checkbox").check();
+  await expect(dialog(page).getByRole("button", { name: "Add to Compare" })).toBeEnabled();
+  let warning = "";
+  page.once("dialog", (event) => {
+    warning = event.type();
+    return event.accept();
+  });
+  await page.reload();
+  expect(warning).toBe("beforeunload");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await expect(page.locator(".mail-focus")).toContainText("The worksheet leaves out $175.00");
+  await click(page, "Correct figures");
+  await expect(dialog(page).getByRole("button", { name: "Add County permit fee · $175" })).toBeEnabled();
+  await expect(dialog(page).getByLabel("Item 4 type")).toHaveCount(0);
+});
+
+
 test("a partial AI reading needs a correction with the original and cannot take a shortcut to Compare", async ({ page }) => {
   const shared: Record<string, unknown>[] = [];
   await page.route("**/api/capabilities", (route) => route.fulfill({ json: { demo_mode: "sample", ai_available: true } }));
@@ -817,7 +871,21 @@ test("a partial AI reading needs a correction with the original and cannot take 
   await expect(save).toBeDisabled();
   await expect(sheet.locator(".quote-text")).toContainText("County permit fee 175");
   await sheet.getByRole("checkbox").check();
+  // A reload while the edit is dirty asks whether to leave. Cancel
+  // that navigation and confirm the edit is still awaiting approval.
+  let warning = "";
+  page.once("dialog", async (event) => {
+    await event.dismiss();
+    warning = event.type();
+  });
+  await page.evaluate(() => location.reload());
+  await expect.poll(() => warning).toBe("beforeunload");
+  await expect(save).toBeEnabled();
   await save.click();
+  // Reload only after the purchase transaction commits. Forcing a
+  // navigation during "Saving price…" can abandon an unsaved edit.
+  await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$32,600");
   expect(shared).toEqual([{ mode: "openai", text: reply, keep_supported_fields: true }]);

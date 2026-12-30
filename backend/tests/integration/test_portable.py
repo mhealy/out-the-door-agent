@@ -1,6 +1,7 @@
 """Compare the local browser adapter with the public buyer API."""
 
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -478,6 +479,48 @@ def test_unrelated_car_and_unit_and_qualified_extras_are_not_confirmations(text)
     assert draft["quote"]["selling_price"] is None
     assert draft["quote"]["addons"] == "unknown"
     assert not draft["reference"]
+
+
+@pytest.mark.parametrize("financing", [False, True])
+@pytest.mark.parametrize("hour", ["", " at 5:00 PM ET"])
+def test_midnight_changes_the_visible_basis_without_guessing_a_seller_time(
+    monkeypatch, financing, hour
+):
+    now = datetime(2027, 1, 16, 23, 59, tzinfo=UTC)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr("app.api.buyer.datetime", Clock)
+    monkeypatch.setattr("app.portable.datetime", Clock)
+    footer = f"I can do this figure through January 16, 2027{hour}."
+    source = text + "\nThe service plan was valid through January 4, 2027. " + footer
+    if financing:
+        source = source.replace(
+            "No financing or trade-in required.", "Dealer financing required."
+        ).replace("cash ", "")
+    read = check("/buyer/read", {"mode": "local", "text": source})
+    offer = {"id": "offer", "quote": read["quote"] | {"reviewed": True}}
+    assert offer["quote"]["expires_on"] == "2027-01-16"
+    request = {"offers": [offer]}
+    before = check("/buyer/compare", request)["results"][0]
+    if hour:
+        assert before["rank"] is before["finance_price"] is None
+        issue = next(i for i in before["issues"] if i["code"] == "deadline")
+        assert "UTC" in issue["detail"] and issue["excerpts"] == [footer]
+    elif financing:
+        assert before["finance_price"] == "27125"
+    else:
+        assert before["rank"] == 1
+    now = datetime(2027, 1, 17, 0, 1, tzinfo=UTC)
+    after = check("/buyer/compare", request)["results"][0]
+    assert after["status"] == "expired"
+    assert after["rank"] is after["finance_price"] is None
+    issue = next(i for i in after["issues"] if i["code"] == "expired")
+    assert "2027-01-16" in issue["detail"] and "2027-01-17" in issue["detail"]
+    assert "UTC" in issue["detail"] and issue["excerpts"] == [footer]
 
 
 def test_a_payment_option_is_an_estimate_with_the_same_two_sources_in_both_editions():

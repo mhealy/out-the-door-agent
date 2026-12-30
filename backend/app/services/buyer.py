@@ -296,10 +296,12 @@ def _check(
             missing_amounts,
         )
     if valid_through is not None and valid_through < today:
+        basis = "Written" if findings.expires_on == valid_through else "Buyer-entered"
         issue(
             "expired",
-            "The written quote has expired.",
-            "Please confirm a current total and how long it is valid.",
+            f"{basis} end date {valid_through} is before the comparison date "
+            f"{today} (UTC). Check the dealer’s local cutoff before ruling this offer out.",
+            "Is the same total still available? Please confirm the end date, cutoff time and time zone.",
         )
     elif findings.starts_on and today < findings.starts_on:
         issue(
@@ -312,6 +314,22 @@ def _check(
             "deadline",
             "The written start date is unclear. Ask for a dated offer before comparing.",
             "What are the exact start and end dates for this price?",
+        )
+    elif findings.timed_start and findings.starts_on == today:
+        issue(
+            "deadline",
+            f"The comparison date {today} (UTC) matches a written start time. "
+            "Verify the price is already available.",
+            "Is this offer already available? Please confirm the start time and time zone.",
+            findings.excerpts.get("not_started"),
+        )
+    elif findings.timed_end and findings.expires_on == today:
+        issue(
+            "deadline",
+            f"The comparison date {today} (UTC) matches a written cutoff with a time. "
+            "Verify a current offer before relying on this price.",
+            "Is this quote still available? Please confirm the end date, cutoff time and time zone.",
+            findings.excerpts.get("expired"),
         )
     elif findings.unclear_deadline and quote.expires_on is None:
         issue(

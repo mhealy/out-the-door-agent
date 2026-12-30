@@ -54,11 +54,21 @@ _RELATIVE = re.compile(
     r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2})\b",
     re.IGNORECASE,
 )
+# Keep the clock attached to the date in the same price clause. Never
+# borrow hours from a different sentence or infer a dealer time zone.
+_CLOCK = (
+    r"(?:noon|midnight|close(?: of business)?|eod|"
+    r"\d{1,2}(?::\d\d)? ?[ap]\.?m\.?|\d{1,2}:\d\d)"
+)
+_ZONE = r"(?:[a-z]{2,4}|(?:eastern|central|mountain|pacific)(?: (?:standard|daylight))? time)"
 _CALENDAR = re.compile(
-    r"\s*(?:at (?:noon|midnight|\d{1,2}(?::\d\d)? ?[ap]\.?m\.?)(?: [a-z]{2,4})? )?"
+    rf"\s*(?P<time>(?:at )?{_CLOCK}(?: {_ZONE})? )?"
     r"(?:(?:on\b|is\b|[:=-])\s*)?"
-    rf"({_DAY})\b",
+    rf"(?P<day>{_DAY})\b",
     re.IGNORECASE,
+)
+_CLOCK_AFTER = re.compile(
+    rf",? (?:(?:at |by )?{_CLOCK}|at \d{{1,2}}(?!%|\.\d))\b", re.IGNORECASE
 )
 _PRODUCT_DATE = re.compile(
     r"\b(?:warranty|coverage|roadside assistance|registration|insurance|inspection|"
@@ -91,21 +101,23 @@ class PriceWindow:
     end: date | None = None
     first_excerpt: str = ""
     last_excerpt: str = ""
+    timed_start: bool = False
+    timed_end: bool = False
     unclear_start: bool = False
     unclear: list[str] = field(default_factory=list)
 
-    def begins(self, day: date | None, excerpt: str) -> None:
+    def begins(self, day: date | None, excerpt: str, *, timed: bool = False) -> None:
         if not day:
             self.unclear_start = True
             self.unclear.append(excerpt)
-        elif self.start is None or day > self.start:
-            self.start, self.first_excerpt = day, excerpt
+        elif self.start is None or day > self.start or (day == self.start and timed):
+            self.start, self.first_excerpt, self.timed_start = day, excerpt, timed
 
-    def ends(self, day: date | None, excerpt: str) -> None:
+    def ends(self, day: date | None, excerpt: str, *, timed: bool = False) -> None:
         if not day:
             self.unclear.append(excerpt)
-        elif self.end is None or day < self.end:
-            self.end, self.last_excerpt = day, excerpt
+        elif self.end is None or day < self.end or (day == self.end and timed):
+            self.end, self.last_excerpt, self.timed_end = day, excerpt, timed
 
 
 def price_window(source: DealerText) -> PriceWindow:
@@ -115,12 +127,21 @@ def price_window(source: DealerText) -> PriceWindow:
         prefix = source.normal[max(0, match.start() - 55) : match.start()]
         return bool(_PRODUCT_DATE.search(prefix))
 
+    def has_time(match: re.Match[str] | None) -> bool:
+        return bool(
+            match and (match["time"] or _CLOCK_AFTER.match(source.normal, match.end()))
+        )
+
     window = PriceWindow()
     for dates in _WINDOW.finditer(source.normal):
         if not product(dates):
             excerpt = source.excerpt(dates)
             window.begins(_day(dates["first"]), excerpt)
-            window.ends(_day(dates["last"]), excerpt)
+            window.ends(
+                _day(dates["last"]),
+                excerpt,
+                timed=bool(_CLOCK_AFTER.match(source.normal, dates.end())),
+            )
     for dates in _ONE_DAY.finditer(source.normal):
         prefix = source.normal[max(0, dates.start() - 60) : dates.start()]
         if product(dates) or re.search(
@@ -138,8 +159,9 @@ def price_window(source: DealerText) -> PriceWindow:
             continue
         match = _CALENDAR.match(source.normal, cue.end())
         window.begins(
-            _day(match[1]) if match else None,
+            _day(match["day"]) if match else None,
             source.excerpt(cue, match.end() if match else None),
+            timed=has_time(match),
         )
     for cue in _SHORT_END.finditer(source.normal):
         prefix = source.normal[max(0, cue.start() - 70) : cue.start()]
@@ -148,16 +170,21 @@ def price_window(source: DealerText) -> PriceWindow:
         match = _CALENDAR.match(source.normal, cue.end())
         if match or _RELATIVE.match(source.normal, cue.end()):
             window.ends(
-                _day(match[1]) if match else None,
+                _day(match["day"]) if match else None,
                 source.excerpt(cue, match.end() if match else None),
+                timed=has_time(match),
             )
     for cue in _DEADLINE.finditer(source.normal):
         if product(cue):
             continue
         match = _CALENDAR.match(source.normal, cue.end())
-        day = _day(match[1]) if match else None
+        day = _day(match["day"]) if match else None
         wording = cue[0].lower()
         if day and wording.endswith("before") and not wording.endswith("or before"):
             day = day - timedelta(days=1) if day > date.min else None
-        window.ends(day, source.excerpt(cue, match.end() if match else None))
+        window.ends(
+            day,
+            source.excerpt(cue, match.end() if match else None),
+            timed=has_time(match),
+        )
     return window

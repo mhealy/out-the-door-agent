@@ -30,6 +30,8 @@ class FinePrint:
     unclear_start: bool = False
     expires_on: date | None = None
     unclear_deadline: bool = False
+    timed_start: bool = False
+    timed_end: bool = False
     partial_total: str | None = None
     estimate_only: bool = False
     cost_topic: CostTopic | None = None
@@ -244,6 +246,7 @@ def _deadlines(source: DealerText, report: FinePrint) -> None:
     window = price_window(source)
     report.starts_on, report.expires_on = window.start, window.end
     report.unclear_start = window.unclear_start
+    report.timed_start, report.timed_end = window.timed_start, window.timed_end
     if window.start:
         report.record("not_started", window.first_excerpt)
     if window.end:

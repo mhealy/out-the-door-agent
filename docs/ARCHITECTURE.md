@@ -242,8 +242,11 @@ clause or attached to the offer or amount. Financing through a bank and
 service hours are different uses of these phrases. An unresolved end can
 return `input=expires_on` on its issue. This lets the buyer explicitly
 supply a date and recheck the worksheet. It cannot clear an uncertain
-start or extend an earlier deadline. The check uses UTC dates and makes
-no claim about availability at a particular local hour.
+start or extend an earlier deadline. Date-only offers use inclusive UTC
+calendar dates. If the written terms attach a specific hour to the start or
+end date, that boundary day needs a current quote. A saved approval also
+expires by the next UTC day. The app can withhold an offer early in the
+dealer’s local day. It never infers the dealer’s time zone.
 
 Missing values remain distinct from zero. An offer can have multiple issues
 and specific suggested follow-ups.

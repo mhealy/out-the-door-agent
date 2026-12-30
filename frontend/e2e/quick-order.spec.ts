@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { expectAccessible, printedText } from "./inspection";
 
 const b = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -25,13 +25,41 @@ async function compare(page: Page) {
   await expect(f(page, "Buyer’s order total")).toBeEmpty();
 }
 
-test("a single temporary quote reveals equal and opposite changes without a garage", async ({ page }) => {
+async function startPrivateOrder(page: Page) {
   await start(page);
-  const posts: string[] = [];
-  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  const posts: Request[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r); });
   await compare(page);
   expect(posts).toHaveLength(1);
-  expect(posts[0]).toContain('"reviewed":true');
+
+  // The ID exists before any order entry and can contain the digits of a price.
+  // Pin it and check the whole request, including the destination, on every recheck.
+  const id = posts[0].postDataJSON().offers[0].id;
+  expect(id).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/);
+  const endpoint = new URL("/api/buyer/compare", page.url()).href;
+  function expectQuoteOnly(request: Request, reviewed: boolean) {
+    expect(request.url()).toBe(endpoint);
+    expect(request.postDataJSON()).toStrictEqual({
+      offers: [{
+        id, reference: "PS415", advertised_price: null,
+        quote: {
+          source: quote, selling_price: "27100", claimed_otd: "29500", reviewed,
+          charges: [
+            { kind: "dealer", name: "Doc fee", amount: "175" },
+            { kind: "government", name: "tax, title and registration", amount: "2225" },
+          ],
+          addons: "none", terms: "cash", expires_on: null,
+        },
+      }],
+      budget: null,
+    });
+  }
+  expectQuoteOnly(posts[0], true);
+  return { posts, expectQuoteOnly };
+}
+
+test("a single temporary quote reveals equal and opposite changes without a garage", async ({ page }) => {
+  const { posts, expectQuoteOnly } = await startPrivateOrder(page);
   await expect(f(page, "Dealer name")).toHaveCount(0);
   await f(page, "Buyer’s order total").fill("29500");
   await f(page, "VIN or stock number on order").fill("PS415");
@@ -64,14 +92,12 @@ test("a single temporary quote reveals equal and opposite changes without a gara
   await b(page, "Check figures").click();
   await expect(b(page, "Check buyer’s order")).toBeVisible();
   await expect(b(page, "Resume order check")).toHaveCount(0);
-  expect(posts.join("")).not.toMatch(/Protection package|1330|895/);
+  expect(posts).toHaveLength(2);
+  expectQuoteOnly(posts[1], false);
 });
 
 test("temporary order capture stays local, survives a cancelled replacement and can lead into saving", async ({ page }) => {
-  await start(page);
-  await compare(page);
-  const posts: string[] = [];
-  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  const { posts, expectQuoteOnly } = await startPrivateOrder(page);
   await b(page, "Read an order").click();
   await f(page, "Order text").fill("Private buyer note\nOTD $30,455.55");
   await b(page, "Find amounts").click();
@@ -85,7 +111,7 @@ test("temporary order capture stays local, survives a cancelled replacement and 
   page.once("dialog", (d) => d.accept());
   await page.keyboard.press("Escape");
   await expect(f(page, "Buyer’s order total")).toHaveValue("30455.55");
-  expect(posts).toEqual([]);
+  expect(posts).toHaveLength(1);
   await b(page, "Save quote").click();
   await expect(dialog(page)).toContainText("Order entries");
   await f(page, "Dealer name").fill("East Motors");
@@ -96,7 +122,8 @@ test("temporary order capture stays local, survives a cancelled replacement and 
   await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
   await expect(f(page, "Buyer’s order total")).toHaveValue("30455.55");
   await expect(page.locator("main")).toContainText("$955.55 above");
-  expect(posts.join("")).not.toMatch(/30455|30,455|Private buyer/);
+  expect(posts).toHaveLength(2);
+  expectQuoteOnly(posts[1], true);
   await page.reload();
   await expect(f(page, "Buyer’s order total")).toBeEmpty();
 });

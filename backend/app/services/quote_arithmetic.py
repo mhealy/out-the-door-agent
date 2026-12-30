@@ -49,6 +49,13 @@ _CHARGE = re.compile(
     r"tire|battery|protective coating|tint|accessories|vin etch(?:ing)?|assessment|"
     r"required (?:package|protection|add ons?|products?)|dealer prep|delivery charge|freight)\b"
 )
+# These labels describe an amount in a pricing column, not its tax
+# treatment. Use whole labels so the abbreviation in a stock reference
+# or a conditional alternative can't turn into a cost.
+_ITEM = re.compile(
+    r"(?:(?:az|arizona) vlt|(?:ca|california) (?:vlf|tif)|"
+    r"dealer (?:processing|conveyance|documentation)|electronic filing|dmv processing)"
+)
 _LIST = {"msrp", "m.s.r.p.", "list price", "sticker price", "retail list price"}
 _DISCOUNT = re.compile(
     r"(?:(?:dealer |store |manufacturer |factory )?(?:discount|savings|rebate)|"
@@ -116,7 +123,9 @@ def _kind(label: str, negative: bool):
         return "price"
     if _TOTAL.fullmatch(label):
         return "total"
-    if _CHARGE.search(label) and not _DISALLOW.search(label):
+    if _ITEM.fullmatch(label) or (
+        _CHARGE.search(label) and not _DISALLOW.search(label)
+    ):
         return "charge"
     return None
 
@@ -186,7 +195,7 @@ def possible_fee(text: str, start: int) -> bool:
     may be optional, estimated or already reflected elsewhere.
     """
     label = _RATE.sub("", _cell_label(text, start))
-    return bool(_CHARGE.search(label)) and not re.search(
+    return bool(_ITEM.fullmatch(label) or _CHARGE.search(label)) and not re.search(
         r"[$0-9]|\b(?:phone|zip|vin|stock|year|rebate|discount|credit|waived)\b", label
     )
 
@@ -278,8 +287,11 @@ def unpriced_rows(source: str) -> list[str]:
         if len(text) > 90 or "\n" in text:
             continue
         label = _NUMBERED.sub("", text).rstrip(" .·…:=-–—").casefold()
-        if _CHARGE_LABEL.fullmatch(" ".join(label.split())) or _TIMED_TAG.fullmatch(
-            label
+        words = " ".join(label.split())
+        if (
+            _CHARGE_LABEL.fullmatch(words)
+            or _ITEM.fullmatch(words)
+            or _TIMED_TAG.fullmatch(label)
         ):
             missing.append(text)
             if len(missing) == 3:
@@ -287,7 +299,38 @@ def unpriced_rows(source: str) -> list[str]:
     return missing
 
 
+# Recognize the *whole* row. Merely finding a date or postal code is
+# insufficient when a pasted header shares a row with a price.
+_STREET_ADDRESS = re.compile(
+    r"(?:address: )?\d{1,6} [a-z][a-z .'-]{0,65} "
+    r"(?:st|street|rd|road|ln|lane|avenue|ave|dr|drive|hwy|highway|blvd|"
+    r"boulevard|parkway|pkwy|pike|way|court|ct|plaza)\.?,? "
+    r"[a-z][a-z .'-]{0,49},? [a-z]{2} \d{5}(?:-\d{4})?"
+    r"(?: (?:(?:tel|phone):? )?(?:\(?[2-9]\d{2}\)?[. -]?\d{3}[.-]\d{4}))?",
+    re.IGNORECASE,
+)
+_ODOMETER = re.compile(
+    r"(?:odometer:? )?(?:\d{1,6}|\d{1,3},\d{3}) (?:miles|mi\.?)", re.IGNORECASE
+)
+_RECORD = r"(?:quote|proposal|deal|worksheet) *(?:#|no\.?|id|number) *:? *(?=[a-z\d-]*\d)[a-z\d-]{1,24}"
+_DAY = (
+    r"(?:20\d{2}-[01]?\d-[0-3]?\d|[01]?\d[/-][0-3]?\d[/-](?:20)?\d\d|"
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+    r"aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) [0-3]?\d,? 20\d\d)"
+)
+_DATED_RECORD = re.compile(
+    rf"(?:{_RECORD}|(?:{_RECORD} |buyer['’]?s order )?(?:quote )?(?:date:? )?{_DAY})",
+    re.IGNORECASE,
+)
+
+
 def _metadata(text: str) -> bool:
+    if len(text) <= 220:
+        header = " ".join(text.split())
+        if _DATED_RECORD.fullmatch(header) or _ODOMETER.fullmatch(header):
+            return True
+        if _STREET_ADDRESS.fullmatch(header):
+            return not (_HAS_AMOUNT.search(header) or _CHARGE.search(header.casefold()))
     # Only treat formatted dates or phone numbers as metadata when no other
     # amount or charge could be hidden by removing the line.
     without_contact = _CONTACT.sub("", text)

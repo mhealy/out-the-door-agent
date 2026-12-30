@@ -565,6 +565,33 @@ test("a quick quote can confirm the dealer's printed total without treating a ba
 });
 
 
+test("a dealer address and quote ID leave an unfamiliar state fee available for buyer confirmation", async ({ page }) => {
+  await start(page);
+  await add(page, "Lark Motors", "2027 Alder Cove", "AJ543");
+  const reply = [
+    "744 Red Willow Drive, Mesa, AZ 85201   (480) 555-0107",
+    "Quote #QC-421   Date 01/03/2027", unfamiliarFee.replace("County permit fee", "AZ VLT"), noConditions,
+  ].join("\n");
+  await paste(page, reply);
+  const sum = page.getByRole("region", { name: "Written line check" });
+  await expect(sum).toContainText("Printed rows add up");
+  await sum.getByText("Show 6 written rows").click();
+  await expect(sum).toContainText("Line 6 · Added");
+  await expect(sum).toContainText("AZ VLT 175");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,600");
+  await click(page, "Correct figures");
+  await click(page, "Add AZ VLT · $175");
+  await expect(dialog(page).getByLabel("Item 4 type")).toHaveValue("unknown");
+  await dialog(page).getByLabel("Item 4 type").selectOption("government");
+  await click(page, "Check my figures");
+  await expect(dialog(page).getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await expect(dialog(page).locator(".quote-text")).toContainText("Quote #QC-421");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
+});
+
+
 test("a wrapped permit amount absent from the total blocks ranking and points to both lines", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

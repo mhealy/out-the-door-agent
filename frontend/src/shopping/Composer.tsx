@@ -123,6 +123,9 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
         <div><span>To</span><b>{thread.recipient}</b></div>
         <div><span>Car</span><b>{thread.vehicle} · {thread.reference}</b></div>
       </div>
+      {api && canSend && !thread.outgoing.length && !thread.messages.length &&
+        <p className="hint">Verify the recipient first. <b>Check before sending</b> locks this dealer address.
+          Nothing goes out until you approve.</p>}
       <label className="field">Subject<input required maxLength={200} value={draft.subject}
         onChange={(e) => { edit({ ...draft, subject: e.target.value }); setDownloaded(false); }}/></label>
       {suggestion && suggestion !== initial.draft.body && (usingSaved || draft.body === suggestion) &&

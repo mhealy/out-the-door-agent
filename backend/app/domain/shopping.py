@@ -185,4 +185,5 @@ class MailStatus(Record):
     send_enabled: bool
     phase: Phase
     closed: list[str]
+    pinned: list[str]
     receipts: list[Receipt]

@@ -30,6 +30,10 @@ def reply_to(accepted, imap, smtp):
     response["Subject"] = "Re: " + sent["Subject"]
     expiry = (datetime.now(UTC) + timedelta(days=6)).strftime("%B %d, %Y")
     if number == 1:
+        assert sent["To"] == "west@dealer.example"
+        assert [s.lower() for s in smtp.commands if s.lower().startswith("rcpt ")] == [
+            "rcpt to:<west@dealer.example>"
+        ]
         assert "CC445" in sent.get_content()
         terms = (
             "No trade-in required. This price isn’t available without dealer financing."

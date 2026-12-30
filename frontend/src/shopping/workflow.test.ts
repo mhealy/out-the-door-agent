@@ -8,6 +8,7 @@ import {
   addContact, beginShopping, capture, closeSeller, dismissHeld, draftFor, holdPrice, logOutgoing,
   markAside, markWithdrawn, matchHeld, matchSuggestion, pause, recordDraft, resume, setDecision, stop, updateReceipt,
 } from "./workflow";
+import { canCorrectEmail, correctEmail } from "./addresses";
 import type { IncomingMail, Outgoing, Shopping } from "./schema";
 
 const listing = {
@@ -42,6 +43,50 @@ function send(plan: Plan, patch: Partial<Outgoing> = {}) {
     ...draft, id: crypto.randomUUID(), at: new Date().toISOString(), status: "recorded", ...patch,
   });
 }
+
+describe("correct an unused contact", () => {
+  const other = "shop@third.example";
+  it("keeps an unsent draft but never redirects earlier mail, holds, or a stopped contact", async () => {
+    const plan = setup();
+    const draft = { ...draftFor(plan, "west"), body: "Please confirm line by line." };
+    const saved = recordDraft(plan, "west", draft);
+    const fixed = await correctEmail(saved, other, "west");
+    expect(thread(fixed).recipient).toBe(other);
+    expect(thread(fixed).draft).toEqual(draft);
+    expect((await correctEmail(saved, other)).shopping!.address).toBe(other);
+    expect(thread(saved).recipient).toBe(seller);
+    for (const started of [send(plan), capture(plan, [letter()]).plan, closeSeller(plan, "west"),
+      stop(plan), pause(plan), capture(plan, [letter({ sender: other })]).plan]) {
+      expect(canCorrectEmail(started)).toBe(false);
+      await expect(correctEmail(started, other, "west")).rejects.toThrow();
+      await expect(correctEmail(started, other)).rejects.toThrow();
+    }
+  });
+
+  it("will not reuse an address or take one from the held pile", async () => {
+    const plan = setup();
+    await expect(correctEmail(plan, seller.toUpperCase())).rejects.toThrow();
+    for (const address of [sender, seller, "wrong", " ", other + "," + seller]) {
+      await expect(correctEmail(plan, address, "west")).rejects.toThrow();
+    }
+    const { plan: stranger } = capture(plan, [letter({ sender: other, subject: "", body: "Hello" })]);
+    await expect(correctEmail(stranger, other, "west")).rejects.toThrow();
+  });
+
+  it("a connected dealer needs a fresh server check, with no account changes or pinned contacts", async () => {
+    const plan = setup("connected");
+    const ok = { address: sender, send_enabled: true, phase: "active" as const, closed: [], pinned: [], receipts: [] };
+    await expect(correctEmail(plan, other)).rejects.toThrow();
+    await expect(correctEmail(plan, other, "west")).rejects.toThrow();
+    for (const state of [{ ...ok, pinned: undefined }, { ...ok, address: other }, { ...ok, closed: ["west"] },
+      { ...ok, phase: "paused" as const }, { ...ok, pinned: ["west"] }]) {
+      await expect(correctEmail(plan, other, "west", async () => state)).rejects.toThrow();
+    }
+    const fixed = await correctEmail(plan, other, "west", async () => ok);
+    expect(thread(fixed).recipient).toEqual(other);
+    expect(fixed.shopping!.address).toEqual(sender);
+  });
+});
 
 describe("one purchase, one dedicated mailbox", () => {
   it("keeps contact and original evidence on reload, ignores unknown secrets in backups and detaches a connected copy", () => {

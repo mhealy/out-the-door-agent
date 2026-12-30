@@ -658,6 +658,20 @@ def test_expired_or_abandoned_tickets_do_not_authorize_delivery(mailbox):
     assert not provider.calls
 
 
+def test_only_listing_ids_identify_pinned_contacts_even_after_discard(mailbox):
+    client, provider, *_ = mailbox
+    bind(client)
+    assert client.post("/shopping/status", json=ACCOUNT).json()["pinned"] == []
+    ticket = preview(client)
+    decision = {**ACCOUNT, "id": ticket["id"], "decision": "discard"}
+    assert client.post("/shopping/resolve", json=decision).is_success
+    status = client.post("/shopping/status", json=ACCOUNT)
+    assert status.json()["pinned"] == [MAIL["listing_id"]]
+    assert not status.json()["receipts"]
+    assert MAIL["recipient"] not in status.text
+    assert not provider.calls
+
+
 def test_pin_the_destination_limit_rounds_and_never_accept_a_reused_source(mailbox):
     client, provider, *_ = mailbox
     bind(client)

@@ -24,6 +24,7 @@ import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
 import { aiPreview, correctable, decide, evidence, inspect, newestSection, type Decision, type Reading } from "./review";
 import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
+import { AddressEdit } from "./AddressEdit";
 import { useMailTask } from "./tasks";
 import {
   awaiting, concerns, declined, draftFor, latest, mailbox, markAside, matchingCar, pending,
@@ -241,7 +242,9 @@ export function Conversation(props: Props) {
       <div>
         <h2>{thread.dealer}</h2>
         <p>{thread.vehicle} · <b>{thread.reference}</b></p>
-        <p className="hint">{thread.recipient}</p>
+        <p className="hint">{thread.recipient}{" "}
+          <AddressEdit plan={plan} id={id} api={api} disabled={wait} save={save} notice={notice}/>
+        </p>
       </div>
       {!practice && box.mode !== "copy" && <button disabled={wait} className="btn ghost" onClick={props.add}>
         <MessageSquarePlus/>Add reply

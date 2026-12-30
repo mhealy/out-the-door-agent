@@ -20,6 +20,7 @@ import {
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
 import { type Command, type PrivateMailbox, type Save, checkBatches, MailError, maxBatches, withControls } from "./connector";
+import { AddressEdit } from "./AddressEdit";
 import { Conversation } from "./Conversation";
 import type { FileBatch } from "./documents";
 import { useMailTask } from "./tasks";
@@ -199,7 +200,8 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       <div className="mail-source">
         <div className="mail-symbol">{connected ? <MailCheck/> : <Inbox/>}</div>
         <div>
-          <b>{box.address}</b>
+          <b>{box.address}</b>{" "}
+          <AddressEdit plan={plan} disabled={busy} save={save} notice={reportNotice}/>
           <p>{practice ? "Practice · No real email" : connected ? locked ? "Mailbox locked" : connection?.canSend ?
             "Connected · Approval required" : "Connected · Read only" : box.mode === "copy" ? "Restored mail history" :
               "Saved emails & drafts"} · ZIP {box.zip}</p>

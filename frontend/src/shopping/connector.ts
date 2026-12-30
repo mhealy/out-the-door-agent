@@ -15,6 +15,7 @@ const receipt = ticket.extend({
 const status = z.object({
   address: addressSchema, send_enabled: z.boolean(), phase: z.enum(["active", "paused", "stopped"]),
   closed: z.array(z.string()), receipts: z.array(receipt),
+  pinned: z.array(z.string()).optional(), // Older servers can still read mail. Require this for edits.
 });
 const wireMail = z.object({ uid: z.number().int().positive(), raw: z.string().max(2_700_000).nullable() });
 const page = z.object({

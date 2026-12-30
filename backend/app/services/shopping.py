@@ -61,13 +61,13 @@ class MailLedger:
     def status(self) -> MailStatus:
         with self.store.db.begin():
             account = self.store.account()
+            contacts = self.store.contacts()
             return MailStatus(
                 address=self.account.address,
                 send_enabled=self.send_enabled,
                 phase=account.phase,
-                closed=[
-                    item.listing_id for item in self.store.contacts() if item.closed
-                ],
+                closed=[item.listing_id for item in contacts if item.closed],
+                pinned=[item.listing_id for item in contacts],
                 receipts=[
                     self.receipt(item)
                     for item in self.store.proposals()

@@ -38,6 +38,44 @@ async function review(page: Page) {
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
 
+test("correct an unused account or dealer and recheck the recipient before logging a sent request", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await click(page, "Review request");
+  await message(page).fill("Please send your complete price.");
+  await click(page, "Save draft");
+
+  await click(page, "Edit shopping email");
+  await dialog(page).getByLabel("New email address").fill("car@inbox.example");
+  await expect(dialog(page).getByRole("button", { name: "Save address" })).toBeDisabled();
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Save address");
+  await expect(page.locator(".mail-account")).toContainText("car@inbox.example");
+
+  await click(page, "Edit dealer email");
+  await expect(dialog(page)).toContainText("AJ543@dealer.example");
+  await dialog(page).getByLabel("New email address").fill("car@inbox.example");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Save address");
+  await expect(dialog(page)).toContainText("already belongs");
+  await dialog(page).getByLabel("New email address").fill("porter@dealer.example");
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+  await dialog(page).getByRole("checkbox").check();
+  await expectAccessible(page);
+  await click(page, "Save address");
+  await expect(page.locator(".mail-party")).toContainText("porter@dealer.example");
+  await page.reload();
+  await click(page, "Review request");
+  await expect(dialog(page)).toContainText("car@inbox.example");
+  await expect(dialog(page)).toContainText("porter@dealer.example");
+  await expect(message(page)).toHaveValue("Please send your complete price.");
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Edit (dealer|shopping) email/ })).toHaveCount(0);
+});
+
 test("a buyer can review another held message and file a verified salesperson reply without redirecting mail", async ({ page }) => {
   await start(page);
   await add(page, "West Motors", "2027 Alder Cove", "QT-17");

@@ -142,6 +142,8 @@
 .mail-comparison p { color: #def3e9; margin-top: 6px; font-size: 14px; }
 .mail-page .mail-comparison .text-btn { color: #d3fedb; }
 .mail-thread { padding: var(--mail-pad); display: grid; gap: 22px; }
+.mail-page .mail-address-edit { min-height: 30px; gap: 4px; padding: 2px 5px; font-size: 13px; vertical-align: middle; }
+.mail-page .mail-address-edit svg { width: 13px; height: 13px; }
 .mail-party { align-items: flex-start; }
 .mail-party h2 { font-size: clamp(23px, 2vw, 29px); }
 .mail-party p { margin-top: 5px; }

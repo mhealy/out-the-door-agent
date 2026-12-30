@@ -16,6 +16,7 @@ Only the messages and contacts are scripted. The regular rule-based reader, pric
 
 Choose a purchase or create one in the inbox. Enter a shopping address you own and the registration ZIP. Before adding a dealer, verify its address independently. Use one car and one dealer address per conversation. A dealer reply cannot change the destination.
 
+- To fix a typo, choose **Edit** beside an unused address. You can correct the shopping account before pairing or adding messages. For a dealer, verify the address on the dealer’s own site before the first contact. A reply, related held mail, a stop, or choosing **Check before sending** locks the contact even if you cancel a preview. With a connected inbox, unlock first. Read saved drafts again and replace any files you downloaded with the old address.
 - **Review request** lets you edit the subject and text. **Save draft** keeps it locally. **Set aside** skips it. A saved draft does not authorize delivery.
 - With two or more requests or clarification drafts ready, choose **Review drafts** from the dealer list. Check one dealer at a time. Open **Read the reply behind this draft** to see the source and any checked attachment text. Each submission still needs a separate review and approval. Closing the review leaves the remaining dealers untouched.
 - **Download draft** creates an addressed, unsent `.eml`. Mail apps vary in their support for unsent files. Check the account and recipient in your mail app or copy the text. Use **I sent it myself** only for a message you already sent.

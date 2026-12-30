@@ -7,12 +7,12 @@ const button = (p: Page, name: string) => p.getByRole("button", { name, exact: t
 const dialog = (p: Page) => p.getByRole("dialog");
 const thread = (p: Page, name: string) => p.getByRole("button", { name: new RegExp("^Open " + name) });
 
-async function add(page: Page, dealer: string, stock: string) {
+async function add(page: Page, dealer: string, stock: string, address = dealer.toLowerCase() + "@dealer.example") {
   await button(page, "Add dealer").click();
   await dialog(page).getByLabel("Dealer name", { exact: true }).fill(dealer);
   await dialog(page).getByLabel("Vehicle", { exact: true }).fill("2027 Alder Cove");
   await dialog(page).getByLabel("Stock number or VIN", { exact: true }).fill(stock);
-  await dialog(page).getByLabel("Dealer email", { exact: true }).fill(dealer.toLowerCase() + "@dealer.example");
+  await dialog(page).getByLabel("Dealer email", { exact: true }).fill(address);
   await button(page, "Save contact").click();
   await expect(thread(page, dealer)).toHaveAttribute("aria-pressed", "true");
 }
@@ -49,7 +49,7 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await page.getByLabel("Shopping email", { exact: true }).fill(owner);
   await page.getByLabel("Registration ZIP", { exact: true }).fill("85004");
   await button(page, "Start shopping inbox").click();
-  await add(page, "West", "CC445");
+  await add(page, "West", "CC445", "typo@dealer.example");
   await button(page, "Connect mailbox").click();
   await dialog(page).getByLabel("Private inbox key").fill("wrong-key");
   await dialog(page).getByRole("checkbox").check();
@@ -57,7 +57,22 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(page, "Pair mailbox").click();
   await button(page, "Check mail").click();
   await expect(page.getByText("No new mail.", { exact: true })).toBeVisible();
+  await expect(button(page, "Edit shopping email")).toHaveCount(0);
+  const edit = async (newAddress: string) => {
+    await button(page, "Edit dealer email").click();
+    await dialog(page).getByLabel("New email address").fill(newAddress);
+    await dialog(page).getByRole("checkbox").check();
+    await button(page, "Save address").click();
+  };
+  await edit("west@dealer.example");
+  await expect(page.locator(".mail-party")).toContainText("west@dealer.example");
   await prepare(page);
+  await button(page, "Close").click();
+  await edit("alternate@dealer.example");
+  await expect(dialog(page)).toContainText("The server has locked this contact");
+  await button(page, "Cancel").click();
+  await prepare(page);
+  await expect(dialog(page)).toContainText("west@dealer.example");
   expect(requests).toEqual([]);
   // Editing a reviewed preview must not carry the confirmation forward.
   await button(page, "Edit").click();

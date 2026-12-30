@@ -165,6 +165,13 @@
 .mail-proof { font-size: 14px; border-top: 1px solid #173d301c; padding-top: 10px; }
 .mail-proof > summary { color: #15544b; font-weight: 700; padding-block: 5px; }
 .mail-proof[open] > summary { margin-bottom: 10px; }
+.mail-omissions {
+  background: #eef7f3; color: var(--deep); border-radius: 14px; padding: 15px;
+  gap: 9px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere;
+}
+.mail-omissions .btn { justify-content: flex-start; text-align: left; white-space: normal; }
+
+
 .mail-letter {
   background: white; padding: 16px 18px; color: #304942; border: 1px solid var(--line); border-radius: 12px;
   white-space: pre-wrap; font-size: 14.5px; line-height: 1.58; overflow-wrap: anywhere; max-height: 24rem; overflow: auto;

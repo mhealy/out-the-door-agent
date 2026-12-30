@@ -1,4 +1,6 @@
-import { planSchema, type Plan, type Quote } from "../garage/model";
+import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
+import { anchors } from "../garage/source";
+import { matchesWrittenLines } from "../garage/writtenLines";
 import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
 import { readQuote } from "../garage/quoteReader";
 import { needsOnlyReview, readReport, type Check } from "../garage/review";
@@ -9,7 +11,7 @@ import type { Thread, IncomingMail } from "./schema";
 import { changeThread, concerns, getThread, mailbox, matchingCar, pending } from "./workflow";
 
 export type Reading = {
-  id: string; quote: Quote; check: Check; reference: string;
+  id: string; quote: Quote; check: Check; reference: string; day: string;
   section?: boolean; ai?: boolean;
 };
 export type Decision = {
@@ -35,12 +37,17 @@ export function evidence(mail: IncomingMail, section = false) {
 
 export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, ai = false): Promise<Reading> {
   const draft = await readQuote(evidence(mail, section), ai ? "openai" : "local", signal);
-  // Use the saved reference, never a different vehicle suggested by the dealer.
-  const offer = { id: thread.listingId, advertised_price: null, reference: thread.reference, quote: draft.quote };
-  const offers = [offer];
+  const result = await checkFigures(thread, draft.quote, signal);
+  return { id: mail.id, reference: draft.reference, section, ai, ...result };
+}
+
+async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal) {
+  // Keep the clock for this tab separate from the server's eligibility date.
+  const day = new Date().toISOString().slice(0, 10);
+  const offers = [{ id: thread.listingId, advertised_price: null, reference: thread.reference, quote }];
   const data = await request("/buyer/compare", { offers }, signal);
   const check = readReport(data, offers).results[0];
-  return { id: mail.id, quote: draft.quote, reference: draft.reference, check, section, ai };
+  return { day, quote, check };
 }
 
 const retired = /\b(?:sold(?! as[ -]is)|no longer available|withdrawn|off the table|disregard (?:the|our|that) (?:quote|price))\b/i;
@@ -61,6 +68,9 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const box = mailbox(plan);
   const car = matchingCar(plan, thread);
   const { quote, check } = reading;
+  if (reading.day !== new Date().toISOString().slice(0, 10)) {
+    return hold("Recheck this reply", "A new day has started. Check the current terms before comparing.");
+  }
   if (!mail || mail.id !== reading.id || !car || thread.withdrawn ||
     quote.source !== evidence(mail, reading.section) || check.id !== thread.listingId) {
     return hold("Check the conversation", "The latest reply or the original listing has changed.");
@@ -133,6 +143,60 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     question,
   };
 }
+
+export function correctable(plan: Plan, thread: Thread, reading: Reading) {
+  const mail = pending(thread);
+  if (!mail || reading.check.issues.some((issue) =>
+    ["expired", "not_started", "history", "identity", "unconfirmed", "currency"].includes(issue.code))) return false;
+  const body = reading.section ? newestSection(mail.body) : mail.body;
+  if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
+  const { kind } = decide(plan, thread, reading);
+  return (kind === "review" || kind === "clarify") && !!(reading.check.written_lines ||
+    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length);
+}
+
+// Only propose an amount that starts on a different source line from
+// every existing charge. Two unrelated fees can share exactly the same cents.
+export function unfiledCharges({ check, quote }: Reading, current = quote.charges): Charge[] {
+  const table = check.written_lines;
+  if (!table || !matchesWrittenLines(quote, table)) return [];
+  const links = anchors(quote.source, check.evidence, check.evidence_locations);
+  if (!links) return [];
+  const candidates = table.lines.filter((line) => line.kind === "charge");
+  const used = new Set<number>();
+  for (const [index, charge] of quote.charges.entries()) {
+    if (charge.kind === "credit") continue;
+    const link = links.find((item) => item.field === "charges." + index);
+    if (!link || !charge.amount) return [];
+    const number = quote.source.slice(0, link.start).trimStart().split("\n").length;
+    const row = candidates.find((line) => line.number === number);
+    if (!row || used.has(number) || cents(row.amount) !== cents(charge.amount)) return [];
+    used.add(number);
+  }
+  const options = candidates.flatMap(({ number, text, token, amount }) => {
+    if (used.has(number)) return [];
+    const name = text.replace(token, "").replace(/^[\s.:·…=–—-]+|[\s.:·…=–—-]+$/g, "");
+    return name.length > 0 && name.length <= 120 ? [{ kind: "unknown" as const, name, amount }] : [];
+  });
+  // If a buyer already entered this price under a different label, the
+  // remaining amount could correspond to either row. Don't suggest one.
+  const named = (name: string) => current.some((c) => c.name.trim().toLowerCase() === name.toLowerCase());
+  return options.filter(({ name, amount }) => {
+    if (named(name)) return false;
+    const matching = (charges: Charge[]) => charges.filter((c) =>
+      c.amount && amountSchema.safeParse(c.amount).success && cents(c.amount) === cents(amount)).length;
+    return matching(current) <= matching(quote.charges) + matching(options.filter((c) => named(c.name)));
+  });
+}
+
+export async function checkEdits(plan: Plan, thread: Thread, original: Reading, draft: Quote) {
+  if (!correctable(plan, thread, original)) throw new Error("Reopen the latest reply to check your edits.");
+  // No source, identity or approval fields can be supplied by the editor.
+  const quote = quoteSchema.safeParse({ ...draft, reviewed: false, source: original.quote.source });
+  if (!quote.success) throw new Error("Check each item name, date and dollar amount.");
+  return { ...original, ...await checkFigures(thread, quote.data) };
+}
+
 
 export function keepPrice(plan: Plan, id: string, reading: Reading) {
   const thread = getThread(plan, id);

@@ -8,7 +8,7 @@ import { getCapabilities } from "../garage/api";
 import { requiredProducts } from "../garage/decision";
 import { ProductsNotice, TaxNotice } from "../garage/DecisionNotice";
 import type { Plan } from "../garage/model";
-import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
+import { ReviewIssues } from "../garage/QuoteReview";
 import { WrittenRows } from "../garage/WrittenRows";
 import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
@@ -16,7 +16,8 @@ import { Composer } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
-import { decide, inspect, keepPrice, newestSection, type Decision, type Reading } from "./review";
+import { PriceReview } from "./PriceReview";
+import { correctable, decide, inspect, newestSection, type Decision, type Reading } from "./review";
 import type { IncomingMail, Outgoing, Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import {
@@ -86,36 +87,6 @@ type Props = {
   summary: CashSummary; checking: boolean; nextReview: boolean;
 };
 
-function PriceReview({ plan, thread, reading, save, close, notice }: Props & { reading: Reading; close: () => void }) {
-  const [checked, confirm] = useState(false);
-  const [revision] = useState(plan.revision);
-  const { busy, error, run } = useMailTask();
-  const previous = matchingCar(plan, thread)?.offer.quote?.claimed_otd;
-  return <Modal title="Check the written price" eyebrow={thread.dealer + " · " + thread.reference}
-    onClose={close} busy={busy} wide>
-    <div className="modal-body stack offer-detail">
-      <p><strong>{thread.vehicle}</strong> · Registration ZIP {mailbox(plan).zip}</p>
-      {pending(thread)?.matchedAt && <p className="mail-warning">You filed this reply from {pending(thread)?.sender}.
-        Check the original terms at the dealership before relying on the price.</p>}
-      {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
-      {reading.section && <p className="mail-warning">You selected the top reply. Review the rest of the conversation for terms that still apply.</p>}
-      <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
-      <label className="check-field">
-        <input type="checkbox" checked={checked} onChange={(e) => confirm(e.target.checked)}/>
-        <span>I checked the car, ZIP, figures, conditions and dates against the latest reply. This is the current cash quote.</span>
-      </label>
-      {plan.revision !== revision && <Alert>New information arrived. Close this view and review the latest reply.</Alert>}
-      {error && <Alert>{error}</Alert>}
-    </div>
-    <footer className="modal-actions">
-      <button className="btn ghost" disabled={busy} onClick={close}>Back</button>
-      <button className="btn primary" disabled={busy || !checked || plan.revision !== revision} onClick={() => void run(async () => {
-        await save(keepPrice(plan, thread.listingId, reading)); close(); notice("Price saved. Compare will recheck it against your other offers.");
-      })}><Check/>Add to Compare</button>
-    </footer>
-  </Modal>;
-}
-
 function VerifySubmission({ api, thread, save, plan, notice }: Props) {
   const { run, busy, error } = useMailTask();
   const [choice, choose] = useState<Resolution>();
@@ -152,10 +123,10 @@ function VerifySubmission({ api, thread, save, plan, notice }: Props) {
   </section>;
 }
 
-function DecisionCard({ result, reading, mail, action, review, retire, aside, isolate, complete, ai, askAI, busy, plan, thread, summary }: {
+function DecisionCard({ result, reading, mail, action, review, correct, retire, aside, isolate, complete, ai, askAI, busy, plan, thread, summary }: {
   plan: Plan; thread: Thread; summary: CashSummary;
   result: Decision; reading: Reading; mail: IncomingMail; action: React.ReactNode;
-  review: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
+  review: () => void; correct: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
   ai: boolean; askAI: () => void; busy: boolean;
 }) {
   const ready = result.kind === "review";
@@ -189,6 +160,8 @@ function DecisionCard({ result, reading, mail, action, review, retire, aside, is
       {ready && <button disabled={busy} className="btn primary" onClick={review}><FileText/>Review price</button>}
       {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
       {action}
+      {!ready && correctable(plan, thread, reading) &&
+        <button disabled={busy} className="btn ghost" onClick={correct}>Correct figures</button>}
       <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
     </div>
     <details className="mail-proof">
@@ -221,7 +194,7 @@ export function Conversation(props: Props) {
   const box = mailbox(plan);
   const practice = box.mode === "practice";
   const locked = box.mode === "connected" && !api;
-  const [modal, show] = useState<"compose" | "price" | "aside">();
+  const [modal, show] = useState<"compose" | "price" | "edit" | "aside">();
   const [section, setSection] = useState<string>();
   const [model, setModel] = useState<Reading>();
   const { run, busy, error } = useMailTask();
@@ -231,7 +204,7 @@ export function Conversation(props: Props) {
   const local = useQuery(readingQuery(plan, thread, day, isolated));
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, staleTime: 60000,
     enabled: !!mail && !practice, retry: false });
-  const reading = model && mail?.id === model.id && isolated === !!model.section ? model : local.data;
+  const reading = model && mail?.id === model.id && model.day === day && isolated === !!model.section ? model : local.data;
   const result = mail && reading && decide(plan, thread, reading);
   const block = sendBlock(plan, thread);
   const sent = submitted(thread);
@@ -274,7 +247,8 @@ export function Conversation(props: Props) {
       : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
           plan={plan} thread={thread} summary={props.summary}
-          review={() => { setProof(reading); show("price"); }} retire={() => props.end(true)}
+          review={() => { setProof(reading); show("price"); }}
+          correct={() => { setProof(reading); show("edit"); }} retire={() => props.end(true)}
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
           complete={() => { setModel(undefined); setSection(undefined); }}
           ai={!practice && !!capabilities.data?.ai_available} askAI={() => void run(async () => {
@@ -323,7 +297,7 @@ export function Conversation(props: Props) {
     <HistoryList thread={thread}/>
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
       question={result?.question ?? saved?.question} api={api} canSend={props.canSend}/>}
-    {modal === "price" && proof && <PriceReview {...props} reading={proof} close={close}/>}
+    {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">
         <p>Only continue if this message doesn’t change the car, price, availability or conditions. The saved price may return to the ranking.</p>

@@ -3,7 +3,7 @@ import { blankQuote } from "../garage/model";
 import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
 import { cashSummary, draftQueue, leadFor, nextDecision, priceChange, sellerStatus } from "./attention";
-import { decide, keepPrice, type Reading, newestSection } from "./review";
+import { decide, keepPrice, type Reading, newestSection, correctable, unfiledCharges } from "./review";
 import { capture, draftFor, getThread, latest, markAside, now } from "./workflow";
 import type { IncomingMail, Thread } from "./schema";
 
@@ -24,7 +24,7 @@ const base: Check = {
 };
 function reading(thread: Thread, mail: IncomingMail, patch: Partial<Check> = {}): Reading {
   return {
-    id: mail.id, reference: thread.reference,
+    id: mail.id, reference: thread.reference, day: now().slice(0, 10),
     quote: { ...blankQuote(), terms: "cash", addons: "none", selling_price: "28320", claimed_otd: "30500",
       charges: [{ kind: "dealer", name: "Doc", amount: "225" },
         { kind: "government", name: "Government", amount: "1955" }],
@@ -50,6 +50,64 @@ it("starts a clean fictional exercise whose prices require a real review", () =>
   expect(() => simulate({ ...open, shopping: { ...open.shopping!, mode: "manual" } },
     thread.listingId, draftFor(open, open.shopping!.threads[0].listingId))).toThrow();
 });
+
+it("rejects an old check even when its message, dealer and all numbers still match", () => {
+  const { plan, thread, mail } = exercise();
+  const stale = { ...reading(thread, mail), day: "2000-01-01" };
+  expect(decide(plan, thread, stale).kind).toBe("hold");
+  expect(correctable(plan, thread, stale)).toBe(false);
+  expect(() => keepPrice(plan, thread.listingId, stale)).toThrow();
+});
+
+it("keeps manual corrections for a specific current vehicle with a written price", () => {
+  const { plan, thread, mail } = exercise();
+  const check = reading(thread, mail);
+  expect(correctable(plan, thread, check)).toBe(true);
+  for (const body of ["Stock HW402 sold.", "Good afternoon.", "Stock OTHER123. OTD $30,500.",
+    "Stock HW402. Please provide your phone for this $30,500 offer.", "Our OTD is $30,500."]) {
+    const changed = { ...mail, body };
+    const seller = { ...thread, messages: [changed] };
+    expect(correctable(plan, seller, reading(seller, changed)), body).toBe(false);
+  }
+  for (const code of ["expired", "not_started", "history", "identity", "unconfirmed", "currency"]) {
+    const blocked = reading(thread, mail, { issues: [{ code, detail: "Hold", request: null }] });
+    expect(correctable(plan, thread, blocked), code).toBe(false);
+  }
+});
+
+it("offers only missing charge rows, distinguishing matching amounts by their exact evidence", () => {
+  const { thread, mail } = exercise();
+  const check = reading(thread, mail);
+  const text = ["💬", "Vehicle price $30,000", "Safety check $250", "$250 .... Doc fee", "Additional discount -$50", "Total $30,450"];
+  const quote = { ...check.quote, source: text.join("\n"), selling_price: "30000", claimed_otd: null,
+    charges: [{ name: "Doc fee", amount: "250.00", kind: "dealer" as const }] };
+  const written: Check["written_lines"] = {
+    printed: "30450", sum: "30450", difference: "0",
+    lines: [
+      { number: 2, kind: "price", amount: "30000", text: text[1], token: "$30,000" },
+      { number: 3, kind: "charge", amount: "250", text: text[2], token: "$250" },
+      { number: 4, kind: "charge", amount: "250", text: text[3], token: "$250" },
+      { number: 5, kind: "credit", amount: "50", text: text[4], token: "$50" },
+      { number: 6, kind: "total", amount: "30450", text: text[5], token: "$30,450" },
+    ],
+  };
+  const location = Array.from(text.slice(0, 3).join("\n")).length + 1;
+  const result = { ...check, quote, check: { ...check.check, written_lines: written, evidence: { "charges.0": "$250" },
+    evidence_locations: { "charges.0": { start: location, labeled: true } } } };
+  const more = unfiledCharges(result);
+  expect(more).toEqual([{ name: "Safety check", amount: "250", kind: "unknown" }]);
+  const retyped = { name: "Inspection", amount: "250.0", kind: "government" as const };
+  expect(unfiledCharges(result, [...quote.charges, retyped])).toEqual([]);
+  const none = { ...result, quote: { ...quote, charges: [] } };
+  expect(unfiledCharges(none, more).map((v) => v.name)).toEqual(["Doc fee"]);
+  expect(unfiledCharges(none, [retyped])).toEqual([]);
+  expect(unfiledCharges({ ...result, quote: { ...quote, charges: [] } }).map((v) => v.name))
+    .toEqual(["Safety check", "Doc fee"]);
+  expect(unfiledCharges({ ...result, quote: { ...quote, charges: [...quote.charges, ...more] } })).toEqual([]);
+  expect(unfiledCharges({ ...result, check: { ...result.check, evidence_locations: undefined } })).toEqual([]);
+  expect(unfiledCharges({ ...result, quote: { ...quote, source: "Old text" } })).toEqual([]);
+});
+
 
 it("does not treat a newer email as consent to replace a quote", () => {
   const { thread, mail, plan } = exercise();

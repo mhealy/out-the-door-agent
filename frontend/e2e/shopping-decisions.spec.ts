@@ -135,6 +135,94 @@ test("a one-off check distinguishes an unlabeled cash basis from a complete item
 
 const noConditions = "No required add-ons. No dealer financing or trade-in required.";
 
+const unfamiliarFee = [
+  "Your offer for stock AJ543. ZIP 85004.",
+  "Selling price $30,000", "Doc fee $250", "County permit fee 175",
+  "Sales tax $2100", "Title and registration $75", "Out the door $32600",
+].join("\n");
+
+test("correct a missing fee on the original reply, recheck the evidence, then explicitly approve for comparison", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, unfamiliarFee + "\n" + noConditions);
+  await expect(page.getByText("Printed rows add up")).toBeVisible();
+  const correct = page.getByRole("button", { name: "Correct figures" });
+  await expect(correct).toBeVisible();
+  await correct.click();
+  const sheet = dialog(page);
+  const include = sheet.getByRole("button", { name: "Add County permit fee · $175", exact: true });
+  await include.click();
+  await expect(include).toHaveCount(0);
+  await expect(sheet.getByLabel("Item 4 name")).toHaveValue("County permit fee");
+  await expect(sheet.getByLabel("Item 4 amount")).toHaveValue("175");
+  await expect(sheet.getByLabel("Item 4 type")).toHaveValue("unknown");
+  await sheet.getByLabel("Item 4 type").selectOption("government");
+  await sheet.getByLabel("Item 4 amount").fill("174");
+  await click(page, "Check my figures");
+  await expect(sheet).toContainText(/leaves out \$175|missing or conflict/i);
+  await expect(sheet.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await sheet.getByLabel("Item 4 amount").fill("175");
+  await expectAccessible(page);
+  await click(page, "Check my figures");
+  await expect(sheet.getByRole("heading", { name: "Check the written price" })).toBeVisible();
+  await expect(sheet.locator(".quote-text")).toContainText("County permit fee 175");
+  await expect(sheet.locator(".figure-list")).toContainText("County permit fee");
+  await expect(sheet).toContainText("Edited by you");
+  const save = sheet.getByRole("button", { name: "Add to Compare" });
+  await expect(save).toBeDisabled();
+  await sheet.getByRole("checkbox").check();
+  await click(page, "Edit figures");
+  await click(page, "Check my figures");
+  await expect(save).toBeDisabled();
+  await sheet.getByRole("checkbox").check();
+  await save.click();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
+  await page.locator(".mail-event summary").first().click();
+  await expect(page.locator(".mail-event .mail-letter")).toHaveText(unfamiliarFee + "\n" + noConditions);
+});
+
+test("price approval never carries into the next comparison day", async ({ page }) => {
+  await page.clock.install({ time: new Date("2028-04-09T23:58:00Z") });
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, unfamiliarFee.replace("County permit fee 175", "Dealer fee $175") + "\n" + noConditions);
+  await click(page, "Review price");
+  const save = dialog(page).getByRole("button", { name: "Add to Compare" });
+  await dialog(page).getByRole("checkbox").check();
+  await expect(save).toBeEnabled();
+  await page.clock.fastForward(130_000);
+  await expect(save).toBeDisabled();
+  await expect(dialog(page).getByRole("alert")).toContainText("Time or purchase details changed");
+  await click(page, "Close");
+  await click(page, "Review price");
+  await expect(save).toBeDisabled();
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+});
+
+
+test("rechecking edits cannot remove a financing condition or override a withdrawn car", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, unfamiliarFee + "\nNo required add-ons. Price only with dealer financing.");
+  const correct = page.getByRole("button", { name: "Correct figures" });
+  await expect(correct).toBeVisible();
+  await correct.click();
+  await click(page, "Add County permit fee · $175");
+  await dialog(page).getByLabel("Item 4 type").selectOption("government");
+  await dialog(page).getByLabel("Purchase conditions").selectOption("cash");
+  await click(page, "Check my figures");
+  await expect(dialog(page).locator(".issues")).toContainText(/financ/i);
+  await expect(page.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await click(page, "Discard edits");
+  await paste(page, "Stock AJ543 has sold. Pick up our other car for $30,000.");
+  await expect(page.getByText("This offer may be gone")).toBeVisible();
+  await expect(correct).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
+});
+
+
 test("a lower incomplete revision stays visible next to the current cash price without reviving the prior offer", async ({ page }) => {
   const car = "2026 Subaru Forester Premium";
   await start(page);

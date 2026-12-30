@@ -31,6 +31,28 @@ describe("editable links to scanned figures", () => {
     ]);
   });
 
+  it("selects both halves of a broken price without changing the digits", () => {
+    for (const raw of ["$29, 945.50", "$29 ,945.50", "$29, 945", "$29 945.50", "$29,945. 50", "$29,945 .50", "$29,945.5 0"]) {
+      const source = "OTD " + raw + ". Title $40.";
+      const points = scan(source);
+      expect(points.map((v) => v.value), raw).toEqual([raw, "$40"]);
+      expect(points[0].uncertain).toBe(true);
+      expect(points[0].box).toMatchObject({ left: 0.1, width: 0.18 });
+      const edit = editNumber(source, [{ file, numbers: points }], points[0], "$29,945.51");
+      expect(edit.text).toEqual("OTD $29,945.51. Title $40.");
+      expect(edit.photos[0].numbers[1].start).toEqual(edit.text.indexOf("$40"));
+    }
+  });
+
+  it("does not join normal tokens or unrelated lines and columns", () => {
+    expect(scan("Title $40. $249 dealer").map((n) => n.value)).toEqual(["$40", "$249"]);
+    expect(scan("Stock 42 512").map((n) => n.value)).toEqual(["42", "512"]);
+    expect(scan("Title $40,\n301 doc").map((n) => n.value)).toEqual(["$40", "301"]);
+    expect(scan("OTD $29,945. 60 months").map((n) => n.value)).toEqual(["$29,945", "60"]);
+    const words = [word("$40,", 10), word("301", 825)];
+    expect(scanNumbers("$40, 301", words, 1000, 300).map((n) => n.value)).toEqual(["$40", "301"]);
+  });
+
   it("never maps onto an unconfirmed or missing word", () => {
     expect(scan("Quote: $ 900 or $$").map((hit) => hit.value)).toEqual(["900"]);
     expect(scanNumbers("Doc $225. Fee $225.", [word("Doc", 10), word("$225.", 100)], 500, 200)).toEqual([]);

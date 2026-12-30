@@ -69,6 +69,18 @@ it("will not apply a price from an earlier page of a mailbox with newer items wa
 });
 
 
+it("holds a separated amount for correction in the original transcript, without a dealer question", () => {
+  const { plan, thread, mail } = exercise();
+  const result = reading(thread, mail, {
+    issues: [{ code: "split_amount", detail: "Some digits are separated.", request: null }],
+    status: "incomplete", rank: null, calculated_total: null, difference: null,
+  });
+  expect(decide(plan, thread, result)).toMatchObject({ kind: "hold", title: "Check the original amount" });
+  expect(decide(plan, thread, result).question).toBeUndefined();
+  expect(() => keepPrice(plan, thread.listingId, result)).toThrow();
+});
+
+
 it("keeps manual corrections for a specific current vehicle with a written price", () => {
   const { plan, thread, mail } = exercise();
   const check = reading(thread, mail);
@@ -79,7 +91,7 @@ it("keeps manual corrections for a specific current vehicle with a written price
     const seller = { ...thread, messages: [changed] };
     expect(correctable(plan, seller, reading(seller, changed)), body).toBe(false);
   }
-  for (const code of ["expired", "not_started", "history", "identity", "unconfirmed", "currency"]) {
+  for (const code of ["expired", "not_started", "history", "identity", "unconfirmed", "currency", "split_amount"]) {
     const blocked = reading(thread, mail, { issues: [{ code, detail: "Hold", request: null }] });
     expect(correctable(plan, thread, blocked), code).toBe(false);
   }

@@ -539,6 +539,7 @@ def _check(
     )
     if (
         not separate
+        and not any(i.code == "split_amount" for i in issues)
         and not (multiple_totals and total is None)
         and quote.selling_price is not None
         and subtotals.dealer is not None
@@ -587,6 +588,7 @@ def _check(
         "unconfirmed",
         "expired",
         "not_started",
+        "split_amount",
     }:
         printed = written_lines(quote)
         if printed:
@@ -617,7 +619,8 @@ def _check(
         else deposit_request(quote.source),
         payment_pitch=None
         if total is not None
-        or codes & {"history", "identity", "unconfirmed", "currency", "expired"}
+        or codes
+        & {"history", "identity", "unconfirmed", "currency", "expired", "split_amount"}
         else payment_pitch(quote.source),
         evidence={key: hit.text for key, hit in evidence.items()},
         evidence_locations={

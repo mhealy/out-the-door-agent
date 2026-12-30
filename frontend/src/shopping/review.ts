@@ -128,6 +128,9 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     .some((m) => m[1] !== box.zip)) {
     return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.");
   }
+  if (codes.includes("split_amount")) return hold("Check the original amount", mail.fileReview
+    ? "Some digits are separated. Recheck attachments and correct the full amount against the original file."
+    : "Some digits are separated. Check the original and add the complete corrected reply before comparing.");
   if (codes.includes("unconfirmed") || codes.includes("currency")) {
     return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
   }
@@ -180,7 +183,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
 export function correctable(plan: Plan, thread: Thread, reading: Reading) {
   const mail = pending(thread);
   if (!mail || reading.check.issues.some((issue) =>
-    ["expired", "not_started", "history", "identity", "unconfirmed", "currency"].includes(issue.code))) return false;
+    ["expired", "not_started", "history", "identity", "unconfirmed", "currency", "split_amount"].includes(issue.code))) return false;
   const body = replyBody(mail, reading.section);
   if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
   const { kind } = decide(plan, thread, reading);

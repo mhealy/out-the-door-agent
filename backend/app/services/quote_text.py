@@ -13,6 +13,7 @@ from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
 from app.services.quote_arithmetic import possible_fee
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
+from app.services.quote_fragments import split_amounts
 from app.services.quote_labels import label_amount
 from app.services.quote_terms import FinePrint, fine_print
 from app.services.vehicle_reference import VehicleReferences, find_references
@@ -90,6 +91,9 @@ def scan_source(text: str) -> SourceFacts:
         fine_print=fine_print(text),
         identity=find_references(text),
     )
+    excluded, split = split_amounts(text)
+    if split:
+        facts.fine_print.scope.append(split)
     pairs = {}
     unconfirmed = set()
     for match in _PAIR.finditer(text):
@@ -109,7 +113,11 @@ def scan_source(text: str) -> SourceFacts:
     )
     consumed = 0
     for index, token in enumerate(tokens):
-        if token.start() < consumed or token.start() in facts.identity.positions:
+        if (
+            token.start() < consumed
+            or token.start() in facts.identity.positions
+            or token.start() in excluded
+        ):
             continue
         if index >= 500:
             facts.too_long = True
@@ -218,6 +226,9 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
         )
     for alert in facts.fine_print.scope:
         draft.notes.insert(0, alert.detail)
+        if alert.code == "split_amount":
+            # Other complete figures in the message are still useful.
+            continue
         quote.claimed_otd = None
         draft.evidence.pop("claimed_otd", None)
         if alert.code in {"currency", "history"}:

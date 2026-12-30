@@ -85,6 +85,52 @@ test("a buyer can read a PDF from an email locally and checks it with the cover 
   await expect(modal.getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/i);
 });
 
+test("a separated price stays out of drafts and comparison until the buyer corrects the attachment text", async ({ page }) => {
+  await start(page);
+  const damaged = cash.replace("$32,400", "$32, 400.");
+  await receive(page, "Here is our worksheet for stock AJ543.", Buffer.from(damaged));
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · TXT");
+  const pane = dialog(page);
+  const transcript = pane.getByRole("textbox", { name: "Attachment text" });
+  await expect(transcript).toHaveValue(/\$32, 400\./);
+  const confirm = pane.getByRole("checkbox", { name: /I checked every/ });
+  await confirm.check();
+  await click(page, "Save checked text");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the original amount");
+  await expect(focus).toContainText("Some digits are separated");
+  for (const name of ["Review price", "Review follow-up", "Correct figures"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  }
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await page.reload();
+  await click(page, "Recheck attachments");
+  await expect(transcript).toHaveValue(damaged);
+  await transcript.fill(cash);
+  await expect(confirm).not.toBeChecked();
+  await confirm.check();
+  await click(page, "Save checked text");
+  await click(page, "Review price");
+  await expect(pane).toContainText("$32,400");
+  await expect(pane.getByRole("checkbox")).not.toBeChecked();
+  await pane.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+});
+
+test("a partial scan cannot label a fragment as a dollar total in a one-off check", async ({ page }) => {
+  await page.goto("/");
+  await click(page, "Check a quote");
+  const pane = dialog(page);
+  await pane.getByRole("textbox", { name: "Dealer text", exact: true }).fill("Written OTD $40, 301.");
+  await click(page, "Check quote");
+  await expect(pane.locator(".check-headline")).not.toContainText("$40");
+  await expect(pane).toContainText("Some digits are separated");
+  await expect(pane.getByRole("textbox", { name: "Reply to the dealer" })).not.toHaveValue(/\$40|\$301|reconcile/);
+});
+
+
 test("after refresh only a buyer-selected local copy can complete a file-only email", async ({ page }) => {
   await start(page);
   await receive(page, "", Buffer.from(cash));

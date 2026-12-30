@@ -35,7 +35,35 @@ export function scanNumbers(text: string, words: RecognizedWord[], width: number
       box: { left: left / width, top: top / height, width: (right - left) / width, height: (bottom - top) / height },
     });
   }
-  return parts.next().done ? hits : [];
+  return parts.next().done ? groupFragments(text, hits, width) : [];
+}
+
+// Let the buyer correct the whole damaged amount in one edit. Never join
+// columns, cross lines, drop punctuation or silently choose replacement digits.
+function groupFragments(text: string, hits: ScanNumber[], width: number) {
+  const grouped: ScanNumber[] = [];
+  for (const current of hits) {
+    const first = grouped.at(-1);
+    if (first?.value.startsWith("$")) {
+      const a = first.box, b = current.box;
+      const end = current.start + current.value.length;
+      const original = text.slice(first.start, end);
+      if (original.length <= 40 && !/[\r\n]/.test(original) &&
+        b.left >= a.left && b.left - a.left - a.width <= 0.05 &&
+        Math.abs(a.top - b.top) < Math.min(a.height, b.height) / 2 &&
+        !/^\s*(?:%|(?:months?|days?|miles?|years?)\b)/i.test(text.slice(end, end + 16)) &&
+        /^\$(?:\d{1,3}(?:\s*,\s*|\s+)\d{3}(?:\.\d{1,2})?|[\d,]+\s*\.\s*\d{1,2}|[\d,]+\.\d\s+\d)$/.test(original)) {
+        const top = Math.min(a.top, b.top);
+        first.value = original;
+        first.uncertain = true;
+        first.box = { left: a.left, top, height: Math.max(a.top + a.height, b.top + b.height) - top,
+          width: Math.round((Math.max(a.left + a.width, b.left + b.width) - a.left) * width) / width };
+        continue;
+      }
+    }
+    grouped.push(current);
+  }
+  return grouped;
 }
 
 export function moveNumbers(hits: ScanNumber[], offset: number) {

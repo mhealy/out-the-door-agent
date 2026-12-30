@@ -8,6 +8,11 @@ const roles = {
   list: "Starting price", discount: "Already in selling price", subtotal: "Subtotal checked",
 };
 
+function location({ number, text }: WrittenLines["lines"][number]) {
+  const last = number + text.split("\n").length - 1;
+  return last === number ? "Line " + number : "Lines " + number + "–" + last;
+}
+
 export function WrittenRows({ data }: { data?: WrittenLines | null }) {
   if (!data) return null;
   const gap = Number(data.difference);
@@ -26,7 +31,7 @@ export function WrittenRows({ data }: { data?: WrittenLines | null }) {
       </p>}
       <ol>
         {data.lines.map((item) => <li key={item.number}>
-          <small>Line {item.number} · {roles[item.kind]}</small>
+          <small>{location(item)} · {roles[item.kind]}</small>
           <span>{item.text}</span>
         </li>)}
       </ol>

@@ -213,6 +213,28 @@ const unfamiliarFee = [
   "Sales tax $2100", "Title and registration $75", "Out the door $32600",
 ].join("\n");
 
+test("a wrapped permit amount absent from the total blocks ranking and points to both lines", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  const reply = unfamiliarFee.replace("fee 175", "fee\n\n175").replace("32600", "32425");
+  await paste(page, reply + "\n" + noConditions);
+  const sum = page.getByRole("region", { name: "Written line check" });
+  await expect(sum).toContainText("$175 difference");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await sum.getByText("Show 6 written rows").click();
+  await expect(sum).toContainText("Lines 4–6 · Added");
+  await expect(sum).toContainText("County permit fee 175");
+  await click(page, "Correct figures");
+  await click(page, "Add County permit fee · $175");
+  await expect(dialog(page).getByLabel("Item 4 amount")).toHaveValue("175");
+  await dialog(page).getByLabel("Item 4 type").selectOption("government");
+  await click(page, "Check my figures");
+  await expect(dialog(page)).toContainText("$175");
+  await expect(dialog(page).getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+});
+
+
 test("correct a missing fee on the original reply, recheck the evidence, then explicitly approve for comparison", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

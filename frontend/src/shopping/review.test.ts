@@ -119,6 +119,29 @@ it("offers only missing charge rows, distinguishing matching amounts by their ex
 });
 
 
+it("keeps both physical lines of wrapped charges tied to the original amount", () => {
+  const { thread, mail } = exercise();
+  const check = reading(thread, mail);
+  const rows = ["1. Vehicle price $30,000", "2. Doc fee\n$250", "3) Filing fee\n\n$250", "Total $30,500"];
+  const source = rows.join("\n");
+  const quote = { ...check.quote, source, selling_price: "30000", claimed_otd: null,
+    charges: [{ name: "Doc fee", amount: "250.00", kind: "dealer" as const }] };
+  const written: Check["written_lines"] = {
+    printed: "30500", sum: "30500", difference: "0",
+    lines: [
+      { number: 1, kind: "price", amount: "30000", text: rows[0], token: "$30,000" },
+      { number: 2, kind: "charge", amount: "250", text: rows[1], token: "$250" },
+      { number: 4, kind: "charge", amount: "250", text: rows[2], token: "$250" },
+      { number: 7, kind: "total", amount: "30500", text: rows[3], token: "$30,500" },
+    ],
+  };
+  const result = { ...check, quote, check: { ...check.check, written_lines: written, evidence: { "charges.0": "$250" },
+    evidence_locations: { "charges.0": { start: source.indexOf("$250"), labeled: true } } } };
+  expect(unfiledCharges(result)).toEqual([{ name: "Filing fee", amount: "250", kind: "unknown" }]);
+  expect(unfiledCharges(result, [...quote.charges, ...unfiledCharges(result)])).toEqual([]);
+});
+
+
 it("won't discard earlier terms or reach out until unaddressed replies have been checked together", () => {
   const { plan, thread, mail } = exercise();
   const id = thread.listingId;

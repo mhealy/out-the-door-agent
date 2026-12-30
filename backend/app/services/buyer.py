@@ -579,6 +579,20 @@ def _check(
         )
 
     codes = {item.code for item in issues}
+    printed = None
+    if (calculated is None or "unassigned" in codes) and not codes & {
+        "currency",
+        "history",
+        "identity",
+        "unconfirmed",
+        "expired",
+        "not_started",
+    }:
+        printed = written_lines(quote)
+        if printed:
+            # A partial worksheet may balance precisely because it missed a
+            # printed fee. Prefer the complete row evidence in that case.
+            calculated = difference = None
     result = CheckedOffer(
         id=offer.id,
         status="incomplete" if issues else "ready",
@@ -587,20 +601,7 @@ def _check(
         valid_through=valid_through,
         subtotals=subtotals,
         calculated_total=calculated,
-        written_lines=(
-            written_lines(quote)
-            if calculated is None
-            and not codes
-            & {
-                "currency",
-                "history",
-                "identity",
-                "unconfirmed",
-                "expired",
-                "not_started",
-            }
-            else None
-        ),
+        written_lines=printed,
         difference=difference,
         delta_from_listing=(
             total - offer.advertised_price

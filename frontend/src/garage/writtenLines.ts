@@ -29,8 +29,13 @@ export function matchesWrittenLines(quote: Quote, data: WrittenLines) {
   let previous = 0, price = 0, printed = 0, sum = 0, charges = 0;
   let net: number | undefined, discounts = 0, subtotal = 0;
   for (const { number, text, token, amount, kind } of data.lines) {
-    if (number <= previous || source[number - 1]?.trim() !== text) return false;
-    previous = number;
+    const parts = text.split("\n");
+    const last = number + parts.length - 1;
+    if (number <= previous || last > source.length || parts.length > 3 ||
+      source.slice(number - 1, last).join("\n").trim() !== text ||
+      (parts.length === 3 && parts[1].trim()) ||
+      (parts.length > 1 && ![token, "-" + token, "−" + token, "(" + token + ")"].includes(parts.at(-1)!.trim()))) return false;
+    previous = last;
     const value = cents(amount);
     const parsed = token.replace(/^\$\s*/, "").replaceAll(",", "");
     if (!amountSchema.safeParse(parsed).success || cents(parsed) !== value) return false;

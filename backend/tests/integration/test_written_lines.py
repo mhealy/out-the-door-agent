@@ -366,6 +366,10 @@ def test_uncertain_rows_do_not_turn_into_a_dollar_accusation(addition):
         "Road safety and state fees 195.00",
         "195.00 .... County inspection",
         "$195 License estimate",
+        "County permit collection\n195",
+        "County permit collection:\r\n\r\n  195.00",
+        "5) County permit collection 195.00",
+        "5. County permit collection\n195.00",
     ],
 )
 def test_a_missing_charge_can_never_create_a_question_about_the_dealers_math(extra):
@@ -388,19 +392,36 @@ No required add-ons. Cash price, no financing or trade required."""
         assert result.difference == 0
 
 
-def test_a_balance_with_unassigned_bare_fees_does_not_pass_review():
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "County permit fee 175",
+        "County permit fee\n175",
+        "5) County permit fee 175",
+        "5. County permit fee\n175",
+        "County permit fee\n\n175",
+        "5) County permit fee:\r\n\r\n 175.00",
+    ],
+)
+def test_a_balance_with_unassigned_bare_fees_does_not_pass_review(extra):
     row = check(
-        """Selling price 20000
+        f"""Selling price 20000
 Doc fee 100
 Sales tax 1000
 Title 40
-County permit fee 175
+{extra}
 Out the door 21140
 No required add-ons. Cash price with no financing or trade-in required.""",
         reviewed=True,
     )
     assert row.rank is None
     assert any(i.code == "unassigned" and "175" in i.detail for i in row.issues)
+    if not extra[0].isdigit():
+        # The partial worksheet matches only because it omits a printed fee.
+        assert row.calculated_total is None and row.difference is None
+        assert row.written_lines and row.written_lines.difference == Decimal(175)
+        assert row.written_lines.lines[4].text == extra
+        assert not any(i.code == "math" for i in row.issues)
 
 
 @pytest.mark.parametrize(
@@ -425,6 +446,99 @@ No required add-ons. Cash price with no financing or trade-in required.
         reviewed=True,
     )
     assert row.rank == 1
+
+
+@pytest.mark.parametrize("wrap", ["\n", "\r\n  ", "\n\n", "\n   \n"])
+@pytest.mark.parametrize("shift", ["0.00", "32.25"])
+def test_adjacent_amount_under_its_label_keeps_original_lines_and_exact_cents(
+    wrap, shift
+):
+    printed = Decimal("26065.87") + Decimal(shift)
+    parts = [
+        ("Vehicle price", "$24,120"),
+        ("Doc fee:", "$90"),
+        ("Inspection", "$32.25"),
+        ("Title", "$32.25"),
+        ("Local sales tax", "$1,791.37"),
+        ("Grand total", "$" + format(printed, ",.2f")),
+    ]
+    source = "\n".join(label + wrap + token for label, token in parts)
+    result = check(source)
+    proof = result.written_lines
+    assert proof is not None
+    assert proof.difference == -Decimal(shift)
+    assert result.rank is None and result.calculated_total is None
+    stride = 1 + wrap.count("\n")
+    assert [row.number for row in proof.lines] == [1 + i * stride for i in range(6)]
+    for row, (label, token) in zip(proof.lines, parts, strict=True):
+        assert row.text == label + wrap + token
+        assert row.token == token
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "Before tax\n$199",
+        "Charges\n$199",
+        "Phone\n800",
+        "Stock number\n800",
+        "Deposit\n$3,000",
+        "Doc fee\nMay change\n$100",
+        "Optional doc fee\n$100",
+        "Insurance\n$249",
+        "Inspection waived\n$27.25",
+        "Tax paid separately\n$940",
+        "Second offer\n$39,000",
+        "Extra fee\n$99",
+        "Dealer fee\n0% APR\n$699",
+        "Finance charge\n$750",
+        "Dealer fee\n\n\n$500",
+        "Registration\n$80\n$60",
+    ],
+)
+def test_a_stray_number_cannot_be_attached_to_an_unrelated_line(item):
+    assert (
+        check(SHEET.replace("Grand total", item + "\nGrand total")).written_lines
+        is None
+    )
+
+
+def test_a_numbered_table_needs_a_single_ordered_list_of_named_rows():
+    sheet = """1. Vehicle price    $24,500.00
+2. Processing fee        $200.00
+3. Sales tax           $1,715.00
+4. Tag and title          $90.00
+5. Grand total        $26,505.00"""
+    result = check(sheet)
+    assert result.written_lines.difference == 0
+    for mistake in (
+        "8.",
+        "3.",
+        "1.5",
+        "40%",
+        "1 yr",
+        "4 months",
+        "4. Dealer option or",
+    ):
+        assert check(sheet.replace("4. Tag", mistake + " Tag")).written_lines is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "Quote date: 12/17/2027   Expires: 12/31/2027",
+        "Sales: (602) 555-0100",
+        "Contact us at 602.555.0100",
+        "Text me at 602-555-0100.",
+        "Offer valid through 12/19/2027.",
+        "Please contact our office at (602) 555-0107.",
+        "Quote prepared 12/08/2027 at 2:45 PM",
+    ],
+)
+def test_formatted_contact_details_and_dates_do_not_hide_other_evidence(extra):
+    assert check(SHEET + "\n" + extra).written_lines.difference == -500
+    for added in (" $195", " plus 195", " charge 195", " or fee 290.00"):
+        assert check(SHEET + "\n" + extra + added).written_lines is None
 
 
 def test_no_repeated_labels_unless_a_human_resolves_the_lines():

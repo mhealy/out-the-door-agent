@@ -15,6 +15,14 @@ _SEPARATOR = r"(?:\s+[-–—]\s+|\s*(?:[:=·…]|[.·…]{2,70})\s*|\s+)"
 _AMOUNT = rf"(?P<sign>[-−(])?(?P<token>{_VALUE})(?P<close>\))?"
 _LEFT = re.compile(rf"{_AMOUNT}{_SEPARATOR}(?P<label>.+)")
 _RIGHT = re.compile(rf"(?P<label>.+?){_SEPARATOR}{_AMOUNT}")
+_ISOLATED = re.compile(_AMOUNT)
+_NUMBERED = re.compile(r"^([1-9]\d?)[.)]\s+(?=[A-Za-z])")
+_CONTACT = re.compile(
+    r"(?<!\d)(?:\(?[2-9]\d{2}\)?[. -]?\d{3}[.-]\d{4}|"
+    r"(?:[01]?\d)/[0-3]?\d/(?:\d{4}|\d{2})|"
+    r"[0-2]?\d:[0-5]\d(?:\s?[AP]M)?)(?!\d)",
+    re.IGNORECASE,
+)
 _TAX_RATE = re.compile(
     r"^[0-9]{1,2}(?:\.[0-9]{1,4})?%\s+(?=(?:sales |state |use |local )?tax\b)"
 )
@@ -63,7 +71,7 @@ _METADATA = re.compile(
 )
 _HAS_AMOUNT = re.compile(
     r"[$€£¥%+]|\d[.,]\d{2}(?!\d)|\b(?:charge|deposit|price|surcharge|amount|payment|"
-    r"credit|discount|balance|allowance|option|total|rebate|shipping|delivery|freight)\b",
+    r"credit|discount|balance|allowance|option|total|rebate|shipping|delivery|freight|plus)\b",
     re.IGNORECASE,
 )
 
@@ -99,11 +107,19 @@ def possible_fee(text: str, start: int) -> bool:
     if right - left > 200:
         return False
     line = text[left:right]
-    match = _LEFT.fullmatch(line.strip()) or _RIGHT.fullmatch(line.strip())
-    if (
-        not match
-        or left + len(line) - len(line.lstrip()) + match.start("token") != start
-    ):
+    if left and _ISOLATED.fullmatch(line.strip()):
+        # Include just the preceding label with at most one blank line.
+        # Keep the same bound as the arithmetic pass, even on long mail.
+        prior = left - 1
+        left = text.rfind("\n", max(0, right - 201), prior) + 1
+        if not text[left:prior].strip() and left:
+            left = text.rfind("\n", max(0, right - 201), left - 1) + 1
+        if right - left > 200:
+            return False
+        line = text[left:right]
+    body = _NUMBERED.sub("", line.lstrip()).rstrip()
+    match = _LEFT.fullmatch(body) or _RIGHT.fullmatch(body)
+    if not match or left + line.index(body) + match.start("token") != start:
         return False
     label = _RATE.sub("", match["label"].casefold())
     return bool(_CHARGE.search(label)) and not re.search(
@@ -154,22 +170,61 @@ def _sum_items(rows: list[WrittenLine]) -> Decimal | None:
     return running
 
 
+def _physical_rows(source: str):
+    """Preserve the exact span when a PDF puts an amount beneath its label."""
+    physical = source.split("\n")
+    index = 0
+    while index < len(physical):
+        first = index
+        text = physical[first].strip()
+        index += 1
+        if not text:
+            continue
+        after = index
+        if after < len(physical) and not physical[after].strip():
+            after += 1
+        if (
+            after < len(physical)
+            and len(text) <= 120
+            and re.match(r"^(?:[1-9]\d?[.)]\s+)?[A-Za-z]", text)
+            and not _RIGHT.fullmatch(text)
+            and _ISOLATED.fullmatch(physical[after].strip())
+        ):
+            index = after + 1
+            text = "\n".join(physical[first:index]).strip()
+        yield first + 1, text
+
+
+def _metadata(text: str) -> bool:
+    # Only treat formatted dates or phone numbers as metadata when no other
+    # amount or charge could be hidden by removing the line.
+    without_contact = _CONTACT.sub("", text)
+    if without_contact != text and not re.search(r"\d", without_contact):
+        return not (
+            _HAS_AMOUNT.search(without_contact)
+            or _CHARGE.search(without_contact.casefold())
+        )
+    return bool(_METADATA.match(text)) and not (
+        _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold())
+    )
+
+
 def written_lines(quote: Quote) -> WrittenLines | None:
     rows: list[WrittenLine] = []
     seen: set[str] = set()
-    for number, original in enumerate(quote.source.split("\n"), 1):
-        text = original.strip()
-        if not text:
-            continue
+    numbered = False
+    for number, text in _physical_rows(quote.source):
         if _UNCLEAR.search(text):
             return None
-        if _METADATA.match(text) and not (
-            _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold())
-        ):
+        if "\n" not in text and _metadata(text):
             continue
         match = None
+        index = _NUMBERED.match(text)
         if len(text) <= 200:
-            match = _LEFT.fullmatch(text) or _RIGHT.fullmatch(text)
+            if index:
+                match = _RIGHT.fullmatch(text[index.end() :])
+            else:
+                match = _LEFT.fullmatch(text) or _RIGHT.fullmatch(text)
         if not match:
             if _MONEY.search(text) or (
                 _CHARGE.search(text.casefold()) and re.search(r"\d", text)
@@ -195,6 +250,12 @@ def written_lines(quote: Quote) -> WrittenLines | None:
             return None
         kind = _kind(label, negative)
         if not kind:
+            return None
+        if index:
+            if int(index[1]) != len(rows) + 1 or (rows and not numbered):
+                return None
+            numbered = True
+        elif numbered and kind != "total":
             return None
         seen.add(label)
         rows.append(

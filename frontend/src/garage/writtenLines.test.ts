@@ -28,6 +28,24 @@ it("checks the printed equations independently and counts only the final price, 
   expect(checked(entries.map((v) => v[1] === "225" ? ["credit", "225", "$225", "($225) Additional discount"] : v))).toBe(true);
 });
 
+it("verifies the exact line range when an amount wraps beneath its label", () => {
+  const source = "Stock ZZ20\nVehicle price\n$25,000\nDoc fee:\n\n$390\nGrand total\n$25,390";
+  const quote = { ...blankQuote(), source };
+  const data = writtenLines.parse({ printed: "25390", sum: "25390", difference: "0", lines: [
+    { kind: "price", text: "Vehicle price\n$25,000", number: 2, amount: "25000", token: "$25,000" },
+    { kind: "charge", text: "Doc fee:\n\n$390", number: 4, amount: "390", token: "$390" },
+    { kind: "total", text: "Grand total\n$25,390", number: 7, amount: "25390", token: "$25,390" },
+  ] });
+  expect(matchesWrittenLines(quote, data)).toBe(true);
+  for (const other of [source.replace("Doc", "Title"), source.replace("\n\n", "\n$10\n"), source.replace("\n\n", "\n")]) {
+    expect(matchesWrittenLines({ ...quote, source: other }, data)).toBe(false);
+  }
+  const duplicate = { kind: "charge" as const, text: "$390", number: 6, amount: "390", token: "$390" };
+  expect(matchesWrittenLines(quote, { ...data, sum: "25780", difference: "390",
+    lines: [...data.lines.slice(0, 2), duplicate, data.lines[2]] })).toBe(false);
+});
+
+
 it("refuses short tokens, missing, repeated, inconsistent or rearranged reference amounts and sign changes", () => {
   for (const [index, replacement] of [
     [0, ["list", "28501", "$28,501", "MSRP $28,501"]],

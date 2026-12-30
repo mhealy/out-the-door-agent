@@ -202,13 +202,13 @@ export function unfiledCharges({ check, quote }: Reading, current = quote.charge
     const link = links.find((item) => item.field === "charges." + index);
     if (!link || !charge.amount) return [];
     const number = quote.source.slice(0, link.start).trimStart().split("\n").length;
-    const row = candidates.find((line) => line.number === number);
-    if (!row || used.has(number) || cents(row.amount) !== cents(charge.amount)) return [];
-    used.add(number);
+    const row = candidates.find((line) => line.number + line.text.split("\n").length - 1 === number);
+    if (!row || used.has(row.number) || cents(row.amount) !== cents(charge.amount)) return [];
+    used.add(row.number);
   }
   const options = candidates.flatMap(({ number, text, token, amount }) => {
     if (used.has(number)) return [];
-    const name = text.replace(token, "").replace(/^[\s.:·…=–—-]+|[\s.:·…=–—-]+$/g, "");
+    const name = text.replace(/^\d+[.)]\s+(?=[A-Za-z])/, "").replace(token, "").replace(/^[\s.:·…=–—-]+|[\s.:·…=–—-]+$/g, "");
     return name.length > 0 && name.length <= 120 ? [{ kind: "unknown" as const, name, amount }] : [];
   });
   // If a buyer already entered this price under a different label, the

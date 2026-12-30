@@ -156,14 +156,35 @@ test("a buyer can scan, check, back up and restore a private quote offline", asy
   await expect(page.locator("mark.selected")).toBeFocused();
   await button("Back to figure").click();
   await button("Edit offer").click();
+  const dialog = page.getByRole("dialog");
+  const through = dialog.getByLabel("Valid through");
+  const reviewed = dialog.getByRole("checkbox", { name: /I reviewed/ });
+  const pastDate = dialog.getByRole("listitem").filter({
+    hasText: /Buyer-entered end date 2000-01-01 is before the comparison date \d{4}-\d{2}-\d{2} \(UTC\)/,
+  });
+  // Isolate the date hold from an unchecked edit or a financing requirement.
+  await through.fill("2000-01-01");
+  await reviewed.check();
+  await button("Check figures").click();
+  await expect(pastDate).toContainText("Check the dealer’s local cutoff");
+  await expect(dialog).not.toContainText("Ready to compare");
+  await through.fill("");
+  await reviewed.check();
+  await button("Check figures").click();
+  await expect(dialog).toContainText("Ready to compare");
+  await expect(pastDate).toHaveCount(0);
+
   const source = field("Dealer text (optional)");
   await source.fill((await source.inputValue()) + " Requires dealer financing.");
   await button("Check figures").click();
-  await expect(page.getByRole("dialog")).toContainText("depends on dealer financing");
-  await page.getByLabel("Valid through").fill("2000-01-01");
+  await expect(dialog).toContainText("depends on dealer financing");
+  await through.fill("2000-01-01");
+  await reviewed.check();
   await button("Check figures").click();
-  await expect(page.getByRole("dialog")).toContainText("has expired");
+  await expect(pastDate).toBeVisible();
+  await expect(dialog).toContainText("depends on dealer financing");
   await button("Save changes").click();
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
   await page.getByRole("button", { name: /Review Sunrise Honda/ }).click();
   const changes = page.getByRole("region", { name: "Quote changes" });
   await changes.locator("summary").filter({ hasText: "Compare dealer wording" }).click();

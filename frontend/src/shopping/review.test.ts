@@ -4,7 +4,7 @@ import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
 import { cashSummary, draftQueue, leadFor, nextDecision, priceChange, sellerStatus } from "./attention";
 import { decide, keepPrice, type Reading, newestSection, correctable, unfiledCharges } from "./review";
-import { capture, draftFor, getThread, latest, markAside, now } from "./workflow";
+import { capture, checkEarlier, draftFor, getThread, holdPrice, latest, markAside, now, recordDraft, sendBlock } from "./workflow";
 import type { IncomingMail, Thread } from "./schema";
 
 function exercise(index = 0) {
@@ -116,6 +116,52 @@ it("offers only missing charge rows, distinguishing matching amounts by their ex
   expect(unfiledCharges({ ...result, quote: { ...quote, charges: [...quote.charges, ...more] } })).toEqual([]);
   expect(unfiledCharges({ ...result, check: { ...result.check, evidence_locations: undefined } })).toEqual([]);
   expect(unfiledCharges({ ...result, quote: { ...quote, source: "Old text" } })).toEqual([]);
+});
+
+
+it("won't discard earlier terms or reach out until unaddressed replies have been checked together", () => {
+  const { plan, thread, mail } = exercise();
+  const id = thread.listingId;
+  const second = { ...mail, id: crypto.randomUUID(), messageId: "<updated@dealer.example>", receivedAt: now(),
+    subject: "Revised price", body: "Updated.\n" + mail.body };
+  const next = capture(plan, [second]).plan;
+  const current = getThread(next, id);
+  const offer = reading(current, second);
+  expect(decide(next, current, offer).kind).toBe("sequence");
+  expect(correctable(next, current, offer)).toBe(false);
+  expect(sendBlock(next, current)).toMatch(/earlier/i);
+  expect(() => recordDraft(next, id, draftFor(next, id))).toThrow(/earlier/i);
+  expect(() => keepPrice(next, id, offer)).toThrow();
+  expect(() => checkEarlier(next, id, [second.id])).toThrow();
+  expect(() => checkEarlier(next, id, [mail.id, second.id])).toThrow();
+  const checked = checkEarlier(next, id, [second.id, mail.id]);
+  expect(holdPrice(checked, id)).toBe(true);
+  expect(getThread(checked, id).messages.every((m) => m.decision === "pending")).toBe(true);
+  expect(decide(checked, getThread(checked, id), offer).kind).toBe("review");
+  const aside = markAside(checked, id, second.id);
+  expect(latest(getThread(aside, id))?.id).toBe(mail.id);
+  expect(holdPrice(aside, id)).toBe(true);
+  const accepted = keepPrice(checked, id, offer);
+  expect(getThread(accepted, id).messages.map((m) => m.decision)).toEqual(["applied", "superseded"]);
+  expect(holdPrice(accepted, id)).toBe(false);
+
+  const third = { ...second, id: crypto.randomUUID(), messageId: "<again@dealer.example>", subject: "Another update" };
+  const newest = capture(checked, [third]).plan;
+  expect(() => checkEarlier(newest, id, [second.id, mail.id])).toThrow();
+  expect(sendBlock(newest, getThread(newest, id))).toMatch(/earlier/i);
+  const replay = capture(plan, [getThread(checked, id).messages[0]]).plan;
+  expect(sendBlock(replay, getThread(replay, id))).toMatch(/earlier/i);
+});
+
+it("keeps an answered request in the history without asking the buyer to dismiss it again", () => {
+  const { plan, thread, mail } = exercise(1);
+  const id = thread.listingId;
+  const next = simulate(plan, id, draftFor(plan, id));
+  const current = getThread(next, id);
+  expect(current.messages[1].id).toBe(mail.id);
+  expect(current.outgoing[0].source).toBe(mail.id);
+  expect(sendBlock(next, current)).toBe("");
+  expect(decide(next, current, reading(current, current.messages[0])).kind).toBe("review");
 });
 
 

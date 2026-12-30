@@ -18,6 +18,7 @@ import { Composer } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
+import { Original, CheckReplies } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
 import { correctable, decide, evidence, inspect, newestSection, type Decision, type Reading } from "./review";
 import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
@@ -39,24 +40,6 @@ const decisionText: Record<IncomingMail["decision"], string> = {
   pending: "Needs review", ignored: "Kept aside", applied: "Used for comparison",
   superseded: "Earlier reply", withdrawn: "Offer retired",
 };
-
-export function Original({ mail }: { mail: IncomingMail }) {
-  return <>
-    {mail.body && <div className="mail-letter">{mail.body}</div>}
-    {mail.alternative && <>
-      <strong>Other version of this email</strong>
-      <div className="mail-letter">{mail.alternative}</div>
-    </>}
-    {mail.fileReview ? <>
-      <strong>{mail.fileReview.text ? "Attachment text checked by you" : "You confirmed no terms in the attachments"}</strong>
-      {mail.fileReview.text && <div className="mail-letter">{mail.fileReview.text}</div>}
-      <p className="hint">{mail.attachments} checked · {dateTimeText(mail.fileReview.at)}</p>
-    </> : !!mail.attachments && <p className="hint">Attachments to check · {mail.attachments}</p>}
-    {mail.matchedAt && <p className="hint">Filed by you {dateTimeText(mail.matchedAt)}
-      {mail.replyTo && " · Original Reply-To " + mail.replyTo}</p>}
-    <p className="hint">{mail.byHand ? "Pasted by you" : "Sender and date are unverified"} · Saved {dateTimeText(mail.receivedAt)}</p>
-  </>;
-}
 
 function HistoryList({ thread }: { thread: Thread }) {
   const entries = [
@@ -132,9 +115,9 @@ function VerifySubmission({ api, thread, save, plan, notice }: Props) {
   </section>;
 }
 
-function DecisionCard({ result, reading, mail, action, review, correct, retire, aside, isolate, complete, ai, askAI, busy, plan, thread, summary }: {
+function DecisionCard({ result, reading, mail, action, earlier, review, correct, retire, aside, isolate, complete, ai, askAI, busy, plan, thread, summary }: {
   plan: Plan; thread: Thread; summary: CashSummary;
-  result: Decision; reading: Reading; mail: IncomingMail; action: React.ReactNode;
+  result: Decision; reading: Reading; mail: IncomingMail; action: React.ReactNode; earlier: React.ReactNode;
   review: () => void; correct: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
   ai: boolean; askAI: () => void; busy: boolean;
 }) {
@@ -165,6 +148,7 @@ function DecisionCard({ result, reading, mail, action, review, correct, retire, 
     {showAmount && <WrittenRows data={reading.check.written_lines}/>}
     {reading.check.valid_through && showAmount && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
+    {earlier}
     <div className="button-line">
       {ready && <button disabled={busy} className="btn primary" onClick={review}><FileText/>Review price</button>}
       {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
@@ -188,7 +172,7 @@ function DecisionCard({ result, reading, mail, action, review, correct, retire, 
     {!reading.section && newestSection(mail.body) && <button disabled={busy} className="text-btn" onClick={isolate}>
       Check only the top reply
     </button>}
-    {!ready && ai && !reading.ai && <details className="mail-proof">
+    {!ready && !earlier && ai && !reading.ai && <details className="mail-proof">
       <summary>Get a second reading with AI</summary>
       <p>Only use this if the text is safe to share. The displayed message text and subject go to OpenAI. This can incur API charges. No sending permission is granted.</p>
       <button disabled={busy} className="text-btn" onClick={askAI}><Sparkles/>Share this text with OpenAI</button>
@@ -273,6 +257,7 @@ export function Conversation(props: Props) {
       </section> : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
           plan={plan} thread={thread} summary={props.summary}
+          earlier={result.kind === "sequence" && <CheckReplies key={plan.revision} plan={plan} thread={thread} save={save}/>}
           review={() => { setProof(reading); show("price"); }}
           correct={() => { setProof(reading); show("edit"); }} retire={() => props.end(true)}
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
@@ -315,7 +300,7 @@ export function Conversation(props: Props) {
         {compose}
       </section>}
     {mail?.fileReview && fileButton}
-    {block && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+    {block && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
     {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
     {error && <Alert>{error}</Alert>}

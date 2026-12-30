@@ -86,6 +86,54 @@ const printedRows = [
   "Grand total                        $34,772.43",
 ].join("\n");
 
+async function checkPair(page: Page) {
+  const panel = page.getByRole("group", { name: "Check 2 replies" });
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await expect(panel).toBeVisible();
+  const proceed = panel.getByRole("button", { name: "Use latest reply" });
+  await expect(proceed).toBeDisabled();
+  await panel.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await proceed.click();
+  await expect(panel).toHaveCount(0);
+}
+
+test("a new quote cannot quietly replace a separate eligibility condition from the same batch", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  const condition = "Stock AJ543. The discount in the next quote requires our financing.";
+  const revised = unfamiliarFee.replace("County permit fee 175", "Dealer fee $175") + "\n" + noConditions;
+  await click(page, "Add reply");
+  await dialog(page).locator("input[type=file]").setInputFiles([condition, revised].map((body, index) => ({
+    name: "reply" + index + ".eml", mimeType: "message/rfc822", buffer: Buffer.from(
+      "From: AJ543@dealer.example\r\nTo: buyer@inbox.example\r\nSubject: Update " + index + "\r\n\r\n" + body),
+  })));
+  await expect(open(page, "Porter")).toContainText("Check replies");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await click(page, "View brief");
+  await expect(dialog(page)).toContainText("Check earlier replies");
+  await click(page, "Back to inbox");
+  await page.reload();
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  const panel = page.getByRole("group", { name: "Check 2 replies" });
+  await expect(panel).toContainText(condition);
+  await expect(panel).toContainText("Out the door $32600");
+  await expectAccessible(page);
+  await page.reload();
+  await checkPair(page);
+  await page.reload();
+  await click(page, "Review price");
+  await expect(dialog(page)).toContainText(condition);
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+  await click(page, "Close");
+  await click(page, "Keep current terms");
+  await click(page, "No change to the offer");
+  await expect(page.locator(".mail-focus")).not.toContainText("Ready for your review");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await expect(page.locator(".mail-event")).toHaveCount(2);
+});
+
+
 test("show the printed rows, a neutral discrepancy question, and why an exact sum still needs terms", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
@@ -111,6 +159,7 @@ test("show the printed rows, a neutral discrepancy question, and why an exact su
   await expect(dialog(page)).toContainText("No verified cash prices");
   await click(page, "Back to inbox");
   await paste(page, printedRows.replace("34,772.43", "34,272.43"));
+  await checkPair(page);
   await expect(rows).toContainText("Printed rows add up");
   await page.reload();
   await expect(rows).toContainText("Printed rows add up");

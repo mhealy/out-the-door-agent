@@ -65,6 +65,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision) {
   if (concerns(box, thread).length) return "Review held mail";
   if (awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
+  if (decision?.kind === "sequence") return "Check replies";
   if (decision?.kind === "hold") return "Check terms";
   if (decision?.kind === "review") return "Review price";
   if (decision?.cashNeeded) return "Cash price needed";

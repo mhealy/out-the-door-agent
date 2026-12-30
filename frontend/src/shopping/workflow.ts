@@ -3,7 +3,7 @@ import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
-  addressSchema, controlText, draftSchema, incomingSchema, mailReferences, referenceSchema, relatedMail, shoppingSchema,
+  addressSchema, controlText, draftSchema, incomingSchema, mailReferences, referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
 } from "./schema";
 
@@ -143,6 +143,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
   for (const item of incoming) {
     const mail = incomingSchema.parse({ ...item, decision: "pending" });
     delete mail.matchedAt;
+    delete mail.earlierCheckedAt;
     delete mail.fileReview;
     const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
     const reason = route(box, thread, mail);
@@ -216,7 +217,7 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
     throw new Error("The combined reply and attachment text exceeds 20,000 characters. Nothing was saved.");
   }
   const fileReview = { at: now(), text };
-  const next = { ...mail, fileReview };
+  const next = { ...mail, fileReview, earlierCheckedAt: undefined };
   // A reviewed file cannot open another route or buy another round of mail.
   return changeThread(plan, id, {
     messages: thread.messages.map((item) => item.id === source ? next : item),
@@ -251,6 +252,40 @@ export function markWithdrawn(plan: Plan, id: string, source: string) {
   return archiveOffer(retired, id, /\bsold\b/i.test(reply.body) ? "sold" : "other");
 }
 
+export function pendingReplies(thread: Thread) {
+  return thread.messages.filter((item) => item.decision === "pending");
+}
+
+// A reply already addressed by the buyer stays available as evidence when
+// checking a price. Unanswered terms must be seen before acting on later mail.
+export function needsEarlierCheck(thread: Thread) {
+  const [current, ...older] = pendingReplies(thread);
+  if (!older.length || current.earlierCheckedAt) return false;
+  const addressed = new Set(submitted(thread).map((sent) => sent.source));
+  for (const prior of older) {
+    if (!addressed.has(prior.id)) return true;
+    if (prior.earlierCheckedAt) break;
+  }
+  return false;
+}
+
+export function checkEarlier(plan: Plan, id: string, sources: string[]) {
+  const thread = getThread(plan, id);
+  const replies = pendingReplies(thread);
+  const box = mailbox(plan);
+  if (!matchingCar(plan, thread) || thread.withdrawn || unresolved(thread) || uncheckedMail(box) ||
+    concerns(box, thread).length || !needsEarlierCheck(thread) || sources.length !== replies.length ||
+    replies.some((item, index) => item.id !== sources[index])) {
+    throw new Error("The conversation changed. Review all current replies first.");
+  }
+  // Keep *all* replies pending. Setting aside a newer note must bring back
+  // the previous unresolved terms, not restore an older price to the ranking.
+  return changeThread(plan, id, {
+    messages: thread.messages.map((item) => item === replies[0] ? { ...item, earlierCheckedAt: now() } : item),
+  });
+}
+
+
 export function sendBlock(plan: Plan, thread: Thread) {
   const box = mailbox(plan);
   if (thread.optedOut) return "The dealer asked for no more emails. Outreach is closed.";
@@ -262,6 +297,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (box.more) return "Check the rest of your mail before replying.";
   const incoming = pending(thread);
   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
+  if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
   if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";
   if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
   if (declined(thread)) return "You set this draft aside.";

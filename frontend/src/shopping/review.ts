@@ -8,14 +8,14 @@ import { request } from "../garage/transport";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { uncheckedMail, type Thread, type IncomingMail } from "./schema";
-import { changeThread, concerns, getThread, mailbox, matchingCar, pending } from "./workflow";
+import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending } from "./workflow";
 
 export type Reading = {
   id: string; quote: Quote; check: Check; reference: string; day: string;
   section?: boolean; ai?: boolean;
 };
 export type Decision = {
-  kind: "withdrawn" | "hold" | "clarify" | "review" | "note";
+  kind: "withdrawn" | "hold" | "sequence" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean;
 };
 
@@ -125,6 +125,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     return { kind: "note", title: thread.optedOut ? "Contact stopped" : "This looks like an update",
       reason: "Check the original for changes to the deal. If it’s only a message, keep the current terms. No follow-up is drafted." };
   }
+  if (needsEarlierCheck(thread)) return {
+    kind: "sequence", title: "Check earlier replies",
+    reason: "Another message may change the terms. Check all replies before comparing this price or writing back.",
+  };
   const exact = namesStock(body, key);
   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
     return { kind: "review", title: "Ready for your review",

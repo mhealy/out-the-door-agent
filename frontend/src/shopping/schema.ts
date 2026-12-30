@@ -29,7 +29,7 @@ export const incomingSchema = z.object({
   id: z.uuid(), receivedAt: z.iso.datetime(), date: z.iso.datetime().optional(),
   subject: z.string().max(500), body: z.string().max(20_000),
   sender: z.string().max(320), replyTo: z.string().max(320).optional(),
-  matchedAt: z.iso.datetime().optional(),
+  matchedAt: z.iso.datetime().optional(), earlierCheckedAt: z.iso.datetime().optional(),
   byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
   messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
   alternative: z.string().max(20_000).optional(),

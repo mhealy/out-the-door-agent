@@ -7,6 +7,7 @@ import { Alert, Modal, money } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import type { Save } from "./connector";
 import { checkEdits, correctable, decide, keepPrice, unfiledCharges, type Reading } from "./review";
+import { EarlierTerms } from "./ReplyEvidence";
 import type { Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import { mailbox, matchingCar, pending } from "./workflow";
@@ -62,6 +63,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
     {mail?.fileReview && <p className="mail-warning">{mail.fileReview.text ?
       "Attachment text checked by you. Verify the transcription, fine print and cover email again." :
       "You confirmed the attachments do not change the price or terms."}</p>}
+    <EarlierTerms thread={thread}/>
     {reading.section && <p className="mail-warning">You selected the top reply. Review the rest of the conversation for terms that still apply.</p>}
   </>;
   const warning = stale && <Alert>Time or purchase details changed. Close this view and review the latest reply.</Alert>;
@@ -118,7 +120,9 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
       <label className="check-field">
         <input type="checkbox" checked={checked} disabled={busy || stale} onChange={(e) => confirm(e.target.checked)}/>
-        <span>I checked the car, ZIP, figures, conditions and dates against the latest reply. This is the current cash quote.</span>
+        <span>I checked the car, ZIP, figures, conditions and dates against the latest reply.
+          {thread.messages.filter((m) => m.decision === "pending").length > 1 && " It replaces the earlier terms."}
+          {" "}This is the current cash quote.</span>
       </label>
       {warning}
       {error && <Alert>{error}</Alert>}

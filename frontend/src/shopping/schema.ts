@@ -60,6 +60,8 @@ const threadSchema = z.object({
   dealer: z.string().min(1).max(120), vehicle: z.string().min(1).max(120),
   reference: referenceSchema, closed: z.boolean(), withdrawn: z.boolean().optional(),
   optedOut: z.boolean().optional(),
+  // The previous text has no reply ID and is never an active proposal.
+  previousDraft: draftSchema.omit({ source: true }).optional(),
   draft: draftSchema.optional(), skipped: z.string().max(64).optional(),
   messages: z.array(incomingSchema).max(60), outgoing: z.array(outgoing).max(40),
 });
@@ -78,6 +80,8 @@ export const shoppingSchema = z.object({
     if (ids.has(thread.listingId) || contacts.has(thread.recipient.toLowerCase())) return false;
     contacts.add(thread.recipient.toLowerCase());
     ids.add(thread.listingId);
+    if (thread.previousDraft && (thread.draft || thread.closed || thread.optedOut ||
+      thread.withdrawn || box.phase === "stopped" || !thread.messages.length)) return false;
     if (box.mode === "practice" && !thread.recipient.endsWith(".example")) return false;
     if (thread.messages.some((mail) => mail.large || mail.ambiguous || (mail.matchedAt
       ? !!mail.byHand || !addressSchema.safeParse(mail.sender).success || box.mode === "practice"

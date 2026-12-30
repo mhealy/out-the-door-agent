@@ -93,10 +93,11 @@ export function withControls(plan: Plan, current: MailStatus) {
   if (box.address !== current.address || box.mode !== "connected") throw new MailError("address_mismatch");
   return changeBox(plan, {
     phase: current.phase,
-    threads: box.threads.map((thread) => ({
-      ...thread, closed: thread.closed || current.closed.includes(thread.listingId),
-      draft: current.phase === "stopped" || current.closed.includes(thread.listingId) ? undefined : thread.draft,
-    })),
+    threads: box.threads.map((thread) => {
+      const closed = thread.closed || current.closed.includes(thread.listingId);
+      if (!closed && current.phase !== "stopped") return thread;
+      return { ...thread, closed, draft: undefined, previousDraft: undefined };
+    }),
   });
 }
 

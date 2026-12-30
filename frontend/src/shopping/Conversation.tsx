@@ -14,7 +14,7 @@ import { ReviewIssues } from "../garage/QuoteReview";
 import { WrittenRows } from "../garage/WrittenRows";
 import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
-import { Composer } from "./Composer";
+import { Composer, EarlierDraft } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
@@ -27,7 +27,7 @@ import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./
 import { AddressEdit } from "./AddressEdit";
 import { useMailTask } from "./tasks";
 import {
-  awaiting, concerns, declined, draftFor, latest, mailbox, markAside, matchingCar, pending,
+  awaiting, concerns, declined, draftFor, forgetDraftText, latest, mailbox, markAside, matchingCar, pending,
   sendBlock, setDecision, submitted, unresolved,
 } from "./workflow";
 
@@ -343,6 +343,12 @@ export function Conversation(props: Props) {
         <button disabled={wait || locked} className="text-btn" onClick={() => props.end(false)}><Ban/>Stop seller</button>}
       {props.next && <button className="text-btn" onClick={props.next}>{props.nextReview ? "Next decision" : "Next dealer"}<ArrowRight/></button>}
     </div>
+    <EarlierDraft thread={thread} busy={wait} remove={() => {
+      if (window.confirm("Delete the earlier draft text from this purchase?")) void run(async () => {
+        await save(forgetDraftText(plan, id));
+        notice("Earlier draft deleted.");
+      });
+    }}/>
     <HistoryList thread={thread}/>
     {documents && <FileReview {...props} original={documents} close={close}
       exit={{ dialog: true, label: "Back to email", back: close }}/>}

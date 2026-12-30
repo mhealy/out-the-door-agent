@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { blankListing, blankPlan, type Plan } from "../garage/model";
 import { checkBatches, privateMailbox } from "./connector";
-import { addContact, beginShopping, capture, draftFor, getThread, matchHeld, pause } from "./workflow";
+import { addContact, beginShopping, capture, draftFor, getThread, matchHeld, pause, recordDraft } from "./workflow";
+import { buildBrief } from "./brief";
+import { cashSummary } from "./attention";
 
 const owner = "buyer@shopping.example";
 const key = "A-very-long-fake-owner-key-for-this-test";
@@ -270,6 +272,21 @@ it("keeps the staged download out of the server ledger and the saved purchase", 
   expect(JSON.stringify(batch.plan)).toBe(before);
 });
 
+
+it("keeps previous saved wording out of the price brief and the exact connected proposal", async () => {
+  const saved = recordDraft(setup(), id, { source: null, subject: "Old wording", body: "Private note for West" });
+  const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: seller, messageId: "<later@dealer.example>", subject: "Quote", attachments: 0, body: "Stock QT-17 price." };
+  const plan = capture(saved, [reply]).plan;
+  expect(getThread(plan, id).previousDraft?.subject).toBe("Old wording");
+  const mock = vi.fn().mockResolvedValue(ok(ticket));
+  vi.stubGlobal("fetch", mock);
+  const draft = draftFor(plan, id, "Please confirm total for cash.");
+  const preview = await privateMailbox(plan, key).prepare(plan, id, draft);
+  expect(preview.mail).toMatchObject({ recipient: seller, in_reply_to: reply.messageId, source_id: reply.id, body: draft.body });
+  const brief = buildBrief(plan, cashSummary(plan, [], []), []);
+  expect(JSON.stringify([preview, mock.mock.calls[0][1].body, brief])).not.toMatch(/Old wording|Private note/);
+});
 
 it("never follows a new sender, Reply-To or Message-ID after a manual match", async () => {
   const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,

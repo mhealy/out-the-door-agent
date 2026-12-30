@@ -17,6 +17,21 @@ type Props = {
   series?: { label: string; day: string; revision: number; complete: (saved: Plan, submitted: boolean) => void };
 };
 
+export function EarlierDraft({ thread, remove, busy }: { thread: Thread; remove?: () => void; busy?: boolean }) {
+  const text = thread.previousDraft;
+  if (!text || thread.closed) return null;
+  return <details className="mail-proof">
+    <summary>Earlier draft · reference only</summary>
+    <div className="stack">
+      <p className="hint">The conversation changed. This text stays out of your new message.
+        Saving, recording or submitting another draft clears this copy.</p>
+      <b>{text.subject}</b>
+      <div className="mail-letter">{text.body}</div>
+      {remove && <div><button disabled={busy} className="text-btn" onClick={remove}>Delete earlier draft</button></div>}
+    </div>
+  </details>;
+}
+
 function Envelope({ plan, thread, draft }: { plan: Plan; thread: Thread; draft: Draft }) {
   return <div className="mail-meta">
     <div><span>From</span><b>{mailbox(plan).address}</b></div>
@@ -118,6 +133,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
         {reply.fileReview?.text && <p className="hint">Includes attachment text checked by you.</p>}
         <div className="mail-letter">{replyBody(reply)}</div>
       </details>}
+      <EarlierDraft thread={thread}/>
       <div className="mail-meta">
         <div><span>From</span><b>{box.address}</b></div>
         <div><span>To</span><b>{thread.recipient}</b></div>

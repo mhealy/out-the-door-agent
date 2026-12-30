@@ -38,6 +38,38 @@ async function review(page: Page) {
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
 
+test("saved writing survives a new reply as a reference outside the follow-up and its approval", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await click(page, "Review request");
+  const note = "Are the winter mats included? Please reply by email.";
+  await message(page).fill(note);
+  await click(page, "Save draft");
+  await paste(page, "Stock AJ543 is $32,400 out the door if you finance here.");
+  await page.reload();
+  const earlier = page.getByText("Earlier draft · reference only", { exact: true });
+  await expect(earlier).toBeVisible();
+  await earlier.click();
+  await expect(page.getByText(note, { exact: true })).toBeVisible();
+  await click(page, "Review follow-up");
+  await expect(message(page)).not.toHaveValue(/winter mats/);
+  await dialog(page).getByText("Earlier draft · reference only", { exact: true }).click();
+  await expect(dialog(page).getByText(note, { exact: true })).toBeVisible();
+  const request = await message(page).inputValue();
+  await click(page, "I sent it myself");
+  await expect(dialog(page)).not.toContainText("winter mats");
+  await expect(dialog(page).locator(".mail-letter")).toHaveText(request);
+  await click(page, "Close");
+  page.once("dialog", (confirm) => confirm.accept());
+  await click(page, "Delete earlier draft");
+  await expect(earlier).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
+  await expect(earlier).toHaveCount(0);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(request);
+});
+
 test("correct an unused account or dealer and recheck the recipient before logging a sent request", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

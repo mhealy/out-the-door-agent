@@ -146,7 +146,10 @@ export function readBackup(text: string): Plan {
   if (plan.shopping?.mode === "connected") {
     plan.shopping.mode = "copy";
     plan.shopping.phase = "stopped";
-    for (const thread of plan.shopping.threads) delete thread.draft;
+    for (const thread of plan.shopping.threads) {
+      delete thread.draft;
+      delete thread.previousDraft;
+    }
   }
   return { ...plan, id: crypto.randomUUID(), revision: 0 };
 }

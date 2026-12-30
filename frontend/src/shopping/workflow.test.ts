@@ -5,10 +5,11 @@ import { reviewOffers } from "../garage/paymentOptions";
 import { restoreSelection } from "../garage/privacy";
 import { archiveOffer, removeArchivedOffer, removeOffer, restoreOffer } from "../garage/archive";
 import {
-  addContact, beginShopping, capture, closeSeller, dismissHeld, draftFor, holdPrice, logOutgoing,
+  addContact, beginShopping, capture, checkEarlier, closeSeller, dismissHeld, draftFor, holdPrice, logOutgoing,
   markAside, markWithdrawn, matchHeld, matchSuggestion, pause, recordDraft, resume, setDecision, stop, updateReceipt,
 } from "./workflow";
 import { canCorrectEmail, correctEmail } from "./addresses";
+import { withControls } from "./connector";
 import type { IncomingMail, Outgoing, Shopping } from "./schema";
 
 const listing = {
@@ -149,6 +150,47 @@ describe("one purchase, one dedicated mailbox", () => {
     expect(thread(updated).draft).toBeUndefined();
     expect(() => send(updated, edited)).toThrow();
     expect(() => send(plan, { subject: "QT-17\nBcc: hidden@dealer.example" })).toThrow();
+  });
+
+  it("keeps one replaced draft as plain text without reply authority through repeated arrivals", () => {
+    const plan = setup();
+    const words = { subject: "A question for West", body: "Can you share the cost of the winter mats?" };
+    const saved = recordDraft(plan, "west", { ...words, source: null });
+    const first = letter();
+    const different = letter({ body: "Another quote for stock QT-17.", messageId: "<later@dealer.example>" });
+    const updated = capture(saved, [first, first, different]).plan;
+    expect(thread(saved).draft).toEqual({ ...words, source: null });
+    expect(thread(updated).previousDraft).toEqual(words);
+    expect(thread(updated).draft).toBeUndefined();
+    const reloaded = readBackup(backup(updated));
+    expect(thread(reloaded).previousDraft).toEqual(words);
+    const current = draftFor(reloaded, "west");
+    expect(current.source).toBe(different.id);
+    expect(JSON.stringify(current)).not.toContain("mats");
+    expect(() => recordDraft(reloaded, "west", { ...words, source: null })).toThrow();
+    expect(() => send(updated)).toThrow(/earlier/);
+    const checked = checkEarlier(updated, "west", [different.id, first.id]);
+    expect(thread(recordDraft(checked, "west", current)).previousDraft).toBeUndefined();
+    expect(thread(send(checked)).previousDraft).toBeUndefined();
+    expect(thread(resume(pause(updated))).previousDraft).toEqual(words);
+  });
+
+  it("clears retired draft text on a stop, opt-out, withdrawal or restoration of connected mail", () => {
+    const plan = setup("connected");
+    const saved = recordDraft(plan, "west", { ...draftFor(plan, "west"), body: "Earlier request" });
+    const mail = letter();
+    const updated = capture(saved, [mail]).plan;
+    expect(thread(updated).previousDraft?.body).toBe("Earlier request");
+    const off = capture(updated, [letter({ messageId: "<off@example.com>", body: "Stop emailing me." })]).plan;
+    expect(thread(off).optedOut).toBe(true);
+    const state = { address: sender, send_enabled: true, phase: "active" as const, closed: [], receipts: [] };
+    for (const closed of [off, readBackup(backup(updated)), stop(updated), closeSeller(updated, "west"),
+      withControls(updated, { ...state, closed: ["west"] }),
+      withControls(updated, { ...state, phase: "stopped" }),
+      markWithdrawn(updated, "west", mail.id)]) {
+      expect(thread(closed).draft).toBeUndefined();
+      expect(thread(closed).previousDraft).toBeUndefined();
+    }
   });
 
   it("holds previous prices as soon as a reply arrives and never edits the saved worksheet implicitly", () => {

@@ -141,14 +141,27 @@ function requestsStop(mail: IncomingMail) {
   return false;
 }
 
+// A new reply or new evidence invalidates a proposed email, even if its
+// source ID stays the same. Preserve just the buyer's wording for reference.
+export function retireDraft(thread: Thread, closed = thread.closed) {
+  const text = thread.draft ?? thread.previousDraft;
+  return {
+    previousDraft: !closed && text ? { subject: text.subject, body: text.body } : undefined,
+    draft: undefined, skipped: undefined,
+  };
+}
+
+export function forgetDraftText(plan: Plan, id: string) {
+  return changeThread(plan, id, { previousDraft: undefined });
+}
+
 function addMail(thread: Thread, mail: IncomingMail) {
   thread.messages.unshift(mail);
   if (requestsStop(mail)) {
     thread.closed = true;
     thread.optedOut = true;
   }
-  delete thread.draft;
-  delete thread.skipped;
+  Object.assign(thread, retireDraft(thread));
 }
 
 export function capture(plan: Plan, incoming: IncomingMail[]) {
@@ -233,7 +246,7 @@ export function checkVersions(plan: Plan, id: string, source: string) {
   }
   return changeThread(plan, id, {
     messages: thread.messages.map((item) => item === mail ? { ...item, versionsCheckedAt: now() } : item),
-    draft: undefined, skipped: undefined,
+    ...retireDraft(thread),
   });
 }
 
@@ -266,11 +279,12 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
   }
   const fileReview = { at: now(), text, ...(parts && { lengths: parts.map((part) => part.length) }) };
   const next = { ...mail, fileReview, earlierCheckedAt: undefined };
+  const optedOut = requestsStop(next);
   // A reviewed file cannot open another route or buy another round of mail.
   return changeThread(plan, id, {
     messages: thread.messages.map((item) => item.id === source ? next : item),
-    draft: undefined, skipped: undefined,
-    ...(requestsStop(next) && { closed: true, optedOut: true }),
+    ...retireDraft(thread, thread.closed || optedOut),
+    ...(optedOut && { closed: true, optedOut: true }),
   });
 }
 
@@ -284,7 +298,7 @@ export function markAside(plan: Plan, id: string, source: string) {
   if (pending(thread)?.id !== source) throw new Error("Check the latest reply first.");
   return changeThread(plan, id, {
     messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "ignored" } : item),
-    draft: undefined, skipped: undefined,
+    ...retireDraft(thread),
   });
 }
 
@@ -293,7 +307,7 @@ export function markWithdrawn(plan: Plan, id: string, source: string) {
   const reply = pending(thread);
   if (!reply || reply.id !== source) throw new Error("Check the latest reply first.");
   const retired = changeThread(plan, id, {
-    closed: true, withdrawn: true, draft: undefined,
+    closed: true, withdrawn: true, draft: undefined, previousDraft: undefined,
     messages: thread.messages.map((item) => item.decision !== "pending" ? item :
       { ...item, decision: item.id === source ? "withdrawn" : "superseded" }),
   });
@@ -389,7 +403,7 @@ export function setDecision(plan: Plan, id: string, skip: boolean) {
 
 export function recordDraft(plan: Plan, id: string, draft: Draft) {
   assertCurrent(plan, id, draft);
-  return changeThread(plan, id, { draft });
+  return changeThread(plan, id, { draft, previousDraft: undefined });
 }
 
 export function logOutgoing(plan: Plan, id: string, mail: Outgoing) {
@@ -399,7 +413,7 @@ export function logOutgoing(plan: Plan, id: string, mail: Outgoing) {
     (mail.status !== "simulated" && mail.status !== "recorded" && !(mode === "connected" && mail.status === "submitting"))) {
     throw new Error("Choose a valid submission method for this inbox.");
   }
-  return changeThread(plan, id, { outgoing: [mail, ...thread.outgoing], draft: undefined, skipped: undefined });
+  return changeThread(plan, id, { outgoing: [mail, ...thread.outgoing], draft: undefined, previousDraft: undefined, skipped: undefined });
 }
 
 export function updateReceipt(plan: Plan, id: string, status: Outgoing["status"]) {
@@ -423,9 +437,9 @@ export function resume(plan: Plan) {
 }
 
 export function stop(plan: Plan) {
-  return changeBox(plan, { phase: "stopped", threads: mailbox(plan).threads.map((t) => ({ ...t, draft: undefined })) });
+  return changeBox(plan, { phase: "stopped", threads: mailbox(plan).threads.map((t) => ({ ...t, draft: undefined, previousDraft: undefined })) });
 }
 
 export function closeSeller(plan: Plan, id: string) {
-  return changeThread(plan, id, { closed: true, draft: undefined });
+  return changeThread(plan, id, { closed: true, draft: undefined, previousDraft: undefined });
 }

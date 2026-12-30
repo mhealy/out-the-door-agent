@@ -12,7 +12,7 @@ import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicle
 import { uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, newestSection, versionsPending } from "./versions";
-import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending } from "./workflow";
+import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
 
 export type Reading = {
   id: string; quote: Quote; check: Check; reference: string; day: string;
@@ -292,6 +292,6 @@ export function keepPrice(plan: Plan, id: string, reading: Reading) {
   return planSchema.parse(changeThread(updated, id, {
     messages: thread.messages.map((mail) => mail.decision !== "pending" ? mail :
       { ...mail, decision: mail.id === reading.id ? "applied" : "superseded" }),
-    draft: undefined, skipped: undefined,
+    ...retireDraft(thread),
   }));
 }

@@ -102,14 +102,22 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
 
 // Act only on an explicit instruction. A footer offering an unsubscribe
 // link, a quoted line or a request to stop *calling* isn't an email opt-out.
-const noMoreMail = /(?:^|[.!?]\s+)(?:please\s+)?(?:(?:do not|don['’]t|never)\s+(?:e-?mail|contact|message)\s+(?:me|us)|stop\s+(?:e-?mailing|contacting|messaging)\s+(?:me|us)|(?:remove|take)\s+(?:me|us)\s+(?:from|off)\s+(?:your|the|this)\s+(?:(?:mailing|e-?mail|contact)\s+)?list)\b/i;
+const stopContact = /^(?:do not|don't|never) (?:e-?mail|contact|message|reach out to) (?:me|us|this address)\b(?! (?:by|on|at|via|over|using) (?:my |the )?(?:phone|cell|text|sms|number))/i;
+const stopSending = /^stop (?:e-?mailing|contacting|messaging|sending (?:me |us )?(?:e-?mails?|messages?)(?: to)?) (?:me|us|this address)\b/i;
+const removeContact = /^(?:unsubscribe (?:me|us)|(?:remove|take) (?:me|us) (?:from|off) (?:your|the|this) (?:(?:mailing|e-?mail|contact) )?list)\b/i;
+const directStop = /^(?:stop|no more (?:e-?mails?|messages?)|stop sending (?:me |us )?(?:e-?mails?|messages?))(?:,? please)?$/i;
 
 function requestsStop(mail: IncomingMail) {
-  const lines = [mail.subject, ...mail.body.split("\n")];
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (/^on .{1,180} wrote:$|^-{2,}\s*original message/i.test(line)) break;
-    if (!line.startsWith(">") && noMoreMail.test(line)) return true;
+  for (const part of [mail.subject, mail.body, mail.alternative ?? ""]) {
+    for (const raw of part.split("\n")) {
+      const line = raw.trim().replaceAll("’", "'").replace(/[ \t]+/g, " ");
+      if (/^on .{1,180} wrote:$|^-{2,}\s*original message/i.test(line)) break;
+      if (line.startsWith(">")) continue;
+      for (const sentence of line.split(/[.!?;]+(?:\s+|$)/)) {
+        const words = sentence.replace(/^(?:re:\s*)?(?:please,? )?/i, "").trim();
+        if (stopContact.test(words) || stopSending.test(words) || removeContact.test(words) || directStop.test(words)) return true;
+      }
+    }
   }
   return false;
 }

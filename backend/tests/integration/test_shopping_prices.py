@@ -123,6 +123,15 @@ def test_scoped_negation(wording):
             "The car is sold as-is. No warranty.",
         ),
         ("EA119 has sold.", "The red one sold. EA119 is still here."),
+        ("We just sold that vehicle.", "We just sold another vehicle."),
+        ("We've sold this one.", "We haven't sold this one."),
+        ("We sold stock EA119.", "The service plan is sold separately."),
+        ("That one is gone.", "The other color is gone."),
+        ("EA119 is out of stock.", "The other color is out of stock."),
+        ("The vehicle isn't available.", "That warranty isn't available."),
+        ("I need to withdraw this quote.", "I need to review this quote."),
+        ("Do not use that worksheet.", "Do not use my old email."),
+        ("Your price is no longer valid.", "Your price is still valid."),
         ("Stock #EA119 is sold.", "Not sold. We have the car here."),
         ("RB-86 sold this morning.", "The service plan is sold separately."),
         ("The offer has been withdrawn.", "I can still honor this offer."),
@@ -141,6 +150,13 @@ def test_withdrawals_override_review_and_restored_numbers(bad, good):
             assert any(i.code == "unconfirmed" and i.excerpts for i in held.issues)
         assert "unconfirmed" in check_message(text, today=DAY).blockers
     assert row(BASE + CASH + good).rank == 1
+
+
+def test_lost_rebate_requires_new_terms_without_claiming_the_vehicle_was_sold():
+    checked = row(BASE + CASH + "The rebate is gone.")
+    assert checked.rank is None
+    assert "conditional" in {i.code for i in checked.issues}
+    assert "unconfirmed" not in {i.code for i in checked.issues}
 
 
 def test_no_deposit_question_on_sold_vehicle():

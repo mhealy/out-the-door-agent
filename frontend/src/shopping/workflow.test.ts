@@ -308,6 +308,27 @@ it("holds prices until the last mailbox batch and clearance of any unreadable it
     expect(thread(footer).closed).toBe(false);
   });
 
+it("honors a direct stop across email versions without acting on footers or quoted requests", () => {
+    for (const directive of ["STOP", "Don't contact this address again.", "Please remove me from your email list.",
+      "I’m not your contact. Please stop sending us emails.", "No more email please.", "Do not reach out to me again.",
+      "Please, stop emailing me.", "Unsubscribe me.", "Please stop.", "Stop sending messages to this address."]) {
+      for (const field of ["body", "subject", "alternative"] as const) {
+        const message = letter({ [field]: directive });
+        const { plan } = capture(setup(), [message]);
+        expect(thread(plan).optedOut, directive).toBe(true);
+        expect(() => send(plan)).toThrow();
+      }
+    }
+    for (const body of ["Reply STOP to opt out.", "To unsubscribe me, use your preferences.",
+      "Stop by when you have time.", "Stop calling. Email only.", "Do not contact me by phone.",
+      "There are no more email offers.", "Thanks.\nOn Friday, Driver wrote:\n> Stop emailing us.",
+      "Please click here to unsubscribe.", "> Do not email us.", "No more emails are required from you."]) {
+      const { plan } = capture(setup(), [letter({ body })]);
+      expect(thread(plan).closed, body).toBe(false);
+    }
+  });
+
+
   it("keeps a fresh message with identical words and a new ID but never counts a reimport", () => {
     const first = letter({ date: "2027-02-19T04:00:00.000Z" });
     const next = letter({ messageId: "<repeated@dealer.example>", date: "2027-02-22T04:00:00.000Z" });

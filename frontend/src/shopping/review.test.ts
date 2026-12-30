@@ -152,6 +152,47 @@ it("holds identity, location, attachments, changed text and commitments even if 
   expect(() => keepPrice(plan, thread.listingId, changed)).toThrow();
 });
 
+it("treats a sold vehicle differently from a warranty or another color sold separately", () => {
+  const { plan, mail, thread } = exercise();
+  for (const wording of ["Not sold. It’s still here.", "Sold as-is, no warranty.",
+    "The service plan is sold separately.", "The red one sold. This blue one is available.",
+    "We haven't sold this one.", "We sold 29 of these last year.", "No credit check required."]) {
+    const message = { ...mail, body: mail.body + "\n" + wording };
+    const seller = { ...thread, messages: [message] };
+    expect(decide(plan, seller, reading(seller, message)).kind, wording).toBe("review");
+  }
+  for (const wording of ["We just sold that vehicle.", "HW402 sold.", "The price is off the table.",
+    "That one is gone.", "Do not use that worksheet.", "We’ve sold this one."]) {
+    const message = { ...mail, body: wording + "\n" + mail.body };
+    const seller = { ...thread, messages: [message] };
+    const check = reading(seller, message, { issues: [{ code: "unconfirmed", detail: "Hold", request: null, excerpts: [wording] }] });
+    expect(decide(plan, seller, check).kind, wording).toBe("withdrawn");
+  }
+});
+
+it("examines the subject for location and protects personal information, money and commitments", () => {
+  const { plan, thread, mail } = exercise();
+  for (const request of ["What’s your cell?", "Can I get your number?", "What is your full name and address?",
+    "Please upload a copy of your driver’s license.", "We need the last four digits of your SSN.",
+    "Drop me a good phone number.", "Can you email your bank info?", "Are you ready to put down $500?",
+    "Text YES to reserve it.", "Please fill out our finance application.", "Reply I accept to lock this in."]) {
+    for (const where of ["subject", "body"] as const) {
+      const message = { ...mail, [where]: mail[where] + " " + request };
+      const seller = { ...thread, messages: [message] };
+      const call = decide(plan, seller, reading(seller, message));
+      expect(call.kind, request).toBe("hold");
+      expect(call.question).toBeUndefined();
+    }
+  }
+  for (const subject of ["Re: Registration ZIP 84102", "Quote for ZIP code 90210-1234", "Postal code: 98101",
+    "For registration in 90047", "Offer using zip of 95501"]) {
+    const message = { ...mail, subject };
+    const seller = { ...thread, messages: [message] };
+    expect(decide(plan, seller, reading(seller, message)).title, subject).toBe("Different ZIP code");
+  }
+});
+
+
 it("asks about conditions and the exact itemized gap without pasting dealer instructions into the suggestion", () => {
   const { thread, mail, plan } = exercise(1);
   const conditional = reading(thread, mail, {

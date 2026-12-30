@@ -50,8 +50,14 @@ async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal) 
   return { day, quote, check };
 }
 
-const retired = /\b(?:sold(?! as[ -]is)|no longer available|withdrawn|off the table|disregard (?:the|our|that) (?:quote|price))\b/i;
-const commitment = /\b(?:send|share|reply with|provide|confirm|need)\b.{0,36}\b(?:ssn|social security|phone|cell|address|birth|card|license|pay stubs?|income)\b|\b(?:credit (?:check|application|pull)|wire transfer|sign here|reply (?:yes|agree)|authorize|authorise|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b.{0,28}\bdeposit)\b/i;
+// The service owns eligibility. Offer the retirement action only on a
+// specific statement of withdrawal, not every use of the word "sold".
+const withdrawal = /\b(?:sold(?! as[ -]is| separately)|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b/i;
+const soldCar = /\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}sold\b(?! as[ -]is| separately)/i;
+const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
+const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
+const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;
+
 const hold = (title: string, reason: string): Decision => ({ kind: "hold", title, reason });
 
 // Avoid chasing a dealer who just confirmed receipt or an appointment.
@@ -80,7 +86,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const issues = check.issues.filter((item) => item.code !== "review");
   const codes = issues.map(({ code }) => code);
   const ids = mentionedReferences(quote.source);
-  if (retired.test(quote.source)) return {
+  if (soldCar.test(quote.source) || issues.some(({ code, excerpts }) => code === "unconfirmed" &&
+    excerpts?.some((text) => withdrawal.test(text)))) return {
     kind: "withdrawn", title: "This offer may be gone",
     reason: "Check the dealer’s words. If this car sold or the price was withdrawn, end contact and retire the price.",
   };
@@ -91,14 +98,15 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (mail.alternative || mail.attachments) return hold("Check the original email", mail.alternative
     ? "The HTML and plain text differ. Check both versions before relying on this price."
     : "An attachment may contain different terms. Check it in your mailbox before using any amount.");
-  if (commitment.test(quote.source) || check.deposit_request) {
+  const words = quote.source.replaceAll("’", "'");
+  if (personal.test(words) || commitment.test(words) || check.deposit_request) {
     return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
   }
   if (codes.includes("identity") || ids.some((id) => id !== key) ||
     (reading.reference && referenceKey(reading.reference) !== key) || vinWarning(key, thread.vehicle)) {
     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
   }
-  if ([...body.matchAll(/\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*[:#-]?\s*(\d{5})\b/gi)]
+  if ([...quote.source.matchAll(registration)]
     .some((m) => m[1] !== box.zip)) {
     return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.");
   }

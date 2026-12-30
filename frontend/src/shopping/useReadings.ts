@@ -1,6 +1,7 @@
 import { queryOptions, useQueries } from "@tanstack/react-query";
 import type { Plan } from "../garage/model";
 import { useCalendarDay } from "../garage/useCalendarDay";
+import { filesPending } from "./fileSections";
 import { versionsPending } from "./versions";
 import { decide, inspect } from "./review";
 import type { Thread } from "./schema";
@@ -13,7 +14,7 @@ export function readingQuery(plan: Plan, thread: Thread, day: string, isolated =
   return queryOptions({
     queryKey: ["shopping-reading", plan.id, thread.listingId, mail?.id, mail?.versionsCheckedAt, mail?.fileReview?.at, isolated, day],
     queryFn: ({ signal }) => inspect(thread, mail!, signal, isolated),
-    enabled: !!mail && !versionsPending(mail) && (!mail.attachments || !!mail.fileReview) && !thread.withdrawn && !!matchingCar(plan, thread),
+    enabled: !!mail && !versionsPending(mail) && !filesPending(mail) && !thread.withdrawn && !!matchingCar(plan, thread),
     gcTime: 0, staleTime: Infinity, retry: false,
   });
 }

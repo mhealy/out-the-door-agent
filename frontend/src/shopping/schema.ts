@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Plan } from "../garage/model";
+import { fileSections, separatePrices } from "./fileSections";
 import { coverText } from "./versions";
 import { mentionedReferences } from "../garage/vehicleReference";
 
@@ -42,7 +43,10 @@ export const incomingSchema = z.object({
   attachments: z.number().int().min(0).max(200),
   fileKey: z.string().length(44).optional(),
   position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),
-  fileReview: z.object({ text: z.string().max(20_000), at: z.iso.datetime() }).optional(),
+  fileReview: z.object({
+    text: z.string().max(20_000), at: z.iso.datetime(),
+    lengths: z.array(z.number().int().min(0).max(20_000)).min(2).max(200).optional(),
+  }).optional(),
   decision: z.enum(["pending", "applied", "ignored", "superseded", "withdrawn"]),
 });
 const heldSchema = z.object({
@@ -91,6 +95,8 @@ export const shoppingSchema = z.object({
       const cover = coverText(record);
       if (record.versionsCheckedAt && !cover || record.alternative && !record.versionsCheckedAt &&
         (record.fileReview || record.decision === "applied")) return false;
+      if (record.fileReview?.lengths && (!fileSections(record) ||
+        record.decision === "applied" && separatePrices(record))) return false;
       if (record.decision === "applied" && (record.attachments && !record.fileReview || !cover.trim() && !text.trim())) return false;
       if (record.fileReview && (!record.attachments || !text && !cover.trim() || controlText.test(text))) return false;
       if ([record.subject, cover, text].filter(Boolean).join("\n\n").length > 20_000) return false;

@@ -4,6 +4,7 @@ import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
 import { decide, evidence, namesStock, newestSection, replyBody, type Decision, type Reading } from "./review";
+import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { uncheckedMail, type Thread } from "./schema";
 import { awaiting, concerns, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
@@ -72,6 +73,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision) {
   if (decision?.cashNeeded) return "Cash price needed";
   const mail = pending(thread);
   if (mail && versionsPending(mail)) return "Check versions";
+  if (mail && separatePrices(mail)) return "Check separate prices";
   if (mail?.attachments && !mail.fileReview) return "Check attachments";
   if (mail) return "Review reply";
   if (thread.closed) return "Closed";

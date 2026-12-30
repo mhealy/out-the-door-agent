@@ -4,10 +4,12 @@ import { Alert, dateTimeText } from "../garage/ui";
 import type { Save } from "./connector";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
+import { fileSections } from "./fileSections";
 import { versionCandidate } from "./versions";
 import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
 
 export function Original({ mail }: { mail: IncomingMail }) {
+  const parts = fileSections(mail);
   return <>
     {mail.body && <div className="mail-letter">{mail.body}</div>}
     {mail.alternative && <>
@@ -17,7 +19,10 @@ export function Original({ mail }: { mail: IncomingMail }) {
     {mail.versionsCheckedAt && <p className="hint">Email versions checked by you · {dateTimeText(mail.versionsCheckedAt)}</p>}
     {mail.fileReview ? <>
       <strong>{mail.fileReview.text ? "Attachment text checked by you" : "You confirmed no terms in the attachments"}</strong>
-      {mail.fileReview.text && <div className="mail-letter">{mail.fileReview.text}</div>}
+      {parts ? parts.map((value, index) => <div className="mail-prior stack" key={index}>
+        <b>File {index + 1}{!value && " · No terms"}</b>
+        {value && <div className="mail-letter">{value}</div>}
+      </div>) : mail.fileReview.text && <div className="mail-letter">{mail.fileReview.text}</div>}
       <p className="hint">{mail.attachments} checked · {dateTimeText(mail.fileReview.at)}</p>
     </> : !!mail.attachments && <p className="hint">Attachments to check · {mail.attachments}</p>}
     {mail.matchedAt && <p className="hint">Filed by you {dateTimeText(mail.matchedAt)}

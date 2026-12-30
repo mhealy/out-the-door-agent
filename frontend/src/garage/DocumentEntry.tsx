@@ -149,7 +149,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     <label className="field">{order ? "Order text" : mail ? "Attachment text" : instant ? "Dealer text" : "Dealer text (optional)"}
       <textarea ref={textBox} rows={instant || order ? 7 : 5} autoComplete="off" spellCheck={false}
         placeholder={order ? "Paste itemized prices or scan the order." :
-        mail ? "Paste all prices and conditions from the attachments or read a file above." : instant
+        mail ? "Read the file above or paste its prices and conditions here." : instant
         ? "Paste one dealer reply here, or import a photo or document."
         : "Paste one itemized quote here or enter the figures below."}
         value={source} readOnly={busy} aria-invalid={rejected} onChange={(event) => {
@@ -170,6 +170,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
       ? "The file and its text stay on this device. Check all figures against the paper before using them."
       : portable
         ? "All reading and checks run on this device. Backups include dealer text, so remove personal details first."
+        : mail ? "Remove personal details. Check every amount against the original."
         : "Remove personal details first. The file stays on this device. The app server checks the text when you read or save a quote."}</p>
     {top !== null && <div className="inset stack" role="region" aria-label="Choose one dealer reply">
       <strong>Choose one dealer reply</strong>

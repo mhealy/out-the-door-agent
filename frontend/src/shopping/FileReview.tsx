@@ -3,6 +3,7 @@ import { DocumentEntry } from "../garage/DocumentEntry";
 import type { Plan } from "../garage/model";
 import { Alert, Modal } from "../garage/ui";
 import type { PrivateMailbox, Save } from "./connector";
+import { FileChecklist, startChecklist } from "./FileChecklist";
 import type { FileBatch, StagedFiles } from "./documents";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
@@ -19,20 +20,24 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
   const [revision] = useState(plan.revision);
   const [reading, setReading] = useState(false);
   const [checked, confirm] = useState(false);
-  const [skip, setSkip] = useState(false);
+  const [list, update] = useState(() => startChecklist(original));
+  const [emailOnly, setSkip] = useState(false);
+  const complete = list && list.index < 0;
+  const skip = list ? complete && !list.parts.some(Boolean) : emailOnly;
   const [text, edit] = useState(original.fileReview?.text ?? "");
   const { busy, error, run, setError } = useMailTask();
   const current = pending(thread);
   const cover = coverText(original);
   const stale = plan.revision !== revision || current?.id !== original.id;
-  const dirty = text !== (original.fileReview?.text ?? "");
+  const dirty = list ? list.dirty : text !== (original.fileReview?.text ?? "");
   const id = useId();
   const staged = files.get(original.fileKey ?? original.id) ?? (api && !stale ? retrieved : undefined);
   const canRetrieve = plan.shopping?.mode === "connected" && original.position && original.fileKey && !stale;
   const leave = () => { if (!dirty || window.confirm("Discard this unsaved transcription?")) close(); };
   const reset = () => { confirm(false); setError(""); };
   const working = busy || reading;
-  const disabled = working || !checked || stale || (!skip && !text.trim());
+  const missing = list ? !complete || skip && !cover.trim() : !skip && !text.trim();
+  const disabled = working || !checked || stale || missing;
   const confirmation = (blocked: boolean) => <label className="check-field">
     <input type="checkbox" disabled={blocked || busy || stale} checked={checked} onChange={(e) => confirm(e.target.checked)}/>
     <span>I checked every attachment against the original email.
@@ -46,7 +51,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
       event.preventDefault();
       if (disabled) return;
       void run(async () => {
-        const revised = reviewFiles(plan, thread.listingId, original.id, skip ? "" : text);
+        const revised = reviewFiles(plan, thread.listingId, original.id, list?.parts ?? (skip ? "" : text));
         await saveIncoming(revised);
         close();
       });
@@ -71,11 +76,16 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
       {staged?.length === 0 && <p role="status">No supported files found. Check this email in your mail app.</p>}
       <p className="hint">Reading a file happens on this device. Saving checks the text together with the original email on the app server.
         No file is saved in your purchase. No message is sent.</p>
-      {!!cover.trim() && !text.trim() && <label className="check-field">
+      {!list && !!cover.trim() && !text.trim() && <label className="check-field">
         <input type="checkbox" disabled={working} checked={skip} onChange={(e) => { reset(); setSkip(e.target.checked); }}/>
         <span>No prices or terms in these attachments</span>
       </label>}
-      {skip ? confirmation(false) : <DocumentEntry purpose="mail" source={text}
+      {list ? <>
+        <FileChecklist state={list} change={(next) => { reset(); update(next); }} staged={staged}
+          busy={working} setBusy={setReading} reset={reset}/>
+        {complete && (missing ? <Alert>This email has no text. Check for an offer or terms in at least one file.</Alert>
+          : confirmation(false))}
+      </> : skip ? confirmation(false) : <DocumentEntry purpose="mail" source={text}
         attachments={staged} onText={(next) => { reset(); edit(next); }} onReset={reset}
         busy={working} setBusy={setReading}>
         {({ disabled }) => confirmation(disabled)}

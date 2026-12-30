@@ -18,6 +18,7 @@ import { Composer } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
+import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
@@ -206,7 +207,7 @@ export function Conversation(props: Props) {
   const local = useQuery(readingQuery(plan, thread, day, isolated));
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, staleTime: 60000,
     enabled: !!mail && !practice, retry: false });
-  const reading = model && mail?.id === model.id && model.day === day && isolated === !!model.section &&
+  const reading = mail && filesPending(mail) ? undefined : model && mail?.id === model.id && model.day === day && isolated === !!model.section &&
     model.quote.source === evidence(mail, isolated) ? model : local.data;
   const result = mail && reading && decide(plan, thread, reading);
   const block = sendBlock(plan, thread);
@@ -255,10 +256,16 @@ export function Conversation(props: Props) {
       </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
       : mail && versionsPending(mail) ? <CheckVersions key={plan.revision} mail={mail}
         plan={plan} thread={thread} save={save} allowed={!!canCheckFiles && !wait} aside={() => show("aside")}/>
-      : mail?.attachments && !mail.fileReview ? <section className="mail-focus stack is-held">
+      : mail && filesPending(mail) ? <section className="mail-focus stack is-held">
         <span className="mail-eyebrow"><FileText size={16}/>Dealer reply</span>
-        <h3>Check the attachments</h3>
-        <p>The email may leave out prices or conditions from the files. This offer is on hold.</p>
+        {separatePrices(mail) ? <>
+          <h3>Check separate prices</h3>
+          <p>More than one file appears to quote a price. These figures stay separate and the offer is on hold.
+            Check the original or ask the dealer for a single, current worksheet.</p>
+        </> : <>
+          <h3>Check the attachments</h3>
+          <p>The email may leave out prices or conditions from the files. This offer is on hold.</p>
+        </>}
         {mail.subject && <b>{mail.subject}</b>}
         <Original mail={mail}/>
         <div className="button-line">
@@ -310,7 +317,7 @@ export function Conversation(props: Props) {
         {box.phase === "active" && !thread.closed && <div className="mail-letter">{draftFor(plan, id).body}</div>}
         {compose}
       </section>}
-    {mail?.fileReview && fileButton}
+    {mail?.fileReview && !filesPending(mail) && fileButton}
     {block && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
     {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}

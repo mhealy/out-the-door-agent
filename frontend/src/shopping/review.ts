@@ -9,6 +9,7 @@ import { request } from "../garage/transport";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { uncheckedMail, type Thread, type IncomingMail } from "./schema";
+import { filesPending, separatePrices } from "./fileSections";
 import { coverText, newestSection, versionsPending } from "./versions";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending } from "./workflow";
 
@@ -30,6 +31,7 @@ export function replyBody(mail: IncomingMail, section = false) {
 }
 
 export function evidence(mail: IncomingMail, section = false) {
+  if (separatePrices(mail)) throw new Error("Check separate prices before using this offer.");
   const body = replyBody(mail, section);
   if (!body) throw new Error("Review the complete dealer reply.");
   return (mail.subject ? mail.subject + "\n\n" : "") + body;
@@ -94,6 +96,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (reading.day !== new Date().toISOString().slice(0, 10)) {
     return hold("Recheck this reply", "A new day has started. Check the current terms before comparing.");
   }
+  if (mail && separatePrices(mail)) return hold("Check separate prices", "Ask for a complete offer in one document.");
   if (!mail || mail.id !== reading.id || !car || thread.withdrawn ||
     (reading.section && (!!mail.alternative || !newestSection(mail.body))) ||
     quote.source !== evidence(mail, reading.section) || check.id !== thread.listingId) {
@@ -113,7 +116,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     ? "This backup was made before all mail was checked. Use the original browser to finish."
     : "Later replies can change this price. Finish checking your inbox first.");
   if (concerns(box, thread).length) return hold("Review held mail", "Check the address and the newest terms first.");
-  if (versionsPending(mail) || mail.attachments && !mail.fileReview) return hold("Check the original email", versionsPending(mail)
+  if (versionsPending(mail) || filesPending(mail)) return hold("Check the original email", versionsPending(mail)
     ? "The HTML and plain text differ. Check both versions before relying on this price."
     : "An attachment may contain different terms. Check it in your mailbox before using any amount.");
   const words = quote.source.replaceAll("’", "'");

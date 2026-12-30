@@ -5,6 +5,8 @@ import { readEmail } from "../garage/mailReader";
 import { importMail } from "./email";
 import { addContact, beginShopping, capture, checkVersions, getThread, holdPrice, pending, reviewFiles, sendBlock } from "./workflow";
 import { aiPreview, evidence, newestSection } from "./review";
+import { fileSections, separatePrices } from "./fileSections";
+import { readingQuery } from "./useReadings";
 import type { FileBatch } from "./documents";
 
 const owner = "buy@inbox.example";
@@ -173,6 +175,56 @@ it("checks a manually selected transcript with the covering terms without editin
   expect(evidence(pending(getThread(logo, "car"))!)).toBe(mail.subject + "\n\n" + mail.body);
   expect(getThread(reviewFiles(plan, "car", mail.id, "Stop emailing us."), "car").closed).toBe(true);
 });
+
+it("keeps a quote, an empty logo and eligibility terms separate over a backup and recheck", async () => {
+  const mail = { ...await importMail(message(), owner), attachments: 3 };
+  const { plan } = capture(base, [mail]);
+  const terms = "Must finance with us.\nZIP 85004. Ends Dec 31, 2027.";
+  for (const incomplete of [transcript, [transcript, ""], [transcript, "", null], [transcript, "   ", terms],
+    [transcript, "", '{"format":"out-the-door"}'], [transcript, "", "\u200bhidden"]]) {
+    expect(() => reviewFiles(plan, "car", mail.id, incomplete)).toThrow();
+  }
+  const done = reviewFiles(plan, "car", mail.id, [" \n" + transcript, "", terms]);
+  const restored = readBackup(backup(done));
+  const thread = getThread(restored, "car");
+  const checked = pending(thread)!;
+  expect(checked.fileReview?.text).toBe(transcript + "\n\n" + terms);
+  expect(fileSections(checked)).toEqual([transcript, "", terms]);
+  expect(separatePrices(checked)).toBe(false);
+  expect(evidence(checked, true)).toBe("Stock AJ543\n\nOnly with dealer financing.\n\n" + transcript + "\n\n" + terms);
+  expect(readingQuery(restored, thread, "2026-12-30").enabled).toBe(true);
+  expect(holdPrice(restored, "car")).toBe(true);
+  checked.fileReview!.lengths = [1, 0, terms.length];
+  expect(() => readBackup(backup(restored))).toThrow();
+});
+
+it("stores multiple worksheets as separate evidence without using a merged price, draft or reading", async () => {
+  const mail = { ...await importMail(message(transcript, "Here they are"), owner), attachments: 2 };
+  const { plan } = capture(base, [mail]);
+  for (const other of ["Cash offer $30,000", "Down 1200.00", "OTD 33,000", "Title $89", "Selling price 28000"]) {
+    const done = readBackup(backup(reviewFiles(plan, "car", mail.id, [other, transcript])));
+    const thread = getThread(done, "car");
+    const checked = pending(thread)!;
+    expect(fileSections(checked)).toEqual([other, transcript]);
+    expect(separatePrices(checked)).toBe(true);
+    expect(holdPrice(done, "car")).toBe(true);
+    expect(sendBlock(done, thread)).toMatch(/separate|multiple/i);
+    expect(readingQuery(done, thread, "2026-12-30").enabled).toBe(false);
+    expect(() => evidence(checked)).toThrow();
+    checked.decision = "applied";
+    expect(() => readBackup(backup(done))).toThrow();
+  }
+});
+
+it("keeps the same stop request and cumulative limit when checking separate files", async () => {
+  const mail = { ...await importMail(message(transcript, ""), owner), attachments: 2 };
+  const { plan } = capture(base, [mail]);
+  expect(() => reviewFiles(plan, "car", mail.id, ["", ""])).toThrow();
+  expect(() => reviewFiles(plan, "car", mail.id, [transcript, "a".repeat(19_999)])).toThrow();
+  const stopped = reviewFiles(plan, "car", mail.id, ["Please stop contacting us.", transcript]);
+  expect(getThread(stopped, "car").optedOut).toBe(true);
+});
+
 
 it("rejects a restored purchase that claims to have applied an unreadable attachment", async () => {
   const mail = await importMail(message(transcript, ""), owner);

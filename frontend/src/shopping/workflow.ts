@@ -1,3 +1,4 @@
+import { separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
 import { archiveOffer } from "../garage/archive";
 import { pastedReply } from "../garage/incoming";
@@ -222,7 +223,7 @@ export function checkVersions(plan: Plan, id: string, source: string) {
 }
 
 
-export function reviewFiles(plan: Plan, id: string, source: string, input: string) {
+export function reviewFiles(plan: Plan, id: string, source: string, input: string | (string | null)[]) {
   const thread = getThread(plan, id);
   const mail = pending(thread);
   const box = mailbox(plan);
@@ -231,13 +232,24 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
     box.mode === "copy" || box.mode === "practice") {
     throw new Error("Check the latest email and any conflicting terms first.");
   }
-  const text = input.trim() ? pastedReply(input).text : "";
+  const multi = Array.isArray(input);
+  if (multi ? input.length < 2 || input.length !== mail.attachments :
+      mail.attachments > 1 && (!mail.fileReview || mail.fileReview.lengths)) {
+    throw new Error("Check each attachment before saving.");
+  }
+  const parts = multi ? Array.from(input, (part) => {
+    if (part === "") return "";
+    if (!part?.trim()) throw new Error("Check each attachment before saving.");
+    return pastedReply(part).text;
+  }) : undefined;
+  const text = parts ? parts.filter(Boolean).join("\n\n") :
+    typeof input === "string" && input.trim() ? pastedReply(input).text : "";
   if (controlText.test(text)) throw new Error("Check the attachment text and remove hidden characters.");
   if (!text && !mail.body.trim()) throw new Error("Add the missing quote text or keep the email aside.");
   if ([mail.subject, coverText(mail), text].filter(Boolean).join("\n\n").length > 20_000) {
     throw new Error("The combined reply and attachment text exceeds 20,000 characters. Nothing was saved.");
   }
-  const fileReview = { at: now(), text };
+  const fileReview = { at: now(), text, ...(parts && { lengths: parts.map((part) => part.length) }) };
   const next = { ...mail, fileReview, earlierCheckedAt: undefined };
   // A reviewed file cannot open another route or buy another round of mail.
   return changeThread(plan, id, {
@@ -318,6 +330,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (box.more) return "Check the rest of your mail before replying.";
   const incoming = pending(thread);
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
+  if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";
   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
   if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";

@@ -24,13 +24,18 @@ async function start(page: Page) {
   await click(page, "Save contact");
 }
 
-async function receive(page: Page, body: string, file: Buffer, type = "text/plain") {
+async function receive(page: Page, body: string, file: Buffer, type = "text/plain", other: string[] = []) {
   const text = [
     "From: sales@dealer.example", "To: buyer@inbox.example", "Subject: Written price for AJ543",
     "Message-ID: <quote@dealer.example>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="parts"', "",
     ...(body ? ["--parts", "Content-Type: text/plain", "", body] : []),
     "--parts", "Content-Type: " + type, 'Content-Disposition: attachment; filename="do-not-share.pdf"',
-    "Content-Transfer-Encoding: base64", "", file.toString("base64"), "--parts--", "",
+    "Content-Transfer-Encoding: base64", "", file.toString("base64"),
+    ...other.flatMap((value) => [
+      "--parts", "Content-Type: text/plain", 'Content-Disposition: attachment; filename="other.txt"',
+      "Content-Transfer-Encoding: base64", "", Buffer.from(value).toString("base64"),
+    ]),
+    "--parts--", "",
   ].join("\r\n");
   await click(page, "Add reply");
   await dialog(page).locator("input[type=file]").setInputFiles({
@@ -84,6 +89,75 @@ test("a buyer can read a PDF from an email locally and checks it with the cover 
   await expect(modal.locator(".mail-proof")).toContainText(cover);
   await expect(modal.getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/i);
 });
+
+test("one worksheet, a terms page and a logo keep their own text and can be checked again after reload", async ({ page }) => {
+  await start(page);
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  const terms = "Dealer financing required. Must qualify for loyalty.";
+  await receive(page, "All the pages for stock AJ543.", Buffer.from(quote), "text/plain", [terms, "Company logo"]);
+  await click(page, "Review attachments");
+  const pane = dialog(page);
+  const field = pane.getByRole("textbox", { name: "Attachment text" });
+  const done = pane.getByRole("button", { name: "Save checked text" });
+  await expect(done).toBeDisabled();
+  await click(page, "Read attachment 1 · TXT");
+  await expect(field).toHaveValue(quote);
+  await click(page, "Keep text for file 1");
+  await expect(field).toHaveValue("");
+  await click(page, "Read attachment 2 · TXT");
+  await expect(field).toHaveValue(terms);
+  await click(page, "Keep text for file 2");
+  await expect(done).toBeDisabled();
+  await click(page, "No terms in file 3");
+  await expect(pane).toContainText("3 of 3 checked");
+  await expect(pane).toContainText(terms);
+  await expect(pane).toContainText("$32,400");
+  expect(posts.some((p) => p.includes("$32,400") || p.includes(terms))).toBe(false);
+  await expectAccessible(page);
+  const checked = pane.getByRole("checkbox", { name: /I checked every/ });
+  await checked.check();
+  await click(page, "Edit file 2");
+  await expect(field).toHaveValue(terms);
+  await expect(done).toBeDisabled();
+  await click(page, "Keep text for file 2");
+  await expect(checked).not.toBeChecked();
+  await checked.check();
+  await done.click();
+  await expect(page.getByText("This price has conditions", { exact: true })).toBeVisible();
+  expect(posts.some((p) => p.includes("$32,400") && p.includes(terms))).toBe(true);
+  expect(posts.join(" ")).not.toMatch(/Company logo|other\.txt|do-not-share/);
+  await page.reload();
+  await click(page, "Recheck attachments");
+  await expect(pane).toContainText("3 of 3 checked");
+  await click(page, "Edit file 1");
+  await expect(field).toHaveValue(quote);
+});
+
+test("prices in two attachments stay separate and do not become a dealer question or recommendation", async ({ page }) => {
+  await start(page);
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  await receive(page, "See dealer offers.", Buffer.from(cash), "text/plain", ["New cash price $31,999."]);
+  await click(page, "Review attachments");
+  for (const n of [1, 2]) {
+    await click(page, "Read attachment " + n + " · TXT");
+    await click(page, "Keep text for file " + n);
+  }
+  await expect(dialog(page)).toContainText("Multiple files may contain prices");
+  await dialog(page).getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  await expect(page.locator(".mail-focus")).toContainText("Check separate prices");
+  await page.reload();
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check separate prices");
+  await expect(focus).toContainText("$32,400");
+  await expect(focus).toContainText("$31,999");
+  await expect(page.getByRole("button", { name: /Review price|Review follow-up|Correct figures/ })).toHaveCount(0);
+  expect(posts.join(" ")).not.toMatch(/\$32,400|\$31,999/);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+});
+
 
 test("a tilted ruled quote keeps prices on the correct lines and the buyer can inspect a fee before saving", async ({ page, context }) => {
   const source = await context.newPage();

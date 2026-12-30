@@ -565,6 +565,39 @@ test("a quick quote can confirm the dealer's printed total without treating a ba
 });
 
 
+test("an unfamiliar product keeps its exact price without assuming it is required", async ({ page }) => {
+  await start(page);
+  await add(page, "Lark Motors", "2027 Alder Cove", "AJ543");
+  const reply = unfamiliarFee.replace("County permit fee 175", "Cargo net $175.00") +
+    "\nNo dealer financing or trade-in required.";
+  await paste(page, reply);
+  await expect(page.getByRole("region", { name: "Written line check" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await click(page, "Correct figures");
+  const sheet = dialog(page);
+  const addItem = sheet.getByRole("button", { name: "Add Cargo net · $175" });
+  await expect(sheet).toContainText("Unclassified amount");
+  await addItem.click();
+  await expect(addItem).toHaveCount(0);
+  await expect(sheet.getByLabel("Item 4 name")).toHaveValue("Cargo net");
+  await expect(sheet.getByLabel("Item 4 type")).toHaveValue("unknown");
+  await expect(sheet.getByLabel("Item 4 amount")).toHaveValue("175.00");
+  await click(page, "Check my figures");
+  await expect(sheet.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await sheet.getByLabel("Item 4 type").selectOption("addon");
+  await sheet.getByLabel("Required add-ons").selectOption("listed");
+  await click(page, "Check my figures");
+  await expect(sheet.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await expect(sheet.locator(".quote-text")).toContainText("Cargo net $175.00");
+  await expectAccessible(page);
+  await sheet.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
+  await page.reload();
+  await expect(page.locator(".mail-focus")).toContainText("Cargo net");
+});
+
+
 test("a dealer address and quote ID leave an unfamiliar state fee available for buyer confirmation", async ({ page }) => {
   await start(page);
   await add(page, "Lark Motors", "2027 Alder Cove", "AJ543");

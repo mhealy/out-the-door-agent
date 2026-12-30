@@ -33,8 +33,10 @@ function MissingCharges({ original, draft, add }: {
   }, [last]);
   if (!items.length && !last) return null;
   return <section className="mail-omissions stack">
-    <p ref={status} role="status">{items.length ? "Written charges missing from the first reading" :
-      "Check the type of each added charge below."}</p>
+    <p ref={status} role="status">{!items.length ? "Check the type of each added charge below." :
+      original.check.written_lines ? "Written charges missing from the first reading" :
+        "Unclassified amounts in this reply"}</p>
+    {!original.check.written_lines && <p className="hint">Copy only items that belong on this quote. Check with the dealer if you’re unsure what’s required.</p>}
     {items.map((item) => <button key={item.name} type="button" disabled={draft.charges.length >= 32} className="btn ghost" onClick={() => {
       setLast({ index: draft.charges.length });
       add({ charges: [...draft.charges, item] });

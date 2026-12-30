@@ -13,6 +13,7 @@ import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionsPending } from "./versions";
 import { topReply } from "./replyHistory";
+import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
 
 export type Reading = {
@@ -254,7 +255,8 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
 // every existing charge. Two unrelated fees can share exactly the same cents.
 export function unfiledCharges({ check, quote }: Reading, current = quote.charges): Charge[] {
   const table = check.written_lines;
-  if (!table || !matchesWrittenLines(quote, table)) return [];
+  if (!table) return unassignedRows(quote, check, current);
+  if (!matchesWrittenLines(quote, table)) return [];
   const links = anchors(quote.source, check.evidence, check.evidence_locations);
   if (!links) return [];
   const candidates = table.lines.filter((line) => line.kind === "charge");

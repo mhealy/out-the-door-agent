@@ -237,6 +237,42 @@ it("offers only missing charge rows, distinguishing matching amounts by their ex
 });
 
 
+it("can copy one cited stand-alone amount without requiring a complete printed sum or deciding what it is", () => {
+  const { thread, mail } = exercise();
+  const before = reading(thread, mail);
+  const options = (text: string[], excerpts = text) => {
+    const source = ["🚘 Cedar Auto", "Stock HW402", "Selling price $28,320", ...text, "OTD $30,500"].join("\n");
+    const quote = { ...before.quote, source };
+    const check = { ...before.check, issues: [{ code: "unassigned", request: null, detail: "Check omitted amount", excerpts }] };
+    return unfiledCharges({ ...before, quote, check });
+  };
+  expect(options(["Cargo net   $139.95", "All-weather mats\n$1,100", "Gloss finish 170.00"])).toEqual([
+    { kind: "unknown", name: "Cargo net", amount: "139.95" },
+    { kind: "unknown", name: "All-weather mats", amount: "1100" },
+    { kind: "unknown", name: "Gloss finish", amount: "170.00" },
+  ]);
+  expect(options(["$410.00 · Quartz Shield."])).toEqual([{ kind: "unknown", name: "Quartz Shield", amount: "410.00" }]);
+  expect(options(["Cargo net  $195"], ["Cargo net $195"])).toEqual([]);
+  expect(options(["Optional charge. Cargo net $195"], ["Cargo net $195"])).toEqual([]);
+  expect(options(["Cargo net $195 before tax"], ["Cargo net $195"])).toEqual([]);
+  expect(options(["Cargo net $195", "Cargo net $195"], ["Cargo net $195"])).toEqual([]);
+  expect(options(["Cargo net $195", "Cargo net $265"])).toEqual([]);
+  expect(options(["Cargo net $195", "CARGO NET $265"], ["Cargo net $195"])).toEqual([]);
+  expect(options(["Cargo net $195", "Cargo bars $195"])).toEqual([]);
+  expect(options(["Cargo net $225", "Whistles $30,500"])).toEqual([]);
+  for (const text of [
+    "$895", "Cargo net $99.001", "Detailing 500", "Price $32,199", "Total due $899",
+    "Customer credit $700", "Sales bonus $750", "Market value $31,000", "Deal ID: $115",
+    "Down payment $5,000", "Refundable reservation $450", "Balance ($410)", "Tax -$145",
+    "Protection included $550", "Dealer cash $300", "Optional shipping $159",
+    "Tuesdays only $129", "Wheel package $100/month", "Payment with trade $420",
+    "Deposit $500", "Stock #324 $28,999", "Paint at $125", "Insurance $60 or $99",
+    "Glaze $210.0x", "Discount - $400", "Surcharge 2.5%", "Floor mats $120 $110",
+    "Our other offer $31,995", "Other car $28,995", "Total fees $550", "New fee\u200e $300",
+  ]) expect(options([text]), text).toEqual([]);
+});
+
+
 it("keeps both physical lines of wrapped charges tied to the original amount", () => {
   const { thread, mail } = exercise();
   const check = reading(thread, mail);

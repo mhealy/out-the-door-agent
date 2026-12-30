@@ -12,7 +12,6 @@ from heapq import merge
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
 from app.services.quote_arithmetic import (
     non_price_positions,
-    possible_fee,
     printed_role,
     unassigned_cell,
 )
@@ -64,6 +63,11 @@ class Occurrence:
     name: str
     kind: ChargeKind | None
     role: str | None = None
+
+    def supports(self, group: str) -> bool:
+        if self.role == "charge":
+            return group in {"government", "dealer", "addon"}
+        return not self.role or self.role == group
 
 
 @dataclass
@@ -180,7 +184,7 @@ def scan_source(text: str) -> SourceFacts:
             facts.record(bucket, amount, token, "Dealer discount", "credit")
             continue
         if group == "excluded":
-            if possible_fee(text, token.start()):
+            if printed_role(text, token.start()) == "charge":
                 facts.record("unresolved", amount, token, "", None)
             continue
         # A dash can be a column separator, minus sign or bullet. An
@@ -188,7 +192,11 @@ def scan_source(text: str) -> SourceFacts:
         # evidence for another field with coincidentally matching digits.
         if (
             group == "credit"
-            and (token[0].startswith("$") or re.fullmatch(r"[\d,]+\.\d{2}", token[0]))
+            and (
+                token[0].startswith("$")
+                or re.fullmatch(r"[\d,]+\.\d{2}", token[0])
+                or printed_role(text, token.start()) == "charge"
+            )
             and re.search(
                 r"[-−–—]\s*$", text[max(0, token.start() - 12) : token.start()]
             )

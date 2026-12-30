@@ -24,7 +24,6 @@ from app.domain.buyer import (
 )
 from app.services.lender_prices import lender_comparison
 from app.services.quote_arithmetic import (
-    possible_fee,
     unassigned_cell,
     unpriced_rows,
     written_lines,
@@ -74,7 +73,7 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
             priority = -1 if hit.start in additions else 0 if exact else 1
             candidates.append((priority, name, hit))
         for hit in source.amounts.get(("unlabeled", amount), []):
-            if not hit.role or hit.role == group:
+            if hit.supports(group):
                 candidates.append((2 if hit.role else 3, name, hit))
     # Reserve exact label matches across the entire quote first. An earlier
     # renamed fee must not take the citation for a later, equal-priced fee.
@@ -171,7 +170,7 @@ def _unassigned(
                     group == "unlabeled"
                     and (
                         hit.text.startswith("$")
-                        or possible_fee(quote.source, hit.start)
+                        or hit.role == "charge"
                         or unassigned_cell(quote.source, hit.start, hit.text)
                     )
                 )

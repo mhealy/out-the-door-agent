@@ -116,3 +116,111 @@ def test_a_chat_date_or_clock_is_not_a_charge_and_cannot_back_a_correction(line)
     )
     assert result.rank is None
     assert "charges.2" not in result.evidence
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "22 inspection",
+        "22 state inspection",
+        "State inspection - 22",
+        "Inspection —22",
+        "Inspection – 22",
+        "State inspection 22 (required)",
+        "Inspection (2 years) 22",
+        "DOT inspection 22 (not included)",
+        "DMV title/reg/plates approx 22",
+        "Inspection 22.",
+        "State inspection: 22",
+    ],
+)
+@pytest.mark.parametrize(
+    "speaker", ["", "Alex: ", "[1:20 PM] Alex: ", "[1:20 PM] Route 27 Motors: "]
+)
+def test_fee_position_or_a_number_in_the_speaker_cannot_hide_a_charge(speaker, extra):
+    row = checked(speaker + extra)
+    assert row.rank is row.finance_price is None
+    issue = next(i for i in row.issues if i.code == "unassigned")
+    assert "$22.00" in issue.detail and "$27.00" not in issue.detail
+    assert not any(i.code == "math" for i in row.issues)
+
+
+@pytest.mark.parametrize(
+    ("line", "amount"),
+    [
+        ("[9:32 AM] Route 27 Motors: Thanks for your message.", 27),
+        ("[9:32 AM] Desk: Inspection (2 years) 22", 2),
+    ],
+)
+def test_the_speaker_and_duration_do_not_verify_a_fee(line, amount):
+    charge = Charge(name="Filing", kind="dealer", amount=str(amount))
+    result = checked(line, f"Cash OTD ${21600 + amount}", charge)
+    assert "charges.2" not in result.evidence
+    assert "source" in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Inspection 21600",
+        "Alex: 21600 inspection",
+        "[1:20 PM] Route 27: inspection 21600",
+    ],
+)
+def test_a_cost_row_is_not_proof_of_an_unrelated_cash_total(line):
+    draft = read_local(SHEET.format(lines=line, total="")).quote
+    draft.reviewed = True
+    draft.claimed_otd = Decimal(21600)
+    draft.addons = "none"
+    draft.terms = "cash"
+    result = compare(
+        CompareRequest(offers=[Offer(id="one", quote=draft)], require_source=True),
+        today=date(2027, 1, 2),
+    ).results[0]
+    assert result.rank is None
+    assert "claimed_otd" not in result.evidence
+
+
+@pytest.mark.parametrize(
+    "price",
+    [
+        "  - Vehicle price, freight included: $20,000",
+        "Vehicle price (freight included) $20,000",
+        "Selling price including freight $20,000",
+        "[3:19 PM] Lee: Selling price, destination included: $20,000",
+        "Vehicle price: $20,000 including freight",
+    ],
+)
+def test_a_price_including_freight_is_not_a_separate_charge(price):
+    source = SHEET.format(lines="", total="Cash OTD $21,600").replace(
+        "Selling price $20,000", price
+    )
+    draft = read_local(source).quote
+    assert draft.selling_price == Decimal(20000)
+    assert [line.amount for line in draft.charges] == [200, 1400]
+    draft.reviewed = True
+    row = compare(
+        CompareRequest(offers=[Offer(id="one", quote=draft)], require_source=True),
+        today=date(2027, 1, 2),
+    ).results[0]
+    assert row.rank == 1
+    assert row.evidence_locations["selling_price"].start == source.index("$20,000")
+
+
+def test_a_separate_freight_amount_is_still_a_charge():
+    separate = checked("Freight $340", "Cash OTD $21,940")
+    assert separate.rank == 1
+    assert separate.subtotals.dealer == 540
+    assert checked("Freight $340").rank is None
+    assert checked("Freight not included").rank is None
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Estimated vehicle price, freight included", "Vehicle price before freight"],
+)
+def test_qualified_prices_do_not_inherit_an_inclusive_selling_price(label):
+    source = SHEET.format(lines="", total="Cash OTD $21,600").replace(
+        "Selling price $20,000", label + ": $20,000"
+    )
+    assert read_local(source).quote.selling_price is None

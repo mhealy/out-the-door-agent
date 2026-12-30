@@ -96,7 +96,12 @@ _MARKERS = (
 _QUALIFIERS = {
     "government": GOVERNMENT_RATE,
     "dealer": r"(?: \(vit\))?",
-    "selling_price": r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17})?",
+    # Match the complete price clause before considering "freight"
+    # as a label for a separate dealer charge.
+    "selling_price": (
+        r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17}|,? (?:freight|destination) included|"
+        r" \((?:freight|destination) included\)| including (?:freight|destination))?"
+    ),
     "claimed_otd": (
         rf"(?: shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
         r"(?:military |college |financing )?(?:incentive|rebate))?"

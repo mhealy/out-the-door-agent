@@ -48,8 +48,7 @@ def _terms(facts: QuoteExtraction) -> Terms:
 def _supports(excerpt: str, value: Decimal, group: str) -> bool:
     amounts = scan_source(excerpt).amounts
     return (group, value) in amounts or any(
-        not hit.role or hit.role == group
-        for hit in amounts.get(("unlabeled", value), [])
+        hit.supports(group) for hit in amounts.get(("unlabeled", value), [])
     )
 
 

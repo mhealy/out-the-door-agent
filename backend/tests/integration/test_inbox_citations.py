@@ -171,3 +171,20 @@ def test_unclear_labels_never_let_the_model_confirm_full_price(label):
     assert draft.quote.claimed_otd is None
     assert draft.notes and "29,400.00" in " ".join(draft.fine_print)
     assert check(draft.quote).rank is None
+
+
+@pytest.mark.parametrize("cropped", [False, True])
+@pytest.mark.parametrize("field", ["selling_price", "claimed_otd"])
+def test_chat_inspection_cannot_be_cited_as_a_price(field, cropped):
+    fee = "[1:20 PM] Route 27 Auto: Inspection {}"
+    message, output = worksheet(
+        fee if field == "selling_price" else "Selling price {}",
+        fee if field == "claimed_otd" else "Cash OTD {}",
+        cropped=cropped,
+    )
+    with pytest.raises(EvidenceValidationError):
+        from_extraction(message, output)
+    draft = from_extraction(message, output, keep_supported_fields=True)
+    assert draft.omitted_fields == [field]
+    assert getattr(draft.quote, field) is None
+    assert check(draft.quote).rank is None

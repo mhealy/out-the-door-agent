@@ -152,6 +152,27 @@ def unassigned_cell(text: str, start: int, token: str) -> bool:
     return not left.strip() or not right.strip(" \t\r.;)*")
 
 
+_SPEAKER = re.compile(r"[^\W\d_][\w .’'()&/-]{0,55}:[ \t]+")
+_DURATION = re.compile(r"\([1-9]\d?[ -]?(?:yrs?|years?)\)", re.IGNORECASE)
+_COST_SUFFIX = re.compile(
+    r"[ \t]+(?:\((?:required|mandatory|optional|not included|estimated)\)|"
+    r"(?:not included|required|optional|estimated))$",
+    re.IGNORECASE,
+)
+_DASH_RIGHT = re.compile(rf"(?P<label>.+?)[ \t]*[-−–—][ \t]*(?P<token>{_VALUE})")
+
+
+def _speaker(line: str) -> re.Match[str] | None:
+    speaker = _SPEAKER.match(line)
+    if (
+        speaker
+        and not _HAS_AMOUNT.search(speaker[0])
+        and not _CHARGE.search(speaker[0].casefold())
+    ):
+        return speaker
+    return None
+
+
 def _cell_label(text: str, start: int) -> str:
     """Get the label only for this amount in a single, isolated row."""
     left = text.rfind("\n", max(0, start - 202), start) + 1
@@ -175,33 +196,44 @@ def _cell_label(text: str, start: int) -> str:
     # digits into a fee label. Match only the row after the prefix. Keep
     # the actual offset and the full message for citations and conditions.
     body = _CHAT_START.sub("", line.lstrip())
+    speaker = _speaker(body)
+    if speaker and _CHARGE.search(body[speaker.end() :].casefold()):
+        body = body[speaker.end() :]
     body = _NUMBERED.sub("", body).rstrip()
     body = re.sub(r"(?<=\d)[.!;?]$", "", body)
     match = _LEFT.fullmatch(body) or _RIGHT.fullmatch(body)
-    if not match or left + line.index(body) + match.start("token") != start:
+    if not match and _CHARGE.search(body.casefold()):
+        # A qualification or dash can signal a cost which still needs
+        # review. Never use this fallback to classify a price or add it.
+        cell = _COST_SUFFIX.sub("", body)
+        match = _RIGHT.fullmatch(cell) or _DASH_RIGHT.fullmatch(cell)
+    if not match or left + line.rindex(body) + match.start("token") != start:
         return ""
     return match["label"].casefold()
 
 
 def printed_role(text: str, start: int) -> str | None:
     """Restrict misassignment without inferring that a total is all-inclusive."""
-    label = " ".join(_cell_label(text, start).replace("-", " ").split())
+    raw = _cell_label(text, start)
+    label = " ".join(raw.replace("-", " ").split())
     if _PRICE.fullmatch(label):
         return "selling_price"
     if _TOTAL.fullmatch(label):
         return "claimed_otd"
     if _PARTIAL.fullmatch(label):
         return "partial"
+    if _possible_fee(raw):
+        return "charge"
     return None
 
 
-def possible_fee(text: str, start: int) -> bool:
+def _possible_fee(label: str) -> bool:
     """A stand-alone fee row without a currency sign still merits review.
 
     Don't label it a dealer or government fee from this clue. The charge
     may be optional, estimated or already reflected elsewhere.
     """
-    label = _RATE.sub("", _cell_label(text, start))
+    label = _RATE.sub("", _DURATION.sub("", label))
     return bool(_ITEM.fullmatch(label) or _CHARGE.search(label)) and not re.search(
         r"[$0-9]|\b(?:phone|zip|vin|stock|year|rebate|discount|credit|waived)\b", label
     )
@@ -364,10 +396,17 @@ def non_price_positions(text: str) -> set[int]:
             match.start() + m.start() for m in re.finditer(r"\d+", match[0])
         )
 
-    for pattern in (_DISTANCE, _CONTACT, _CALENDAR_DATE):
+    for pattern in (_DISTANCE, _CONTACT, _CALENDAR_DATE, _DURATION):
         for match in pattern.finditer(text):
             note(match)
     for line in re.finditer(r"[^\n]+", text):
+        body = line[0].lstrip()
+        stamp = _CHAT_START.match(body)
+        if stamp and (speaker := _speaker(body[stamp.end() :])):
+            offset = line.start() + len(line[0]) - len(body) + stamp.end()
+            positions.update(
+                offset + m.start() for m in re.finditer(r"\d+", speaker[0])
+            )
         if len(line[0]) <= 220 and _STREET_ADDRESS.fullmatch(" ".join(line[0].split())):
             note(line)
     return positions

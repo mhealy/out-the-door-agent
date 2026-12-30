@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { expectAccessible } from "./inspection";
+import { expectAccessible, garageModule } from "./inspection";
 
 const b = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const f = (p: Page, name: string) => p.getByRole("textbox", { name, exact: true });
@@ -11,14 +11,9 @@ const saved = (p: Page) => p.getByRole("button", { name: /Review Alpine/ });
 const quote = "Stock #PS415. Selling price $27,100. Doc fee $175 plus $2,225 for tax, title and registration. " +
   "No required add-ons. Cash out the door $29,500, no financing or trade required.";
 
-// Match Vite's dev source and its production content-hashed JS.
 // Fail the test if the screen stopped being deferred.
-function asset(name: string) {
-  return new RegExp("/(?:assets/" + name + "-[a-zA-Z0-9_-]+\\.js|src/garage/" + name + "\\.tsx)(?:\\?.*)?$");
-}
-
 async function block(page: Page, screen: string) {
-  const module = asset(screen);
+  const module = garageModule(screen);
   let refused = 0;
   const abort = (route: Route) => { refused++; return route.abort("failed"); };
   await page.route(module, abort);
@@ -159,7 +154,7 @@ test("a stalled order download can be cancelled and a late file never covers the
   let release!: () => void;
   const paused = new Promise<void>((resolve) => { release = resolve; });
   let requests = 0;
-  await page.route(asset("TemporaryOrder"), async (route) => {
+  await page.route(garageModule("TemporaryOrder"), async (route) => {
     requests++;
     await paused;
     await route.continue();

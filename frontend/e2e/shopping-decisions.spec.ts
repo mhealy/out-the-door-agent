@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible } from "./inspection";
+import { expectAccessible, printedCashVisit } from "./inspection";
 
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -38,7 +38,7 @@ async function review(page: Page) {
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
 
-test("a crossed stock number pauses both sellers and opens the actual reply before either price can return", async ({ page }) => {
+async function twoReviewedOffers(page: Page) {
   await start(page);
   const offer = (stock: string, price: string) => [
     "Stock " + stock + ". ZIP 85004.", "Selling price $" + price + ",000", "Doc fee $350",
@@ -51,6 +51,29 @@ test("a crossed stock number pauses both sellers and opens the actual reply befo
     await review(page);
   }
   await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+}
+
+test("the shopping inbox keeps a pending seller off a different dealer’s visit sheet", async ({ page }) => {
+  await twoReviewedOffers(page);
+  await paste(page, "Stock QT-17. The rebate has changed. Call me this afternoon.");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  const reminder = page.getByRole("region", { name: "Shopping inbox update" });
+  await expect(reminder).toContainText("West Motors");
+  await page.getByRole("button", { name: /Review East Motors/ }).click();
+  await dialog(page).getByRole("link", { name: "Dealer visit sheet" }).click();
+  const paper = await printedCashVisit(page, "QT-170");
+  expect(paper).toContain("East Motors");
+  expect(paper).toContain("32,400");
+  expect(paper).not.toContain("West Motors");
+  expect(paper).not.toMatch(/QT-17\b/);
+  expect(paper).not.toContain("33,400");
+  expect(paper).not.toContain("afternoon");
+  expect(paper).not.toContain("@");
+  await expect(reminder).toContainText("West Motors");
+});
+
+test("a crossed stock number pauses both sellers and opens the actual reply before either price can return", async ({ page }) => {
+  await twoReviewedOffers(page);
   await paste(page, "Stock QT-170 sold. Can we talk about another car?");
   await expect(page.locator(".mail-focus > div > h3")).toHaveText("Check the car");
   await expect(page.getByRole("button", { name: "Retire offer" })).toHaveCount(0);

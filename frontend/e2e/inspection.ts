@@ -1,6 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
+// Match Vite's dev source and its production content-hashed JS.
+export function garageModule(name: string) {
+  return new RegExp("/(?:assets/" + name + "-[a-zA-Z0-9_-]+\\.js|src/garage/" + name + "\\.tsx)(?:\\?.*)?$");
+}
+
 export async function photographedQuote(context: BrowserContext, reply: string) {
   const page = await context.newPage();
   try {
@@ -27,6 +32,22 @@ export async function printedText(page: Page, expectedPages?: number) {
   } finally {
     await task.destroy();
   }
+}
+
+export const visitHeading = (page: Page) => page.getByRole("heading", { level: 1, name: "Dealer visit", exact: true });
+
+export async function printedCashVisit(page: Page, reference: string) {
+  // The origin may already contain the same reference, dealer and amount.
+  await expect(visitHeading(page)).toBeVisible();
+  await expect(page.locator(".visit-banner .visit-id")).toHaveText("VIN or stock · " + reference);
+  const button = page.getByRole("button", { name: "Print sheet", exact: true });
+  await expect(button).toBeVisible();
+  await expect(button).toBeEnabled();
+  const print = await printedText(page, 1);
+  expect(print).toContain("Before you sign");
+  expect(print).toMatch(/written cash total/i);
+  expect(print).toContain(reference);
+  return print;
 }
 
 export async function expectAccessible(page: Page) {

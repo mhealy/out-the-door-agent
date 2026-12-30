@@ -314,3 +314,21 @@
   .sample-intro .btn { font-size: 13px; padding-inline: 10px; }
   .sample-intro .btn svg { display: none; }
 }
+
+@media print {
+  /* Keep the offer list, including review warnings. The purchase, brief and
+     reminders can reveal the buyer's budget, location and negotiation targets. */
+  .garage-main :is(.hero, .sample-intro, .brief, .overview-side, .followups),
+  .offers-card :is(.row-caret, .dealer-mark) { display: none; }
+  .overview-grid { display: block; margin-top: 8pt; }
+  .offers-card { overflow: visible; line-height: 1.25; }
+  .offers-card > .print-only { margin: 4pt 0 8pt; }
+  .offers-card .card-heading { padding: 4pt 0; }
+  .offers-card .dealer-name > span { gap: 1pt; }
+  .offers-card .row-grid {
+    grid-template-columns: minmax(0, 2fr) 1fr 1fr 1fr;
+    line-height: inherit; padding: 4pt 0; min-height: 0; gap: 6pt;
+  }
+  .offers-card .offer-list li { break-inside: avoid; }
+  .offers-card :is(.dealer-name strong, .listing-price, .otd-price) { font-size: 10pt; color: var(--ink); }
+}

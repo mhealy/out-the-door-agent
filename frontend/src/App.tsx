@@ -372,7 +372,9 @@ function Workspace() {
             </button>
           </section> : null}
           {checked || preserveForm ? <CheckedPage key={plan?.id + pathname} current={checked} failure={!!failure}>
-            {(replies.affected.length > 0 || !sample && replies.messages > 0) && <ReplyReminder/>}
+            {/* The reminder can identify a seller outside the printed list or visit, including during loading. */}
+            {(replies.affected.length > 0 || !sample && replies.messages > 0) &&
+              <div className={pathname === "/" || pathname === "/visit" ? "screen-only" : undefined}><ReplyReminder/></div>}
             {isTrade ? <TradeComparison /> : isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={selected} /> :
               pathname === "/visit" ? <DealerVisit key={selected} /> : pathname === "/compare" ? <Comparison /> :
               pathname === "/financing" ? <Financing /> : <Overview />}

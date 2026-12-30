@@ -145,8 +145,12 @@ update, the optional local MCP tools and their privacy boundaries.
    comparing the estimated full cost.
 6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
    vehicle ID and each charge by hand, or choose **Read an order** to match
-   prices from a photo, PDF or text on your device. The printable quote omits
-   order entries, your budget, notes, other offers and correspondence.
+   prices from a photo, PDF or text on your device. Wait for **Dealer visit**,
+   check the dealer and VIN or stock number, then choose **Print sheet** (or
+   **Print conditional sheet** for dealer financing). The printable quote omits
+   order entries, your budget, notes, other offers and correspondence. You may
+   still see a reminder about another car on screen. If a reply could change
+   the selected offer, check it before you can print the sheet.
 7. **Check a loan contract** from Financing or the visit sheet. Compare
    the disclosed amount financed to the deal, reconcile the finance charge
    and monthly schedule, and check for changes to the APR or term. Enter
@@ -169,8 +173,12 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   original and any raw recovery file for manual repair. A raw recovery file
   can contain invalid data and cannot be imported as a normal backup.
 - Backups are plain JSON and include quote text, earlier versions, messages and notes.
-  Keep them private. Comparison exports and printouts may reveal your remaining
-  budget. Use the visit sheet when a dealer needs a copy.
+  Keep them private.
+- Your browser prints the screen that’s open. **Overview** prints the visible
+  offers for your records and leaves out budget figures and follow-ups. Both
+  **Overview** printouts and **Compare** exports can identify multiple dealers
+  and vehicles. Use the visit sheet when a dealer needs a copy. Check print
+  preview for browser-added headers and footers before sharing.
 - If a screen won’t open, keep the tab open. Reconnect and choose **Try again**
   or go back to the previous step. If the server cannot recheck your offers,
   **Saved offers** shows the original evidence without rankings. You can

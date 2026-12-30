@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, printedText } from "./inspection";
+import { expectAccessible, garageModule, printedCashVisit, printedText, visitHeading } from "./inspection";
 
 const b = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const d = (p: Page) => p.getByRole("dialog");
@@ -49,14 +49,28 @@ async function setup(page: Page) {
   await expect(d(page)).toContainText("What did the dealer say?");
 }
 
-async function inboxReply(page: Page, text: string) {
+async function inboxReply(page: Page, text: string, count = 1) {
   await b(page, "Inbox").click();
   await b(page, "Paste update").click();
   await page.getByRole("textbox", { name: "Assistant update" }).fill(JSON.stringify({
     format: "out-the-door-inbox", version: 1, messages: [text],
   }));
   await b(page, "Add to inbox").click();
-  await expect(d(page)).toContainText("1 message to review");
+  await expect(d(page)).toContainText(count === 1 ? "1 message to review" : count + " messages to review");
+}
+
+async function checkVisitSheet(page: Page) {
+  const print = await printedCashVisit(page, "JH-101");
+  await expect(page.locator("main")).not.toContainText(active);
+  expect(print).toContain("Juniper");
+  expect(print).toContain("26,975");
+  expect(print).not.toContain("27,000");
+  expect(print).not.toContain("Private");
+  expect(print).not.toContain("still stand");
+  expect(print).not.toContain("noon");
+  expect(print).not.toContain("still on");
+  expect(print).not.toContain("Other ");
+  expect(print).not.toContain("HH-");
 }
 
 test("keyboard order follows the brief above long offer lists on phones and tablets", async ({ page }) => {
@@ -273,11 +287,105 @@ test("a confirmation keeps the original quote, expiry and visit with no disclosu
   await expect(d(page).getByText(active, { exact: false }).last()).toBeVisible();
   await b(page, "Close").click();
   await visit(page).click();
-  await expect(page.locator("main")).toContainText("JH-101");
+  await checkVisitSheet(page);
+  expect(sent.join("")).not.toContain("noon");
+  expect(sent.join("")).not.toContain("still stand");
+  expect(sent.join("")).not.toContain("Private");
+  expect(sent.join("")).not.toContain("still on");
+});
+
+test("printing the offer overview keeps the budget and follow-ups off paper", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  await expect(page.locator("main")).toContainText("$27,000 budget");
+  await expect(page.locator("main")).toContainText("$25 under budget");
+  await expect(queue(page)).toBeVisible();
   const print = await printedText(page);
+  expect(print).toContain("For your records");
+  expect(print).toContain("12 of 12 offers shown");
+  expect(print).toContain("Juniper");
+  expect(print).toContain("2026 Honda Civic Sport");
+  expect(print).toContain("JH-101");
   expect(print).toContain("26,975");
-  expect(print).not.toMatch(/noon|still stand|Private|27,000/);
-  expect(sent.join("")).not.toMatch(/noon|still stand|Private|still on/);
+  expect(print).toContain("Other 11");
+  expect(print).toContain("Reviewed");
+  expect(print).not.toContain("27,000");
+  expect(print).not.toMatch(/budget/i);
+  expect(print).not.toContain("Follow-ups");
+  expect(print).not.toContain("Before you sign");
+
+  await page.getByRole("searchbox", { name: "Find an offer" }).fill("JH-101");
+  await expect(page.getByText("1 shown", { exact: false })).toBeVisible();
+  const filtered = await printedText(page, 1);
+  expect(filtered).toContain("1 of 12 offers shown");
+  expect(filtered).not.toContain("Dealer offers 12");
+  expect(filtered).toContain("JH-101");
+  expect(filtered).not.toContain("Other ");
+  expect(filtered).not.toContain("HH-");
+  expect(filtered).not.toContain("27,000");
+});
+
+test("browser printing during a slow visit and the finished Print sheet action are distinct", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  // The overview already contains the same vehicle and price as the destination.
+  await expect(page.locator("main")).toContainText("JH-101");
+  await expect(visitHeading(page)).toHaveCount(0);
+  await expect(b(page, "Print sheet")).toHaveCount(0);
+
+  const module = garageModule("DealerVisit");
+  let release!: () => void;
+  const paused = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(module, async (route) => { await paused; await route.continue(); }, { times: 1 });
+  try {
+    await Promise.all([page.waitForRequest(module), visit(page).click()]);
+    await expect(page.getByText("Opening dealer visit…")).toBeVisible();
+    await expect(visitHeading(page)).toHaveCount(0);
+    await expect(b(page, "Print sheet")).toHaveCount(0);
+    const pending = await printedText(page);
+    expect(pending).toContain("Opening dealer visit");
+    expect(pending).not.toContain("JH-101");
+    expect(pending).not.toContain("26,975");
+    expect(pending).not.toContain("27,000");
+    expect(pending).not.toContain("Private");
+  } finally { release(); }
+
+  await checkVisitSheet(page);
+  // The real PDF was checked above. Observe the native dialog request separately.
+  await page.evaluate(() => { window.print = () => { performance.mark("print-sheet"); }; });
+  await b(page, "Print sheet").click();
+  expect(await page.evaluate(() => performance.getEntriesByName("print-sheet").length)).toBe(1);
+});
+
+test("another seller’s outstanding reply stays on screen and off the visit printout", async ({ page }) => {
+  await setup(page);
+  await b(page, "Keep waiting").click();
+  await inboxReply(page, "Stock #HH-10. Revised figures are coming.");
+  await b(page, "Close").click();
+  const reminder = page.getByRole("region", { name: "Check recent replies" });
+  await expect(reminder).toContainText("Other 10");
+  expect(await printedText(page)).toContain("Check reply");
+  await page.getByRole("searchbox", { name: "Find an offer" }).fill("JH-101");
+  await expect(reminder).toContainText("HH-10");
+  const filtered = await printedText(page);
+  expect(filtered).toContain("JH-101");
+  expect(filtered).not.toContain("HH-10");
+  expect(filtered).not.toContain("Other 10");
+  expect(filtered).toContain("Check recent replies");
+  await row(page).click();
+  await visit(page).click();
+  await expect(visitHeading(page)).toBeVisible();
+  await expect(reminder).toContainText("HH-10");
+  await checkVisitSheet(page);
+  await expect(reminder).toBeVisible();
+  await inboxReply(page, "Stock #JH-101. The quoted price has changed.", 2);
+  await b(page, "Close").click();
+  await expect(page.getByRole("heading", { name: "Check the latest price before your visit" })).toBeVisible();
+  await expect(b(page, "Print sheet")).toHaveCount(0);
+  const blocked = await printedText(page);
+  expect(blocked).toContain("Check the latest price");
+  expect(blocked).not.toContain("26,975");
+  expect(blocked).not.toContain("HH-10");
 });
 
 test("marking the vehicle sold archives it with the message and pauses recommendations until restored", async ({ page }) => {
@@ -354,7 +462,6 @@ test("keeping an inbox reply privately leaves the sent request and its due date 
   await expect(d(page)).toContainText("Are we still on?");
   await b(page, "Close").click();
   await visit(page).click();
-  await expect(page.locator("main")).not.toContainText(active);
-  expect(await printedText(page)).not.toContain("See you at noon");
+  await checkVisitSheet(page);
   expect(posts.join("")).not.toContain("See you at noon");
 });

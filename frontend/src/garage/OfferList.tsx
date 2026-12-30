@@ -28,11 +28,14 @@ function OfferRow({ entry }: { entry: Entry }) {
   const unconfirmed = total && (check.status !== "ready" || pending);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
     .filter(Boolean).join(" · ");
+  const status = pending ? <span className="status status-conditional">Check reply</span> : <Status check={check} />;
   return <li>
     <button className="offer-row row-grid" onClick={() => show({ kind: "details", entry, original: plan })}>
       <span className="dealer-name">
         <DealerMark listing={entry} />
-        <span><strong><span className="sr-only">Review </span>{entry.dealer}</strong><span>{details}</span>
+        <span><strong><span className="sr-only">Review </span>{entry.dealer}</strong>
+          <span className="screen-only">{details}</span>
+          <span className="print-only">{[entry.vehicle, entry.color].filter(Boolean).join(" · ")}</span>
           {(code || ending) && <span className="offer-identifiers">
             {code && <span className="stock-tag">{code}</span>}
             {ending && <span className="ending" title={"Through " + dateText(check.valid_through!) + " (UTC)"}>
@@ -54,17 +57,18 @@ function OfferRow({ entry }: { entry: Entry }) {
           {alternative && <span className="price-label">Dealer loan · {money(alternative.quote.claimed_otd)}</span>}
         </>}
       </span>
-      <span className="offer-state">{pending ? <span className="status status-conditional">Check reply</span> :
-        over ? <span className="status status-conditional">Over budget</span> : best
-        ? <span className="status status-best"><BadgeCheck size={14}/>{report.best_ids.length > 1 ? "Tied lowest" : "Lowest cash"}</span>
-        : <Status check={check} />}</span>
+      <span className="offer-state">{!pending && (over || best) ? <>
+        {over ? <span className="status status-conditional screen-only">Over budget</span> :
+          <span className="status status-best screen-only"><BadgeCheck size={14}/>{report.best_ids.length > 1 ? "Tied lowest" : "Lowest cash"}</span>}
+        <span className="print-only">{status}</span>
+      </> : status}</span>
       <ChevronRight className="row-caret" size={18} />
     </button>
   </li>;
 }
 
 export function OfferList() {
-  const { entries, sample, show, plan, report, view, changeView, link } = useGarage();
+  const { entries, sample, show, plan, report, replies, view, changeView, link } = useGarage();
   const navigate = useNavigate();
   const { sort, filter, text, expanded } = view;
   const input = useRef<HTMLInputElement>(null);
@@ -86,8 +90,9 @@ export function OfferList() {
 
   return <section className="card offers-card" aria-labelledby="offers-title">
     <div className="card-heading">
-      <h2 id="offers-title">Dealer offers <span className="count">{entries.length}</span></h2>
-      <div className="offer-tools">
+      <h2 id="offers-title">Dealer offers <span className="count screen-only">{entries.length}</span></h2>
+      <span className="print-only">{sample ? "Sample purchase" : "For your records"} · {dateText(report.as_of)}</span>
+      <div className="offer-tools screen-only">
         {compact && !sample && (entries.length > 1 || filtering) && <button aria-expanded={opened}
           className="toggle-lookup" aria-label="Find or filter offers" title="Find or filter offers" onClick={() => {
             changeView({ text: "", filter: "all", expanded: !opened });
@@ -107,8 +112,11 @@ export function OfferList() {
         </label>}
       </div>
     </div>
+    <p className="print-only">{visible.length} of {entries.length} offers shown.
+      {" "}Use the dealer visit sheet to share one quote.
+      {!!replies.affected.length && <strong> Check recent replies before relying on saved prices.</strong>}</p>
     {entries.length ? <>
-      {opened && <div className="offer-search">
+      {opened && <div className="offer-search screen-only">
         <div className="lookup-line">
           <label>
             <Search size={17}/>
@@ -149,7 +157,7 @@ export function OfferList() {
       </div>}
       {visible.some(({ check }) => deadline(check, report.as_of)) &&
         <p className="offer-clock">Dates checked on {dateText(report.as_of)} (UTC). Confirm the cutoff time with the dealer.</p>}
-      <div className="offer-footer">
+      <div className="offer-footer screen-only">
         <ArchiveButton/>
         <button className="text-btn" onClick={() => show({ kind: "help" })}><CircleHelp/>How prices are ranked</button>
         <span>{entries.filter(({ check }) => check.rank).length} of {entries.length} comparable</span>

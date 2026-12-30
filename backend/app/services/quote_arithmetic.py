@@ -1,0 +1,175 @@
+"""Reconcile a printed column without inferring a cash price or tax treatment.
+
+Read only single, explicit rows. Every money-like line has to be accounted
+for. No guessing a role from order, proximity, size or a convenient sum.
+The normal eligibility check runs independently on the buyer's worksheet.
+"""
+
+import re
+from decimal import Decimal
+
+from app.domain.buyer import Quote, WrittenLine, WrittenLines
+
+_VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
+_SEPARATOR = r"(?:\s+[-–—]\s+|\s*(?:[:=·…]|[.·…]{2,70})\s*|\s+)"
+_LEFT = re.compile(rf"(?P<token>{_VALUE}){_SEPARATOR}(?P<label>.+)")
+_RIGHT = re.compile(rf"(?P<label>.+?){_SEPARATOR}(?P<minus>[-−])?(?P<token>{_VALUE})")
+_RATE = re.compile(r"(?:@\s*)?\(?[0-9]{1,2}(?:\.[0-9]{1,4})?\s*%\)?$")
+_YEARS = re.compile(r"\b[1-9]\s*(?:yrs?|years?)\b")
+_PRICE = re.compile(
+    r"(?:(?:net |agreed |cash )?(?:sale|sales|selling|vehicle|purchase|unit|car) price|"
+    r"(?:cash )?price of (?:the )?(?:unit|(?:motor )?vehicle|car)|price|your price|agreed value|cash price)"
+)
+_TOTAL = re.compile(
+    r"(?:(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
+    r"grand total|total (?:cash )?(?:delivered )?price|total)"
+)
+_CHARGE = re.compile(
+    r"\b(?:fee|fees|tax|taxes|title|registration|reg|license|plates?|tags?|filing|dmv|"
+    r"doc|documentation|document|ttl|tt&l|permit|inspections?|motor vehicle excise|"
+    r"(?:service|transportation|electronic submission|processing|admin) charge|"
+    r"dealer admin|surcharge|safety check|protection|wheel locks?|"
+    r"tire|battery|protective coating|tint|accessories|vin etch(?:ing)?|assessment|"
+    r"required (?:package|protection|add ons?|products?)|dealer prep|delivery charge|freight)\b"
+)
+_CREDIT = re.compile(r"additional (?:dealer )?(?:credit|discount)")
+_DISALLOW = re.compile(
+    r"\b(?:sub ?total|total|less|additional|plus|optional|already|incl\w*|excl\w*|"
+    r"extra|(?<!dealer )add(?:ed)?|amount due|monthly|per|deposit|down|credit|rebate|bonus|coupon|"
+    r"discount|waiv\w*|trade|negative|refundable|pending|tbd|paid|separately|"
+    r"if|or|before|after|with|without|balance|difference|financ\w*|payment|loan|"
+    r"savings?|remov\w*|reduc\w*|cap|up to|due|rate|example|approx\w*|free|no|not)\b"
+)
+_UNCLEAR = re.compile(
+    r"\b(?:extra|exclude[ds]?|not included|due separately|pending|tbd|to be determined|"
+    r"paid separately|not final|plus (?:tax|fees?)|before (?:tax|fees?)|subject to change)\b",
+    re.IGNORECASE,
+)
+_MONEY = re.compile(r"[$€£¥]|\d[.,]\d|\b[0-9]+\s*$|[+−]\s*\d")
+_METADATA = re.compile(
+    r"(?:(?:stock|unit|vin|zip(?: code)?|registration zip|date|expires?|(?:valid |good )?through|"
+    r"mileage|phone|miles)[:\s#.-]|(?:19|20)[0-9]{2}\s+[a-z]|"
+    r"(?:\(?\d{3}\)?[ .-])?\d{3}[.-]\d{4}$|(?:your )?(?:quote|worksheet) for )",
+    re.IGNORECASE,
+)
+_HAS_AMOUNT = re.compile(
+    r"[$€£¥%+]|\d[.,]\d{2}(?!\d)|\b(?:charge|deposit|price|surcharge|amount|payment|"
+    r"credit|discount|balance|allowance|option|total|rebate|shipping|delivery|freight)\b",
+    re.IGNORECASE,
+)
+
+
+def _kind(label: str, negative: bool):
+    if negative:
+        return "credit" if _CREDIT.fullmatch(label) else None
+    if _PRICE.fullmatch(label):
+        return "price"
+    if _TOTAL.fullmatch(label):
+        return "total"
+    if _CHARGE.search(label) and not _DISALLOW.search(label):
+        return "charge"
+    return None
+
+
+def possible_fee(text: str, start: int) -> bool:
+    """A stand-alone fee row without a currency sign still merits review.
+
+    Don't label it a dealer or government fee from this clue. The charge
+    may be optional, estimated or already reflected elsewhere.
+    """
+    left = text.rfind("\n", max(0, start - 202), start) + 1
+    right = text.find("\n", start, start + 202)
+    if right == -1:
+        right = len(text)
+    if right - left > 200:
+        return False
+    line = text[left:right]
+    match = _LEFT.fullmatch(line.strip()) or _RIGHT.fullmatch(line.strip())
+    if (
+        not match
+        or left + len(line) - len(line.lstrip()) + match.start("token") != start
+    ):
+        return False
+    label = _RATE.sub("", match["label"].casefold())
+    return bool(_CHARGE.search(label)) and not re.search(
+        r"[$0-9]|\b(?:phone|zip|vin|stock|year|rebate|discount|credit|waived)\b", label
+    )
+
+
+def written_lines(quote: Quote) -> WrittenLines | None:
+    rows: list[WrittenLine] = []
+    seen: set[str] = set()
+    for number, original in enumerate(quote.source.split("\n"), 1):
+        text = original.strip()
+        if not text:
+            continue
+        if _UNCLEAR.search(text):
+            return None
+        if _METADATA.match(text) and not (
+            _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold())
+        ):
+            continue
+        match = None
+        if len(text) <= 200:
+            match = _LEFT.fullmatch(text) or _RIGHT.fullmatch(text)
+        if not match:
+            if _MONEY.search(text) or (
+                _CHARGE.search(text.casefold()) and re.search(r"\d", text)
+            ):
+                return None
+            continue
+
+        raw = match["label"].casefold()
+        label = " ".join(_YEARS.sub("", _RATE.sub("", raw)).replace("-", " ").split())
+        negative = bool(match.groupdict().get("minus"))
+        # MSRP is a reference. A selling price must still be explicit.
+        if label in {"msrp", "sticker price", "list price"} and not negative:
+            continue
+        if (
+            not re.fullmatch(r"[a-z][a-z &/,.()']{0,99}", label)
+            or label in seen
+            or len(rows) >= 34
+            or len(match["token"]) > 30
+        ):
+            return None
+        kind = _kind(label, negative)
+        if not kind:
+            return None
+        seen.add(label)
+        rows.append(
+            WrittenLine(
+                number=number,
+                text=text,
+                token=match["token"],
+                kind=kind,
+                amount=Decimal(match["token"].lstrip("$").strip().replace(",", "")),
+            )
+        )
+
+    prices = [line.amount for line in rows if line.kind == "price"]
+    totals = [line.amount for line in rows if line.kind == "total"]
+    if (
+        len(prices) != 1
+        or len(totals) != 1
+        or not prices[0]
+        or not totals[0]
+        or not any(line.kind == "charge" for line in rows)
+        or quote.claimed_otd is not None
+        and quote.claimed_otd != totals[0]
+        or quote.selling_price is not None
+        and quote.selling_price != prices[0]
+    ):
+        return None
+    result = sum(
+        (
+            -line.amount if line.kind == "credit" else line.amount
+            for line in rows
+            if line.kind != "total"
+        ),
+        start=Decimal(0),
+    )
+    if not 0 < result < 100_000_000:
+        return None
+    return WrittenLines(
+        lines=rows, printed=totals[0], sum=result, difference=result - totals[0]
+    )

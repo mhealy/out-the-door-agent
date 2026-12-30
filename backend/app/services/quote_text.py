@@ -10,6 +10,7 @@ from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
+from app.services.quote_arithmetic import possible_fee
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_labels import label_amount
@@ -151,6 +152,8 @@ def scan_source(text: str) -> SourceFacts:
             facts.record(bucket, amount, token, "Dealer discount", "credit")
             continue
         if group == "excluded":
+            if possible_fee(text, token.start()):
+                facts.record("unresolved", amount, token, "", None)
             continue
         # A dash can be a column separator, minus sign or bullet. An
         # unexplained signed amount is neither a supported credit nor

@@ -23,6 +23,7 @@ from app.domain.buyer import (
     Subtotals,
 )
 from app.services.lender_prices import lender_comparison
+from app.services.quote_arithmetic import possible_fee, written_lines
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
@@ -146,7 +147,13 @@ def _unassigned(
             for hit in hits
             if hit.start not in used
             and (
-                (group == "unlabeled" and hit.text.startswith("$"))
+                (
+                    group == "unlabeled"
+                    and (
+                        hit.text.startswith("$")
+                        or possible_fee(quote.source, hit.start)
+                    )
+                )
                 or group == "unresolved"
                 or hit.kind == "unknown"
             )
@@ -560,6 +567,10 @@ def _check(
                 calculated = difference = None
             elif difference:
                 issues.append(_difference(quote, source, calculated, difference))
+        elif any(i.code == "unassigned" for i in issues):
+            # With neither a confirmed total nor all the rows, a subtotal
+            # would look like the price for the whole car.
+            calculated = None
     if not separate and not quote.reviewed:
         issue(
             "review",
@@ -576,6 +587,20 @@ def _check(
         valid_through=valid_through,
         subtotals=subtotals,
         calculated_total=calculated,
+        written_lines=(
+            written_lines(quote)
+            if calculated is None
+            and not codes
+            & {
+                "currency",
+                "history",
+                "identity",
+                "unconfirmed",
+                "expired",
+                "not_started",
+            }
+            else None
+        ),
         difference=difference,
         delta_from_listing=(
             total - offer.advertised_price

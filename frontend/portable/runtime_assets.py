@@ -29,6 +29,7 @@ SOURCES = (
     "app/domain/financing.py",
     "app/domain/trade.py",
     "app/services/buyer.py",
+    "app/services/quote_arithmetic.py",
     "app/services/lender_prices.py",
     "app/services/contract.py",
     "app/services/financing.py",

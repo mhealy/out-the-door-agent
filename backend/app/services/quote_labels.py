@@ -169,6 +169,7 @@ _SUFFIX = [
             )
             + _name(kind, pattern)
             + (r"(?: fees?)?" if kind == "government" else "")
+            + (_QUALIFIERS[kind] if kind == "government" else "")
             + (r"(?!\s*(?::|=|is\b|\$|\d))" if kind not in _FEES else ""),
             re.IGNORECASE,
         ),
@@ -238,7 +239,7 @@ _SEPARATE_LINE = re.compile(
     r"you may have\b|\+ free |down payment (?:is )?not (?:needed|required))",
     re.IGNORECASE,
 )
-_ROW_SEPARATOR = re.compile(r"[ \t]*(?:[:–—-][ \t]*)?")
+_ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:[:–—-]|[.·]{2,}|…+)[ \t]*)?")
 
 
 def _excluded_total(after: str) -> bool:

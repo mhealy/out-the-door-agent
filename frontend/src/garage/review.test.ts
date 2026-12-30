@@ -63,6 +63,36 @@ describe("the boundary between saved offers and their current checks", () => {
     ]) expect(() => read({ payment_pitch: { ...payment_pitch, ...invalid } })).toThrow();
   });
 
+  it("recomputes the displayed written rows in cents and verifies exact lines before using a second sum", () => {
+    const source = "\n🚙 Vehicle price $20,000.25\r\nDoc $500\nAdditional discount -$50\nTax 1,320.18\nGrand total 21,870.44\n";
+    const offer = { ...offers[1], quote: { ...blankQuote(), charges: [], source } };
+    const lines = [
+      ["price", "20000.25", "$20,000.25"], ["charge", "500", "$500"], ["credit", "50", "$50"],
+      ["charge", "1320.18", "1,320.18"], ["total", "21870.44", "21,870.44"],
+    ].map(([kind, amount, token], index) => ({
+      number: index + 1, text: source.trim().split("\n")[index].trim(), token, amount, kind,
+    }));
+    const table = { lines, printed: "21870.44", sum: "21770.43", difference: "-100.01" };
+    const read = (patch = {}, saved = offer) => readReport({ ...review, best_ids: [], results: [{
+      ...listing, status: "incomplete", written_lines: { ...table, ...patch },
+    }] }, [saved]);
+    expect(read().results[0]).toMatchObject({ written_lines: table });
+    for (const patch of [
+      { sum: "21770.42" }, { difference: "100.01" }, { printed: "21870.45" },
+      { lines: lines.map((item) => item.kind !== "price" ? item : { ...item, token: "25", amount: "25" }),
+        sum: "1795.18", difference: "-20075.26" },
+      { lines: [lines[0], { ...lines[1], text: "Other $500" }, ...lines.slice(2)] },
+      { lines: [lines[0], lines[1], ...lines.slice(1)], sum: "22270.43", difference: "399.99" },
+      { lines: lines.map((line) => line.kind !== "credit" ? line : { ...line, kind: "charge" }),
+        sum: "21870.43", difference: "-0.01" },
+    ]) expect(() => read(patch)).toThrow();
+    const revised = { ...offer, quote: { ...offer.quote, source: source.replace("$500", "$700") } };
+    expect(() => read({}, revised)).toThrow();
+    expect(() => read({}, { ...offer, quote: { ...offer.quote, claimed_otd: "22000.00" } })).toThrow();
+    expect(() => readReport({ ...review, results: [{ ...verified, written_lines: table }, listing] }, offers)).toThrow();
+  });
+
+
   it("joins by identifier and preserves the buyer’s order", () => {
     const incoming = { ...review, results: [listing, verified] };
     expect(readReport(incoming, offers)).toEqual(review);

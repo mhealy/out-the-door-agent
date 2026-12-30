@@ -175,6 +175,23 @@ class LenderComparison(BuyerModel):
     rate: LoanRate | None
 
 
+class WrittenLine(BuyerModel):
+    number: int = Field(ge=1, le=20_000)
+    text: str = Field(min_length=1, max_length=200)
+    token: str = Field(min_length=1, max_length=30)
+    amount: Money
+    kind: Literal["price", "charge", "credit", "total"]
+
+
+class WrittenLines(BuyerModel):
+    """Arithmetic on the dealer's displayed rows only. Never a comparable total."""
+
+    lines: list[WrittenLine] = Field(min_length=3, max_length=34)
+    printed: Price
+    sum: Price
+    difference: Decimal
+
+
 class CheckedOffer(BuyerModel):
     id: str
     status: Status
@@ -183,6 +200,7 @@ class CheckedOffer(BuyerModel):
     valid_through: date | None = None
     rank: int | None = None
     calculated_total: Decimal | None = None
+    written_lines: WrittenLines | None = None
     difference: Decimal | None = None
     delta_from_listing: Decimal | None = None
     budget_remaining: Decimal | None = None

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { amountSchema, cents, quoteSchema, type Listing, type Quote, type ReviewOffer } from "./model";
 import { anchors } from "./source";
+import { matchesWrittenLines, writtenLines } from "./writtenLines";
 
 const amount = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
 const money = amount.nullable();
@@ -27,6 +28,7 @@ const lenderComparison = z.strictObject({
 });
 export type LenderComparison = z.infer<typeof lenderComparison>;
 const check = z.object({
+  written_lines: writtenLines.nullish(),
   lender_comparison: lenderComparison.nullish(),
   payment_pitch: pitch.nullish(),
   deposit_request: excerpt.nullish(),
@@ -184,6 +186,8 @@ function matchesLenders(offer: ReviewOffer, row: Check, asOf: string) {
 // quote and amount it describes, even if an older API or proxy misbehaves.
 function matches(row: Check, offer: ReviewOffer, asOf: string, budget: string | null) {
   const { quote } = offer;
+  if (row.written_lines && (!quote || row.calculated_total !== null || row.rank !== null ||
+    row.finance_price != null || !matchesWrittenLines(quote, row.written_lines))) return false;
   if (!matchesLenders(offer, row, asOf)) return false;
   if (row.deposit_request && !quote?.source.includes(row.deposit_request)) return false;
   if (row.payment_pitch && !supportedPitch(row.payment_pitch, quote)) return false;

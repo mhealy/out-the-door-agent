@@ -34,6 +34,11 @@ function replyLine(plan: Plan, thread: Thread, reading: Reading | undefined, cas
     };
   }
   const lead = leadFor(plan, thread, reading, cash.best);
+  const printed = reading.check.written_lines;
+  if (printed && Number(printed.difference)) {
+    return check("Check the printed total", money(Math.abs(Number(printed.difference))) +
+      " difference between the printed total and listed items. Confirm which lines apply.");
+  }
   const reason = result.cashNeeded ? "Confirm the cash price without conditions." :
     reading.check.issues.some((item) => item.code === "math") ? "Ask for the difference to be itemized." :
       "Ask for a current itemized cash total.";

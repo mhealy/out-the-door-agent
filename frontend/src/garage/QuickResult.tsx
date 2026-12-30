@@ -3,6 +3,7 @@ import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion, Plus, 
 
 import type { Check } from "./api";
 import { DraftDownload } from "./DraftDownload";
+import { WrittenRows } from "./WrittenRows";
 import { requiredProducts, productQuestion } from "./decision";
 import { ProductsNotice } from "./DecisionNotice";
 import { PocketDisclosure } from "./Pocket";
@@ -86,7 +87,9 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   const deferGaps = (hasRequest || adOnly(item)) && routineGaps(routine);
   const immediate = deferGaps ? issues.filter((issue) => !routineGap(issue)) : issues;
   const missing = "No clear price labels found. Enter the figures from the written quote.";
-  const price = writtenPrice(item.offer);
+  const written = check.written_lines;
+  const price = written && !quote.claimed_otd ? { label: "Printed total", amount: written.printed } : writtenPrice(item.offer);
+  const lineGap = !!Number(written?.difference);
   // The comparison checks every still unassigned amount against the latest
   // worksheet. The initial reader note can be stale after a manual edit.
   const remarks = [...new Set(notes)].filter((note) =>
@@ -96,7 +99,9 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   const warning = vinWarning(reference, "");
   const questions = questionsForDealer(issues);
   const products = requiredProducts(quote, check);
-  const suggestion = products && !hasRequest ? productQuestion : shortReply(reference, issues.map(({ code }) => code),
+  const codes = issues.map(({ code }) => code);
+  if (lineGap && !hasRequest && !check.restrictions?.length && !firstQuestion(issues)) codes.push("math");
+  const suggestion = products && !hasRequest ? productQuestion : shortReply(reference, codes,
     check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined,
     firstQuestion(issues), !!check.valid_through);
   const reply = message ?? suggestion;
@@ -123,12 +128,14 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
       </div>
       <span><Icon size={18}/>{!needsReview ? "Figures add up" :
         expired ? "Expired" : onlyDate ? "Confirm date" :
+        written ? lineGap ? "Check the difference" : "Check the terms" :
         noTotal ? "Full price needed" : needsBreakdown ? "Needs breakdown" :
         balanced ? "Check the terms" : check.difference != null && Number(check.difference) !== 0 ?
           "Totals differ" : "Needs review"}</span>
     </div>
     {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
     <DealerRequests check={check}/>
+    <WrittenRows data={written}/>
     <ProductsNotice products={products}/>
     {onlyDate ? <ConfirmDay excerpts={issues[0].excerpts} confirm={(expires_on) => confirm({ expires_on })}/>
       : onlyTerms ? <div className="inset stack">
@@ -172,6 +179,6 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
       </div>
     </details>}
     <PocketDisclosure card={questionCard(false, asOf, check)}/>
-    <QuoteBreakdown quote={quote} check={check} revision={null}/>
+    <QuoteBreakdown quote={quote} check={check} revision={null} showRows={false}/>
   </section>;
 }

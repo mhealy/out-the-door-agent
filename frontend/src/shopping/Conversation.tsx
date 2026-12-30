@@ -9,6 +9,7 @@ import { requiredProducts } from "../garage/decision";
 import { ProductsNotice, TaxNotice } from "../garage/DecisionNotice";
 import type { Plan } from "../garage/model";
 import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
+import { WrittenRows } from "../garage/WrittenRows";
 import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import { Composer } from "./Composer";
@@ -168,7 +169,7 @@ function DecisionCard({ result, reading, mail, action, review, retire, aside, is
     {mail.matchedAt && <p className="hint">Filed by you from <b>{mail.sender}</b>. The saved dealer address is unchanged.</p>}
     <div>
       <h3>{result.title}</h3>
-      {showAmount && reading.quote.claimed_otd && <div className="mail-amount">
+      {showAmount && !reading.check.written_lines && reading.quote.claimed_otd && <div className="mail-amount">
         <strong>{money(reading.quote.claimed_otd)}</strong>
         <span>{ready ? "Written cash total" : "Quoted · out of the ranking"}</span>
       </div>}
@@ -181,6 +182,7 @@ function DecisionCard({ result, reading, mail, action, review, retire, aside, is
       <p>{result.reason}</p>
     </div>
     {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
+    {showAmount && <WrittenRows data={reading.check.written_lines}/>}
     {reading.check.valid_through && showAmount && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
     <div className="button-line">

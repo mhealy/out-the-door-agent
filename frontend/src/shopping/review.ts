@@ -3,6 +3,7 @@ import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
 import { readQuote } from "../garage/quoteReader";
 import { needsOnlyReview, readReport, type Check } from "../garage/review";
 import { request } from "../garage/transport";
+import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import type { Thread, IncomingMail } from "./schema";
 import { changeThread, concerns, getThread, mailbox, matchingCar, pending } from "./workflow";
@@ -107,13 +108,21 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     question: "Can you confirm the itemized cash price applies to stock " + key + " for registration in " + box.zip + "?",
   };
   const question = shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
+  const printed = check.written_lines;
+  if (printed && Number(printed.difference) && exact && !check.restrictions?.length &&
+    !firstQuestion(issues) && !codes.includes("partial_total")) {
+    return { kind: "clarify", title: "Check the printed total",
+      reason: "The rows on the original may include estimates or optional items.",
+      question: "For stock " + key + ", I read " + money(printed.sum) +
+        " in listed items and a printed total of " + money(printed.printed) +
+        ". Could you confirm which lines are included and explain the " +
+        money(Math.abs(Number(printed.difference))) + " difference? Please send the current itemized cash price for ZIP " + box.zip + "." };
+  }
   if (codes.includes("math") && check.difference && check.calculated_total && quote.claimed_otd) {
-    const value = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 });
-    const amount = (s: string) => value.format(Math.abs(Number(s)));
     return { kind: "clarify", title: "The amounts differ", reason: issues.find((item) => item.code === "math")!.detail,
-      question: "For stock " + key + ", the listed items add up to " + amount(check.calculated_total) +
-        " and the written total is " + amount(quote.claimed_otd) + ". Could you itemize the " +
-        amount(check.difference) + " difference and confirm the full cash price for ZIP " + box.zip + "?" };
+      question: "For stock " + key + ", the listed items add up to " + money(check.calculated_total) +
+        " and the written total is " + money(quote.claimed_otd) + ". Could you itemize the " +
+        money(Math.abs(Number(check.difference))) + " difference and confirm the full cash price for ZIP " + box.zip + "?" };
   }
   return {
     kind: "clarify", cashNeeded: codes.includes("conditional"),

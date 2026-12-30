@@ -76,6 +76,63 @@ test("a buyer can review another held message and file a verified salesperson re
 });
 
 
+const printedRows = [
+  "Your offer for stock AJ543. ZIP 85004.",
+  "Vehicle price                    $32,040.50",
+  "Document preparation fee            $255.00",
+  "Safety inspection                    $27.25",
+  "County title                         $27.25",
+  "State sales tax (6.0%)              $1,922.43",
+  "Grand total                        $34,772.43",
+].join("\n");
+
+test("show the printed rows, a neutral discrepancy question, and why an exact sum still needs terms", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, printedRows);
+  const rows = page.getByRole("region", { name: "Written line check" });
+  await expect(rows).toContainText("$500 difference");
+  await expect(rows).toContainText("$34,272.43");
+  await expect(rows).toContainText("$34,772.43");
+  await rows.getByText("Show 6 written rows").click();
+  await expect(rows).toContainText("Safety inspection");
+  await expect(rows).toContainText("County title");
+  await expect(rows.getByText(/27\.25/)).toHaveCount(2);
+  await expectAccessible(page);
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toContain("$500");
+  expect(draft).toContain("$34,272.43");
+  expect(draft).toContain("85004");
+  expect(draft).not.toMatch(/overcharg|fake|wrong|hid|unfair/i);
+  await click(page, "Close");
+  await click(page, "View brief");
+  await expect(dialog(page)).toContainText("$500 difference");
+  await expect(dialog(page)).toContainText("No verified cash prices");
+  await click(page, "Back to inbox");
+  await paste(page, printedRows.replace("34,772.43", "34,272.43"));
+  await expect(rows).toContainText("Printed rows add up");
+  await page.reload();
+  await expect(rows).toContainText("Printed rows add up");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).not.toContain("$500");
+});
+
+test("a one-off check distinguishes an unlabeled cash basis from a complete itemized sum", async ({ page }) => {
+  await page.goto("/");
+  await click(page, "Check a quote");
+  await dialog(page).getByRole("textbox", { name: "Dealer text", exact: true }).fill(printedRows);
+  await click(page, "Check quote");
+  await expect(dialog(page).locator(".check-headline")).toContainText("$34,772.43");
+  await expect(dialog(page).locator(".check-headline")).toContainText("Printed total");
+  await expect(dialog(page)).toContainText("$500 difference");
+  const reply = await dialog(page).getByRole("textbox", { name: "Reply to the dealer" }).inputValue();
+  expect(reply).toMatch(/confirm which lines|reconcile/i);
+  expect(reply).not.toMatch(/\$|overcharg|mistake|fake/i);
+});
+
+
 const noConditions = "No required add-ons. No dealer financing or trade-in required.";
 
 test("a lower incomplete revision stays visible next to the current cash price without reviving the prior offer", async ({ page }) => {

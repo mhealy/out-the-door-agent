@@ -5,6 +5,7 @@ import type { Quote } from "./model";
 import { chargeLabels, termsText } from "./model";
 import { anchors, contextFor, type Anchor } from "./source";
 import { dateText, money } from "./ui";
+import { WrittenRows } from "./WrittenRows";
 
 export function Excerpts({ excerpts }: { excerpts?: string[] }) {
   if (!excerpts?.length) return null;
@@ -70,8 +71,8 @@ function focusNode(target: HTMLElement | null) {
   target?.scrollIntoView({ block: "center" });
 }
 
-export function QuoteBreakdown({ quote, check, revision }: {
-  quote: Quote; check: Check; revision: ReactNode;
+export function QuoteBreakdown({ quote, check, revision, showRows = true }: {
+  quote: Quote; check: Check; revision: ReactNode; showRows?: boolean;
 }) {
   const [active, select] = useState<string | null>(null);
   const mark = useRef<HTMLElement>(null);
@@ -86,6 +87,7 @@ export function QuoteBreakdown({ quote, check, revision }: {
   };
   return <>
     <section className="stack"><h3>Price breakdown</h3>
+      {showRows && <WrittenRows data={check.written_lines}/>}
       {!!proof.links.length && <p className="hint">Select an underlined amount to see it in the dealer’s words.</p>}
       <QuoteFigures quote={quote} check={check} proof={proof}/>
     </section>

@@ -111,9 +111,12 @@ export async function save(plan: Plan) {
   return tab ? tab.save(plan) : persist(plan, false);
 }
 
+export const backupCheckKey = (id: string) => "otd:backup-check:" + id;
+
 export async function forget(plan: Plan) {
   if (tab) return tab.remove(plan);
   await persist(plan, true);
+  try { localStorage.removeItem(backupCheckKey(plan.id)); } catch { /* Storage is disabled. */ }
 }
 
 export function backup(plan: Plan) {
@@ -133,7 +136,7 @@ export function backup(plan: Plan) {
   }, null, 2);
 }
 
-const backupSchema = z.object({
+export const backupSchema = z.object({
   format: z.literal("out-the-door"),
   version: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
   plan: planSchema,

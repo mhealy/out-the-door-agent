@@ -25,7 +25,9 @@ import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace
 
 const OrderExample = onDemand("example", () => import("./SampleOrderView"));
 
-export function CheckIntro({ start, sample }: { start: () => void; sample?: { car: Entry; asOf: string } }) {
+export function CheckIntro({ start, sample, restore }: {
+  start: () => void; sample?: { car: Entry; asOf: string }; restore?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return <>
     <section className="hero hero-example welcome">
@@ -42,6 +44,10 @@ export function CheckIntro({ start, sample }: { start: () => void; sample?: { ca
         </div>
       </div>
     </section>
+    {restore && <div className="backup-entry screen-only">
+      <span>Purchases stay in this browser.</span>
+      <button className="text-btn" onClick={restore}>Restore a backup <ArrowRight size={15}/></button>
+    </div>}
     {open && sample && <OrderExample exit={{ label: "Back to garage", back: () => setOpen(false), dialog: true }}
       car={sample.car} asOf={sample.asOf} close={() => setOpen(false)}
       start={() => { setOpen(false); start(); }}/>}

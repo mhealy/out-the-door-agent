@@ -91,6 +91,7 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
       {portable ? <p>This copy stays in this tab. The portable edition sends nothing to a server or OpenAI.</p> :
         <p>Opening the copy sends active quote text for both payment methods, vehicle IDs, prices, fee labels, terms and any included budget to the app server for checks. This does not call OpenAI.</p>}
       <p>Notes, earlier quotes and archived offers stay on this device.</p>
+      {source.shopping?.mode === "copy" && <p>A connected backup opens as history only. It can’t reconnect or send email.</p>}
       {source.shopping && <label className="check-field">
         <input type="checkbox" disabled={pending} checked={!edits.omitMail} onChange={(event) =>
           setEdits({ ...edits, omitMail: !event.target.checked })}/>

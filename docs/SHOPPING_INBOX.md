@@ -147,6 +147,12 @@ A server contact is pinned to a listing and a dealer address when a preview is p
 - **Backups.** A restore creates a new purchase. A connected backup opens as stopped history and cannot reconnect or submit. You may omit shopping mail while restoring. Quote evidence and older price history can still contain personal details. Keep the original purchase and browser profile for access to the paired mailbox. Deleting local data cannot erase mail at the provider, old backups or the server ledger.
 - **Limits.** A shopping inbox holds 25 contacts, 60 incoming and 40 outgoing entries per conversation, 100 held messages and two million message body characters. Each checked page covers at most 12 messages, 4 MB of raw mail plus limited headers and a range of 20,000 IMAP UIDs. The complete email including MIME encoding can be up to 2 MB for automatic reading or 8 MB when selected individually. The subject, body and confirmed attachment text together can be up to 20,000 characters. Manual import accepts up to 12 files and 8 MB combined.
 
+### Check your private backup
+
+From the inbox choose **Back up purchase** and **Download private backup**. Make sure the file is in your downloads, then choose **Check downloaded file** and select that JSON file. The app compares the full export with this purchase on the device, without uploading it or importing a copy. A match records the time and purchase version in this browser when storage is available. A later change makes the reminder stale. It cannot tell if you subsequently move or delete that file.
+
+**Restore a backup** on a fresh home page or inbox opens **My garage**. Choose **Import backup**, review any personal information, then choose **Restore a copy**. The copy gets a new purchase ID. Restoring a connected purchase keeps its history offline from the mail provider. Use the original browser and purchase to check for new mail and send.
+
 ## If you lose access to the browser
 
 The private server owner can review submission status, pause or stop the purchase from a terminal. The command uses the configured shopping address and the local application database. It requires no mailbox password, inbox key or live mail connection. It cannot retrieve email, unlock a copy or send. Restrict shell and database access to the owner. Keep the output private.

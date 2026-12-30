@@ -271,6 +271,11 @@
 .try-example:hover { text-decoration: underline; text-underline-offset: 4px; }
 .welcome .hero-cta .btn { min-height: 48px; font-size: 16px; }
 .welcome .hero-cta .btn svg { margin-left: 0; }
+.backup-entry {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px;
+  color: var(--subtle); margin: 9px 2px 0; font-size: 14px;
+}
+.backup-entry .text-btn { min-height: 40px; font-size: inherit; }
 .sample-intro {
   display: flex; align-items: center; justify-content: space-between;
   gap: 13px; flex-wrap: wrap; margin-top: 26px;

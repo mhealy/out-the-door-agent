@@ -206,11 +206,11 @@ function Workspace() {
     }
   }
 
-  function choose(nextId: string) {
+  function choose(nextId: string, toInbox = false) {
     remember(nextId);
     setRemembered(nextId);
     show(null);
-    void navigate("/?plan=" + nextId);
+    void navigate((toInbox ? "/inbox" : "/") + "?plan=" + nextId);
   }
 
   function closeQuick({ revision, name, location, budget }: Plan) {
@@ -231,7 +231,7 @@ function Workspace() {
 
   async function commit(input: Plan, message: string, addFirst = false) {
     const next = await storePlan(input);
-    if (next.id !== plan?.id || isAgent || isSearch) choose(next.id);
+    if (next.id !== plan?.id || isAgent || isSearch) choose(next.id, isMail && !!next.shopping);
     show(addFirst ? { kind: "offer", original: next } : null);
     notify(message);
   }
@@ -344,6 +344,8 @@ function Workspace() {
             <Alert>That purchase isn’t saved in this browser. This is the example garage.</Alert>}
           {sample && !library.isPending && pathname === "/" &&
             <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}
+              restore={!portable && (!plans.length || !!explicitId && explicitId !== exampleId) && !library.error
+                ? () => show({ kind: "library" }) : undefined}
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
           {isMail && ShoppingInbox ? <ShoppingInbox plans={plans} selected={personal} focus={selected}
             openGarage={() => show({ kind: "library" })}

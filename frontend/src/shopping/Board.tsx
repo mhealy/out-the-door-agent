@@ -10,6 +10,7 @@ import type { Report } from "../garage/api";
 import { uncheckedMail, type Thread } from "./schema";
 import type { Decision } from "./review";
 import { cashSummary, draftQueue, needsAttention, nextDecision, sellerStatus, type CashSummary } from "./attention";
+import { BackupPanel } from "./BackupPanel";
 import { DraftReview } from "./DraftReview";
 import { DealerBrief } from "./DealerBrief";
 import { buildBrief } from "./brief";
@@ -297,7 +298,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         <div className="mail-letter">{message.body || "Open this message in your original mailbox."}</div>
       </details>)}
     </details>}
-    <p className="mail-privacy"><ShieldCheck size={17}/>Mail is saved in this browser. Purchase backups include messages and addresses. Keep them private.</p>
+    <BackupPanel key={plan.revision} plan={plan} disabled={busy}/>
     {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit}/>}
     {panel === "brief" && <DealerBrief brief={buildBrief(plan, summary, readings.map((item) => item.reading), report?.as_of)}
       checking={(!report && !retryCompare) || readings.some((item) => item.loading)}

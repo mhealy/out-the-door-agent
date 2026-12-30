@@ -43,6 +43,12 @@
 }
 .mail-privacy { color: var(--subtle); font-size: 13px; gap: 8px; align-items: flex-start; }
 .mail-privacy svg, .mail-brief svg { margin-top: 2px; flex-shrink: 0; }
+.mail-backup {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
+  padding-inline: 3px; gap: 3px 16px;
+}
+.mail-backup .mail-privacy { flex: 1 1 30rem; }
+.mail-backup .text-btn { min-height: 44px; font-size: 14px; gap: 6px; }
 .mail-practice {
   background:
     radial-gradient(ellipse at 99% -5%, #20968252, transparent 60%),

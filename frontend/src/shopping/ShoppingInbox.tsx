@@ -62,7 +62,7 @@ export default function ShoppingInbox(props: Props) {
   return <section className="mail-page">
     <div className="mail-heading">
       <h1>Shopping inbox</h1>
-      {picker}
+      {picker || <button className="text-btn" onClick={props.openGarage}>Restore a backup</button>}
     </div>
     <Setup key={selected?.id ?? "new"} plan={selected} disabled={!props.storageReady} start={async (plan, practice) => {
       const saved = await props.save(plan);

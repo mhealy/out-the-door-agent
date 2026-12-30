@@ -1,6 +1,7 @@
 import type { Attachment } from "postal-mime";
 
-export type FileBatch = Map<string, { file: File; index: number }[]>;
+export type StagedFiles = { file: File; index: number }[];
+export type FileBatch = Map<string, StagedFiles>;
 
 const extensions = new Map([
   ["text/plain", "txt"], ["application/pdf", "pdf"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],

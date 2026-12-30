@@ -4,7 +4,7 @@ import { apiBase } from "../garage/transport";
 import type { FileBatch } from "./documents";
 import { addressSchema, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
 import {
-  capture, changeBox, getThread, latest, logOutgoing, mailbox, now, recordDraft, unresolved, updateReceipt,
+  capture, changeBox, getThread, latest, logOutgoing, mailbox, now, pending, recordDraft, unresolved, updateReceipt,
 } from "./workflow";
 
 const ticket = z.object({ id: z.uuid(), message_id: messageIdSchema, expires_at: z.number().int() });
@@ -16,9 +16,10 @@ const status = z.object({
   address: addressSchema, send_enabled: z.boolean(), phase: z.enum(["active", "paused", "stopped"]),
   closed: z.array(z.string()), receipts: z.array(receipt),
 });
+const wireMail = z.object({ uid: z.number().int().positive(), raw: z.string().max(2_700_000).nullable() });
 const page = z.object({
   cursor: cursorSchema, more: z.boolean(),
-  messages: z.array(z.object({ uid: z.number().int().positive(), raw: z.string().max(2_700_000).nullable() })).max(12),
+  messages: z.array(wireMail).max(12),
 });
 export type MailStatus = z.infer<typeof status>;
 export type Save = (plan: Plan) => Promise<Plan>;
@@ -37,6 +38,7 @@ const errors: Record<string, string> = {
   contact_limit: "This mailbox has reached its contact limit.",
   paused: "Outreach has been paused. Refresh your mailbox status.",
   stopped: "Outreach has ended for this purchase.",
+  original_unavailable: "Couldn’t verify the original email. Check it in your mailbox or choose a saved copy.",
   mailbox_changed: "The provider reset the inbox index. Recheck this inbox from the beginning.",
   mail_unavailable: "The mail service couldn’t be reached. Check the mailbox settings and connection.",
   check_mail: "New or unchecked mail may affect this conversation. Check mail before preparing another message.",
@@ -143,7 +145,9 @@ export function privateMailbox(original: Plan, key: string) {
       if (item.raw) {
         try {
           const data = Uint8Array.from(atob(item.raw), (letter) => letter.charCodeAt(0));
-          incoming.push(await importMail(data.buffer, account.address, files));
+          const message = await importMail(data.buffer, account.address, files);
+          if (message.fileKey) message.position = { validity: result.cursor.validity, uid: item.uid };
+          incoming.push(message);
           continue;
         } catch { /* Keep a visible hold without storing unparsed email or attachments. */ }
       }
@@ -155,6 +159,29 @@ export function privateMailbox(original: Plan, key: string) {
     if (result.cursor.uid < last) throw new MailError("malformed");
     const batch = capture(plan, incoming);
     return { ...batch, files, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
+  }
+
+  async function reopen(plan: Plan, listing: string, source: string) {
+    assertBound(plan);
+    const mail = pending(getThread(plan, listing));
+    const cursor = mailbox(plan).cursor;
+    if (!mail?.fileKey || !mail.position || mail.id !== source || !mail.attachments || !cursor ||
+      mail.position.validity !== cursor.validity || mail.position.uid > cursor.uid) throw new MailError("original_unavailable");
+    const item = await post("reopen", { ...account, position: mail.position, file_key: mail.fileKey }, wireMail);
+    if (!item.raw || item.uid !== mail.position.uid) throw new MailError("original_unavailable");
+
+    // Parse into a temporary batch only. Re-fetching must never insert
+    // messages, advance the cursor, or display bytes from another email.
+    const files: FileBatch = new Map();
+    try {
+      const { importMail } = await import("./email");
+      const data = Uint8Array.from(atob(item.raw), (letter) => letter.charCodeAt(0));
+      const current = await importMail(data.buffer, account.address, files);
+      if (current.fileKey === mail.fileKey && current.attachments === mail.attachments) {
+        return files.get(mail.fileKey) ?? [];
+      }
+    } catch { /* Fall back to a local copy if parsing or verification failed. */ }
+    throw new MailError("original_unavailable");
   }
 
   function envelope(plan: Plan, listing: string, draft: Draft) {
@@ -230,6 +257,6 @@ export function privateMailbox(original: Plan, key: string) {
   return {
     connect: () => post("connect", account, status),
     status: () => post("status", account, status),
-    control, syncStops, check, prepare, submit, reconcile,
+    control, syncStops, check, reopen, prepare, submit, reconcile,
   };
 }

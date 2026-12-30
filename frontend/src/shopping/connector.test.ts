@@ -95,6 +95,29 @@ it("keeps the staged download out of the server ledger and the saved purchase", 
   expect(JSON.stringify(mock.mock.calls)).not.toContain("Confidential");
   await expect(api.prepare(batch.plan, id, draftFor(batch.plan, id))).rejects.toThrow(/attachments/);
   expect(mock).toHaveBeenCalledTimes(1);
+  expect(mail.position).toEqual({ uid: 21, validity: 7 });
+
+  const before = JSON.stringify(batch.plan);
+  mock.mockResolvedValueOnce(ok({ uid: 21, raw }));
+  const files = await api.reopen(batch.plan, id, mail.id);
+  expect(files[0].file.size).toBe(18);
+  const [url, options] = mock.mock.calls[1];
+  expect(url).toMatch(/\/shopping\/reopen$/);
+  expect(JSON.parse(options.body)).toEqual({
+    purchase_id: plan.id, address: owner, position: mail.position, file_key: mail.fileKey,
+  });
+  await expect(api.reopen(batch.plan, id, crypto.randomUUID())).rejects.toThrow();
+  await expect(api.reopen(plan, id, mail.id)).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(2);
+
+  for (const response of [
+    { uid: 22, raw }, { uid: 21, raw: null },
+    { uid: 21, raw: btoa(atob(raw).replace("Confidential", "Changed")) },
+  ]) {
+    mock.mockResolvedValueOnce(ok(response));
+    await expect(api.reopen(batch.plan, id, mail.id)).rejects.toThrow(/original email/);
+  }
+  expect(JSON.stringify(batch.plan)).toBe(before);
 });
 
 

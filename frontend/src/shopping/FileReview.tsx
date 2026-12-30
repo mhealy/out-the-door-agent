@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 import { DocumentEntry } from "../garage/DocumentEntry";
 import type { Plan } from "../garage/model";
 import { Alert, Modal } from "../garage/ui";
-import type { Save } from "./connector";
-import type { FileBatch } from "./documents";
+import type { PrivateMailbox, Save } from "./connector";
+import type { FileBatch, StagedFiles } from "./documents";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import { coverText } from "./versions";
@@ -11,10 +11,11 @@ import { pending, reviewFiles } from "./workflow";
 
 type Props = {
   plan: Plan; thread: Thread; files: FileBatch; original: IncomingMail;
-  saveIncoming: Save; close: () => void;
+  api?: PrivateMailbox; saveIncoming: Save; close: () => void;
 };
 
-export default function FileReview({ plan, thread, files, original, saveIncoming, close }: Props) {
+export default function FileReview({ plan, thread, api, files, original, saveIncoming, close }: Props) {
+  const [retrieved, stage] = useState<StagedFiles>();
   const [revision] = useState(plan.revision);
   const [reading, setReading] = useState(false);
   const [checked, confirm] = useState(false);
@@ -26,7 +27,8 @@ export default function FileReview({ plan, thread, files, original, saveIncoming
   const stale = plan.revision !== revision || current?.id !== original.id;
   const dirty = text !== (original.fileReview?.text ?? "");
   const id = useId();
-  const staged = files.get(original.fileKey ?? original.id);
+  const staged = files.get(original.fileKey ?? original.id) ?? (api && !stale ? retrieved : undefined);
+  const canRetrieve = plan.shopping?.mode === "connected" && original.position && original.fileKey && !stale;
   const leave = () => { if (!dirty || window.confirm("Discard this unsaved transcription?")) close(); };
   const reset = () => { confirm(false); setError(""); };
   const working = busy || reading;
@@ -58,6 +60,15 @@ export default function FileReview({ plan, thread, files, original, saveIncoming
       <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
         {staged?.length ? " Read a file here or choose a saved copy." : " Choose a saved copy or paste the complete text."}
         {" "}Check any other files in your mail app.</p>
+      {!staged && canRetrieve && (api ? <>
+        <p>Retrieve this email again from your dedicated inbox. The app checks it matches your saved message before you open a file.</p>
+        <button className="btn tinted" type="button" disabled={working} onClick={() => {
+          reset();
+          setSkip(false);
+          void run(async () => stage(await api.reopen(plan, thread.listingId, original.id)));
+        }}>Retrieve from mailbox</button>
+      </> : <p>Unlock the inbox before opening this view to retrieve the original email.</p>)}
+      {staged?.length === 0 && <p role="status">No supported files found. Check this email in your mail app.</p>}
       <p className="hint">Reading a file happens on this device. Saving checks the text together with the original email on the app server.
         No file is saved in your purchase. No message is sent.</p>
       {!!cover.trim() && !text.trim() && <label className="check-field">
@@ -66,7 +77,7 @@ export default function FileReview({ plan, thread, files, original, saveIncoming
       </label>}
       {skip ? confirmation(false) : <DocumentEntry purpose="mail" source={text}
         attachments={staged} onText={(next) => { reset(); edit(next); }} onReset={reset}
-        busy={reading} setBusy={setReading}>
+        busy={working} setBusy={setReading}>
         {({ disabled }) => confirmation(disabled)}
       </DocumentEntry>}
       {stale && <Alert>New information arrived. Close this view and check the latest email.</Alert>}

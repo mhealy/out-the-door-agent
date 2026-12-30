@@ -119,7 +119,8 @@
   .digest-head { padding: 16px; }
   .mail-list header .text-btn { font-size: 13px; }
 }
-.mail-rail { display: grid; gap: 5px; }
+/* Keep each offscreen dealer's accessible name inside the scrolling list. */
+.mail-rail { display: grid; gap: 5px; position: relative; }
 .mail-dealer {
   text-align: left; width: 100%; padding: 14px 11px; border: 1px solid transparent; border-radius: 13px;
   gap: 12px; background: transparent; color: var(--ink); line-height: 1.4;

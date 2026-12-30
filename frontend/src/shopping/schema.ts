@@ -26,6 +26,10 @@ const outgoing = draftSchema.extend({
   messageId: messageIdSchema.optional(),
 });
 
+export const cursorSchema = z.object({
+  validity: z.number().int().positive(), uid: z.number().int().nonnegative(),
+});
+
 export const incomingSchema = z.object({
   id: z.uuid(), receivedAt: z.iso.datetime(), date: z.iso.datetime().optional(),
   subject: z.string().max(500), body: z.string().max(20_000),
@@ -37,6 +41,7 @@ export const incomingSchema = z.object({
   alternative: z.string().max(20_000).optional(),
   attachments: z.number().int().min(0).max(200),
   fileKey: z.string().length(44).optional(),
+  position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),
   fileReview: z.object({ text: z.string().max(20_000), at: z.iso.datetime() }).optional(),
   decision: z.enum(["pending", "applied", "ignored", "superseded", "withdrawn"]),
 });
@@ -53,10 +58,6 @@ const threadSchema = z.object({
   draft: draftSchema.optional(), skipped: z.string().max(64).optional(),
   messages: z.array(incomingSchema).max(60), outgoing: z.array(outgoing).max(40),
 });
-export const cursorSchema = z.object({
-  validity: z.number().int().positive(), uid: z.number().int().nonnegative(),
-});
-
 export const shoppingSchema = z.object({
   mode: z.enum(["manual", "connected", "practice", "copy"]),
   address: addressSchema, zip: z.string().regex(/^\d{5}$/),

@@ -38,6 +38,22 @@ def reply_to(accepted, imap, smtp):
         assert sent["In-Reply-To"] == "<reply1@dealer.example>"
         assert "without dealer financing" in sent.get_content()
         terms = "No dealer financing or trade-in required."
+    elif number == 5:
+        assert sent["To"] == "bay@dealer.example"
+        response.set_content(
+            "Accepted message 5. The written quote for stock BB210 is attached."
+        )
+        response.add_attachment(
+            "New 2027 Alder Cove, stock BB210. Registration ZIP 85004.\n"
+            "Selling price $27,550\nDoc fee $185\nSales tax $1,600\n"
+            "Title and registration $165\nOut the door $29,500\n"
+            "No required add-ons. No dealer financing or trade-in required.\n"
+            f"Valid through {expiry}.",
+            subtype="plain",
+            filename="private-buyer-worksheet.txt",
+        )
+        imap.messages[number] = response.as_bytes()
+        return
     else:
         response.set_content(f"Accepted message {number}. Please allow one day.")
         imap.messages[number] = response.as_bytes()

@@ -36,8 +36,11 @@ async function prepare(page: Page, follow = false) {
 test("the buyer can approve a message, check IMAP, recover a closed tab and resolve uncertain SMTP", async ({ page, context }) => {
   const requests: string[] = [];
   const offsite: string[] = [];
+  let reopened = 0;
   context.on("request", (request) => {
     if (request.url().includes("/api/shopping/approve")) requests.push(request.method());
+    if (request.url().endsWith("/shopping/reopen")) reopened++;
+    if (request.postData()?.includes("private-buyer-worksheet")) offsite.push("private filename");
     if (request.url().includes(key) || request.postData()?.includes(key) ||
       /^https?:/.test(request.url()) && !request.url().startsWith("http://127.0.0.1:5182/")) offsite.push("unexpected request");
   });
@@ -156,10 +159,49 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await expect(button(phone, "Approve and send")).toBeDisabled();
   await button(phone, "Close").click();
   await button(phone, "Check mail").click();
-  await expect(thread(phone, "Bay")).toContainText("Review reply");
+  await expect(thread(phone, "Bay")).toContainText("Check attachments");
   await thread(phone, "Bay").click();
   await expect(phone.locator("main")).toContainText("Accepted message 5");
   await expect(thread(phone, "Birch")).toContainText("Draft ready");
+
+  // After a day away the original file is gone from browser memory. Let
+  // the buyer request exactly this email, then review the attached quote.
+  await expect(button(phone, "Review attachments")).toBeVisible();
+  await phone.reload();
+  await thread(phone, "Bay").click();
+  await button(phone, "Review attachments").click();
+  const file = button(phone, "Read attachment 1 · TXT");
+  const retrieve = button(phone, "Retrieve from mailbox");
+  await expect(file).toHaveCount(0);
+  await expect(retrieve).toHaveCount(0);
+  await expect(dialog(phone)).toContainText("Unlock");
+  await button(phone, "Back").click();
+  await unlock(phone);
+  await button(phone, "Review attachments").click();
+  await expect(file).toHaveCount(0);
+  expect(reopened).toBe(0);
+  await retrieve.click();
+  await expect(file).toBeVisible();
+  await expect(dialog(phone).getByLabel("Attachment text")).toHaveValue("");
+  await expect(dialog(phone)).not.toContainText("private-buyer-worksheet");
+  await file.click();
+  await expect(dialog(phone).getByLabel("Attachment text")).toHaveValue(/29,500/);
+  await expect(button(phone, "Save checked text")).toBeDisabled();
+  await dialog(phone).getByRole("checkbox", { name: /I checked every/ }).check();
+  await button(phone, "Save checked text").click();
+  await expect(phone.locator(".mail-comparison")).not.toContainText("$29,500");
+  await button(phone, "Review price").click();
+  await expect(dialog(phone)).toContainText("$29,500");
+  await dialog(phone).getByRole("checkbox").check();
+  await button(phone, "Add to Compare").click();
+  await expect(thread(phone, "Bay")).toContainText("Price saved");
+  await expect(phone.locator(".mail-comparison")).toContainText("$29,500");
+  // One received offer, one actual submission, and the earlier cancellation.
+  await expect(phone.locator(".mail-event summary")).toHaveText([
+    /Bay.*Used for comparison/, /You.*Submitted to mail server/, /You.*Approval cancelled/,
+  ]);
+  await expectAccessible(phone);
+  expect(reopened).toBe(1);
   await button(phone, "Pause outreach").click();
   await expect(button(phone, "Resume outreach")).toBeVisible();
   await button(phone, "End outreach").click();

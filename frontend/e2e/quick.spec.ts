@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { expectAccessible, photographedQuote } from "./inspection";
 
 const quote = [
@@ -113,9 +113,10 @@ test("one tap leads to an editable dealer-safe reply before setup", async ({ pag
   await expect(text).toBeVisible();
   await expect(button(page, "Scan photo")).toBeVisible();
   await expect(button(page, "Import PDF or TXT")).toBeVisible();
-  await text.fill("Stock #PS415. We can do $29,500 out the door. Can you come in at 6?");
-  const bodies: string[] = [];
-  page.on("request", (r) => { if (r.method() === "POST") bodies.push(r.postData() ?? ""); });
+  const first = "Stock #PS415. We can do $29,500 out the door. Can you come in at 6?";
+  await text.fill(first);
+  const posts: Request[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r); });
   await button(page, "Check quote").click();
   const reply = field(page, "Reply to the dealer");
   await expect(reply).toBeInViewport();
@@ -131,6 +132,9 @@ test("one tap leads to an editable dealer-safe reply before setup", async ({ pag
   await expect(reply).toHaveValue(/expire/);
   await expect(reply).not.toHaveValue(/29,500|6\?|budget|Tucson/i);
   await expectAccessible(page);
+  expect(posts).toHaveLength(2);
+  const id = posts[1].postDataJSON().offers[0].id;
+  expect(id).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/);
   await reply.fill("My own private reply");
   await button(page, "Save to garage").click();
   await expect(field(page, "Dealer name")).toBeEmpty();
@@ -141,7 +145,21 @@ test("one tap leads to an editable dealer-safe reply before setup", async ({ pag
   await button(page, "Check quote").click();
   await expect(reply).toHaveValue(/SS-345/);
   await expect(reply).not.toHaveValue(/PS415|private reply/);
-  expect(bodies.join("")).not.toMatch(/private reply|Tucson|Houston|42000/);
+  // Only the pre-existing offer ID can coincidentally contain the sample budget.
+  expect(posts).toHaveLength(4);
+  function checkPair(read: Request, compare: Request, source: string, reference: string) {
+    expect(read.url()).toBe(new URL("/api/buyer/read", page.url()).href);
+    expect(read.postDataJSON()).toStrictEqual({ text: source, mode: "local" });
+    expect(compare.url()).toBe(new URL("/api/buyer/compare", page.url()).href);
+    const body = compare.postDataJSON();
+    expect(body).toStrictEqual({
+      offers: [{ id, reference, advertised_price: null, quote: expect.objectContaining({ source, reviewed: false }) }],
+      budget: null,
+    });
+    expect(JSON.stringify(body.offers[0].quote)).not.toMatch(/private reply|Tucson|Houston|42000/);
+  }
+  checkPair(posts[0], posts[1], first, "PS415");
+  checkPair(posts[2], posts[3], quote, "SS-345");
   page.once("dialog", (prompt) => void prompt.accept());
   await page.keyboard.press("Escape");
   await expect(text).toHaveValue(quote);

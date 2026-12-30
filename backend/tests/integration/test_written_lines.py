@@ -194,6 +194,119 @@ Total cash price $30,562.72"""
     assert result.rank is None
 
 
+REFERENCE = """Stock JS788. ZIP 85004.
+MSRP $36,500.00
+Dealer discount -$1,400.00
+Net selling price $35,100.00
+Doc fee $335
+Subtotal $35,435.00
+Sales tax (6%) $2,126.10
+Title and plates $148.90
+Grand total $38,210.00"""
+
+
+@pytest.mark.parametrize(
+    "discount",
+    [
+        "Dealer discount -$1,400.00",
+        "Dealer discount: ($1,400.00)",
+        "Dealer discount $1,400.00",
+        "-$1,400.00 Dealer discount",
+        "($1,400.00) - Dealer discount",
+        "Dealer discount −$1,400.00",
+    ],
+)
+def test_a_verified_net_price_does_not_subtract_an_already_applied_discount_twice(
+    discount,
+):
+    text = REFERENCE.replace("Dealer discount -$1,400.00", discount)
+    result = check(text)
+    proof = result.written_lines
+    assert proof is not None
+    assert [line.kind for line in proof.lines] == [
+        "list",
+        "discount",
+        "price",
+        "charge",
+        "subtotal",
+        "charge",
+        "charge",
+        "total",
+    ]
+    assert proof.lines[1].token == "$1,400.00"
+    assert proof.lines[1].text == discount
+    assert proof.printed == Decimal("38210.00")
+    assert proof.sum == Decimal("37710.00")
+    assert proof.difference == Decimal("-500.00")
+    assert result.rank is None and result.budget_remaining is None
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        ("1,400.00", "1,499.00"),
+        ("Net selling price", "Unverified amount"),
+        ("$35,435.00", "$35,434.99"),
+        ("MSRP $36,500.00\n", ""),
+        ("MSRP", "Balance due"),
+        ("Dealer discount", "Down payment"),
+        ("Dealer discount", "Estimated discount"),
+        ("Dealer discount", "Discount if eligible"),
+        ("Dealer discount", "Customer deposit"),
+        ("-$1,400.00", "($1,400.00"),
+        ("-$1,400.00", "$1,400.00)"),
+        ("-$1,400.00", "+$1,400.00"),
+        ("-$1,400.00", "-$1,400.00\nDealer discount -$0.00"),
+        ("-$1,400.00", "-$1,400.00\nTotal savings $1,400.00"),
+        ("Net selling price $35,100.00", "Doc fee $20\nNet selling price $35,100.00"),
+        ("Title and plates", "With loan, title and plates"),
+        ("Sales tax", "Included sales tax"),
+        ("Grand total", "Amount financed"),
+        ("Grand total", "Subtotal $37,710\nGrand total"),
+        ("Title and plates $148.90", "Title and plates ($148.90)"),
+    ],
+)
+def test_uncertain_reference_or_subtotal_cannot_support_a_dollar_challenge(
+    before, after
+):
+    assert before in REFERENCE
+    assert check(REFERENCE.replace(before, after)).written_lines is None
+
+
+def test_two_discounts_an_extra_credit_and_a_subtotal_are_distinct():
+    text = REFERENCE.replace(
+        "Dealer discount -$1,400.00", "Dealer discount -$900\nCustomer cash ($500)"
+    ).replace("Doc fee $335", "Doc fee $435\nAdditional dealer credit ($100)")
+    proof = check(text).written_lines
+    assert proof is not None
+    assert [line.kind for line in proof.lines].count("discount") == 2
+    assert [line.kind for line in proof.lines].count("credit") == 1
+    assert proof.sum == Decimal("37710.00")
+    assert proof.difference == Decimal("-500.00")
+
+
+@pytest.mark.parametrize(
+    "line", ["6% sales tax", "Sales & use tax (6.000%)", "State tax @ 6%"]
+)
+def test_a_verified_subtotal_without_reference_rows_is_only_a_checkpoint(line):
+    text = REFERENCE.split("Net ", 1)[1].replace("Sales tax (6%)", line)
+    proof = check(text).written_lines
+    assert proof is not None
+    assert proof.sum == Decimal("37710.00")
+    assert proof.difference == Decimal("-500.00")
+
+
+def test_a_conditional_rebate_in_a_net_price_does_not_make_a_cash_offer():
+    text = (
+        REFERENCE.replace("38,210", "37,710")
+        + "\nOnly available with dealer financing."
+    )
+    result = check(text, reviewed=True)
+    assert result.written_lines.difference == 0
+    assert result.rank is None
+    assert any(issue.code == "conditional" for issue in result.issues)
+
+
 def test_financing_condition_cannot_be_overruled_by_balanced_rows():
     text = (
         SHEET.replace("34,772", "34,272")

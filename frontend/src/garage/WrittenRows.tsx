@@ -3,7 +3,10 @@ import { money } from "./ui";
 import type { WrittenLines } from "./writtenLines";
 import "./writtenRows.css";
 
-const roles = { price: "Price", charge: "Added", credit: "Subtracted", total: "Printed total" };
+const roles = {
+  price: "Price", charge: "Added", credit: "Subtracted", total: "Printed total",
+  list: "Starting price", discount: "Already in selling price", subtotal: "Subtotal checked",
+};
 
 export function WrittenRows({ data }: { data?: WrittenLines | null }) {
   if (!data) return null;
@@ -18,6 +21,9 @@ export function WrittenRows({ data }: { data?: WrittenLines | null }) {
       {" "}This calculation alone can’t confirm a cash price.</p>
     <details>
       <summary>Show {data.lines.length} written rows <ChevronDown size={16}/></summary>
+      {data.lines.some((item) => item.kind === "discount") && <p>
+        The starting price less the discounts matches the selling price. Each discount counts once.
+      </p>}
       <ol>
         {data.lines.map((item) => <li key={item.number}>
           <small>Line {item.number} · {roles[item.kind]}</small>

@@ -12,8 +12,12 @@ from app.domain.buyer import Quote, WrittenLine, WrittenLines
 
 _VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
 _SEPARATOR = r"(?:\s+[-–—]\s+|\s*(?:[:=·…]|[.·…]{2,70})\s*|\s+)"
-_LEFT = re.compile(rf"(?P<token>{_VALUE}){_SEPARATOR}(?P<label>.+)")
-_RIGHT = re.compile(rf"(?P<label>.+?){_SEPARATOR}(?P<minus>[-−])?(?P<token>{_VALUE})")
+_AMOUNT = rf"(?P<sign>[-−(])?(?P<token>{_VALUE})(?P<close>\))?"
+_LEFT = re.compile(rf"{_AMOUNT}{_SEPARATOR}(?P<label>.+)")
+_RIGHT = re.compile(rf"(?P<label>.+?){_SEPARATOR}{_AMOUNT}")
+_TAX_RATE = re.compile(
+    r"^[0-9]{1,2}(?:\.[0-9]{1,4})?%\s+(?=(?:sales |state |use |local )?tax\b)"
+)
 _RATE = re.compile(r"(?:@\s*)?\(?[0-9]{1,2}(?:\.[0-9]{1,4})?\s*%\)?$")
 _YEARS = re.compile(r"\b[1-9]\s*(?:yrs?|years?)\b")
 _PRICE = re.compile(
@@ -31,6 +35,11 @@ _CHARGE = re.compile(
     r"dealer admin|surcharge|safety check|protection|wheel locks?|"
     r"tire|battery|protective coating|tint|accessories|vin etch(?:ing)?|assessment|"
     r"required (?:package|protection|add ons?|products?)|dealer prep|delivery charge|freight)\b"
+)
+_LIST = {"msrp", "m.s.r.p.", "list price", "sticker price", "retail list price"}
+_DISCOUNT = re.compile(
+    r"(?:(?:dealer |store |manufacturer |factory )?(?:discount|savings|rebate)|"
+    r"(?:retail |manufacturer )?(?:customer |bonus )cash)"
 )
 _CREDIT = re.compile(r"additional (?:dealer )?(?:credit|discount)")
 _DISALLOW = re.compile(
@@ -60,8 +69,14 @@ _HAS_AMOUNT = re.compile(
 
 
 def _kind(label: str, negative: bool):
+    if _DISCOUNT.fullmatch(label):
+        return "discount"
     if negative:
         return "credit" if _CREDIT.fullmatch(label) else None
+    if label in _LIST:
+        return "list"
+    if label in {"subtotal", "sub total", "taxable subtotal"}:
+        return "subtotal"
     if _PRICE.fullmatch(label):
         return "price"
     if _TOTAL.fullmatch(label):
@@ -96,6 +111,49 @@ def possible_fee(text: str, start: int) -> bool:
     )
 
 
+def _sum_items(rows: list[WrittenLine]) -> Decimal | None:
+    """Check each reference equation before adding the final priced items.
+
+    A discount in the MSRP section must be reflected in a separate selling
+    price. Neither it nor a running subtotal is another item on the bill.
+    Never try combinations until one agrees with the printed total.
+    """
+    kinds = [row.kind for row in rows]
+    if "discount" in kinds:
+        price = kinds.index("price")
+        if (
+            price < 2
+            or kinds[:price] != ["list"] + ["discount"] * (price - 1)
+            or kinds.count("list") != 1
+            or kinds.count("discount") != price - 1
+            or any(not row.amount for row in rows[:price])
+            or rows[0].amount - sum(row.amount for row in rows[1:price])
+            != rows[price].amount
+        ):
+            return None
+
+    if "subtotal" in kinds:
+        subtotal = kinds.index("subtotal")
+        if (
+            kinds.count("subtotal") != 1
+            or kinds[-1] != "total"
+            or kinds.index("price") > subtotal
+            or "charge" not in kinds[:subtotal]
+            or "charge" not in kinds[subtotal:]
+        ):
+            return None
+
+    running = Decimal(0)
+    for row in rows:
+        if row.kind in {"price", "charge"}:
+            running += row.amount
+        elif row.kind == "credit":
+            running -= row.amount
+        elif row.kind == "subtotal" and (running <= 0 or row.amount != running):
+            return None
+    return running
+
+
 def written_lines(quote: Quote) -> WrittenLines | None:
     rows: list[WrittenLine] = []
     seen: set[str] = set()
@@ -120,11 +178,14 @@ def written_lines(quote: Quote) -> WrittenLines | None:
             continue
 
         raw = match["label"].casefold()
-        label = " ".join(_YEARS.sub("", _RATE.sub("", raw)).replace("-", " ").split())
-        negative = bool(match.groupdict().get("minus"))
-        # MSRP is a reference. A selling price must still be explicit.
-        if label in {"msrp", "sticker price", "list price"} and not negative:
-            continue
+        label = " ".join(
+            _YEARS.sub("", _RATE.sub("", _TAX_RATE.sub("", raw)))
+            .replace("-", " ")
+            .split()
+        )
+        if bool(match["close"]) != (match["sign"] == "("):
+            return None
+        negative = bool(match["sign"])
         if (
             not re.fullmatch(r"[a-z][a-z &/,.()']{0,99}", label)
             or label in seen
@@ -146,6 +207,9 @@ def written_lines(quote: Quote) -> WrittenLines | None:
             )
         )
 
+    if not any(line.kind == "discount" for line in rows):
+        # A standalone MSRP is a reference, never a substitute for the price.
+        rows = [line for line in rows if line.kind != "list"]
     prices = [line.amount for line in rows if line.kind == "price"]
     totals = [line.amount for line in rows if line.kind == "total"]
     if (
@@ -160,15 +224,8 @@ def written_lines(quote: Quote) -> WrittenLines | None:
         and quote.selling_price != prices[0]
     ):
         return None
-    result = sum(
-        (
-            -line.amount if line.kind == "credit" else line.amount
-            for line in rows
-            if line.kind != "total"
-        ),
-        start=Decimal(0),
-    )
-    if not 0 < result < 100_000_000:
+    result = _sum_items(rows)
+    if result is None or not 0 < result < 100_000_000:
         return None
     return WrittenLines(
         lines=rows, printed=totals[0], sum=result, difference=result - totals[0]

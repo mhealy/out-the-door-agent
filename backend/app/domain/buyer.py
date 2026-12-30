@@ -180,7 +180,7 @@ class WrittenLine(BuyerModel):
     text: str = Field(min_length=1, max_length=200)
     token: str = Field(min_length=1, max_length=30)
     amount: Money
-    kind: Literal["price", "charge", "credit", "total"]
+    kind: Literal["price", "charge", "credit", "total", "list", "discount", "subtotal"]
 
 
 class WrittenLines(BuyerModel):

@@ -168,6 +168,29 @@ test("show the printed rows, a neutral discrepancy question, and why an exact su
   expect(await message(page).inputValue()).not.toContain("$500");
 });
 
+test("a subtotal and an already applied discount are checked but do not inflate the price gap", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, [
+    "Stock AJ543. ZIP 85004.", "MSRP $36,500.00", "Dealer discount ($1,400.00)", "Net selling price $35,100.00",
+    "Doc fee $335", "Subtotal $35,435.00", "Sales tax (6%) $2,126.10", "Title and plates $148.90", "Grand total $38,210.00",
+  ].join("\n"));
+  const table = page.getByRole("region", { name: "Written line check" });
+  await expect(table).toContainText("$500 difference");
+  await expect(table).toContainText("$37,710");
+  await table.getByText("Show 8 written rows").click();
+  await expect(table).toContainText("Each discount counts once");
+  await expect(table).toContainText("Already in selling price");
+  await expect(table).toContainText("Subtotal checked");
+  await expect(table).toContainText("Dealer discount ($1,400.00)");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await click(page, "Review follow-up");
+  const proposal = await message(page).inputValue();
+  expect(proposal).toContain("$500");
+  expect(proposal).not.toMatch(/\$1,900|overcharg|unfair/);
+});
+
+
 test("a one-off check distinguishes an unlabeled cash basis from a complete itemized sum", async ({ page }) => {
   await page.goto("/");
   await click(page, "Check a quote");

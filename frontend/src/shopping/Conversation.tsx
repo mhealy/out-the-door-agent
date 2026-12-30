@@ -18,7 +18,8 @@ import { Composer } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
-import { Original, CheckReplies } from "./ReplyEvidence";
+import { versionsPending } from "./versions";
+import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
 import { correctable, decide, evidence, inspect, newestSection, type Decision, type Reading } from "./review";
 import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
@@ -129,6 +130,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
   return <div className={"mail-focus stack " + (ready ? "is-ready" : "is-held")}>
     <span className="mail-eyebrow">{ready ? <ShieldCheck size={16}/> : <CircleAlert size={16}/>}
       {reading.ai ? "AI reading · Check the original" : "Dealer reply"}</span>
+    {mail.versionsCheckedAt && <p className="hint">Email versions checked by you</p>}
     {mail.matchedAt && <p className="hint">Filed by you from <b>{mail.sender}</b>. The saved dealer address is unchanged.</p>}
     <div>
       <h3>{result.title}</h3>
@@ -169,7 +171,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
       <summary>See all price checks</summary>
       <ReviewIssues check={reading.check}/>
     </details>}
-    {!reading.section && newestSection(mail.body) && <button disabled={busy} className="text-btn" onClick={isolate}>
+    {!reading.section && !mail.alternative && newestSection(mail.body) && <button disabled={busy} className="text-btn" onClick={isolate}>
       Check only the top reply
     </button>}
     {!ready && !earlier && ai && !reading.ai && <details className="mail-proof">
@@ -213,7 +215,7 @@ export function Conversation(props: Props) {
   const [proof, setProof] = useState<Reading>();
   const [documents, reviewDocuments] = useState<IncomingMail>();
   const close = () => { show(undefined); setProof(undefined); reviewDocuments(undefined); };
-  const canCheckFiles = mail && !practice && box.mode !== "copy" && !mail.alternative &&
+  const canCheckFiles = mail && !practice && box.mode !== "copy" &&
     !awaiting(thread) && !unresolved(thread) && !thread.withdrawn && !!current;
   const fileButton = canCheckFiles && <button disabled={wait} className={mail.fileReview ? "text-btn" : "btn primary"}
     onClick={() => reviewDocuments(mail)}>{mail.fileReview ? "Recheck attachments" : "Review attachments"}</button>;
@@ -244,7 +246,9 @@ export function Conversation(props: Props) {
     {thread.withdrawn ? <div className="mail-focus stack">
         <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
       </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
-      : mail?.attachments && !mail.fileReview && !mail.alternative ? <section className="mail-focus stack is-held">
+      : mail && versionsPending(mail) ? <CheckVersions key={plan.revision} mail={mail}
+        plan={plan} thread={thread} save={save} allowed={!!canCheckFiles && !wait} aside={() => show("aside")}/>
+      : mail?.attachments && !mail.fileReview ? <section className="mail-focus stack is-held">
         <span className="mail-eyebrow"><FileText size={16}/>Dealer reply</span>
         <h3>Check the attachments</h3>
         <p>The email may leave out prices or conditions from the files. This offer is on hold.</p>

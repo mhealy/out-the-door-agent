@@ -8,6 +8,7 @@ import { request } from "../garage/transport";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { uncheckedMail, type Thread, type IncomingMail } from "./schema";
+import { coverText, newestSection, versionsPending } from "./versions";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending } from "./workflow";
 
 export type Reading = {
@@ -19,18 +20,10 @@ export type Decision = {
   title: string; reason: string; question?: string; cashNeeded?: boolean;
 };
 
-// Permit a human to select a clearly delimited top reply. Never discard a
-// condition typed after a quoted line, and always keep the complete original.
-export function newestSection(body: string) {
-  const parts = body.split("\n");
-  const start = parts.findIndex((line) => /^on .{1,180} wrote:\s*$/i.test(line.trim()));
-  if (start < 1 || !parts.slice(start + 1).some((s) => s.trim().startsWith(">")) ||
-    parts.slice(start + 1).some((s) => s.trim() && !s.trim().startsWith(">"))) return null;
-  return parts.slice(0, start).join("\n").trim() || null;
-}
+export { newestSection } from "./versions";
 
 export function replyBody(mail: IncomingMail, section = false) {
-  const body = section ? newestSection(mail.body) : mail.body;
+  const body = section ? newestSection(coverText(mail)) : coverText(mail);
   if (section && !body) return "";
   return [body, mail.fileReview?.text].filter(Boolean).join("\n\n");
 }
@@ -84,6 +77,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     return hold("Recheck this reply", "A new day has started. Check the current terms before comparing.");
   }
   if (!mail || mail.id !== reading.id || !car || thread.withdrawn ||
+    (reading.section && (!!mail.alternative || !newestSection(mail.body))) ||
     quote.source !== evidence(mail, reading.section) || check.id !== thread.listingId) {
     return hold("Check the conversation", "The latest reply or the original listing has changed.");
   }
@@ -101,7 +95,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     ? "This backup was made before all mail was checked. Use the original browser to finish."
     : "Later replies can change this price. Finish checking your inbox first.");
   if (concerns(box, thread).length) return hold("Review held mail", "Check the address and the newest terms first.");
-  if (mail.alternative || mail.attachments && !mail.fileReview) return hold("Check the original email", mail.alternative
+  if (versionsPending(mail) || mail.attachments && !mail.fileReview) return hold("Check the original email", versionsPending(mail)
     ? "The HTML and plain text differ. Check both versions before relying on this price."
     : "An attachment may contain different terms. Check it in your mailbox before using any amount.");
   const words = quote.source.replaceAll("’", "'");

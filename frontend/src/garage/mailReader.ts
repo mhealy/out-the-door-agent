@@ -9,19 +9,29 @@ const skip = new Set(["head", "script", "style", "template", "svg", "iframe", "n
 // link targets or attachment previews. Preserve common quote boundaries.
 function plain(html: string) {
   const parts: string[] = [];
-  let hidden = 0;
+  let hidden = 0, quoted = 0;
+  let marked = false;
+  const newline = () => { parts.push("\n"); marked = false; };
   const parser = new Parser({
     onopentag(name) {
       if (skip.has(name)) hidden++;
       if (hidden) return;
-      if (block.has(name)) parts.push("\n");
-      if (name === "blockquote") parts.push("> ");
+      if (block.has(name)) newline();
+      if (name === "blockquote") quoted++;
       if (name === "td" || name === "th") parts.push(" ");
     },
-    ontext(text) { if (!hidden) parts.push(text.replace(/\s+/g, " ")); },
+    ontext(text) {
+      if (hidden) return;
+      if (quoted && !marked && text.trim()) {
+        parts.push("> ");
+        marked = true;
+      }
+      parts.push(text.replace(/\s+/g, " "));
+    },
     onclosetag(name) {
       if (skip.has(name)) hidden--;
-      if (!hidden && block.has(name)) parts.push("\n");
+      if (!hidden && name === "blockquote") quoted = Math.max(0, quoted - 1);
+      if (!hidden && block.has(name)) newline();
     },
   }, { decodeEntities: true });
   parser.end(html);

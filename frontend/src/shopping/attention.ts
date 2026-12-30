@@ -4,6 +4,7 @@ import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
 import { decide, evidence, namesStock, newestSection, replyBody, type Decision, type Reading } from "./review";
+import { versionsPending } from "./versions";
 import { uncheckedMail, type Thread } from "./schema";
 import { awaiting, concerns, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
 
@@ -47,7 +48,7 @@ export function savedPrice(thread: Thread, summary: CashSummary) {
   const entry = summary.ranked.find((item) => item.offer.id === thread.listingId);
   if (!entry || !mail || mail.decision !== "applied") return;
   const quote = entry.offer.quote!;
-  if (quote.source !== evidence(mail) && !(newestSection(mail.body) && quote.source === evidence(mail, true))) return;
+  if (quote.source !== evidence(mail) && !(!mail.alternative && newestSection(mail.body) && quote.source === evidence(mail, true))) return;
   const products = requiredProducts(quote, entry.check);
   const gap = summary.gap;
   const tax = (gap?.higher === entry || gap?.lower === entry) && taxReversal(gap) ? gap : null;
@@ -70,6 +71,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision) {
   if (decision?.kind === "review") return "Review price";
   if (decision?.cashNeeded) return "Cash price needed";
   const mail = pending(thread);
+  if (mail && versionsPending(mail)) return "Check versions";
   if (mail?.attachments && !mail.fileReview) return "Check attachments";
   if (mail) return "Review reply";
   if (thread.closed) return "Closed";

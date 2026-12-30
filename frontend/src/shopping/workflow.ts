@@ -1,3 +1,4 @@
+import { coverText, versionCandidate, versionsPending } from "./versions";
 import { archiveOffer } from "../garage/archive";
 import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
@@ -144,6 +145,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     const mail = incomingSchema.parse({ ...item, decision: "pending" });
     delete mail.matchedAt;
     delete mail.earlierCheckedAt;
+    delete mail.versionsCheckedAt;
     delete mail.fileReview;
     const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
     const reason = route(box, thread, mail);
@@ -201,19 +203,38 @@ export function matchHeld(plan: Plan, messageId: string, listingId: string) {
   return planSchema.parse({ ...plan, shopping: box });
 }
 
+export function checkVersions(plan: Plan, id: string, source: string) {
+  const thread = getThread(plan, id);
+  const mail = pending(thread);
+  const candidate = mail && versionCandidate(mail);
+  if (!mail || mail.id !== source || mail.versionsCheckedAt || !candidate ||
+    !matchingCar(plan, thread) || unresolved(thread) || awaiting(thread) || thread.withdrawn ||
+    !["manual", "connected"].includes(mailbox(plan).mode)) {
+    throw new Error("The two versions don’t match. Check the latest original email.");
+  }
+  if (candidate.text.length + mail.subject.length + 2 > 20_000) {
+    throw new Error("This message won’t fit. Verify the complete terms in your mailbox.");
+  }
+  return changeThread(plan, id, {
+    messages: thread.messages.map((item) => item === mail ? { ...item, versionsCheckedAt: now() } : item),
+    draft: undefined, skipped: undefined,
+  });
+}
+
+
 export function reviewFiles(plan: Plan, id: string, source: string, input: string) {
   const thread = getThread(plan, id);
   const mail = pending(thread);
   const box = mailbox(plan);
   if (!mail || mail.id !== source || !mail.attachments || !matchingCar(plan, thread) ||
-    mail.alternative || thread.withdrawn || unresolved(thread) || awaiting(thread) ||
+    versionsPending(mail) || thread.withdrawn || unresolved(thread) || awaiting(thread) ||
     box.mode === "copy" || box.mode === "practice") {
     throw new Error("Check the latest email and any conflicting terms first.");
   }
   const text = input.trim() ? pastedReply(input).text : "";
   if (controlText.test(text)) throw new Error("Check the attachment text and remove hidden characters.");
   if (!text && !mail.body.trim()) throw new Error("Add the missing quote text or keep the email aside.");
-  if ([mail.subject, mail.body, text].filter(Boolean).join("\n\n").length > 20_000) {
+  if ([mail.subject, coverText(mail), text].filter(Boolean).join("\n\n").length > 20_000) {
     throw new Error("The combined reply and attachment text exceeds 20,000 characters. Nothing was saved.");
   }
   const fileReview = { at: now(), text };
@@ -296,6 +317,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (concerns(box, thread).length) return "Review the held mail first.";
   if (box.more) return "Check the rest of your mail before replying.";
   const incoming = pending(thread);
+  if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
   if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";

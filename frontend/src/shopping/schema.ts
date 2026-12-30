@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Plan } from "../garage/model";
+import { coverText } from "./versions";
 import { mentionedReferences } from "../garage/vehicleReference";
 
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
@@ -32,6 +33,7 @@ export const incomingSchema = z.object({
   matchedAt: z.iso.datetime().optional(), earlierCheckedAt: z.iso.datetime().optional(),
   byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
   messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
+  versionsCheckedAt: z.iso.datetime().optional(),
   alternative: z.string().max(20_000).optional(),
   attachments: z.number().int().min(0).max(200),
   fileKey: z.string().length(44).optional(),
@@ -85,10 +87,12 @@ export const shoppingSchema = z.object({
     if ("attachments" in record) {
       const text = record.fileReview?.text ?? "";
       characters += (record.alternative?.length ?? 0) + text.length;
-      if (record.decision === "applied" && (record.alternative || record.attachments && !record.fileReview ||
-        !record.body.trim() && !text.trim())) return false;
-      if (record.fileReview && (!record.attachments || !text && !record.body.trim() || controlText.test(text) ||
-        [record.subject, record.body, text].filter(Boolean).join("\n\n").length > 20_000)) return false;
+      const cover = coverText(record);
+      if (record.versionsCheckedAt && !cover || record.alternative && !record.versionsCheckedAt &&
+        (record.fileReview || record.decision === "applied")) return false;
+      if (record.decision === "applied" && (record.attachments && !record.fileReview || !cover.trim() && !text.trim())) return false;
+      if (record.fileReview && (!record.attachments || !text && !cover.trim() || controlText.test(text))) return false;
+      if ([record.subject, cover, text].filter(Boolean).join("\n\n").length > 20_000) return false;
     }
   }
   return characters <= 2_000_000 && (box.mode !== "copy" || box.phase === "stopped") &&

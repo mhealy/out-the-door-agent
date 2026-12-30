@@ -3,6 +3,7 @@ import type { Plan } from "../garage/model";
 import { dateText, dateTimeText, money } from "../garage/ui";
 import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
+import { versionsPending } from "./versions";
 import { uncheckedMail, type Thread } from "./schema";
 import {
   actionableHolds, awaiting, concerns, declined, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
@@ -64,6 +65,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   if (concerns(box, thread).length) return { focus: "check", action: "Review held mail",
     detail: "Verify the sender and message independently before relying on this offer." };
   const mail = pending(thread);
+  if (mail && versionsPending(mail)) return { focus: "check", action: "Check email versions",
+    detail: "The plain text and HTML versions differ. Check the complete terms." };
   if (mail?.attachments && !mail.fileReview) return { focus: "check", action: "Check attachments",
     detail: "Review every file and the cover message for changes to the offer." };
   if (mail) {

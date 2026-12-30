@@ -4,7 +4,8 @@ import { Alert, dateTimeText } from "../garage/ui";
 import type { Save } from "./connector";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
-import { checkEarlier, pendingReplies } from "./workflow";
+import { versionCandidate } from "./versions";
+import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
 
 export function Original({ mail }: { mail: IncomingMail }) {
   return <>
@@ -13,6 +14,7 @@ export function Original({ mail }: { mail: IncomingMail }) {
       <strong>Other version of this email</strong>
       <div className="mail-letter">{mail.alternative}</div>
     </>}
+    {mail.versionsCheckedAt && <p className="hint">Email versions checked by you · {dateTimeText(mail.versionsCheckedAt)}</p>}
     {mail.fileReview ? <>
       <strong>{mail.fileReview.text ? "Attachment text checked by you" : "You confirmed no terms in the attachments"}</strong>
       {mail.fileReview.text && <div className="mail-letter">{mail.fileReview.text}</div>}
@@ -23,6 +25,44 @@ export function Original({ mail }: { mail: IncomingMail }) {
     <p className="hint">{mail.byHand ? "Pasted by you" : "Sender and date are unverified"} · Saved {dateTimeText(mail.receivedAt)}</p>
   </>;
 }
+
+export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
+  plan: Plan; thread: Thread; mail: IncomingMail; save: Save;
+  allowed: boolean; aside: () => void;
+}) {
+  const [checked, confirm] = useState(false);
+  const { busy, error, run } = useMailTask();
+  const candidate = versionCandidate(mail);
+  return <section className="mail-focus stack is-held">
+    <h3>Check both versions</h3>
+    <p>The plain text and HTML in this email differ. This price is on hold.</p>
+    <b>{mail.subject || "No subject"} · {mail.sender}</b>
+    <strong>Plain text</strong>
+    <div className="mail-letter">{mail.body}</div>
+    <strong>Text from HTML</strong>
+    <div className="mail-letter">{mail.alternative}</div>
+    {candidate && allowed ? <>
+      {candidate.kind === "current" ? <>
+        <strong>Matching reply above the quoted messages</strong>
+        <div className="mail-letter">{candidate.text}</div>
+      </> : <p>The {candidate.kind === "html" ? "HTML" : "plain text"} version includes all the lines in the other version.
+        We’ll use the longer text, including any extra conditions.</p>}
+      <label className="check-field">
+        <input type="checkbox" disabled={busy} checked={checked} onChange={(event) => confirm(event.target.checked)}/>
+        <span>I checked both versions against the original. The selected text has all current terms from the email.</span>
+      </label>
+      <p className="hint">{mail.attachments ? "You’ll check the attachments next." :
+        "The app server will check this text and the subject."} No message is sent.</p>
+      <button className="btn primary" disabled={busy || !checked} onClick={() => void run(async () => {
+        await save(checkVersions(plan, thread.listingId, mail.id));
+      })}>{mail.attachments ? "Confirm email text" : "Check complete text"}</button>
+    </> : <p>Verify the terms in the original mailbox. If they disagree, get one complete quote from the dealer.
+      Add it as a new reply before relying on a price.</p>}
+    {error && <Alert>{error}</Alert>}
+    <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
+  </section>;
+}
+
 
 function Letter({ mail, label }: { mail: IncomingMail; label: string }) {
   return <section className="mail-prior stack">

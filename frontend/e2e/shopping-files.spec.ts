@@ -136,6 +136,63 @@ test("importing the same photo email again restores local scanning after reload 
 });
 
 
+async function versions(page: Page, text: string, html: string) {
+  const email = [
+    "From: sales@dealer.example", "To: buyer@inbox.example", "Subject: Stock AJ543",
+    "Message-ID: <offer@dealer.example>", "MIME-Version: 1.0",
+    'Content-Type: multipart/alternative; boundary="parts"', "",
+    "--parts", "Content-Type: text/plain", "", text,
+    "--parts", "Content-Type: text/html", "", html, "--parts--", "",
+  ].join("\r\n");
+  await click(page, "Add reply");
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "offer.eml", mimeType: "message/rfc822", buffer: Buffer.from(email),
+  });
+  await expect(page.locator(".mail-focus")).toContainText("Check both versions");
+}
+
+test("keep the extra terms in multipart email and never send a shorter version for pricing", async ({ page }) => {
+  const bodies: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/buyer/read")) bodies.push(r.postData() ?? "");
+  });
+  await start(page);
+  const term = "This price is only available with dealer financing.";
+  await versions(page, quote, "<div>" + quote.split("\n").join("<br>") + "</div><p>" + term + "</p>");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText(term);
+  await expect(page.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  const use = focus.getByRole("button", { name: "Check complete text", exact: true });
+  await expect(use).toBeDisabled();
+  await expectAccessible(page);
+  expect(bodies).toEqual([]);
+  await focus.getByRole("checkbox", { name: /I checked both versions/ }).check();
+  await use.click();
+  await expect(focus).toContainText("This price has conditions");
+  await page.reload();
+  await expect(focus).toContainText("This price has conditions");
+  await expect(focus).toContainText("Email versions checked by you");
+  expect(bodies.length).toBeGreaterThan(0);
+  expect(bodies.every((value) => value.includes(term) && !value.includes("openai"))).toBe(true);
+  await click(page, "Review follow-up");
+  await expect(dialog(page).getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/);
+});
+
+test("two incompatible prices stay visible and held with no choice to select a convenient total", async ({ page }) => {
+  await start(page);
+  await versions(page, cash, "<p>" + cash.replace("32,400", "32,100").split("\n").join("<br>") + "</p>");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("$32,400");
+  await expect(focus).toContainText("$32,100");
+  await expect(focus).toContainText("one complete quote");
+  await expect(focus.getByRole("checkbox")).toHaveCount(0);
+  await expect(focus.getByRole("button", { name: /Review price|Review follow-up|Check complete text/ })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await page.reload();
+  await expect(page.locator(".mail-focus")).toContainText("Check both versions");
+});
+
+
 test("a logo is never implicitly dismissed and opening the mailbox cannot load an attached web page", async ({ page }) => {
   const offsite: string[] = [];
   await page.route("https://tracking.example/**", async (route) => {

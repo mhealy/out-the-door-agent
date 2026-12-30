@@ -6,6 +6,7 @@ import type { Save } from "./connector";
 import type { FileBatch } from "./documents";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
+import { coverText } from "./versions";
 import { pending, reviewFiles } from "./workflow";
 
 type Props = {
@@ -21,6 +22,7 @@ export default function FileReview({ plan, thread, files, original, saveIncoming
   const [text, edit] = useState(original.fileReview?.text ?? "");
   const { busy, error, run, setError } = useMailTask();
   const current = pending(thread);
+  const cover = coverText(original);
   const stale = plan.revision !== revision || current?.id !== original.id;
   const dirty = text !== (original.fileReview?.text ?? "");
   const id = useId();
@@ -52,13 +54,13 @@ export default function FileReview({ plan, thread, files, original, saveIncoming
         <div><span>Car</span><b>{thread.vehicle} · {thread.reference}</b></div>
         {original.subject && <div><span>Subject</span><b>{original.subject}</b></div>}
       </div>
-      {original.body && <div className="mail-letter">{original.body}</div>}
+      {cover && <div className="mail-letter">{cover}</div>}
       <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
         {staged?.length ? " Read a file here or choose a saved copy." : " Choose a saved copy or paste the complete text."}
         {" "}Check any other files in your mail app.</p>
       <p className="hint">Reading a file happens on this device. Saving checks the text together with the original email on the app server.
         No file is saved in your purchase. No message is sent.</p>
-      {!!original.body.trim() && !text.trim() && <label className="check-field">
+      {!!cover.trim() && !text.trim() && <label className="check-field">
         <input type="checkbox" disabled={working} checked={skip} onChange={(e) => { reset(); setSkip(e.target.checked); }}/>
         <span>No prices or terms in these attachments</span>
       </label>}

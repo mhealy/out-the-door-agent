@@ -3,8 +3,8 @@ import { blankListing, blankPlan } from "../garage/model";
 import { backup, readBackup } from "../garage/library";
 import { readEmail } from "../garage/mailReader";
 import { importMail } from "./email";
-import { addContact, beginShopping, capture, getThread, holdPrice, pending, reviewFiles, sendBlock } from "./workflow";
-import { evidence } from "./review";
+import { addContact, beginShopping, capture, checkVersions, getThread, holdPrice, pending, reviewFiles, sendBlock } from "./workflow";
+import { evidence, newestSection } from "./review";
 import type { FileBatch } from "./documents";
 
 const owner = "buy@inbox.example";
@@ -26,6 +26,73 @@ const car = { ...blankListing(), vehicle: "2027 Alder Cove", dealer: "Porter Mot
   offer: { id: "car", quote: null, reference: "AJ543", advertised_price: null } };
 const base = addContact(beginShopping({ ...blankPlan(), name: "Car", listings: [car] },
   { mode: "manual", address: owner, zip: "85004" }), "car", seller);
+
+it("uses a wrapped reply header only when the entire excluded block consists of quotes", () => {
+  const current = "Stock AJ543. This quote requires financing.";
+  const history = "On Fri, 20 Nov 2026 at 10:55, Alex\n<buyer@shop.example> wrote:\n> Ask for a cash quote.\n>\n> Please.";
+  expect(newestSection(current + "\n" + history)).toBe(current);
+  for (const tail of ["\nTax is extra.", "\nPay a deposit.", "\nCan you stop by?"]) {
+    expect(newestSection(current + "\n" + history + tail)).toBeNull();
+  }
+  expect(newestSection("On this price, we need dealer financing.\nBuyer wrote:\n> can you quote")).toBeNull();
+});
+
+it("keeps a multipart offer on hold until the buyer checks the copy containing every line", async () => {
+  const simple = "Stock AJ543.\nTotal $32,300";
+  const fuller = simple + "\nDealer financing required.";
+  for (const [body, alternative] of [[simple, fuller], [fuller, simple]]) {
+    const mail = { ...await importMail(message(), owner), body, alternative };
+    const { plan } = capture(base, [mail]);
+    expect(sendBlock(plan, getThread(plan, "car"))).toMatch(/versions/);
+    expect(() => reviewFiles(plan, "car", mail.id, transcript)).toThrow();
+    expect(() => checkVersions(plan, "car", crypto.randomUUID())).toThrow();
+    const checked = checkVersions(plan, "car", mail.id);
+    expect(sendBlock(checked, getThread(checked, "car"))).toMatch(/attachment/);
+    const done = reviewFiles(checked, "car", mail.id, transcript);
+    const actual = pending(getThread(done, "car"))!;
+    expect(actual.body).toEqual(body);
+    expect(actual.alternative).toEqual(alternative);
+    expect(evidence(actual)).toBe(mail.subject + "\n\n" + fuller + "\n\n" + transcript);
+    expect(holdPrice(done, "car")).toBe(true);
+    const replay = capture(base, [actual]).plan;
+    expect(sendBlock(replay, getThread(replay, "car"))).toMatch(/versions/);
+    expect(pending(getThread(readBackup(backup(done)), "car"))).toEqual(actual);
+    expect(() => checkVersions(done, "car", mail.id)).toThrow();
+  }
+});
+
+it("rejects a conflicting variant even if both versions refer to the same vehicle", async () => {
+  const body = "Stock AJ543.\nCash OTD $32,300";
+  const raw = await importMail(message(), owner);
+  for (const alternative of [body.replace("32,300", "32,30"), body.replace("Cash", "Finance"),
+    "Only a deposit.", "Stock AJ543.\nCash OTD $32,3000", "Stock AJ543.\nCash OTD $32,300 + tax",
+    "Stock AJ543.\nNo restrictions.\nCash OTD $32,300"]) {
+    const mail = { ...raw, body, alternative };
+    const { plan } = capture(base, [mail]);
+    expect(() => checkVersions(plan, "car", mail.id), alternative).toThrow();
+    expect(sendBlock(plan, getThread(plan, "car"))).toMatch(/versions/);
+  }
+});
+
+it("offers only a matching current section when both versions have fully quoted histories", async () => {
+  const body = "Stock AJ543. OTD $32,300.";
+  const raw = ["From: " + seller, "To: " + owner, "Subject: Reply", "MIME-Version: 1.0",
+    "Content-Type: multipart/alternative; boundary=parts", "",
+    "--parts", "Content-Type: text/plain", "", body, "On Thu, Driver wrote:", "> Prior price $31,000", "> Can you match?",
+    "--parts", "Content-Type: text/html", "", "<div>" + body + "</div><p>On Thu, Driver wrote:</p>",
+    "<blockquote><p>Prior price $31,000</p><div>Can you match that?</div></blockquote>", "--parts--"].join("\r\n");
+  const mail = await importMail(new TextEncoder().encode(raw).buffer, owner);
+  expect(mail.alternative).toContain("> Prior price $31,000\n> Can you match that?");
+  const confirmed = checkVersions(capture(base, [mail]).plan, "car", mail.id);
+  const reply = pending(getThread(confirmed, "car"))!;
+  expect(evidence(reply)).toBe("Reply\n\n" + body);
+  expect(reply.body).toContain("31,000");
+  expect(reply.alternative).toContain("31,000");
+  for (const alternative of [mail.alternative + "\nOnly with dealer financing.", "Different amount\nOn Thu, A wrote:\n> Prior price."]) {
+    expect(() => checkVersions(capture(base, [{ ...mail, alternative }]).plan, "car", mail.id)).toThrow();
+  }
+});
+
 
 it("retains only the text and a fingerprint in the purchase, with safe temporary names in a separate batch", async () => {
   const files: FileBatch = new Map();

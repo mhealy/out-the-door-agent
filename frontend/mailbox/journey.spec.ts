@@ -132,11 +132,36 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await thread(phone, "Storm").click();
   await expect(phone.locator("main")).toContainText("Accepted message 4");
   await expect(phone.locator("main")).not.toContainText("Accepted message 5");
+  await expect(phone.getByRole("heading", { name: "This looks like an update" })).toBeVisible();
+  await expect(button(phone, "Review follow-up")).toHaveCount(0);
+  expect(requests).toHaveLength(5);
+
+  // Approve only Bay in a two-draft review. Opening the next preview must
+  // never carry the previous recipient, confirmation or approved message.
+  await add(phone, "Birch", "BR781");
+  await button(phone, "Review 2 drafts").click();
+  await expect(dialog(phone)).toContainText("1 of 2");
+  await expect(dialog(phone)).toContainText("bay@dealer.example");
+  await button(phone, "Check before sending").click();
+  await dialog(phone).getByRole("checkbox").check();
+  await button(phone, "Approve and send").click();
+  await expect(dialog(phone)).toContainText("2 of 2");
+  await expect(dialog(phone)).toContainText("birch@dealer.example");
+  await expect(dialog(phone)).not.toContainText("bay@dealer.example");
+  await button(phone, "Check before sending").click();
+  await expect(dialog(phone).getByRole("checkbox")).not.toBeChecked();
+  await expect(button(phone, "Approve and send")).toBeDisabled();
+  await button(phone, "Close").click();
+  await button(phone, "Check mail").click();
+  await expect(thread(phone, "Bay")).toContainText("Review reply");
+  await thread(phone, "Bay").click();
+  await expect(phone.locator("main")).toContainText("Accepted message 5");
+  await expect(thread(phone, "Birch")).toContainText("Draft ready");
   await button(phone, "Pause outreach").click();
   await expect(button(phone, "Resume outreach")).toBeVisible();
   await button(phone, "End outreach").click();
   await button(phone, "End all outreach").click();
   await expect(phone.getByText("Outreach ended", { exact: true })).toBeVisible();
-  expect(requests).toHaveLength(5);
+  expect(requests).toHaveLength(6);
   expect(offsite).toEqual([]);
 });

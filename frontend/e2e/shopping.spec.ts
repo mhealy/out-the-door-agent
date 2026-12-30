@@ -121,6 +121,33 @@ test("a purchase can start without a mailbox and use paste, file import, holds a
   await expect(page.locator("main")).toContainText("Outreach ended");
 });
 
+test("several drafts can be reviewed together without approving another seller or sharing prices", async ({ page }) => {
+  const actions: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/shopping/") && r.method() === "POST") actions.push(r.url());
+  });
+  await tryInbox(page);
+  await button(page, "Review 3 drafts").click();
+  await expect(dialog(page)).toContainText("1 of 3");
+  await expect(dialog(page)).toContainText("sales@hawthorn.example");
+  await expect(dialog(page)).not.toContainText("sales@lakeview.example");
+  await button(page, "Simulate send").click();
+  await expect(dialog(page)).toContainText("2 of 3");
+  await expect(dialog(page)).toContainText("sales@lakeview.example");
+  await expect(dialog(page).getByRole("textbox", { name: "Message", exact: true })).not.toHaveValue(/HW402|30,500/);
+  await button(page, "Set aside").click();
+  await expect(dialog(page)).toContainText("3 of 3");
+  await expect(dialog(page)).toContainText("sales@eastline.example");
+  await button(page, "Save draft").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await expect(dealer(page, "Hawthorn")).toContainText("Review price");
+  await expect(dealer(page, "Lakeview")).toContainText("Draft set aside");
+  await expect(dealer(page, "Eastline")).toContainText("Draft saved");
+  expect(actions).toEqual([]);
+});
+
+
 test("the inbox starts at a useful width, works by keyboard and has accessible names", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Shopping inbox", exact: true }).first().click();

@@ -9,11 +9,12 @@ import type { Plan } from "../garage/model";
 import type { Report } from "../garage/api";
 import type { Thread } from "./schema";
 import type { Decision } from "./review";
-import { cashSummary, needsAttention, nextDecision, sellerStatus, type CashSummary } from "./attention";
+import { cashSummary, draftQueue, needsAttention, nextDecision, sellerStatus, type CashSummary } from "./attention";
+import { DraftReview } from "./DraftReview";
 import { useReadings } from "./useReadings";
 import {
-  actionableHolds, awaiting, closeSeller, latest, mailbox, markWithdrawn, matchingCar,
-  pause, pending, resume, sendBlock, stop, unresolved,
+  actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar,
+  pause, pending, resume, stop, unresolved,
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
 import { type Command, type PrivateMailbox, type Save, MailError, withControls } from "./connector";
@@ -25,7 +26,7 @@ type Props = {
   focus: string | null; visit: (id: string) => void; affected: string[]; retryCompare?: () => void;
 };
 
-type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire";
+type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts";
 
 function DealerButton({ thread, plan, active, open, decision, error }: {
   thread: Thread; plan: Plan; active: boolean; open: () => void; decision?: Decision; error: boolean;
@@ -86,7 +87,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const held = actionableHolds(box);
   const attention = threads.filter((t) => needsAttention(plan, t)).length;
   const waiting = threads.filter((t) => awaiting(t) && !t.closed && matchingCar(plan, t)).length;
-  const drafts = threads.filter((t) => !latest(t) && !sendBlock(plan, t)).length;
+  const drafts = draftQueue(plan, readings.map(({ reading }) => reading));
   const canAdd = !practice && box.phase === "active" && threads.length < 25 &&
     (plan.listings.length < 25 || plan.listings.some((car) => !threads.some((t) => t.listingId === car.offer.id)));
   const next = open && nextDecision(plan, open);
@@ -213,10 +214,13 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       <div className="mail-side">
         <section className="mail-card mail-list" aria-label="Dealer conversations">
           <header><h2>Dealers <span>{threads.length}</span></h2>{addButton}</header>
-          <p className="mail-counts">
+          <div className="mail-counts">
             {attention ? attention + " to review · " : ""}{waiting ? waiting + " waiting · " : ""}
-            {box.phase === "active" ? drafts + (drafts === 1 ? " draft ready" : " drafts ready") : "Outreach " + box.phase}
-          </p>
+            {box.phase !== "active" ? "Outreach " + box.phase : drafts.length > 1 && !locked ?
+              <button className="text-btn" disabled={busy} onClick={() => present("drafts")}>
+                Review {drafts.length} drafts <ArrowRight/>
+              </button> : drafts.length + (drafts.length === 1 ? " draft ready" : " drafts ready")}
+          </div>
           <div className={"mail-rail" + (threads.length <= 3 ? " compact" : "")}>
             {threads.map((thread, i) => <DealerButton key={thread.listingId} thread={thread}
               decision={readings[i].decision} error={!!readings[i].error}
@@ -239,6 +243,8 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     </details>}
     <p className="mail-privacy"><ShieldCheck size={17}/>Mail is saved in this browser. Purchase backups include messages and addresses. Keep them private.</p>
     {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit}/>}
+    {panel === "drafts" && <DraftReview {...common} visit={visit} items={drafts} notice={reportNotice}
+      api={api} canSend={!!connection?.canSend}/>}
     {panel === "reply" && open && <AddReply {...common} save={saveIncoming} thread={open} notice={reportNotice}/>}
     {panel === "held" && held[0] && <HeldMail {...common} item={held[0]}/>}
     {panel === "unlock" && <Connect plan={plan} close={close} unlock={async (client, candidate) => {

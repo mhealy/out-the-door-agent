@@ -12,7 +12,7 @@ export type Reading = {
   section?: boolean; ai?: boolean;
 };
 export type Decision = {
-  kind: "withdrawn" | "hold" | "clarify" | "review";
+  kind: "withdrawn" | "hold" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean;
 };
 
@@ -45,6 +45,10 @@ export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortS
 const retired = /\b(?:sold(?! as[ -]is)|no longer available|withdrawn|off the table|disregard (?:the|our|that) (?:quote|price))\b/i;
 const commitment = /\b(?:send|share|reply with|provide|confirm|need)\b.{0,36}\b(?:ssn|social security|phone|cell|address|birth|card|license|pay stubs?|income)\b|\b(?:credit (?:check|application|pull)|wire transfer|sign here|reply (?:yes|agree)|authorize|authorise|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b.{0,28}\bdeposit)\b/i;
 const hold = (title: string, reason: string): Decision => ({ kind: "hold", title, reason });
+
+// Avoid chasing a dealer who just confirmed receipt or an appointment.
+// This changes the proposed action only. No reply can dismiss itself.
+const acknowledgment = /\b(?:automatic reply|auto[- ]?response|out of (?:the )?office|appointment|please allow|(?:message|request|inquiry) (?:has been |was )?received|(?:received|got) your (?:email|message|request|inquiry)|(?:get back to|be in touch with|contact|reach out to) you (?:soon|shortly|tomorrow)|(?:will|['’]ll) (?:send|email|prepare|work on)\b.{0,50}\b(?:quote|price|pricing|figures))\b/i;
 
 export function namesStock(body: string, key: string) {
   return body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
@@ -86,6 +90,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   }
   if (codes.includes("unconfirmed") || codes.includes("currency")) {
     return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
+  }
+  if (!quote.selling_price && !quote.claimed_otd && !check.payment_pitch && !check.restrictions?.length &&
+    !/[$€£]|\b\d[\d,]{3,}\b/.test(body) &&
+    (thread.optedOut || acknowledgment.test(quote.source))) {
+    return { kind: "note", title: thread.optedOut ? "Contact stopped" : "This looks like an update",
+      reason: "Check the original for changes to the deal. If it’s only a message, keep the current terms. No follow-up is drafted." };
   }
   const exact = namesStock(body, key);
   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {

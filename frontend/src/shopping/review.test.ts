@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { blankQuote } from "../garage/model";
 import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
-import { cashSummary, leadFor, nextDecision, priceChange, sellerStatus } from "./attention";
+import { cashSummary, draftQueue, leadFor, nextDecision, priceChange, sellerStatus } from "./attention";
 import { decide, keepPrice, type Reading, newestSection } from "./review";
 import { capture, draftFor, getThread, latest, markAside, now } from "./workflow";
 import type { IncomingMail, Thread } from "./schema";
@@ -125,6 +125,22 @@ it("flags a lower conditional lead against a comparable reviewed price without u
   expect(keepPrice.bind(null, updated, second.listingId, written)).toThrow();
 });
 
+it("prepares only open current requests and targeted clarifications, never silently advancing an offer", () => {
+  const all = practicePurchase();
+  expect(draftQueue(all, []).map((d) => d.listingId)).toEqual(all.shopping!.threads.map((t) => t.listingId));
+  const { plan, thread, mail } = exercise(1);
+  const held = reading(thread, mail, {
+    status: "conditional", restrictions: ["finance"], effective_terms: "finance",
+    issues: [{ code: "conditional", detail: "Dealer financing only", request: null }],
+  });
+  expect(draftQueue(plan, []).map((d) => d.listingId)).not.toContain(thread.listingId);
+  expect(draftQueue(plan, [held]).find((d) => d.listingId === thread.listingId)?.question).toContain("without dealer financing");
+  expect(draftQueue(plan, [{ ...held, reference: "OTHER" }])).toHaveLength(2);
+  expect(draftQueue({ ...plan, shopping: { ...plan.shopping!, phase: "paused" } }, [held])).toEqual([]);
+  expect(draftQueue({ ...plan, shopping: { ...plan.shopping!, more: true } }, [held])).toEqual([]);
+  expect(draftQueue(plan, [{ ...held, id: crypto.randomUUID() }])).toHaveLength(2);
+});
+
 it("describes a price revision in cents only for a reviewed prior price on this exact listing", () => {
   const { plan, mail, thread } = exercise();
   const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
@@ -138,6 +154,31 @@ it("describes a price revision in cents only for a reviewed prior price on this 
   expect(priceChange(revised, next, { ...result, id: crypto.randomUUID() })).toBeNull();
   expect(priceChange(plan, thread, reading(thread, mail))).toBeNull();
   expect(priceChange(revised, next, { ...result, reference: "wrong" })).toBeNull();
+});
+
+it("does not pester an acknowledgment, appointment or automatic responder for another price", () => {
+  const { plan, thread, mail } = exercise();
+  for (const body of [
+    "Accepted message 3. Please allow one day.",
+    "Thanks for your inquiry. I’ll send you a quote tomorrow.",
+    "Our internet sales team will get back to you shortly.",
+    "I'm out of the office until Monday.",
+    "See you at 10:30 for your appointment!",
+    "Your request has been received.",
+  ]) {
+    const message = { ...mail, body };
+    const seller = { ...thread, messages: [message] };
+    const current = { ...plan, shopping: { ...plan.shopping!, threads: [seller] } };
+    const result = reading(seller, message, { calculated_total: null, difference: null,
+      issues: [{ code: "price", detail: "No selling price", request: null }] });
+    result.quote.claimed_otd = null;
+    result.quote.selling_price = null;
+    expect(decide(current, seller, result).kind, body).toBe("note");
+    expect(draftQueue(current, [result])).toHaveLength(0);
+  }
+  const active = { ...mail, body: "Thanks for your inquiry.\n" + mail.body };
+  const contact = { ...thread, messages: [active] };
+  expect(decide(plan, contact, reading(contact, active)).kind).toBe("review");
 });
 
 it("allows the buyer to inspect only a clearly separated top reply without dropping unquoted terms", () => {

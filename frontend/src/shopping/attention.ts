@@ -77,6 +77,30 @@ export function needsAttention(plan: Plan, thread: Thread) {
   return !!unresolved(thread) || !!(!thread.withdrawn && matchingCar(plan, thread) && pending(thread) && !awaiting(thread));
 }
 
+export type DraftItem = {
+  listingId: string; source: string | null; question?: string;
+};
+
+// The buyer can consider initial requests and specific missing information
+// together. Never queue speculative final asks, withdrawn cars or commitments.
+export function draftQueue(plan: Plan, readings: (Reading | undefined)[]): DraftItem[] {
+  const box = mailbox(plan);
+  if (box.mode === "connected" && !box.cursor || box.threads.some(unresolved)) return [];
+  return box.threads.flatMap((thread): DraftItem[] => {
+    const { listingId } = thread;
+    if (sendBlock(plan, thread)) return [];
+    const message = latest(thread);
+    if (!message) return [{ listingId, source: null }];
+    if (message.decision !== "pending") return [];
+    const reading = readings.find((r) => r?.id === message.id);
+    if (!reading || reading.ai || reading.section) return [];
+    const decision = decide(plan, thread, reading);
+    if (decision.kind !== "clarify" || !decision.question) return [];
+    return [{ listingId, source: message.id, question: decision.question }];
+  });
+}
+
+
 export function nextDecision(plan: Plan, open: Thread) {
   const { threads } = mailbox(plan);
   const index = threads.findIndex((t) => t.listingId === open.listingId);

@@ -12,6 +12,7 @@ import { draftFor, logOutgoing, mailbox, now, recordDraft, setDecision } from ".
 type Props = {
   plan: Plan; thread: Thread; question?: string; save: Save;
   api?: PrivateMailbox; canSend: boolean; close: () => void; notice: (text: string) => void;
+  series?: { label: string; revision: number; complete: (saved: Plan, submitted: boolean) => void };
 };
 
 function Envelope({ plan, thread, draft }: { plan: Plan; thread: Thread; draft: Draft }) {
@@ -23,11 +24,12 @@ function Envelope({ plan, thread, draft }: { plan: Plan; thread: Thread; draft: 
   </div>;
 }
 
-export function Composer({ plan, thread, question, save, api, canSend, close, notice }: Props) {
+export function Composer({ plan, thread, question, save, api, canSend, close, notice, series }: Props) {
   const box = mailbox(plan);
   const id = thread.listingId;
-  const [initial] = useState(() => ({ revision: plan.revision, draft: draftFor(plan, id, question) }));
+  const [initial] = useState(() => ({ revision: series?.revision ?? plan.revision, draft: draftFor(plan, id, question) }));
   const [draft, edit] = useState(initial.draft);
+  const reply = thread.messages.find((mail) => mail.id === draft.source);
   const [preview, setPreview] = useState<Preview>();
   const [record, setRecord] = useState(false);
   const [confirmed, confirm] = useState(false);
@@ -39,6 +41,15 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
   const dirty = draft.body !== initial.draft.body || draft.subject !== initial.draft.subject;
   const edited = dirty && !downloaded;
   const leave = () => { if (!edited || window.confirm("Discard your unsaved edits?")) close(); };
+  const eyebrow = (series ? series.label + " · " : "") + (practice ? "Practice · " : "") + thread.dealer;
+
+  function finish(saved: Plan, message: string, submitted = false) {
+    if (series) series.complete(saved, submitted);
+    else {
+      close();
+      if (message) notice(message);
+    }
+  }
 
   function written() {
     if (changed) throw new Error("Close this preview and review the latest conversation.");
@@ -47,7 +58,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
   const stale = changed && !busy && <Alert>Your purchase changed. Close this preview and check the latest conversation.</Alert>;
 
   if (preview || record) return <Modal key="confirm" title={record ? "Record a sent message" : "Approve this email?"}
-    eyebrow={thread.dealer} onClose={leave} busy={busy} dirty={edited} onBack={() => {
+    eyebrow={eyebrow} onClose={leave} busy={busy} dirty={edited} onBack={() => {
       setRecord(false); setPreview(undefined); confirm(false);
     }}>
     <div className="modal-body stack">
@@ -69,19 +80,23 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
       }}><Edit3/>Edit</button>
       <button className="btn primary" disabled={disabled || !confirmed} onClick={() => void run(async () => {
         if (record) {
-          await save(logOutgoing(plan, id, { ...draft, status: "recorded", id: crypto.randomUUID(), at: now() }));
-          notice("Recorded as sent by you. The app didn’t send an email.");
+          const saved = await save(logOutgoing(plan, id, { ...draft, status: "recorded", id: crypto.randomUUID(), at: now() }));
+          finish(saved, "Recorded as sent by you. The app didn’t send an email.", true);
         } else if (preview && api && canSend) {
-          await api.submit(plan, preview, save);
+          finish(await api.submit(plan, preview, save), "", true);
         }
-        close();
       })}>{record ? <><MailCheck/>Record sent</> : <><Send/>Approve and send</>}</button>
     </footer>
   </Modal>;
 
   return <Modal key="edit" title={draft.source ? "Review your follow-up" : "Review your request"}
-    eyebrow={(practice ? "Practice · " : "") + thread.dealer} busy={busy} onClose={leave} dirty={edited}>
+    eyebrow={eyebrow} busy={busy} onClose={leave} dirty={edited}>
     <div className="modal-body stack">
+      {series && <p className="hint">One draft at a time. Each decision applies only to this dealer. Close to leave the rest untouched.</p>}
+      {series && reply && <details className="mail-proof">
+        <summary>Read the reply behind this draft</summary>
+        <b>{reply.subject}</b><div className="mail-letter">{reply.body}</div>
+      </details>}
       <div className="mail-meta">
         <div><span>From</span><b>{box.address}</b></div>
         <div><span>To</span><b>{thread.recipient}</b></div>
@@ -112,14 +127,14 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
     </div>
     <footer className="modal-actions split">
       <button className="text-btn" disabled={disabled} onClick={() => void run(async () => {
-        await save(setDecision(written(), id, true)); close(); notice("Draft set aside. No message sent.");
+        finish(await save(setDecision(written(), id, true)), "Draft set aside. No message sent.");
       })}>Set aside</button>
       <div className="button-line">
         <button className="btn ghost" disabled={disabled} onClick={() => void run(async () => {
-          await save(written()); close(); notice("Draft saved in this browser.");
+          finish(await save(written()), "Draft saved in this browser.");
         })}>Save draft</button>
         {practice ? <button className="btn primary" disabled={disabled} onClick={() => void run(async () => {
-          await save(simulate(plan, id, draft)); close(); notice("Simulated send · A new practice reply arrived.");
+          finish(await save(simulate(plan, id, draft)), "Simulated send · A new practice reply arrived.", true);
         })}><Send/>Simulate send</button> : api && canSend ?
           <button className="btn primary" disabled={disabled} onClick={() => void run(async () => {
             written();

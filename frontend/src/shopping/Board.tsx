@@ -22,6 +22,7 @@ import {
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
 import { type Command, type PrivateMailbox, type Save, checkBatches, MailError, maxBatches, withControls } from "./connector";
+import { Shortlist } from "./ContactList";
 import { AddressEdit } from "./AddressEdit";
 import { Conversation } from "./Conversation";
 import type { FileBatch } from "./documents";
@@ -32,7 +33,7 @@ type Props = {
   focus: string | null; visit: (id: string) => void; affected: string[]; retryCompare?: () => void;
 };
 
-type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts" | "brief";
+type Panel = "dealer" | "several" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts" | "brief";
 
 function DealerButton({ thread, plan, active, open, decision, error, summary }: {
   summary: CashSummary;
@@ -294,7 +295,10 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       <div className="mail-symbol"><MailPlus/></div>
       <h2>Add your first dealer</h2>
       <p>Choose a saved car or enter the listing details. You’ll get a request for the full cash price to review.</p>
-      {addButton}
+      {canAdd && <div className="button-line contact-choices">
+        {addButton}
+        <button className="btn ghost" disabled={busy} onClick={() => present("several")}>Add several dealers</button>
+      </div>}
       <Link className="text-btn" to={"/search?plan=" + plan.id}>Find cars <ArrowRight/></Link>
     </section> : <div className="mail-grid">
       <div className="mail-side">
@@ -331,7 +335,8 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       </details>)}
     </details>}
     <BackupPanel key={plan.revision} plan={plan} disabled={busy}/>
-    {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit}/>}
+    {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit} several={() => present("several")}/>}
+    {panel === "several" && <Shortlist {...common} visit={visit}/>}
     {panel === "brief" && <DealerBrief brief={buildBrief(plan, summary, readings.map((item) => item.reading), report?.as_of)}
       checking={(!report && !retryCompare) || readings.some((item) => item.loading)}
       close={close} visit={visit} held={() => present("held")}/>}

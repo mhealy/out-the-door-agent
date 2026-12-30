@@ -55,6 +55,11 @@ export function beginShopping(plan: Plan, input: Pick<Shopping, "address" | "mod
 }
 
 export function addContact(plan: Plan, id: string, address: string) {
+  const thread = newContact(plan, id, address);
+  return changeBox(plan, { threads: [...mailbox(plan).threads, thread] });
+}
+
+export function newContact(plan: Plan, id: string, address: string) {
   const box = mailbox(plan);
   const car = plan.listings.find((item) => item.offer.id === id);
   if (!car || box.phase !== "active") throw new Error("Choose a current listing in an active purchase.");
@@ -73,7 +78,7 @@ export function addContact(plan: Plan, id: string, address: string) {
     listingId: id, recipient, dealer: car.dealer, vehicle: car.vehicle, reference,
     closed: false, outgoing: [], messages: [],
   };
-  return changeBox(plan, { threads: [...box.threads, thread] });
+  return thread;
 }
 
 export function matchingCar(plan: Plan, thread: Thread) {

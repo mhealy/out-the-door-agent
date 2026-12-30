@@ -88,7 +88,13 @@
 .mail-source p, .mail-party p { color: var(--subtle); font-size: 14px; }
 .mail-brief { color: #205b52; font-size: 14px; gap: 9px; align-items: flex-start; padding-inline: 3px; }
 .mail-empty { padding: clamp(40px, 6vw, 78px) 20px; align-items: center; text-align: center; }
-.mail-page .mail-empty > button {
+.contact-choices { justify-content: center; }
+.contact-input { tab-size: 2; overflow-wrap: anywhere; }
+.contact-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.contact-list li { padding: 12px 15px; border-radius: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.contact-list p { color: var(--subtle); font-size: 14px; margin: 2px 0 6px; }
+.contact-list b { color: var(--green); font-size: 15px; }
+.mail-page .contact-choices .text-btn {
   background: var(--green); color: white; border-radius: 10px; min-height: 44px; padding: 10px 19px;
 }
 .mail-grid { display: grid; grid-template-columns: minmax(270px, 30.5%) minmax(0, 1fr); gap: 22px; align-items: start; }

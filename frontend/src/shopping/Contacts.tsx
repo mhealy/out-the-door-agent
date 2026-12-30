@@ -14,7 +14,9 @@ import { useQuery } from "@tanstack/react-query";
 
 type Props = { plan: Plan; close: () => void; save: Save };
 
-export function AddDealer({ plan, close, save, focus, visit }: Props & { focus: string | null; visit: (id: string) => void }) {
+export function AddDealer({ plan, close, save, focus, visit, several }: Props & {
+  focus: string | null; visit: (id: string) => void; several: () => void;
+}) {
   const candidates = plan.listings.filter((item) => !mailbox(plan).threads.some((t) => t.listingId === item.offer.id));
   const [choice, choose] = useState(candidates.find((item) => item.offer.id === focus)?.offer.id || candidates[0]?.offer.id || "");
   const existing = candidates.find((item) => item.offer.id === choice);
@@ -26,7 +28,9 @@ export function AddDealer({ plan, close, save, focus, visit }: Props & { focus: 
   const proposed = referenceKey(existing?.offer.reference || reference);
   const warning = proposed && vinWarning(proposed, existing?.vehicle || vehicle);
   const blocked = !!warning || !!(existing?.offer.quote && !existing.offer.reference);
-  return <Modal title="Add a dealer" eyebrow={plan.name} busy={busy} onClose={close}>
+  const dirty = !!(dealer || vehicle || reference || recipient);
+  const leave = () => { if (!dirty || window.confirm("Discard this unsaved contact?")) close(); };
+  return <Modal title="Add a dealer" eyebrow={plan.name} busy={busy} dirty={dirty} onClose={leave}>
     <form onSubmit={(e) => {
       e.preventDefault();
       void run(async () => {
@@ -63,10 +67,13 @@ export function AddDealer({ plan, close, save, focus, visit }: Props & { focus: 
         <label className="field">Dealer email<input required maxLength={254} value={recipient} type="email"
           autoComplete="off" placeholder="sales@dealer.com" onChange={(e) => setRecipient(e.target.value)}/></label>
         <p className="hint">Verify the address on the dealer’s own site. One address per car. Replies cannot change who you write to.</p>
+        {!dirty && <div className="button-line">
+          <button type="button" className="text-btn" onClick={several}>Add several dealers</button>
+        </div>}
         {error && <Alert>{error}</Alert>}
       </div>
       <footer className="modal-actions">
-        <button disabled={busy} className="btn ghost" type="button" onClick={close}>Cancel</button>
+        <button disabled={busy} className="btn ghost" type="button" onClick={leave}>Cancel</button>
         <button disabled={busy || blocked} className="btn primary" type="submit">Save contact</button>
       </footer>
     </form>

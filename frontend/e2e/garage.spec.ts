@@ -47,6 +47,8 @@ test("the help dialog explains data sharing before a buyer uses the garage or ag
   await expect(button(page, "Use my quotes")).toBeVisible();
   await button(page, "Help and privacy").click();
   await expect(dialog(page)).toContainText("Photos and PDFs");
+  await expect(dialog(page)).toContainText("including attachments");
+  await expect(dialog(page)).toContainText("your approval each time");
   await expect(dialog(page)).toContainText("plain text");
   await expect(dialog(page)).toContainText("Send text to OpenAI");
   expect(assets.filter((url) => /AgentDemo-|traineddata|tesseract-core|pdf\.worker/.test(url))).toEqual([]);

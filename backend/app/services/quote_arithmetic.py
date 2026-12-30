@@ -63,6 +63,24 @@ _UNCLEAR = re.compile(
     re.IGNORECASE,
 )
 _MONEY = re.compile(r"[$€£¥]|\d[.,]\d|\b[0-9]+\s*$|[+−]\s*\d")
+_STOCK_HEADER = re.compile(
+    r"(?:[a-z ,./'-]{0,100}\s+)?(?:stk|stock)(?: no\.?)?[\s:#]+"
+    r"(?=[\w-]*[a-z])(?=[\w-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*",
+    re.IGNORECASE,
+)
+_ODOMETER_HEADER = re.compile(
+    r"(?:(?:new|used|cpo) )?(?:19|20)[0-9]{2} [a-z][a-z /.,'-]{1,100}"
+    r" (?:mi|miles|odometer)[: ]+\d{1,6}",
+    re.IGNORECASE,
+)
+_TRAILING_ID = re.compile(
+    r"\b(?:zip(?: code)?|stock|stk|unit|mileage|miles|mi|odometer|vin|"
+    r"(?:stock|unit) (?:number|no\.?))[\s.:#-]+\d+$",
+    re.IGNORECASE,
+)
+_TIMED_TAG = re.compile(
+    r"[1-9]\d{0,2}[ -]day[ -](?:temp(?:orary)? )?(?:plates?|tags?)", re.IGNORECASE
+)
 _METADATA = re.compile(
     r"(?:(?:stock|unit|vin|zip(?: code)?|registration zip|date|expires?|(?:valid |good )?through|"
     r"mileage|phone|miles)[:\s#.-]|(?:19|20)[0-9]{2}\s+[a-z]|"
@@ -77,7 +95,11 @@ _HAS_AMOUNT = re.compile(
 
 
 def _kind(label: str, negative: bool):
-    if _DISCOUNT.fullmatch(label):
+    if (
+        _DISCOUNT.fullmatch(label)
+        or negative
+        and label in {"dealer disc", "dealer disc."}
+    ):
         return "discount"
     if negative:
         return "credit" if _CREDIT.fullmatch(label) else None
@@ -92,6 +114,26 @@ def _kind(label: str, negative: bool):
     if _CHARGE.search(label) and not _DISALLOW.search(label):
         return "charge"
     return None
+
+
+def unassigned_cell(text: str, start: int, token: str) -> bool:
+    """An unlabeled cents column can still be missing from the calculation."""
+    if not re.fullmatch(r"[\d,]+\.\d\d", token):
+        return False
+    end = start + len(token)
+    left = text[max(start - 160, 0) : start].rsplit("\n", 1)[-1]
+    right = text[end : end + 160].split("\n", 1)[0]
+    # Treat only a cell at the start or end of a row as a possible amount.
+    # Keep rates, dates, mileages and vehicle identifiers out of the sum.
+    if re.search(
+        r"\b(?:stock|stk|vin|zip|miles?|mi|odometer|rate)\s*[:#]?\s*$",
+        left,
+        re.IGNORECASE,
+    ):
+        return False
+    if re.match(r"\s*(?:%|(?:mi|miles|apr)\b)", right, re.IGNORECASE):
+        return False
+    return not left.strip() or not right.strip(" \t\r.;)*")
 
 
 def possible_fee(text: str, start: int) -> bool:
@@ -214,7 +256,9 @@ def unpriced_rows(source: str) -> list[str]:
         if len(text) > 90 or "\n" in text:
             continue
         label = _NUMBERED.sub("", text).rstrip(" .·…:=-–—").casefold()
-        if _CHARGE_LABEL.fullmatch(" ".join(label.split())):
+        if _CHARGE_LABEL.fullmatch(" ".join(label.split())) or _TIMED_TAG.fullmatch(
+            label
+        ):
             missing.append(text)
             if len(missing) == 3:
                 break
@@ -230,9 +274,13 @@ def _metadata(text: str) -> bool:
             _HAS_AMOUNT.search(without_contact)
             or _CHARGE.search(without_contact.casefold())
         )
-    return bool(_METADATA.match(text)) and not (
-        _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold())
-    )
+    if _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold()):
+        return False
+    if _STOCK_HEADER.fullmatch(text) or _ODOMETER_HEADER.fullmatch(text):
+        return True
+    if re.search(r"(?:^|\s)\d+$", text) and not _TRAILING_ID.search(text):
+        return False
+    return bool(_METADATA.match(text))
 
 
 def written_lines(quote: Quote) -> WrittenLines | None:
@@ -244,13 +292,19 @@ def written_lines(quote: Quote) -> WrittenLines | None:
             return None
         if "\n" not in text and _metadata(text):
             continue
+        if _TIMED_TAG.fullmatch(text):
+            return None
         match = None
         index = _NUMBERED.match(text)
         if len(text) <= 200:
             if index:
                 match = _RIGHT.fullmatch(text[index.end() :])
             else:
-                match = _LEFT.fullmatch(text) or _RIGHT.fullmatch(text)
+                right = _RIGHT.fullmatch(text)
+                if right and _TIMED_TAG.fullmatch(right["label"]):
+                    match = right
+                else:
+                    match = _LEFT.fullmatch(text) or right
         if not match:
             if _MONEY.search(text) or (
                 _CHARGE.search(text.casefold()) and re.search(r"\d", text)
@@ -264,6 +318,9 @@ def written_lines(quote: Quote) -> WrittenLines | None:
             .replace("-", " ")
             .split()
         )
+        if _TIMED_TAG.fullmatch(raw):
+            # The number of days is part of the product, never its charge.
+            label = re.sub(r"^\d+[ -]day[ -]", "", raw)
         if bool(match["close"]) != (match["sign"] == "("):
             return None
         negative = bool(match["sign"])

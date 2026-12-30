@@ -19,6 +19,11 @@ class WrittenDiscount:
 
 
 _LABEL = r"(?:additional\s+)?(?:dealer\s+)?(?:discount|credit|savings)"
+# Only a signed, standalone abbreviation between a list and a matching
+# selling price can identify an already applied dealer discount.
+_SHORT = re.compile(
+    r"(?:^|\n)[ \t]*dealer[ \t]+disc\.?[ \t]*[:=]?[ \t]*([-−(])$", re.IGNORECASE
+)
 _PREFIX = re.compile(
     rf"\b(?P<label>{_LABEL})(?:\s+off\s+msrp)?(?:\s*(?:of\b|[:=]))?(?:\s*[-(−–—])?\s*$",
     re.IGNORECASE,
@@ -81,7 +86,13 @@ def read_discount(
     left = max(0, start - 200)
     before, after = text[left:start], text[stop : stop + 170]
     first, last = start, stop
-    if prefix := _PREFIX.search(before):
+    short = _SHORT.search(before)
+    if short:
+        if (short[1] == "(") != after.startswith(")"):
+            return None
+        first = left + short.start()
+        label = "Dealer discount"
+    elif prefix := _PREFIX.search(before):
         first = left + prefix.start()
         label = prefix["label"]
     elif suffix := _SUFFIX.match(after):
@@ -100,12 +111,16 @@ def read_discount(
     sticker = _STICKER.search(head)
     selling = _SELLING.match(rest.normal)
     treatment: Literal["additional", "included", "unclear"]
+    if short and not (sticker and selling):
+        return None
     if sticker and selling:
         # A worksheet may show the path from MSRP to selling price. A
         # mismatched path is unclear and still does not justify subtracting.
         original = Decimal(sticker["amount"].replace(",", ""))
         reduced = Decimal(selling["amount"].replace(",", ""))
         treatment = "included" if original - amount == reduced else "unclear"
+        if short and treatment != "included":
+            return None
         first = left + previous.original_at(sticker.start())
         last += rest.original_at(selling.end() - 1) + 1
     elif _IN_SALE.search(head) or included:

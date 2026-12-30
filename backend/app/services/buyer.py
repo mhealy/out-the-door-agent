@@ -23,7 +23,12 @@ from app.domain.buyer import (
     Subtotals,
 )
 from app.services.lender_prices import lender_comparison
-from app.services.quote_arithmetic import possible_fee, unpriced_rows, written_lines
+from app.services.quote_arithmetic import (
+    possible_fee,
+    unassigned_cell,
+    unpriced_rows,
+    written_lines,
+)
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
@@ -152,6 +157,7 @@ def _unassigned(
                     and (
                         hit.text.startswith("$")
                         or possible_fee(quote.source, hit.start)
+                        or unassigned_cell(quote.source, hit.start, hit.text)
                     )
                 )
                 or group == "unresolved"

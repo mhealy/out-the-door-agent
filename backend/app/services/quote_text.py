@@ -10,7 +10,7 @@ from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
-from app.services.quote_arithmetic import possible_fee
+from app.services.quote_arithmetic import possible_fee, unassigned_cell
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_fragments import split_amounts
@@ -320,7 +320,9 @@ def read_local(text: str) -> SuggestedQuote:
         for (group, _), tokens in facts.amounts.items()
         if group in {"unlabeled", "unresolved"}
         for token in tokens
-        if token.text.startswith("$") or group == "unresolved"
+        if token.text.startswith("$")
+        or group == "unresolved"
+        or unassigned_cell(text, token.start, token.text)
     ]
     if unassigned:
         examples = ", ".join(unassigned[:4])

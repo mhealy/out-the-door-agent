@@ -143,14 +143,13 @@ update, the optional local MCP tools and their privacy boundaries.
    update the same offer, select **Both prices still apply** and identify
    which needs dealer financing. Check the two messages together before
    comparing the estimated full cost.
-6. Open **Dealer visit sheet** for one eligible offer. Check the order total,
-   vehicle ID and each charge by hand, or choose **Read an order** to match
-   prices from a photo, PDF or text on your device. Wait for **Dealer visit**,
-   check the dealer and VIN or stock number, then choose **Print sheet** (or
-   **Print conditional sheet** for dealer financing). The printable quote omits
-   order entries, your budget, notes, other offers and correspondence. You may
-   still see a reminder about another car on screen. If a reply could change
-   the selected offer, check it before you can print the sheet.
+6. Open **Dealer visit sheet** for a reviewed cash quote or **Check financing-only
+   order** for an eligible dealer loan quote. Check the order total, vehicle ID
+   and each charge by hand, or choose **Read an order** to match prices from
+   a photo, PDF or text on your device. To [give the dealer a copy](docs/SHOPPING_INBOX.md#give-one-dealer-a-copy),
+   check the dealer and VIN or stock number on **Dealer visit**, then choose
+   **Print sheet** or **Print conditional sheet**. The printable quote leaves
+   out order entries, your budget, notes, other offers and correspondence.
 7. **Check a loan contract** from Financing or the visit sheet. Compare
    the disclosed amount financed to the deal, reconcile the finance charge
    and monthly schedule, and check for changes to the APR or term. Enter

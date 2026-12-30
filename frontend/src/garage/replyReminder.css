@@ -12,6 +12,3 @@
   .reply-reminder > svg { display: none; }
   .reply-reminder .button-line { gap: 5px; }
 }
-@media print {
-  .reply-reminder { break-inside: avoid; padding: 6pt; border-color: #777; margin-bottom: 8pt; font-size: 10pt; }
-}

@@ -372,9 +372,13 @@ function Workspace() {
             </button>
           </section> : null}
           {checked || preserveForm ? <CheckedPage key={plan?.id + pathname} current={checked} failure={!!failure}>
-            {/* The reminder can identify a seller outside the printed list or visit, including during loading. */}
+            {/* This reminder can name a seller outside the printed selection.
+                DealerVisit blocks an affected car itself, including on direct links. */}
             {(replies.affected.length > 0 || !sample && replies.messages > 0) &&
-              <div className={pathname === "/" || pathname === "/visit" ? "screen-only" : undefined}><ReplyReminder/></div>}
+              <div className="screen-only"><ReplyReminder/></div>}
+            {replies.affected.length > 0 && pathname !== "/visit" && <p className="print-only">
+              <strong>Check recent replies.</strong> A saved offer may have changed or been withdrawn.
+            </p>}
             {isTrade ? <TradeComparison /> : isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={selected} /> :
               pathname === "/visit" ? <DealerVisit key={selected} /> : pathname === "/compare" ? <Comparison /> :
               pathname === "/financing" ? <Financing /> : <Overview />}

@@ -7,13 +7,14 @@ const comparable = (page: Page) => region(page).getByRole("checkbox", { name: /I
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const offer = (page: Page, number: number) => page.getByRole("combobox", { name: "Offer " + number, exact: true });
 
-async function restore(page: Page, options: { budget?: string; trim?: string; last?: string } = {}) {
+async function restore(page: Page, options: { budget?: string; trim?: string; last?: string; pending?: string } = {}) {
   const updated = "2026-01-01T00:00:00Z";
   const plan = { id: "57a92f3c-68d0-4c11-8cc6-1ba454b1fc69", revision: 1, location: "", updated,
     name: "Civic Sport", budget: options.budget ?? "28999", listings: [
     ["Elm", "24999.99"], ["Oak", "25100"], ["Cherry", options.last ?? "25200.09"],
   ].map(([dealer, price]) => ({
     url: "", color: "", history: [], updated, miles_away: null,
+    ...(dealer === options.pending ? { checkLatest: true } : {}),
     dealer, vehicle: dealer === "Cherry" && options.trim ? options.trim : "2026 Civic Sport",
     notes: "Private inspection", offer: {
       id: dealer, reference: "STK-" + dealer, advertised_price: "25000",
@@ -25,12 +26,36 @@ async function restore(page: Page, options: { budget?: string; trim?: string; la
   await button(page, "My garage").click();
   await page.getByRole("dialog").locator("input[type=file]").setInputFiles({
     name: "practice.json", mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 1, plan })),
+    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: options.pending ? 6 : 1, plan })),
   });
   await button(page, "Restore a copy").click();
   await expect(page.getByText("3 of 3 comparable")).toBeVisible();
   await page.getByRole("link", { name: "Compare", exact: true }).click();
 }
+
+test("a reply reminder cannot identify a hidden seller on a printed comparison", async ({ page, isMobile }) => {
+  await restore(page, { pending: "Cherry" });
+  const reminder = page.getByRole("region", { name: "Check recent replies" });
+  await expect(reminder).toContainText("Cherry");
+  if (isMobile) await offer(page, 2).selectOption("Cherry");
+  const table = page.getByRole("table");
+  await expect(table).toContainText("Cherry");
+  await expect(button(page, "Export CSV")).toHaveCount(0);
+  const warning = await printedText(page);
+  expect(warning).toContain("Check reply");
+  if (isMobile) await offer(page, 2).selectOption("Oak");
+  else await page.getByRole("checkbox", { name: "Cherry" }).uncheck();
+  await expect(table).not.toContainText("Cherry");
+  await expect(button(page, "Print")).toBeVisible();
+  await expect(button(page, "Print")).toBeEnabled();
+  await expect(reminder).toContainText("Cherry");
+  const selected = await printedText(page);
+  expect(selected).toContain("Elm");
+  expect(selected).toContain("Oak");
+  expect(selected).not.toContain("Cherry");
+  expect(selected).not.toContain("25,200");
+  expect(selected).toContain("Check recent replies");
+});
 
 test("a lower selling price loses to required extras, with an editable private counteroffer", async ({ page, isMobile }) => {
   await page.goto("/compare");

@@ -77,6 +77,14 @@ Choose **View brief** on the dealer list to see decisions, prices and outstandin
 
 The file includes dealer and vehicle names, stock numbers or VINs and price decisions. Keep it private. It leaves out email addresses, messages and your budget. It cannot update, check for new mail or restore your purchase. Check later replies, expiry and final terms in the app before signing. For a full backup use **My garage**.
 
+### Give one dealer a copy
+
+Printing **Inbox** directly can include email addresses and correspondence. Keep the inbox and your multi-dealer brief private.
+
+1. Open **Overview** and select the offer. For a reviewed cash quote, choose **Dealer visit sheet**. For an eligible financing-only quote, choose **Check financing-only order**.
+2. Wait for **Dealer visit**. Match the dealer, VIN or stock number, total and payment terms to the quote. A reminder about a different seller can still appear on your screen. If the current offer has a pending reply, review it first.
+3. Choose **Print sheet** or **Print conditional sheet**. The sheet leaves out your budget, notes, correspondence, order entries and other offers. Check the preview, including any browser headers and footers, before sharing.
+
 ### Opening a purchase link on a different device
 
 A link identifies a purchase stored in the original browser profile at that site address. Changing the device, profile, hostname, port or protocol can open a separate garage. Use **My garage → Download backup** on the original device, then **Import backup** at the destination. A restored connected inbox is history only.

@@ -59,11 +59,18 @@ async function inboxReply(page: Page, text: string, count = 1) {
   await expect(d(page)).toContainText(count === 1 ? "1 message to review" : count + " messages to review");
 }
 
+async function filterToJuniper(page: Page) {
+  await page.getByRole("searchbox", { name: "Find an offer" }).fill("JH-101");
+  await expect(page.getByText(/^1 shown ·/)).toBeVisible();
+  await expect(row(page)).toContainText("JH-101");
+}
+
 async function checkVisitSheet(page: Page) {
   const print = await printedCashVisit(page, "JH-101");
   await expect(page.locator("main")).not.toContainText(active);
   expect(print).toContain("Juniper");
   expect(print).toContain("26,975");
+  expect(print).toContain("2099");
   expect(print).not.toContain("27,000");
   expect(print).not.toContain("Private");
   expect(print).not.toContain("still stand");
@@ -303,6 +310,7 @@ test("printing the offer overview keeps the budget and follow-ups off paper", as
   const print = await printedText(page);
   expect(print).toContain("For your records");
   expect(print).toContain("12 of 12 offers shown");
+  expect(print).toContain("dealer visit sheet");
   expect(print).toContain("Juniper");
   expect(print).toContain("2026 Honda Civic Sport");
   expect(print).toContain("JH-101");
@@ -314,8 +322,7 @@ test("printing the offer overview keeps the budget and follow-ups off paper", as
   expect(print).not.toContain("Follow-ups");
   expect(print).not.toContain("Before you sign");
 
-  await page.getByRole("searchbox", { name: "Find an offer" }).fill("JH-101");
-  await expect(page.getByText("1 shown", { exact: false })).toBeVisible();
+  await filterToJuniper(page);
   const filtered = await printedText(page, 1);
   expect(filtered).toContain("1 of 12 offers shown");
   expect(filtered).not.toContain("Dealer offers 12");
@@ -365,7 +372,7 @@ test("another seller’s outstanding reply stays on screen and off the visit pri
   const reminder = page.getByRole("region", { name: "Check recent replies" });
   await expect(reminder).toContainText("Other 10");
   expect(await printedText(page)).toContain("Check reply");
-  await page.getByRole("searchbox", { name: "Find an offer" }).fill("JH-101");
+  await filterToJuniper(page);
   await expect(reminder).toContainText("HH-10");
   const filtered = await printedText(page);
   expect(filtered).toContain("JH-101");

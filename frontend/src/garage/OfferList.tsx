@@ -76,6 +76,7 @@ export function OfferList() {
   const compact = entries.length < 5;
   const opened = (!compact || expanded || filtering) && !sample;
   const { visible, counts, refinements } = findOffers(entries, report.as_of, { text, filter, sort });
+  const canVisit = visible.some(({ check, offer }) => check.rank && !replies.affected.includes(offer.id));
 
   function compareBoth() {
     const pair = visible.map((entry) => entry.offer.id);
@@ -113,8 +114,7 @@ export function OfferList() {
       </div>
     </div>
     <p className="print-only">{visible.length} of {entries.length} offers shown.
-      {" "}Use the dealer visit sheet to share one quote.
-      {!!replies.affected.length && <strong> Check recent replies before relying on saved prices.</strong>}</p>
+      {canVisit && " Use the dealer visit sheet to share one reviewed cash quote."}</p>
     {entries.length ? <>
       {opened && <div className="offer-search screen-only">
         <div className="lookup-line">

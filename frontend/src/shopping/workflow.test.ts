@@ -199,7 +199,7 @@ describe("one purchase, one dedicated mailbox", () => {
     const known = capture(both, [letter({ body: "First price", date: "2027-02-01T00:00:00.000Z" })]).plan;
     for (const change of [
       { replyTo: "east@dealer.example" }, { body: "This is for stock EA99", inReplyTo: "<first@buyer.example>" },
-      { body: "Unrelated" }, { date: "2027-01-15T00:00:00.000Z" }, { ambiguous: true },
+      { body: "Unrelated" }, { date: "2027-01-15T00:00:00.000Z" }, { ambiguous: true as const },
       { sender }, { messageId: "<new@dealer.example>" }, { subject: "Delivery failure" },
       { body: "Stock QT-17 and stock EA99" },
     ]) {

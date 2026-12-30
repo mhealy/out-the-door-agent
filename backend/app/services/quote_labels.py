@@ -10,6 +10,7 @@ from app.services.quote_adjustments import (
     CASH_AFTER,
     FULL_PRICE,
 )
+from app.services.quote_coverage import GOVERNMENT_RATE, TAX_CHARGE
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import (
     BEFORE_COST,
@@ -63,12 +64,16 @@ _MARKERS = (
         r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price",
     ),
     ("advertised_price", r"(?:advertised|internet|online) price"),
+    # Prefer the whole label over its "tax" suffix. A pass-through of
+    # the dealer's own inventory tax cannot establish buyer sales tax.
+    ("dealer", r"dealer(?:'s|s')? (?:vehicle )?inventory tax"),
     (
         "government",
         (
-            r"(?:sales |state |county |vehicle |local |government )?tax(?:es)?"
+            rf"(?:sales |state |county |vehicle |local |government |use )?{TAX_CHARGE}"
             r"(?:[, ]+title[, ]+(?:and |& )?(?:license|registration)|"
             r"(?: and | & | */ *)(?:registration|title|license))?|"
+            r"title, transfer,? (?:and|&) filing fees?|"
             r"(?:title|dmv)(?: and | & | */ *)(?:license|registration|tags?)|"
             r"(?:registration|tags?)(?: and | & | */ *)title|tags?(?: fees?)?|"
             r"tt&?l|t&l|title|registration|license|dmv|government fees?|"
@@ -89,7 +94,8 @@ _MARKERS = (
 # Match a short label immediately before a number. Deliberately skip amounts
 # embedded in names, installment terms and qualifiers such as "starting at".
 _QUALIFIERS = {
-    "government": r"(?: *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?",
+    "government": GOVERNMENT_RATE,
+    "dealer": r"(?: \(vit\))?",
     "selling_price": r"(?: for (?:vin )?[A-HJ-NPR-Z0-9]{17})?",
     "claimed_otd": (
         rf"(?: shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
@@ -177,7 +183,7 @@ _SUFFIX = [
             )
             + _name(kind, pattern)
             + (r"(?: fees?)?" if kind == "government" else "")
-            + (_QUALIFIERS[kind] if kind == "government" else "")
+            + (_QUALIFIERS[kind] if kind in ("government", "dealer") else "")
             + (r"(?!\s*(?::|=|is\b|\$|\d))" if kind not in _FEES else ""),
             re.IGNORECASE,
         ),

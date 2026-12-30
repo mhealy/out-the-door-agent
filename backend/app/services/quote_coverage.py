@@ -10,10 +10,33 @@ _AMOUNT = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?"
 _PERCENT = r"\d{1,3}(?:\.\d{1,4})? *%"
 _PRICE = r"(?:otd|out[ -]the[ -]door|drive[ -]away|total|amount|quote|prices?|pricing)"
 _INSPECTION = r"(?:(?:(?:state|mandatory|smog|safety|vehicle|emissions?) )?inspection|(?:smog|emissions?) (?:test|check))"
+# Use the same tax labels for a quoted amount and for an exclusion.
+# A jurisdiction is part of a label only when it has an explicit suffix.
+# Never infer the applicable tax, rate, or buyer's jurisdiction.
+TAX_CHARGE = (
+    r"(?:tavt|(?:(?:highway use|title ad valorem|excise) )?tax(?:es)?"
+    r"(?: for (?:[a-z][a-z'.-]{0,21} ){1,3}(?:county|parish))?)"
+)
+GOVERNMENT_RATE = (
+    r"(?: \((?:hut|tavt)\))?"
+    r"(?:,? *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
+)
+# Keep an amount and any local exclusion together, even when a percentage,
+# punctuation or explicit jurisdiction separates the tax label and amount.
+_TAX_LINE = rf"{TAX_CHARGE}\b{GOVERNMENT_RATE}"
+_TAX_AMOUNT = rf"(?:(?: (?:of|is))? *(?:[:=]|[.·]{{2,}})? *{_AMOUNT})"
+_TAX_CAVEAT = re.compile(
+    rf"\b{_TAX_LINE}{_TAX_AMOUNT}?"
+    r" *[-,:;(]? *(?:is |will be )?(?:extra|on top|excluded|"
+    r"not included(?! in (?:the )?(?:selling|sale|vehicle|base|advertised) price)|"
+    r"due (?:on|at|to) (?:the )?(?:registration|signing|state|dmv|county)|"
+    r"(?:(?:paid|charged|collected|payable) )?separately)\b",
+    re.IGNORECASE,
+)
 _CHARGE = (
     r"(?:(?:(?:all |your own |their own |our |the |your |new )?(?:applicable |actual |final |required )?)"
     r"(?:(?:(?:state and local|state|local|county|city)(?: sales)?|sales|use|government|dmv|dealer) )?"
-    rf"(?:(?:excise )?tax(?:es)?|{_INSPECTION}|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
+    rf"(?:{TAX_CHARGE}|{_INSPECTION}|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
     r"registration|license(?: plates?)?|ttl|tt&l|admin|processing|doc(?:umentation)?\.?|"
     r"d&h|shipping|handling|service charge|markup|market adjustment|(?:dealer |retail )?prep)"
     r"(?: (?:fees?|charges?))?|(?:dealer[ -])?installed (?:options|accessories|extras|gps))"
@@ -93,8 +116,9 @@ _NOTICE = re.compile(
     re.IGNORECASE,
 )
 _ESTIMATE = re.compile(
+    rf"\b{_TAX_LINE}{_TAX_AMOUNT} *[-,:;(]? *(?:is )?(?:only )?(?:an )?estimated?\b|"
     rf"\b(?:(?:{_PRICE}(?: (?:total|price))?|{_CHARGE}) (?:(?:is|are|will be) )?"
-    r"(?:subject to change|may (?:vary|change)|(?:an )?(?:estimat(?:es?|ed)|approximat(?:e|ion))|recalculated|"
+    r"(?:subject to change|may (?:vary|change)|(?:only )?(?:an )?(?:estimat(?:es?|ed)|approximat(?:e|ion))|recalculated|"
     r"based on (?:zip|postal code) [\d-]+ and subject to change)|"
     r"registration address and may (?:vary|change)|"
     rf"estimat(?:e|ed) (?:only|{_PRICE}|{_CHARGE})|"
@@ -120,7 +144,7 @@ _DENIAL = re.compile(
 _TITLE_ONLY = re.compile(
     r"\b(?:title|registration|license|plates?|tags?|dmv|t&l)\b", re.IGNORECASE
 )
-_TAX_LABEL = re.compile(r"\b(?:tax(?:es)?|ttl|tt&l)\b", re.IGNORECASE)
+_TAX_LABEL = re.compile(r"\b(?:tax(?:es)?|tavt|ttl|tt&l)\b", re.IGNORECASE)
 _TAX = r"(?:(?:(?:state|local) )?(?:sales|use) )?tax(?:es)?"
 _TAX_ACCOUNTED_FOR = re.compile(
     rf"\b(?:no {_TAX} (?:is due|applies|owed|due)|"
@@ -151,6 +175,7 @@ def coverage_questions(
         _EXCLUDED,
         _MISSING,
         _DEFERRED,
+        _TAX_CAVEAT,
         _EXTRA,
         _ESTIMATE,
         _RECURRING,
@@ -182,7 +207,7 @@ def coverage_questions(
                 topic = "inspection"
                 detail = "A required inspection may cost extra."
             elif re.search(
-                r"\b(?:tax(?:es)?|title|registration|plates?|ttl|tt&l|dmv|zip|postal code)\b",
+                r"\b(?:tax(?:es)?|tavt|title|registration|plates?|ttl|tt&l|dmv|zip|postal code)\b",
                 source.excerpt(match) if pattern is _ESTIMATE else match[0],
                 re.IGNORECASE,
             ):

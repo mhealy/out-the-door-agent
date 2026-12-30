@@ -37,7 +37,7 @@ _TOTAL = re.compile(
     r"grand total|total (?:cash )?(?:delivered )?price|total)"
 )
 _CHARGE = re.compile(
-    r"\b(?:fee|fees|tax|taxes|title|registration|reg|license|plates?|tags?|filing|dmv|"
+    r"\b(?:fee|fees|tax|taxes|tavt|title|registration|reg|license|plates?|tags?|filing|dmv|"
     r"doc|documentation|document|ttl|tt&l|permit|inspections?|motor vehicle excise|"
     r"(?:service|transportation|electronic submission|processing|admin) charge|"
     r"dealer admin|surcharge|safety check|protection|wheel locks?|"
@@ -241,7 +241,7 @@ _CHARGE_LABEL = re.compile(
     r"(?:(?:(?:dealer|processing|doc|document|documentation|county|permit|"
     r"registration|filing|admin|government|state|local|transportation|handling|"
     r"preparation|title|license|vehicle|electronic|service) ){0,4}(?:fees?|charge)|"
-    r"(?:state |county |vehicle |sales |local ){0,3}tax|"
+    r"(?:state |county |vehicle |sales |local |highway use |title ad valorem ){0,3}tax|tavt|"
     r"(?:(?:title|registration|plates?|tags?|license)(?: and | */ *|, *)){0,3}"
     r"(?:title|registration|plates?|tags?|license)|"
     r"doc|(?:window )?tint|wheel locks|safety inspection|dealer prep|"

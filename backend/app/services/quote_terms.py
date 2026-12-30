@@ -216,6 +216,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         or unavailable
         or _FINANCE_REQUIRED.search(rest)
         or adjustments.LENDER_REQUIREMENT.search(rest)
+        or adjustments.dealer_loan(rest)
         or REQUIRED_LOAN.search(rest),
         "other": (personal[1] if personal else None)
         or benefit

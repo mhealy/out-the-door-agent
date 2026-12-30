@@ -210,6 +210,34 @@ LENDER_SURCHARGE = re.compile(
     re.IGNORECASE,
 )
 
+_THROUGH_SELLER = (
+    r"(?:through|from|with) (?:us|(?:the|this) dealer(?:ship)?|"
+    r"our (?:preferred |participating )?(?:bank|lender|credit union|finance department)|"
+    r"one of our (?:banks|lenders))"
+)
+_SELLER_LOAN = rf"(?:(?:a |the )?(?:dealer(?:[ -]arranged)? loan|loan {_THROUGH_SELLER}))"
+_LOAN_CONDITION = re.compile(
+    rf"\b(?:{_SELLER_LOAN} (?:is |will be )?(?:required|needed|necessary|mandatory)|"
+    rf"(?:requires?|depends? on|contingent (?:on|upon)|subject to) {_SELLER_LOAN}|"
+    rf"(?:must|have to|need to) (?:borrow {_THROUGH_SELLER}|"
+    rf"(?:take(?: out)?|obtain|get) {_SELLER_LOAN}))\b",
+    re.IGNORECASE,
+)
+_NO_LOAN = re.compile(
+    r"\b(?:no(?: trade(?:[ -]?in)? (?:or|and))?|not|never|without|don't|doesn't|"
+    r"isn't|aren't|won't) $",
+    re.IGNORECASE,
+)
+
+
+def dealer_loan(text: str) -> re.Match[str] | None:
+    """A denied prerequisite cannot cancel a second mandatory clause."""
+    for match in _LOAN_CONDITION.finditer(text):
+        if not _NO_LOAN.search(text[max(0, match.start() - 40) : match.start()]):
+            return match
+    return None
+
+
 LENDER_REQUIREMENT = re.compile(
     r"\b(?:financ(?:e|ing) (?:savings|assistance)|lender (?:discount|credit|bonus)|"
     r"finance for (?:at least )?\d{1,3} months (?:to qualify|for (?:this|the) (?:price|offer))|"

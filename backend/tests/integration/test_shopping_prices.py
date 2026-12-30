@@ -35,6 +35,59 @@ def row(source, *, force_cash=False):
 
 
 @pytest.mark.parametrize(
+    ("required", "optional"),
+    [
+        ("A loan through us is required.", "A loan through us is not required."),
+        ("Dealer loan required.", "No dealer loan required."),
+        ("Loan through our bank is mandatory.", "A loan through our bank is optional."),
+        (
+            "A loan from the dealership is needed.",
+            "No loan from the dealership is needed.",
+        ),
+        (
+            "This price requires a loan through us.",
+            "This price does not require a loan through us.",
+        ),
+        ("Subject to a loan with our lender.", "You can get a loan with our lender."),
+        (
+            "Price is contingent on a dealer loan.",
+            "Price is not contingent on a dealer loan.",
+        ),
+        ("You must borrow from us.", "You do not have to borrow from us."),
+        (
+            "You need to take out a loan with us.",
+            "You don't need to take out a loan with us.",
+        ),
+        (
+            "You have to borrow through our lender.",
+            "You never have to borrow through our lender.",
+        ),
+        (
+            "A dealer-arranged loan is necessary.",
+            "No trade or dealer-arranged loan is necessary.",
+        ),
+        (
+            "You must get a loan from the dealer.",
+            "You do not need to get a loan from the dealer.",
+        ),
+        (
+            "Price depends on a loan through one of our banks.",
+            "Price doesn't depend on a loan through one of our banks.",
+        ),
+    ],
+)
+def test_a_required_loan_is_not_a_cash_offer_even_when_another_sentence_says_otherwise(
+    required, optional
+):
+    assert read_local(BASE + CASH + required).quote.terms == "finance"
+    held = row(BASE + required + " " + CASH, force_cash=True)
+    assert held.rank is held.budget_remaining is None
+    assert "finance" in held.restrictions
+    assert row(BASE + CASH + optional).rank == 1
+    assert row(BASE + optional + " " + required + " " + CASH).rank is None
+
+
+@pytest.mark.parametrize(
     ("constraint", "clear"),
     [
         (

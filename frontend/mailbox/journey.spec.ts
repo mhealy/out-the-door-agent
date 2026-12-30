@@ -116,11 +116,27 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(phone, "It went out").click();
   await button(phone, "Confirm it went out").click();
   await expect(thread(phone, "Storm")).toContainText("Waiting for reply");
+  expect(requests).toHaveLength(4);
+
+  // Storm's reply is already in IMAP. A different dealer's preview was
+  // prepared using the prior cursor. Its approval must never reach SMTP.
+  await add(phone, "Bay", "BB210");
+  await prepare(phone);
+  await button(phone, "Approve and send").click();
+  await expect(phone.locator("main")).toContainText("cancelled the last approval before submission");
+  await expect(button(phone, "Review request")).toHaveCount(0);
+  await button(phone, "Check next batch").click();
+  await expect(thread(phone, "Storm")).toContainText("Review reply");
+  await expect(button(phone, "Review request")).toBeVisible();
+  await expect(phone.locator("main")).not.toContainText("This message may already be out");
+  await thread(phone, "Storm").click();
+  await expect(phone.locator("main")).toContainText("Accepted message 4");
+  await expect(phone.locator("main")).not.toContainText("Accepted message 5");
   await button(phone, "Pause outreach").click();
   await expect(button(phone, "Resume outreach")).toBeVisible();
   await button(phone, "End outreach").click();
   await button(phone, "End all outreach").click();
   await expect(phone.getByText("Outreach ended", { exact: true })).toBeVisible();
-  expect(requests).toHaveLength(4);
+  expect(requests).toHaveLength(5);
   expect(offsite).toEqual([]);
 });

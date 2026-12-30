@@ -231,7 +231,8 @@ export function Conversation(props: Props) {
   const done = practice && sent.length >= 2;
   const ready = !mail && latest(thread)?.decision === "applied";
   const saved = ready ? savedPrice(thread, props.summary) : undefined;
-  const canWrite = !block && !done && !locked && (!mail || result?.kind === "clarify");
+  const needsCheck = box.mode === "connected" && (!box.cursor || box.more);
+  const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
   const wait = props.busy || busy;
   const [proof, setProof] = useState<Reading>();
@@ -241,6 +242,7 @@ export function Conversation(props: Props) {
       : mail ? "Review follow-up" : "Review request"}<ArrowRight/>
   </button> : null;
   const failed = thread.outgoing[0]?.status === "refused";
+  const cancelled = thread.outgoing[0]?.status === "discarded";
   return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
     <header className="mail-party">
       <div>
@@ -255,6 +257,10 @@ export function Conversation(props: Props) {
     {locked && <div className="mail-warning">Mail is locked. <button className="text-btn" onClick={props.unlock}>Unlock inbox</button></div>}
     {unresolved(thread) && <VerifySubmission {...props}/>}
     {failed && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
+    {cancelled && !thread.closed && <div className="mail-warning">
+      The server cancelled the last approval before submission. {needsCheck
+        ? "Check mail before reviewing a new draft." : "Review the latest terms before writing again."}
+    </div>}
     {thread.withdrawn ? <div className="mail-focus stack">
         <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
       </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>

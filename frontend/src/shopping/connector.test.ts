@@ -107,6 +107,45 @@ it("persists the exact reviewed text before calling approve, never retries a los
   expect(mock.mock.calls.map(([url]) => url)).toEqual(["/api/shopping/prepare", "/api/shopping/approve", "/api/shopping/receipt"]);
 });
 
+it("revokes a preview blocked by new mail only after verifying the same ticket never reached submission", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket))
+    .mockResolvedValueOnce({ ok: false, json: async () => ({ detail: "check_mail" }) })
+    .mockResolvedValueOnce(ok({ ...receipt, status: "prepared" }))
+    .mockResolvedValueOnce(ok({ ...receipt, status: "discarded" }))
+    .mockResolvedValueOnce(ok({ cursor: { ...cursor, uid: 21 }, more: false, messages: [] }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const preview = await api.prepare(plan, id, draftFor(plan, id));
+  const result = await api.submit(plan, preview, async (value) => value);
+  expect(getThread(result, id).outgoing[0].status).toBe("discarded");
+  expect(result.shopping?.more).toBe(true);
+  await expect(api.prepare(result, id, draftFor(result, id))).rejects.toThrow(/check mail/i);
+  const refreshed = await api.check(result);
+  expect(refreshed.plan.shopping?.more).toBe(false);
+  expect(mock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/shopping/prepare", "/api/shopping/approve", "/api/shopping/receipt",
+    "/api/shopping/resolve", "/api/shopping/check",
+  ]);
+  expect(JSON.parse(mock.mock.calls[3][1].body)).toMatchObject({ id: ticket.id, decision: "discard" });
+});
+
+it("never infers failure from a conflict when the matching receipt is still uncertain", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket))
+    .mockResolvedValueOnce({ ok: false, json: async () => ({ detail: "stale_preview" }) })
+    .mockResolvedValueOnce(ok({ ...receipt, status: "submitting" }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const preview = await api.prepare(plan, id, draftFor(plan, id));
+  const result = await api.submit(plan, preview, async (value) => value);
+  expect(getThread(result, id).outgoing[0].status).toBe("unknown");
+  expect(mock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/shopping/prepare", "/api/shopping/approve", "/api/shopping/receipt",
+  ]);
+});
+
+
 it("never submits if local storage conflicts and never trusts another action’s receipt", async () => {
   const plan = setup();
   const mock = vi.fn().mockResolvedValueOnce(ok(ticket)).mockResolvedValueOnce(ok({ ...receipt, id: crypto.randomUUID() }));

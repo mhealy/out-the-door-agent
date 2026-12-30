@@ -242,7 +242,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     {panel === "reply" && open && <AddReply {...common} save={saveIncoming} thread={open} notice={reportNotice}/>}
     {panel === "held" && held[0] && <HeldMail {...common} item={held[0]}/>}
     {panel === "unlock" && <Connect plan={plan} close={close} unlock={async (client, candidate) => {
-      const current = await client.syncStops(candidate, await client.connect());
+      const current = await client.syncStops(candidate, connected ? await client.status() : await client.connect());
       const updated = withControls(candidate, current);
       await save(updated);
       setUnsynced(false);

@@ -187,7 +187,19 @@ export function privateMailbox(original: Plan, key: string) {
       const answer = await post("approve", { id: preview.id, approved: true, mail: preview.mail }, receipt);
       if (answer.id === preview.id && answer.listing_id === listing && answer.message_id === preview.message_id &&
         (answer.status === "refused" || answer.status === "submitted")) result = answer.status;
-    } catch { /* The buyer can check the durable receipt. Never re-submit. */ }
+    } catch (error) {
+      // A stale approval can mean the provider was never contacted, or a
+      // previous request already succeeded. Only cancel a verified preview.
+      // Network loss stays held until the buyer asks to refresh the receipt.
+      if (error instanceof MailError &&
+        ["check_mail", "mail_unavailable", "stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code)) {
+        const current = await reconcile(claimed, listing).catch(() => null);
+        if (current) {
+          const check = error.code === "check_mail" || error.code === "mail_unavailable";
+          return save(check ? changeBox(current, { more: true }) : current);
+        }
+      }
+    }
     return save(updateReceipt(claimed, preview.id, result));
   }
 

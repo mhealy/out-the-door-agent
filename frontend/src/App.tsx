@@ -351,6 +351,7 @@ function Workspace() {
                 ? () => show({ kind: "library" }) : undefined}
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
           {isMail && ShoppingInbox ? <ShoppingInbox plans={plans} selected={personal} focus={selected}
+            addText={(original, listing) => show({ kind: "offer", original, listing, sourceFirst: true })}
             openGarage={() => show({ kind: "library" })}
             storageReady={!library.isPending && !library.error} loading={library.isPending}
             report={personal && !report.error ? report.data : undefined} affected={replies.affected}

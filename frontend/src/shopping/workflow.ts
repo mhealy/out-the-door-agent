@@ -3,7 +3,7 @@ import { coverText, versionCandidate, versionsPending } from "./versions";
 import { archiveOffer } from "../garage/archive";
 import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
-import { planSchema, type Plan } from "../garage/model";
+import { hasQuotePrice, planSchema, type Listing, type Plan } from "../garage/model";
 import {
   addressSchema, controlText, draftSchema, incomingSchema, mailReferences, mentionsOtherCar, otherConversation,
   referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
@@ -11,6 +11,10 @@ import {
 } from "./schema";
 
 export { holdPrice } from "./schema";
+
+export function needsDealerText({ offer: { quote } }: Listing) {
+  return hasQuotePrice(quote) && !quote?.source.trim();
+}
 
 export const now = () => new Date().toISOString();
 export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

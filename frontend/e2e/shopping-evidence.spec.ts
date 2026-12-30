@@ -1,0 +1,82 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./inspection";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
+const dialog = (page: Page) => page.getByRole("dialog");
+
+const written = [
+  "Selling price $24,500.",
+  "Doc fee $225.",
+  "Tax, title and registration $2,400.",
+  "No required add-ons.",
+  "No financing or trade-in required.",
+  "Your cash OTD is $27,125.",
+].join("\n");
+
+async function keepFiguresOnly(page: Page) {
+  await page.goto("/");
+  await button(page, "Use my quotes").click();
+  await field(page, "Purchase name").fill("Shopping for a Civic");
+  await button(page, "Create purchase").click();
+  await field(page, "Dealer name").fill("Sunrise Motors");
+  await field(page, "VIN or stock number (optional)").fill("CS423");
+  await button(page, "Written quote").click();
+  await field(page, "Dealer text (optional)").fill(written);
+  await button(page, "Find figures").click();
+  await button(page, "Use these figures").click();
+  await field(page, "Dealer text (optional)").clear();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+}
+
+test("a manually confirmed price needs its written terms before it can lead a shopping purchase", async ({ page }) => {
+  await keepFiguresOnly(page);
+  await page.goto("/inbox");
+  await expect(page.getByRole("heading", { name: "Start with Shopping for a Civic" })).toBeVisible();
+  await expect(page.locator(".mail-start")).toContainText("Sunrise Motors");
+  await expect(page.locator(".mail-start")).toContainText("dealer text");
+  await field(page, "Shopping email").fill("buyer@shopping.example");
+  await field(page, "Registration ZIP").fill("85004");
+  await button(page, "Start shopping inbox").click();
+  await button(page, "Add dealer").click();
+  await field(page, "Dealer email").fill("sales@sunrise.example");
+  await button(page, "Save contact").click();
+  const summary = page.locator(".mail-comparison");
+  await expect(summary).toContainText("No current cash offers");
+  await expect(summary).not.toContainText("27,125");
+  await expect(summary).toContainText("Sunrise Motors");
+  await expectAccessible(page);
+  await button(page, "View brief").click();
+  await expect(dialog(page)).toContainText("Get written terms");
+  await expect(dialog(page)).not.toContainText("27,125");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(summary).toContainText("No current cash offers");
+  await summary.getByRole("button", { name: /Add dealer text.*Sunrise Motors/ }).click();
+  const source = field(page, "Dealer text");
+  await expect(source).toBeFocused();
+  await expect(field(page, "Selling price")).toHaveValue("24500");
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("Add the dealer text");
+  await source.fill(written + "\nA loan through us is required.");
+  const reviewed = page.getByRole("checkbox", { name: /I reviewed/ });
+  await expect(reviewed).not.toBeChecked();
+  await reviewed.check();
+  await button(page, "Check figures").click();
+  await expect(dialog(page).locator(".issues")).toContainText("A loan through us is required.");
+  // A replacement from the seller still needs separate review.
+  await source.fill(written);
+  await expect(reviewed).not.toBeChecked();
+  await reviewed.check();
+  await button(page, "Check figures").click();
+  await expect(dialog(page)).toContainText("Ready to compare");
+  await button(page, "Save changes").click();
+  await expect(summary).toContainText("$27,125");
+  await expect(summary.getByRole("button", { name: /Add dealer text/ })).toHaveCount(0);
+  await page.reload();
+  await expect(summary).toContainText("One current price");
+  await summary.getByRole("link", { name: "Compare offers" }).click();
+  await expect(page.locator("main")).toContainText("$27,125");
+});

@@ -6,7 +6,7 @@ import {
   MailPlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Square, Unplug, X,
 } from "lucide-react";
 import { Alert, dateTimeText, Modal, money } from "../garage/ui";
-import type { Plan } from "../garage/model";
+import type { Listing, Plan } from "../garage/model";
 import type { Report } from "../garage/api";
 import { uncheckedMail, type Thread } from "./schema";
 import type { Decision } from "./review";
@@ -17,7 +17,7 @@ import { DealerBrief } from "./DealerBrief";
 import { buildBrief } from "./brief";
 import { useReadings } from "./useReadings";
 import {
-  actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar,
+  actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar, needsDealerText,
   pause, pending, resume, stop, unresolved,
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
@@ -29,6 +29,7 @@ import type { FileBatch } from "./documents";
 import { useMailTask } from "./tasks";
 
 type Props = {
+  addText: (item: Listing) => void;
   plan: Plan; report?: Report; save: Save; picker: ReactNode;
   focus: string | null; visit: (id: string) => void; affected: string[]; retryCompare?: () => void;
 };
@@ -63,7 +64,8 @@ function DealerButton({ thread, plan, active, open, decision, error, summary }: 
   </button>;
 }
 
-function ComparisonLink({ plan, summary, loading, retry }: {
+function ComparisonLink({ plan, summary, loading, retry, children }: {
+  children?: ReactNode;
   plan: Plan; summary: CashSummary; loading: boolean; retry?: () => void;
 }) {
   const { best, ranked, gap } = summary;
@@ -80,11 +82,25 @@ function ComparisonLink({ plan, summary, loading, retry }: {
           money(gap.difference / 100) + " below " + gap.higher.dealer + "."}</p>}
       </> : <p>{loading ? "Checking saved prices…" : "No current cash offers yet. Check a written price to add it here."}</p>}
     </div>
+    {children}
     <Link className="text-btn" to={"/compare?plan=" + plan.id}>Compare offers <ArrowRight/></Link>
   </div>;
 }
 
-export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit: select }: Props) {
+function MissingText({ plan, affected, addText, disabled }: Pick<Props, "plan" | "affected" | "addText"> & { disabled: boolean }) {
+  const missing = plan.listings.filter((item) => needsDealerText(item) && !affected.includes(item.offer.id));
+  if (!missing.length) return null;
+  const actions = missing.map((item) => <button key={item.offer.id} className="text-btn" disabled={disabled}
+    onClick={() => addText(item)}>Add dealer text · {item.dealer} · {item.offer.reference || item.vehicle} <ArrowRight/></button>);
+  return <div className="mail-missing">
+    {missing.length === 1 ? actions : <details>
+      <summary>{missing.length} prices need dealer text</summary>
+      {actions}
+    </details>}
+  </div>;
+}
+
+export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit: select, addText }: Props) {
   const box = mailbox(plan);
   const { threads } = box;
   const readings = useReadings(plan);
@@ -299,6 +315,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         {addButton}
         <button className="btn ghost" disabled={busy} onClick={() => present("several")}>Add several dealers</button>
       </div>}
+      <MissingText plan={plan} affected={affected} addText={addText} disabled={busy}/>
       <Link className="text-btn" to={"/search?plan=" + plan.id}>Find cars <ArrowRight/></Link>
     </section> : <div className="mail-grid">
       <div className="mail-side">
@@ -320,7 +337,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
               active={thread === open} plan={plan} open={() => visit(thread.listingId)}/>)}
           </div>
         </section>
-        <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}/>
+        <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}>
+          <MissingText plan={plan} affected={affected} addText={addText} disabled={busy}/>
+        </ComparisonLink>
       </div>
       <Conversation key={open.listingId} heading={heading} visit={visit} plan={plan} files={files} saveIncoming={saveIncoming} thread={open} api={api} canSend={!!connection?.canSend}
         summary={summary} checking={!report && !retryCompare} nextReview={!!next && needsAttention(plan, next, summary)}

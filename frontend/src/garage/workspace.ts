@@ -17,7 +17,7 @@ export type Panel =
   | { kind: "archived"; original: Plan }
   | { kind: "inbox" }
   | { kind: "quick"; original: Plan; incoming?: Incoming; replyTo?: ReplyTarget; ad?: boolean }
-  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; revision?: boolean; reply?: Entry }
+  | { kind: "offer"; original: Plan; listing?: Listing; quote?: boolean; sourceFirst?: boolean; revision?: boolean; reply?: Entry }
   | { kind: "details" | "verify" | "draft" | "archive" | "remove" | "reply" | "relink" | "retire"; original: Plan; entry: Entry;
       priceMatch?: { id: string; total: string } };
 
@@ -80,6 +80,7 @@ export function primaryAction(issues: Check["issues"]) {
     addons: "Check required add-ons",
     credit: "Confirm discounts",
     finance_terms: "Check the borrowing requirements",
+    missing_source: "Add the dealer text",
     source: "Check numbers against the quote",
     unassigned: "Check unexplained amounts",
     identity: "Check the vehicle",

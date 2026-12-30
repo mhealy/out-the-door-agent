@@ -25,8 +25,8 @@ function textProblem(text: string, order: boolean) {
 
 // File, photo and text editing are on-device. Only the quote-specific
 // controls outside this component can ask for a server reading.
-export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy, children, inbox, attachments }: {
-  purpose: "quote" | "quick" | "order" | "mail"; source: string;
+export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, busy, setBusy, children, inbox, attachments }: {
+  purpose: "quote" | "quick" | "order" | "mail" | "shopping"; source: string; sourceFirst?: boolean;
   attachments?: { index: number; file: File }[];
   inbox?: () => void;
   onText: (text: string) => void; onReset: () => void;
@@ -37,6 +37,11 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
   const instant = purpose === "quick";
   const mail = purpose === "mail";
   const textBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!sourceFirst) return;
+    textBox.current?.focus({ preventScroll: true });
+    textBox.current?.scrollIntoView({ block: "center" });
+  }, [sourceFirst]);
   const top = order ? null : replyAtTop(source);
   const [thread, setThread] = useState<{ original: string; kept: string } | null>(null);
   const [rejected, setRejected] = useState(false);
@@ -146,7 +151,9 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected} order={order}
       dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
     {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the original.</p>}
-    <label className="field">{order ? "Order text" : mail ? "Attachment text" : instant ? "Dealer text" : "Dealer text (optional)"}
+    {purpose === "shopping" && <p className="hint">Keep the complete price and conditions for this car.
+      You can save figures on their own. Add the dealer text to compare them.</p>}
+    <label className="field">{order ? "Order text" : mail ? "Attachment text" : purpose === "quote" ? "Dealer text (optional)" : "Dealer text"}
       <textarea ref={textBox} rows={instant || order ? 7 : 5} autoComplete="off" spellCheck={false}
         placeholder={order ? "Paste itemized prices or scan the order." :
         mail ? "Read the file above or paste its prices and conditions here." : instant

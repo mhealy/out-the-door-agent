@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { ArrowRight, CarFront, ChevronDown, Inbox, Mail, ShieldCheck, Sparkles } from "lucide-react";
-import { blankPlan, exampleId, type Plan } from "../garage/model";
+import { blankPlan, exampleId, type Listing, type Plan } from "../garage/model";
 import type { Report } from "../garage/api";
 import { Alert, Pending } from "../garage/ui";
-import { beginShopping } from "./workflow";
+import { beginShopping, needsDealerText } from "./workflow";
 import { practicePurchase } from "./practice";
 import { useMailTask } from "./tasks";
 import type { Save } from "./connector";
@@ -12,6 +12,7 @@ import { Board } from "./Board";
 import "./shopping.css";
 
 type Props = {
+  addText: (plan: Plan, listing: Listing) => void;
   plans: Plan[]; selected?: Plan; focus: string | null; openGarage: () => void;
   storageReady: boolean; loading: boolean; save: Save; report?: Report; affected: string[]; retryCompare?: () => void;
 };
@@ -56,7 +57,7 @@ export default function ShoppingInbox(props: Props) {
 
   if (selected?.shopping) {
     return <Board key={selected.id} plan={selected} picker={picker} save={props.save} focus={props.focus}
-      affected={props.affected} retryCompare={props.retryCompare}
+      addText={(item) => props.addText(selected, item)} affected={props.affected} retryCompare={props.retryCompare}
       report={props.report} visit={(id) => void navigate(inboxPath(selected, id), { replace: true, preventScrollReset: true })}/>;
   }
   return <section className="mail-page">
@@ -78,6 +79,7 @@ function Setup({ plan, disabled, start }: {
   const [address, setAddress] = useState("");
   const [zip, setZip] = useState(() => plan?.location.match(/\b\d{5}\b/)?.[0] ?? "");
   const { busy, error, run } = useMailTask();
+  const missing = plan?.listings.filter(needsDealerText) ?? [];
 
   return <div className="mail-setup">
     <form className="mail-card mail-start stack" onSubmit={(e) => {
@@ -90,6 +92,10 @@ function Setup({ plan, disabled, start }: {
       <div className="mail-symbol"><Inbox size={25}/></div>
       <h2>{plan ? "Start with " + plan.name : "Bring your dealer replies together"}</h2>
       <p>Get a draft for each car, see what’s missing from a quote and compare the cash prices you’ve checked.</p>
+      {missing.length > 0 && <p className="mail-warning">
+        Your figures stay saved. Once you start an inbox, prices need dealer text to enter the comparison.
+        {" "}Add it for {missing[0].dealer}{missing.length > 1 && " and " + (missing.length - 1) + " more"} when you’re ready.
+      </p>}
       <fieldset disabled={disabled || busy} className="stack">
         {!plan && <label className="field">Purchase name
           <input value={name} placeholder="My next car" required maxLength={120} onChange={(e) => setName(e.target.value)}/>

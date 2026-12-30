@@ -7,7 +7,7 @@ import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
-  actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
+  actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, latest, mailbox, matchingCar, needsDealerText, pending, sendBlock, unresolved,
 } from "./workflow";
 
 type Focus = "check" | "write" | "current" | "waiting" | "closed";
@@ -71,7 +71,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   if (unresolved(thread)) return { focus: "check", action: "Verify submission",
     detail: "Check the receipt before sending anything else. Do not send another copy." };
   if (thread.withdrawn) return { focus: "closed", action: "Retired", detail: "Out of comparison. Contact ended." };
-  if (!matchingCar(plan, thread)) return { focus: "closed", action: "Listing changed",
+  const current = matchingCar(plan, thread);
+  if (!current) return { focus: "closed", action: "Listing changed",
     detail: "Check the original car in My garage before using these messages." };
   if (uncheckedMail(box)) return { focus: "check", action: "Check remaining mail",
     detail: "Finish checking the original mailbox before relying on this price." };
@@ -107,6 +108,9 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     return { focus: "current", action: "Reviewed cash quote", detail, amount: saved.check.calculated_total ?? undefined,
       through: saved.check.valid_through };
   }
+  if (needsDealerText(current)) return {
+    focus: "check", action: "Get written terms", detail: "Add the original dealer text to check the saved price and conditions.",
+  };
   if (latest(thread)?.decision === "applied") return { focus: "check", action: "Recheck the quote",
     detail: "A saved price needs a current comparison. Check its date and terms." };
   if (thread.closed || box.phase === "stopped") return { focus: "closed", action: "Contact ended", detail: "No further outreach." };

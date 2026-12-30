@@ -153,6 +153,9 @@
 .mail-comparison {
   border-radius: 17px; background: #0a433c; color: white; padding: 22px; display: grid; gap: 14px;
 }
+.mail-missing { min-width: 0; max-width: 100%; }
+.mail-missing .text-btn { text-align: left; overflow-wrap: anywhere; white-space: normal; }
+.mail-missing summary { cursor: pointer; font-size: 14px; text-decoration: underline; }
 .mail-comparison .mail-eyebrow { color: #aceaD7; font-size: 11px; }
 .mail-comparison strong { font-size: 31px; font-weight: 700; letter-spacing: -.04em; margin-top: 6px; display: block; }
 .mail-comparison p { color: #def3e9; margin-top: 6px; font-size: 14px; }

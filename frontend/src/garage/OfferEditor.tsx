@@ -208,7 +208,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         </fieldset>
         {!withQuote ? <p className="hint">Track the listing now. You can request an itemized price and add the reply later.</p> :
           <>
-            <QuoteSource listing={worksheet} onText={(source) => changeQuote({ source })} onApply={(next) => replace(next)}
+            <QuoteSource listing={worksheet} shopping={!!original.shopping} sourceFirst={panel.sourceFirst} onText={(source) => changeQuote({ source })} onApply={(next) => replace(next)}
               busy={disabled} setBusy={setBusy} />
             {untouchedRevision && !!quote.source.trim() && <p className="example-note">
               No new price on the worksheet. Find or enter a selling price or total before saving.

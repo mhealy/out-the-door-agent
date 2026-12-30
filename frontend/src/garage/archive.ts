@@ -1,4 +1,4 @@
-import { holdPrice, relatedMail } from "../shopping/schema";
+import { holdPrice, mentionsOtherCar, relatedMail } from "../shopping/schema";
 import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
 
 // Move the original listing intact. In particular, don't change its quote
@@ -20,11 +20,14 @@ export function archiveOffer(plan: Plan, id: string, reason: ArchiveReason, at =
 export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
   const kept = new Set(copy.shopping?.held.map((item) => item.message.id));
   const dropped = original.shopping?.held.filter(({ message, dismissed }) => !dismissed && !kept.has(message.id)) || [];
+  const removed = original.shopping?.threads.filter((thread) =>
+    !copy.shopping?.threads.some((t) => t.listingId === thread.listingId)) || [];
   function recheck(item: Listing): Listing {
     const id = item.offer.id;
     const thread = original.shopping?.threads.find((t) => t.listingId === id);
     if (!thread || !holdPrice(original, id)) return item;
-    if (holdPrice(copy, id) && !dropped.some(({ message }) => relatedMail(message, thread))) return item;
+    if (holdPrice(copy, id) && !dropped.some(({ message }) => relatedMail(message, thread)) &&
+      !removed.some((source) => mentionsOtherCar(source, thread))) return item;
     const { quote } = item.offer;
     return {
       ...item,

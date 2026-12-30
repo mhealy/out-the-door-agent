@@ -318,7 +318,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         </section>
         <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}/>
       </div>
-      <Conversation key={open.listingId} heading={heading} plan={plan} files={files} saveIncoming={saveIncoming} thread={open} api={api} canSend={!!connection?.canSend}
+      <Conversation key={open.listingId} heading={heading} visit={visit} plan={plan} files={files} saveIncoming={saveIncoming} thread={open} api={api} canSend={!!connection?.canSend}
         summary={summary} checking={!report && !retryCompare} nextReview={!!next && needsAttention(plan, next, summary)}
         save={save} notice={reportNotice} add={() => present("reply")} unlock={() => present("unlock")} busy={busy}
         end={(retire) => present(retire ? "retire" : "close")} next={next ? () => visit(next.listingId) : undefined}/>

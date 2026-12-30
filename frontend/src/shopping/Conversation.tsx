@@ -24,7 +24,7 @@ import { versionsPending } from "./versions";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
 import { aiPreview, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
-import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
+import { mentionsOtherCar, otherConversation, uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { AddressEdit } from "./AddressEdit";
 import { useMailTask } from "./tasks";
 import {
@@ -78,7 +78,7 @@ function HistoryList({ thread }: { thread: Thread }) {
 type Props = {
   plan: Plan; thread: Thread; api?: PrivateMailbox; canSend: boolean; save: Save;
   notice: (text: string) => void; add: () => void; end: (retire: boolean) => void;
-  heading: React.RefObject<HTMLHeadingElement | null>;
+  heading: React.RefObject<HTMLHeadingElement | null>; visit: (id: string) => void;
   unlock: () => void; busy: boolean; next?: () => void;
   summary: CashSummary; checking: boolean; nextReview: boolean;
   files: FileBatch; saveIncoming: Save;
@@ -225,6 +225,16 @@ export function Conversation(props: Props) {
   const timing = ready ? props.summary.timing.get(id) : undefined;
   const needsCheck = uncheckedMail(box);
   const held = concerns(box, thread).length > 0;
+  const source = otherConversation(box, thread);
+  const affected = box.threads.filter((other) => mentionsOtherCar(thread, other));
+  const linked = source && <button disabled={props.busy || busy} className="btn ghost" onClick={() => props.visit(source.listingId)}>
+    Check reply from {source.dealer}<ArrowRight/>
+  </button>;
+  const alsoOnHold = affected.length ? <div className="mail-warning stack">
+    <strong>Also on hold</strong>
+    {affected.map((other) => <b key={other.listingId}>{other.dealer} · {other.reference}</b>)}
+    <p>A reply here mentions another car. Verify which car it’s about and save any changes in the right conversation first.</p>
+  </div> : null;
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
   const wait = props.busy || busy;
@@ -256,6 +266,7 @@ export function Conversation(props: Props) {
     </header>
     {locked && <div className="mail-warning">Mail is locked. <button className="text-btn" onClick={props.unlock}>Unlock inbox</button></div>}
     {unresolved(thread) && <VerifySubmission {...props}/>}
+    {alsoOnHold}
     {failed && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
     {cancelled && !thread.closed && <div className="mail-warning">
       The server cancelled the last approval before submission. {needsCheck
@@ -302,6 +313,11 @@ export function Conversation(props: Props) {
         <h3>{needsCheck ? "Check remaining mail" : "Price on hold"}</h3>
         <p>{needsCheck ? "Later messages can change the offer. Finish checking your inbox first." :
           "A held message could affect this offer. Check the sender and terms before using the saved price."}</p>
+      </section> : source ? <section className="mail-focus stack is-held">
+        <h3>Check the stock number</h3>
+        <p>A message from {source.dealer} mentions {thread.reference}.
+          This price and new outreach are on hold until you check both conversations.</p>
+        {linked}
       </section> : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
       : timing ? <section className="mail-focus stack is-held">
         <h3>Confirm the deadline</h3>
@@ -337,7 +353,8 @@ export function Conversation(props: Props) {
         {compose}
       </section>}
     {mail?.fileReview && !filesPending(mail) && fileButton}
-    {block && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+    {mail && linked}
+    {block && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
     {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
     {error && <Alert>{error}</Alert>}
@@ -361,6 +378,7 @@ export function Conversation(props: Props) {
     {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">
+        {alsoOnHold}
         <p>Only continue if this message doesn’t change the car, price, availability or conditions. The saved price may return to the ranking.</p>
         <Original mail={mail}/>
         {error && <Alert>{error}</Alert>}
@@ -369,7 +387,7 @@ export function Conversation(props: Props) {
         <button disabled={busy} className="btn ghost" onClick={close}>Back</button>
         <button disabled={busy} className="btn primary" onClick={() => void run(async () => {
           await save(markAside(plan, id, mail.id)); close();
-        })}>No change to the offer</button>
+        })}>{alsoOnHold ? "No changes to these offers" : "No change to the offer"}</button>
       </footer>
     </Modal>}
   </article>;

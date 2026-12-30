@@ -38,6 +38,45 @@ async function review(page: Page) {
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
 
+test("a crossed stock number pauses both sellers and opens the actual reply before either price can return", async ({ page }) => {
+  await start(page);
+  const offer = (stock: string, price: string) => [
+    "Stock " + stock + ". ZIP 85004.", "Selling price $" + price + ",000", "Doc fee $350",
+    "Sales tax $1,875", "Title and registration $175", "Out the door $" + (Number(price) + 2) + ",400",
+    "No required add-ons. No dealer financing or trade-in required.",
+  ].join("\n");
+  for (const [name, stock, price] of [["East", "QT-170", "30"], ["West", "QT-17", "31"]]) {
+    await add(page, name + " Motors", "2027 Alder Cove", stock);
+    await paste(page, offer(stock, price));
+    await review(page);
+  }
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await paste(page, "Stock QT-170 sold. Can we talk about another car?");
+  await expect(page.locator(".mail-focus > div > h3")).toHaveText("Check the car");
+  await expect(page.getByRole("button", { name: "Retire offer" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
+  await expect(open(page, "East Motors")).toContainText("Check stock number");
+  await open(page, "East Motors").click();
+  await page.reload();
+  await expect(page.locator(".mail-party")).toContainText("QT-170@dealer.example");
+  await expect(page.getByRole("button", { name: "Review final ask" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await click(page, "Check reply from West Motors");
+  await expect(page.locator(".mail-party h2")).toBeFocused();
+  await expect(page.locator(".mail-party")).toContainText("QT-17@dealer.example");
+  await expect(page.locator(".mail-thread")).toContainText("East Motors · QT-170");
+  await click(page, "Keep current terms");
+  await expect(dialog(page)).toContainText("East Motors · QT-170");
+  await expect(dialog(page)).toContainText("Stock QT-170 sold.");
+  await expectAccessible(page);
+  await click(page, "Back");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
+  await click(page, "Keep current terms");
+  await click(page, "No changes to these offers");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await expect(page.locator(".mail-comparison")).toContainText("Lowest of 2");
+});
+
 test("a copied request offers the top reply before drafting a follow-up and keeps the complete email", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

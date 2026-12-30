@@ -131,7 +131,7 @@ const references = new WeakMap<IncomingMail, string[]>();
 export function mailReferences(message: IncomingMail) {
   const cached = references.get(message);
   if (cached) return cached;
-  const refs = mentionedReferences([message.subject, message.body, message.alternative].join("\n"));
+  const refs = mentionedReferences([message.subject, message.body, message.alternative, message.fileReview?.text].join("\n"));
   references.set(message, refs);
   return refs;
 }
@@ -143,10 +143,23 @@ export function relatedMail(message: IncomingMail, thread: Thread) {
     mailReferences(message).includes(thread.reference);
 }
 
+// A known address identifies a conversation, not every stock named in it.
+// Keep the message with its sender. Another price is held only for a
+// different, explicitly labeled reference while that reply is outstanding.
+export function mentionsOtherCar(source: Thread, other: Thread) {
+  return source.reference !== other.reference && source.messages.some((mail) =>
+    mail.decision === "pending" && mailReferences(mail).includes(other.reference));
+}
+
+export function otherConversation(box: Shopping, thread: Thread) {
+  return box.threads.find((source) => mentionsOtherCar(source, thread));
+}
+
 export function holdPrice(plan: Plan, id: string) {
   const box = plan.shopping;
   const thread = box?.threads.find((item) => item.listingId === id);
   if (!thread || !box) return false;
   return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
+    !!otherConversation(box, thread) ||
     box.held.some(({ message, dismissed, reason }) => !dismissed && (reason === "unreadable" || relatedMail(message, thread)));
 }

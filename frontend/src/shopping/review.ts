@@ -9,7 +9,7 @@ import { needsOnlyReview, readReport, type Check } from "../garage/review";
 import { request } from "../garage/transport";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
-import { uncheckedMail, type Thread, type IncomingMail } from "./schema";
+import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionsPending } from "./versions";
 import { topReply } from "./replyHistory";
@@ -138,6 +138,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const issues = check.issues.filter((item) => item.code !== "review");
   const codes = issues.map(({ code }) => code);
   const ids = mentionedReferences(quote.source);
+  const other = otherConversation(box, thread);
+  if (other) return hold("Check the stock number",
+    "A reply from " + other.dealer + " mentions this car. Check both conversations before continuing.");
+  if (ids.some((id) => id !== key) || (reading.reference && referenceKey(reading.reference) !== key)) {
+    return hold("Check the car", "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.");
+  }
   if (soldCar.test(quote.source) || issues.some(({ code, excerpts }) => code === "unconfirmed" &&
     excerpts?.some((text) => withdrawal.test(text)))) return {
     kind: "withdrawn", title: "This offer may be gone",
@@ -160,8 +166,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (personal.test(words) || commitment.test(words) || check.deposit_request) {
     return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
   }
-  if (codes.includes("identity") || ids.some((id) => id !== key) ||
-    (reading.reference && referenceKey(reading.reference) !== key) || vinWarning(key, thread.vehicle)) {
+  if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
   }
   if ([...quote.source.matchAll(registration)]

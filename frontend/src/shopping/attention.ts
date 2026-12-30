@@ -7,7 +7,7 @@ import { checkTiming, decide, evidence, namesStock, replyBody, type Decision, ty
 import { topReply } from "./replyHistory";
 import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
-import { uncheckedMail, type Thread } from "./schema";
+import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import { awaiting, concerns, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
 
 function sameSource(thread: Thread, source: string) {
@@ -81,6 +81,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   const box = mailbox(plan);
   if (uncheckedMail(box)) return "Check remaining mail";
   if (concerns(box, thread).length) return "Review held mail";
+  if (otherConversation(box, thread)) return "Check stock number";
   if (awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "sequence") return "Check replies";

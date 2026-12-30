@@ -5,8 +5,9 @@ import { reviewOffers } from "../garage/paymentOptions";
 import { restoreSelection } from "../garage/privacy";
 import { archiveOffer, removeArchivedOffer, removeOffer, restoreOffer } from "../garage/archive";
 import {
-  addContact, beginShopping, capture, checkEarlier, closeSeller, dismissHeld, draftFor, holdPrice, logOutgoing,
-  markAside, markWithdrawn, matchHeld, matchSuggestion, pause, recordDraft, resume, setDecision, stop, updateReceipt,
+  addContact, beginShopping, capture, checkEarlier, closeSeller, dismissHeld, draftFor, getThread, holdPrice, logOutgoing,
+  markAside, markWithdrawn, matchHeld, matchSuggestion, pause, recordDraft, resume, reviewFiles, sendBlock,
+  setDecision, stop, updateReceipt,
 } from "./workflow";
 import { canCorrectEmail, correctEmail } from "./addresses";
 import { withControls } from "./connector";
@@ -259,6 +260,40 @@ it("holds prices until the last mailbox batch and clearance of any unreadable it
     }
     expect(holdPrice(caughtUp, "west")).toBe(false);
     expect(holdPrice(dismissHeld(unknown, bad.id), "west")).toBe(false);
+  });
+
+  it("also pauses the named car when a saved contact replies about a different purchase listing", () => {
+    const other = { ...listing, dealer: "East", offer: { ...listing.offer, id: "east", reference: "QT-170" } };
+    const both = addContact({ ...setup(), listings: [listing, other] }, "east", "east@dealer.example");
+    for (const patch of [
+      { subject: "Update for stock QT-170" }, { body: "Stock QT-170 sold yesterday." },
+      { alternative: "Stock QT-170 now costs more." }, { attachments: 1 },
+    ]) {
+      const mail = letter(patch);
+      let plan: Plan = capture(both, [mail]).plan;
+      if (mail.attachments) {
+        expect(holdPrice(plan, "east")).toBe(false);
+        plan = reviewFiles(plan, "west", mail.id, "Only with dealer financing on stock QT-170.");
+      }
+      expect(holdPrice(plan, "east")).toBe(true);
+      expect(holdPrice(plan, "west")).toBe(true);
+      expect(reviewOffers(plan).map((o) => o.quote?.reviewed)).toEqual([false, false]);
+      expect(getThread(plan, "east").messages).toHaveLength(0);
+      expect(getThread(plan, "west").messages[0].id).toBe(mail.id);
+      expect(sendBlock(plan, getThread(plan, "east"))).toMatch(/West Motors/);
+      expect(getThread(plan, "east").recipient).toBe("east@dealer.example");
+      expect(holdPrice(readBackup(backup(plan)), "east")).toBe(true);
+      expect(removeOffer(plan, "west").listings[0].offer.quote?.reviewed).toBe(false);
+      expect(holdPrice(markAside(plan, "west", mail.id), "east")).toBe(false);
+    }
+    // A partial reference, a different unrelated code or the same stock
+    // number used by two dealers is not evidence of a mix-up.
+    for (const text of ["Stock QT-17.", "Stock QT-1701.", "Stock AB123", "QT-170"]) {
+      expect(holdPrice(capture(both, [letter({ body: text })]).plan, "east")).toBe(false);
+    }
+    const twin = addContact({ ...setup(), listings: [listing, { ...other,
+      offer: { ...other.offer, reference: "QT-17" } }] }, "east", "east@dealer.example");
+    expect(holdPrice(capture(twin, [letter()]).plan, "east")).toBe(false);
   });
 
   it("a stranger naming the exact stock pauses its price and outreach pending review, never routes mail", () => {

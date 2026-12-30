@@ -5,7 +5,8 @@ import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
-  addressSchema, controlText, draftSchema, incomingSchema, mailReferences, referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
+  addressSchema, controlText, draftSchema, incomingSchema, mailReferences, mentionsOtherCar, otherConversation,
+  referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
 } from "./schema";
 
@@ -357,6 +358,9 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (unresolved(thread)) return "Check whether your previous message went out before writing again.";
   if (concerns(box, thread).length) return "Review the held mail first.";
   if (box.more) return "Check the rest of your mail before replying.";
+  const other = otherConversation(box, thread);
+  if (other) return "Check the reference to this car in the reply from " + other.dealer + ".";
+  if (box.threads.some((target) => mentionsOtherCar(thread, target))) return "Check the other stock number in this conversation.";
   const incoming = pending(thread);
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";

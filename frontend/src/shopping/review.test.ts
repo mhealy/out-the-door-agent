@@ -339,6 +339,30 @@ it("holds identity, location, attachments, changed text and commitments even if 
   expect(() => keepPrice(plan, thread.listingId, changed)).toThrow();
 });
 
+it("keeps both prices out of the brief when a known dealer reports the other stock sold", () => {
+  const { plan, thread, mail } = exercise();
+  const other = plan.shopping!.threads[1];
+  mail.body = "Stock LV761 sold this morning.";
+  const price = reading(thread, mail);
+  expect(decide(plan, thread, price)).toMatchObject({ kind: "hold", title: "Check the car" });
+  expect(holdPrice(plan, other.listingId)).toBe(true);
+  expect(sellerStatus(plan, other)).toBe("Check stock number");
+  expect(draftQueue(plan, [price]).map((item) => item.listingId)).toEqual([plan.shopping!.threads[2].listingId]);
+  const day = now().slice(0, 10);
+  const brief = buildBrief(plan, cashSummary(plan, [], []), [price], day);
+  expect(brief.rows.find((row) => row.id === other.listingId)).toMatchObject({ action: "Check stock number", focus: "check" });
+  expect(JSON.stringify(brief)).not.toMatch(/sold this morning/);
+  expect(decide(plan, thread, price).question).toBeUndefined();
+  const sent = capture(plan, [{ ...mail, id: crypto.randomUUID(), messageId: "<different@dealer.example>",
+    sender: other.recipient, inReplyTo: undefined, subject: "Quote LV761", body: "Stock LV761. Out the door $29,990." }]).plan;
+  const east = getThread(sent, other.listingId);
+  const fresh = reading(east, latest(east)!);
+  expect(decide(sent, east, fresh).kind).toBe("hold");
+  expect(() => keepPrice(sent, east.listingId, fresh)).toThrow();
+  const cleared = markAside(sent, thread.listingId, mail.id);
+  expect(decide(cleared, getThread(cleared, east.listingId), fresh).kind).toBe("review");
+});
+
 it("treats a sold vehicle differently from a warranty or another color sold separately", () => {
   const { plan, mail, thread } = exercise();
   for (const wording of ["Not sold. It’s still here.", "Sold as-is, no warranty.",

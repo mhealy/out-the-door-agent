@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight, ChevronRight, CircleAlert, Columns3, Inbox, LockKeyhole, MailCheck,
@@ -41,10 +41,21 @@ function DealerButton({ thread, plan, active, open, decision, error, summary }: 
   const name = thread.dealer.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const color = thread.dealer.charCodeAt(0) % 4;
   const flag = needsAttention(plan, thread, summary);
-  return <button className={"mail-dealer" + (active ? " current" : "")}
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const item = button.current;
+    const rail = item?.parentElement;
+    if (!active || !item || !rail || rail.clientWidth >= rail.scrollWidth) return;
+    // Move just the horizontal list, without scrolling the full page on load.
+    const middle = item.offsetLeft + item.offsetWidth / 2;
+    rail.scrollLeft = middle - rail.clientWidth / 2;
+  }, [active, status, plan.shopping?.threads.length]);
+  return <button ref={button} className={"mail-dealer" + (active ? " current" : "")}
     aria-pressed={active} onClick={open}>
     <span className={"mail-monogram tone-" + color} aria-hidden>{name}</span>
-    <span><b><span className="sr-only">Open </span>{thread.dealer}</b><small>{thread.reference}</small>
+    <span><b><span className="sr-only">Open </span>{thread.dealer}</b>
+      <small>{active && <ArrowRight className="mail-selected" size={14} strokeWidth={3} aria-hidden/>}
+        {thread.reference}</small>
       <span className={"mail-state" + (flag ? " attention" : "")}>{status}</span>
     </span><ChevronRight size={17} aria-hidden/>
   </button>;
@@ -71,7 +82,7 @@ function ComparisonLink({ plan, summary, loading, retry }: {
   </div>;
 }
 
-export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit }: Props) {
+export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit: select }: Props) {
   const box = mailbox(plan);
   const { threads } = box;
   const readings = useReadings(plan);
@@ -82,6 +93,26 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const open = threads.find((t) => t.listingId === (focus || start)) || threads[0];
   const chosen = !!focus && !threads.some((t) => t.listingId === focus) && plan.listings.some((v) => v.offer.id === focus);
   const [panel, show] = useState<Panel | undefined>(() => chosen && !practice && box.phase === "active" ? "dealer" : undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [destination, target] = useState("");
+  function visit(id: string) {
+    target(id);
+    select(id);
+  }
+
+  // Wait for both the route change and the native dialog's focus restoration.
+  // Background price checks or newly arrived mail must never steal focus.
+  useLayoutEffect(() => {
+    const node = heading.current;
+    if (!destination || destination !== open?.listingId || !node || panel) return;
+    target("");
+    node.focus({ preventScroll: true });
+    const position = node.getBoundingClientRect();
+    if (position.top < 16 || position.bottom > window.innerHeight * .65) {
+      node.scrollIntoView({ block: "center" });
+    }
+  }, [destination, open?.listingId, panel]);
+
   const [snapshot, remember] = useState(plan.revision);
   const [connection, setConnection] = useState<{ api: PrivateMailbox; canSend: boolean }>();
   // At most one file-bearing batch in memory. No binary data in IndexedDB,
@@ -286,7 +317,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         </section>
         <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}/>
       </div>
-      <Conversation key={open.listingId} plan={plan} files={files} saveIncoming={saveIncoming} thread={open} api={api} canSend={!!connection?.canSend}
+      <Conversation key={open.listingId} heading={heading} plan={plan} files={files} saveIncoming={saveIncoming} thread={open} api={api} canSend={!!connection?.canSend}
         summary={summary} checking={!report && !retryCompare} nextReview={!!next && needsAttention(plan, next, summary)}
         save={save} notice={reportNotice} add={() => present("reply")} unlock={() => present("unlock")} busy={busy}
         end={(retire) => present(retire ? "retire" : "close")} next={next ? () => visit(next.listingId) : undefined}/>

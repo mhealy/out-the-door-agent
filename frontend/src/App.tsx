@@ -158,14 +158,17 @@ function Workspace() {
     void navigate("/", { replace: true, state: null });
   }, [pathname, state, library.isPending, personal, navigate]);
 
+  // A dealer switch stays in the same inbox. Let the chosen conversation
+  // keep focus instead of jumping back to the account controls.
+  const pageSearch = isMail ? explicitId || "" : search;
   useEffect(() => {
     window.scrollTo(0, 0);
-    const checking = isContract || (pathname === "/visit" && new URLSearchParams(search).get("step") === "loan");
+    const checking = isContract || (pathname === "/visit" && new URLSearchParams(pageSearch).get("step") === "loan");
     const name = isAgent ? "Agent demo" : isTrade ? "Trade in or sell?" : checking ? "Loan contract" : isDiscount ? "Dealer discount" :
       pathname === "/visit" ? "Dealer visit" :
       pages.find((item) => item.path === pathname)?.name ?? "Garage";
     document.title = `${name} · OutTheDoor`;
-  }, [pathname, isAgent, isContract, isDiscount, isTrade, search]);
+  }, [pathname, isAgent, isContract, isDiscount, isTrade, pageSearch]);
 
   useEffect(() => {
     if (!notice) return;

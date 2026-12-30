@@ -77,6 +77,7 @@ function HistoryList({ thread }: { thread: Thread }) {
 type Props = {
   plan: Plan; thread: Thread; api?: PrivateMailbox; canSend: boolean; save: Save;
   notice: (text: string) => void; add: () => void; end: (retire: boolean) => void;
+  heading: React.RefObject<HTMLHeadingElement | null>;
   unlock: () => void; busy: boolean; next?: () => void;
   summary: CashSummary; checking: boolean; nextReview: boolean;
   files: FileBatch; saveIncoming: Save;
@@ -240,7 +241,7 @@ export function Conversation(props: Props) {
   return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
     <header className="mail-party">
       <div>
-        <h2>{thread.dealer}</h2>
+        <h2 ref={props.heading} tabIndex={-1}>{thread.dealer}</h2>
         <p>{thread.vehicle} · <b>{thread.reference}</b></p>
         <p className="hint">{thread.recipient}{" "}
           <AddressEdit plan={plan} id={id} api={api} disabled={wait} save={save} notice={notice}/>

@@ -38,6 +38,44 @@ async function review(page: Page) {
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
 
+test("high contrast and keyboard navigation keep the chosen stock, dealer and focus together", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await start(page);
+  for (const [name, stock] of [["Lakeside West", "QW777"], ["Lakeside East", "QE701"], ["Canyon Motors", "CA880"]]) {
+    await add(page, name, "2027 Alder Cove", stock);
+  }
+  const east = open(page, "Lakeside East");
+  await east.focus();
+  await page.keyboard.press("Enter");
+  await expect(east).toHaveAttribute("aria-pressed", "true");
+  const selected = page.locator(".mail-dealer[aria-pressed=true]");
+  const heading = page.locator(".mail-party h2");
+  await expect(heading).toHaveText("Lakeside East");
+  await expect(heading).toBeFocused();
+  await expect(selected.locator("small")).toBeVisible();
+  await expect(selected).toContainText("QE701");
+  await expect(selected.locator(".mail-selected")).toBeVisible();
+  await expect(page.locator(".mail-dealer[aria-pressed=false] .mail-selected")).toHaveCount(0);
+  await add(page, "North Valley Motors", "2027 Alder Cove", "NO475");
+  await add(page, "Park Avenue Motors", "2027 Alder Cove", "PA221");
+  await expect(selected).toContainText("PA221");
+  const chooseNext = page.getByRole("button", { name: "Next dealer", exact: true });
+  await chooseNext.focus();
+  await page.keyboard.press("Space");
+  await expect(heading).toHaveText("Lakeside West");
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await expect(selected).toContainText("QW777");
+  await expect(selected).toBeInViewport({ ratio: 0.97 });
+  await click(page, "View brief");
+  await dialog(page).getByRole("button", { name: /Park Avenue Motors/ }).click();
+  await expect(heading).toHaveText("Park Avenue Motors");
+  await expect(heading).toBeFocused();
+  await expect(selected).toBeInViewport({ ratio: 0.97 });
+  await expect(selected.locator("small")).toHaveText("PA221");
+  await expectAccessible(page);
+});
+
 test("saved writing survives a new reply as a reference outside the follow-up and its approval", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

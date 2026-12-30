@@ -7,7 +7,7 @@ import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
-  actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, latest, mailbox, matchingCar, needsDealerText, pending, sendBlock, unresolved,
+  actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, latest, mailbox, matchingCar, needsDealerText, pending, sendBlock, unresolved,
 } from "./workflow";
 
 type Focus = "check" | "write" | "current" | "waiting" | "closed";
@@ -111,6 +111,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   if (needsDealerText(current)) return {
     focus: "check", action: "Get written terms", detail: "Add the original dealer text to check the saved price and conditions.",
   };
+  if (garageQuote(plan, thread)) return { focus: "check", action: "Check saved offer",
+    detail: "Review the original garage quote and its conditions in Compare." };
   if (latest(thread)?.decision === "applied") return { focus: "check", action: "Recheck the quote",
     detail: "A saved price needs a current comparison. Check its date and terms." };
   if (thread.closed || box.phase === "stopped") return { focus: "closed", action: "Contact ended", detail: "No further outreach." };

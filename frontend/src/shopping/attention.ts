@@ -9,11 +9,14 @@ import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
-  alreadyAsked, awaiting, concerns, declined, draftFor, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
+  alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
 } from "./workflow";
 
-function sameSource(thread: Thread, source: string) {
+function currentSource(thread: Thread, source: string) {
   const mail = latest(thread);
+  // With no active inbox message the independently checked garage
+  // worksheet is the source. An applied email must still match exactly.
+  if (!mail) return !!source.trim();
   if (mail?.confirmationOf) {
     const sheet = thread.messages.find((m) => m.id === mail.confirmationOf);
     return mail.decision === "applied" && sheet?.decision === "applied" && source === evidence(sheet);
@@ -28,7 +31,7 @@ export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: s
     if (!check.issues.length || affected.includes(check.id) || holdPrice(plan, check.id)) continue;
     const thread = plan.shopping?.threads.find((t) => t.listingId === check.id);
     const quote = thread && matchingCar(plan, thread)?.offer.quote;
-    if (!thread || !quote?.reviewed || !sameSource(thread, quote.source)) continue;
+    if (!thread || !quote?.reviewed || !currentSource(thread, quote.source)) continue;
     const reminder = checkTiming(thread, check, quote.source);
     if (reminder) timing.set(check.id, reminder);
   }
@@ -70,7 +73,7 @@ export function priceChange(plan: Plan, thread: Thread, reading: Reading) {
 
 export function savedPrice(thread: Thread, summary: CashSummary) {
   const entry = summary.ranked.find((item) => item.offer.id === thread.listingId);
-  if (!entry?.offer.quote || !sameSource(thread, entry.offer.quote.source)) return;
+  if (!entry?.offer.quote || !currentSource(thread, entry.offer.quote.source)) return;
   const quote = entry.offer.quote;
   const products = requiredProducts(quote, entry.check);
   const gap = summary.gap;
@@ -104,6 +107,10 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (thread.closed) return "Closed";
   if (declined(thread)) return "Draft set aside";
   if (latest(thread)?.decision === "applied") return "Price saved";
+  if (garageQuote(plan, thread)) {
+    if (thread.draft) return "Draft saved";
+    return summary && savedPrice(thread, summary) ? "Price in garage" : "Check saved offer";
+  }
   if (mailbox(plan).phase !== "active") return "No outreach";
   return thread.draft ? "Draft saved" : "Draft ready";
 }
@@ -127,7 +134,7 @@ export function draftQueue(plan: Plan, readings: (Reading | undefined)[]): Draft
     const { listingId } = thread;
     if (sendBlock(plan, thread)) return [];
     const message = latest(thread);
-    if (!message) return [{ listingId, source: null }];
+    if (!message) return garageQuote(plan, thread) ? [] : [{ listingId, source: null }];
     if (message.decision !== "pending") return [];
     const reading = readings.find((r) => r?.id === message.id);
     if (!reading || reading.ai || reading.section) return [];
@@ -144,5 +151,5 @@ export function nextDecision(plan: Plan, open: Thread, summary?: CashSummary) {
   const index = threads.findIndex((t) => t.listingId === open.listingId);
   const others = [...threads.slice(index + 1), ...threads.slice(0, index)];
   return others.find(unresolved) ?? others.find((t) => needsAttention(plan, t, summary)) ??
-    others.find((t) => !sendBlock(plan, t) && (t.draft || !latest(t))) ?? others[0];
+    others.find((t) => !sendBlock(plan, t) && (t.draft || (!latest(t) && !garageQuote(plan, t)))) ?? others[0];
 }

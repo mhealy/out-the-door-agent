@@ -90,6 +90,13 @@ export function matchingCar(plan: Plan, thread: Thread) {
     item.dealer === thread.dealer && item.vehicle === thread.vehicle && referenceKey(item.offer.reference) === thread.reference);
 }
 
+// A paper or imported quote can precede this conversation. It has no
+// incoming message ID and never establishes an email reply address.
+export function garageQuote(plan: Plan, thread: Thread) {
+  const quote = matchingCar(plan, thread)?.offer.quote;
+  return !latest(thread) && quote?.source.trim() && hasQuotePrice(quote) ? quote : undefined;
+}
+
 // Never send or change an address on the strength of an inbound header. A
 // matching From is a sorting hint only. Date may hold mail, never promote it.
 function route(box: Shopping, thread: Thread | undefined, mail: IncomingMail): Held["reason"] | undefined {
@@ -394,17 +401,21 @@ export function draftFor(plan: Plan, id: string, question?: string): Draft {
   const thread = getThread(plan, id);
   const source = sourceId(thread);
   if (thread.draft && thread.draft.source === source) return thread.draft;
-  return suggestedDraft(thread, mailbox(plan).zip, question);
+  return suggestedDraft(thread, mailbox(plan).zip, question, !!garageQuote(plan, thread));
 }
 
-export function suggestedDraft(thread: Thread, zip: string, question?: string): Draft {
+export function suggestedDraft(thread: Thread, zip: string, question?: string, fromGarage = false): Draft {
   const source = sourceId(thread);
   const reference = thread.reference;
   const initial = "Is stock " + reference + " still available? Please send a written cash out-the-door quote for registration in " + zip +
     ".\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. " +
     "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.";
+  const update = "I’m checking a quote for stock " + reference + " and registration ZIP " + zip + ". " +
+    (question || "Is it still available? Please send your best current itemized cash out-the-door price " +
+      "without dealer financing or a trade-in, including all required costs and the expiration date.");
   const text = source ? (question || "Could you confirm your best itemized cash out-the-door price for stock " +
-    reference + " and ZIP " + zip + ", with no dealer financing or trade-in? Please include the expiration date.") : initial;
+    reference + " and ZIP " + zip + ", with no dealer financing or trade-in? Please include the expiration date.")
+    : fromGarage ? update : initial;
   return { source, subject: (source ? "Re: " : "") + "Written cash price · " + reference,
     body: "Hello,\n\n" + text + "\n\nEmail is best for me. Thank you!" };
 }

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { blankQuote } from "../garage/model";
 import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
-import { cashSummary, draftQueue, leadFor, needsAttention, nextDecision, priceChange, sellerStatus } from "./attention";
+import { cashSummary, draftQueue, leadFor, needsAttention, nextDecision, priceChange, savedPrice, sellerStatus } from "./attention";
 import { buildBrief } from "./brief";
 import { decide, keepPrice, type Reading, newestSection, correctable, unfiledCharges } from "./review";
 import { capture, checkEarlier, draftFor, getThread, holdPrice, latest, markAside, now, recordDraft, sendBlock } from "./workflow";
@@ -113,6 +113,56 @@ it("a partial AI reply cannot suggest a follow-up or enter Compare even if the o
   const different = { ...partial, reference: "UNEXPECTED" };
   expect(decide(plan, thread, different).kind).toBe("hold");
   expect(correctable(plan, thread, different)).toBe(false);
+});
+
+it("uses a checked quote already in the garage without queuing a duplicate first contact", () => {
+  const plan = practicePurchase();
+  const [thread, other, third] = plan.shopping!.threads;
+  const { mail } = exercise();
+  const { quote } = reading(thread, mail);
+  plan.listings[0].offer.quote = { ...quote, reviewed: true };
+  const checked = { ...base, id: thread.listingId, status: "ready" as const, rank: 1, issues: [] };
+  const summary = cashSummary(plan, [checked], []);
+  expect(savedPrice(thread, summary)?.entry.dealer).toBe(thread.dealer);
+  expect(sellerStatus(plan, thread, undefined, summary)).toBe("Price in garage");
+  expect(draftQueue(plan, []).map((d) => d.listingId)).toEqual([other.listingId, third.listingId]);
+  expect(nextDecision(plan, third, summary)).toBe(other);
+  const request = draftFor(plan, thread.listingId);
+  expect(request.source).toBeNull();
+  expect(request.subject).not.toMatch(/^Re:/);
+  expect(request.body).toMatch(/stock HW402.*85004.*current/s);
+  expect(request.body).not.toMatch(/28,320|28320|drive@|\$|30500|30000/);
+  const edited = recordDraft(plan, thread.listingId, { ...request, body: "Is this still available?" });
+  expect(draftFor(edited, thread.listingId).body).toBe("Is this still available?");
+  expect(draftQueue(edited, [])).toHaveLength(2);
+  expect(sellerStatus(edited, getThread(edited, thread.listingId), undefined, summary)).toBe("Draft saved");
+});
+
+it("keeps a garage worksheet out of first requests even if it needs review or renewal", () => {
+  const plan = practicePurchase();
+  const thread = plan.shopping!.threads[0];
+  const { mail } = exercise();
+  const { quote } = reading(thread, mail);
+  plan.listings[0].offer.quote = quote;
+  const unchecked = cashSummary(plan, [{ ...base, id: thread.listingId }], []);
+  expect(savedPrice(thread, unchecked)).toBeUndefined();
+  expect(sellerStatus(plan, thread, undefined, unchecked)).toBe("Check saved offer");
+  expect(draftQueue(plan, [])).toHaveLength(2);
+  quote.reviewed = true;
+  const expired = { ...base, id: thread.listingId, status: "expired" as const,
+    issues: [{ code: "expired", request: "Don't forward me", detail: "End date passed (UTC)" }] };
+  const summary = cashSummary(plan, [expired], []);
+  expect(summary.best).toBeUndefined();
+  expect(sellerStatus(plan, thread, undefined, summary)).toBe("Confirm deadline");
+  const timing = summary.timing.get(thread.listingId);
+  const request = draftFor(plan, thread.listingId, timing?.question);
+  expect(request.source).toBeNull();
+  expect(request.body).toMatch(/time zone/);
+  expect(request.body).not.toContain("Don't forward me");
+  expect(draftQueue(plan, [])).toHaveLength(2);
+  quote.source = "";
+  expect(draftQueue(plan, [])).toHaveLength(3);
+  expect(draftFor(plan, thread.listingId).body).toContain("still available?");
 });
 
 it("a saved price needs attention again when it expires but cannot renew itself or leak text into the brief", () => {

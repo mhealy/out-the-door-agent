@@ -10,7 +10,7 @@ import { replyBody } from "./review";
 import { simulate } from "./practice";
 import type { Draft, Thread } from "./schema";
 import { useMailTask } from "./tasks";
-import { alreadyAsked, draftFor, logOutgoing, mailbox, now, recordDraft, setDecision, submitted, suggestedDraft } from "./workflow";
+import { alreadyAsked, draftFor, garageQuote, logOutgoing, mailbox, now, recordDraft, setDecision, submitted, suggestedDraft } from "./workflow";
 
 type Props = {
   plan: Plan; thread: Thread; question?: string; save: Save;
@@ -55,8 +55,9 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
     };
   });
   const [draft, edit] = useState(initial.draft);
-  const suggestion = thread.draft && question && thread.draft.source === draft.source
-    ? suggestedDraft(thread, box.zip, question).body : undefined;
+  const previous = !!garageQuote(plan, thread);
+  const suggestion = thread.draft && (question || previous) && thread.draft.source === draft.source
+    ? suggestedDraft(thread, box.zip, question, previous).body : undefined;
   const usingSaved = draft.body === initial.draft.body;
   const reply = thread.messages.find((mail) => mail.id === draft.source);
   const [preview, setPreview] = useState<Preview>();
@@ -161,7 +162,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
         <section className="inset stack">
           <span>{usingSaved ? "This saved draft differs from the current suggestion." :
             "Using the current question. Your saved draft is unchanged until you save or send."}</span>
-          {usingSaved && <p>{question}</p>}
+          {usingSaved && <p>{question || suggestion}</p>}
           <div><button type="button" className="text-btn" disabled={disabled} onClick={() => {
             edit({ ...draft, body: usingSaved ? suggestion : initial.draft.body });
             setDownloaded(false);

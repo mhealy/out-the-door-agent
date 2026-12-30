@@ -29,7 +29,7 @@ import { mentionsOtherCar, otherConversation, uncheckedMail, type IncomingMail, 
 import { AddressEdit } from "./AddressEdit";
 import { useMailTask } from "./tasks";
 import {
-  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, latest, mailbox, markAside, matchingCar, pending,
+  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, garageQuote, latest, mailbox, markAside, matchingCar, pending,
   sendBlock, setDecision, submitted, unresolved,
 } from "./workflow";
 
@@ -223,7 +223,8 @@ export function Conversation(props: Props) {
   const sent = submitted(thread);
   const done = practice && sent.length >= 2;
   const last = latest(thread);
-  const ready = !mail && last?.decision === "applied";
+  const previous = garageQuote(plan, thread);
+  const ready = !mail && (last?.decision === "applied" || !!previous);
   const saved = ready ? savedPrice(thread, props.summary) : undefined;
   const timing = ready ? props.summary.timing.get(id) : undefined;
   const needsCheck = uncheckedMail(box);
@@ -256,7 +257,9 @@ export function Conversation(props: Props) {
     if (timing) return "Review deadline question";
     if (saved?.tax) return "Review tax question";
     if (saved?.products) return "Ask about products";
-    if (ready) return thread.draft ? "Review saved draft" : "Review final ask";
+    if (ready && thread.draft) return "Review saved draft";
+    if (previous) return "Review price update request";
+    if (ready) return "Review final ask";
     return mail ? "Review follow-up" : "Review request";
   }
   const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : "btn primary"}
@@ -341,7 +344,7 @@ export function Conversation(props: Props) {
         {asked && <p>You already asked about this deadline. Check the conversation before writing again.</p>}
         {compose}
       </section> : saved ? <section className="mail-focus stack is-ready">
-        <span className="mail-eyebrow"><Check size={16}/>Reviewed by you</span>
+        <span className="mail-eyebrow"><Check size={16}/>{previous ? "Reviewed in garage" : "Reviewed by you"}</span>
         <div className="mail-amount"><strong>{money(saved.entry.check.calculated_total)}</strong><span>Saved cash total</span></div>
         {saved.entry.check.valid_through && <p className="hint">Valid through {dateText(saved.entry.check.valid_through)} · Checked by UTC day.
           Confirm the dealer’s local cutoff.</p>}
@@ -355,6 +358,7 @@ export function Conversation(props: Props) {
         <p>{awaiting(thread) ? "Waiting for a reply. This is the last price you checked."
           : done ? "Your revised quote is saved. Review current eligibility and other offers in Compare."
           : asked ? "You already asked this question. Compare the revised offer before writing again."
+          : previous && canWrite ? "You already have a written price. Ask for an update if you want to check availability or negotiate."
           : canWrite ? "Check the latest rankings in Compare. You can also ask for a better itemized price without revealing your budget."
           : "Review this price alongside the other offers in Compare."}</p>
         {asked ? <div className="button-line">
@@ -363,7 +367,9 @@ export function Conversation(props: Props) {
         </div> : compose}
       </section> : ready ? <section className="mail-focus stack is-held">
         <h3>Check the saved offer</h3>
-        <p>This reply no longer matches a verified current cash quote. Check the latest terms and dates in Compare.</p>
+        <p>{previous ? "Your garage has a written quote. Check the price and conditions before using it."
+          : "This reply no longer matches a verified current cash quote. Check the latest terms and dates in Compare."}</p>
+        {previous && <Link className="text-btn" to={"/compare?plan=" + plan.id}>Check in Compare <ArrowRight/></Link>}
         {compose}
       </section> : awaiting(thread) ? <section className="mail-focus stack">
         <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>

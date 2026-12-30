@@ -165,6 +165,7 @@ From the backend virtual environment, with the development dependencies installe
 
 ```sh
 cd backend
+python -m pytest -qs tests/test_inbox_scorecard.py
 python -m pytest tests/integration/test_shopping_mail.py tests/integration/test_mail_transport.py
 cd ../frontend
 npm test -- src/shopping
@@ -173,3 +174,13 @@ npm run test:mailbox
 ```
 
 The last test runs isolated, synthetic IMAP and SMTP servers over TLS. It exercises approval, mail checks, a buyer-requested attachment after reload, two reviewed offers, a lost response, an interrupted browser and a stop. This establishes local protocol behavior. Deliverability and provider-specific account policies require a separate owner trial.
+
+### Reading the decision checks
+
+The [scorecard](../backend/tests/inbox_scorecard.py) uses original fictional text and hand-written labels created for this repository. It compares each reply to the same reviewed car on March 8, 2028 UTC. Each version of a car tests a different fact. Never pool variants or put different versions of one car in separate evaluation sets. All examples are visible during development. Independent labeling, fresh examples and observations of buyers are still needed.
+
+1. **Before review** measures the free reader and checks that a new message cannot rank. Even a deliberately withheld amount counts as missing.
+2. **Accepted as read** exercises the result if someone simply checks the review box. The original text stays attached. A missed higher price matters even if the right dealer still wins.
+3. **Corrected** supplies the labeled numbers and marks cash and no extras. Written restrictions, a bad sum or a stale offer must still block the price.
+
+The two primary amounts are scored by role. Fees are matched once each by amount and category. The citation check looks for a distinct occurrence of each amount in the original. A correct sum and printed total must match to the cent, including the direction of any difference. The scorecard exercises the API and portable decision adapters through pytest. It excludes delivery, OCR, model performance, recognition of the full meaning of every line and whether a human would actually review an offer correctly. The blank and deliberately wrong controls stay out of the totals.

@@ -33,6 +33,11 @@ jobs:
           python -m pip check
       - name: Run default backend tests
         run: python -m pytest
+      - name: Summarize fictional inbox regressions
+        shell: bash
+        run: |
+          printf '### Shopping inbox · development checks\n\n' >> "$GITHUB_STEP_SUMMARY"
+          PYTHONPATH=. python tests/inbox_scorecard.py | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
       - name: Check the key-free demo
         run: |
           python -m app.demo init

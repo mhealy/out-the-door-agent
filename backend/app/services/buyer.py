@@ -377,7 +377,7 @@ def _check(
             "total",
             "There is more than one out-the-door total. Check the current offer."
             if multiple_totals
-            else "No written out-the-door total.",
+            else "Check which amount, if any, is the full out-the-door price.",
             "Please confirm the full out-the-door total in writing, before any down payment.",
         )
     if quote.selling_price is None:
@@ -385,7 +385,7 @@ def _check(
             "price",
             "There is more than one selling price. Check the current offer."
             if multiple_prices
-            else "Missing selling price.",
+            else "Confirm the selling price before fees.",
             "Please confirm the selling price after included discounts, before fees.",
         )
 
@@ -596,7 +596,7 @@ def _check(
 
     codes = {item.code for item in issues}
     printed = None
-    if (calculated is None or "unassigned" in codes) and not codes & {
+    if (calculated is None or total is None or "unassigned" in codes) and not codes & {
         "currency",
         "history",
         "identity",

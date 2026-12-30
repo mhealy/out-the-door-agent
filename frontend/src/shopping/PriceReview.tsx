@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import type { Plan, Quote } from "../garage/model";
+import { ConfirmPrinted } from "../garage/ConfirmPrinted";
+import { printedChoice } from "../garage/printedChoice";
 import { QuoteFields } from "../garage/QuoteFields";
 import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
 import { Alert, Modal, money } from "../garage/ui";
@@ -94,6 +96,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
         <div className="mail-letter">{original.quote.source}</div>
       </details>
       <fieldset className="stack" disabled={busy || stale}>
+        <ConfirmPrinted row={printedChoice(original.quote, original.check, draft)} confirm={change}/>
         <MissingCharges original={original} draft={draft} add={change}/>
         <QuoteFields quote={draft} change={change} review={false}/>
       </fieldset>

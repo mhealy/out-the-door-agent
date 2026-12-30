@@ -1,4 +1,5 @@
 import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
+import { printedChoice, printedQuestion } from "../garage/printedChoice";
 import { anchors } from "../garage/source";
 import { matchesWrittenLines } from "../garage/writtenLines";
 import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
@@ -159,6 +160,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     question: "Can you confirm the itemized cash price applies to stock " + key + " for registration in " + box.zip + "?",
   };
   const question = shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
+  const candidate = printedChoice(quote, check);
+  if (candidate?.kind === "total" && exact) {
+    return { kind: "clarify", title: "Confirm the printed total",
+      reason: "The rows add up. Check whether this includes every required cost before using it as the full price.",
+      question: printedQuestion(money(candidate.amount), key, box.zip) };
+  }
   const printed = check.written_lines;
   if (printed && Number(printed.difference) && exact && !check.restrictions?.length &&
     !firstQuestion(issues) && !codes.includes("partial_total")) {

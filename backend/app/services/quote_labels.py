@@ -127,6 +127,14 @@ _ILLUSTRATION = re.compile(
     re.IGNORECASE,
 )
 _SIMPLY_OPTIONAL = re.compile(r"\boptional (?:[\w-]+ ){0,4}[\w-]+:?$", re.IGNORECASE)
+# "Delivery" can describe when the balance is payable. It is only a fee
+# label by itself when the preceding words do not describe a payment.
+_PAYMENT_TIMING = re.compile(
+    r"\b(?:due|payable|payment|pay|owe[ds]?|balance|cash|total|amount)"
+    r" (?:on|upon|at|by|before|after|prior to)(?: the| vehicle)? $",
+    re.IGNORECASE,
+)
+_TOTAL_QUALIFIER = re.compile(r"\b(?:total|combined|full) $", re.IGNORECASE)
 _FEES = ("government", "dealer", "addon")
 _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
 
@@ -272,6 +280,13 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
             or (kind == "claimed_otd" and _excluded_total(after))
         ):
             return excluded
+        prefix = before.normal[: match.start()]
+        if match["name"].casefold() == "delivery" and _PAYMENT_TIMING.search(prefix):
+            return excluded
+        if match["name"].casefold() == "cash price" and _TOTAL_QUALIFIER.search(prefix):
+            # This is a possible total. It must not replace the selling
+            # price, and only the buyer can confirm it covers all costs.
+            return Label("unlabeled", "", start, end)
         edge = left + before.original_at(match.start())
         if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
             return Label("unlabeled", "", start, end)

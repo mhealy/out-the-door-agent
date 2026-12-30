@@ -213,6 +213,66 @@ const unfamiliarFee = [
   "Sales tax $2100", "Title and registration $75", "Out the door $32600",
 ].join("\n");
 
+const printedCash = [
+  "Stock AJ543. ZIP 85004.", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+  "Title and registration $175", "Grand total 32,400", noConditions,
+].join("\n");
+
+test("confirm a printed total without retyping it, then separately check and approve the price", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, printedCash);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Confirm the printed total");
+  await expect(focus).not.toContainText("No written out-the-door total");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/does the printed \$32,400 include/i);
+  await expect(message(page)).not.toHaveValue(/missing|reconcile|difference/i);
+  await click(page, "Close");
+  await click(page, "Correct figures");
+  const modal = dialog(page);
+  await expect(modal.getByLabel("Written out-the-door total")).toHaveValue("");
+  const proposal = modal.getByRole("region", { name: "Check the original rows" });
+  await expect(proposal).toContainText("Grand total 32,400");
+  await expect(proposal).toContainText("taxes");
+  await click(page, "I confirmed the $32,400 total");
+  await expect(modal.getByLabel("Written out-the-door total")).toHaveValue("32400");
+  await expect(modal.getByRole("button", { name: /I confirmed the/ })).toHaveCount(0);
+  await click(page, "Check my figures");
+  await expect(modal.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await expect(modal.locator(".quote-text")).toContainText("Grand total 32,400");
+  await modal.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+});
+
+test("a quick quote can confirm the dealer's printed total without treating a balance as delivery", async ({ page }) => {
+  await page.goto("/");
+  await click(page, "Check a quote");
+  const modal = dialog(page);
+  const source = modal.getByRole("textbox", { name: "Dealer text", exact: true });
+  await source.fill(printedCash.replace("Grand total 32,400", "Balance due on delivery $32,400"));
+  await click(page, "Check quote");
+  await expect(modal).not.toContainText("$64,800");
+  await expect(modal.getByRole("button", { name: /I confirmed the/ })).toHaveCount(0);
+  await click(page, "Back to text");
+  await source.fill(printedCash);
+  await click(page, "Check quote");
+  await expect(modal).toContainText("Printed rows add up");
+  await expect(modal).not.toContainText("No written out-the-door total");
+  await expect(modal.getByRole("textbox", { name: "Reply to the dealer" })).toHaveValue(/does the printed \$32,400 include/i);
+  await expectAccessible(page);
+  await click(page, "I confirmed the $32,400 total");
+  await expect(modal).toContainText("Figures add up");
+  await expect(modal.locator(".check-headline")).toContainText("$32,400");
+});
+
+
 test("a wrapped permit amount absent from the total blocks ranking and points to both lines", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

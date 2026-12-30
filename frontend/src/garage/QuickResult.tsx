@@ -2,6 +2,8 @@ import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, FileQuestion, Plus, Undo2 } from "lucide-react";
 
 import type { Check } from "./api";
+import { ConfirmPrinted } from "./ConfirmPrinted";
+import { printedChoice, printedQuestion, type PrintedChoice } from "./printedChoice";
 import { DraftDownload } from "./DraftDownload";
 import { WrittenRows } from "./WrittenRows";
 import { requiredProducts, productQuestion } from "./decision";
@@ -19,8 +21,8 @@ import { vinWarning } from "./vehicleReference";
 // contradiction or warning in full, even on the smallest screen.
 const gaps = new Map([
   ["Cash purchase terms are unclear.", "cash terms"],
-  ["No written out-the-door total.", "the full price"],
-  ["Missing selling price.", "selling price"],
+  ["Check which amount, if any, is the full out-the-door price.", "the full price"],
+  ["Confirm the selling price before fees.", "selling price"],
   ["Dealer fees are missing or incomplete.", "fees"],
   ["Tax and registration costs are missing or incomplete.", "tax and registration"],
   ["Required extras need clarification.", "required extras"],
@@ -74,7 +76,7 @@ function ConfirmDay({ excerpts, confirm }: { excerpts?: string[]; confirm: (day:
 
 export function QuickResult({ item, check, notes, message, editMessage, orderAction, asOf, confirmTerms }: {
   asOf: string;
-  confirmTerms: (patch: { terms: "cash" } | { expires_on: string }) => void;
+  confirmTerms: (patch: { terms: "cash" } | { expires_on: string } | PrintedChoice) => void;
   orderAction?: ReactNode; item: Listing; check: Check; notes: string[]; message?: string; editMessage: (value?: string) => void;
 }) {
   const replyId = useId();
@@ -101,7 +103,9 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   const products = requiredProducts(quote, check);
   const codes = issues.map(({ code }) => code);
   if (lineGap && !hasRequest && !check.restrictions?.length && !firstQuestion(issues)) codes.push("math");
-  const suggestion = products && !hasRequest ? productQuestion : shortReply(reference, codes,
+  const candidate = warning ? undefined : printedChoice(quote, check);
+  const suggestion = products && !hasRequest ? productQuestion :
+    candidate?.kind === "total" ? printedQuestion(money(candidate.amount), reference) : shortReply(reference, codes,
     check.deposit_request ? "deposit" : check.payment_pitch ? "payments" : undefined,
     firstQuestion(issues), !!check.valid_through);
   const reply = message ?? suggestion;
@@ -136,6 +140,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
     {!needsReview && <p>These figures add up to the written cash price. Verify each amount, the vehicle and all conditions before relying on it.</p>}
     <DealerRequests check={check}/>
     <WrittenRows data={written}/>
+    <ConfirmPrinted row={candidate} confirm={confirm}/>
     <ProductsNotice products={products}/>
     {onlyDate ? <ConfirmDay excerpts={issues[0].excerpts} confirm={(expires_on) => confirm({ expires_on })}/>
       : onlyTerms ? <div className="inset stack">

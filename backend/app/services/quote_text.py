@@ -283,10 +283,20 @@ _NO_PRODUCTS = re.compile(
 )
 
 
+_NO_REQUIRED_EXTRAS = re.compile(
+    r"(?:^|[.!;]\s+)no (?:(?:mandatory|required) extras|extras (?:are )?required)(?=[.!;]|$)",
+    re.IGNORECASE,
+)
+
+
 def denies_products(text: str) -> bool:
+    # Check the complete sentence, never a line broken before "if" or "except".
+    continuous = " ".join(text.split())
+    if _NO_REQUIRED_EXTRAS.search(continuous):
+        return True
     # PDF and email line endings often carry the only punctuation. Preserve
     # them when a complete declaration is followed by another itemized row.
-    return bool(_NO_PRODUCTS.search(" ".join(text.split()))) or any(
+    return bool(_NO_PRODUCTS.search(continuous)) or any(
         _NO_PRODUCTS.search(" ".join(line.split())) for line in text.splitlines()
     )
 

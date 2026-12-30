@@ -481,6 +481,33 @@ def test_unrelated_car_and_unit_and_qualified_extras_are_not_confirmations(text)
     assert not draft["reference"]
 
 
+@pytest.mark.parametrize(
+    ("sentence", "clear"),
+    [
+        ("No required extras.", True),
+        ("No mandatory extras!", True),
+        ("No extras are required.", True),
+        ("No extras required", True),
+        ("No required extras if you finance.", False),
+        ("No required extras\nexcept for film protection.", False),
+        ("No extras required for repeat customers.", False),
+        ("No extras required? Let me check.", False),
+        ("I can't promise no mandatory extras.", False),
+        ("No extras required. A protection package is mandatory.", False),
+        ("No extras included.", False),
+    ],
+)
+def test_only_a_clear_statement_can_rule_out_required_extras(sentence, clear):
+    text = (
+        "Stock PJ81. Selling price $24,700. Doc fee $200. Sales tax $1,800. "
+        "OTD $26,700. No financing or trade-in required. " + sentence
+    )
+    offer = _checked_source("one", text)
+    row = check("/buyer/compare", {"offers": [offer]})["results"][0]
+    assert (row["rank"] == 1) is clear
+    assert (offer["quote"]["addons"] == "none") is clear
+
+
 @pytest.mark.parametrize("financing", [False, True])
 @pytest.mark.parametrize("hour", ["", " at 5:00 PM ET"])
 def test_midnight_changes_the_visible_basis_without_guessing_a_seller_time(

@@ -1,5 +1,7 @@
 """Private, opt-in mailbox flows. The recording provider never touches a network."""
 
+import base64
+import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -11,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.shopping import get_mail_provider
 from app.config import Settings, get_settings
-from app.domain.shopping import Cursor, MailPage
+from app.domain.shopping import Cursor, MailItem, MailPage
 from app.main import create_app
 from app.persistence.db import build_engine, create_schema, get_session
 from app.providers.shopping import MailRefused
@@ -112,6 +114,80 @@ def approve(client, ticket, mail=MAIL, **extra):
         "/shopping/approve",
         json={"id": ticket["id"], "mail": mail, "approved": True, **extra},
     )
+
+
+def test_only_reopen_unchanged_email_from_this_pair_without_advancing_or_sending(
+    mailbox,
+):
+    client, provider, settings, _, _ = mailbox
+    fetched = []
+    raw = b"Private existing fictional message with a quote attachment."
+    position = dict(POSITION, uid=14)
+    request = dict(
+        ACCOUNT,
+        position=position,
+        file_key=base64.b64encode(hashlib.sha256(raw).digest()).decode(),
+    )
+    endpoint = "/shopping/reopen"
+
+    def read(position):
+        fetched.append(position)
+        return MailItem(uid=position.uid, raw=base64.b64encode(raw).decode())
+
+    provider.reopen = read
+    assert client.post(endpoint, json=request).status_code == 409
+    bind(client)
+    ticket = preview(client)
+    for change, status in [
+        ({"position": dict(position, uid=0)}, 422),
+        ({"position": dict(position, uid=90000)}, 409),
+        ({"position": dict(position, validity=3)}, 409),
+        ({"address": "elsewhere@shopping.example"}, 403),
+        ({"purchase_id": str(uuid4())}, 409),
+        ({"file_key": "not a fingerprint"}, 422),
+    ]:
+        response = client.post(endpoint, json={**request, **change})
+        assert response.status_code == status, response.text
+        assert request["file_key"] not in response.text
+    assert not fetched
+    settings.shopping_send_enabled = False
+    response = client.post(endpoint, json=request)
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert base64.b64decode(response.json()["raw"]) == raw
+    assert response.json()["uid"] == 14
+    assert [item.model_dump() for item in fetched] == [position]
+    assert not provider.calls
+    settings.shopping_send_enabled = True
+    # The position and previously checked preview were not touched.
+    assert approve(client, ticket).json()["status"] == "submitted"
+
+
+def test_reopen_never_substitutes_another_message_or_returns_private_errors(mailbox):
+    client, provider, _, _, _ = mailbox
+    bind(client)
+    data = b"old message"
+    request = dict(
+        ACCOUNT,
+        position=POSITION,
+        file_key=base64.b64encode(hashlib.sha256(data).digest()).decode(),
+    )
+    for uid, raw in [(46, b"changed message"), (46, None), (45, data)]:
+        body = base64.b64encode(raw).decode() if raw else None
+        provider.reopen = lambda _, uid=uid, body=body: MailItem(uid=uid, raw=body)
+        response = client.post("/shopping/reopen", json=request)
+        assert response.status_code == 409 and response.json() == {
+            "detail": "original_unavailable"
+        }
+
+    def fail(_):
+        raise OSError("fictional private error")
+
+    provider.reopen = fail
+    response = client.post("/shopping/reopen", json=request)
+    assert response.status_code == 502 and response.json() == {
+        "detail": "mail_unavailable"
+    }
 
 
 def test_doctor_explains_config_without_db_provider_or_private_values(mailbox, capsys):

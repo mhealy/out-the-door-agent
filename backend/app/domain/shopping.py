@@ -63,6 +63,15 @@ class CheckMail(Account):
     cursor: Cursor | None = None
 
 
+class MessagePosition(Cursor):
+    uid: int = Field(strict=True, gt=0, le=4294967295)
+
+
+class ReopenMail(Account):
+    position: MessagePosition
+    file_key: str = Field(pattern=r"^[A-Za-z0-9+/]{43}=$")
+
+
 class MailItem(Record):
     uid: int
     # Parse MIME once in the browser for both file imports and IMAP.

@@ -1,5 +1,7 @@
 """Only a human-approved, current, single-recipient envelope reaches SMTP."""
 
+import base64
+from hashlib import sha256
 from time import time
 from uuid import uuid4
 
@@ -9,9 +11,11 @@ from app.domain.shopping import (
     CheckMail,
     Control,
     Letter,
+    MailItem,
     MailPage,
     MailStatus,
     Receipt,
+    ReopenMail,
     Resolution,
     Ticket,
 )
@@ -162,6 +166,29 @@ class ShoppingService(MailLedger):
                 account.validity = page.cursor.validity
                 account.uid = next_uid
         return page
+
+    def reopen(self, request: ReopenMail) -> MailItem:
+        # The provider's UID and mailbox generation locate the email. A
+        # byte match with the buyer's copy is required even if both agree.
+        # Reopening never advances the check position or alters a preview.
+        position = request.position
+        with self.store.db.begin():
+            account = self.store.account()
+            if account.validity != position.validity or (
+                account.uid is not None and position.uid > account.uid
+            ):
+                raise MailConflict("original_unavailable")
+        try:
+            item = self.provider.reopen(position)
+            data = base64.b64decode(item.raw or "", validate=True)
+        except MailboxChanged:
+            raise MailConflict("original_unavailable") from None
+        except Exception:  # noqa: BLE001 - omit provider and message details
+            raise MailUnavailable from None
+        digest = base64.b64encode(sha256(data).digest()).decode("ascii")
+        if not data or item.uid != position.uid or digest != request.file_key:
+            raise MailConflict("original_unavailable")
+        return item
 
     def check_contact(self, account: ShoppingAccount, mail: Letter) -> None:
         if account.phase != "active":

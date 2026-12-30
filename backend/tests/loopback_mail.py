@@ -61,6 +61,9 @@ class Inbound(Peer):
                 )
             elif verb == "UID" and args[0] == "FETCH":
                 uid = int(args[1])
+                if uid not in self.server.messages:
+                    self.answer(f"{tag} OK no match")
+                    continue
                 reply = self.server.messages[uid]
                 if "RFC822.SIZE" in cmd:
                     size = len(reply) if reply is not None else 11_000_000

@@ -17,9 +17,11 @@ from app.domain.shopping import (
     Control,
     Letter,
     Lookup,
+    MailItem,
     MailPage,
     MailStatus,
     Receipt,
+    ReopenMail,
     Resolution,
     Ticket,
 )
@@ -114,6 +116,11 @@ def status(account: Account, mailbox: Private) -> MailStatus:
 @router.post("/check")
 def check(request: CheckMail, mailbox: Private) -> MailPage:
     return mailbox(request).check(request)
+
+
+@router.post("/reopen")
+def reopen(request: ReopenMail, mailbox: Private) -> MailItem:
+    return mailbox(request).reopen(request)
 
 
 @router.post("/control")

@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from app.domain.shopping import Cursor, Letter, MailPage
+from app.domain.shopping import Cursor, Letter, MailItem, MailPage
 
 
 class MailRefused(Exception):
@@ -16,4 +16,5 @@ class MailboxChanged(Exception):
 class Mailbox(Protocol):
     def head(self) -> Cursor: ...
     def read(self, cursor: Cursor | None) -> MailPage: ...
+    def reopen(self, position: Cursor) -> MailItem: ...
     def submit(self, mail: Letter, message_id: str) -> None: ...

@@ -78,6 +78,29 @@ def test_tls_cannot_be_downgraded_and_untrusted_certificates_fail(
     assert imap.commands == smtp.commands == []
 
 
+def test_reopen_reads_only_the_requested_message_without_changing_inbox(local_mail):
+    transport, imap, smtp = local_mail
+    original = Cursor(validity=7, uid=42)
+    imap.messages[87] = b"newer quote"
+    same = transport.reopen(original)
+    assert same.uid == 42 and base64.b64decode(same.raw) == REPLY
+    assert any("EXAMINE" in line for line in imap.commands)
+    assert all("UID FETCH 42 " in line for line in imap.commands if "UID " in line)
+    assert sum("BODY.PEEK[]" in line for line in imap.commands) == 1
+    assert not smtp.commands
+    with pytest.raises(MailboxChanged):
+        transport.reopen(Cursor(validity=6, uid=42))
+    with pytest.raises(MailboxChanged):
+        transport.reopen(Cursor(validity=7, uid=92))
+    with pytest.raises(MailboxChanged):
+        transport.reopen(Cursor(validity=7, uid=41))  # Deleted since the check
+    assert transport.reopen(POSITION).raw is None  # Oversized
+    assert sum("BODY.PEEK[]" in line for line in imap.commands) == 1
+    imap.mode = "different"
+    with pytest.raises(ValueError):
+        transport.reopen(original)
+
+
 def test_readonly_inbox_bounded_fetch_uid_binding_and_no_replays(local_mail):
     transport, imap, smtp = local_mail
     assert transport.head() == POSITION

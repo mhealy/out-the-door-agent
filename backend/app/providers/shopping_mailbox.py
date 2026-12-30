@@ -37,7 +37,9 @@ def _number(client: imaplib.IMAP4_SSL, name: str) -> int:
 
 
 def _matches(header: bytes, uid: int) -> bool:
-    return bool(re.search(rb"\bUID +" + str(uid).encode() + rb"\b", header, re.IGNORECASE))
+    return bool(
+        re.search(rb"\bUID +" + str(uid).encode() + rb"\b", header, re.IGNORECASE)
+    )
 
 
 def _size(client: imaplib.IMAP4_SSL, uid: int) -> int:
@@ -134,6 +136,19 @@ class DedicatedMailbox:
                 more=seen < position.uid,
                 messages=messages,
             )
+
+    def reopen(self, position: Cursor) -> MailItem:
+        """Read one prior message without searching for new mail."""
+        with self._inbox() as (client, current):
+            uid = position.uid
+            if current.validity != position.validity or not 0 < uid <= current.uid:
+                raise MailboxChanged
+            try:
+                size = _size(client, uid)
+            except ValueError:  # Deleted, moved, or no longer uniquely identifiable.
+                raise MailboxChanged from None
+            raw = _fetch(client, uid, size) if 0 < size <= _MESSAGE_BYTES else None
+            return MailItem(uid=uid, raw=raw)
 
     def submit(self, mail: Letter, message_id: str) -> None:
         config = self.settings

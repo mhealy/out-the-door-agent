@@ -39,6 +39,10 @@ def check(line, registration="Title $50", price="$21,650", note="", edited=False
         "Tax for Pine County is $1,400",
         "Sales tax for St. Mary Parish: 1,400.00",
         "County sales tax (7%) $1,400",
+        "1,400.00 - Tax (7.0% Laurel Cty)",
+        "1,400.00 – sales tax (7.0%, St. Claire Parish)",
+        "Sales tax (7% Laurel County): $1,400",
+        "Tax (7.00% East Forest County) 1,400.00",
         "State sales tax, 7%     $1,400.00",
         "Highway use tax (HUT) 1,400.00",
         "TAVT (7%) $1,400",
@@ -53,6 +57,22 @@ def test_use_the_printed_tax_amount_without_calculating_it_from_a_rate(line):
     assert result.subtotals.government == 1450
     assert result.evidence["charges.1"] in line
     assert quote.charges[1].amount == 1400
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Tax (7% Laurel Cty): $1,400 on top",
+        "Sales tax (7% Laurel County) $1,400 not included",
+        "1,400.00 - Tax (7.0% Laurel Cty) due at registration",
+        "Tax (7% extra) $1,400",
+        "Tax (7% Laurel County, estimated) $1,400",
+        "Tax (7% extra in Laurel County) $1,400",
+    ],
+)
+def test_a_location_and_rate_cannot_hide_an_unconfirmed_tax(line):
+    _, result = check(line, edited=True)
+    assert result.rank is None
 
 
 @pytest.mark.parametrize(

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 
 from app.domain.buyer import CostTopic
 from app.services.quote_excerpts import DealerText
+from app.services.quote_tax import TAX_LABEL, explicit_tax_base, taxable_amount
 
 _AMOUNT = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?"
 _PERCENT = r"\d{1,3}(?:\.\d{1,4})? *%"
@@ -13,13 +14,18 @@ _INSPECTION = r"(?:(?:(?:state|mandatory|smog|safety|vehicle|emissions?) )?inspe
 # Use the same tax labels for a quoted amount and for an exclusion.
 # A jurisdiction is part of a label only when it has an explicit suffix.
 # Never infer the applicable tax, rate, or buyer's jurisdiction.
+_PLACE = (
+    r"(?:(?!(?:only|excl\w*|extra|more|in|at|due|on|to|est\w*|outside|and|or|no|not|plus|except)\b)"
+    r"[a-z][a-z'.-]{0,21} ){1,3}(?:county|cty|parish)"
+)
 TAX_CHARGE = (
     r"(?:tavt|(?:(?:highway use|title ad valorem|excise) )?tax(?:es)?"
-    r"(?: for (?:[a-z][a-z'.-]{0,21} ){1,3}(?:county|parish))?)"
+    rf"(?: for {_PLACE})?)"
 )
 GOVERNMENT_RATE = (
     r"(?: \((?:hut|tavt)\))?"
-    r"(?:,? *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
+    rf"(?: \( *\d{{1,2}}(?:\.\d{{1,5}})? *%,? {_PLACE} *\)"
+    r"|,? *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
 )
 # Keep an amount and any local exclusion together, even when a percentage,
 # punctuation or explicit jurisdiction separates the tax label and amount.
@@ -144,7 +150,6 @@ _DENIAL = re.compile(
 _TITLE_ONLY = re.compile(
     r"\b(?:title|registration|license|plates?|tags?|dmv|t&l)\b", re.IGNORECASE
 )
-_TAX_LABEL = re.compile(r"\b(?:tax(?:es)?|tavt|ttl|tt&l)\b", re.IGNORECASE)
 _TAX = r"(?:(?:(?:state|local) )?(?:sales|use) )?tax(?:es)?"
 _TAX_ACCOUNTED_FOR = re.compile(
     rf"\b(?:no {_TAX} (?:is due|applies|owed|due)|"
@@ -158,13 +163,13 @@ _TAX_ACCOUNTED_FOR = re.compile(
 
 def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
     """An itemized title or plate fee alone cannot establish that sales tax is covered."""
-    if not government or any(_TAX_LABEL.search(label) for label, _ in government):
+    if not government or any(TAX_LABEL.search(label) for label, _ in government):
         return None
     if _TAX_ACCOUNTED_FOR.search(source):
         return None
     return next(
         (fragment for label, fragment in government if _TITLE_ONLY.search(label)), None
-    )
+    ) or taxable_amount(source)
 
 
 def coverage_questions(
@@ -182,6 +187,10 @@ def coverage_questions(
         _PERCENT_CHARGE,
     ):
         for match in pattern.finditer(source.normal):
+            if pattern is _DEFERRED and explicit_tax_base(
+                source.original, source.original_at(match.start())
+            ):
+                continue
             prefix = source.normal[max(0, match.start() - 32) : match.start()]
             if (
                 pattern is _EXCLUDED

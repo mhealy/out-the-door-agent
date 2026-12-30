@@ -131,7 +131,10 @@ export function shortReply(
   if (!codes.size) return "Could you confirm the cash total for " + car + " still stands with no extra fees or conditions? Please send the itemized buyer’s order for review." + id + end;
   const start = "Could you send the itemized cash out-the-door price for " + car +
     (codes.has("currency") ? " in US dollars" : "") + "?";
-  const request = codes.has("math") ? " Please reconcile the listed items with the written total."
+  const request = codes.has("tax_calculation") ?
+    " Please show the taxable amount, the rate and the dollar amount of tax included in the total." +
+      (codes.has("conditional") ? " What would I pay without dealer financing, a trade or special incentives?" : "")
+    : codes.has("math") ? " Please reconcile the listed items with the written total."
     : topic ? " " + costQuestion[topic]
     : codes.has("partial_total") ? " Please include all tax, title and registration, plus any costs due later, before any deposit, trade or down payment."
     : codes.has("finance_terms") ? " Please list the minimum amount financed, APR and term required for any discount separately."

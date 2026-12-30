@@ -20,6 +20,7 @@ from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_fragments import split_amounts
 from app.services.quote_labels import label_amount
+from app.services.quote_tax import rate_without_charge, tax_calculations
 from app.services.quote_terms import FinePrint, fine_print
 from app.services.vehicle_reference import VehicleReferences, find_references
 
@@ -32,7 +33,7 @@ AMOUNT = re.compile(
 )
 _INSTALLMENT = re.compile(
     r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
-    r"down\b(?! payment (?:is )?not (?:needed|required))|%|[-/]\d)",
+    r"down\b(?! payment (?:is )?not (?:needed|required))|%|per\s?cent\b|[-/]\d)",
     re.IGNORECASE,
 )
 _NO_DEALER_FEES = re.compile(
@@ -101,6 +102,8 @@ def scan_source(text: str) -> SourceFacts:
     )
     excluded, split = split_amounts(text)
     excluded.update(non_price_positions(text))
+    bases, taxes, uncertain_tax = tax_calculations(text)
+    excluded.update(bases)
     if split:
         facts.fine_print.scope.append(split)
     pairs = {}
@@ -141,6 +144,14 @@ def scan_source(text: str) -> SourceFacts:
         if _INSTALLMENT.match(text[token.end() : token.end() + 40]):
             continue
         amount = as_decimal(token)
+        if tax := taxes.get(token.start()):
+            name, line = tax
+            consumed = token.end()
+            facts.record("government", amount, token, name, "government")
+            facts.charges.append(
+                (Charge(name=name, kind="government", amount=amount), line)
+            )
+            continue
         if token.start() in unconfirmed:
             facts.record("unlabeled", amount, token, "", None)
             continue
@@ -214,6 +225,12 @@ def scan_source(text: str) -> SourceFacts:
                     discount.excerpt,
                 )
             )
+    if not uncertain_tax:
+        uncertain_tax = rate_without_charge(
+            text, (c.name for c, _ in facts.charges if c.kind == "government")
+        )
+    if uncertain_tax:
+        facts.fine_print.scope.append(uncertain_tax)
     return facts
 
 

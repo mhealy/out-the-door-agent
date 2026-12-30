@@ -441,19 +441,23 @@ def _check(
             "Tax and registration costs are missing or incomplete.",
             "Please itemize sales tax, title, registration and other government charges.",
         )
-    elif not findings.partial_total and (
-        uncovered := missing_tax(
-            quote.source,
-            [
-                (c.name, fragment)
-                for c, fragment in source.charges
-                if c.kind == "government"
-            ],
+    elif (
+        not findings.partial_total
+        and not any(item.code == "tax_calculation" for item in findings.scope)
+        and (
+            uncovered := missing_tax(
+                quote.source,
+                [
+                    (c.name, fragment)
+                    for c, fragment in source.charges
+                    if c.kind == "government"
+                ],
+            )
         )
     ):
         issue(
             "government",
-            "Title or registration is listed, but sales tax isn’t accounted for.",
+            "Government charges are listed, but sales tax isn’t accounted for.",
             "Does this total include all sales and use tax for my address? Please show the amount or confirm why none is due.",
             [uncovered],
             topic="tax",
@@ -589,7 +593,7 @@ def _check(
     if (
         not separate
         and not missing_amounts
-        and not any(i.code == "split_amount" for i in issues)
+        and not any(i.code in {"split_amount", "tax_calculation"} for i in issues)
         and not (multiple_totals and total is None)
         and quote.selling_price is not None
         and subtotals.dealer is not None
@@ -639,6 +643,7 @@ def _check(
         "expired",
         "not_started",
         "split_amount",
+        "tax_calculation",
         "unpriced_line",
     }:
         printed = written_lines(quote)

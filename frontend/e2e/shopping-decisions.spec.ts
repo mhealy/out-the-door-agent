@@ -636,6 +636,51 @@ test("a quick quote can confirm the dealer's printed total without treating a ba
 });
 
 
+test("separate the tax charge from the amount taxed and ask a neutral question about a conflict", async ({ page }) => {
+  await start(page);
+  await add(page, "Linden", "2027 Alder Cove", "AJ543");
+  const first = printedCash.replace("Sales tax $1,875", "Sales tax (6.25% of $30,000) $1,875.00")
+    .replace("Grand total", "Out the door");
+  await paste(page, first);
+  await click(page, "Review price");
+  const modal = dialog(page);
+  await expect(modal).toContainText("$1,875");
+  await expect(modal).toContainText("Sales tax (6.25% of $30,000) $1,875.00");
+  await modal.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await paste(page, first.replace("6.25%", "6.5%"));
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the tax calculation");
+  await expect(focus).not.toContainText("The amounts differ");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/taxable amount.*rate.*dollar amount/i);
+  await expect(message(page)).not.toHaveValue(/reconcile|\$30,000|\$1,875|difference/i);
+});
+
+test("the same printed amount can be checked against a formula and the dealer’s answer", async ({ page }) => {
+  await askAboutTotal(page, printedCash.replace("Sales tax $1,875", "Sales tax (6.25% of $30,000) $1,875"));
+  await paste(page, answer);
+  await click(page, "Review price");
+  await expect(dialog(page)).toContainText("Sales tax (6.25% of $30,000) $1,875");
+  await dialog(page).getByRole("checkbox", { name: /same worksheet/ }).check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+});
+
+test("a dealer loan requirement keeps a verified tax calculation out of the cash comparison", async ({ page }) => {
+  await start(page);
+  await add(page, "Linden", "2027 Alder Cove", "AJ543");
+  const reply = printedCash.replace("Sales tax $1,875", "Sales tax (6.25% of $30,000) $1,875.00")
+    .replace("Grand total", "Out the door") + "\nA loan through us is required.";
+  await paste(page, reply);
+  await expect(page.locator(".mail-focus")).toContainText("This price depends on dealer financing");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/without dealer financing/i);
+});
+
 test("matching mileage cannot stand in for a missing selling price during correction", async ({ page }) => {
   await start(page);
   await add(page, "Valley", "2024 Alder Cove", "AJ543");

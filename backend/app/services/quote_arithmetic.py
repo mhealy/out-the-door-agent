@@ -9,6 +9,7 @@ import re
 from decimal import Decimal
 
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
+from app.services.quote_tax import verified_tax_row
 
 _VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
 _SEPARATOR = r"(?:\s+[-–—]\s+|\s*(?:[:=·…]|[.·…]{2,70})\s*|\s+)"
@@ -416,6 +417,12 @@ def written_lines(quote: Quote) -> WrittenLines | None:
             continue
 
         raw = match["label"].casefold()
+        if tax := verified_tax_row(text):
+            # The calculation can contain the price twice. Only a tax
+            # charge exactly at the printed cell can enter this column.
+            if tax[0] != match.start("token"):
+                return None
+            raw = tax[1].casefold()
         label = " ".join(
             _YEARS.sub("", _RATE.sub("", _TAX_RATE.sub("", raw)))
             .replace("-", " ")

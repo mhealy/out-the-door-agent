@@ -200,6 +200,15 @@ it("requests approval on declined quotes and never echoes unsafe or disputed ide
   expect(shortReply("PS415", ["review"])).toMatch(/buyer’s order/);
 });
 
+it("asks for a tax breakdown without repeating a disputed amount or losing a financing hold", () => {
+  const ask = shortReply("P812", ["tax_calculation", "total"], undefined, "tax");
+  expect(ask).toMatch(/taxable amount.*rate.*dollar amount/);
+  expect(ask).not.toMatch(/reconcile|difference|\$/);
+  const conditional = shortReply("P812", ["tax_calculation", "conditional"], undefined, "tax");
+  expect(conditional).toMatch(/taxable amount/);
+  expect(conditional).toMatch(/without dealer financing/);
+});
+
 it("asks for dates and cutoff time on an otherwise complete offer and seeks a new price on expiry", () => {
   const dates = shortReply("P812", ["deadline", "review"]);
   expect(dates).toMatch(/P812.*date.*time.*time zone/);

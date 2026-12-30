@@ -1044,5 +1044,8 @@ describe("OutreachApproval", () => {
     expect(close).toHaveFocus();
     fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
     expect(approve).toHaveFocus();
+    fireEvent.click(close);
+    expect(appRoot).not.toHaveAttribute("inert");
+    expect(appRoot).not.toHaveAttribute("aria-hidden");
   });
 });

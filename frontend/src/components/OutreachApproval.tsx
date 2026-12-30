@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -443,7 +443,8 @@ function ProposalDialog({
   const isFollowup = proposal.action_type === "SEND_FOLLOWUP";
   const followupApprovalBlocked = isFollowup && approvalBlocked;
 
-  useEffect(() => {
+  // Make the background inert and move focus before the portal is visible.
+  useLayoutEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;

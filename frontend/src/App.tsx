@@ -340,12 +340,13 @@ function Workspace() {
           {unreadable > 0 && pathname !== "/visit" && <div className="recovery-notice screen-only">
             <Alert>{unreadable === 1 ? "1 purchase needs recovery." : `${unreadable} purchases need recovery.`} Open My garage for options. Your other saved purchases are available.</Alert>
           </div>}
-          {explicitId && explicitId !== exampleId && !library.isPending && !personal &&
+          {!isMail && explicitId && explicitId !== exampleId && !library.isPending && !personal &&
             <Alert>That purchase isn’t saved in this browser. This is the example garage.</Alert>}
           {sample && !library.isPending && pathname === "/" &&
             <CheckIntro start={() => show({ kind: "quick", original: blankPlan() })}
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
           {isMail && ShoppingInbox ? <ShoppingInbox plans={plans} selected={personal} focus={selected}
+            openGarage={() => show({ kind: "library" })}
             storageReady={!library.isPending && !library.error} loading={library.isPending}
             report={personal && !report.error ? report.data : undefined} affected={replies.affected}
             retryCompare={report.error ? () => void report.refetch() : undefined}
@@ -412,9 +413,23 @@ export function AppFailure() {
   </main>;
 }
 
+// Some phone previewers and plain HTTP sites cannot generate secure IDs.
+// Stop before loading a purchase or sending any text to the API.
+function BrowserHelp() {
+  return <main className="frame load-failure browser-help">
+    <img src={markUrl} width={46} alt=""/>
+    <h1>Open OutTheDoor in a secure browser</h1>
+    <p>This view can’t create secure purchase IDs. Use an up-to-date browser
+      {portable ? " to open the downloaded HTML file directly. A file preview may not run the app."
+        : " over HTTPS or open localhost on the computer running the app. A local network address over plain HTTP won’t work."}</p>
+    <p>Keep the original browser’s site data. To move a purchase, download a backup from My garage on the original device.</p>
+  </main>;
+}
+
 // One router per app. Both histories use the same dialog navigation
 // rules. Only the portable file needs hash-based addresses.
 export function createAppRouter() {
   const create = portable ? createHashRouter : createBrowserRouter;
-  return create([{ path: "*", Component: Workspace, ErrorBoundary: AppFailure }]);
+  const supported = typeof globalThis.crypto?.randomUUID === "function";
+  return create([{ path: "*", Component: supported ? Workspace : BrowserHelp, ErrorBoundary: AppFailure }]);
 }

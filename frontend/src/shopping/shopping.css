@@ -29,6 +29,8 @@
   box-shadow: 0 4px 11px #172f2405; min-width: 0;
 }
 .mail-setup { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: stretch; }
+.mail-recovery { width: min(100%, 660px); justify-self: center; padding: var(--mail-pad); }
+.mail-recovery p { margin: 0; line-height: 1.6; }
 .mail-page .mail-setup h2 { font-size: clamp(24px, 2.3vw, 32px); letter-spacing: -.04em; line-height: 1.14; }
 .mail-start { padding: clamp(22px, 3vw, 44px); gap: 18px; }
 .mail-start fieldset { margin: 2px 0 0; min-width: 0; padding: 0; border: none; }

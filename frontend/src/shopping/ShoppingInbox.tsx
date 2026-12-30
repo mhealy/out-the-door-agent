@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { ArrowRight, CarFront, ChevronDown, Inbox, Mail, ShieldCheck, Sparkles } from "lucide-react";
-import { blankPlan, type Plan } from "../garage/model";
+import { blankPlan, exampleId, type Plan } from "../garage/model";
 import type { Report } from "../garage/api";
 import { Alert, Pending } from "../garage/ui";
 import { beginShopping } from "./workflow";
@@ -12,7 +12,7 @@ import { Board } from "./Board";
 import "./shopping.css";
 
 type Props = {
-  plans: Plan[]; selected?: Plan; focus: string | null;
+  plans: Plan[]; selected?: Plan; focus: string | null; openGarage: () => void;
   storageReady: boolean; loading: boolean; save: Save; report?: Report; affected: string[]; retryCompare?: () => void;
 };
 
@@ -25,6 +25,23 @@ export default function ShoppingInbox(props: Props) {
   const [params] = useSearchParams();
   const selected = params.has("new") ? undefined : props.selected;
   if (props.loading) return <Pending>Opening your shopping inbox…</Pending>;
+  const requested = params.get("plan");
+  if (requested && requested !== exampleId && !params.has("new") && !selected && props.storageReady) {
+    return <section className="mail-page">
+      <div className="mail-card mail-recovery stack">
+        <div className="mail-symbol"><Inbox size={25}/></div>
+        <h1>This inbox isn’t on this device</h1>
+        <p>A link opens a purchase saved in the same browser profile at the same site address.
+          Check the original device before starting over. Keep its site data.</p>
+        <p>If you have a JSON backup, open My garage and choose <b>Import backup</b>.
+          A connected backup restores message history only. A saved HTML brief opens separately in a browser.</p>
+        <div className="button-line">
+          <button className="btn primary" onClick={props.openGarage}>Open My garage <ArrowRight/></button>
+          <button className="btn ghost" onClick={() => void navigate("/inbox?new=1", { replace: true })}>Start a separate inbox</button>
+        </div>
+      </div>
+    </section>;
+  }
   const picker = props.plans.length > 0 && <label className="mail-picker">
     <CarFront size={18}/>
     <select aria-label="Inbox purchase" value={selected?.id || ""} onChange={(e) => {

@@ -31,6 +31,12 @@ Choose **View brief** on the dealer list to see decisions, prices and outstandin
 
 The file includes dealer and vehicle names, stock numbers or VINs and price decisions. Keep it private. It leaves out email addresses, messages and your budget. It cannot update, check for new mail or restore your purchase. Check later replies, expiry and final terms in the app before signing. For a full backup use **My garage**.
 
+### Opening a purchase link on a different device
+
+A link identifies a purchase stored in the original browser profile at that site address. Changing the device, profile, hostname, port or protocol can open a separate garage. Use **My garage → Download backup** on the original device, then **Import backup** at the destination. A restored connected inbox is history only.
+
+Use a current browser on HTTPS or localhost. Plain HTTP over a local network may lack the secure identifiers the app requires. In that case OutTheDoor shows browser guidance before reading your saved purchases. Keep the original site data while recovering access.
+
 ## Connect a private mailbox
 
 This option is for **one trusted owner on one private installation**. Set up a separate email account used only for one car purchase. An alias on a personal account is unsuitable. **Check mail** can read the entire Inbox, including unrelated messages and password resets. Avoid forwarding personal mail to it.

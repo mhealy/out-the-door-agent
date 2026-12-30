@@ -190,6 +190,45 @@ test("a small private brief opens offline, discloses its age and keeps a later r
   }
 });
 
+test("a purchase link on another device explains recovery without starting a replacement or revealing the garage", async ({ page, browser }) => {
+  await tryInbox(page);
+  const profile = await browser.newContext({ viewport: page.viewportSize()! });
+  try {
+    const phone = await profile.newPage();
+    await phone.goto(page.url());
+    await expect(phone.getByRole("heading", { name: "This inbox isn’t on this device" })).toBeVisible();
+    await expect(phone.locator("main")).toContainText("same browser profile");
+    await expect(phone.locator("main")).not.toContainText("example garage");
+    await expect(phone.locator("main")).not.toContainText("Hawthorn");
+    await expect(button(phone, "Start shopping inbox")).toHaveCount(0);
+    await button(phone, "Open My garage").click();
+    await expect(button(phone, "Import backup")).toBeVisible();
+    await button(phone, "Close").click();
+    await button(phone, "Start a separate inbox").click();
+    await expect(button(phone, "Start shopping inbox")).toBeVisible();
+  } finally {
+    await profile.close();
+  }
+});
+
+test("a browser without secure purchase IDs explains the fix before reading a mailbox or rendering broken controls", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/")) requests.push(request.url()); });
+  await page.addInitScript(() => Object.defineProperty(crypto, "randomUUID", { value: undefined }));
+  for (const path of ["/inbox", "/"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Open OutTheDoor in a secure browser" })).toBeVisible();
+    await expect(page.locator("main")).toContainText("HTTPS");
+    await expect(page.locator("main")).toContainText("localhost");
+    await expect(page.locator("main")).toContainText("site data");
+    await expect(button(page, "Check a quote")).toHaveCount(0);
+    await expect(button(page, "Connect mailbox")).toHaveCount(0);
+    await expectAccessible(page);
+  }
+  expect(requests).toEqual([]);
+});
+
+
 test("the inbox starts at a useful width, works by keyboard and has accessible names", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Shopping inbox", exact: true }).first().click();

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { MailText } from "./MailText";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -28,7 +29,7 @@ import { mentionsOtherCar, otherConversation, uncheckedMail, type IncomingMail, 
 import { AddressEdit } from "./AddressEdit";
 import { useMailTask } from "./tasks";
 import {
-  awaiting, concerns, declined, draftFor, forgetDraftText, latest, mailbox, markAside, matchingCar, pending,
+  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, latest, mailbox, markAside, matchingCar, pending,
   sendBlock, setDecision, submitted, unresolved,
 } from "./workflow";
 
@@ -245,10 +246,19 @@ export function Conversation(props: Props) {
     !awaiting(thread) && !unresolved(thread) && !thread.withdrawn && !!current;
   const fileButton = canCheckFiles && <button disabled={wait} className={mail.fileReview ? "text-btn" : "btn primary"}
     onClick={() => reviewDocuments(mail)}>{mail.fileReview ? "Recheck attachments" : "Review attachments"}</button>;
-  const compose = canWrite ? <button disabled={wait} className="btn primary" onClick={() => show("compose")}>
-    {timing ? "Review deadline question" : ready ? saved?.tax ? "Review tax question" : saved?.products ? "Ask about products" : "Review final ask"
-      : mail ? "Review follow-up" : "Review request"}<ArrowRight/>
-  </button> : null;
+  const question = result?.question ?? timing?.question ?? saved?.question;
+  const asked = !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
+    alreadyAsked(thread, draftFor(plan, id, question).body);
+  function composeLabel() {
+    if (asked) return "Write a new question";
+    if (timing) return "Review deadline question";
+    if (saved?.tax) return "Review tax question";
+    if (saved?.products) return "Ask about products";
+    if (ready) return thread.draft ? "Review saved draft" : "Review final ask";
+    return mail ? "Review follow-up" : "Review request";
+  }
+  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : "btn primary"}
+    onClick={() => show("compose")}>{composeLabel()}<ArrowRight/></button>;
   const failed = thread.outgoing[0]?.status === "refused";
   const cancelled = thread.outgoing[0]?.status === "discarded";
   return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
@@ -296,7 +306,8 @@ export function Conversation(props: Props) {
       </section> : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
           plan={plan} thread={thread} summary={props.summary}
-          earlier={result.kind === "sequence" && <CheckReplies key={plan.revision} plan={plan} thread={thread} save={save}/>}
+          earlier={result.kind === "sequence" ? <CheckReplies key={plan.revision} plan={plan} thread={thread} save={save}/>
+            : asked && <p>You already asked this question. The latest reply still leaves the price on hold.</p>}
           review={() => { setProof(reading); show("price"); }}
           correct={() => { setProof(reading); show("edit"); }} retire={() => props.end(true)}
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
@@ -325,6 +336,7 @@ export function Conversation(props: Props) {
         {timing.excerpt && <blockquote className="quote-text">{timing.excerpt}</blockquote>}
         <p>{awaiting(thread) ? "Waiting for the dealer. The price is on hold." :
           "The saved quote stays in your history and is out of the ranking."}</p>
+        {asked && <p>You already asked about this deadline. Check the conversation before writing again.</p>}
         {compose}
       </section> : saved ? <section className="mail-focus stack is-ready">
         <span className="mail-eyebrow"><Check size={16}/>Reviewed by you</span>
@@ -335,8 +347,13 @@ export function Conversation(props: Props) {
         <ProductsNotice products={saved.products}/>
         <p>{awaiting(thread) ? "Waiting for a reply. This is the last price you checked."
           : done ? "Your revised quote is saved. Review current eligibility and other offers in Compare."
-          : "Check the latest rankings in Compare. You can also ask for a better itemized price without revealing your budget."}</p>
-        {compose}
+          : asked ? "You already asked this question. Compare the revised offer before writing again."
+          : canWrite ? "Check the latest rankings in Compare. You can also ask for a better itemized price without revealing your budget."
+          : "Review this price alongside the other offers in Compare."}</p>
+        {asked ? <div className="button-line">
+          <Link className="btn primary" to={"/compare?plan=" + plan.id}>See comparison <ArrowRight/></Link>
+          {compose}
+        </div> : compose}
       </section> : ready ? <section className="mail-focus stack is-held">
         <h3>Check the saved offer</h3>
         <p>This reply no longer matches a verified current cash quote. Check the latest terms and dates in Compare.</p>
@@ -374,7 +391,7 @@ export function Conversation(props: Props) {
     {documents && <FileReview {...props} original={documents} close={close}
       exit={{ dialog: true, label: "Back to email", back: close }}/>}
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
-      question={result?.question ?? timing?.question ?? saved?.question} api={api} canSend={props.canSend}/>}
+      question={question} api={api} canSend={props.canSend}/>}
     {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">

@@ -7,7 +7,7 @@ import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
-  actionableHolds, awaiting, concerns, declined, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
+  actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
 } from "./workflow";
 
 type Focus = "check" | "write" | "current" | "waiting" | "closed";
@@ -23,6 +23,10 @@ function replyLine(plan: Plan, thread: Thread, reading: Reading | undefined, cas
     return check("Check reply", "Open this conversation to verify the latest terms.");
   }
   const result = decide(plan, thread, reading);
+  if (result.kind === "clarify" && result.question &&
+    alreadyAsked(thread, draftFor(plan, thread.listingId, result.question).body)) {
+    return check("Already asked", "This question is still open. Check the reply before writing again.");
+  }
   if (result.timing) return timingLine(result.timing.end);
   if (result.kind === "withdrawn") return check("Check availability", "The vehicle may be sold or the price withdrawn.");
   if (result.kind === "sequence") return check(result.title, "Verify all outstanding terms before using the latest reply.");

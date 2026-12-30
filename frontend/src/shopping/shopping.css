@@ -239,11 +239,12 @@
 .mail-held-list summary { font-weight: 670; }
 .mail-held-list details { padding-top: 13px; }
 .mail-toast {
-  position: fixed; z-index: 12; bottom: 14px; left: 50%; transform: translateX(-50%);
-  width: max-content; max-width: calc(100% - 30px); padding: 11px 19px;
-  color: #fff; background: #133e37; border-radius: 12px; pointer-events: none;
-  font-size: 14px; box-shadow: 0 6px 24px #102b2630;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: #fff; background: #133e37; border-radius: 12px; padding: 6px 10px 6px 18px;
+  font-size: 14px;
 }
+.mail-toast .icon-btn { color: inherit; min-width: 36px; min-height: 36px; }
+.mail-toast .icon-btn:hover { background: #286354; }
 @media (max-width: 900px) {
   .mail-setup { grid-template-columns: 1fr 1fr; gap: 15px; }
   .mail-address { grid-template-columns: minmax(0, 1fr); }

@@ -77,6 +77,88 @@ test("a crossed stock number pauses both sellers and opens the actual reply befo
   await expect(page.locator(".mail-comparison")).toContainText("Lowest of 2");
 });
 
+test("a dealer who answered the best-price question leads to comparison instead of another identical ask", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  const price = (selling: string, total: string) => [
+    "Stock AJ543. ZIP 85004.", "Selling price $" + selling, "Doc fee $350", "Sales tax $1,875",
+    "Title and registration $175", "Out the door $" + total, "No required add-ons.", "No dealer financing or trade-in required.",
+  ].join("\n");
+  await paste(page, price("30,000", "32,400"));
+  await review(page);
+  await click(page, "Review final ask");
+  const sent = await message(page).inputValue();
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  await paste(page, price("29,500", "31,900"));
+  await review(page);
+  await expect(page.getByRole("button", { name: "Review final ask" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "See comparison" })).toBeVisible();
+  await expect(page.locator(".mail-focus")).toContainText("already asked");
+  await expect(page.locator(".mail-comparison")).toContainText("$31,900");
+  await page.reload();
+  await click(page, "Write a new question");
+  await expect(message(page)).toHaveValue("");
+  await expect(dialog(page).getByText("Your last question")).toBeVisible();
+  await message(page).fill(sent.replace(/\s+/g, " ").toUpperCase());
+  await expect(dialog(page).getByRole("alert")).toContainText(/already/);
+  await expect(page.getByRole("button", { name: "Download draft" })).toBeDisabled();
+  await message(page).fill("Could you confirm the car is still on site?");
+  await click(page, "Save draft");
+  await click(page, "Review saved draft");
+  await expect(message(page)).toHaveValue("Could you confirm the car is still on site?");
+});
+
+test("another loan offer after a cash question stays on hold without drafting the same question again", async ({ page }) => {
+  await start(page);
+  await add(page, "Valley", "2027 Alder Cove", "CAR54");
+  const offer = (price: string) => "Stock CAR54 is $" + price + " out the door if you finance here.";
+  await paste(page, offer("31,000"));
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/without dealer financing/);
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  await paste(page, offer("30,900"));
+  await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
+  await expect(page.locator(".mail-focus")).toContainText("already asked");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,900");
+  await expect(page.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await click(page, "Write a new question");
+  await expect(message(page)).toHaveValue("");
+  await click(page, "Set aside");
+  await expect(page.getByRole("button", { name: "Reopen draft" })).toBeVisible();
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,900");
+});
+
+
+test("a saved-price confirmation never covers the current comparison or the next action", async ({ page }) => {
+  await start(page);
+  await add(page, "Sunnyside", "2027 Alder Cove", "AJ545");
+  await paste(page, [
+    "Stock AJ545. ZIP 85004.", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+    "Title and registration $175", "Out the door $32,400", "No required add-ons.", "No dealer financing or trade-in required.",
+  ].join("\n"));
+  await review(page);
+  const notice = page.getByRole("status").filter({ hasText: "Price saved." });
+  await expect(notice).toBeVisible();
+  await page.locator(".mail-comparison").evaluate((node) => node.scrollIntoView({ block: "end" }));
+  const overlay = await notice.evaluate((node) => {
+    const area = node.getBoundingClientRect();
+    return [...document.querySelectorAll(".mail-comparison,.mail-focus,.mail-foot")].some((item) => {
+      const rect = item.getBoundingClientRect();
+      return area.bottom > rect.top && area.top < rect.bottom && area.left < rect.right && area.right > rect.left;
+    });
+  });
+  expect(overlay).toBe(false);
+  await click(page, "Dismiss inbox notice");
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+});
+
+
 test("a copied request offers the top reply before drafting a follow-up and keeps the complete email", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

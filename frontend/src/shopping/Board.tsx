@@ -3,7 +3,7 @@ import { MailText } from "./MailText";
 import { Link } from "react-router";
 import {
   ArrowRight, ChevronRight, CircleAlert, Columns3, Inbox, LockKeyhole, MailCheck,
-  MailPlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Square, Unplug,
+  MailPlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Square, Unplug, X,
 } from "lucide-react";
 import { Alert, dateTimeText, Modal, money } from "../garage/ui";
 import type { Plan } from "../garage/model";
@@ -98,6 +98,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const heading = useRef<HTMLHeadingElement>(null);
   const [destination, target] = useState("");
   function visit(id: string) {
+    reportNotice("");
     target(id);
     select(id);
   }
@@ -120,7 +121,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   // At most one file-bearing batch in memory. No binary data in IndexedDB,
   // React Query, downloaded backups, global caches or subsequent purchases.
   const [files, stage] = useState<FileBatch>(new Map());
-  const lock = () => { setConnection(undefined); stage(new Map()); };
+  const lock = () => { setConnection(undefined); stage(new Map()); reportNotice(""); };
   const api = connection?.api;
   const locked = connected && !api;
   const [notice, reportNotice] = useState("");
@@ -139,13 +140,8 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const next = open && nextDecision(plan, open, summary);
   const confirmPanel = panel === "stop" || panel === "close" || panel === "retire";
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => reportNotice(""), 5500);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
   const present = (name: Panel) => {
+    reportNotice("");
     setError("");
     remember(plan.revision);
     show(name);
@@ -163,6 +159,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   }
 
   function control(action: Command, retire = false) {
+    reportNotice("");
     void run(async () => {
       if (confirmPanel && snapshot !== plan.revision) throw new Error("This purchase changed. Close this dialog and review the latest version.");
       let next: Plan;
@@ -290,7 +287,10 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         setProgress({ ...progress, stopping: true });
       }}>Stop after this batch</button>}
     </div> : <p role="status" className="hint">Updating your inbox…</p>)}
-    {notice && <div className="mail-toast" role="status">{notice}</div>}
+    {notice && <div className="mail-toast">
+      <p role="status">{notice}</p>
+      <button className="icon-btn" onClick={() => reportNotice("")} aria-label="Dismiss inbox notice"><X size={18}/></button>
+    </div>}
     {!open ? <section className="mail-card mail-empty stack">
       <div className="mail-symbol"><MailPlus/></div>
       <h2>Add your first dealer</h2>

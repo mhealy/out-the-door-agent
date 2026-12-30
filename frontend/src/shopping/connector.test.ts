@@ -273,6 +273,30 @@ it("keeps the staged download out of the server ledger and the saved purchase", 
 });
 
 
+it("holds repeated text across different replies before contacting the server, without blocking refused attempts", async () => {
+  const mock = vi.fn().mockResolvedValue(ok(ticket));
+  vi.stubGlobal("fetch", mock);
+  const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: seller, subject: "Quoted again", attachments: 0, body: "Stock QT-17 price." };
+  const plan = capture(setup(), [reply]).plan;
+  const draft = draftFor(plan, id, "Can you itemize the doc fee?");
+  const outgoing = getThread(plan, id).outgoing;
+  const api = privateMailbox(plan, key);
+  for (const status of ["submitted", "verified_sent", "recorded", "refused", "verified_not_sent"] as const) {
+    outgoing[0] = { ...draft, id: crypto.randomUUID(), at: new Date().toISOString(), source: crypto.randomUUID(), status };
+    mock.mockClear();
+    if (status === "refused" || status === "verified_not_sent") {
+      await expect(api.prepare(plan, id, draft)).resolves.toMatchObject({ id: ticket.id });
+    } else {
+      const same = { ...draft, subject: "Another subject", body: "  " + draft.body.replace(/\s+/g, " ").toLowerCase() };
+      await expect(api.prepare(plan, id, same)).rejects.toThrow(/already/);
+      expect(mock).not.toHaveBeenCalled();
+      await expect(api.prepare(plan, id, { ...draft, body: "Would you remove the $225 fee?" })).resolves.toMatchObject({ id: ticket.id });
+    }
+  }
+});
+
+
 it("keeps previous saved wording out of the price brief and the exact connected proposal", async () => {
   const saved = recordDraft(setup(), id, { source: null, subject: "Old wording", body: "Private note for West" });
   const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,

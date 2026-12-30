@@ -8,7 +8,9 @@ import { topReply } from "./replyHistory";
 import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
-import { awaiting, concerns, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
+import {
+  alreadyAsked, awaiting, concerns, declined, draftFor, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
+} from "./workflow";
 
 function sameSource(thread: Thread, source: string) {
   const mail = latest(thread);
@@ -127,6 +129,7 @@ export function draftQueue(plan: Plan, readings: (Reading | undefined)[]): Draft
     if (!reading || reading.ai || reading.section) return [];
     const decision = decide(plan, thread, reading);
     if (decision.kind !== "clarify" || !decision.question) return [];
+    if (alreadyAsked(thread, draftFor(plan, listingId, decision.question).body)) return [];
     return [{ listingId, source: message.id, question: decision.question }];
   });
 }

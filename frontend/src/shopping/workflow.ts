@@ -377,6 +377,14 @@ export function sendBlock(plan: Plan, thread: Thread) {
   return "";
 }
 
+// An arrival may have a new message ID but still leave the same question
+// unanswered. Changing the subject, case or wrapping doesn't make it a new ask.
+export function alreadyAsked(thread: Thread, body: string) {
+  const key = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  const normalized = key(body);
+  return submitted(thread).find((item) => key(item.body) === normalized);
+}
+
 export function draftFor(plan: Plan, id: string, question?: string): Draft {
   const thread = getThread(plan, id);
   const source = sourceId(thread);

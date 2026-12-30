@@ -4,7 +4,7 @@ import { apiBase } from "../garage/transport";
 import type { FileBatch } from "./documents";
 import { addressSchema, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
 import {
-  capture, changeBox, getThread, latest, logOutgoing, mailbox, now, pending, recordDraft, unresolved, updateReceipt,
+  alreadyAsked, capture, changeBox, getThread, latest, logOutgoing, mailbox, now, pending, recordDraft, unresolved, updateReceipt,
 } from "./workflow";
 
 const ticket = z.object({ id: z.uuid(), message_id: messageIdSchema, expires_at: z.number().int() });
@@ -247,6 +247,7 @@ export function privateMailbox(original: Plan, key: string) {
     const current = mailbox(plan);
     if (!current.cursor || current.more) throw new MailError("check_mail");
     const thread = getThread(recordDraft(plan, listing, draft), listing);
+    if (alreadyAsked(thread, draft.body)) throw new Error("You already used this message with this dealer. Write a new question.");
     const reply = latest(thread);
     return {
       ...account, listing_id: listing, recipient: thread.recipient, subject: draft.subject, body: draft.body,

@@ -461,6 +461,24 @@ it("prepares only open current requests and targeted clarifications, never silen
   expect(draftQueue(plan, [{ ...held, id: crypto.randomUUID() }])).toHaveLength(2);
 });
 
+it("keeps an already asked cash question out of the queue and brief after another conditional reply", () => {
+  const { plan, thread, mail } = exercise(1);
+  const held = reading(thread, mail, {
+    status: "conditional", restrictions: ["finance"], effective_terms: "finance",
+    issues: [{ code: "conditional", detail: "Dealer financing only", request: null }],
+  });
+  const question = decide(plan, thread, held).question;
+  expect(question).toContain("without dealer financing");
+  const before = draftFor(plan, thread.listingId, question);
+  thread.outgoing.unshift({ ...before, source: crypto.randomUUID(), id: crypto.randomUUID(), at: now(), status: "recorded" });
+  expect(draftQueue(plan, [held]).some((item) => item.listingId === thread.listingId)).toBe(false);
+  const brief = buildBrief(plan, cashSummary(plan, [], []), [held]);
+  expect(JSON.stringify(brief)).toContain("Already asked");
+  thread.draft = { ...before, body: "Please confirm the term of the required loan." };
+  expect(draftQueue(plan, [held]).some((item) => item.listingId === thread.listingId)).toBe(true);
+});
+
+
 it("describes a price revision in cents only for a reviewed prior price on this exact listing", () => {
   const { plan, mail, thread } = exercise();
   const saved = keepPrice(plan, thread.listingId, reading(thread, mail));

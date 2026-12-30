@@ -10,7 +10,7 @@ import { replyBody } from "./review";
 import { simulate } from "./practice";
 import type { Draft, Thread } from "./schema";
 import { useMailTask } from "./tasks";
-import { draftFor, logOutgoing, mailbox, now, recordDraft, setDecision, suggestedDraft } from "./workflow";
+import { alreadyAsked, draftFor, logOutgoing, mailbox, now, recordDraft, setDecision, submitted, suggestedDraft } from "./workflow";
 
 type Props = {
   plan: Plan; thread: Thread; question?: string; save: Save;
@@ -46,9 +46,14 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
   const box = mailbox(plan);
   const id = thread.listingId;
   const day = useCalendarDay("utc");
-  const [initial] = useState(() => ({
-    day: series?.day ?? day, revision: series?.revision ?? plan.revision, draft: draftFor(plan, id, question),
-  }));
+  const [initial] = useState(() => {
+    const draft = draftFor(plan, id, question);
+    const prior = alreadyAsked(thread, draft.body);
+    return {
+      day: series?.day ?? day, revision: series?.revision ?? plan.revision, prior,
+      draft: prior && !thread.draft ? { ...draft, body: "" } : draft,
+    };
+  });
   const [draft, edit] = useState(initial.draft);
   const suggestion = thread.draft && question && thread.draft.source === draft.source
     ? suggestedDraft(thread, box.zip, question).body : undefined;
@@ -69,6 +74,9 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
   const changed = timedOut || day !== initial.day || plan.revision !== initial.revision;
   const disabled = busy || changed;
   const practice = box.mode === "practice";
+  const repeated = alreadyAsked(thread, draft.body);
+  const empty = !draft.body.trim();
+  const unavailable = disabled || !!repeated || empty;
   const dirty = draft.body !== initial.draft.body || draft.subject !== initial.draft.subject;
   const edited = dirty && !downloaded;
   const leave = () => { if (!edited || window.confirm("Discard your unsaved edits?")) close(); };
@@ -145,7 +153,11 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
           Nothing goes out until you approve.</p>}
       <label className="field">Subject<input required maxLength={200} value={draft.subject}
         onChange={(e) => { edit({ ...draft, subject: e.target.value }); setDownloaded(false); }}/></label>
-      {suggestion && suggestion !== initial.draft.body && (usingSaved || draft.body === suggestion) &&
+      {initial.prior && <details className="mail-proof">
+        <summary>{submitted(thread)[0]?.id === initial.prior.id ? "Your last question" : "Your earlier question"}</summary>
+        <MailText label="Question already on record">{initial.prior.body}</MailText>
+      </details>}
+      {suggestion && !alreadyAsked(thread, suggestion) && suggestion !== initial.draft.body && (usingSaved || draft.body === suggestion) &&
         <section className="inset stack">
           <span>{usingSaved ? "This saved draft differs from the current suggestion." :
             "Using the current question. Your saved draft is unchanged until you save or send."}</span>
@@ -156,19 +168,21 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
           }}>{usingSaved ? "Use current question" : "Restore saved draft"}</button></div>
         </section>}
       <label className="field">Message<textarea required rows={9} maxLength={6000} value={draft.body}
+        placeholder={initial.prior ? "What else do you need to know?" : undefined}
         onChange={(e) => { edit({ ...draft, body: e.target.value }); setDownloaded(false); }}/></label>
+      {repeated && <Alert>This message is already on record for this dealer. Write a different question.</Alert>}
       <div className="mail-privacy"><ShieldCheck size={18}/>{practice
         ? "Practice only. A simulated send reveals the next fictional reply. No email leaves this exercise."
         : "Only the text shown here goes into your message. Check any personal details you added."}</div>
       {!practice && !canSend && <>
         <div className="button-line">
-          <button className="btn tinted" disabled={disabled} onClick={() => void run(async () => {
+          <button className="btn tinted" disabled={unavailable} onClick={() => void run(async () => {
             written();
             const { emailDraft } = await import("./email");
             download(emailDraft(box.address, thread.recipient, draft), "outthedoor-draft.eml", "message/rfc822");
             setDownloaded(true);
           })}><Download/>Download draft</button>
-          {!changed && <CopyButton value={draft.body} label="Copy message" className="btn ghost"/>}
+          {!unavailable && <CopyButton value={draft.body} label="Copy message" className="btn ghost"/>}
         </div>
         <p className="hint" role="status">{downloaded ? "Unsent draft created. " : "The .eml file is an unsent draft. "}
           Open it in a compatible mail app or copy the message. Check the sending account and recipient there.</p>
@@ -178,20 +192,20 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
     </div>
     <footer className="modal-actions split">
       <button className="text-btn" disabled={disabled} onClick={() => void run(async () => {
-        finish(await save(setDecision(written(), id, true)), "Draft set aside. No message sent.");
+        finish(await save(setDecision(empty && initial.prior ? plan : written(), id, true)), "Draft set aside. No message sent.");
       })}>Set aside</button>
       <div className="button-line">
-        <button className="btn ghost" disabled={disabled} onClick={() => void run(async () => {
+        <button className="btn ghost" disabled={unavailable} onClick={() => void run(async () => {
           finish(await save(written()), "Draft saved in this browser.");
         })}>Save draft</button>
-        {practice ? <button className="btn primary" disabled={disabled} onClick={() => void run(async () => {
+        {practice ? <button className="btn primary" disabled={unavailable} onClick={() => void run(async () => {
           finish(await save(simulate(plan, id, draft)), "Simulated send · A new practice reply arrived.", true);
         })}><Send/>Simulate send</button> : api && canSend ?
-          <button className="btn primary" disabled={disabled} onClick={() => void run(async () => {
+          <button className="btn primary" disabled={unavailable} onClick={() => void run(async () => {
             written();
             setPreview(await api.prepare(plan, id, draft));
           })}><FileCheck2/>Check before sending</button> :
-          <button className="btn primary" disabled={disabled} onClick={() => void run(async () => {
+          <button className="btn primary" disabled={disabled || empty} onClick={() => void run(async () => {
             written(); setRecord(true);
           })}>I sent it myself</button>}
       </div>

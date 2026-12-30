@@ -85,6 +85,45 @@ test("a buyer can read a PDF from an email locally and checks it with the cover 
   await expect(modal.getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/i);
 });
 
+test("a tilted ruled quote keeps prices on the correct lines and the buyer can inspect a fee before saving", async ({ page, context }) => {
+  const source = await context.newPage();
+  await source.setViewportSize({ width: 1600, height: 2000 });
+  const rows = [
+    ["Selling price", "30,000.00"], ["Doc fee", "350.00"], ["Sales tax", "1,875.00"],
+    ["Title and registration", "175.00"], ["Out the door", "32,400.00"],
+  ];
+  await source.setContent(
+    '<main style="margin:180px 90px;font:32px Arial;transform:rotate(2deg)">Retail price for stock AJ543' +
+    '<table style="border-collapse:collapse;margin:50px 0;width:100%;font:inherit">' +
+    rows.map(([name, cost]) => '<tr><td style="border:3px solid;padding:18px;width:70%">' + name +
+      '</td><td style="border:3px solid;padding:18px;text-align:right">' + cost + '</td></tr>').join("") +
+    '</table>No trade required.</main>');
+  const image = (await source.screenshot()).toString("base64");
+  await source.setContent('<img style="width:100%" src="data:image/png;base64,' + image + '">');
+  const pdf = await source.pdf({ format: "Letter" });
+  await source.close();
+
+  await start(page);
+  await receive(page, "Price requires dealer financing.", pdf, "application/pdf");
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · PDF");
+  await click(page, "Scan PDF on this device");
+  const pane = dialog(page);
+  await expect(pane).toContainText("Matched 5 price rows", { timeout: 25_000 });
+  const transcript = await pane.getByRole("textbox", { name: "Attachment text" }).inputValue();
+  for (const pair of rows) expect(transcript).toContain(pair.join(" "));
+  expect(transcript).toContain("No trade required");
+  await click(page, "Inspect 350.00");
+  await expect(pane.locator(".scan-highlight")).toBeInViewport();
+  await expect(pane.getByRole("textbox", { name: "Selected scan text" })).toHaveValue("350.00");
+  await expect(pane.getByRole("button", { name: "Save checked text" })).toBeDisabled();
+  await pane.getByRole("checkbox", { name: /I checked every attachment/i }).check();
+  await click(page, "Save checked text");
+  await expect(page.getByText("This price has conditions", { exact: true })).toBeVisible();
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+});
+
+
 test("a separated price stays out of drafts and comparison until the buyer corrects the attachment text", async ({ page }) => {
   await start(page);
   const damaged = cash.replace("$32,400", "$32, 400.");

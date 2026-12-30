@@ -95,7 +95,8 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
           if (photos.length >= 3) throw new RangeError("This document needs more than three page scans. Enter the full quote manually.");
           scan(`Scanning PDF page ${i} of ${doc.numPages}…`);
           const file = await renderPage(page, pdf.OPS);
-          const { text: recognized, numbers } = await scanPhoto(file, signal);
+          const { text: recognized, numbers, rows: matched } = await scanPhoto(file, signal);
+          rows += matched;
           const start = offset + (text ? text.length + 1 : 0);
           text = [text, recognized].filter(Boolean).join("\n");
           photos.push({ file, page: i, numbers: moveNumbers(numbers, start) });

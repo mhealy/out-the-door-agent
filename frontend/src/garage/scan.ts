@@ -2,7 +2,7 @@ import type { ScanNumber } from "./scanNumbers";
 import { validateDocument } from "./worksheet";
 import ScanWorker from "./scan.worker.ts?worker";
 
-type Scan = { text: string; numbers: ScanNumber[] };
+type Scan = { text: string; numbers: ScanNumber[]; rows: number };
 
 export type ScanMessage =
   | { status: "loading" | "reading" }
@@ -12,8 +12,8 @@ export type ScanMessage =
 const failure = "Couldn’t read this photo. Use a clear, upright image of printed English text or enter the figures manually.";
 
 export async function readPhoto(file: Blob, signal: AbortSignal, update: (status: string) => void) {
-  const { text, numbers } = await scanPhoto(file, signal, update);
-  return { text, photos: [{ file, numbers }], rows: 0 };
+  const { text, numbers, rows } = await scanPhoto(file, signal, update);
+  return { text, photos: [{ file, numbers }], rows };
 }
 
 export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status: string) => void = () => {}) {
@@ -29,7 +29,7 @@ export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status
   const worker = new ScanWorker();
   let cancel: () => void = () => {};
   try {
-    const { text, numbers } = await new Promise<Scan>((resolve, reject) => {
+    const { text, numbers, rows } = await new Promise<Scan>((resolve, reject) => {
       cancel = () => reject(signal.reason);
       signal.addEventListener("abort", cancel, { once: true });
       worker.onerror = () => reject(new Error(failure));
@@ -44,7 +44,7 @@ export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status
       worker.postMessage(file);
     });
     if (!text.trim()) throw new Error(failure);
-    return { text: validateDocument(text), numbers };
+    return { text: validateDocument(text), numbers, rows };
   } finally {
     signal.removeEventListener("abort", cancel);
     worker.terminate();

@@ -145,7 +145,7 @@ export function DocumentEntry({ purpose, source, onText, onReset, busy, setBusy,
     </div>
     {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected} order={order}
       dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
-    {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the PDF.</p>}
+    {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the original.</p>}
     <label className="field">{order ? "Order text" : mail ? "Attachment text" : instant ? "Dealer text" : "Dealer text (optional)"}
       <textarea ref={textBox} rows={instant || order ? 7 : 5} autoComplete="off" spellCheck={false}
         placeholder={order ? "Paste itemized prices or scan the order." :

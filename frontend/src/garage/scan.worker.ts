@@ -4,6 +4,7 @@ import { createOCREngine, supportsFastBuild } from "tesseract-wasm";
 import standard from "@ocr-core/tesseract-core.wasm?url";
 import fallback from "@ocr-core/tesseract-core-fallback.wasm?url";
 import english from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
+import { prepareGrid, joinGrid, projectWords } from "./scanGrid";
 import { scanNumbers } from "./scanNumbers";
 import type { ScanMessage } from "./scan";
 
@@ -58,12 +59,26 @@ self.onmessage = async ({ data }: MessageEvent<Blob>) => {
     const engine = await createOCREngine({ wasmBinary });
     try {
       engine.loadModel(model);
-      engine.loadImage(image);
       report({ status: "reading" });
+      const prepared = prepareGrid(image);
+      if (prepared) {
+        engine.loadImage(prepared.image);
+        const text = engine.getText().trim();
+        const table = text && text.length <= 20_000 &&
+          joinGrid(text, engine.getTextBoxes("word"), prepared.grid);
+        if (table) {
+          const source = projectWords(table.words, prepared.alignment);
+          const numbers = scanNumbers(table.text, source, image.width, image.height);
+          report({ status: "done", text: table.text, numbers, rows: table.rows });
+          return;
+        }
+      }
+
+      engine.loadImage(image);
       const text = engine.getText().trim();
       const numbers = text && text.length <= 20_000
         ? scanNumbers(text, engine.getTextBoxes("word"), image.width, image.height) : [];
-      report({ status: "done", text, numbers });
+      report({ status: "done", text, numbers, rows: 0 });
     } finally {
       engine.destroy();
     }

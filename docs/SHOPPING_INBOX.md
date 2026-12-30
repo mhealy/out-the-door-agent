@@ -36,6 +36,15 @@ Choose a purchase or create one in the inbox. Enter a shopping address you own a
 - Check **Confirm deadline** when a reply or a previously saved price needs fresh dates. The comparison uses the UTC calendar day. Date-only end dates include that day. A recognized start or end time puts the offer on hold throughout the corresponding UTC day. The dealer’s local date or cutoff can differ. Verify the terms with the dealer. An older saved draft stays available while you review a new question about timing.
 - Use **Next decision** to move between dealers who need you. A possible withdrawal or request for money, credit or personal details needs human judgment. Do not rely on the reader to catch every request or condition.
 
+### When the dealer confirms the printed total
+
+A worksheet can balance even if its last line just says “Grand total.” Review the suggested question about the exact price, terms and registration ZIP. If the next message says, for example, “Yes, $32,400 is the cash out-the-door price for stock AJ543. All fees included.”, you may see **Check the dealer’s confirmation**.
+
+- **Review price** shows your question, the answer and the price breakdown. Check all three against the original correspondence before approving. The only change allowed here is confirming what the earlier total covers. Every amount in Compare comes from that single worksheet.
+- The app needs the unedited recorded question, the same dealer, stock and total, a matching registration ZIP in the worksheet and explicit cash out-the-door wording. It checks the whole answer against a small set of phrases. A pasted answer works with **I sent it myself**. An app submission needs a matching reply ID and subject. If the reply quotes your exact question, review the full email before deciding whether to check the top reply.
+- A bare “yes”, additional terms, attachments, other open replies, a changed price, uncertain delivery or a worksheet that still needs corrections can’t use this shortcut. Ask for an updated itemized quote if anything is unclear. A matching sender or reply ID does not verify a dealer’s identity.
+- After saving, **Dealer confirmation** shows the supporting reply in the inbox. Both originals remain in the conversation. A further reply puts the price back on hold.
+
 ### When only part of an AI reading checks out
 
 For an unresolved reply, you can choose **Get a second reading with AI** and review exactly what would be shared. See the privacy details below. If one or more dollar amounts lack support in the message, the app can keep independently cited figures from that same response. **Check the partial AI reading** identifies what was left out. **Correct figures** shows the original alongside the fields that survived. Check all prices, fee types and purchase conditions, then choose **Check my figures**. Adding a price to Compare still requires your approval.
@@ -194,7 +203,7 @@ npm run test:e2e -- shopping
 npm run test:mailbox
 ```
 
-The last test runs isolated, synthetic IMAP and SMTP servers over TLS. It exercises approval, mail checks, a buyer-requested attachment after reload, two reviewed offers, a lost response, an interrupted browser and a stop. This establishes local protocol behavior. Deliverability and provider-specific account policies require a separate owner trial.
+The last test runs isolated, synthetic IMAP and SMTP servers over TLS. It exercises approval, mail checks, a buyer-requested attachment after reload, three reviewed offers including a follow-up on a printed total, a lost response, an interrupted browser and a stop. This establishes local protocol behavior. Deliverability and provider-specific account policies require a separate owner trial.
 
 ### Reading the decision checks
 

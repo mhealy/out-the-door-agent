@@ -70,7 +70,13 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       "Attachment text checked by you. Verify the transcription, fine print and cover email again." :
       "You confirmed the attachments do not change the price or terms."}</p>}
     {original.omitted?.length ? <p className="mail-warning">{omissionNotice(original)}</p> : null}
-    <EarlierTerms thread={thread}/>
+    {reading.confirmation ? <>
+      <strong>Your question</strong>
+      <MailText label="Sent question">{thread.outgoing.find((m) => m.id === reading.confirmation?.request)?.body ?? ""}</MailText>
+      <strong>Dealer confirmation</strong>
+      <MailText label="Dealer confirmation">{reading.confirmation.answer}</MailText>
+      <p className="hint">The checked figures below come entirely from the earlier worksheet.</p>
+    </> : <EarlierTerms thread={thread}/>}
     {reading.section && <p className="mail-warning">You selected the top reply. Review the rest of the conversation for terms that still apply.</p>}
   </>;
   const warning = stale && <Alert>Time or purchase details changed. Close this view and review the latest reply.</Alert>;
@@ -128,9 +134,11 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
       <label className="check-field">
         <input type="checkbox" checked={checked} disabled={busy || stale} onChange={(e) => confirm(e.target.checked)}/>
+        {reading.confirmation ? <span>I checked that the dealer confirmed this same worksheet for this car and ZIP.
+          The figures, conditions and dates still apply. This is the current cash quote.</span> :
         <span>I checked the car, ZIP, figures, conditions and dates against the latest reply.
           {thread.messages.filter((m) => m.decision === "pending").length > 1 && " It replaces the earlier terms."}
-          {" "}This is the current cash quote.</span>
+          {" "}This is the current cash quote.</span>}
       </label>
       {warning}
       {error && <Alert>{error}</Alert>}

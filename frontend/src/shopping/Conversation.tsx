@@ -142,6 +142,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
     {mail.matchedAt && <p className="hint">Filed by you from <b>{mail.sender}</b>. The saved dealer address is unchanged.</p>}
     <div>
       <h3>{result.title}</h3>
+      {ready && reading.confirmation && <blockquote className="quote-text">{reading.confirmation.answer}</blockquote>}
       {showAmount && !reading.check.written_lines && reading.quote.claimed_otd && <div className="mail-amount">
         <strong>{money(reading.quote.claimed_otd)}</strong>
         <span>{ready ? "Written cash total" : "Quoted · out of the ranking"}</span>
@@ -221,7 +222,8 @@ export function Conversation(props: Props) {
   const block = sendBlock(plan, thread);
   const sent = submitted(thread);
   const done = practice && sent.length >= 2;
-  const ready = !mail && latest(thread)?.decision === "applied";
+  const last = latest(thread);
+  const ready = !mail && last?.decision === "applied";
   const saved = ready ? savedPrice(thread, props.summary) : undefined;
   const timing = ready ? props.summary.timing.get(id) : undefined;
   const needsCheck = uncheckedMail(box);
@@ -345,6 +347,11 @@ export function Conversation(props: Props) {
           Confirm the dealer’s local cutoff.</p>}
         <TaxNotice gap={saved.tax}/>
         <ProductsNotice products={saved.products}/>
+        {last?.confirmationOf && <details className="mail-proof">
+          <summary>Dealer confirmation</summary>
+          <p>The price breakdown comes from the earlier worksheet. You checked this reply against it.</p>
+          <Original mail={last}/>
+        </details>}
         <p>{awaiting(thread) ? "Waiting for a reply. This is the last price you checked."
           : done ? "Your revised quote is saved. Review current eligibility and other offers in Compare."
           : asked ? "You already asked this question. Compare the revised offer before writing again."

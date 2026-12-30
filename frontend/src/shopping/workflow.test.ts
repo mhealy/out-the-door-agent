@@ -28,6 +28,13 @@ function setup(mode: "manual" | "connected" = "manual") {
   return addContact(beginShopping(buyer, { mode, address: sender, zip: "77002" }), "west", seller);
 }
 
+it("new dealer mail cannot claim to have confirmed an earlier worksheet", () => {
+  const current = setup();
+  const received = capture(current, [letter({ confirmationOf: crypto.randomUUID() })]);
+  expect(received.added).toBe(1);
+  expect(thread(received.plan).messages[0].confirmationOf).toBeUndefined();
+});
+
 function thread(plan: Plan) {
   return plan.shopping!.threads[0];
 }

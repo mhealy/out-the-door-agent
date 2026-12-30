@@ -38,6 +38,9 @@ export const incomingSchema = z.object({
   matchedAt: z.iso.datetime().optional(), earlierCheckedAt: z.iso.datetime().optional(),
   byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
   messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
+  // Only the earlier worksheet supplies amounts. Keep the confirming
+  // reply linked to that exact message across reload and restore.
+  confirmationOf: z.uuid().optional(),
   versionsCheckedAt: z.iso.datetime().optional(),
   alternative: z.string().max(20_000).optional(),
   attachments: z.number().int().min(0).max(200),
@@ -83,6 +86,9 @@ export const shoppingSchema = z.object({
     if (thread.previousDraft && (thread.draft || thread.closed || thread.optedOut ||
       thread.withdrawn || box.phase === "stopped" || !thread.messages.length)) return false;
     if (box.mode === "practice" && !thread.recipient.endsWith(".example")) return false;
+    if (thread.messages.some((mail, i, list) => mail.confirmationOf &&
+      (mail.decision !== "applied" || list[i + 1]?.decision !== "applied" ||
+        list[i + 1].id !== mail.confirmationOf || list[i + 1].confirmationOf))) return false;
     if (thread.messages.some((mail) => mail.large || mail.ambiguous || (mail.matchedAt
       ? !!mail.byHand || !addressSchema.safeParse(mail.sender).success || box.mode === "practice"
       : mail.sender.toLowerCase() !== thread.recipient.toLowerCase() ||

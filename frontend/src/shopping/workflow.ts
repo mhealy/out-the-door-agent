@@ -179,6 +179,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
   for (const item of incoming) {
     const mail = incomingSchema.parse({ ...item, decision: "pending" });
     delete mail.matchedAt;
+    delete mail.confirmationOf;
     delete mail.earlierCheckedAt;
     delete mail.versionsCheckedAt;
     delete mail.fileReview;

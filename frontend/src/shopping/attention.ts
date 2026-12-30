@@ -14,6 +14,10 @@ import {
 
 function sameSource(thread: Thread, source: string) {
   const mail = latest(thread);
+  if (mail?.confirmationOf) {
+    const sheet = thread.messages.find((m) => m.id === mail.confirmationOf);
+    return mail.decision === "applied" && sheet?.decision === "applied" && source === evidence(sheet);
+  }
   return mail?.decision === "applied" && (source === evidence(mail) ||
     !!topReply(mail, thread) && source === evidence(mail, true, thread));
 }

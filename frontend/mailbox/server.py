@@ -58,7 +58,8 @@ def reply_to(accepted, imap, smtp):
         ).encode("ascii")
         response.add_attachment(
             worksheet + b"\r\n" + b" " * 1_600_000,
-            maintype="text", subtype="plain",
+            maintype="text",
+            subtype="plain",
             filename="private-buyer-worksheet.txt",
         )
         # Two pages of duplicate deliveries followed by a new price.
@@ -66,6 +67,24 @@ def reply_to(accepted, imap, smtp):
         # unsaved UID, without asking the buyer to open each page.
         for uid in range(number, number + 24):
             imap.messages[uid] = imap.messages[4]
+        imap.messages[number + 24] = response.as_bytes()
+        return
+    elif number in (6, 7):
+        assert sent["To"] == "birch@dealer.example"
+        assert "BR781" in sent.get_content()
+        if number == 6:
+            response.set_content(
+                "Stock BR781. ZIP 85004.\nSelling price $27,100\n"
+                "Doc fee $350\nSales tax $1,675\nTitle and registration $175\n"
+                "Grand total $29,300.00\n"
+                "No required add-ons. No dealer financing or trade-in required."
+            )
+        else:
+            assert sent["In-Reply-To"] == "<reply6@dealer.example>"
+            assert "Does the printed $29,300 include" in sent.get_content()
+            response.set_content(
+                "Yes, $29,300 is the cash out-the-door price for stock BR781."
+            )
         imap.messages[number + 24] = response.as_bytes()
         return
     else:

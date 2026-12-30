@@ -262,11 +262,35 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   ]);
   await expectAccessible(phone);
   expect(reopened).toBe(2);
+  expect(requests).toHaveLength(6);
+
+  // A second answer may confirm an unchanged printed total, but doesn't
+  // supply a single line item. The test server also verifies reply linkage.
+  await thread(phone, "Birch").click();
+  await prepare(phone);
+  await button(phone, "Approve and send").click();
+  await expect(thread(phone, "Birch")).toContainText("Waiting for reply");
+  await button(phone, "Check mail").click();
+  await expect(phone.locator(".mail-focus")).toContainText("Confirm the printed total");
+  await prepare(phone, true);
+  await expect(dialog(phone)).toContainText("Does the printed $29,300 include");
+  await button(phone, "Approve and send").click();
+  await expect(thread(phone, "Birch")).toContainText("Waiting for reply");
+  await button(phone, "Check mail").click();
+  await expect(phone.locator(".mail-focus")).toContainText("Check the dealer’s confirmation");
+  await expect(phone.locator(".mail-comparison")).toContainText("$29,500");
+  await button(phone, "Review price").click();
+  await expect(dialog(phone)).toContainText("Yes, $29,300 is the cash out-the-door price");
+  await expect(dialog(phone)).toContainText("Grand total $29,300.00");
+  await expect(button(phone, "Add to Compare")).toBeDisabled();
+  await dialog(phone).getByRole("checkbox", { name: /same worksheet/ }).check();
+  await button(phone, "Add to Compare").click();
+  await expect(phone.locator(".mail-comparison")).toContainText("$29,300");
   await button(phone, "Pause outreach").click();
   await expect(button(phone, "Resume outreach")).toBeVisible();
   await button(phone, "End outreach").click();
   await button(phone, "End all outreach").click();
   await expect(phone.getByText("Outreach ended", { exact: true })).toBeVisible();
-  expect(requests).toHaveLength(6);
+  expect(requests).toHaveLength(8);
   expect(offsite).toEqual([]);
 });

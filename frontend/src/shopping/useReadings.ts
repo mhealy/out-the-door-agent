@@ -3,7 +3,7 @@ import type { Plan } from "../garage/model";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import { filesPending } from "./fileSections";
 import { versionsPending } from "./versions";
-import { decide, inspect } from "./review";
+import { decide, inspectCurrent } from "./review";
 import type { Thread } from "./schema";
 import { mailbox, matchingCar, pending } from "./workflow";
 
@@ -12,8 +12,9 @@ import { mailbox, matchingCar, pending } from "./workflow";
 export function readingQuery(plan: Plan, thread: Thread, day: string, isolated = false) {
   const mail = pending(thread);
   return queryOptions({
-    queryKey: ["shopping-reading", plan.id, thread.listingId, mail?.id, mail?.versionsCheckedAt, mail?.fileReview?.at, isolated, day],
-    queryFn: ({ signal }) => inspect(thread, mail!, signal, isolated),
+    queryKey: ["shopping-reading", plan.id, thread.listingId, mail?.id, mail?.versionsCheckedAt, mail?.fileReview?.at,
+      thread.outgoing[0]?.id, thread.outgoing[0]?.status, isolated, day],
+    queryFn: ({ signal }) => inspectCurrent(plan, thread, mail!, signal, isolated),
     enabled: !!mail && !versionsPending(mail) && !filesPending(mail) && !thread.withdrawn && !!matchingCar(plan, thread),
     gcTime: 0, staleTime: Infinity, retry: false,
   });

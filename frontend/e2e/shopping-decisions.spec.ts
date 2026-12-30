@@ -543,6 +543,77 @@ test("confirm a printed total without retyping it, then separately check and app
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 });
 
+async function askAboutTotal(page: Page, sheet = printedCash) {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, sheet);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/does the printed \$32,400 include/i);
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+const answer = "Yes, $32,400 is the cash out-the-door price for stock AJ543. All fees included.";
+
+test("the reply can confirm one printed total without merging prices or asking for the same worksheet again", async ({ page }) => {
+  await askAboutTotal(page, printedCash.replace("Grand total 32,400", "Grand total $32,400.00"));
+  await paste(page, answer);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the dealer’s confirmation");
+  await expect(focus.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  await expect(focus).toContainText(answer);
+  await page.reload();
+  await click(page, "Review price");
+  const form = dialog(page);
+  await expect(form).toContainText("Does the printed $32,400 include");
+  await expect(form).toContainText(answer);
+  await expect(form.locator(".quote-text")).toContainText("Grand total $32,400.00");
+  await expect(form.locator(".quote-text")).not.toContainText(answer);
+  await expect(form.getByRole("button", { name: "Edit figures" })).toHaveCount(0);
+  const apply = form.getByRole("button", { name: "Add to Compare" });
+  await expect(apply).toBeDisabled();
+  await form.getByRole("checkbox", { name: /same worksheet/ }).check();
+  await apply.click();
+  await expect(focus).toContainText("Saved cash total");
+  await page.reload();
+  await expect(focus).toContainText("Saved cash total");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await page.getByText("Dealer confirmation", { exact: true }).first().click();
+  await expect(focus.getByText(answer)).toBeVisible();
+  await paste(page, "Correction on stock AJ543. $32,400 only applies if you finance with us.");
+  await expect(focus).toContainText("This price has conditions");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+});
+
+test("a confirmation waits for held mail and is rechecked without a reload", async ({ page }) => {
+  await askAboutTotal(page);
+  await click(page, "Add reply");
+  const text = "From: newsletter@dealer.example\r\nTo: buyer@inbox.example\r\nSubject: Model news\r\n\r\n" +
+    "Read our review of stock AJ543.";
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "news.eml", mimeType: "message/rfc822", buffer: Buffer.from(text),
+  });
+  await expect(open(page, "Porter")).toContainText("Review held mail");
+  await paste(page, answer);
+  await expect(page.getByRole("heading", { name: "Review held mail" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await click(page, "Review held mail");
+  await click(page, "Keep aside");
+  await expect(page.locator(".mail-focus")).toContainText("Check the dealer’s confirmation");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toBeVisible();
+});
+
+test("an answer with extra terms cannot confirm a printed price", async ({ page }) => {
+  await askAboutTotal(page);
+  await paste(page, answer + " Only if you finance with us.");
+  await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+});
+
 test("a quick quote can confirm the dealer's printed total without treating a balance as delivery", async ({ page }) => {
   await page.goto("/");
   await click(page, "Check a quote");

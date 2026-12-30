@@ -13,12 +13,14 @@ import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionsPending } from "./versions";
 import { topReply } from "./replyHistory";
+import { confirmationFor, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
 
 export type Reading = {
   id: string; quote: Quote; check: Check; reference: string; day: string;
   section?: boolean; ai?: boolean; omitted?: OmittedField[];
+  confirmation?: Confirmation;
 };
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
@@ -61,6 +63,29 @@ export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortS
   // normal comparison against the complete source for this selected reply.
   const result = await checkFigures(thread, { ...draft.quote, source }, signal);
   return { id: mail.id, reference: draft.reference, section, ai, omitted: draft.omitted_fields, ...result };
+}
+
+// Only the unchanged worksheet can supply the price. Check that it is still
+// balanced today and that accepting its printed total is the only edit needed.
+export async function inspectCurrent(plan: Plan, thread: Thread, mail: IncomingMail, signal: AbortSignal, section: boolean) {
+  const zip = mailbox(plan).zip;
+  const confirmation = confirmationFor(thread, zip, section);
+  if (confirmation && mail.id === thread.messages[0].id) {
+    const sheet = await inspect(thread, thread.messages[1], signal);
+    const printed = printedChoice(sheet.quote, sheet.check);
+    const car = matchingCar(plan, thread);
+    if (car && printed?.kind === "total" && cents(printed.amount) === cents(confirmation.amount) &&
+      namesStock(thread.messages[1].body, referenceKey(thread.reference)) &&
+      [...sheet.quote.source.matchAll(registration)].some((m) => m[1] === zip)) {
+      const result = await checkFigures(thread, { ...sheet.quote, claimed_otd: printed.amount }, signal);
+      // Cache only the evidence. The decision always uses current mailbox
+      // holds, even when a batch or a sender review finishes afterwards.
+      if (needsOnlyReview({ ...car.offer, quote: result.quote }, result.check)) {
+        return { ...sheet, ...result, id: mail.id, section, confirmation };
+      }
+    }
+  }
+  return inspect(thread, mail, signal, section);
 }
 
 async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal) {
@@ -129,12 +154,20 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     return hold("Recheck this reply", "A new day has started. Check the current terms before comparing.");
   }
   if (mail && separatePrices(mail)) return hold("Check separate prices", "Ask for a complete offer in one document.");
-  if (!mail || mail.id !== reading.id || !car || thread.withdrawn ||
+  const proof = reading.confirmation;
+  const current = proof && confirmationFor(thread, box.zip, reading.section);
+  if (proof && (!current || current.sheet !== proof.sheet || current.request !== proof.request ||
+    current.answer !== proof.answer || !quote.claimed_otd || cents(current.amount) !== cents(quote.claimed_otd))) {
+    return hold("Check the confirmation", "The worksheet, your question or the dealer’s answer has changed.");
+  }
+  const document = proof ? thread.messages[1] : mail;
+  const isolate = !proof && reading.section;
+  if (!mail || mail.id !== reading.id || !car || thread.withdrawn || !document ||
     (reading.section && !topReply(mail, thread)) ||
-    quote.source !== evidence(mail, reading.section, thread) || check.id !== thread.listingId) {
+    quote.source !== evidence(document, isolate, thread) || check.id !== thread.listingId) {
     return hold("Check the conversation", "The latest reply or the original listing has changed.");
   }
-  const body = replyBody(mail, reading.section, thread);
+  const body = replyBody(document, isolate, thread);
   const key = referenceKey(thread.reference);
   const issues = check.issues.filter((item) => item.code !== "review");
   const codes = issues.map(({ code }) => code);
@@ -196,6 +229,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (omitted) return { kind: "correction", title: "Check the partial AI reading", reason: omitted };
   const exact = namesStock(body, key);
   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
+    if (proof) return { kind: "review", title: "Check the dealer’s confirmation",
+      reason: "The answer matches the printed total. Verify that it confirms this worksheet and all its terms." };
     return { kind: "review", title: "Ready for your review",
       reason: "The line items match the cash total. Check the vehicle, ZIP and terms before comparing." };
   }
@@ -241,6 +276,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
 }
 
 export function correctable(plan: Plan, thread: Thread, reading: Reading) {
+  if (reading.confirmation) return false;
   const mail = pending(thread);
   if (!mail || reading.check.issues.some((issue) =>
     ["expired", "not_started", "history", "identity", "unconfirmed", "currency", "split_amount"].includes(issue.code))) return false;
@@ -305,7 +341,8 @@ export function keepPrice(plan: Plan, id: string, reading: Reading) {
   const updated = keepRevision(plan, id, item, true);
   return planSchema.parse(changeThread(updated, id, {
     messages: thread.messages.map((mail) => mail.decision !== "pending" ? mail :
-      { ...mail, decision: mail.id === reading.id ? "applied" : "superseded" }),
+      mail.id === reading.id ? { ...mail, decision: "applied", confirmationOf: reading.confirmation?.sheet } :
+        { ...mail, decision: mail.id === reading.confirmation?.sheet ? "applied" : "superseded" }),
     ...retireDraft(thread),
   }));
 }

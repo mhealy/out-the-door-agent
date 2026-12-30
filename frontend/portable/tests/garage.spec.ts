@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { loadArtifact } from "./offline";
+import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
 import { pricingCase } from "../../e2e/pricingCases";
 
@@ -47,6 +48,13 @@ test("offline calculations work when the browser refuses module workers from a f
 test("compares and finances the example without any connection or personal storage", async ({ page }) => {
   const verify = await openFile(page);
   await expect(page.getByText("Agent demo", { exact: true })).toHaveCount(0);
+  const overview = await printedText(page, 1);
+  expect(overview).toContain("Sample purchase");
+  expect(overview).toContain("Baytown Hyundai");
+  expect(overview).toContain("40,315");
+  expect(overview).not.toContain("42,000");
+  expect(overview).not.toContain("1,685");
+  expect(overview).not.toMatch(/budget/i);
   await page.getByRole("link", { name: "Compare offers" }).click();
   await expect(page.getByRole("table")).toContainText("$1,895");
   const difference = page.getByRole("region", { name: "Price difference" });
@@ -584,7 +592,8 @@ test("a dealer ad and written quote survive an offline stock-only note and a new
   await expect(row).toContainText("$27,125");
   const download = page.waitForEvent("download");
   await button("Save copy").click();
-  const file = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  const backup = await (await download).path();
+  const file = JSON.parse(await readFile(backup, "utf8"));
   expect(file.version).toBe(9);
   expect(file.plan.id).not.toBe(plan.id);
   expect(file.plan.listings).toHaveLength(1);
@@ -593,6 +602,21 @@ test("a dealer ad and written quote survive an offline stock-only note and a new
   expect(saved.offer).toEqual(offer);
   expect(saved.replies).toMatchObject([{ note, kind: "note", reference: inventory.vin }]);
   expect(saved.messages).toBeUndefined();
+  await page.reload();
+  await expect(button("Use my quotes")).toBeVisible({ timeout: 40_000 });
+  await button("My garage").click();
+  await dialog.locator("input[type=file]").setInputFiles(backup);
+  await button("Restore a copy").click();
+  await row.click();
+  await dialog.getByText("Private replies (1)").click();
+  await expect(dialog.getByText(note)).toBeVisible();
+  await button("Close").click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  const sheet = await printedCashVisit(page, inventory.vin);
+  expect(sheet).toContain("Summit");
+  expect(sheet).toContain("27,125");
+  expect(sheet).not.toContain("Friday");
+  expect(sheet).not.toContain("noon");
   await verify();
 });
 

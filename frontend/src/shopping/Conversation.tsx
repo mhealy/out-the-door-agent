@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MailText } from "./MailText";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDownLeft, ArrowRight, ArrowUpRight, Ban, Check, CircleAlert, FileText,
@@ -22,7 +23,7 @@ import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
-import { aiPreview, correctable, decide, evidence, inspect, newestSection, type Decision, type Reading } from "./review";
+import { aiPreview, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
 import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { AddressEdit } from "./AddressEdit";
 import { useMailTask } from "./tasks";
@@ -66,7 +67,7 @@ function HistoryList({ thread }: { thread: Thread }) {
           {mail ? <><p className="hint">From {mail.sender}{mail.date ? " · Dated " + dateTimeText(mail.date) : ""}</p>
             <Original mail={mail}/></> :
             <><p className="hint">To {thread.recipient} · {dateTimeText(out.at)}</p>
-              <div className="mail-letter">{out.body}</div></>}
+              <MailText label="Previous message">{out.body}</MailText></>}
           {item.messageId && <p className="hint">Message ID {item.messageId}</p>}
         </div>
       </details>;
@@ -154,11 +155,17 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
       {result.timing?.excerpt && <blockquote className="quote-text">{result.timing.excerpt}</blockquote>}
     </div>
     {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
+    {result.top && <MailText label="Top reply to check">{result.top}</MailText>}
+    {reading.section && <div className="mail-warning stack">
+      <b>Checking the top reply only</b>
+      <button className="text-btn" disabled={busy} onClick={complete}>Check the whole email</button>
+    </div>}
     {showAmount && <WrittenRows data={reading.check.written_lines}/>}
     {reading.check.valid_through && showAmount && !result.timing && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
     {earlier}
     <div className="button-line">
+      {result.top && <button disabled={busy} className="btn primary" onClick={isolate}>Check only the top reply</button>}
       {ready && <button disabled={busy} className="btn primary" onClick={review}><FileText/>Review price</button>}
       {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
       {action}
@@ -171,23 +178,19 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
       <div className="stack">
         {mail.subject && <b>{mail.subject}</b>}
         <Original mail={mail}/>
-        {reading.section && <button className="text-btn" onClick={complete}>Check the whole email</button>}
       </div>
     </details>
     {!ready && reading.check.issues.length > 0 && <details className="mail-proof">
       <summary>See all price checks</summary>
       <ReviewIssues check={reading.check}/>
     </details>}
-    {!reading.section && !mail.alternative && newestSection(mail.body) && <button disabled={busy} className="text-btn" onClick={isolate}>
-      Check only the top reply
-    </button>}
     {canShare && <details className="mail-proof" key={mail.id + (reading.section ? "-top" : "")}>
       <summary>Get a second reading with AI</summary>
       {preview ? <div className="stack">
         <p>Review the exact text below. Sharing it with OpenAI can incur API charges. No email will be sent.</p>
         <p className="hint">{preview.count > 0 && ("Removed " + preview.count + (preview.count === 1 ? " possible personal detail. " : " possible personal details. "))}
           Check for names, addresses and other private information. The original stays in your purchase for price checks.</p>
-        <div className="mail-letter" tabIndex={0} role="region" aria-label="Text to share with OpenAI">{preview.text}</div>
+        <MailText label="Text to share with OpenAI">{preview.text}</MailText>
         <button disabled={busy} className="text-btn" onClick={() => askAI(preview.text)}><Sparkles/>Share this text with OpenAI</button>
       </div> : <p>This message is too long after removing possible personal details. No text has been shared.</p>}
     </details>}
@@ -212,7 +215,7 @@ export function Conversation(props: Props) {
   const capabilities = useQuery({ queryKey: ["capabilities"], queryFn: getCapabilities, staleTime: 60000,
     enabled: !!mail && !practice, retry: false });
   const reading = mail && filesPending(mail) ? undefined : model && mail?.id === model.id && model.day === day && isolated === !!model.section &&
-    model.quote.source === evidence(mail, isolated) ? model : local.data;
+    model.quote.source === evidence(mail, isolated, thread) ? model : local.data;
   const result = mail && reading && decide(plan, thread, reading);
   const block = sendBlock(plan, thread);
   const sent = submitted(thread);
@@ -330,7 +333,7 @@ export function Conversation(props: Props) {
       </section> : <section className="mail-focus stack">
         <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
         <h3>Get a written cash price</h3>
-        {box.phase === "active" && !thread.closed && <div className="mail-letter">{draftFor(plan, id).body}</div>}
+        {box.phase === "active" && !thread.closed && <MailText label="First request">{draftFor(plan, id).body}</MailText>}
         {compose}
       </section>}
     {mail?.fileReview && !filesPending(mail) && fileButton}

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { MailText } from "./MailText";
 import { Link } from "react-router";
 import {
   ArrowRight, ChevronRight, CircleAlert, Columns3, Inbox, LockKeyhole, MailCheck,
@@ -326,7 +327,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       <summary>Messages kept aside</summary>
       {box.held.filter((h) => h.dismissed).map(({ message }) => <details key={message.id}>
         <summary>{message.sender} · {message.subject}</summary>
-        <div className="mail-letter">{message.body || "Open this message in your original mailbox."}</div>
+        <MailText label="Message to review">{message.body || "Open this message in your original mailbox."}</MailText>
       </details>)}
     </details>}
     <BackupPanel key={plan.revision} plan={plan} disabled={busy}/>

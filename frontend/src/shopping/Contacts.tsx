@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MailText } from "./MailText";
 import { FileUp, LockKeyhole, ShieldCheck } from "lucide-react";
 import { blankListing, offerLimit, updateListing, type Plan } from "../garage/model";
 import { Alert, Modal, dateTimeText } from "../garage/ui";
@@ -175,8 +176,8 @@ function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, 
         {mail.date && <div><span>Dated</span><b>{dateTimeText(mail.date)}</b></div>}
         <div><span>Subject</span><b>{mail.subject || "No subject"}</b></div>
       </div>
-      {mail.body && <div className="mail-letter">{mail.body}</div>}
-      {mail.alternative && <div className="mail-letter">{mail.alternative}</div>}
+      {mail.body && <MailText label="Held email text">{mail.body}</MailText>}
+      {mail.alternative && <MailText label="Other version of held mail">{mail.alternative}</MailText>}
       {!!mail.attachments && <p className="hint">{mail.attachments === 1 ? "One attachment" : mail.attachments + " attachments"}. Check the original before using this message.</p>}
       {large ? <>
         <p>Only the header was checked. The sender is unverified. Prices and new messages stay on hold until you review this email.</p>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MailText } from "./MailText";
 import type { Plan } from "../garage/model";
 import { Alert, dateTimeText } from "../garage/ui";
 import type { Save } from "./connector";
@@ -11,18 +12,18 @@ import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
 export function Original({ mail }: { mail: IncomingMail }) {
   const parts = fileSections(mail);
   return <>
-    {mail.body && <div className="mail-letter">{mail.body}</div>}
+    {mail.body && <MailText label="Original email text">{mail.body}</MailText>}
     {mail.alternative && <>
       <strong>Other version of this email</strong>
-      <div className="mail-letter">{mail.alternative}</div>
+      <MailText label="Other version of email">{mail.alternative}</MailText>
     </>}
     {mail.versionsCheckedAt && <p className="hint">Email versions checked by you · {dateTimeText(mail.versionsCheckedAt)}</p>}
     {mail.fileReview ? <>
       <strong>{mail.fileReview.text ? "Attachment text checked by you" : "You confirmed no terms in the attachments"}</strong>
       {parts ? parts.map((value, index) => <div className="mail-prior stack" key={index}>
         <b>File {index + 1}{!value && " · No terms"}</b>
-        {value && <div className="mail-letter">{value}</div>}
-      </div>) : mail.fileReview.text && <div className="mail-letter">{mail.fileReview.text}</div>}
+        {value && <MailText label="Checked file text">{value}</MailText>}
+      </div>) : mail.fileReview.text && <MailText label="Checked attachment text">{mail.fileReview.text}</MailText>}
       <p className="hint">{mail.attachments} checked · {dateTimeText(mail.fileReview.at)}</p>
     </> : !!mail.attachments && <p className="hint">Attachments to check · {mail.attachments}</p>}
     {mail.matchedAt && <p className="hint">Filed by you {dateTimeText(mail.matchedAt)}
@@ -43,13 +44,13 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
     <p>The plain text and HTML in this email differ. This price is on hold.</p>
     <b>{mail.subject || "No subject"} · {mail.sender}</b>
     <strong>Plain text</strong>
-    <div className="mail-letter">{mail.body}</div>
+    <MailText label="Plain email text">{mail.body}</MailText>
     <strong>Text from HTML</strong>
-    <div className="mail-letter">{mail.alternative}</div>
+    <MailText label="Email text from HTML">{mail.alternative ?? ""}</MailText>
     {candidate && allowed ? <>
       {candidate.kind === "current" ? <>
         <strong>Matching reply above the quoted messages</strong>
-        <div className="mail-letter">{candidate.text}</div>
+        <MailText label="Matching top reply">{candidate.text}</MailText>
       </> : <p>The {candidate.kind === "html" ? "HTML" : "plain text"} version includes all the lines in the other version.
         We’ll use the longer text, including any extra conditions.</p>}
       <label className="check-field">

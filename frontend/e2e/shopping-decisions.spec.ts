@@ -38,6 +38,69 @@ async function review(page: Page) {
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
 
+test("a copied request offers the top reply before drafting a follow-up and keeps the complete email", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await click(page, "Review request");
+  const sent = await message(page).inputValue();
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  const reply = [
+    "Stock AJ543. ZIP 85004.", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+    "Title and registration $175", "Out the door $32,400", "No required add-ons.", "No dealer financing or trade-in required.",
+  ].join("\r\n");
+  const eml = (subject: string, id: string) => [
+    "From: AJ543@dealer.example", "To: buyer@inbox.example", "Subject: " + subject,
+    "Message-ID: <" + id + "@dealer.example>", "Content-Type: text/plain; charset=utf-8", "", reply, "",
+    "> On Dec 29, 2026, at 10:45 AM, Alex <buyer@inbox.example> wrote:", ">",
+    sent.replace(/^/gm, "> ").replace(/\n/g, "\r\n"),
+  ].join("\r\n");
+  const receive = async (subject: string, id: string) => {
+    await click(page, "Add reply");
+    await dialog(page).locator("input[type=file]").setInputFiles({
+      name: "quote.eml", mimeType: "message/rfc822", buffer: Buffer.from(eml(subject, id)),
+    });
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.locator(".mail-focus > div > h3")).toHaveText("Check the latest reply");
+    await expect(page.locator(".mail-focus")).toContainText("your sent message");
+    await expect(page.getByRole("button", { name: "Review follow-up", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Top reply to check" })).toContainText("Out the door $32,400");
+    await expect(page.getByRole("region", { name: "Top reply to check" })).not.toContainText("Please itemize");
+    await click(page, "Check only the top reply");
+    await expect(page.getByText("Checking the top reply only", { exact: true })).toBeVisible();
+  };
+  await receive("Written price AJ543", "v1");
+  await click(page, "Check the whole email");
+  await expect(page.locator(".mail-focus > div > h3")).toHaveText("Check the latest reply");
+  await click(page, "Check only the top reply");
+  await click(page, "Review price");
+  await expect(dialog(page)).toContainText("You selected the top reply");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await receive("Only with dealer financing", "v2");
+  await expect(page.getByText("This price has conditions", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await page.getByText("Read the original reply", { exact: true }).click();
+  const original = page.getByRole("region", { name: "Original email text" });
+  await expect(original).toContainText("Please itemize");
+  await expect(original).toHaveAttribute("tabindex", "0");
+  await page.locator(".mail-focus").getByText("Read the original reply", { exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(original).toBeFocused();
+  await page.keyboard.press("End");
+  await expect.poll(() => original.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await expectAccessible(page);
+});
+
+
 test("high contrast and keyboard navigation keep the chosen stock, dealer and focus together", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
   await start(page);

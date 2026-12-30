@@ -3,7 +3,8 @@ import { cents, type Plan } from "../garage/model";
 import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
-import { checkTiming, decide, evidence, namesStock, newestSection, replyBody, type Decision, type Reading, type Timing } from "./review";
+import { checkTiming, decide, evidence, namesStock, replyBody, type Decision, type Reading, type Timing } from "./review";
+import { topReply } from "./replyHistory";
 import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { uncheckedMail, type Thread } from "./schema";
@@ -12,7 +13,7 @@ import { awaiting, concerns, declined, holdPrice, latest, mailbox, matchingCar, 
 function sameSource(thread: Thread, source: string) {
   const mail = latest(thread);
   return mail?.decision === "applied" && (source === evidence(mail) ||
-    !mail.alternative && !!newestSection(mail.body) && source === evidence(mail, true));
+    !!topReply(mail, thread) && source === evidence(mail, true, thread));
 }
 
 export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: string[]) {
@@ -46,7 +47,7 @@ export function leadFor(plan: Plan, thread: Thread, reading: Reading, best?: Ent
   if (!mail || !car || !best) return null;
   const decision = decide(plan, thread, reading);
   if (decision.kind !== "clarify" || decision.timing) return null;
-  const body = replyBody(mail, reading.section);
+  const body = replyBody(mail, reading.section, thread);
   if (!body || !namesStock(body, thread.reference)) return null;
   const entry = { ...car, offer: { ...car.offer, quote: reading.quote }, check: reading.check };
   const lead = cheaperUnresolved(best, entry);
@@ -83,6 +84,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "sequence") return "Check replies";
+  if (decision?.top) return "Check latest reply";
   if (decision?.kind === "hold") return "Check terms";
   if (decision?.timing || summary?.timing.has(thread.listingId)) return "Confirm deadline";
   if (decision?.kind === "review") return "Review price";

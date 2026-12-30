@@ -1,12 +1,27 @@
+const weekday = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]{0,6}";
+const month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]{0,6}";
+const dated = "(?:" + weekday + ",? )?(?:" + month + " [0-9]{1,2}|[0-9]{1,2} " + month + "),? [0-9]{4}";
+const clock = "(?:,? (?:at )?[0-9]{1,2}:[0-9]{2}(?: [AP]M)?)?";
+export const sentDate = new RegExp("^Sent: " + dated + clock + "$", "i");
+const wrote = new RegExp("^On (?:" + dated + clock + "|" + weekday + ")" +
+  ",?(?: [\\p{L}'-]{1,40}){0,4}(?: <[^<>\\s@]{1,64}@[^<>\\s@]{1,100}>)? wrote:$", "iu");
+
+// A line that starts "On" may be an added condition. Match a dated
+// attribution, not a whole sentence that happens to end with "wrote:".
+export function attributed(line: string) {
+  return line.length < 280 && wrote.test(line) &&
+    !/\b(?:financ\w*|fee|cash|only|required|tax|extra|rebate|credit|plus|trade|deposit)\b/i.test(line);
+}
+
 // Only a complete quoted block can be separated by a buyer. A note below it
 // could be a new term. Support wrapped "On [date], [name]\n<address> wrote:".
 export function newestSection(body: string) {
   const parts = body.split("\n");
   for (let i = 1; i < parts.length; i++) {
     const line = parts[i].trim();
-    const single = /^on .{1,180} wrote:\s*$/i.test(line);
-    const wrapped = /^on .{1,180}[,\d].{0,60}$/i.test(line) &&
-      /^<[^<>\s@]{1,64}@[^<>\s@]{1,100}>\s+wrote:\s*$/i.test(parts[i + 1]?.trim() ?? "");
+    const single = attributed(line);
+    const second = parts[i + 1]?.trim();
+    const wrapped = !single && /^on /i.test(line) && second?.startsWith("<") && attributed(line + " " + second);
     if (!single && !wrapped) continue;
     const older = parts.slice(i + (single ? 1 : 2)).filter((s) => s.trim());
     if (!older.length || !older.every((s) => s.trimStart().startsWith(">"))) return null;

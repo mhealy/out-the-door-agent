@@ -11,7 +11,8 @@ import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { filesPending, separatePrices } from "./fileSections";
-import { coverText, newestSection, versionsPending } from "./versions";
+import { coverText, versionsPending } from "./versions";
+import { topReply } from "./replyHistory";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
 
 export type Reading = {
@@ -20,20 +21,20 @@ export type Reading = {
 };
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
-  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing;
+  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string;
 };
 
 export { newestSection } from "./versions";
 
-export function replyBody(mail: IncomingMail, section = false) {
-  const body = section ? newestSection(coverText(mail)) : coverText(mail);
+export function replyBody(mail: IncomingMail, section = false, thread?: Thread) {
+  const body = section ? topReply(mail, thread)?.text : coverText(mail);
   if (section && !body) return "";
   return [body, mail.fileReview?.text].filter(Boolean).join("\n\n");
 }
 
-export function evidence(mail: IncomingMail, section = false) {
+export function evidence(mail: IncomingMail, section = false, thread?: Thread) {
   if (separatePrices(mail)) throw new Error("Check separate prices before using this offer.");
-  const body = replyBody(mail, section);
+  const body = replyBody(mail, section, thread);
   if (!body) throw new Error("Review the complete dealer reply.");
   return (mail.subject ? mail.subject + "\n\n" : "") + body;
 }
@@ -49,7 +50,7 @@ export function aiPreview(source: string) {
 }
 
 export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, shared?: string): Promise<Reading> {
-  const source = evidence(mail, section);
+  const source = evidence(mail, section, thread);
   const ai = shared !== undefined;
   if (ai && (!shared || shared !== aiPreview(source)?.text)) {
     throw new Error("The reply changed. Check the text again before sharing.");
@@ -128,11 +129,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   }
   if (mail && separatePrices(mail)) return hold("Check separate prices", "Ask for a complete offer in one document.");
   if (!mail || mail.id !== reading.id || !car || thread.withdrawn ||
-    (reading.section && (!!mail.alternative || !newestSection(mail.body))) ||
-    quote.source !== evidence(mail, reading.section) || check.id !== thread.listingId) {
+    (reading.section && !topReply(mail, thread)) ||
+    quote.source !== evidence(mail, reading.section, thread) || check.id !== thread.listingId) {
     return hold("Check the conversation", "The latest reply or the original listing has changed.");
   }
-  const body = replyBody(mail, reading.section);
+  const body = replyBody(mail, reading.section, thread);
   const key = referenceKey(thread.reference);
   const issues = check.issues.filter((item) => item.code !== "review");
   const codes = issues.map(({ code }) => code);
@@ -149,6 +150,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (versionsPending(mail) || filesPending(mail)) return hold("Check the original email", versionsPending(mail)
     ? "The HTML and plain text differ. Check both versions before relying on this price."
     : "An attachment may contain different terms. Check it in your mailbox before using any amount.");
+  const top = !reading.section && topReply(mail, thread);
+  if (top && !needsEarlierCheck(thread)) return {
+    kind: "hold", title: "Check the latest reply", top: evidence(mail, true, thread),
+    reason: (top.own ? "The lower part matches your sent message." : "This email includes quoted messages.") +
+      " Check that the text below includes all current terms before leaving the older lines out.",
+  };
   const words = quote.source.replaceAll("’", "'");
   if (personal.test(words) || commitment.test(words) || check.deposit_request) {
     return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
@@ -231,7 +238,7 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
   const mail = pending(thread);
   if (!mail || reading.check.issues.some((issue) =>
     ["expired", "not_started", "history", "identity", "unconfirmed", "currency", "split_amount"].includes(issue.code))) return false;
-  const body = replyBody(mail, reading.section);
+  const body = replyBody(mail, reading.section, thread);
   if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
   const { kind } = decide(plan, thread, reading);
   return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||

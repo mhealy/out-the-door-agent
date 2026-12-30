@@ -34,6 +34,73 @@ function reading(thread: Thread, mail: IncomingMail, patch: Partial<Check> = {})
   };
 }
 
+it("separates a complete recorded request in quoted, folded and desktop mail without ranking its price", () => {
+  const { plan, thread, mail } = exercise();
+  const sent = thread.outgoing[0];
+  const block = sent.body.replace("Please itemize", "Please\nitemize").replace(/^/gm, "> ");
+  const address = plan.shopping!.address;
+  const desktop = [
+    "-----Original Message-----", "From: Alex <" + address + ">", "Sent: Tuesday, December 29, 2026 10:45 AM",
+    "To: " + thread.recipient, "Subject: " + sent.subject, "", sent.body,
+  ].join("\n");
+  const originals = [
+    block,
+    "On Thu, Driver wrote:\n" + block,
+    "> On Dec 29, 2026, at 10:45 AM, Alex <" + address + "> wrote:\n>\n" + block,
+    "On Tue, Dec 29, 2026 at 10:45 AM\nAlex <" + address + "> wrote:\n" + block,
+    desktop,
+    desktop.replace("To: " + thread.recipient, "To: " + thread.dealer + " <" + thread.recipient + ">"),
+  ];
+  const current = mail.body;
+  const price = reading(thread, mail);
+  for (const original of originals) {
+    mail.body = current + "\n\n" + original;
+    const all = reading(thread, mail, { issues: [{ code: "history", detail: "Check both", request: null }] });
+    const summary = decide(plan, thread, all);
+    expect(summary).toMatchObject({ kind: "hold", title: "Check the latest reply" });
+    expect(summary.reason).toContain("your sent message");
+    expect(summary.question).toBeUndefined();
+    expect(draftQueue(plan, [all]).some((item) => item.listingId === thread.listingId)).toBe(false);
+    expect(() => keepPrice(plan, thread.listingId, all)).toThrow();
+    const selected = { ...price, section: true };
+    expect(decide(plan, thread, selected).kind).toBe("review");
+    const saved = keepPrice(plan, thread.listingId, selected);
+    expect(saved.listings[0].offer.quote?.source).toBe(price.quote.source);
+    expect(latest(getThread(saved, thread.listingId))?.body).toContain(original);
+  }
+});
+
+it("never removes inline additions, another question, a refused draft or incomplete desktop headers", () => {
+  const { plan, thread, mail } = exercise();
+  const current = mail.body;
+  const selected = { ...reading(thread, mail), section: true };
+  const sent = thread.outgoing[0];
+  const block = sent.body.replace(/^/gm, "> ");
+  const desktop = [
+    "-----Original Message-----", "From: " + plan.shopping!.address, "Sent: December 29, 2026",
+    "To: " + thread.recipient, "Subject: " + sent.subject, "", sent.body,
+  ].join("\n");
+  for (const tail of [
+    block + "\nOnly if you finance.", block + "\n> Only if you finance.", block.replace("Hello,", "Hello, agree to finance."),
+    block.replace(thread.reference, "Other"), sent.body, "> " + sent.body.split("\n")[0],
+    desktop + "\nCash costs more.", desktop.replace(sent.subject, "Financing required"),
+    desktop.replace(thread.recipient, "other@dealer.example"), desktop.replace("Sent:", "Expires:"),
+    desktop.replace("December 29, 2026", "December 29, 2026. Includes rebate"),
+    desktop.replace("From:", "From: Financing required"), desktop.replace("To: ", "To: Only with financing "),
+  ]) {
+    mail.body = current + "\n\n" + tail;
+    expect(decide(plan, thread, selected).kind, tail).toBe("hold");
+    expect(() => keepPrice(plan, thread.listingId, selected)).toThrow();
+  }
+  mail.body = current + "\n\n" + block;
+  mail.inReplyTo = "<other@example.org>";
+  expect(() => keepPrice(plan, thread.listingId, selected)).toThrow();
+  mail.inReplyTo = sent.messageId;
+  sent.status = "refused";
+  expect(() => keepPrice(plan, thread.listingId, selected)).toThrow();
+});
+
+
 it("a partial AI reply cannot suggest a follow-up or enter Compare even if the other numbers check out", () => {
   const { plan, thread, mail } = exercise();
   const partial: Reading = { ...reading(thread, mail), ai: true, omitted: ["dealer_fees", "claimed_otd"] };
@@ -414,4 +481,11 @@ it("allows the buyer to inspect only a clearly separated top reply without dropp
   expect(newestSection("Stock HW402\n\nOn Thu, Driver wrote:\n> Please quote")).toBe("Stock HW402");
   expect(newestSection("Stock HW402\n> Quote\nDealer financing only.")).toBeNull();
   expect(newestSection("Stock HW402\nValid only if you finance.")).toBeNull();
+  for (const changed of [
+    "On this price, dealer financing required. On Thu, Driver wrote:",
+    "On Friday, only if you finance. Alex wrote:",
+    "On Tue, Dec 29, 2026 we add $500, Driver\n<driver@shop.example> wrote:",
+  ]) {
+    expect(newestSection("Stock HW402\n" + changed + "\n> Please quote")).toBeNull();
+  }
 });

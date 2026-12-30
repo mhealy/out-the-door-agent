@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MailText } from "./MailText";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import { Download, Edit3, FileCheck2, MailCheck, Send, ShieldCheck } from "lucide-react";
 import { download } from "../garage/library";
@@ -26,7 +27,7 @@ export function EarlierDraft({ thread, remove, busy }: { thread: Thread; remove?
       <p className="hint">The conversation changed. This text stays out of your new message.
         Saving, recording or submitting another draft clears this copy.</p>
       <b>{text.subject}</b>
-      <div className="mail-letter">{text.body}</div>
+      <MailText label="Earlier draft text">{text.body}</MailText>
       {remove && <div><button disabled={busy} className="text-btn" onClick={remove}>Delete earlier draft</button></div>}
     </div>
   </details>;
@@ -96,7 +97,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
     }}>
     <div className="modal-body stack">
       <Envelope plan={plan} thread={thread} draft={draft}/>
-      <div className="mail-letter">{draft.body}</div>
+      <MailText label="Email to review">{draft.body}</MailText>
       {record ? <p>Only record a message you have already sent from your mail app. This step doesn’t send email.</p> :
         <p>One recipient, no attachments or copied addresses. An accepted submission doesn’t prove delivery. There is no automatic retry.</p>}
       <label className="check-field">
@@ -131,7 +132,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
         <summary>Read the reply behind this draft</summary>
         {reply.subject && <b>{reply.subject}</b>}
         {reply.fileReview?.text && <p className="hint">Includes attachment text checked by you.</p>}
-        <div className="mail-letter">{replyBody(reply)}</div>
+        <MailText label="Reply behind this draft">{replyBody(reply)}</MailText>
       </details>}
       <EarlierDraft thread={thread}/>
       <div className="mail-meta">

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { MailText } from "./MailText";
 import { DocumentEntry } from "../garage/DocumentEntry";
 import type { Plan } from "../garage/model";
 import { Alert, Modal } from "../garage/ui";
@@ -61,7 +62,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
         <div><span>Car</span><b>{thread.vehicle} · {thread.reference}</b></div>
         {original.subject && <div><span>Subject</span><b>{original.subject}</b></div>}
       </div>
-      {cover && <div className="mail-letter">{cover}</div>}
+      {cover && <MailText label="Cover email">{cover}</MailText>}
       <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
         {staged?.length ? " Read a file here or choose a saved copy." : " Choose a saved copy or paste the complete text."}
         {" "}Check any other files in your mail app.</p>

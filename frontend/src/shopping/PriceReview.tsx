@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { MailText } from "./MailText";
 import { Check, Plus } from "lucide-react";
 import type { Plan, Quote } from "../garage/model";
 import { ConfirmPrinted } from "../garage/ConfirmPrinted";
@@ -94,7 +95,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       <p className="hint">Use only figures and terms the dealer confirmed. The original reply stays unchanged. Edits are saved only when added to Compare.</p>
       <details className="mail-proof" open>
         <summary>Original text being checked</summary>
-        <div className="mail-letter">{original.quote.source}</div>
+        <MailText label="Price evidence">{original.quote.source}</MailText>
       </details>
       <fieldset className="stack" disabled={busy || stale}>
         <ConfirmPrinted row={printedChoice(original.quote, original.check, draft)} confirm={change}/>
@@ -140,7 +141,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
         await save(keepPrice(plan, thread.listingId, reading));
         close();
         notice("Price saved. Compare will recheck it against your other offers.");
-      })}><Check/>Add to Compare</button>
+      })}><Check/>{busy ? "Saving price…" : "Add to Compare"}</button>
     </footer>
   </Modal>;
 }

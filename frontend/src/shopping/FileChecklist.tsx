@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { MailText } from "./MailText";
 
 import { DocumentEntry } from "../garage/DocumentEntry";
 import type { StagedFiles } from "./documents";
@@ -65,7 +66,7 @@ export function FileChecklist({ state, change, staged, busy, setBusy, reset }: {
         {done && <button type="button" className="text-btn" disabled={busy}
           onClick={() => change({ ...state, index: i, text: part })}>Edit file {i + 1}</button>}
       </div>
-      {part && <div className="mail-letter">{part}</div>}
+      {part && <MailText label="Text from this file">{part}</MailText>}
     </section>)}
   </section>;
 }

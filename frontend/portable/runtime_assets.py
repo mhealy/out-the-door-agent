@@ -5,9 +5,11 @@ import base64
 import gzip
 import hashlib
 import json
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 from zipfile import ZipFile
 
@@ -43,6 +45,7 @@ SOURCES = (
     "app/services/quote_eligibility.py",
     "app/services/quote_discounts.py",
     "app/services/quote_excerpts.py",
+    "app/services/quote_fragments.py",
     "app/services/quote_labels.py",
     "app/services/quote_products.py",
     "app/services/quote_text.py",
@@ -66,6 +69,28 @@ def encode(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
 
+def portable_sources() -> dict[str, str]:
+    """Check the worker's exact allowlist before building the offline file."""
+    sources = {name: (BACKEND / name).read_text("utf8") for name in SOURCES}
+    with TemporaryDirectory() as folder:
+        # A fresh interpreter and regular packages keep the development
+        # checkout and editable installs from satisfying missing imports.
+        for name, content in sources.items():
+            target = Path(folder) / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (target.parent / "__init__.py").touch()
+            target.write_text(content, encoding="utf8")
+        subprocess.run(
+            [
+                sys.executable, "-I", "-B", "-c",
+                "import sys\nsys.path.insert(0, sys.argv[1])\nfrom app.portable import dispatch",
+                folder,
+            ],
+            check=True,
+        )
+    return sources
+
+
 def main():
     sys.path.insert(0, str(BACKEND))
     from app.api.buyer import example
@@ -83,6 +108,7 @@ def main():
         json.dump({"example": sample.model_dump(mode="json"), "report": report.model_dump(mode="json")}, sys.stdout)
         return
 
+    modules = portable_sources()
     version = json.loads((PYODIDE / "package.json").read_text())["version"]
     lock = json.loads((PYODIDE / "pyodide-lock.json").read_text())
     lock["packages"] = {key: lock["packages"][key] for key in WHEELS}
@@ -132,7 +158,7 @@ def main():
     assets = {
         "files": files,
         "lock": lock,
-        "sources": {name: (BACKEND / name).read_text("utf8") for name in SOURCES},
+        "sources": modules,
         "example": sample.model_dump(mode="json"),
         "licenses": "\n\n".join(licenses),
     }

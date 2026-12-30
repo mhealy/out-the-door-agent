@@ -39,7 +39,10 @@ def _terms(facts: QuoteExtraction) -> Terms:
 
 def _supports(excerpt: str, value: Decimal, group: str) -> bool:
     amounts = scan_source(excerpt).amounts
-    return (group, value) in amounts or ("unlabeled", value) in amounts
+    return (group, value) in amounts or any(
+        not hit.role or hit.role == group
+        for hit in amounts.get(("unlabeled", value), [])
+    )
 
 
 def _supported_terms(
@@ -173,6 +176,14 @@ def from_extraction(
     supported = amount_evidence(quote, observed)
     if amount_fields(quote).keys() - supported.keys():
         raise EvidenceValidationError("A number conflicts with the surrounding text.")
+    # Even a precisely cited "Grand total" may exclude taxes and registration.
+    # Keep the other rows for review. Only the buyer can confirm this mapping.
+    total = supported.get("claimed_otd")
+    if total and not total.labeled:
+        warnings["Confirm that the cited amount includes all required costs."] = [
+            evidence.pop("claimed_otd")
+        ]
+        quote.claimed_otd = None
     draft = SuggestedQuote(
         quote=quote,
         reference=facts.vehicle_vin or facts.stock_number or "",

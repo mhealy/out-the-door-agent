@@ -74,7 +74,8 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
             priority = -1 if hit.start in additions else 0 if exact else 1
             candidates.append((priority, name, hit))
         for hit in source.amounts.get(("unlabeled", amount), []):
-            candidates.append((2, name, hit))
+            if not hit.role or hit.role == group:
+                candidates.append((2 if hit.role else 3, name, hit))
     # Reserve exact label matches across the entire quote first. An earlier
     # renamed fee must not take the citation for a later, equal-priced fee.
     used: set[int] = set()

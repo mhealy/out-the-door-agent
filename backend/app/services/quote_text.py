@@ -10,7 +10,7 @@ from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
-from app.services.quote_arithmetic import possible_fee, unassigned_cell
+from app.services.quote_arithmetic import possible_fee, printed_role, unassigned_cell
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_fragments import split_amounts
@@ -57,6 +57,7 @@ class Occurrence:
     labeled: bool
     name: str
     kind: ChargeKind | None
+    role: str | None = None
 
 
 @dataclass
@@ -82,7 +83,9 @@ class SourceFacts:
         name: str,
         kind: ChargeKind | None,
     ) -> None:
-        hit = Occurrence(token[0], token.start(), group != "unlabeled", name, kind)
+        labeled = group != "unlabeled"
+        role = None if labeled else printed_role(token.string, token.start())
+        hit = Occurrence(token[0], token.start(), labeled, name, kind, role)
         self.amounts.setdefault((group, amount), []).append(hit)
 
 

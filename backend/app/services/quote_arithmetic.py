@@ -36,6 +36,11 @@ _TOTAL = re.compile(
     r"(?:(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
     r"grand total|total (?:cash )?(?:delivered )?price|total)"
 )
+_PARTIAL = re.compile(
+    r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total|"
+    r"(?:net |remaining |cash |total |unpaid )?(?:difference|balance(?: due)?|amount due)|"
+    r"(?:total|cash) due|amount financed)"
+)
 _CHARGE = re.compile(
     r"\b(?:fee|fees|tax|taxes|tavt|title|registration|reg|license|plates?|tags?|filing|dmv|"
     r"doc|documentation|document|ttl|tt&l|permit|inspections?|motor vehicle excise|"
@@ -136,18 +141,14 @@ def unassigned_cell(text: str, start: int, token: str) -> bool:
     return not left.strip() or not right.strip(" \t\r.;)*")
 
 
-def possible_fee(text: str, start: int) -> bool:
-    """A stand-alone fee row without a currency sign still merits review.
-
-    Don't label it a dealer or government fee from this clue. The charge
-    may be optional, estimated or already reflected elsewhere.
-    """
+def _cell_label(text: str, start: int) -> str:
+    """Get the label only for this amount in a single, isolated row."""
     left = text.rfind("\n", max(0, start - 202), start) + 1
     right = text.find("\n", start, start + 202)
     if right == -1:
         right = len(text)
     if right - left > 200:
-        return False
+        return ""
     line = text[left:right]
     if left and _ISOLATED.fullmatch(line.strip()):
         # Include just the preceding label with at most one blank line.
@@ -157,13 +158,34 @@ def possible_fee(text: str, start: int) -> bool:
         if not text[left:prior].strip() and left:
             left = text.rfind("\n", max(0, right - 201), left - 1) + 1
         if right - left > 200:
-            return False
+            return ""
         line = text[left:right]
     body = _NUMBERED.sub("", line.lstrip()).rstrip()
     match = _LEFT.fullmatch(body) or _RIGHT.fullmatch(body)
     if not match or left + line.index(body) + match.start("token") != start:
-        return False
-    label = _RATE.sub("", match["label"].casefold())
+        return ""
+    return match["label"].casefold()
+
+
+def printed_role(text: str, start: int) -> str | None:
+    """Restrict misassignment without inferring that a total is all-inclusive."""
+    label = " ".join(_cell_label(text, start).replace("-", " ").split())
+    if _PRICE.fullmatch(label):
+        return "selling_price"
+    if _TOTAL.fullmatch(label):
+        return "claimed_otd"
+    if _PARTIAL.fullmatch(label):
+        return "partial"
+    return None
+
+
+def possible_fee(text: str, start: int) -> bool:
+    """A stand-alone fee row without a currency sign still merits review.
+
+    Don't label it a dealer or government fee from this clue. The charge
+    may be optional, estimated or already reflected elsewhere.
+    """
+    label = _RATE.sub("", _cell_label(text, start))
     return bool(_CHARGE.search(label)) and not re.search(
         r"[$0-9]|\b(?:phone|zip|vin|stock|year|rebate|discount|credit|waived)\b", label
     )

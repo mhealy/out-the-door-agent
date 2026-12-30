@@ -1,0 +1,4 @@
+dealer_id,dealer,dealer_zip,listing_id,vin,stock,year,make,model,trim,condition,availability,updated_at,price,price_terms,features
+EXAMPLE-01,Fictional showroom,77005,REF-01,1TEST2345T0000001,S-216,2025,Alder,Cove,Touring,new,listed,2025-01-07T15:15:00-06:00,29870,unconditional,Heated seats|AWD
+EXAMPLE-01,Fictional showroom,77005,REF-02,1TEST2345T0000002,S-217,2024,Briar,Coast,Sport,used,sold,2025-01-07T15:17:00-06:00,24100,unconditional,Sunroof
+EXAMPLE-01,Fictional showroom,77005,REF-04,1TEST2345T0000004,S-219,2025,Alder,Cove,Touring,new,listed,2025-01-07T15:19:00-06:00,29900,unconditional,Heated seats|AWD

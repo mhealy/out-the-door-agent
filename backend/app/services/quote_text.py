@@ -1,0 +1,434 @@
+"""Conservative suggestions for labeled prices in US dealer correspondence.
+
+The buyer always reviews suggestions. This reader does not guess tax rates,
+calculate missing written totals, combine messages or treat a payment as OTD.
+"""
+
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal
+from heapq import merge
+
+from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
+from app.services.quote_arithmetic import (
+    non_price_positions,
+    printed_role,
+    unassigned_cell,
+)
+from app.services.quote_discounts import WrittenDiscount, read_discount
+from app.services.quote_excerpts import excerpt_at
+from app.services.quote_fragments import split_amounts
+from app.services.quote_labels import label_amount
+from app.services.quote_tax import rate_without_charge, tax_calculations
+from app.services.quote_terms import FinePrint, fine_print
+from app.services.vehicle_reference import VehicleReferences, find_references
+
+# Prefer full grouped numbers. Do not match part of a VIN, malformed grouping,
+# excess precision or a percent. Keep exact spans for the review UI.
+AMOUNT = re.compile(
+    r"(?<![\w$])(?<!\d[.,])(?:\$\s*)?"
+    r"(?P<number>(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?)"
+    r"(?![\w%]|[.,]\d)"
+)
+_INSTALLMENT = re.compile(
+    r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
+    r"down\b(?! payment (?:is )?not (?:needed|required))|%|per\s?cent\b|[-/]\d)",
+    re.IGNORECASE,
+)
+_NO_DEALER_FEES = re.compile(
+    r"\bno (?:dealer|dealership) fees\b(?=\s*(?:$|[.;,!\n]))", re.IGNORECASE
+)
+# Only inherit joint terms when the dealer explicitly applies them to both
+# products in a price pair. Never infer add-ons by closing a gap in a total.
+_PRODUCT = r"[A-Za-z][\w-]{0,19}(?: [\w-]{1,20}){0,4}"
+_PRODUCT_PRICE = r"\$\s*[\d,]{1,10}(?:\.\d{1,2})?"
+_PAIR = re.compile(
+    r"\b(?:delivered with|(?:dealer[- ]installed )?(?:add[- ]?ons|accessories|products):)\s+"
+    rf"(?P<first>{_PRODUCT}) for (?P<a>{_PRODUCT_PRICE}) and "
+    rf"(?P<second>{_PRODUCT}) for (?P<b>{_PRODUCT_PRICE})[.;,]"
+    r"(?:\s*both(?: accessories| products| add[- ]?ons)? are (?P<terms>mandatory|required|optional|removable)\b)?",
+    re.IGNORECASE,
+)
+
+
+def as_decimal(match: re.Match[str]) -> Decimal:
+    return Decimal(match["number"].replace(",", ""))
+
+
+@dataclass(frozen=True, slots=True)
+class Occurrence:
+    text: str
+    start: int
+    labeled: bool
+    name: str
+    kind: ChargeKind | None
+    role: str | None = None
+
+    def supports(self, group: str) -> bool:
+        if self.role == "charge":
+            return group in {"government", "dealer", "addon"}
+        return not self.role or self.role == group
+
+
+@dataclass
+class SourceFacts:
+    """Source-only observations shared by the reader and comparison checks."""
+
+    fine_print: FinePrint
+    identity: VehicleReferences
+    amounts: dict[tuple[str, Decimal], list[Occurrence]] = field(default_factory=dict)
+    prices: dict[str, dict[Decimal, str]] = field(
+        default_factory=lambda: {"selling_price": {}, "claimed_otd": {}}
+    )
+    charges: list[tuple[Charge, str]] = field(default_factory=list)
+    advertised: dict[Decimal, str] = field(default_factory=dict)
+    discounts: list[WrittenDiscount] = field(default_factory=list)
+    too_long: bool = False
+
+    def record(
+        self,
+        group: str,
+        amount: Decimal,
+        token: re.Match[str],
+        name: str,
+        kind: ChargeKind | None,
+    ) -> None:
+        labeled = group != "unlabeled"
+        role = None if labeled else printed_role(token.string, token.start())
+        hit = Occurrence(token[0], token.start(), labeled, name, kind, role)
+        self.amounts.setdefault((group, amount), []).append(hit)
+
+
+def scan_source(text: str) -> SourceFacts:
+    facts = SourceFacts(
+        fine_print=fine_print(text),
+        identity=find_references(text),
+    )
+    excluded, split = split_amounts(text)
+    excluded.update(non_price_positions(text))
+    bases, taxes, uncertain_tax = tax_calculations(text)
+    excluded.update(bases)
+    if split:
+        facts.fine_print.scope.append(split)
+    pairs = {}
+    unconfirmed = set()
+    for match in _PAIR.finditer(text):
+        if not match["terms"]:
+            # A familiar product name in a pair is not a term for either.
+            unconfirmed.update((match.start("a"), match.start("b")))
+            continue
+        kind = (
+            "optional"
+            if match["terms"].lower() in ("optional", "removable")
+            else "addon"
+        )
+        for key, name in (("a", "first"), ("b", "second")):
+            pairs[match.start(key)] = (match[name], kind, match[0])
+    tokens = merge(
+        AMOUNT.finditer(text), _NO_DEALER_FEES.finditer(text), key=lambda t: t.start()
+    )
+    consumed = 0
+    for index, token in enumerate(tokens):
+        if (
+            token.start() < consumed
+            or token.start() in facts.identity.positions
+            or token.start() in excluded
+        ):
+            continue
+        if index >= 500:
+            facts.too_long = True
+            break
+        if token.re is _NO_DEALER_FEES:
+            consumed = token.end()
+            facts.record("dealer", Decimal(0), token, "Dealer fees", "dealer")
+            facts.charges.append(
+                (Charge(kind="dealer", name="Dealer fees", amount=Decimal(0)), token[0])
+            )
+            continue
+        if _INSTALLMENT.match(text[token.end() : token.end() + 40]):
+            continue
+        amount = as_decimal(token)
+        if tax := taxes.get(token.start()):
+            name, line = tax
+            consumed = token.end()
+            facts.record("government", amount, token, name, "government")
+            facts.charges.append(
+                (Charge(name=name, kind="government", amount=amount), line)
+            )
+            continue
+        if token.start() in unconfirmed:
+            facts.record("unlabeled", amount, token, "", None)
+            continue
+        if pair := pairs.get(token.start()):
+            consumed = token.end()
+            name, kind, excerpt = pair
+            facts.record("addon", amount, token, name, kind)
+            facts.charges.append((Charge(kind=kind, name=name, amount=amount), excerpt))
+            continue
+        label = label_amount(text, token, consumed)
+        consumed = label.end
+        group = label.group
+        excerpt = text[label.start : label.end]
+        if label.charge == "addon" or label.conflicting:
+            facts.fine_print.product(
+                label.name, excerpt_at(text, label.start, label.end)
+            )
+            facts.fine_print.conflicting_product |= label.conflicting
+        if group in ("unlabeled", "credit", "excluded") and (
+            discount := read_discount(text, token, amount)
+        ):
+            if group == "excluded" and discount.treatment != "included":
+                continue
+            facts.discounts.append(discount)
+            bucket = "included" if discount.treatment == "included" else "credit"
+            facts.record(bucket, amount, token, "Dealer discount", "credit")
+            continue
+        if group == "excluded":
+            if printed_role(text, token.start()) == "charge":
+                facts.record("unresolved", amount, token, "", None)
+            continue
+        # A dash can be a column separator, minus sign or bullet. An
+        # unexplained signed amount is neither a supported credit nor
+        # evidence for another field with coincidentally matching digits.
+        if (
+            group == "credit"
+            and (
+                token[0].startswith("$")
+                or re.fullmatch(r"[\d,]+\.\d{2}", token[0])
+                or printed_role(text, token.start()) == "charge"
+            )
+            and re.search(
+                r"[-−–—]\s*$", text[max(0, token.start() - 12) : token.start()]
+            )
+        ):
+            facts.record("unresolved", amount, token, "", None)
+            continue
+        facts.record(group, amount, token, label.name, label.charge)
+        if group in ("unlabeled", "credit"):
+            continue
+        if group == "advertised_price":
+            if amount > 0:
+                facts.advertised[amount] = excerpt
+        elif group in facts.prices:
+            if amount > 0:
+                facts.prices[group][amount] = excerpt
+        elif label.charge is not None:
+            charge = Charge(kind=label.charge, name=label.name, amount=amount)
+            facts.charges.append((charge, excerpt))
+    seen: set[Decimal] = set()
+    for discount in facts.discounts:
+        if "credit" in facts.fine_print.excerpts:
+            # A later qualification may change which discount is owed.
+            # Leave the written amount in evidence, out of suggested charges.
+            break
+        if discount.treatment == "additional" and discount.amount not in seen:
+            seen.add(discount.amount)
+            facts.charges.append(
+                (
+                    Charge(
+                        kind="credit",
+                        name="Additional dealer discount",
+                        amount=discount.amount,
+                    ),
+                    discount.excerpt,
+                )
+            )
+    if not uncertain_tax:
+        uncertain_tax = rate_without_charge(
+            text, (c.name for c, _ in facts.charges if c.kind == "government")
+        )
+    if uncertain_tax:
+        facts.fine_print.scope.append(uncertain_tax)
+    return facts
+
+
+def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
+    """Use restrictions from the entire message even for a shorter AI citation."""
+    quote = draft.quote
+    if (
+        not facts.fine_print.scope
+        and not facts.identity.multiple
+        and not facts.too_long
+        and len(facts.advertised) == 1
+    ):
+        amount, excerpt = next(iter(facts.advertised.items()))
+        draft.advertised_price = amount
+        draft.evidence["advertised_price"] = excerpt
+    elif len(facts.advertised) > 1:
+        draft.notes.append(
+            "Multiple advertised prices. Check which ad applies to this vehicle."
+        )
+    for alert in facts.fine_print.scope:
+        draft.notes.insert(0, alert.detail)
+        if alert.code == "split_amount":
+            # Other complete figures in the message are still useful.
+            continue
+        quote.claimed_otd = None
+        draft.evidence.pop("claimed_otd", None)
+        if alert.code in {"currency", "history"}:
+            quote.selling_price = None
+            quote.charges.clear()
+            quote.addons = "unknown"
+            draft.evidence.clear()
+        if alert.code == "history":
+            draft.reference = ""
+            draft.references.clear()
+    draft.restrictions = list(facts.fine_print.restrictions)
+    if (
+        quote.terms in ("finance", "trade", "other")
+        and quote.terms not in draft.restrictions
+    ):
+        draft.restrictions.append(quote.terms)
+    draft.fine_print = list(
+        dict.fromkeys(
+            excerpt
+            for code, excerpts in facts.fine_print.excerpts.items()
+            for excerpt in excerpts
+            if code != "addons"
+            or not any(item.kind == "addon" for item in quote.charges)
+        )
+    )
+    if quote.terms in ("unknown", "cash") and facts.fine_print.terms in (
+        "finance",
+        "trade",
+        "other",
+    ):
+        quote.terms = facts.fine_print.terms
+    if facts.fine_print.unclear_deadline:
+        quote.expires_on = None
+        draft.notes.append(
+            "Ask for a written quote with exact start and end dates."
+            if facts.fine_print.unclear_start
+            else "Confirm the expiration date and enter it under Valid through."
+        )
+    elif facts.fine_print.expires_on and (
+        not quote.expires_on or quote.expires_on > facts.fine_print.expires_on
+    ):
+        quote.expires_on = facts.fine_print.expires_on
+    if facts.fine_print.partial_total:
+        draft.notes.append(facts.fine_print.partial_total)
+
+
+_NO_PRODUCTS = re.compile(
+    r"\bno extras to buy(?=[.!;]|$)|"
+    r"\bno (?:mandatory |required )?(?:dealer(?:[ -]installed)? )?(?:products|add[ -]?ons?|accessories)"
+    r"(?=(?: (?:are )?(?:required|needed|included|installed)| (?:or|and|except)\b|[.,;!?]|$))",
+    re.IGNORECASE,
+)
+
+
+_NO_REQUIRED_EXTRAS = re.compile(
+    r"(?:^|[.!;]\s+)no (?:(?:mandatory|required) extras|extras (?:are )?required)(?=[.!;]|$)",
+    re.IGNORECASE,
+)
+
+
+def denies_products(text: str) -> bool:
+    # Check the complete sentence, never a line broken before "if" or "except".
+    continuous = " ".join(text.split())
+    if _NO_REQUIRED_EXTRAS.search(continuous):
+        return True
+    # PDF and email line endings often carry the only punctuation. Preserve
+    # them when a complete declaration is followed by another itemized row.
+    return bool(_NO_PRODUCTS.search(continuous)) or any(
+        _NO_PRODUCTS.search(" ".join(line.split())) for line in text.splitlines()
+    )
+
+
+def read_local(text: str) -> SuggestedQuote:
+    quote = Quote(source=text)
+    draft = SuggestedQuote(quote=quote)
+    facts = scan_source(text)
+    if any(alert.code in {"currency", "history"} for alert in facts.fine_print.scope):
+        apply_fine_print(draft, facts)
+        return draft
+    if facts.identity.multiple:
+        draft.notes.append(
+            "This text mentions several vehicles. Use one vehicle per offer."
+        )
+        return draft
+    if facts.too_long or len(facts.charges) > 32:
+        draft.notes.append(
+            "Too many numbers or charges. Paste just one itemized offer."
+        )
+        return draft
+    draft.references = facts.identity.references
+    draft.reference = next(iter(draft.references), "")
+    if facts.identity.damaged:
+        draft.notes.append(
+            "Check the VIN against the original. It should contain 17 characters without I, O or Q."
+        )
+    quote.terms = facts.fine_print.terms
+    unassigned = [
+        token.text
+        for (group, _), tokens in facts.amounts.items()
+        if group in {"unlabeled", "unresolved"}
+        for token in tokens
+        if token.text.startswith("$")
+        or group == "unresolved"
+        or unassigned_cell(text, token.start, token.text)
+    ]
+    if unassigned:
+        examples = ", ".join(unassigned[:4])
+        more = " and others" if len(unassigned) > 4 else ""
+        draft.notes.append(
+            f"Left out amounts without a clear label ({examples}{more}). Check for additional charges or discounts."
+        )
+    extra = [d.amount for d in facts.discounts if d.treatment == "additional"]
+    if "credit" in facts.fine_print.excerpts:
+        draft.notes.append(
+            "A discount may need approval or special eligibility. Confirm which discounts apply to cash buyers."
+        )
+    elif extra:
+        if len(set(extra)) < len(extra):
+            draft.notes.append(
+                "A discount amount is repeated. Check whether it applies more than once."
+            )
+        draft.notes.append(
+            "Check the additional discount against the selling price. The worksheet subtracts it separately."
+        )
+    elif any(d.treatment == "included" for d in facts.discounts):
+        draft.notes.append(
+            "The selling price appears to include a discount. It hasn't been subtracted again."
+        )
+    elif facts.discounts or re.search(
+        r"\b(?:rebates?|trade assistance|incentives?|discounts?)\b", text, re.IGNORECASE
+    ):
+        draft.notes.append(
+            "Check which discounts are included. They haven't been subtracted again."
+        )
+
+    for i, (charge, excerpt) in enumerate(facts.charges):
+        draft.evidence[f"charges.{i}"] = excerpt
+        quote.charges.append(charge)
+    for name, prices in facts.prices.items():
+        if len(prices) == 1:
+            amount, excerpt = next(iter(prices.items()))
+            setattr(quote, name, amount)
+            draft.evidence[name] = excerpt
+        elif prices:
+            description = (
+                "selling price" if name == "selling_price" else "out-the-door total"
+            )
+            draft.notes.append(
+                f"There is more than one {description}. Check the current offer."
+            )
+
+    none = denies_products(text)
+    mandatory = any(item.kind == "addon" for item in quote.charges)
+    if facts.fine_print.conflicting_product or (
+        none and (mandatory or "addons" in facts.fine_print.excerpts)
+    ):
+        draft.notes.append(
+            "The text has conflicting statements about required products."
+        )
+    elif none:
+        quote.addons = "none"
+    elif mandatory:
+        quote.addons = "listed"
+    apply_fine_print(draft, facts)
+    if not draft.evidence and not facts.fine_print.scope:
+        draft.notes.append(
+            "No clear price labels found. Enter the figures from the written quote."
+        )
+    return draft

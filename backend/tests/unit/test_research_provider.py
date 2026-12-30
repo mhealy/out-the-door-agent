@@ -288,6 +288,7 @@ async def test_openai_synthesizer_uses_structured_output_without_tools_or_storag
     assert result == parsed
     assert responses.kwargs["model"] == "test-research-model"
     assert responses.kwargs["store"] is False
+    assert 1 <= responses.kwargs["max_output_tokens"] <= 4096
     assert "tools" not in responses.kwargs
     text_format = responses.kwargs["text_format"]
     assert isinstance(text_format, type)

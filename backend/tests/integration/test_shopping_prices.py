@@ -1,0 +1,265 @@
+"""The same evidence must survive reading, review, restore and price comparisons."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.domain.buyer import CompareRequest, Offer
+from app.services.buyer import compare
+from app.services.inbox import check_message
+from app.services.quote_text import read_local
+
+DAY = date(2027, 3, 5)
+BASE = """New 2027 Alder Cove Touring AWD, stock EA119
+Selling price: $28,320.00
+Doc fee: $225.00
+Sales tax: $1,770.00
+Title and registration: $185.00
+Out the door: $30,500.00
+No required add-ons. """
+CASH = "No dealer financing or trade-in required. "
+
+
+def row(source, *, force_cash=False):
+    quote = read_local(source).quote
+    if force_cash:
+        quote.terms = "cash"
+    quote.reviewed = True
+    request = CompareRequest(
+        offers=[Offer(id="car", quote=quote)], budget=Decimal(31000)
+    )
+    return compare(
+        CompareRequest.model_validate_json(request.model_dump_json()), today=DAY
+    ).results[0]
+
+
+@pytest.mark.parametrize(
+    ("required", "optional"),
+    [
+        ("A loan through us is required.", "A loan through us is not required."),
+        ("Dealer loan required.", "No dealer loan required."),
+        ("Loan through our bank is mandatory.", "A loan through our bank is optional."),
+        (
+            "A loan from the dealership is needed.",
+            "No loan from the dealership is needed.",
+        ),
+        (
+            "This price requires a loan through us.",
+            "This price does not require a loan through us.",
+        ),
+        ("Subject to a loan with our lender.", "You can get a loan with our lender."),
+        (
+            "Price is contingent on a dealer loan.",
+            "Price is not contingent on a dealer loan.",
+        ),
+        ("You must borrow from us.", "You do not have to borrow from us."),
+        (
+            "You need to take out a loan with us.",
+            "You don't need to take out a loan with us.",
+        ),
+        (
+            "You have to borrow through our lender.",
+            "You never have to borrow through our lender.",
+        ),
+        (
+            "A dealer-arranged loan is necessary.",
+            "No trade or dealer-arranged loan is necessary.",
+        ),
+        (
+            "You must get a loan from the dealer.",
+            "You do not need to get a loan from the dealer.",
+        ),
+        (
+            "Price depends on a loan through one of our banks.",
+            "Price doesn't depend on a loan through one of our banks.",
+        ),
+    ],
+)
+def test_a_required_loan_is_not_a_cash_offer_even_when_another_sentence_says_otherwise(
+    required, optional
+):
+    assert read_local(BASE + CASH + required).quote.terms == "finance"
+    held = row(BASE + required + " " + CASH, force_cash=True)
+    assert held.rank is held.budget_remaining is None
+    assert "finance" in held.restrictions
+    assert row(BASE + CASH + optional).rank == 1
+    assert row(BASE + optional + " " + required + " " + CASH).rank is None
+
+
+@pytest.mark.parametrize(
+    ("constraint", "clear"),
+    [
+        (
+            "This price isn’t available without dealer financing.",
+            "This price is available without dealer financing.",
+        ),
+        (
+            "We can't honor this price without a trade-in.",
+            "We can honor this price without a trade-in.",
+        ),
+        (
+            "We cannot do the deal without dealer financing.",
+            "It doesn't go up without dealer financing.",
+        ),
+        (
+            "This rate won't hold without a trade-in.",
+            "This price won't change without a trade-in.",
+        ),
+        (
+            "That deal can't be honored without dealer financing.",
+            "You won't pay more without dealer financing.",
+        ),
+        (
+            "Our number doesn't work without dealer financing.",
+            "You don't lose anything without dealer financing.",
+        ),
+        (
+            "It isn't valid without a trade-in.",
+            "You can keep the same price without a trade-in.",
+        ),
+        (
+            "This quote is not good without financing.",
+            "This quote is good without financing.",
+        ),
+        (
+            "You don't get the discount price without dealer financing.",
+            "You can't lose this price without dealer financing.",
+        ),
+    ],
+)
+def test_negative_prerequisite(constraint, clear):
+    kind = "trade" if "trade" in constraint else "finance"
+    base = BASE + (
+        "No dealer financing required. " if kind == "trade" else "No trade required. "
+    )
+    for force in (False, True):
+        held = row(base + constraint, force_cash=force)
+        assert held.rank is None and held.budget_remaining is None
+        assert kind in held.restrictions
+        assert any(
+            constraint in issue.excerpts
+            for issue in held.issues
+            if issue.code == "conditional"
+        )
+    assert row(base + clear).rank == 1
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "No financing, trade-in or rebate required.",
+        "No dealer financing, trade or special discounts required.",
+        "No trade, financing, or rebates needed.",
+        "No dealer financing or trade-in required. No rebate required.",
+    ],
+)
+def test_scoped_negation(wording):
+    assert row(BASE + wording).rank == 1
+    assert row(BASE + wording + " A rebate is required.").rank is None
+
+
+@pytest.mark.parametrize(
+    ("bad", "good"),
+    [
+        (
+            "Disregard the worksheet above.",
+            "Disregard the earlier typo in my phone number.",
+        ),
+        (
+            "My manager did not approve this quote.",
+            "My manager did approve this quote.",
+        ),
+        ("Those numbers are off the table.", "Those numbers still stand."),
+        (
+            "I forgot to mention this one was sold.",
+            "The car is sold as-is. No warranty.",
+        ),
+        ("EA119 has sold.", "The red one sold. EA119 is still here."),
+        ("We just sold that vehicle.", "We just sold another vehicle."),
+        ("We've sold this one.", "We haven't sold this one."),
+        ("We sold stock EA119.", "The service plan is sold separately."),
+        ("That one is gone.", "The other color is gone."),
+        ("EA119 is out of stock.", "The other color is out of stock."),
+        ("The vehicle isn't available.", "That warranty isn't available."),
+        ("I need to withdraw this quote.", "I need to review this quote."),
+        ("Do not use that worksheet.", "Do not use my old email."),
+        ("Your price is no longer valid.", "Your price is still valid."),
+        ("Stock #EA119 is sold.", "Not sold. We have the car here."),
+        ("RB-86 sold this morning.", "The service plan is sold separately."),
+        ("The offer has been withdrawn.", "I can still honor this offer."),
+    ],
+)
+def test_withdrawals_override_review_and_restored_numbers(bad, good):
+    baseline = read_local(BASE + CASH).quote
+    for text in (BASE + CASH + bad, bad + "\n" + BASE + CASH):
+        restored = baseline.model_copy(update={"source": text, "reviewed": True})
+        for terms in ("cash", "finance"):
+            restored.terms = terms
+            held = compare(
+                CompareRequest(offers=[Offer(id="car", quote=restored)]), today=DAY
+            ).results[0]
+            assert held.rank is None and held.finance_price is None
+            assert any(i.code == "unconfirmed" and i.excerpts for i in held.issues)
+        assert "unconfirmed" in check_message(text, today=DAY).blockers
+    assert row(BASE + CASH + good).rank == 1
+
+
+def test_lost_rebate_requires_new_terms_without_claiming_the_vehicle_was_sold():
+    checked = row(BASE + CASH + "The rebate is gone.")
+    assert checked.rank is None
+    assert "conditional" in {i.code for i in checked.issues}
+    assert "unconfirmed" not in {i.code for i in checked.issues}
+
+
+def test_no_deposit_question_on_sold_vehicle():
+    report = check_message(
+        "EA119 has sold. A different one is available. Can you put down a $500 deposit?",
+        today=DAY,
+    )
+    assert "unconfirmed" in report.blockers
+    assert not any("deposit" in q.lower() for q in report.questions)
+
+
+@pytest.mark.parametrize(
+    ("risk", "clean"),
+    [
+        (
+            "Your $2,000 down is already factored into those numbers.",
+            "Your $2,000 down isn't factored into those numbers.",
+        ),
+        (
+            "Your $2,000 deposit is already factored into those numbers.",
+            "You can put $2,000 down if you want. That does not affect the selling price.",
+        ),
+        (
+            "You still have to pay state sales tax when you register it.",
+            "You don't have to pay any more when registering. The state tax is included.",
+        ),
+        (
+            "We can only honor that number for club members.",
+            "You get the same number with or without a club card.",
+        ),
+        (
+            "We can only honor this figure for California residents.",
+            "You don't have to live in California to get this price.",
+        ),
+        (
+            "On cash purchases an extra 3% goes on top of that figure.",
+            "The quoted amount already includes the processing fee.",
+        ),
+        (
+            "I can do this figure through November 30, 2026.",
+            "The service plan was valid through November 30, 2026.",
+        ),
+    ],
+)
+def test_late_qualifiers(risk, clean):
+    assert row(BASE + CASH + clean).rank == 1
+    assert row(BASE + CASH + risk).rank is None
+    assert (
+        row(
+            BASE + "Dealer financing required. No trade required. " + risk
+        ).finance_price
+        is None
+    )

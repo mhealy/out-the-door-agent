@@ -1,0 +1,123 @@
+"""Guard the meaning of an offer before interpreting a balanced set of figures.
+
+Look outside the line containing a price too. An intact quote is often quoted
+under a short rejection. A new, standalone offer resolves that ambiguity.
+"""
+
+import re
+
+from app.domain.buyer import Issue
+from app.services.quote_excerpts import DealerText, excerpt_at
+
+_PRICE = r"(?:price|amount|bid|offer|request|quote|deal|total|otd|out[ -]the[ -]door|worksheet|figures?|numbers?)"
+_OBJECT = rf"(?:(?:(?:a|an|this|the|that|your|our|previous|earlier|original|requested|written|current|cash) ){{0,3}}{_PRICE}|\$ *\d[\d,.]*|that\b|it (?:at|for) \$?\d[\d,.]*)"
+_REFUSAL = re.compile(
+    rf"\b(?:(?:can(?:not|'t| not| no longer)|won't|will not|unable to|couldn't|not able to|didn't|did not) "
+    rf"(?:do|take|match|accept|honou?r|offer|sell|approve|agree to) {_OBJECT}|"
+    r"(?:declined|withdrawn|rejected|revoked|cancell?ed|disregard|ignore|"
+    rf"(?:don't|do not) (?:use|rely on)|(?:need to|must|have to|hereby) withdraw) {_OBJECT}|"
+    rf"{_PRICE}(?: (?:of |is )?\$?[\d,.]+)? (?:is |are |was |were |has been |have been |now )?"
+    r"(?:rejected|declined|withdrawn|revoked|off the table|no longer (?:available|valid|good)|"
+    r"not (?:valid|available|approved)|(?:falls |is )?below (?:our |my )?cost)|"
+    rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE}|"
+    r"(?:it(?:'s| is| has| was)|that one(?:'s| is| has| was)) (?:already )?(?:been )?sold\b(?! as[ -]is)|"
+    r"(?:^|(?<=\. )|(?<=! )|(?<=; )|(?<=sorry, )|(?<=sorry ))"
+    r"(?:already |just )?sold(?=[.!;,]|$))",
+    re.IGNORECASE,
+)
+# A seller often names just the stock number or VIN in a withdrawal.
+# Require an identifier with a digit, or an explicit stock label, so
+# "the other one sold" and "sold as-is" don't retire a different offer.
+_IDENTIFIER = (
+    r"(?:(?:stock|vin|unit) *(?:number|no\.?)? *#? *[a-z0-9][a-z0-9./_-]{0,39}|"
+    r"(?=[a-z0-9_-]{0,39}\d)(?=[a-z0-9_-]{0,39}[a-z])[a-z0-9][a-z0-9_-]{1,39})"
+)
+_VEHICLE = r"(?:vehicle|car|truck|unit|suv|van|this one|that one)"
+_UNAVAILABLE = re.compile(
+    rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
+    r"(?:(?:is|was|has|just|already|been|now) ){0,4}"
+    r"(?:sold(?! as[ -]is)|gone|no longer available|out of stock|no longer in stock|"
+    r"(?:isn't|not) available(?! (?:if|with|without|unless)))|"
+    r"(?:we|i|they)(?:'ve| have)? (?:just |already )?sold "
+    rf"(?:it|this one|that one|(?:the|this|that|your) {_VEHICLE}|{_IDENTIFIER}))\b",
+    re.IGNORECASE,
+)
+_PENDING = re.compile(
+    r"\b(?:(?<!no longer )(?<!not )(?:pending|needs?|requires?|subject to|contingent (?:on|upon)|awaiting|waiting (?:on|for)) "
+    r"(?:(?:a |the |my |our )?(?:final |written )?(?:(?:general |sales )?manager'?s?|management|dealer|owner|gm) )?approval|"
+    r"(?<!credit )(?<!loan )(?<!no )(?<!no manager )(?<!no dealer )approval (?:is )?(?:still )?(?:pending|outstanding)|"
+    r"(?:manager|gm|owner) (?:still )?(?:needs to|must|has to) approve|"
+    rf"(?:can|will|would|could) you (?:do|match|take|accept|offer|sell|agree to) {_OBJECT}|"
+    r"(?:your|you) (?:requested|proposed|offered|asked for) (?:an? )?(?:otd|out[ -]the[ -]door|\$ *\d+))\b",
+    re.IGNORECASE,
+)
+
+# Currency codes are sometimes stock references. Require monetary context.
+_CODE = r"(?:CAD|EUR|GBP|MXN|AUD|NZD|JPY|CNY|INR|CHF|HKD)"
+_CURRENCY = re.compile(
+    r"(?:[€£¥₹] *[\d]|(?<!\w)(?:CA?|A|NZ|MX|HK)\$ *\d|"
+    rf"\b(?:in |currency *(?:is |[:=] *)?|{_PRICE} *(?:in |[:=] *)?){_CODE}\b|"
+    rf"\b{_CODE} *(?:\$|[\d])|"
+    rf"(?<!\w)\$?\d[\d,.]* *{_CODE}\b|"
+    r"\b(?:(?:Canadian|Australian|New Zealand) dollars?|Mexican pesos?|pounds sterling)\b)",
+    re.IGNORECASE,
+)
+
+
+_HISTORY = re.compile(
+    r"^[ \t]*(?:-{2,}[ \t]*(?:original|forwarded) message[ \t]*-{2,}|"
+    r"on [^\n]{1,180} wrote:|your (?:message|offer):|from: [^\n]{0,140}@[^\n]{1,75}|"
+    r">+[ \t]*[^\n]{1,110})",
+    re.MULTILINE | re.IGNORECASE,
+)
+_BENEFIT = re.compile(r"\b(?:discount|incentive|rebate)\b[^.;]{0,45}$", re.IGNORECASE)
+
+
+def scope_issues(source: DealerText) -> list[Issue]:
+    issues: list[Issue] = []
+    currency = _CURRENCY.search(source.normal)
+    if currency:
+        issues.append(
+            Issue(
+                code="currency",
+                detail="This quote mentions another currency. The worksheet uses US dollars only.",
+                request="Could you send a separate itemized quote entirely in US dollars?",
+                excerpts=[source.excerpt(currency)],
+            )
+        )
+    # A conditional discount is reviewed as a discount. It says nothing
+    # about whether a separately stated total came from the buyer.
+    disputed = (
+        _UNAVAILABLE.search(source.normal)
+        or _REFUSAL.search(source.normal)
+        or next(
+            (
+                match
+                for match in _PENDING.finditer(source.normal)
+                if not _BENEFIT.search(
+                    source.normal[max(0, match.start() - 60) : match.start()]
+                )
+            ),
+            None,
+        )
+    )
+    if disputed:
+        issues.append(
+            Issue(
+                code="unconfirmed",
+                detail="This may be a request, a declined price or an offer awaiting approval. Get a current written offer on its own.",
+                request="Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?",
+                excerpts=[source.excerpt(disputed)],
+            )
+        )
+    history = _HISTORY.search(source.original)
+    if history:
+        issues.append(
+            Issue(
+                code="history",
+                detail="This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+                request="Please send the current itemized quote in a single new message, without the earlier replies.",
+                excerpts=[excerpt_at(source.original, history.start(), history.end())],
+            )
+        )
+    return issues

@@ -1,0 +1,629 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+
+import { loadArtifact } from "./offline";
+import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
+import { pricingCase } from "../../e2e/pricingCases";
+
+const quote = [
+  "Selling price $24,500.",
+  "Doc fee $225.",
+  "Tax, title and registration $2,400.",
+  "No required add-ons.",
+  "No financing or trade-in required.",
+  "Your cash OTD is $27,125.",
+].join("\n");
+
+async function openFile(page: Page) {
+  const verify = await loadArtifact(page, "OutTheDoor.html");
+  const ready = page.getByRole("heading", { name: /Price gap.*1,465/ });
+  const failed = page.getByText(/Couldn’t load the sample/);
+  await expect(ready.or(failed)).toBeVisible({ timeout: 40_000 });
+  if (await failed.isVisible()) throw new Error("The offline engine failed to initialize the sample.");
+  await expect(ready).toBeVisible();
+  await verify();
+  return verify;
+}
+
+test("offline calculations work when the browser refuses module workers from a file", async ({ page }) => {
+  // Also exercise this file-origin restriction on hosts that replay the bytes at localhost.
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (options?.type === "module" && String(url).startsWith("blob:")) {
+          throw new DOMException("Module workers unavailable for this file", "SecurityError");
+        }
+        super(url, options);
+      }
+    };
+  });
+  const verify = await openFile(page);
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("textbox", { name: "Cash down" }).fill("5000");
+  await expect(page.getByRole("heading", { name: /690\.98/ })).toBeVisible();
+  await verify();
+});
+
+test("compares and finances the example without any connection or personal storage", async ({ page }) => {
+  const verify = await openFile(page);
+  await expect(page.getByText("Agent demo", { exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Compare offers" }).click();
+  await expect(page.getByRole("table")).toContainText("$1,895");
+  const difference = page.getByRole("region", { name: "Price difference" });
+  await expect(difference).toContainText("$1,465 less at Baytown Hyundai");
+  await difference.getByRole("button", { name: /Required add-ons/ }).click();
+  await expect(difference).toContainText("Ceramic Shield");
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("textbox", { name: "Cash down" }).fill("5000");
+  await expect(page.getByRole("heading", { name: /690\.98/ })).toBeVisible();
+  await expect(page.locator(".loan-figures")).toContainText("$6,143.65");
+  await page.getByRole("button", { name: "Find my price limit" }).click();
+  await page.getByRole("textbox", { name: "Monthly payment limit" }).fill("500");
+  await expect(page.getByRole("heading", { name: "$30,554.36" })).toBeVisible();
+  await page.getByRole("button", { name: "Use in payment estimate" }).click();
+  await expect(page.getByRole("heading", { name: /500\.00/ })).toBeVisible();
+  await page.getByRole("link", { name: "Check a dealer discount" }).click();
+  await expect(page.getByRole("heading", { name: "Cash costs $3,269.40 less" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /I confirmed the payoff terms/ }).check();
+  await page.getByRole("spinbutton", { name: "Required payments" }).fill("6");
+  await page.getByRole("textbox", { name: "Flat early payoff fee" }).fill("100");
+  await expect(page.getByRole("region", { name: "Early payoff" })).toContainText("$955.48 less than cash");
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("link", { name: "Check a loan contract" }).click();
+  await page.getByRole("button", { name: "Check these figures" }).click();
+  const report = page.getByRole("region", { name: "Contract findings" });
+  await expect(report).toContainText("$895 more financed");
+  await expect(report).toContainText("$1,500 increase");
+  await page.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await page.getByRole("textbox", { name: "Buyer’s order total" }).fill("41214");
+  await expect(page.getByText(/899\.00 above/)).toBeVisible();
+  const visit = page.url();
+  await page.getByRole("button", { name: "Read an order" }).click();
+  await page.getByRole("textbox", { name: "Order text" }).fill("Private paperwork\nOTD $41,215");
+  await page.getByRole("button", { name: "Find amounts" }).click();
+  await page.getByRole("button", { name: "Use as Order total" }).click();
+  await page.getByRole("button", { name: "Review choices" }).click();
+  await page.goBack();
+  await expect(page.getByRole("dialog").getByRole("combobox")).toHaveValue("total");
+  await expect(page).toHaveURL(visit);
+  await page.getByRole("button", { name: "Review choices" }).click();
+  await page.getByRole("checkbox", { name: /I checked each/ }).check();
+  await page.getByRole("button", { name: "Replace order check" }).click();
+  await expect(page.getByText(/900\.00 above/)).toBeVisible();
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toMatch(/Private|41,215/);
+  await verify();
+});
+
+test("a buyer can scan, check, back up and restore a private quote offline", async ({ page, context, isMobile }) => {
+  const verify = await openFile(page);
+  const image = await context.newPage();
+  await image.setViewportSize({ width: 1220, height: 680 });
+  await image.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><pre style="font:36px/1.65 Arial;padding:48px;background:white">' + quote + '</pre>');
+  const buffer = isMobile
+    ? await image.locator("pre").screenshot({ type: "jpeg", quality: 93 })
+    : await image.pdf({ format: "A3" });
+  await image.close();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+  await button("Use my quotes").click();
+  await field("Purchase name").fill("Civic Sport");
+  await button("Create purchase").click();
+  await field("Dealer name").fill("Sunrise Honda");
+  await button("Written quote").click();
+  await expect(button("Read with OpenAI")).toHaveCount(0);
+  const picker = page.waitForEvent("filechooser");
+  await button(isMobile ? "Scan photo" : "Import PDF or TXT").click();
+  await (await picker).setFiles(isMobile
+    ? { name: "dealer.jpg", mimeType: "image/jpeg", buffer }
+    : { name: "dealer.pdf", mimeType: "application/pdf", buffer });
+  await expect(field("Dealer text (optional)")).toHaveValue(/27,125/, { timeout: 35_000 });
+  if (isMobile) {
+    await button("Inspect $225").click();
+    await field("Selected scan text").fill("$250");
+    await expect(field("Dealer text (optional)")).toHaveValue(/Doc fee \$250\./);
+    await field("Selected scan text").fill("$225");
+  }
+  await button("Find figures").click();
+  await button("Use these figures").click();
+  await field("Written out-the-door total").fill("27125.01");
+  await button("Check figures").click();
+  await expect(page.getByRole("dialog")).toContainText("$0.01 difference");
+  await field("Written out-the-door total").fill("27125");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button("Check figures").click();
+  await expect(page.getByRole("dialog")).toContainText("Ready to compare");
+  await button("Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const file = await (await download).path();
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  expect(saved.plan.listings[0].offer.quote.claimed_otd).toBe("27125");
+  expect(saved.plan.name).toBe("Civic Sport");
+  await verify();
+  await page.reload();
+  await expect(button("Use my quotes")).toBeVisible({ timeout: 40_000 });
+  await button("My garage").click();
+  await expect(page.getByRole("dialog")).not.toContainText("Civic Sport");
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles(file);
+  await button("Restore a copy").click();
+  await expect(page.getByRole("heading", { name: "Civic Sport" })).toBeVisible();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await page.getByRole("button", { name: /Review Sunrise Honda/ }).click();
+  await page.getByRole("button", { name: /Show source for Selling price/ }).click();
+  await button("Show in full text").click();
+  await expect(page.locator("mark.selected")).toBeFocused();
+  await button("Back to figure").click();
+  await button("Edit offer").click();
+  const dialog = page.getByRole("dialog");
+  const through = dialog.getByLabel("Valid through");
+  const reviewed = dialog.getByRole("checkbox", { name: /I reviewed/ });
+  const pastDate = dialog.getByRole("listitem").filter({
+    hasText: /Buyer-entered end date 2000-01-01 is before the comparison date \d{4}-\d{2}-\d{2} \(UTC\)/,
+  });
+  // Isolate the date hold from an unchecked edit or a financing requirement.
+  await through.fill("2000-01-01");
+  await reviewed.check();
+  await button("Check figures").click();
+  await expect(pastDate).toContainText("Check the dealer’s local cutoff");
+  await expect(dialog).not.toContainText("Ready to compare");
+  await through.fill("");
+  await reviewed.check();
+  await button("Check figures").click();
+  await expect(dialog).toContainText("Ready to compare");
+  await expect(pastDate).toHaveCount(0);
+
+  const source = field("Dealer text (optional)");
+  await source.fill((await source.inputValue()) + " Requires dealer financing.");
+  await button("Check figures").click();
+  await expect(dialog).toContainText("depends on dealer financing");
+  await through.fill("2000-01-01");
+  await reviewed.check();
+  await button("Check figures").click();
+  await expect(pastDate).toBeVisible();
+  await expect(dialog).toContainText("depends on dealer financing");
+  await button("Save changes").click();
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
+  await page.getByRole("button", { name: /Review Sunrise Honda/ }).click();
+  const changes = page.getByRole("region", { name: "Quote changes" });
+  await changes.locator("summary").filter({ hasText: "Compare dealer wording" }).click();
+  await expect(changes).toContainText("Requires dealer financing.");
+  await expect(changes.locator("mark.active").last()).toContainText("Requires dealer financing.");
+  await verify();
+});
+
+test("check a reply without creating a record, then keep and archive it offline", async ({ page }) => {
+  const verify = await openFile(page);
+  const dialog = page.getByRole("dialog");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+  await button("Use my quotes").click();
+  await button("Check a quote first").click();
+  await field("Dealer text").fill(quote.replace("No required add-ons.", "GPS $899 (required)."));
+  await button("Check quote").click();
+  await expect(dialog).toContainText("$899.00 difference");
+  await expect(button("Save copy")).toHaveCount(0);
+  await button("Back to text").click();
+  await field("Dealer text").fill(quote);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Cedar");
+  await field("Vehicle").fill("Blue Civic");
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button("Save offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await page.getByRole("button", { name: /Review Cedar/ }).click();
+  await button("Archive offer").click();
+  await page.getByRole("combobox", { name: "Reason" }).selectOption("sold");
+  await button("Move to archive").click();
+  await expect(page.getByText("No active offers")).toBeVisible();
+  const downloading = page.waitForEvent("download");
+  await button("Save copy").click();
+  const file = await (await downloading).path();
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  expect(saved.version).toBe(3);
+  expect(saved.plan.listings).toEqual([]);
+  expect(saved.plan.archive[0]).toMatchObject({ reason: "sold", listing: { dealer: "Cedar" } });
+  expect(JSON.stringify(saved)).not.toContain("GPS");
+  await button("Backups").click();
+  await dialog.locator('input[type="file"]').setInputFiles(file);
+  await button("Restore a copy").click();
+  await button("Archived offers (1)").click();
+  await dialog.getByText("Cedar", { exact: true }).click();
+  await button("Restore offer").click();
+  await expect(page.getByText("1 of 1 comparable")).toBeVisible();
+  await verify();
+});
+
+const packets = JSON.parse(await readFile(new URL("../../../demo/study/packets.json", import.meta.url), "utf8"));
+
+function controls(page: Page) {
+  return {
+    button: (name: string) => page.getByRole("button", { name, exact: true }),
+    field: (name: string) => page.getByRole("textbox", { name, exact: true }),
+    review: page.getByRole("checkbox", { name: /I reviewed/ }),
+    dialog: page.getByRole("dialog"),
+  };
+}
+
+test("the example and a personal check use the same order evidence offline", async ({ page, isMobile }) => {
+  const verify = await openFile(page);
+  const { button, field, review, dialog } = controls(page);
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await button("Try an example").click();
+  await expect(dialog.getByRole("table")).toContainText("$895");
+  await button("Order B").click();
+  await expect(dialog.getByRole("table")).toContainText("$1,910");
+  await expect(dialog).toContainText("Same fees, separate lines");
+  await button("Check my quote").click();
+  await expect(field("Dealer text")).toBeEmpty();
+  await field("Dealer text").fill(packets["14"].documents[0][1]);
+  await button("Check quote").click();
+  await button("Check buyer’s order").click();
+  await review.check();
+  await button("Continue to order").click();
+  for (const code of ["14", "38"]) {
+    await button("Read an order").click();
+    await field("Order text").fill(packets[code].documents[1][1]);
+    await button("Find amounts").click();
+    await button("Review suggested matches").click();
+    const apply = button(code === "14" ? "Apply to order check" : "Replace order check");
+    await expect(apply).toBeDisabled();
+    await dialog.getByRole("radio", { name: "Use order ID PS415" }).check();
+    await dialog.getByRole("checkbox", { name: /I checked each/ }).check();
+    await apply.click();
+    const result = page.getByRole("region", { name: "Order breakdown" });
+    if (code === "14") {
+      await expect(result).toContainText("Same total, different charges");
+      await expect(result).toContainText("+$895.00");
+      await expect(result).toContainText("−$895.00");
+    } else {
+      await expect(result).toContainText("Split fees add up");
+      await expect(result).toContainText("$1,950.00 + $100.00 + $175.00 = $2,225.00");
+      await expect(result).not.toContainText("Protection package");
+    }
+    await verify();
+  }
+  await button("Back to quote").click();
+  await expect(button("Resume order check")).toBeVisible();
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toMatch(/PS415|Protection|29,500/);
+});
+
+test("an offline financing-only comparison stays out of cash and carries open questions", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, review, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(packets["67"].documents[0][1]);
+  await button("Check quote").click();
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await button("Check financing-only order").click();
+  await expect(button("Compare under this condition")).toBeDisabled();
+  await review.check();
+  await button("Compare under this condition").click();
+  await field("Buyer’s order total").fill("26695");
+  await field("VIN or stock number on order").fill("CP303");
+  await button("Save quote").click();
+  await field("Dealer name").fill("Cedar Point");
+  await field("Vehicle").fill("Civic");
+  await review.check();
+  await button("Save offer").click();
+  await page.getByRole("button", { name: /Review Cedar Point/ }).click();
+  await expect(dialog).toContainText("Conditional");
+  await expect(dialog.getByRole("link", { name: /Dealer visit sheet/ })).toHaveCount(0);
+  await dialog.getByRole("link", { name: "Check financing-only order" }).click();
+  await expect(field("Buyer’s order total")).toHaveValue("26695");
+  await expect(button("Copy quote")).toHaveCount(0);
+  await button("Check a loan contract").click();
+  await expect(page.locator("main")).toContainText("Dealer financing required");
+  await expect(page.locator("main")).toContainText("The order is $895.00 above the quote");
+  await button("Back to visit").click();
+  await expect(field("Buyer’s order total")).toHaveValue("26695");
+  await verify();
+});
+
+test("review selected messages and download a draft without a connection", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Inbox").click();
+  await expect(dialog).not.toContainText("Receive from a local assistant");
+  const chooser = page.waitForEvent("filechooser");
+  await button("Choose files").click();
+  await (await chooser).setFiles(["../demo/inbox/assistant-update.json", "../demo/study/mail/03-evergreen.eml"]);
+  await expect(dialog).toContainText("4 messages to review");
+  await button("Review quote").first().click();
+  await expect(field("Dealer text")).toHaveValue(/PS415/);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Another reply mentions this vehicle");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  const draft = "Can I see the itemized order?";
+  await field("Reply to the dealer").fill(draft);
+  const download = page.waitForEvent("download");
+  await button("Download email draft").click();
+  const eml = await readFile(await (await download).path(), "utf8");
+  expect(eml).toMatch(/X-Unsent: 1/);
+  expect(eml).not.toMatch(/^(?:To|From|Cc|Bcc):/mi);
+  expect(Buffer.from(eml.split("\r\n\r\n")[1], "base64").toString()).toBe(draft);
+  await verify();
+});
+
+
+test("original eligibility and cost clauses survive offline without ranking a net price", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  for (const [key, question] of [
+    ["D09", /before any deposit/], ["S12", /freight/], ["S14", /inspection/],
+    ["S18", /sales tax/], ["S08", /membership/], ["S16", /offer or code/],
+  ] as const) {
+    await field("Dealer text").fill(pricingCase(key));
+    await button("Check quote").click();
+    await expect(field("Reply to the dealer")).toHaveValue(question);
+    await expect(dialog.locator(".issues blockquote").first()).toBeVisible();
+    await expect(button("Check buyer’s order")).toHaveCount(0);
+    await expect(button("Check financing-only order")).toHaveCount(0);
+    await button("Back to text").click();
+  }
+  await field("Dealer text").fill(pricingCase("D10"));
+  await button("Check quote").click();
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await verify();
+});
+
+
+test("a funding condition follows an order from a temporary check without retaining its text", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, review, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill("Stock #AB321\n" + quote);
+  await button("Check quote").click();
+  await button("Check buyer’s order").click();
+  await review.check();
+  await button("Continue to order").click();
+  await button("Read an order").click();
+  await field("Order text").fill("Buyer’s order · Stock #AB321\nOut the door $27,125\nLoan approval is still pending.\nPrivate note 55984");
+  await button("Find amounts").click();
+  await expect(dialog.getByRole("group", { name: "Delivery terms" })).toContainText("Loan approval is still pending.");
+  await button("Use as Order total").click();
+  await button("Review choices").click();
+  await dialog.getByRole("radio", { name: "Use order ID AB321" }).check();
+  await dialog.getByRole("checkbox", { name: /I checked each selection/ }).check();
+  await button("Apply to order check").click();
+  await expect(dialog).toContainText("financing may still need approval");
+  await button("Save quote").click();
+  await field("Dealer name").fill("Green Valley");
+  await field("Vehicle").fill("Civic");
+  await review.check();
+  await button("Save offer").click();
+  await page.getByRole("link", { name: /Dealer visit sheet/ }).click();
+  await button("Check a loan contract").click();
+  await expect(page.getByRole("region", { name: "Order still needs review" })).toContainText("financing may still need approval");
+  await expect(page.locator("main")).not.toContainText("Private note");
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toMatch(/55984|approval is still pending/);
+  await verify();
+});
+
+test("the offline loan check compares earlier payments, changed cash and all scheduled payments", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field } = controls(page);
+  await page.getByRole("link", { name: "Financing", exact: true }).click();
+  await page.getByRole("link", { name: "Check a loan contract" }).click();
+  await button("Start blank").click();
+  await field("Out-the-door price").fill("28000");
+  await field("Cash down").fill("4000");
+  await page.getByRole("checkbox", { name: /Cash down changed/ }).check();
+  await field("Cash down on contract").fill("5500");
+  await page.getByRole("checkbox", { name: "Compare APR and term" }).check();
+  await field("Expected APR (%)").fill("5.9");
+  await page.getByRole("spinbutton", { name: "Expected term (months)" }).fill("60");
+  await field("Earlier monthly payment").fill("462.87");
+  await field("Earlier final payment").fill("464");
+  await field("Amount financed").fill("24000");
+  await field("Finance charge").fill("7062.24");
+  await field("Total of payments").fill("31062.24");
+  await field("Contract APR (%)").fill("8.9");
+  await page.getByRole("spinbutton", { name: "Payment count 1" }).fill("72");
+  await field("Payment amount 1").fill("431.42");
+  await button("Check these figures").click();
+  const report = page.getByRole("region", { name: "Contract findings" });
+  await expect(report).toContainText("$1,500 more cash down");
+  await expect(report).toContainText("$31.45 lower");
+  await expect(report).toContainText("$4,788.91 more");
+  await expect(report).toContainText("$31,773.33");
+  await expect(report).toContainText("$36,562.24");
+  await expect(report.locator("ol")).not.toContainText(/4,000|5,500|31,773|36,562/);
+  await verify();
+});
+
+test("an offline ad keeps eligibility and a separate cash breakdown needs explicit confirmation", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(ad);
+  await button("Check quote").click();
+  await expect(dialog.locator(".check-headline")).toContainText("Advertised price");
+  await expect(field("Reply to the dealer")).toHaveValue(/without.*loyalty.*financing/i);
+  await button("Back to text").click();
+  await field("Dealer text").fill(cash);
+  await button("Check quote").click();
+  await expect(dialog.locator(".check-headline")).not.toContainText("24,490");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await button("I confirmed cash terms").click();
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await expect(dialog.locator(".check-headline")).toContainText("$27,175");
+  await verify();
+});
+
+test("a private note survives a saved offline copy without a prior sent message", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(ad);
+  await button("Check quote").click();
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Birch");
+  await field("Vehicle").fill("Civic");
+  await button("Save offer").click();
+  const row = page.getByRole("button", { name: /Review Birch/ });
+  await expect(row).toContainText("$24,490");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(paymentOnly);
+  await button("Check quote").click();
+  await button("Save to garage").click();
+  await button("Keep with offer").click();
+  await dialog.getByRole("button", { name: /Birch/ }).click();
+  await dialog.getByRole("button", { name: /Keep as private note/ }).click();
+  await expect(field("Private reply or note")).toHaveValue(paymentOnly);
+  await button("Save private note").click();
+  await expect(dialog).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const file = await (await download).path();
+  const data = JSON.parse(await readFile(file, "utf8"));
+  expect(data.version).toBe(7);
+  expect(data.plan.listings[0].replies[0].note).toBe(paymentOnly);
+  expect(data.plan.listings[0].messages).toBeUndefined();
+  await button("My garage").click();
+  await dialog.locator('input[type="file"]').setInputFiles(file);
+  await button("Restore a copy").click();
+  await row.click();
+  await dialog.getByText("Private replies (1)").click();
+  await expect(dialog.getByText(paymentOnly)).toBeVisible();
+  await verify();
+});
+
+test("two prices on one car survive an offline copy and compare with the same final payments", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  const check = async (source: string) => {
+    await button("Check a quote").click();
+    await field("Dealer text").fill(source);
+    await button("Check quote").click();
+    await expect(button("Save to garage")).toBeVisible();
+  };
+  await check(pineReply);
+  await button("Edit figures").click();
+  await field("VIN or stock number (optional)").fill("P812");
+  await button("Check figures").click();
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Pine Auto");
+  await field("Vehicle").fill("Civic Sport");
+  await button("Save offer").click();
+  await check(pineAlternative);
+  await button("Save to garage").click();
+  const update = dialog.getByRole("button", { name: /Update Pine Auto/ });
+  if (!await update.isVisible()) await dialog.getByText("Update an existing offer", { exact: true }).click();
+  await update.click();
+  await dialog.getByRole("radio", { name: /Both prices still apply/ }).check();
+  await dialog.getByRole("radio", { name: /Incoming.*dealer financing/ }).check();
+  await dialog.getByRole("checkbox", { name: /I checked both prices/ }).check();
+  await button("Save both prices").click();
+  await expect(page.getByText("0 of 1 comparable")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const path = await (await download).path();
+  const file = JSON.parse(await readFile(path, "utf8"));
+  expect(file.version).toBe(8);
+  expect(file.plan.listings).toHaveLength(1);
+  expect(file.plan.listings[0].offer.quote.source).toBe(pineReply);
+  expect(file.plan.listings[0].dealerOption.quote.source).toBe(pineAlternative);
+  await button("My garage").click();
+  await dialog.locator('input[type="file"]').setInputFiles(path);
+  await button("Restore a copy").click();
+  await page.getByRole("link", { name: "Compare both prices", exact: true }).click();
+  await button("Use 7.9% for 60 months").click();
+  await field("My APR (%)").fill("5.9");
+  await field("Cash down").fill("6000");
+  await expect(page.getByRole("heading", { name: /Your lender.*741.74/ })).toBeVisible();
+  for (const value of ["$435.79", "$423.88", "$31,418.64", "$32,160.38"]) {
+    await expect(page.getByRole("table", { name: "Loan costs" })).toContainText(value);
+  }
+  await verify();
+});
+
+test("a dealer ad and written quote survive an offline stock-only note and a new backup", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  const updated = "2026-01-01T00:00:00Z";
+  const inventory = {
+    source: "dealer", dealerId: "summit", listingId: "L1", vin: "1TEST2345T0000001", stock: "S-216",
+    price: "26600.25", observed: updated, updated, terms: "unconditional", note: null,
+  };
+  const offer = {
+    id: "listing-216", reference: inventory.vin, advertised_price: inventory.price,
+    quote: {
+      source: quote, selling_price: "24500", claimed_otd: "27125", addons: "none",
+      terms: "cash", reviewed: true, expires_on: null,
+      charges: [{ kind: "dealer", name: "Doc fee", amount: "225" },
+        { kind: "government", name: "Tax, title and registration", amount: "2400" }],
+    },
+  };
+  const plan = {
+    id: "27523bc4-7e85-442a-b6cf-94550c2eb073", name: "Touring", revision: 1, updated,
+    location: "", budget: null, scenarios: [], listings: [{
+      dealer: "Summit", color: "", vehicle: "2026 Alder Cove Touring", miles_away: null,
+      url: "", notes: "", history: [], updated, inventory, offer,
+    }],
+  };
+  await button("My garage").click();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "garage.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 9, plan })),
+  });
+  await button("Restore a copy").click();
+  const row = page.getByRole("button", { name: /Review Summit/ });
+  await expect(row).toContainText("$27,125");
+  await row.click();
+  await button("Enter dealer reply").click();
+  await dialog.getByRole("button", { name: /Keep as private note/ }).click();
+  const note = "Stock S-216. Friday at noon.";
+  await field("Private reply or note").fill(note);
+  await expect(button("Save private note")).toBeEnabled();
+  await button("Save private note").click();
+  await expect(row).toContainText("$27,125");
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const file = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(file.version).toBe(9);
+  expect(file.plan.id).not.toBe(plan.id);
+  expect(file.plan.listings).toHaveLength(1);
+  const [saved] = file.plan.listings;
+  expect(saved.inventory).toEqual(inventory);
+  expect(saved.offer).toEqual(offer);
+  expect(saved.replies).toMatchObject([{ note, kind: "note", reference: inventory.vin }]);
+  expect(saved.messages).toBeUndefined();
+  await verify();
+});
+
+test("saved stock and color searches work with only a local purchase copy", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, dialog } = controls(page);
+  const updated = "2026-01-01T00:00:00Z";
+  const plan = {
+    id: "27523bc4-7e85-442a-b6cf-94550c2eb073", name: "Civic", revision: 1, updated,
+    location: "Austin", budget: null, scenarios: [],
+    listings: [["Juniper", "Blue", "JH-101"], ["Hilltop", "Gray", "HH-202"]].map(([dealer, color, ref]) => ({
+      dealer, color, vehicle: "2026 Honda Civic", miles_away: null, url: "", notes: "", history: [], updated,
+      offer: { id: "listing-" + ref, reference: ref, advertised_price: "25999", quote: null },
+    })),
+  };
+  await button("My garage").click();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "garage.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 1, plan })),
+  });
+  await button("Restore a copy").click();
+  await button("Find or filter offers").click();
+  const search = page.getByRole("searchbox", { name: "Find an offer" });
+  await search.fill("202");
+  await button("Stock only").click();
+  await expect(search).toHaveValue("stock 202");
+  const rows = page.getByRole("region", { name: /Dealer offers/ }).getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("HH-202");
+  await search.fill("grey");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Gray");
+  await verify();
+});

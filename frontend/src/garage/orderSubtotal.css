@@ -1,0 +1,12 @@
+.order-subtotal {
+  display: grid; gap: 4px; font-size: 14px; font-weight: 490;
+  padding: 12px 14px; border-radius: 10px; background: #f2f7f4;
+  color: var(--deep); text-align: start;
+}
+.order-subtotal div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 15px; }
+.order-subtotal dd { margin: 0 0 0 auto; font-variant-numeric: tabular-nums; }
+.order-subtotal div:last-child { font-weight: 680; border-top: 1px solid #c8dcd3; padding-top: 7px; margin-top: 3px; }
+.visit-line .order-subtotal { margin-bottom: 12px; }
+@media (max-width: 380px) {
+  .order-subtotal { font-size: 13px; padding: 10px; }
+}

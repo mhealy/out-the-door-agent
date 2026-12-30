@@ -80,7 +80,9 @@ class OpenAIFollowupDrafter:
 
     @classmethod
     def from_api_key(cls, *, api_key: str, model: str) -> "OpenAIFollowupDrafter":
-        return cls(client=AsyncOpenAI(api_key=api_key), model=model)
+        return cls(
+            client=AsyncOpenAI(api_key=api_key, timeout=70, max_retries=0), model=model
+        )
 
     async def draft(self, context: FollowupDraftContext) -> FollowupDraft:
         user_content = json.dumps(
@@ -101,6 +103,7 @@ class OpenAIFollowupDrafter:
                         {"role": "user", "content": user_content},
                     ],
                     text_format=FollowupDraft,
+                    max_output_tokens=4096,
                     store=False,
                 )
             except (TypeError, ValueError) as error:

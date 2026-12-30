@@ -46,6 +46,7 @@ from app.services.outreach import (
     OutreachFollowupSourceChangedError,
     OutreachProposalNotFoundError,
     OutreachRetryRequiresNewProposalError,
+    OutreachDeliveryUnconfirmedError,
     OutreachSendError,
     OutreachService,
 )
@@ -418,6 +419,14 @@ async def approve_outreach(
             "outreach_action_not_approvable",
             "This proposed action can no longer be approved.",
             error,
+        ) from error
+    except OutreachDeliveryUnconfirmedError as error:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "code": "outreach_delivery_unconfirmed",
+                "message": "This message may already be out. Check with the provider before contacting this dealer again.",
+            },
         ) from error
     except OutreachSendError as error:
         raise HTTPException(

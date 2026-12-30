@@ -1,0 +1,72 @@
+.followups { overflow: hidden; }
+.followups .card-heading { padding-bottom: 16px; }
+.followups ul { padding: 0; list-style: none; }
+.followups li { display: flex; align-items: center; border-top: 1px solid #e8edea; padding: 0 24px; gap: 18px; }
+.followup-main { flex: 1; display: flex; align-items: center; gap: 12px; padding: 15px 0; text-align: left; }
+.followup-main .step-icon { flex-shrink: 0; display: grid; place-items: center; }
+.followup-main strong { display: block; font-size: 15px; }
+.followup-main:hover strong { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.followup-main .hint { display: block; font-size: 13px; margin-top: 2px; }
+.followup-main > svg { display: none; color: var(--subtle); }
+.follow-status {
+  font-size: 12px; font-weight: 660; border-radius: 9px; padding: 5px 9px; margin-left: auto;
+  flex-shrink: 0; color: var(--green); background: #eef5f0;
+}
+.follow-overdue { color: #96361d; background: #fff0e9; }
+.follow-today { color: #7d470d; background: #fff4d9; }
+.follow-draft { color: #3f567b; background: #edf3fb; }
+.followup-actions { display: flex; flex-flow: column wrap; align-items: flex-end; }
+.followup-actions .text-btn { font-size: 13px; min-width: 94px; justify-content: flex-end; min-height: 40px; }
+.followup-actions:empty { display: none; }
+.correspondence .button-line { align-items: flex-end; }
+.correspondence .disclosure { background: white; }
+.correspondence article + article { border-top: 1px solid var(--line); padding-top: 12px; }
+.correspondence .inset p { margin: 0; }
+.correspondence .disclosure .text-btn { color: var(--danger); }
+.reply-summary { background: #edf6f1; border: 1px solid #d7eae0; padding: 16px; border-radius: 12px; }
+.reply-summary .detail-metrics { margin-block: 12px; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); }
+.reply-summary .detail-metrics span { background: white; padding: 11px; }
+.reply-summary .detail-metrics strong { font-size: 18px; }
+.reply-summary p { font-size: 15px; font-weight: 640; }
+.message-editor .field + .hint, .message-editor .fields + .hint { margin-top: -7px; }
+@media (max-width: 720px) {
+  .followups li { padding-inline: 16px; flex-direction: column; align-items: stretch; gap: 0; }
+  .followups .card-heading .hint { font-size: 12px; }
+  .followup-main { align-items: flex-start; gap: 10px; padding-block: 14px 9px; }
+  .followup-main > svg { display: block; margin-top: 5px; }
+  .follow-status { font-size: 11.5px; padding: 4px 7px; }
+  .followup-actions { flex-flow: row wrap; gap: 3px 15px; margin: -4px 0 7px 46px; }
+  .followup-actions .text-btn { min-width: auto; }
+}
+@media (max-width: 560px) {
+  .reply-summary .detail-metrics { grid-template-columns: 100%; gap: 0; background: #fff; border-radius: 10px; }
+  .reply-summary .detail-metrics span {
+    display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline;
+    gap: 0 10px; padding-block: 6px; background: none;
+  }
+  .reply-summary .detail-metrics span:last-child { border-radius: 0; border-top: 1px solid var(--line); }
+  .reply-summary .detail-metrics strong { font-size: 16px; }
+  .reply-summary p { font-size: 14px; }
+}
+@media (max-width: 410px) {
+  .correspondence .button-line .field { flex: 1; }
+  .followup-main > svg { display: none; }
+}
+
+.reply-car { display: grid; gap: 4px; border-radius: 12px; padding: 14px 16px; background: var(--mint); }
+.reply-car span { font-size: 14px; line-height: 1.4; color: #31574e; }
+.response-choices { display: grid; gap: 8px; }
+.response-choices button {
+  display: flex; text-align: left; align-items: center; gap: 12px; padding: 13px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: white;
+}
+.response-choices button:hover { border-color: var(--green); background: var(--soft); }
+.response-choices button > span { flex: 1; color: var(--subtle); font-size: 14px; line-height: 1.42; }
+.response-choices button strong { display: block; color: var(--ink); font-size: 16px; }
+.response-choices svg { width: 20px; height: 20px; color: var(--green); }
+.response-choices button > svg:last-child { width: 16px; }
+@media (max-width: 500px) {
+  .response-choices button { padding: 10px 12px; gap: 9px; }
+  .response-choices button strong { font-size: 15px; }
+  .response-choices button > span { font-size: 13px; }
+}

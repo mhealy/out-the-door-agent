@@ -253,6 +253,12 @@ function targetForAddon(
   )) ?? null;
 }
 
+function webSource(url: string) {
+  if (!URL.canParse(url)) return false;
+  const source = new URL(url);
+  return ["https:", "http:"].includes(source.protocol) && !source.username && !source.password;
+}
+
 function ResearchSourceDrawer({
   source,
   onClose,
@@ -304,8 +310,20 @@ function ResearchSourceDrawer({
         : sourceDateFormatter.format(retrievedAt)}</dd></div>
     </dl>
     <blockquote>{source.excerpt}</blockquote>
-    <a href={source.url} rel="noreferrer" target="_blank">Open source page</a>
+    {webSource(source.url) && <a href={source.url} rel="noreferrer" target="_blank">Open source page</a>}
   </aside>;
+}
+
+function ResearchLink({ source, inspect }: { source: ResearchSource; inspect: () => void }) {
+  return <div>
+    <button
+      aria-label={`View research source ${source.title}`}
+      className="evidence-trigger research-source-trigger"
+      onClick={inspect}
+      type="button"
+    >{source.title}</button>
+    {source.publisher && <div className="muted">{source.publisher}</div>}
+  </div>;
 }
 
 function AddonResearch({
@@ -366,15 +384,8 @@ function AddonResearch({
       </p>
       {!!investigation.sources.length && <div className="research-sources">
         <strong>Retrieved external sources</strong>
-        {investigation.sources.map((source) => <button
-          aria-label={`View research source ${source.title}`}
-          className="evidence-trigger research-source-trigger"
-          key={source.id}
-          onClick={() => onSelectSource(target, investigation, source)}
-          type="button"
-        >
-          {source.title}{source.publisher ? ` · ${source.publisher}` : ""}
-        </button>)}
+        {investigation.sources.map((source) => <ResearchLink key={source.id}
+          source={source} inspect={() => onSelectSource(target, investigation, source)} />)}
       </div>}
       <button
         aria-label={`Retry independent research for ${addon.name}`}
@@ -435,15 +446,8 @@ function AddonResearch({
     </div>}
     {!!citedSources.length && <div className="research-sources">
       <strong>External sources</strong>
-      {citedSources.map((source) => <button
-        aria-label={`View research source ${source.title}`}
-        className="evidence-trigger research-source-trigger"
-        key={source.id}
-        onClick={() => onSelectSource(target, investigation, source)}
-        type="button"
-      >
-        {source.title}{source.publisher ? ` · ${source.publisher}` : ""}
-      </button>)}
+      {citedSources.map((source) => <ResearchLink key={source.id}
+        source={source} inspect={() => onSelectSource(target, investigation, source)} />)}
     </div>}
     <p className="research-authority-note">
       External research provides context about the named product. The dealer response
@@ -456,15 +460,19 @@ function AdvertisedPrice({ offer }: { offer: ComparedOffer }) {
   const provenance = offer.inventory_provenance;
   return <div className="comparison-money-cell">
     <strong>{formatMoney(offer.advertised_price)}</strong>
-    {provenance
-      ? <a
-        aria-label={`${offer.dealer_name} inventory listing`}
+    {!provenance
+      ? <span className="muted">Inventory source unavailable</span>
+      : provenance.source_provider === "fixture" || !webSource(provenance.source_url)
+      ? <span className="comparison-source-label">INVENTORY SOURCE · {provenance.source_provider}</span>
+      : <a
+        aria-label={`Inventory source · ${provenance.source_provider} for ${offer.dealer_name}`}
         className="inventory-source-link"
         href={provenance.source_url}
+        rel="noreferrer"
+        target="_blank"
       >
         INVENTORY SOURCE · {provenance.source_provider}
-      </a>
-      : <span className="muted">Inventory source unavailable</span>}
+      </a>}
   </div>;
 }
 

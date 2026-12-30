@@ -1,0 +1,7 @@
+# Optional. Validate a permitted dealer export before installing it in the
+# private backend volume. See docs/INVENTORY.md for the operator commands.
+services:
+  backend:
+    environment:
+      OTD_INVENTORY_CSV: /data/inventory.csv
+      OTD_INVENTORY_ALLOW_SAVE: ${OTD_INVENTORY_ALLOW_SAVE:-false}

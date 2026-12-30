@@ -144,6 +144,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     kind: "sequence", title: "Check earlier replies",
     reason: "Another message may change the terms. Check all replies before comparing this price or writing back.",
   };
+  if (mail.fileReview?.text && codes.includes("unpriced_line")) return hold("Check for missing amounts",
+    "Some line items have no clear amount. Recheck attachments against the original before relying on this total.");
   const exact = namesStock(body, key);
   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
     return { kind: "review", title: "Ready for your review",

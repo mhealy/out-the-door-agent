@@ -23,7 +23,7 @@ from app.domain.buyer import (
     Subtotals,
 )
 from app.services.lender_prices import lender_comparison
-from app.services.quote_arithmetic import possible_fee, written_lines
+from app.services.quote_arithmetic import possible_fee, unpriced_rows, written_lines
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
@@ -281,6 +281,14 @@ def _check(
         ),
         default=None,
     )
+    missing_amounts = unpriced_rows(quote.source)
+    if missing_amounts:
+        issue(
+            "unpriced_line",
+            "Some line items have no clear amount. Check the original before comparing totals.",
+            "Could you itemize all charges and mark which are included in the price?",
+            missing_amounts,
+        )
     if valid_through is not None and valid_through < today:
         issue(
             "expired",
@@ -539,6 +547,7 @@ def _check(
     )
     if (
         not separate
+        and not missing_amounts
         and not any(i.code == "split_amount" for i in issues)
         and not (multiple_totals and total is None)
         and quote.selling_price is not None
@@ -589,6 +598,7 @@ def _check(
         "expired",
         "not_started",
         "split_amount",
+        "unpriced_line",
     }:
         printed = written_lines(quote)
         if printed:

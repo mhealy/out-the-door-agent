@@ -195,6 +195,32 @@ def _physical_rows(source: str):
         yield first + 1, text
 
 
+_CHARGE_LABEL = re.compile(
+    r"(?:(?:(?:dealer|processing|doc|document|documentation|county|permit|"
+    r"registration|filing|admin|government|state|local|transportation|handling|"
+    r"preparation|title|license|vehicle|electronic|service) ){0,4}(?:fees?|charge)|"
+    r"(?:state |county |vehicle |sales |local ){0,3}tax|"
+    r"(?:(?:title|registration|plates?|tags?|license)(?: and | */ *|, *)){0,3}"
+    r"(?:title|registration|plates?|tags?|license)|"
+    r"doc|(?:window )?tint|wheel locks|safety inspection|dealer prep|"
+    r"required (?:package|protection|accessories)|vin etching)"
+)
+
+
+def unpriced_rows(source: str) -> list[str]:
+    """An isolated fee label can be the only trace of a lost invoice cell."""
+    missing = []
+    for _, text in _physical_rows(source):
+        if len(text) > 90 or "\n" in text:
+            continue
+        label = _NUMBERED.sub("", text).rstrip(" .·…:=-–—").casefold()
+        if _CHARGE_LABEL.fullmatch(" ".join(label.split())):
+            missing.append(text)
+            if len(missing) == 3:
+                break
+    return missing
+
+
 def _metadata(text: str) -> bool:
     # Only treat formatted dates or phone numbers as metadata when no other
     # amount or charge could be hidden by removing the line.

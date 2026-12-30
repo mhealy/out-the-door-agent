@@ -119,6 +119,25 @@ test("a separated price stays out of drafts and comparison until the buyer corre
   await expect(page.locator(".mail-comparison")).toContainText("$32,400");
 });
 
+test("missing cells in an attachment prompt a transcript check instead of a price challenge", async ({ page }) => {
+  await start(page);
+  const lost = cash.replace("Doc fee $350", "DOC FEE\nWINDOW TINT").replace("$32,400", "$32,710");
+  await receive(page, "Stock AJ543. Please check this quote.", Buffer.from(lost));
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · TXT");
+  const pane = dialog(page);
+  await expect(pane.getByRole("textbox", { name: "Attachment text" })).toHaveValue(/WINDOW TINT/);
+  await pane.getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check for missing amounts");
+  await expect(focus).not.toContainText("difference");
+  await expect(page.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Recheck attachments" })).toBeVisible();
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+});
+
+
 test("a partial scan cannot label a fragment as a dollar total in a one-off check", async ({ page }) => {
   await page.goto("/");
   await click(page, "Check a quote");

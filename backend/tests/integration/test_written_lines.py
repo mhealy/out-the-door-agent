@@ -546,6 +546,80 @@ def test_no_repeated_labels_unless_a_human_resolves_the_lines():
     assert check(duplicate).written_lines is None
 
 
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "DOC FEE\n\nWINDOW TINT",
+        "License and registration",
+        "Safety inspection:",
+        "Documentation fee .....",
+        "Wheel locks",
+        "Dealer preparation fee\nCounty permit fee",
+    ],
+)
+def test_unpriced_rows_are_not_a_discrepancy_or_an_implied_zero(missing):
+    source = f"""Stock JK838
+Selling price 27,250.00
+{missing}
+Sales tax 1,635.00
+Title and registration 122.00
+Out the door price 29,509.00"""
+    row = check(source, reviewed=True)
+    assert row.written_lines is row.calculated_total is row.rank is None
+    warning = next(i for i in row.issues if i.code == "unpriced_line")
+    assert warning.excerpts[0] in missing
+    assert all(part in warning.excerpts for part in missing.splitlines() if part)
+    assert not any(i.code == "math" for i in row.issues)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "Dealer handling fee",
+        "Dealer prep",
+        "Window tint",
+        "Required package",
+    ],
+)
+@pytest.mark.parametrize("total", ["21140", "21640"])
+def test_a_standalone_unpriced_product_or_fee_blocks_an_otherwise_cash_offer(
+    extra, total
+):
+    source = f"""Selling price $20000
+Doc fee $100
+{extra}
+Sales tax $1000
+Title $40
+Out the door ${total}
+No required add-ons. No dealer financing or trade-in required."""
+    row = check(source, reviewed=True)
+    assert row.rank is row.written_lines is row.calculated_total is None
+    assert "unpriced_line" in [i.code for i in row.issues]
+    assert not any(i.code == "math" for i in row.issues)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "No extra fees.",
+        "Window tint included",
+        "TAX EXEMPT",
+        "Sales tax 6%",
+        "No dealer fees",
+        "Doc fee waived",
+        "Dealer fees are included.",
+        "Finance charges may apply.",
+        "Titles and fees vary by location.",
+        "Inspection\n$400",
+        "Inspection\n\n400.00",
+        "Doc fee\n($10)",
+        "Dealer documentation fee\n$0.00",
+    ],
+)
+def test_unpriced_label_controls_do_not_create_a_false_missing_line(line):
+    assert not any(i.code == "unpriced_line" for i in check(SHEET + "\n" + line).issues)
+
+
 def test_cannot_fill_a_missing_fee_from_an_invoice_difference():
     text = "Vehicle price $20,000.00\nGrand total $22,000.00"
     assert check(text).written_lines is None

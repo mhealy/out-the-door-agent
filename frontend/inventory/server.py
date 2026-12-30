@@ -108,6 +108,8 @@ def serve(root: Path):
         OTD_OPENAI_API_KEY="",
         OPENAI_API_KEY="",
         OTD_DEMO_MODE="sample",
+        OTD_SHOPPING_ENABLED="false",
+        OTD_SHOPPING_SEND_ENABLED="false",
         OTD_AUTODEV_ENABLED="true",
         OTD_AUTODEV_API_KEY="fictional-retail-fixture",
         OTD_AUTODEV_MONTHLY_LIMIT="100",

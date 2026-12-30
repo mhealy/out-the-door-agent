@@ -8,6 +8,10 @@ export default async function checkMode(config: FullConfig) {
   if (!response.ok || capabilities.demo_mode !== "sample" || capabilities.ai_available !== false) {
     throw new Error("Browser tests require an isolated sample server with no OpenAI key.");
   }
+  const mail = await fetch(new URL("/api/shopping/capabilities", root), { redirect: "error", signal: AbortSignal.timeout(10_000) });
+  if (!mail.ok || (await mail.json()).enabled !== false) {
+    throw new Error("Browser tests require disabled shopping mail. Use the local TLS mailbox suite for connected checks.");
+  }
   const market = await fetch(new URL("/api/inventory/sources", root), { redirect: "error", signal: AbortSignal.timeout(10_000) });
   const sources = await market.json();
   if (!market.ok || sources.autodev !== false || sources.dealer !== false) {

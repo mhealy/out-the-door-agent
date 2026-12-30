@@ -55,7 +55,7 @@ export const shoppingSchema = z.object({
   mode: z.enum(["manual", "connected", "practice", "copy"]),
   address: addressSchema, zip: z.string().regex(/^\d{5}$/),
   phase: z.enum(["active", "paused", "stopped"]),
-  cursor: cursorSchema.optional(), more: z.boolean().optional(),
+  cursor: cursorSchema.optional(), more: z.boolean().optional(), checkedAt: z.iso.datetime().optional(),
   threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(100),
 }).refine((box) => {
   const contacts = new Set([box.address.toLowerCase()]);

@@ -21,9 +21,9 @@ export function useReadings(plan: Plan) {
   const day = useCalendarDay("utc");
   const { threads } = mailbox(plan);
   const results = useQueries({ queries: threads.map((thread) => readingQuery(plan, thread, day)) });
-  return results.map(({ data, error }, index) => {
+  return results.map(({ data, error, isFetching }, index) => {
     const thread = threads[index];
     const decision = data && decide(plan, thread, data);
-    return { decision, reading: data, error };
+    return { decision, reading: data, error, loading: isFetching };
   });
 }

@@ -151,7 +151,7 @@ export function privateMailbox(original: Plan, key: string) {
     }
     if (result.cursor.uid < last) throw new MailError("malformed");
     const batch = capture(plan, incoming);
-    return { ...batch, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more }) };
+    return { ...batch, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
   }
 
   function envelope(plan: Plan, listing: string, draft: Draft) {

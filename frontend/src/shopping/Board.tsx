@@ -11,6 +11,8 @@ import type { Thread } from "./schema";
 import type { Decision } from "./review";
 import { cashSummary, draftQueue, needsAttention, nextDecision, sellerStatus, type CashSummary } from "./attention";
 import { DraftReview } from "./DraftReview";
+import { DealerBrief } from "./DealerBrief";
+import { buildBrief } from "./brief";
 import { useReadings } from "./useReadings";
 import {
   actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar,
@@ -26,7 +28,7 @@ type Props = {
   focus: string | null; visit: (id: string) => void; affected: string[]; retryCompare?: () => void;
 };
 
-type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts";
+type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts" | "brief";
 
 function DealerButton({ thread, plan, active, open, decision, error }: {
   thread: Thread; plan: Plan; active: boolean; open: () => void; decision?: Decision; error: boolean;
@@ -213,7 +215,10 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     </section> : <div className="mail-grid">
       <div className="mail-side">
         <section className="mail-card mail-list" aria-label="Dealer conversations">
-          <header><h2>Dealers <span>{threads.length}</span></h2>{addButton}</header>
+          <header><h2>Dealers <span>{threads.length}</span></h2>
+            <button className="text-btn" disabled={busy} onClick={() => present("brief")}>View brief</button>
+            {addButton}
+          </header>
           <div className="mail-counts">
             {attention ? attention + " to review · " : ""}{waiting ? waiting + " waiting · " : ""}
             {box.phase !== "active" ? "Outreach " + box.phase : drafts.length > 1 && !locked ?
@@ -243,6 +248,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     </details>}
     <p className="mail-privacy"><ShieldCheck size={17}/>Mail is saved in this browser. Purchase backups include messages and addresses. Keep them private.</p>
     {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit}/>}
+    {panel === "brief" && <DealerBrief brief={buildBrief(plan, summary, readings.map((item) => item.reading), report?.as_of)}
+      checking={(!report && !retryCompare) || readings.some((item) => item.loading)}
+      close={close} visit={visit} held={() => present("held")}/>}
     {panel === "drafts" && <DraftReview {...common} visit={visit} items={drafts} notice={reportNotice}
       api={api} canSend={!!connection?.canSend}/>}
     {panel === "reply" && open && <AddReply {...common} save={saveIncoming} thread={open} notice={reportNotice}/>}

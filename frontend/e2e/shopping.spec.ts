@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./inspection";
 
@@ -147,6 +148,47 @@ test("several drafts can be reviewed together without approving another seller o
   expect(actions).toEqual([]);
 });
 
+
+test("a small private brief opens offline, discloses its age and keeps a later revision separate", async ({ page, context }) => {
+  await tryInbox(page);
+  await simulate(page);
+  await acceptPrice(page);
+  await dealer(page, "Lakeview").click();
+  await simulate(page);
+  await expect(page.locator(".mail-focus")).toContainText("$1,360 below");
+  await button(page, "View brief").click();
+  await expect(dialog(page)).toContainText("$1,360 lower on paper");
+  await expect(dialog(page)).toContainText("Outside the ranking");
+  await expectAccessible(page);
+  const download = page.waitForEvent("download");
+  await button(page, "Save offline brief").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/outthedoor-brief-.+\.html/);
+  const html = await readFile(await file.path(), "utf8");
+  expect(Buffer.byteLength(html)).toBeLessThan(16_000);
+  expect(html).not.toMatch(/@shopping|@lakeview|@hawthorn|85004|\$30,000|<script|Message-ID|Email is best/);
+  await dialog(page).getByRole("button", { name: /Hawthorn Mazda/ }).click();
+  await simulate(page, "Review final ask");
+  await acceptPrice(page);
+  await button(page, "View brief").click();
+  await expect(dialog(page)).toContainText("$29,905");
+  const offline = await context.newPage();
+  const requests: string[] = [];
+  offline.on("request", (request) => requests.push(request.url()));
+  await context.setOffline(true);
+  try {
+    await offline.setContent(html);
+    await expect(offline.locator("main")).toContainText("Saved copy");
+    await expect(offline.locator("main")).toContainText("This copy cannot update");
+    await expect(offline.locator("main")).toContainText("$30,500");
+    await expect(offline.locator("main")).not.toContainText("$29,905");
+    expect(await offline.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(requests).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+    await offline.close();
+  }
+});
 
 test("the inbox starts at a useful width, works by keyboard and has accessible names", async ({ page }) => {
   await page.goto("/");

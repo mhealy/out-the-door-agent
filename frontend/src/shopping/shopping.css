@@ -86,12 +86,37 @@
 .mail-grid { display: grid; grid-template-columns: minmax(270px, 30.5%) minmax(0, 1fr); gap: 22px; align-items: start; }
 .mail-side { display: grid; gap: 17px; min-width: 0; }
 .mail-list { padding: 19px 11px 12px; }
-.mail-list header { padding-inline: 10px; }
+.mail-list header { padding-inline: 10px; gap: 4px 10px; flex-wrap: wrap; }
+.mail-list header .text-btn { font-size: 14px; }
+.mail-list header h2 { margin-right: auto; }
 .mail-list h2 { font-size: 19px; }
 .mail-list h2 span, .mail-history h3 span { font-weight: 580; font-size: 14px; color: var(--subtle); margin-left: 4px; }
 .mail-counts { margin: 4px 10px 15px; color: var(--subtle); font-size: 13px; }
 .mail-counts .text-btn { font-size: 14px; min-height: 32px; vertical-align: middle; }
 .mail-focus .button-line { gap: 10px 18px; }
+.mail-digest { overflow-wrap: anywhere; }
+.digest-head { background: #104c42; color: white; border-radius: 15px; padding: 19px; }
+.digest-head .mail-eyebrow { color: #c6f3df; }
+.digest-head h3 { font-size: clamp(21px, 3vw, 26px); letter-spacing: -.035em; line-height: 1.25; margin: 5px 0; }
+.digest-head p { color: #ddf4ec; font-size: 14px; }
+.digest-list { display: grid; gap: 8px; }
+.digest-entry { text-align: left; padding: 15px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.4fr) 18px;
+  background: white; border: 1px solid #d8e3de; border-radius: 14px; align-items: center; gap: 14px; width: 100%; color: #163c35; }
+.digest-entry:hover { background: #f3f8f4; }
+.digest-entry b, .digest-entry small { display: block; }
+.digest-entry b { font-size: 15px; }
+.digest-entry small { font-size: 14px; line-height: 1.45; color: #486158; margin-top: 3px; }
+.digest-entry.check { border-color: #e7cb9c; background: #fffbf3; }
+.digest-entry.check .digest-action b { color: #854908; }
+.digest-entry.check:hover { background: #fff4e2; }
+.digest-entry.current { background: #effaf1; border-color: #b4d8c2; }
+.digest-entry.current:hover { background: #e2f5e7; }
+@media (max-width: 620px) {
+  .digest-entry { grid-template-columns: minmax(0,1fr) 18px; gap: 8px 12px; padding: 13px; }
+  .digest-entry svg { grid-area: 1 / 2 / 3 / 3; }
+  .digest-head { padding: 16px; }
+  .mail-list header .text-btn { font-size: 13px; }
+}
 .mail-rail { display: grid; gap: 5px; }
 .mail-dealer {
   text-align: left; width: 100%; padding: 14px 11px; border: 1px solid transparent; border-radius: 13px;

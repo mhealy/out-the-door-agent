@@ -81,7 +81,9 @@ backup contains the quote only.
 **Collecting several dealer quotes?** Open **Inbox** in the navigation bar
 and choose **Try a shopping week**. Three fictional sellers answer your
 requests. Review an itemized price, challenge a financing condition, retire
-a sold vehicle and check which offer wins after a revision.
+a sold vehicle and check which offer wins after a revision. Use **View
+brief** to see what still needs your attention and save a small, dated
+summary to open offline at a dealership.
 
 For your own purchase, use a separate shopping address, add a verified
 dealer contact and stock number, then review the request. Paste replies

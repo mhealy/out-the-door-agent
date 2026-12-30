@@ -17,11 +17,18 @@ Only the messages and contacts are scripted. The regular rule-based reader, pric
 Choose a purchase or create one in the inbox. Enter a shopping address you own and the registration ZIP. Before adding a dealer, verify its address independently. Use one car and one dealer address per conversation. A dealer reply cannot change the destination.
 
 - **Review request** lets you edit the subject and text. **Save draft** keeps it locally. **Set aside** skips it. A saved draft does not authorize delivery.
+- With two or more requests or clarification drafts ready, choose **Review drafts** from the dealer list. Check one dealer at a time. Each submission still needs a separate review and approval. Closing the review leaves the remaining dealers untouched.
 - **Download draft** creates an addressed, unsent `.eml`. Mail apps vary in their support for unsent files. Check the account and recipient in your mail app or copy the text. Use **I sent it myself** only for a message you already sent.
 - **Add reply** accepts a complete pasted reply or saved emails for multiple dealers. Include the conditions in the subject when pasting. Files are matched to saved contacts. The sender header is unverified.
 - Review held mail in the original mailbox. If a verified reply changes a price, paste the corrected terms into the right conversation **before** keeping the held copy aside. The app does not open links, render HTML mail or use attachments as offer evidence.
 - A pending revision holds the prior quote out of the ranking. **Keep current terms** is for mail you checked that does not change price, eligibility, vehicle or availability. **Review price** can apply a checked revision. Earlier terms remain in quote history. A financing condition, unexplained gap or missing itemization can lead to a question instead.
 - Use **Next decision** to move between dealers who need you. A possible withdrawal or request for money, credit or personal details needs human judgment. Do not rely on the reader to catch every request or condition.
+
+## Take a brief to the dealership
+
+Choose **View brief** on the dealer list to see decisions, prices and outstanding questions together. Select a dealer to open its conversation. **Save offline brief** downloads a small, dated HTML file. It works in a browser without a connection. Open a copy before your visit to check that your phone can display it.
+
+The file includes dealer and vehicle names, stock numbers or VINs and price decisions. Keep it private. It leaves out email addresses, messages and your budget. It cannot update, check for new mail or restore your purchase. Check later replies, expiry and final terms in the app before signing. For a full backup use **My garage**.
 
 ## Connect a private mailbox
 
@@ -108,7 +115,6 @@ The report lists the purchase ID, phase, number of closed contacts and receipt I
 2. Stop the application server. Disable `OTD_SHOPPING_ENABLED` and `OTD_SHOPPING_SEND_ENABLED`, keep the shopping address and database location configured, and revoke the app password at the provider.
 3. Only if you intend to delete this account's pairing, stops and submission history, run `python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` from the backend. For Compose use `docker compose -f docker-compose.yml -f docker-compose.mail.yml run --rm --no-deps backend python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` with the existing project and volume. This command refuses active pairings and unresolved submissions.
 4. Remove the remaining mailbox settings. Deleting these database rows does not wipe backups, local browser purchases, provider mail or copies received by others. Remove those separately where appropriate. Use a fresh address for a future purchase.
-
 
 ## Verification
 

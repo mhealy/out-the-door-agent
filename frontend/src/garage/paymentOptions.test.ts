@@ -28,6 +28,19 @@ const plan = { ...blankPlan(), name: "New Civic", listings: [car], revision: 1 }
 const keep = () => keepBothPrices(plan, "car", incoming, "dealer", false);
 
 describe("different payment methods on one selected vehicle", () => {
+  it("detaches an unsupported dealer option when restoring a shopping purchase without mail", () => {
+    const saved = keep();
+    saved.shopping = { mode: "manual", address: "buyer@car.example", zip: "85004", threads: [], held: [], phase: "active" };
+    const previous = activeOption(saved.listings[0])!;
+    previous.quote.source = "";
+    previous.quote.reviewed = true;
+    const copy = restoreSelection(saved, { excluded: [], omitBudget: false, omitMail: true, text: new Map() });
+    expect(copy.listings[0].offer.quote?.reviewed).toBe(true);
+    expect(copy.listings[0].dealerOption).toMatchObject({ detached: true, quote: { reviewed: false } });
+    expect(activeOption(copy.listings[0])).toBeUndefined();
+    expect(activeOption(saved.listings[0])?.quote.reviewed).toBe(true);
+  });
+
   it("keeps the primary and its review intact, storing a separately dated dealer quote", () => {
     const saved = keep();
     expect(saved.listings).toHaveLength(1);

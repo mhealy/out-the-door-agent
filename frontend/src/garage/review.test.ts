@@ -31,6 +31,20 @@ const listing = {
 const review = { as_of: "2026-09-08", best_ids: ["east"], savings: null, results: [verified, listing] };
 
 describe("the boundary between saved offers and their current checks", () => {
+  it("rejects a source-free recommendation or finance price from a server ignoring the shopping policy", () => {
+    expect(readReport(review, offers).best_ids).toEqual(["east"]);
+    const strict = (data: unknown) => readReport(data, offers, null, [], true);
+    expect(() => strict(review)).toThrow(/verify/);
+    const blocked = { ...verified, status: "incomplete", rank: null,
+      issues: [{ code: "missing_source", detail: "Add dealer text.", request: null }] };
+    const report = { ...review, best_ids: [], results: [blocked, listing] };
+    expect(strict(report).results[0].calculated_total).toBe("22200.50");
+    expect(() => strict({ ...report, results: [{ ...blocked, finance_price: "22200.50" }, listing] })).toThrow();
+    expect(() => strict({ ...report, results: [{ ...blocked, finance_review: true }, listing] })).toThrow();
+    const hidden = { ...blocked, issues: [{ code: "review", detail: "Check again.", request: null }] };
+    expect(() => strict({ ...report, results: [hidden, listing] })).toThrow();
+  });
+
   it("only offers direct confirmation for the unreviewed matching worksheet", () => {
     const offer = { ...offers[0], quote: { ...quote, reviewed: false } };
     const issues = [{ code: "review", detail: "Check figures", request: "Please confirm." }];
@@ -309,6 +323,14 @@ describe("a lender comparison belongs to one specific written price pair", () =>
       { dealer_issues: [{ code: "addons", request: null, detail: "Check", excerpts: ["Protection"] }] },
       { dealer_issues: [{ code: "identity", request: null, detail: "Wrong vehicle" }] },
     ]) expect(() => check({ ...response, ...bad })).toThrow(/verify/);
+  });
+  it("rejects a linked payment comparison with no text on one side when required", () => {
+    const pair = { ...response, rate: null, dealer_issues: [] };
+    const data = { ...review, results: [{ ...verified, lender_comparison: pair }, listing] };
+    const submitted = [{ ...car, quote: { ...quote, source: "OTD $22,200.50." },
+      dealer_option: { ...credit, source: "" } }, offers[1]];
+    expect(readReport(data, submitted).results[0].lender_comparison).toEqual(pair);
+    expect(() => readReport(data, submitted, null, [], true)).toThrow(/verify/);
   });
   it("keeps the primary usable if just the alternate is blocked, without any price or rate transfer", () => {
     const blocked = { ...response, reason: "expiry", dealer_price: null, outside_price: null,

@@ -83,6 +83,9 @@ class Offer(BuyerModel):
 
 class CompareRequest(BuyerModel):
     offers: list[Offer] = Field(max_length=25)
+    # A shopping purchase cannot substitute a reviewed transcription for
+    # written terms. Standalone manual comparisons keep their review policy.
+    require_source: StrictBool = False
     budget: Price | None = None
     # The browser can spot likely revisions using private dealer and vehicle
     # names. Send just the affected quote IDs, never the names themselves.

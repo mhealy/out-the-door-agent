@@ -98,7 +98,8 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
         <span>Include shopping inbox addresses, drafts and messages. {portable ?
           "Connected mail stays offline." : "Opening the inbox sends pending replies to the app server for price checks."}
           {" "}Editing active quote text or excluding an offer leaves its conversation out.
-          Quote text and history can still contain personal details.</span>
+          Quote text and history can still contain personal details.
+          {edits.omitMail && " Prices without dealer text will need a new review."}</span>
       </label>}
     </div>
     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.

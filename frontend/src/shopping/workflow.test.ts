@@ -28,6 +28,20 @@ function setup(mode: "manual" | "connected" = "manual") {
   return addContact(beginShopping(buyer, { mode, address: sender, zip: "77002" }), "west", seller);
 }
 
+it("leaving mail out of a copy never silently promotes a price without its text", () => {
+  const omit = { excluded: [], omitBudget: false, omitMail: true, text: new Map<string, string>() };
+  const plan = setup();
+  const extra = { ...listing, offer: { ...listing.offer, id: "other", quote: { ...listing.offer.quote, source: " " } } };
+  plan.listings.push(extra);
+  const copy = restoreSelection(plan, omit);
+  expect(copy.shopping).toBeUndefined();
+  expect(copy.listings.map((car) => car.offer.quote?.reviewed)).toEqual([true, false]);
+  expect(plan.listings[1].offer.quote?.reviewed).toBe(true);
+  const past = restoreSelection(archiveOffer(plan, "other", "sold"), omit);
+  expect(restoreOffer(past, "other").listings.find((car) => car.offer.id === "other")?.offer.quote?.reviewed).toBe(false);
+  expect(restoreSelection(plan, { ...omit, omitMail: false }).listings[1].offer.quote?.reviewed).toBe(true);
+});
+
 it("new dealer mail cannot claim to have confirmed an earlier worksheet", () => {
   const current = setup();
   const received = capture(current, [letter({ confirmationOf: crypto.randomUUID() })]);

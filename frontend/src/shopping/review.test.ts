@@ -470,6 +470,9 @@ it("flags a lower conditional lead against a comparable reviewed price without u
   written.quote.claimed_otd = "29140";
   const checked = { ...base, id: thread.listingId, status: "ready" as const, rank: 1, issues: [] };
   const best = cashSummary(updated, [checked], []).best;
+  const onlyFigures = structuredClone(updated);
+  onlyFigures.listings.find((car) => car.offer.id === thread.listingId)!.offer.quote!.source = " ";
+  expect(cashSummary(onlyFigures, [checked], []).ranked).toEqual([]);
   expect(best?.dealer).toBe("Hawthorn Mazda");
   expect(leadFor(updated, second, written, best)).toMatchObject({ difference: 136000, reason: "Requires financing" });
   expect(leadFor(updated, second, { ...written, reference: "another-car" }, best)).toBeNull();
@@ -525,6 +528,9 @@ it("describes a price revision in cents only for a reviewed prior price on this 
   result.quote.charges[1].amount = "1920";
   result.quote.claimed_otd = "29905";
   expect(priceChange(revised, next, result)).toEqual({ prior: "30500", cents: -59500 });
+  const noText = structuredClone(revised);
+  noText.listings.find((car) => car.offer.id === thread.listingId)!.offer.quote!.source = "";
+  expect(priceChange(noText, next, result)).toBeNull();
   expect(priceChange(revised, next, { ...result, id: crypto.randomUUID() })).toBeNull();
   expect(priceChange(plan, thread, reading(thread, mail))).toBeNull();
   expect(priceChange(revised, next, { ...result, reference: "wrong" })).toBeNull();

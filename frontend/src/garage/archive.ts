@@ -25,14 +25,22 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
   function recheck(item: Listing): Listing {
     const id = item.offer.id;
     const thread = original.shopping?.threads.find((t) => t.listingId === id);
-    if (!thread || !holdPrice(original, id)) return item;
-    if (holdPrice(copy, id) && !dropped.some(({ message }) => relatedMail(message, thread)) &&
-      !removed.some((source) => mentionsOtherCar(source, thread))) return item;
     const { quote } = item.offer;
+    const option = item.dealerOption;
+    // Dropping the entire inbox also drops its requirement for written terms.
+    // Never turn that into approval of a typed price, even on an unlinked car.
+    const omitted = !!original.shopping && !copy.shopping;
+    const lost = thread && holdPrice(original, id) && (!holdPrice(copy, id) ||
+      dropped.some(({ message }) => relatedMail(message, thread)) ||
+      removed.some((source) => mentionsOtherCar(source, thread)));
+    const recheckQuote = lost || (omitted && quote && !quote.source.trim());
+    const recheckLoan = omitted && option && !option.quote.source.trim();
+    if (!recheckQuote && !recheckLoan) return item;
     return {
       ...item,
-      offer: { ...item.offer, quote: quote && { ...quote, reviewed: false } },
-      ...(item.dealerOption && { dealerOption: { ...item.dealerOption, detached: true as const } }),
+      ...(recheckQuote && quote && { offer: { ...item.offer, quote: { ...quote, reviewed: false } } }),
+      ...(option && { dealerOption: { ...option, detached: true as const,
+        quote: recheckLoan ? { ...option.quote, reviewed: false } : option.quote } }),
     };
   }
   return { ...copy, listings: copy.listings.map(recheck),

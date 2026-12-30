@@ -232,7 +232,7 @@ export function reviewedFinancePrice(quote: Quote, row: Check) {
 }
 
 export function readReport(
-  data: unknown, offers: ReviewOffer[], budget: string | null = null, conflicts: string[] = [],
+  data: unknown, offers: ReviewOffer[], budget: string | null = null, conflicts: string[] = [], requireSource = false,
 ): Report {
   const parsed = report.safeParse(data);
   if (!parsed.success) invalid();
@@ -242,6 +242,13 @@ export function readReport(
   const ordered = offers.map((offer) => {
     const row = byId.get(offer.id);
     if (!row || !byId.delete(offer.id) || !matches(row, offer, as_of, budget)) invalid();
+    if (requireSource) {
+      const { quote, dealer_option } = offer;
+      const pair = row.lender_comparison;
+      if (quote && !quote.source.trim() && (row.rank || row.finance_price || row.finance_review ||
+          !row.issues.some((i) => i.code === "missing_source"))) invalid();
+      if (pair && !pair.reason && (!quote?.source.trim() || !dealer_option?.source.trim())) invalid();
+    }
     if (conflicts.includes(row.id) && (row.status !== "mismatch" || row.finance_price != null ||
         !row.issues.some(({ code }) => code === "duplicate"))) invalid();
     return row.rank === null ? { ...row, budget_remaining: null } : row;

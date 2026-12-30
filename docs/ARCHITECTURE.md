@@ -191,8 +191,13 @@ the quoted figures are present in their surrounding context.
 
 Both readers produce an unreviewed, editable worksheet. A buyer can also enter
 a quote manually without attaching the original. Manual entries rely on that
-buyer's confirmation. The application cannot prove that a dealer wrote or will
-honor an offer. OCR, source highlights, condition detection and name matching
+buyer's confirmation in the standalone garage. For a purchase with a shopping
+inbox, the comparison request carries `require_source: true`. A missing
+source keeps that offer out of cash and financing recommendations. The rule
+also applies to the alternate price for dealer financing. The Boolean and
+current quote are enough for this check. The server receives no new mailbox
+details. The application cannot prove that a dealer wrote or will honor an
+offer. OCR, source highlights, condition detection and name matching
 all need human review.
 
 `quote_labels.py` checks the text on either side of a number. A prefix

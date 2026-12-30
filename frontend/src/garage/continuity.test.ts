@@ -13,6 +13,15 @@ const plan = { ...blankPlan(), listings: [listing, blankListing()] };
 
 describe("keeping the current review across private edits", () => {
   const original = reviewBasis(plan);
+  it("rechecks when the same figures enter a shopping inbox, ignoring changes to its private address", () => {
+    const shopping = { mode: "manual" as const, phase: "active" as const, address: "a@owner.example",
+      zip: "85004", held: [], threads: [] };
+    const enabled = reviewBasis({ ...plan, revision: 2, shopping }, original);
+    expect(enabled).not.toBe(original);
+    expect(reviewBasis({ ...plan, revision: 3, shopping: { ...shopping, address: "b@owner.example" } }, enabled)).toBe(enabled);
+    expect(reviewBasis({ ...plan, revision: 3 }, enabled)).not.toBe(enabled);
+    expect(JSON.stringify(enabled)).not.toMatch(/owner\.example|85004/);
+  });
   it("reuses a check when another tab changes private details or saves a scenario", () => {
     const next = structuredClone(plan);
     next.revision++;

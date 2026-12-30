@@ -251,7 +251,12 @@ def _difference(
 
 
 def _check(
-    offer: Offer, budget: Decimal | None, today: date, source: SourceFacts | None
+    offer: Offer,
+    budget: Decimal | None,
+    today: date,
+    source: SourceFacts | None,
+    *,
+    require_source: bool,
 ) -> CheckedOffer:
     quote = offer.quote
     if not quote:
@@ -302,6 +307,12 @@ def _check(
         ),
         default=None,
     )
+    if require_source and not quote.source:
+        issue(
+            "missing_source",
+            "Add the dealer text to check the price and conditions. Figures alone stay out of this purchase’s comparison.",
+            "Please send a complete written quote including all charges and conditions.",
+        )
     missing_amounts = unpriced_rows(quote.source)
     if missing_amounts:
         issue(
@@ -617,7 +628,9 @@ def _check(
             # A gap with unverified or omitted figures could be our own
             # transcription. Preserve balanced arithmetic and its separate
             # evidence warnings, but never ask a seller to reconcile this.
-            unverified = any(i.code in {"unassigned", "source"} for i in issues)
+            unverified = any(
+                i.code in {"unassigned", "source", "missing_source"} for i in issues
+            )
             if (partial_lines and not difference) or (difference and unverified):
                 calculated = difference = None
             elif difference:
@@ -716,7 +729,15 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
     ] = []
     for item in request.offers:
         source = scan_source(item.quote.source) if item.quote else None
-        rows.append(_check(item, request.budget, today, source))
+        rows.append(
+            _check(
+                item,
+                request.budget,
+                today,
+                source,
+                require_source=request.require_source,
+            )
+        )
         if source is None:
             continue
         vins = source.identity.vins | find_references(item.reference).vins
@@ -727,7 +748,9 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
                 id=item.id, reference=item.reference, quote=item.dealer_option
             )
             second = scan_source(item.dealer_option.source)
-            dealer = _check(alternate, None, today, second)
+            dealer = _check(
+                alternate, None, today, second, require_source=request.require_source
+            )
             options.append((item, rows[-1], dealer, source, second))
             vins |= second.identity.vins
         # Unlike a stock number or a VIN suffix, a full VIN identifies a

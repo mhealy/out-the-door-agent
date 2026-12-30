@@ -34,7 +34,7 @@ export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: s
   }
   const ranked = (checks ?? []).flatMap((check) => {
     const car = plan.listings.find((item) => item.offer.id === check.id);
-    if (!car?.offer.quote?.reviewed || !check.rank || check.status !== "ready" || check.issues.length ||
+    if (!car?.offer.quote?.reviewed || !car.offer.quote.source.trim() || !check.rank || check.status !== "ready" || check.issues.length ||
       check.effective_terms !== "cash" || affected.includes(check.id) || holdPrice(plan, check.id) ||
       !reconciledCosts(car.offer.quote, check)) return [];
     return [{ ...car, check }];
@@ -63,7 +63,7 @@ export function leadFor(plan: Plan, thread: Thread, reading: Reading, best?: Ent
 export function priceChange(plan: Plan, thread: Thread, reading: Reading) {
   const previous = matchingCar(plan, thread)?.offer.quote;
   const total = reading.quote.claimed_otd;
-  if (!previous?.reviewed || !previous.claimed_otd || previous.terms !== "cash" || !total ||
+  if (!previous?.reviewed || !previous.source.trim() || !previous.claimed_otd || previous.terms !== "cash" || !total ||
     decide(plan, thread, reading).kind !== "review") return null;
   return { prior: previous.claimed_otd, cents: cents(total) - cents(previous.claimed_otd) };
 }

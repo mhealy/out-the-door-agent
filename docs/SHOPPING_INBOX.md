@@ -69,7 +69,7 @@ Set these values in private backend configuration or the ignored repository-root
 | `OTD_SHOPPING_ENABLED` | `true` to enable the private connector |
 | `OTD_SHOPPING_ADDRESS` | The exact dedicated email address |
 | `OTD_SHOPPING_PASSWORD` | Provider-issued app password |
-| `OTD_SHOPPING_ACCESS_KEY` | A separate random secret for this app. Generate it locally with `openssl rand -hex 32` and keep it in a password manager. The minimum is 32 printable ASCII characters without spaces. |
+| `OTD_SHOPPING_ACCESS_KEY` | A separate random secret for this app. Generate it locally with `openssl rand -hex 32` and keep it in a password manager. Use at least 32 printable ASCII characters without spaces. Reusing a mailbox password or provider API key disables the connector. |
 | `OTD_SHOPPING_IMAP_HOST`, `OTD_SHOPPING_IMAP_PORT` | Provider hostname without a scheme or path. Port defaults to `993`. |
 | `OTD_SHOPPING_SEND_ENABLED` | Leave `false` for the first connection. |
 | `OTD_SHOPPING_SMTP_HOST`, `OTD_SHOPPING_SMTP_PORT` | Only needed for submissions. Provider hostname, default port `465`. |
@@ -81,6 +81,20 @@ docker compose -f docker-compose.yml -f docker-compose.mail.yml up --build --wai
 ```
 
 Use the same files when restarting after a settings change. Avoid printing resolved Compose settings. The runtime environment contains the secrets. Restrict Docker access to the owner.
+
+### Check settings without accessing mail
+
+Choose **Connect mailbox → Set up a private mailbox** on an installation with mail turned off for a blank settings template. Keep other settings intact. Use the local owner command to check the configuration. It runs without a browser, network connection, pairing or database.
+
+```sh
+# Native backend, from backend/
+python -m app.shopping_admin doctor
+
+# Inside a running Compose backend, from the repository root
+docker compose -f docker-compose.yml -f docker-compose.mail.yml exec backend python -m app.shopping_admin doctor
+```
+
+Look for `read-only` on a first install. With optional SMTP configured, the mode is `approval-required`. An `off` result or an incomplete SMTP configuration lists the settings to check and returns a nonzero exit status. The report omits addresses, hosts and secret values. It cannot verify the provider, credentials or delivery. Use your provider's implicit TLS ports. If a setting is malformed and Compose cannot start, run the command using `run --rm --no-deps backend` in place of `exec backend` after building the image. After edits, restart with the mail overlay and choose **Check setup again**.
 
 ### Pair and check first
 

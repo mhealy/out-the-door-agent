@@ -22,13 +22,12 @@ from app.domain.shopping import (
     Receipt,
     Resolution,
     Ticket,
-    valid_address,
-    valid_host,
 )
 from app.persistence.db import get_session
 from app.persistence.shopping import MailConflict, ShoppingStore
 from app.providers.shopping import Mailbox
 from app.services.shopping import MailUnavailable, ShoppingService, SubmissionDisabled
+from app.services.shopping_settings import mail_readiness
 
 
 class PrivateRoute(APIRoute):
@@ -58,32 +57,13 @@ router = APIRouter(prefix="/shopping", tags=["shopping"], route_class=PrivateRou
 Config = Annotated[Settings, Depends(get_settings)]
 
 
-def enabled(config: Settings) -> bool:
-    key = (
-        config.shopping_access_key.get_secret_value()
-        if config.shopping_access_key
-        else ""
-    )
-    return bool(
-        config.shopping_enabled
-        and len(key) >= 32
-        and key.isascii()
-        and key.isprintable()
-        and not any(c.isspace() for c in key)
-        and config.shopping_password
-        and config.shopping_password.get_secret_value().strip()
-        and valid_address(config.shopping_address)
-        and valid_host(config.shopping_imap_host)
-    )
-
-
 @router.get("/capabilities")
 def capabilities(config: Config) -> dict[str, bool]:
-    return {"enabled": enabled(config)}
+    return {"enabled": mail_readiness(config).enabled}
 
 
 def owner(request: Request, config: Config) -> Settings:
-    if not enabled(config) or not config.shopping_access_key:
+    if not mail_readiness(config).enabled or not config.shopping_access_key:
         raise HTTPException(404, "disabled")
     actual = request.headers.get("authorization", "").encode()
     expected = f"Bearer {config.shopping_access_key.get_secret_value()}".encode()
@@ -112,9 +92,7 @@ class OwnerMailbox:
     def __call__(self, account: Account) -> ShoppingService:
         if account.address != self.config.shopping_address:
             raise HTTPException(403, "address_mismatch")
-        can_submit = self.config.shopping_send_enabled and valid_host(
-            self.config.shopping_smtp_host
-        )
+        can_submit = mail_readiness(self.config).can_submit
         return ShoppingService(
             ShoppingStore(self.session, account), self.provider, account, can_submit
         )

@@ -114,6 +114,75 @@ def approve(client, ticket, mail=MAIL, **extra):
     )
 
 
+def test_doctor_explains_config_without_db_provider_or_private_values(mailbox, capsys):
+    from app.shopping_admin import main
+
+    client, provider, settings, _, _ = mailbox
+
+    def no_database():
+        pytest.fail("An offline settings check must not need the database")
+
+    def check(mode, issues):
+        result = main(["doctor"], config=settings, sessions=no_database)
+        output = capsys.readouterr()
+        for secret in (
+            KEY,
+            ACCOUNT["address"],
+            "fictional-password",
+            ".example",
+            "https://",
+        ):
+            assert secret not in output.out + output.err
+        assert output.err == ""
+        assert result == (1 if issues else 0)
+        report = json.loads(output.out)
+        assert report["mode"] == mode
+        assert report["provider_checked"] is False
+        assert set(report["issues"]) == {"OTD_SHOPPING_" + name for name in issues}
+        assert client.get("/shopping/capabilities").json() == {"enabled": mode != "off"}
+
+    check("approval-required", [])
+    settings.shopping_smtp_host = "https://smtp.shop.example"
+    check("read-only", ["SMTP_HOST"])
+    settings.shopping_send_enabled = False
+    check("read-only", [])
+    settings.shopping_enabled = False
+    check("off", ["ENABLED"])
+    settings.shopping_enabled = True
+    settings.shopping_imap_host = "https://imap.shop.example"
+    settings.shopping_address = "Buyer <buyer@shop.example>"
+    settings.shopping_password = None
+    settings.shopping_access_key = None
+    check("off", ["ADDRESS", "PASSWORD", "ACCESS_KEY", "IMAP_HOST"])
+    assert not provider.calls
+
+
+def test_owner_key_must_be_separate_from_provider_credentials(mailbox):
+    from pydantic import SecretStr
+
+    client, provider, config, _, _ = mailbox
+    for name in ("shopping_password", "openai_api_key", "autodev_api_key"):
+        previous = getattr(config, name)
+        setattr(config, name, SecretStr(KEY))
+        assert client.get("/shopping/capabilities").json() == {"enabled": False}
+        assert client.post("/shopping/connect", json=ACCOUNT).status_code == 404
+        setattr(config, name, previous)
+    assert not provider.calls
+
+
+def test_doctor_reports_invalid_ports_without_echoing_environment(monkeypatch, capsys):
+    from app import shopping_admin
+
+    def invalid_settings():
+        return Settings(_env_file=None, shopping_imap_port="private-wrong-port")
+
+    monkeypatch.setattr(shopping_admin, "get_settings", invalid_settings)
+    assert shopping_admin.main(["doctor"]) == 1
+    output = capsys.readouterr()
+    assert "OTD_SHOPPING_IMAP_PORT" in output.out + output.err
+    assert "private-wrong-port" not in output.out + output.err
+
+
 def test_defaults_and_opt_in_before_any_network(mailbox):
     client, provider, settings, _, _ = mailbox
     for key, value in [

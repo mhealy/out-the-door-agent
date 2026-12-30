@@ -1,4 +1,4 @@
-"""Local database-owner recovery. No browser, mail transport or remote API."""
+"""Local owner checks and recovery. No browser, mail transport or remote API."""
 
 import argparse
 import json
@@ -11,10 +11,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings, get_settings
 from app.domain.shopping import Account, Control, Resolution, valid_address
-from app.persistence.db import SessionLocal
 from app.persistence.models import ShoppingAccount
 from app.persistence.shopping import MailConflict, ShoppingStore, fingerprint
 from app.services.shopping import MailLedger
+from app.services.shopping_settings import mail_readiness
 
 _WARNINGS = {
     "unknown": "Resolve all uncertain submissions before erasing this purchase.",
@@ -28,9 +28,12 @@ _WARNINGS = {
 
 def _arguments(argv: list[str] | None):
     parser = argparse.ArgumentParser(
-        description="Recover the configured shopping mailbox from the local database."
+        description="Check shopping mailbox setup and manage the local pairing."
     )
     commands = parser.add_subparsers(required=True, dest="command")
+    commands.add_parser(
+        "doctor", help="Check configuration without network or database access"
+    )
     commands.add_parser("status", help="Show pairing and receipts, even when offline")
     commands.add_parser("pause", help="Pause submissions and cancel open previews")
     commands.add_parser("stop", help="Permanently end outreach for this purchase")
@@ -96,12 +99,31 @@ def main(
     argv: list[str] | None = None,
     *,
     config: Settings | None = None,
-    sessions: sessionmaker[Session] = SessionLocal,
+    sessions: sessionmaker[Session] | None = None,
 ) -> int:
     args = _arguments(argv)
     try:
+        settings = config or get_settings()
+        if args.command == "doctor":
+            ready = mail_readiness(settings)
+            print(
+                json.dumps(
+                    {
+                        "mode": ready.mode,
+                        "provider_checked": False,
+                        "issues": ready.issues,
+                    },
+                    indent=2,
+                )
+            )
+            return int(bool(ready.issues))
+
+        if sessions is None:
+            from app.persistence.db import SessionLocal
+
+            sessions = SessionLocal
         with sessions() as db:
-            result = _run(args, config or get_settings(), db)
+            result = _run(args, settings, db)
     except MailConflict as error:
         print(
             _WARNINGS.get(
@@ -110,7 +132,22 @@ def main(
             file=sys.stderr,
         )
         return 1
-    except (SQLAlchemyError, ValidationError, ValueError):
+    except ValidationError as error:
+        # Report only known field names, never Pydantic's raw input or context.
+        fields = {
+            "OTD_" + field.upper()
+            for issue in error.errors(include_input=False, include_context=False)
+            for field in issue["loc"][:1]
+            if field in Settings.model_fields and str(field).startswith("shopping_")
+        }
+        detail = (
+            "Check " + ", ".join(sorted(fields))
+            if fields
+            else "Check the server settings"
+        )
+        print(detail + ".", file=sys.stderr)
+        return 1
+    except (SQLAlchemyError, ValueError):
         print(
             "Check the server configuration and local shopping database.",
             file=sys.stderr,

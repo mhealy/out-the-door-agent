@@ -107,7 +107,7 @@ export function AddReply({ plan, close, save, thread, notice }: Omit<Props, "sav
           if (files.length) void run(() => add(files));
         }}/>
       </label>
-      <p className="hint">Up to 12 emails, 2 MB each and 8 MB combined. We save the text and contact details in this browser. Supported files stay available temporarily on this page. Choose one to read it. The app server checks saved text using rules. No AI request is made.</p>
+      <p className="hint">Up to 12 emails and 8 MB combined. We save the text and contact details in this browser. Supported files stay available temporarily on this page. Choose one to read it. The app server checks saved text using rules. No AI request is made.</p>
       {error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">
@@ -134,17 +134,25 @@ const heldReasons: Record<Held["reason"], string> = {
   bounce: "This may be a delivery failure. Verify the original submission in your mailbox.",
 };
 
-type HeldProps = Props & { items: Held[]; visit: (id: string) => void };
+type HeldProps = Omit<Props, "save"> & {
+  items: Held[]; visit: (id: string) => void; api?: PrivateMailbox;
+  save: (next: Plan, files?: FileBatch) => Promise<Plan>; notice: (text: string) => void;
+  unlock: (api: PrivateMailbox, candidate: Plan) => Promise<void>;
+};
 
 export function HeldMail(props: HeldProps) {
   const [selected, setSelected] = useState(props.items[0].message.id);
+  const [unlocking, unlock] = useState(false);
+  if (unlocking) return <Connect plan={props.plan} close={() => unlock(false)} unlock={props.unlock}/>;
   const index = Math.max(0, props.items.findIndex((h) => h.message.id === selected));
   const item = props.items[index];
-  return <CheckHeld {...props} key={item.message.id} index={index}
+  return <CheckHeld {...props} key={item.message.id} index={index} openUnlock={() => unlock(true)}
     next={() => setSelected(props.items[(index + 1) % props.items.length].message.id)}/>;
 }
 
-function CheckHeld({ plan, items, index, next, visit, save, close }: HeldProps & { index: number; next: () => void }) {
+function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, openUnlock }: HeldProps & {
+  index: number; next: () => void; openUnlock: () => void;
+}) {
   const { busy, error, run } = useMailTask();
   const [verified, setVerified] = useState(false);
   const [revision] = useState(plan.revision);
@@ -152,11 +160,15 @@ function CheckHeld({ plan, items, index, next, visit, save, close }: HeldProps &
   const item = items[index];
   const mail = item.message;
   const match = matchSuggestion(plan, item);
+  const large = mail.large;
+  const box = mailbox(plan);
+  const available = large?.headerKey && large.size <= 8_000_000 && box.mode === "connected" &&
+    !!mail.position && mail.position.validity === box.cursor?.validity && mail.position.uid <= box.cursor.uid;
   return <Modal title="Check this message" eyebrow={"Held separately · " + (index + 1) + " of " + items.length}
     onClose={close} busy={busy}>
     <div className="modal-body stack">
       {items.length > 1 && <button className="text-btn" disabled={busy} onClick={next}>Next held message</button>}
-      <p><strong>{heldReasons[item.reason]}</strong></p>
+      <p><strong>{large ? "Large email · " + (large.size / 1_000_000).toFixed(1) + " MB" : heldReasons[item.reason]}</strong></p>
       <div className="mail-meta">
         <div><span>From</span><b>{mail.sender || "Unverified sender"}</b></div>
         {mail.replyTo && <div><span>Reply-To</span><b>{mail.replyTo}</b></div>}
@@ -166,7 +178,28 @@ function CheckHeld({ plan, items, index, next, visit, save, close }: HeldProps &
       {mail.body && <div className="mail-letter">{mail.body}</div>}
       {mail.alternative && <div className="mail-letter">{mail.alternative}</div>}
       {!!mail.attachments && <p className="hint">{mail.attachments === 1 ? "One attachment" : mail.attachments + " attachments"}. Check the original before using this message.</p>}
-      {match ? <section className="mail-warning stack">
+      {large ? <>
+        <p>Only the header was checked. The sender is unverified. Prices and new messages stay on hold until you review this email.</p>
+        {!available ? <p>{large.size > 8_000_000 ? "This email exceeds 8 MB. " : ""}
+          Open it in your mail app. Add any changed terms to the right conversation first.</p>
+          : box.more ? <p>Finish checking the remaining mail first.</p>
+          : !api ? <div><button type="button" className="btn primary" onClick={openUnlock}>
+            <LockKeyhole/>Unlock to read
+          </button></div>
+          : <section className="inset stack">
+            <p>Read just this message and its attachments. The text is saved in this browser. You choose which files to open.</p>
+            <div><button type="button" className="btn primary" disabled={busy || stale} onClick={() => void run(async () => {
+              const batch = await api.readLarge(plan, mail.id);
+              await save(batch.plan, batch.files);
+              close();
+              notice(batchText(batch));
+              if (batch.listing) visit(batch.listing);
+            })}>{busy ? "Reading…" : "Read this email"}</button></div>
+          </section>}
+        <label className="check-field"><input type="checkbox" disabled={busy || stale} checked={verified}
+          onChange={(e) => setVerified(e.target.checked)}/>
+          <span>I checked it in my mail app. Nothing here changes my offers.</span></label>
+      </> : match ? <section className="mail-warning stack">
         <strong>Could this be from {match.dealer}?</strong>
         <p>{match.vehicle} · {match.reference}</p>
         <p>Verify the sender and latest terms using the dealer’s published contact details.
@@ -181,13 +214,13 @@ function CheckHeld({ plan, items, index, next, visit, save, close }: HeldProps &
           visit(match.listingId);
         })}>File for review</button>
       </section> : <p>Verify this independently. If it changes an offer, paste the verified terms into the right conversation first.</p>}
-      <p className="hint">Only keep this aside if it has no effect on your offers. Previous prices can return to the comparison.</p>
+      {!large && <p className="hint">Only keep this aside if it has no effect on your offers. Previous prices can return to the comparison.</p>}
       {stale && <Alert>This inbox has changed. Close this message and check the latest copy.</Alert>}
       {error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">
       <button className="btn ghost" disabled={busy} onClick={close}>Decide later</button>
-      <button className="btn ghost" disabled={busy || stale} onClick={() => void run(async () => {
+      <button className="btn ghost" disabled={busy || stale || !!large && !verified} onClick={() => void run(async () => {
         await save(dismissHeld(plan, mail.id)); close();
       })}>Keep aside</button>
     </footer>

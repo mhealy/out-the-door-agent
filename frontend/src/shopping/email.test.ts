@@ -58,7 +58,7 @@ it("exports an editable unsent addressed message with no injected headers", asyn
 });
 
 it("rejects unreadable, excessively large and non-mail payloads", async () => {
-  await expect(importMail(new ArrayBuffer(2_000_001), owner)).rejects.toThrow(/2 MB/);
+  await expect(importMail(new ArrayBuffer(8_000_001), owner)).rejects.toThrow(/8 MB/);
   await expect(importMail(file("", "Pay \u202e200"), owner)).rejects.toThrow();
   expect(() => pasteMail(dealer, '{"format":"out-the-door"}')).toThrow();
   expect(pasteMail(dealer, "Test response")).toMatchObject({ byHand: true, body: "Test response", sender: dealer });

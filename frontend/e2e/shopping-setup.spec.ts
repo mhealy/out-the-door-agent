@@ -70,3 +70,57 @@ test("a failed capabilities check can recover without caching a stale key form o
   await expect(key).toHaveCount(0);
   expect(tries).toBe(4);
 });
+
+test("return to the selected held email after unlock and leave it on hold when the original changed", async ({ page }) => {
+  const reads: number[] = [];
+  const hint = { sender: "west@dealer.example", subject: "Second sheet", date: null, size: 3_200_000, header_key: "B".repeat(43) + "=" };
+  const status = { address: "buyer@inbox.example", phase: "active", send_enabled: false, receipts: [], closed: [], pinned: [] };
+  await page.route("**/api/shopping/*", async (route) => {
+    const op = new URL(route.request().url()).pathname.split("/").at(-1);
+    if (op === "capabilities") return route.fulfill({ json: { enabled: true } });
+    if (op === "connect" || op === "status") return route.fulfill({ json: status });
+    if (op === "check") return route.fulfill({ json: {
+      cursor: { uid: 4, validity: 20 }, more: false, messages: [
+        { uid: 3, raw: null, large: { ...hint, subject: "Showroom photos", size: 9_000_000, header_key: null } },
+        { uid: 4, raw: null, large: hint },
+      ],
+    } });
+    if (op === "reopen") {
+      reads.push(route.request().postDataJSON().position.uid);
+      return route.fulfill({ status: 409, json: { detail: "original_unavailable" } });
+    }
+    throw new Error("Unexpected operation " + op);
+  });
+  const modal = dialog(page);
+  const key = modal.getByLabel("Private inbox key", { exact: true });
+  const fake = "local-private-test-owner-string-only";
+  await open(page);
+  await key.fill(fake);
+  await modal.getByRole("checkbox").check();
+  await click(page, "Pair mailbox");
+  await click(page, "Check mail");
+  await expect(page.getByText("2 messages need a closer look.")).toBeVisible();
+  await page.reload();
+  await click(page, "Review held mail");
+  await expect(modal).toContainText("Showroom photos");
+  await expect(modal).toContainText("exceeds 8 MB");
+  await expect(modal.getByRole("button", { name: "Unlock to read" })).toHaveCount(0);
+  await click(page, "Next held message");
+  await expect(modal).toContainText("Second sheet");
+  await click(page, "Unlock to read");
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await expect(modal).toContainText("Second sheet");
+  await click(page, "Unlock to read");
+  await key.fill(fake);
+  await modal.getByRole("button", { name: "Unlock inbox" }).click();
+  await expect(modal).toContainText("Second sheet");
+  expect(reads).toEqual([]);
+  await click(page, "Read this email");
+  await expect(modal).toContainText("Couldn’t verify the original email");
+  await expect(modal.getByRole("button", { name: "Keep aside" })).toBeDisabled();
+  await expectAccessible(page);
+  await click(page, "Decide later");
+  await page.reload();
+  await expect(page.getByText("2 messages need a closer look.")).toBeVisible();
+  expect(reads).toEqual([4]);
+});

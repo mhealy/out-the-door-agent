@@ -17,7 +17,24 @@ const status = z.object({
   closed: z.array(z.string()), receipts: z.array(receipt),
   pinned: z.array(z.string()).optional(), // Older servers can still read mail. Require this for edits.
 });
-const wireMail = z.object({ uid: z.number().int().positive(), raw: z.string().max(2_700_000).nullable() });
+const largeHint = z.object({
+  size: z.number().int().gt(2_000_000), sender: z.string().max(254), subject: z.string().max(500),
+  date: z.iso.datetime().nullable(), header_key: z.string().regex(/^[a-zA-Z0-9+/]{43}=$/).nullable(),
+});
+const wireMail = z.object({
+  uid: z.number().int().positive(), raw: z.string().max(2_666_668).nullable(), large: largeHint.nullish(),
+});
+const selectedMail = wireMail.extend({ raw: z.string().max(10_666_668).nullable() });
+
+// Write into a single buffer rather than allocating an intermediate array
+// of millions of individual characters on a phone.
+function decoded(raw: string): ArrayBuffer {
+  const bytes = atob(raw);
+  const data = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
+  return data.buffer;
+}
+
 const page = z.object({
   cursor: cursorSchema, more: z.boolean(),
   messages: z.array(wireMail).max(12),
@@ -143,12 +160,22 @@ export function privateMailbox(original: Plan, key: string) {
     for (const item of result.messages) {
       if (item.uid <= last || item.uid > result.cursor.uid) throw new MailError("malformed");
       last = item.uid;
+      const position = { validity: result.cursor.validity, uid: item.uid };
+      if (item.large) {
+        if (item.raw) throw new MailError("malformed");
+        const { sender, subject, date, size, header_key } = item.large;
+        incoming.push({
+          id: crypto.randomUUID(), receivedAt: now(), sender, subject, position, date: date ?? undefined,
+          large: { size, headerKey: header_key ?? undefined }, body: "", attachments: 0, decision: "pending",
+        });
+        continue;
+      }
       if (item.raw) {
         try {
-          const data = Uint8Array.from(atob(item.raw), (letter) => letter.charCodeAt(0));
-          const message = await importMail(data.buffer, account.address, files);
-          if (message.fileKey) message.position = { validity: result.cursor.validity, uid: item.uid };
-          incoming.push(message);
+          const data = decoded(item.raw);
+          if (data.byteLength > 2_000_000) throw new MailError("malformed");
+          const message = await importMail(data, account.address, files);
+          incoming.push({ ...message, position });
           continue;
         } catch { /* Keep a visible hold without storing unparsed email or attachments. */ }
       }
@@ -164,13 +191,41 @@ export function privateMailbox(original: Plan, key: string) {
     return { ...batch, files, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
   }
 
+  async function readLarge(plan: Plan, source: string) {
+    assertBound(plan);
+    const box = mailbox(plan);
+    const held = box.held.find((h) => !h.dismissed && h.reason === "unreadable" && h.message.id === source);
+    const mail = held?.message;
+    const position = mail?.position;
+    if (!mail?.large?.headerKey || mail.large.size > 8_000_000 || !position || box.more ||
+      !box.cursor || position.validity !== box.cursor.validity || position.uid > box.cursor.uid) {
+      throw new MailError("original_unavailable");
+    }
+    const { size, headerKey } = mail.large;
+    const item = await post("reopen", { ...account, position, size, header_key: headerKey }, selectedMail);
+    if (item.large || !item.raw || item.uid !== position.uid) throw new MailError("original_unavailable");
+    const data = decoded(item.raw);
+    if (data.byteLength !== size) throw new MailError("original_unavailable");
+    const files: FileBatch = new Map();
+    const { importMail } = await import("./email");
+    const full = await importMail(data, account.address, files);
+    if (mail.sender && mail.sender !== full.sender || mail.subject && mail.subject !== full.subject) {
+      throw new MailError("original_unavailable");
+    }
+    // Remove the placeholder only in the same save that files or re-holds
+    // the complete email. Never assign the sender based on a partial header.
+    const next = changeBox(plan, { held: box.held.filter((h) => h !== held) });
+    const batch = capture(next, [{ ...full, receivedAt: mail.receivedAt, position }]);
+    return { ...batch, files, listing: batch.plan.shopping!.threads.find((t) => t.messages[0]?.id === full.id)?.listingId };
+  }
+
   async function reopen(plan: Plan, listing: string, source: string) {
     assertBound(plan);
     const mail = pending(getThread(plan, listing));
     const cursor = mailbox(plan).cursor;
     if (!mail?.fileKey || !mail.position || mail.id !== source || !mail.attachments || !cursor ||
       mail.position.validity !== cursor.validity || mail.position.uid > cursor.uid) throw new MailError("original_unavailable");
-    const item = await post("reopen", { ...account, position: mail.position, file_key: mail.fileKey }, wireMail);
+    const item = await post("reopen", { ...account, position: mail.position, file_key: mail.fileKey }, selectedMail);
     if (!item.raw || item.uid !== mail.position.uid) throw new MailError("original_unavailable");
 
     // Parse into a temporary batch only. Re-fetching must never insert
@@ -178,8 +233,7 @@ export function privateMailbox(original: Plan, key: string) {
     const files: FileBatch = new Map();
     try {
       const { importMail } = await import("./email");
-      const data = Uint8Array.from(atob(item.raw), (letter) => letter.charCodeAt(0));
-      const current = await importMail(data.buffer, account.address, files);
+      const current = await importMail(decoded(item.raw), account.address, files);
       if (current.fileKey === mail.fileKey && current.attachments === mail.attachments) {
         return files.get(mail.fileKey) ?? [];
       }
@@ -261,7 +315,7 @@ export function privateMailbox(original: Plan, key: string) {
   return {
     connect: () => post("connect", account, status),
     status: () => post("status", account, status),
-    control, syncStops, check, reopen, prepare, submit, reconcile,
+    control, syncStops, check, reopen, readLarge, prepare, submit, reconcile,
   };
 }
 

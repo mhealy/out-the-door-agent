@@ -47,13 +47,18 @@ def reply_to(accepted, imap, smtp):
         response.set_content(
             "Accepted message 5. The written quote for stock BB210 is attached."
         )
-        response.add_attachment(
+        # Pad the fictional text file so the real wire message exceeds
+        # the automatic limit while the readable worksheet stays short.
+        worksheet = (
             "New 2027 Alder Cove, stock BB210. Registration ZIP 85004.\n"
             "Selling price $27,550\nDoc fee $185\nSales tax $1,600\n"
             "Title and registration $165\nOut the door $29,500\n"
             "No required add-ons. No dealer financing or trade-in required.\n"
-            f"Valid through {expiry}.",
-            subtype="plain",
+            f"Valid through {expiry}."
+        ).encode("ascii")
+        response.add_attachment(
+            worksheet + b"\r\n" + b" " * 1_600_000,
+            maintype="text", subtype="plain",
             filename="private-buyer-worksheet.txt",
         )
         # Two pages of duplicate deliveries followed by a new price.

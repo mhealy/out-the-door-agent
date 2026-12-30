@@ -119,6 +119,15 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const close = () => { show(undefined); setError(""); };
   const common = { plan, save, close };
 
+  async function unlock(client: PrivateMailbox, candidate: Plan) {
+    const current = await client.syncStops(candidate, connected ? await client.status() : await client.connect());
+    const updated = withControls(candidate, current);
+    await save(updated);
+    setUnsynced(false);
+    setConnection({ api: client, canSend: current.send_enabled });
+    if (panel !== "held") reportNotice("Mailbox unlocked on this page. Choose Check mail to read replies.");
+  }
+
   function control(action: Command, retire = false) {
     void run(async () => {
       if (confirmPanel && snapshot !== plan.revision) throw new Error("This purchase changed. Close this dialog and review the latest version.");
@@ -296,15 +305,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     {panel === "drafts" && <DraftReview {...common} visit={visit} items={drafts} notice={reportNotice}
       api={api} canSend={!!connection?.canSend}/>}
     {panel === "reply" && open && <AddReply {...common} save={saveIncoming} thread={open} notice={reportNotice}/>}
-    {panel === "held" && held[0] && <HeldMail {...common} save={saveIncoming} items={held} visit={visit}/>}
-    {panel === "unlock" && <Connect plan={plan} close={close} unlock={async (client, candidate) => {
-      const current = await client.syncStops(candidate, connected ? await client.status() : await client.connect());
-      const updated = withControls(candidate, current);
-      await save(updated);
-      setUnsynced(false);
-      setConnection({ api: client, canSend: current.send_enabled });
-      reportNotice("Mailbox unlocked on this page. Choose Check mail to read replies.");
-    }}/>}
+    {panel === "held" && held[0] && <HeldMail {...common} save={saveIncoming} items={held}
+      api={api} unlock={unlock} notice={reportNotice} visit={visit}/>}
+    {panel === "unlock" && <Connect plan={plan} close={close} unlock={unlock}/>}
     {confirmPanel && <Modal title={panel === "stop" ? "End all outreach?" : panel === "retire" ? "Retire this offer?" : "Stop contacting this seller?"}
       eyebrow={panel === "stop" ? plan.name : open.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">

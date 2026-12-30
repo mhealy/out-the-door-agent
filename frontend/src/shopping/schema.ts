@@ -43,6 +43,7 @@ export const incomingSchema = z.object({
   attachments: z.number().int().min(0).max(200),
   fileKey: z.string().length(44).optional(),
   position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),
+  large: z.object({ size: z.number().int().gt(2_000_000), headerKey: z.string().length(44).optional() }).optional(),
   fileReview: z.object({
     text: z.string().max(20_000), at: z.iso.datetime(),
     lengths: z.array(z.number().int().min(0).max(20_000)).min(2).max(200).optional(),
@@ -78,11 +79,13 @@ export const shoppingSchema = z.object({
     contacts.add(thread.recipient.toLowerCase());
     ids.add(thread.listingId);
     if (box.mode === "practice" && !thread.recipient.endsWith(".example")) return false;
-    if (thread.messages.some((mail) => mail.ambiguous || (mail.matchedAt
+    if (thread.messages.some((mail) => mail.large || mail.ambiguous || (mail.matchedAt
       ? !!mail.byHand || !addressSchema.safeParse(mail.sender).success || box.mode === "practice"
       : mail.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
         mail.replyTo && mail.replyTo.toLowerCase() !== thread.recipient.toLowerCase()))) return false;
   }
+  if (box.held.some(({ message: m, reason }) => m.large &&
+    (reason !== "unreadable" || !m.position || m.body || m.attachments))) return false;
   const records = [...box.held.map(({ message }) => message),
     ...box.threads.flatMap((thread) => [...thread.messages, ...thread.outgoing])];
   for (const record of records) {

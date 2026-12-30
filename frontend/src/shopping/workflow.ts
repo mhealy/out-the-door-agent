@@ -92,10 +92,25 @@ function route(box: Shopping, thread: Thread | undefined, mail: IncomingMail): H
   if (mail.inReplyTo && box.threads.some((t) => t !== thread && t.outgoing.some((m) => m.messageId === mail.inReplyTo))) {
     return "identity";
   }
-  if (mail.date && thread.messages.some((m) => m.date && m.date > mail.date! && m.decision !== "ignored")) return "older";
+  if (thread.messages.some((m) => m.decision !== "ignored" && isEarlier(mail, m))) return "older";
+}
+
+// A delayed download keeps the original arrival order even without a Date
+// header. A provider position is comparable only in the same UID generation.
+function isEarlier(mail: IncomingMail, other: IncomingMail) {
+  if (mail.date && other.date && mail.date < other.date) return true;
+  if (!mail.position) return false;
+  return other.position?.validity === mail.position.validity
+    ? mail.position.uid < other.position.uid
+    : mail.receivedAt < other.receivedAt;
 }
 
 function sameMail(a: IncomingMail, b: IncomingMail) {
+  if (a.large || b.large) {
+    // A rescan can return the header of a message already read in full.
+    // Identical subjects at two different UIDs are distinct holds.
+    return !!a.position && a.position.validity === b.position?.validity && a.position.uid === b.position.uid;
+  }
   if (a.messageId && b.messageId && a.messageId !== b.messageId) return false;
   if (a.date && b.date && a.date !== b.date) return false;
   if (a.attachments && (!a.fileKey || a.fileKey !== b.fileKey)) return false;
@@ -187,7 +202,7 @@ export function matchSuggestion(plan: Plan, held: Held) {
   const thread = options[0];
   if (!matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||
     thread.messages.length >= 60 || thread.messages.some((m) => m.decision !== "ignored" &&
-      (m.receivedAt > mail.receivedAt || m.date && mail.date && m.date > mail.date))) return;
+      (m.receivedAt > mail.receivedAt || isEarlier(mail, m)))) return;
   return thread;
 }
 

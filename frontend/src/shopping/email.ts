@@ -14,7 +14,7 @@ function safeText(value: string) {
 }
 
 export async function importMail(data: ArrayBuffer, owner: string, files?: FileBatch): Promise<IncomingMail> {
-  if (data.byteLength > 2_000_000) throw new Error("Choose a saved email up to 2 MB or paste the reply.");
+  if (data.byteLength > 8_000_000) throw new Error("Choose a saved email up to 8 MB or paste the reply.");
   const { email, text, html } = await decodeMail(data, true);
   const headers = (key: string) => email.headers.filter((header) => header.key === key);
   const sender = email.from?.address ?? "";

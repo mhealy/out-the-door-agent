@@ -142,6 +142,90 @@ it("processes a page as one save and surfaces an oversized message to the buyer"
   expect(mock).toHaveBeenCalledTimes(1);
 });
 
+function largePage(newer = false) {
+  const bytes = [
+    "From: " + seller, "To: " + owner, "Subject: Paper offer", "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="abc"', "", "--abc", "Content-Type: text/plain", "",
+    "Your price for QT-17.", "--abc", "Content-Type: text/plain", "Content-Disposition: attachment", "",
+    "Earlier worksheet" + "a".repeat(2_000_000), "--abc--", "",
+  ].join("\r\n");
+  const large = { size: bytes.length, header_key: "x".repeat(43) + "=", sender: seller, subject: "Paper offer", date: null };
+  const later = { uid: 22, raw: btoa("From: " + seller + "\r\nTo: " + owner + "\r\nSubject: Revised\r\n\r\nA newer price for QT-17.") };
+  const reply = { cursor: { ...cursor, uid: 22 }, more: false,
+    messages: [{ uid: 21, raw: null, large }, ...(newer ? [later] : [])] };
+  const mock = vi.fn().mockResolvedValueOnce(ok(reply));
+  vi.stubGlobal("fetch", mock);
+  return { mock, reply, large, full: { uid: 21, raw: btoa(bytes) } };
+}
+
+it("holds a large header until the buyer reads that one full email and checks the attachment", async () => {
+  const plan = setup();
+  const { mock, reply, large, full } = largePage();
+  const api = privateMailbox(plan, key);
+  const held = (await api.check(plan)).plan;
+  const mail = held.shopping!.held[0].message;
+  expect(mail.large?.size).toBe(large.size);
+  expect(mail.subject).toBe(large.subject);
+  expect(getThread(held, id).messages).toHaveLength(0);
+  await expect(api.prepare(held, id, draftFor(held, id))).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(1);
+  mock.mockResolvedValueOnce(ok(full));
+  const batch = await api.readLarge(held, mail.id);
+  const [current] = getThread(batch.plan, id).messages;
+  expect(batch.plan.shopping?.held).toEqual([]);
+  expect(batch.plan.shopping?.cursor).toEqual(held.shopping?.cursor);
+  expect(held.shopping?.held[0].message).toEqual(mail);
+  expect(current).toMatchObject({ decision: "pending", receivedAt: mail.receivedAt, position: mail.position, attachments: 1 });
+  expect(current.large).toBeUndefined();
+  expect(batch.files.get(current.fileKey!)?.[0].file.size).toBeGreaterThan(2_000_000);
+  expect(JSON.stringify(batch.plan)).not.toContain("Earlier worksheet");
+  expect(JSON.parse(mock.mock.calls[1][1].body)).toEqual({
+    address: owner, purchase_id: plan.id, position: { uid: 21, validity: 7 },
+    size: large.size, header_key: large.header_key,
+  });
+  await expect(api.prepare(batch.plan, id, draftFor(batch.plan, id))).rejects.toThrow(/attachments/);
+  mock.mockResolvedValueOnce(ok(full));
+  expect(await api.reopen(batch.plan, id, current.id)).toHaveLength(1);
+  mock.mockResolvedValueOnce(ok(reply));
+  const again = await api.check(batch.plan, true);
+  expect(again.duplicates).toBe(1);
+  expect(again.held).toBe(0);
+});
+
+it("reading a large older message cannot make it the latest quote even without a Date header", async () => {
+  const plan = setup();
+  const { mock, full } = largePage(true);
+  const api = privateMailbox(plan, key);
+  const held = (await api.check(plan)).plan;
+  mock.mockResolvedValueOnce(ok(full));
+  const batch = await api.readLarge(held, held.shopping!.held[0].message.id);
+  expect(batch.plan.shopping!.held[0].reason).toBe("older");
+  expect(getThread(batch.plan, id).messages.map((m) => m.subject)).toEqual(["Revised"]);
+});
+
+it("limits explicit downloads to the selected item after the last batch and keeps failures on hold", async () => {
+  const plan = setup();
+  const { mock, full } = largePage();
+  const api = privateMailbox(plan, key);
+  const held = (await api.check(plan)).plan;
+  const item = held.shopping!.held[0];
+  const { message: mail } = item;
+  expect(mail.large?.headerKey).toBeTruthy();
+  const before = JSON.stringify(held);
+  await expect(api.readLarge(held, crypto.randomUUID())).rejects.toThrow();
+  for (const patch of [{ more: true }, { cursor }, { cursor: { uid: 21, validity: 8 } },
+    { held: [{ ...item, dismissed: true }] },
+    { held: [{ ...item, message: { ...mail, large: { ...mail.large!, size: 8_000_001 } } }] }]) {
+    await expect(api.readLarge({ ...held, shopping: { ...held.shopping!, ...patch } }, mail.id)).rejects.toThrow();
+  }
+  expect(mock).toHaveBeenCalledTimes(1);
+  for (const bad of [{ ...full, uid: 19 }, { uid: 21, raw: btoa("truncated") }, { uid: 21, raw: null }]) {
+    mock.mockResolvedValueOnce(ok(bad));
+    await expect(api.readLarge(held, mail.id)).rejects.toThrow(/original email/);
+  }
+  expect(JSON.stringify(held)).toBe(before);
+});
+
 it("keeps the staged download out of the server ledger and the saved purchase", async () => {
   const plan = setup();
   const raw = btoa([

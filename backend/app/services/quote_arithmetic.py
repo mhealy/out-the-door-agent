@@ -1,0 +1,535 @@
+"""Reconcile a printed column without inferring a cash price or tax treatment.
+
+Read only single, explicit rows. Every money-like line has to be accounted
+for. No guessing a role from order, proximity, size or a convenient sum.
+The normal eligibility check runs independently on the buyer's worksheet.
+"""
+
+import re
+from decimal import Decimal
+
+from app.domain.buyer import Quote, WrittenLine, WrittenLines
+from app.services.quote_tax import verified_tax_row
+
+_VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
+_SEPARATOR = r"(?:\s+[-–—]\s+|\s*(?:[:=·…]|[.·…]{2,70})\s*|\s+)"
+_AMOUNT = rf"(?P<sign>[-−(])?(?P<token>{_VALUE})(?P<close>\))?"
+_LEFT = re.compile(rf"{_AMOUNT}{_SEPARATOR}(?P<label>.+)")
+_RIGHT = re.compile(rf"(?P<label>.+?){_SEPARATOR}{_AMOUNT}")
+_ISOLATED = re.compile(_AMOUNT)
+_NUMBERED = re.compile(r"^([1-9]\d?)[.)]\s+(?=[A-Za-z])")
+_CLOCK = r"[0-2]?\d:[0-5]\d(?::[0-5]\d)?(?:[ \t]?[AP]M)?"
+_CONTACT = re.compile(
+    r"(?<!\d)(?:\(?[2-9]\d{2}\)?[. -]?\d{3}[.-]\d{4}|"
+    r"(?:[01]?\d)/[0-3]?\d/(?:\d{4}|\d{2})|"
+    rf"{_CLOCK})(?!\d)",
+    re.IGNORECASE,
+)
+_TAX_RATE = re.compile(
+    r"^[0-9]{1,2}(?:\.[0-9]{1,4})?%\s+(?=(?:sales |state |use |local )?tax\b)"
+)
+_RATE = re.compile(r"(?:@\s*)?\(?[0-9]{1,2}(?:\.[0-9]{1,4})?\s*%\)?$")
+_YEARS = re.compile(r"\b[1-9]\s*(?:yrs?|years?)\b")
+_PRICE = re.compile(
+    r"(?:(?:net |agreed |cash )?(?:sale|sales|selling|vehicle|purchase|unit|car) price|"
+    r"(?:cash )?price of (?:the )?(?:unit|(?:motor )?vehicle|car)|price|your price|agreed value|cash price)"
+)
+_TOTAL = re.compile(
+    r"(?:(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
+    r"grand total|total (?:cash )?(?:delivered )?price|total)"
+)
+_PARTIAL = re.compile(
+    r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total|"
+    r"(?:net |remaining |cash |total |unpaid )?(?:difference|balance(?: due)?|amount due)|"
+    r"(?:total|cash) due|amount financed)"
+)
+_CHARGE = re.compile(
+    r"\b(?:fee|fees|tax|taxes|tavt|title|registration|reg|license|plates?|tags?|filing|dmv|"
+    r"doc|documentation|document|ttl|tt&l|permit|inspections?|motor vehicle excise|"
+    r"(?:service|transportation|electronic submission|processing|admin) charge|"
+    r"dealer admin|surcharge|safety check|protection|wheel locks?|"
+    r"tire|battery|protective coating|tint|accessories|vin etch(?:ing)?|assessment|"
+    r"required (?:package|protection|add ons?|products?)|dealer prep|delivery charge|freight)\b"
+)
+# These labels describe an amount in a pricing column, not its tax
+# treatment. Use whole labels so the abbreviation in a stock reference
+# or a conditional alternative can't turn into a cost.
+_ITEM = re.compile(
+    r"(?:(?:az|arizona) vlt|(?:ca|california) (?:vlf|tif)|"
+    r"dealer (?:processing|conveyance|documentation)|electronic filing|dmv processing)"
+)
+_LIST = {"msrp", "m.s.r.p.", "list price", "sticker price", "retail list price"}
+_DISCOUNT = re.compile(
+    r"(?:(?:dealer |store |manufacturer |factory )?(?:discount|savings|rebate)|"
+    r"(?:retail |manufacturer )?(?:customer |bonus )cash)"
+)
+_CREDIT = re.compile(r"additional (?:dealer )?(?:credit|discount)")
+_DISALLOW = re.compile(
+    r"\b(?:sub ?total|total|less|additional|plus|optional|already|incl\w*|excl\w*|"
+    r"extra|(?<!dealer )add(?:ed)?|amount due|monthly|per|deposit|down|credit|rebate|bonus|coupon|"
+    r"discount|waiv\w*|trade|negative|refundable|pending|tbd|paid|separately|"
+    r"if|or|before|after|with|without|balance|difference|financ\w*|payment|loan|"
+    r"savings?|remov\w*|reduc\w*|cap|up to|due|rate|example|approx\w*|free|no|not)\b"
+)
+_UNCLEAR = re.compile(
+    r"\b(?:extra|exclude[ds]?|not included|due separately|pending|tbd|to be determined|"
+    r"paid separately|not final|plus (?:tax|fees?)|before (?:tax|fees?)|subject to change)\b",
+    re.IGNORECASE,
+)
+_MONEY = re.compile(r"[$€£¥]|\d[.,]\d|\b[0-9]+\s*$|[+−]\s*\d")
+_STOCK_HEADER = re.compile(
+    r"(?:[a-z ,./'-]{0,100}\s+)?(?:stk|stock)(?: no\.?)?[\s:#]+"
+    r"(?=[\w-]*[a-z])(?=[\w-]*\d)[a-z0-9]+(?:-[a-z0-9]+)*",
+    re.IGNORECASE,
+)
+_ODOMETER_HEADER = re.compile(
+    r"(?:(?:new|used|cpo) )?(?:19|20)[0-9]{2} [a-z][a-z /.,'-]{1,100}"
+    r" (?:mi|miles|odometer)[: ]+\d{1,6}",
+    re.IGNORECASE,
+)
+_TRAILING_ID = re.compile(
+    r"\b(?:zip(?: code)?|stock|stk|unit|mileage|miles|mi|odometer|vin|"
+    r"(?:stock|unit) (?:number|no\.?))[\s.:#-]+\d+$",
+    re.IGNORECASE,
+)
+_TIMED_TAG = re.compile(
+    r"[1-9]\d{0,2}[ -]day[ -](?:temp(?:orary)? )?(?:plates?|tags?)", re.IGNORECASE
+)
+_METADATA = re.compile(
+    r"(?:(?:stock|unit|vin|zip(?: code)?|registration zip|date|expires?|(?:valid |good )?through|"
+    r"mileage|phone|miles)[:\s#.-]|(?:19|20)[0-9]{2}\s+[a-z]|"
+    r"(?:\(?\d{3}\)?[ .-])?\d{3}[.-]\d{4}$|(?:your )?(?:quote|worksheet) for )",
+    re.IGNORECASE,
+)
+_HAS_AMOUNT = re.compile(
+    r"[$€£¥%+]|\d[.,]\d{2}(?!\d)|\b(?:charge|deposit|price|surcharge|amount|payment|"
+    r"credit|discount|balance|allowance|option|total|rebate|shipping|delivery|freight|plus)\b",
+    re.IGNORECASE,
+)
+
+
+def _kind(label: str, negative: bool):
+    if (
+        _DISCOUNT.fullmatch(label)
+        or negative
+        and label in {"dealer disc", "dealer disc."}
+    ):
+        return "discount"
+    if negative:
+        return "credit" if _CREDIT.fullmatch(label) else None
+    if label in _LIST:
+        return "list"
+    if label in {"subtotal", "sub total", "taxable subtotal"}:
+        return "subtotal"
+    if _PRICE.fullmatch(label):
+        return "price"
+    if _TOTAL.fullmatch(label):
+        return "total"
+    if _ITEM.fullmatch(label) or (
+        _CHARGE.search(label) and not _DISALLOW.search(label)
+    ):
+        return "charge"
+    return None
+
+
+def unassigned_cell(text: str, start: int, token: str) -> bool:
+    """An unlabeled cents column can still be missing from the calculation."""
+    if not re.fullmatch(r"[\d,]+\.\d\d", token):
+        return False
+    end = start + len(token)
+    left = text[max(start - 160, 0) : start].rsplit("\n", 1)[-1]
+    right = text[end : end + 160].split("\n", 1)[0]
+    # Treat only a cell at the start or end of a row as a possible amount.
+    # Keep rates, dates, mileages and vehicle identifiers out of the sum.
+    if re.search(
+        r"\b(?:stock|stk|vin|zip|miles?|mi|odometer|rate)\s*[:#]?\s*$",
+        left,
+        re.IGNORECASE,
+    ):
+        return False
+    if re.match(r"\s*(?:%|(?:mi|miles|apr)\b)", right, re.IGNORECASE):
+        return False
+    return not left.strip() or not right.strip(" \t\r.;)*")
+
+
+_SPEAKER = re.compile(r"[^\W\d_][\w .’'()&/-]{0,55}:[ \t]+")
+_DURATION = re.compile(r"\([1-9]\d?[ -]?(?:yrs?|years?)\)", re.IGNORECASE)
+_COST_SUFFIX = re.compile(
+    r"[ \t]+(?:\((?:required|mandatory|optional|not included|estimated)\)|"
+    r"(?:not included|required|optional|estimated))$",
+    re.IGNORECASE,
+)
+_DASH_RIGHT = re.compile(rf"(?P<label>.+?)[ \t]*[-−–—][ \t]*(?P<token>{_VALUE})")
+
+
+def _speaker(line: str) -> re.Match[str] | None:
+    speaker = _SPEAKER.match(line)
+    if (
+        speaker
+        and not _HAS_AMOUNT.search(speaker[0])
+        and not _CHARGE.search(speaker[0].casefold())
+    ):
+        return speaker
+    return None
+
+
+def _cell_label(text: str, start: int) -> str:
+    """Get the label only for this amount in a single, isolated row."""
+    left = text.rfind("\n", max(0, start - 202), start) + 1
+    right = text.find("\n", start, start + 202)
+    if right == -1:
+        right = len(text)
+    if right - left > 200:
+        return ""
+    line = text[left:right]
+    if left and _ISOLATED.fullmatch(line.strip()):
+        # Include just the preceding label with at most one blank line.
+        # Keep the same bound as the arithmetic pass, even on long mail.
+        prior = left - 1
+        left = text.rfind("\n", max(0, right - 201), prior) + 1
+        if not text[left:prior].strip() and left:
+            left = text.rfind("\n", max(0, right - 201), left - 1) + 1
+        if right - left > 200:
+            return ""
+        line = text[left:right]
+    # A copied chat clock can look like the amount on the left or put
+    # digits into a fee label. Match only the row after the prefix. Keep
+    # the actual offset and the full message for citations and conditions.
+    body = _CHAT_START.sub("", line.lstrip())
+    speaker = _speaker(body)
+    if speaker and _CHARGE.search(body[speaker.end() :].casefold()):
+        body = body[speaker.end() :]
+    body = _NUMBERED.sub("", body).rstrip()
+    body = re.sub(r"(?<=\d)[.!;?]$", "", body)
+    match = _LEFT.fullmatch(body) or _RIGHT.fullmatch(body)
+    if not match and _CHARGE.search(body.casefold()):
+        # A qualification or dash can signal a cost which still needs
+        # review. Never use this fallback to classify a price or add it.
+        cell = _COST_SUFFIX.sub("", body)
+        match = _RIGHT.fullmatch(cell) or _DASH_RIGHT.fullmatch(cell)
+    if not match or left + line.rindex(body) + match.start("token") != start:
+        return ""
+    return match["label"].casefold()
+
+
+def printed_role(text: str, start: int) -> str | None:
+    """Restrict misassignment without inferring that a total is all-inclusive."""
+    raw = _cell_label(text, start)
+    label = " ".join(raw.replace("-", " ").split())
+    if _PRICE.fullmatch(label):
+        return "selling_price"
+    if _TOTAL.fullmatch(label):
+        return "claimed_otd"
+    if _PARTIAL.fullmatch(label):
+        return "partial"
+    if _possible_fee(raw):
+        return "charge"
+    return None
+
+
+def _possible_fee(label: str) -> bool:
+    """A stand-alone fee row without a currency sign still merits review.
+
+    Don't label it a dealer or government fee from this clue. The charge
+    may be optional, estimated or already reflected elsewhere.
+    """
+    label = _RATE.sub("", _DURATION.sub("", label))
+    return bool(_ITEM.fullmatch(label) or _CHARGE.search(label)) and not re.search(
+        r"[$0-9]|\b(?:phone|zip|vin|stock|year|rebate|discount|credit|waived)\b", label
+    )
+
+
+def _sum_items(rows: list[WrittenLine]) -> Decimal | None:
+    """Check each reference equation before adding the final priced items.
+
+    A discount in the MSRP section must be reflected in a separate selling
+    price. Neither it nor a running subtotal is another item on the bill.
+    Never try combinations until one agrees with the printed total.
+    """
+    kinds = [row.kind for row in rows]
+    if "discount" in kinds:
+        price = kinds.index("price")
+        if (
+            price < 2
+            or kinds[:price] != ["list"] + ["discount"] * (price - 1)
+            or kinds.count("list") != 1
+            or kinds.count("discount") != price - 1
+            or any(not row.amount for row in rows[:price])
+            or rows[0].amount - sum(row.amount for row in rows[1:price])
+            != rows[price].amount
+        ):
+            return None
+
+    if "subtotal" in kinds:
+        subtotal = kinds.index("subtotal")
+        if (
+            kinds.count("subtotal") != 1
+            or kinds[-1] != "total"
+            or kinds.index("price") > subtotal
+            or "charge" not in kinds[:subtotal]
+            or "charge" not in kinds[subtotal:]
+        ):
+            return None
+
+    running = Decimal(0)
+    for row in rows:
+        if row.kind in {"price", "charge"}:
+            running += row.amount
+        elif row.kind == "credit":
+            running -= row.amount
+        elif row.kind == "subtotal" and (running <= 0 or row.amount != running):
+            return None
+    return running
+
+
+def _physical_rows(source: str):
+    """Preserve the exact span when a PDF puts an amount beneath its label."""
+    physical = source.split("\n")
+    index = 0
+    while index < len(physical):
+        first = index
+        text = physical[first].strip()
+        index += 1
+        if not text:
+            continue
+        after = index
+        if after < len(physical) and not physical[after].strip():
+            after += 1
+        if (
+            after < len(physical)
+            and len(text) <= 120
+            and re.match(r"^(?:[1-9]\d?[.)]\s+)?[A-Za-z]", text)
+            and not _RIGHT.fullmatch(text)
+            and _ISOLATED.fullmatch(physical[after].strip())
+        ):
+            index = after + 1
+            text = "\n".join(physical[first:index]).strip()
+        yield first + 1, text
+
+
+_CHARGE_LABEL = re.compile(
+    r"(?:(?:(?:dealer|processing|doc|document|documentation|county|permit|"
+    r"registration|filing|admin|government|state|local|transportation|handling|"
+    r"preparation|title|license|vehicle|electronic|service) ){0,4}(?:fees?|charge)|"
+    r"(?:state |county |vehicle |sales |local |highway use |title ad valorem ){0,3}tax|tavt|"
+    r"(?:(?:title|registration|plates?|tags?|license)(?: and | */ *|, *)){0,3}"
+    r"(?:title|registration|plates?|tags?|license)|"
+    r"doc|(?:window )?tint|wheel locks|safety inspection|dealer prep|"
+    r"required (?:package|protection|accessories)|vin etching)"
+)
+
+
+def unpriced_rows(source: str) -> list[str]:
+    """An isolated fee label can be the only trace of a lost invoice cell."""
+    missing = []
+    for _, text in _physical_rows(source):
+        if len(text) > 90 or "\n" in text:
+            continue
+        label = _NUMBERED.sub("", text).rstrip(" .·…:=-–—").casefold()
+        words = " ".join(label.split())
+        if (
+            _CHARGE_LABEL.fullmatch(words)
+            or _ITEM.fullmatch(words)
+            or _TIMED_TAG.fullmatch(label)
+        ):
+            missing.append(text)
+            if len(missing) == 3:
+                break
+    return missing
+
+
+# Recognize the *whole* row. Merely finding a date or postal code is
+# insufficient when a pasted header shares a row with a price.
+_STREET_ADDRESS = re.compile(
+    r"(?:address: )?\d{1,6} [a-z][a-z .'-]{0,65} "
+    r"(?:st|street|rd|road|ln|lane|avenue|ave|dr|drive|hwy|highway|blvd|"
+    r"boulevard|parkway|pkwy|pike|way|court|ct|plaza)\.?,? "
+    r"[a-z][a-z .'-]{0,49},? [a-z]{2} \d{5}(?:-\d{4})?"
+    r"(?: (?:(?:tel|phone):? )?(?:\(?[2-9]\d{2}\)?[. -]?\d{3}[.-]\d{4}))?",
+    re.IGNORECASE,
+)
+_ODOMETER = re.compile(
+    r"(?:odometer:? )?(?:\d{1,6}|\d{1,3},\d{3}) (?:miles|mi\.?)", re.IGNORECASE
+)
+_RECORD = r"(?:quote|proposal|deal|worksheet) *(?:#|no\.?|id|number) *:? *(?=[a-z\d-]*\d)[a-z\d-]{1,24}"
+_DAY = (
+    r"(?:20\d{2}-[01]?\d-[0-3]?\d|[01]?\d[/-][0-3]?\d[/-](?:20)?\d\d|"
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+    r"aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) [0-3]?\d,? 20\d\d)"
+)
+_CHAT_START = re.compile(
+    rf"^\[?(?:(?:{_DAY}),?[ \t]+)?{_CLOCK}\]?[ \t]+(?:[-–—•][ \t]+)?",
+    re.IGNORECASE,
+)
+_DATED_RECORD = re.compile(
+    rf"(?:{_RECORD}|(?:{_RECORD} |buyer['’]?s order )?(?:quote )?(?:date:? )?{_DAY})",
+    re.IGNORECASE,
+)
+
+
+_REFERENCE = re.compile(
+    r"\b(?:quote|proposal|deal|order|worksheet|invoice|stock|vehicle|buyer|customer)"
+    r"[ \t]*(?:#|(?:ref(?:erence)?|no\.?|id|number)[ \t]*[:#]?)"
+    r"[ \t]*(?P<id>\d{1,12})\b",
+    re.IGNORECASE,
+)
+_MILES = r"(?:\d{1,3},\d{3}|\d{1,6})(?:\.\d{1,2})?"
+_DISTANCE = re.compile(
+    rf"\b(?:odometer(?: reading)?|mileage|miles?|mi)\b[ \t]*:?[ \t]*{_MILES}\b|"
+    rf"\b{_MILES}[ \t-]*(?:miles?|mi)\b",
+    re.IGNORECASE,
+)
+_CALENDAR_DATE = re.compile(rf"\b{_DAY}\b", re.IGNORECASE)
+
+
+def non_price_positions(text: str) -> set[int]:
+    """Exclude specific numeric spans from citations, even in mid-sentence.
+
+    An otherwise unlabeled number can be used in a buyer correction. Its
+    value alone doesn't make mileage, a date or a contact line a price.
+    Preserve nearby charges, including ones on the very same line.
+    """
+    positions = {m.start("id") for m in _REFERENCE.finditer(text)}
+
+    def note(match: re.Match[str]) -> None:
+        positions.update(
+            match.start() + m.start() for m in re.finditer(r"\d+", match[0])
+        )
+
+    for pattern in (_DISTANCE, _CONTACT, _CALENDAR_DATE, _DURATION):
+        for match in pattern.finditer(text):
+            note(match)
+    for line in re.finditer(r"[^\n]+", text):
+        body = line[0].lstrip()
+        stamp = _CHAT_START.match(body)
+        if stamp and (speaker := _speaker(body[stamp.end() :])):
+            offset = line.start() + len(line[0]) - len(body) + stamp.end()
+            positions.update(
+                offset + m.start() for m in re.finditer(r"\d+", speaker[0])
+            )
+        if len(line[0]) <= 220 and _STREET_ADDRESS.fullmatch(" ".join(line[0].split())):
+            note(line)
+    return positions
+
+
+def _metadata(text: str) -> bool:
+    if len(text) <= 220:
+        header = " ".join(text.split())
+        if _DATED_RECORD.fullmatch(header) or _ODOMETER.fullmatch(header):
+            return True
+        if _STREET_ADDRESS.fullmatch(header):
+            return not (_HAS_AMOUNT.search(header) or _CHARGE.search(header.casefold()))
+    # Only treat formatted dates or phone numbers as metadata when no other
+    # amount or charge could be hidden by removing the line.
+    without_contact = _CONTACT.sub("", text)
+    if without_contact != text and not re.search(r"\d", without_contact):
+        return not (
+            _HAS_AMOUNT.search(without_contact)
+            or _CHARGE.search(without_contact.casefold())
+        )
+    if _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold()):
+        return False
+    if _STOCK_HEADER.fullmatch(text) or _ODOMETER_HEADER.fullmatch(text):
+        return True
+    if re.search(r"(?:^|\s)\d+$", text) and not _TRAILING_ID.search(text):
+        return False
+    return bool(_METADATA.match(text))
+
+
+def written_lines(quote: Quote) -> WrittenLines | None:
+    rows: list[WrittenLine] = []
+    seen: set[str] = set()
+    numbered = False
+    for number, text in _physical_rows(quote.source):
+        if _UNCLEAR.search(text):
+            return None
+        if "\n" not in text and _metadata(text):
+            continue
+        if _TIMED_TAG.fullmatch(text):
+            return None
+        match = None
+        index = _NUMBERED.match(text)
+        if len(text) <= 200:
+            if index:
+                match = _RIGHT.fullmatch(text[index.end() :])
+            else:
+                right = _RIGHT.fullmatch(text)
+                if right and _TIMED_TAG.fullmatch(right["label"]):
+                    match = right
+                else:
+                    match = _LEFT.fullmatch(text) or right
+        if not match:
+            if _MONEY.search(text) or (
+                _CHARGE.search(text.casefold()) and re.search(r"\d", text)
+            ):
+                return None
+            continue
+
+        raw = match["label"].casefold()
+        if tax := verified_tax_row(text):
+            # The calculation can contain the price twice. Only a tax
+            # charge exactly at the printed cell can enter this column.
+            if tax[0] != match.start("token"):
+                return None
+            raw = tax[1].casefold()
+        label = " ".join(
+            _YEARS.sub("", _RATE.sub("", _TAX_RATE.sub("", raw)))
+            .replace("-", " ")
+            .split()
+        )
+        if _TIMED_TAG.fullmatch(raw):
+            # The number of days is part of the product, never its charge.
+            label = re.sub(r"^\d+[ -]day[ -]", "", raw)
+        if bool(match["close"]) != (match["sign"] == "("):
+            return None
+        negative = bool(match["sign"])
+        if (
+            not re.fullmatch(r"[a-z][a-z &/,.()']{0,99}", label)
+            or label in seen
+            or len(rows) >= 34
+            or len(match["token"]) > 30
+        ):
+            return None
+        kind = _kind(label, negative)
+        if not kind:
+            return None
+        if index:
+            if int(index[1]) != len(rows) + 1 or (rows and not numbered):
+                return None
+            numbered = True
+        elif numbered and kind != "total":
+            return None
+        seen.add(label)
+        rows.append(
+            WrittenLine(
+                number=number,
+                text=text,
+                token=match["token"],
+                kind=kind,
+                amount=Decimal(match["token"].lstrip("$").strip().replace(",", "")),
+            )
+        )
+
+    if not any(line.kind == "discount" for line in rows):
+        # A standalone MSRP is a reference, never a substitute for the price.
+        rows = [line for line in rows if line.kind != "list"]
+    prices = [line.amount for line in rows if line.kind == "price"]
+    totals = [line.amount for line in rows if line.kind == "total"]
+    if (
+        len(prices) != 1
+        or len(totals) != 1
+        or not prices[0]
+        or not totals[0]
+        or not any(line.kind == "charge" for line in rows)
+        or quote.claimed_otd is not None
+        and quote.claimed_otd != totals[0]
+        or quote.selling_price is not None
+        and quote.selling_price != prices[0]
+    ):
+        return None
+    result = _sum_items(rows)
+    if result is None or not 0 < result < 100_000_000:
+        return None
+    return WrittenLines(
+        lines=rows, printed=totals[0], sum=result, difference=result - totals[0]
+    )

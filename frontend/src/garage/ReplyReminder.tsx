@@ -1,0 +1,62 @@
+import { Inbox } from "lucide-react";
+import { Link } from "react-router";
+import { referenceKey } from "./vehicleReference";
+import { holdPrice, pendingReference, uncheckedMail } from "../shopping/schema";
+import { portable } from "./edition";
+import { useAction } from "./actions";
+import { clearReminder } from "./pendingReplies";
+import { replyReference } from "./replyIdentity";
+import { Alert } from "./ui";
+import { useGarage } from "./workspace";
+import "./replyReminder.css";
+
+export default function ReplyReminder() {
+  const { replies, sample, plan, entries, commit, show } = useGarage();
+  const { run, error, pending } = useAction();
+  const open = () => show({ kind: "inbox" });
+  const [id, ...others] = replies.affected;
+  const entry = entries.find((row) => row.offer.id === id);
+  if (!entry) return replies.messages && !sample ? <div className="reply-count screen-only">
+    <span>Comparisons use saved quotes only.</span>
+    <button className="text-btn" onClick={open}><Inbox/>{replies.messages} {replies.messages === 1 ? "message" : "messages"} to review</button>
+  </div> : null;
+  const waiting = replies.waiting.includes(id);
+  if (holdPrice(plan, id)) {
+    const contact = plan.shopping?.threads.find((thread) => thread.listingId === id);
+    const withdrawn = contact?.withdrawn;
+    const reference = referenceKey(entry.offer.reference);
+    const source = contact || plan.shopping?.threads.find((thread) => pendingReference(thread, reference));
+    return <section className="reply-reminder" aria-label="Shopping inbox update">
+      <Inbox size={24}/>
+      <div>
+        <h2>{withdrawn ? "Offer withdrawn" : plan.shopping && uncheckedMail(plan.shopping)
+          ? "Check remaining mail" : "Check the latest dealer reply"}</h2>
+        <p><strong>{entry.dealer}</strong> · {replyReference(entry)} is out of the ranking.
+          {withdrawn ? " The prior price is kept for reference." : " Your saved figures haven’t changed."}</p>
+        {!portable && <Link className="text-btn screen-only" to={"/inbox?plan=" + plan.id + (source ? "&offer=" + source.listingId : "")}>
+          Open shopping inbox
+        </Link>}
+      </div>
+    </section>;
+  }
+  return <section className="reply-reminder" aria-label="Check recent replies">
+    <Inbox size={24}/>
+    <div>
+      <h2>{entry.offer.quote ? "Which price is current?" : "Is this listing current?"}</h2>
+      <p>A reply may be about your offer at <strong>{entry.dealer}</strong> ({replyReference(entry)}).
+        {others.length > 0 && ` Check ${others.length} other ${others.length === 1 ? "offer" : "offers"} too.`}
+        {" "}Use the latest written terms before relying on these figures.</p>
+      {!waiting && <p>The unread text wasn’t saved. Bring the reply back or check the original before continuing.</p>}
+      {error && <Alert>{error}</Alert>}
+      <div className="button-line screen-only">
+        <button className="btn primary" disabled={pending} onClick={open}>
+          {waiting ? "Continue reviewing" : "Bring back a reply"}
+        </button>
+        {!waiting && <button className="text-btn" disabled={pending} onClick={() => void run(async () => {
+          if (entry.checkLatest) await commit(clearReminder(plan, id), "Reminder cleared. Your saved price hasn’t changed.");
+          replies.release(plan.id, id);
+        })}>I checked the latest reply</button>}
+      </div>
+    </div>
+  </section>;
+}

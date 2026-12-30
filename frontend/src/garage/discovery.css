@@ -1,0 +1,50 @@
+.offer-tools, .toggle-lookup, .lookup-line, .lookup-summary, .offer-identifiers, .dealer-name .ending {
+  display: flex; align-items: center;
+}
+.offers-card > .card-heading { flex-wrap: wrap; }
+.offer-tools { gap: 10px; margin-left: auto; }
+.toggle-lookup { border-radius: 9px; min-width: 33px; min-height: 33px; justify-content: center; color: #425953; }
+.toggle-lookup:hover, .toggle-lookup[aria-expanded=true] { color: var(--green); background: var(--mint); }
+.offer-search { padding: 0 25px 18px; }
+.lookup-line { gap: 10px; }
+.lookup-line label { position: relative; color: #526a65; min-width: 0; }
+.lookup-line label:first-child { flex: 1; }
+.lookup-line label svg { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); pointer-events: none; }
+.lookup-line label svg:last-child { left: auto; right: 11px; }
+.lookup-line input, .lookup-line select {
+  background: #fbfcfb; border: 1px solid #d5dfd9; border-radius: 10px; color: var(--ink);
+  font-size: 14px; height: 42px; width: 100%; padding: 0 11px 0 38px; appearance: none;
+}
+.lookup-line select { font-weight: 620; padding-right: 32px; font-size: 13px; }
+.lookup-line input::placeholder { color: #556962; }
+.lookup-refine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; font-size: 13px; color: var(--subtle); }
+.lookup-refine .text-btn { background: var(--mint); padding: 7px 12px; border-radius: 9px; font-size: 14px; }
+.lookup-summary { flex-wrap: wrap; justify-content: space-between; gap: 0 8px; color: var(--subtle); font-size: 13px; }
+.lookup-summary:has(button) { margin-top: 10px; }
+.lookup-summary .text-btn { font-size: 13px; }
+.no-offers { padding: 30px 16px; border-block: 1px solid var(--line); text-align: center; }
+.no-offers p { color: var(--subtle); font-size: 14px; margin-top: 6px; }
+.offer-identifiers { flex-wrap: wrap; gap: 4px 10px; }
+.dealer-name .offer-identifiers .stock-tag { font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 580; }
+.dealer-name .offer-identifiers .ending, .step-icon.ending { color: #884908; gap: 4px; font-weight: 650; }
+.step-icon.ending { background: #fff1d9; }
+.offer-clock { padding: 12px 24px; color: #645033; font-size: 12.5px; border-bottom: 1px solid #f5eddf; background: #fffbf3; }
+.expand-steps { padding: 8px 24px; }
+.expand-steps button { font-size: 13px; }
+.expand-steps [aria-expanded=true] svg { transform: rotate(180deg); }
+@media (max-width: 1120px) {
+  .offer-search, .expand-steps, .offer-clock { padding-inline: 19px; }
+}
+@media (max-width: 700px) {
+  .offer-search { padding-inline: 17px; padding-bottom: 14px; }
+  .lookup-line input, .lookup-line select { font-size: 16px; }
+  .lookup-line select { font-weight: 550; }
+  .lookup-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .offer-clock { padding: 11px 17px; }
+  .offer-tools { gap: 5px; }
+}
+@media (max-width: 379px) {
+  .offer-search, .offer-clock { padding-inline: 12px; }
+  .offers-card > .card-heading { gap: 2px; }
+  .offer-tools { gap: 2px; }
+}

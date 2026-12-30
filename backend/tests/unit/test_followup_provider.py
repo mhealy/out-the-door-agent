@@ -88,6 +88,7 @@ async def test_openai_followup_drafter_uses_structured_output_without_tools() ->
     assert responses.kwargs["model"] == "test-model"
     assert responses.kwargs["text_format"] is FollowupDraft
     assert responses.kwargs["store"] is False
+    assert 1 <= responses.kwargs["max_output_tokens"] <= 4096
     assert "tools" not in responses.kwargs
     assert [message["role"] for message in responses.kwargs["input"]] == [
         "system",

@@ -404,6 +404,36 @@ def test_provider_failure_is_visible_persisted_and_not_reported_as_sent(
     assert len(provider.calls) == 1
 
 
+@pytest.mark.parametrize("mode", ["timeout", "mismatch", "unexpected"])
+def test_missing_initial_receipt_after_acceptance_keeps_approval(
+    outreach_client, monkeypatch, mode
+) -> None:
+    client, provider, _ = outreach_client
+    record = provider.send
+
+    async def lose_receipt(message):
+        receipt = await record(message)
+        if mode == "timeout":
+            raise TimeoutError("private details")
+        if mode == "mismatch":
+            return receipt.model_copy(update={"action_id": "elsewhere"})
+        raise RuntimeError("private details")
+
+    monkeypatch.setattr(provider, "send", lose_receipt)
+    path = f"/outreach/proposals/{_prepare(client)['id']}"
+    result = client.post(f"{path}/approve", json={})
+    assert result.status_code == 502
+    assert result.json()["detail"]["code"] == "outreach_delivery_unconfirmed"
+    assert "private details" not in result.text
+    saved = client.get(path).json()
+    assert saved["status"] == "APPROVED"
+    assert saved["approval"]["decision"] == "APPROVED"
+    assert saved["delivery"] is None
+    assert client.post(f"{path}/approve", json={}).status_code == 409
+    assert client.post(f"{path}/reject", json={}).status_code == 409
+    assert len(provider.calls) == 1
+
+
 def test_provider_receipt_offset_round_trips_as_the_correct_utc_instant(
     outreach_client: tuple[
         TestClient, RecordingMessagingProvider, sessionmaker[Session]

@@ -4,8 +4,16 @@ from typing import Protocol
 from app.domain.message import DeliveryReceipt, OutboundDealerMessage
 
 
-class MessagingProviderError(RuntimeError):
-    """A messaging transport could not confirm delivery."""
+class MessageRefused(RuntimeError):
+    """The transport explicitly refused the message before accepting it.
+
+    Never raise this for a timeout, disconnect or missing acknowledgement.
+    A provider with an ambiguous result must propagate the underlying error.
+    """
+
+
+# Existing recording providers use this name for a simulated refusal.
+MessagingProviderError = MessageRefused
 
 
 class MessagingProvider(Protocol):

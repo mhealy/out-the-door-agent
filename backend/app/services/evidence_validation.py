@@ -1,10 +1,9 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.domain.evidence import Evidence
 from app.domain.message import DealerMessage
 from app.domain.quote import QuoteExtraction
 from app.providers.quote_extraction import EvidenceDraft, QuoteExtractorOutput
-
 
 MATERIAL_SCALAR_FIELDS = (
     "vehicle_vin",
@@ -96,13 +95,8 @@ def _associated_evidence_ids(
     return associated_ids
 
 
-def validate_evidence(
-    message: DealerMessage,
-    output: QuoteExtractorOutput,
-    *,
-    created_at: datetime | None = None,
-) -> list[Evidence]:
-    """Validate model-local citations and bind trusted source metadata."""
+def validate_links(output: QuoteExtractorOutput) -> None:
+    """Check the complete reference graph, even before filtering any fields."""
 
     drafts = output.evidence
     draft_ids = [draft.id for draft in drafts]
@@ -116,7 +110,9 @@ def validate_evidence(
 
     declared_ids = output.extraction.evidence_ids
     if len(declared_ids) != len(set(declared_ids)):
-        raise EvidenceValidationError("Quote extraction contains duplicate evidence IDs.")
+        raise EvidenceValidationError(
+            "Quote extraction contains duplicate evidence IDs."
+        )
 
     known_ids = set(draft_ids)
     referenced_ids = set(declared_ids)
@@ -143,11 +139,6 @@ def validate_evidence(
             raise EvidenceValidationError(
                 f"Evidence '{draft.id}' has an empty excerpt."
             )
-        if draft.excerpt not in message.body:
-            raise EvidenceValidationError(
-                f"Evidence '{draft.id}' excerpt does not occur in source message "
-                f"'{message.id}'."
-            )
         if draft.field_name not in ALLOWED_EVIDENCE_FIELDS:
             raise EvidenceValidationError(
                 f"Evidence '{draft.id}' uses unsupported field '{draft.field_name}'."
@@ -164,8 +155,7 @@ def validate_evidence(
             )
 
     orphan_ids = sorted(
-        known_ids
-        - _associated_evidence_ids(output.extraction, drafts, item_references)
+        known_ids - _associated_evidence_ids(output.extraction, drafts, item_references)
     )
     if orphan_ids:
         raise EvidenceValidationError(
@@ -174,7 +164,23 @@ def validate_evidence(
             + "."
         )
 
-    timestamp = created_at or datetime.now(timezone.utc)
+
+def validate_evidence(
+    message: DealerMessage,
+    output: QuoteExtractorOutput,
+    *,
+    created_at: datetime | None = None,
+) -> list[Evidence]:
+    """Validate model-local citations and bind trusted source metadata."""
+    validate_links(output)
+    drafts = output.evidence
+    for draft in drafts:
+        if draft.excerpt not in message.body:
+            raise EvidenceValidationError(
+                f"Evidence '{draft.id}' excerpt does not occur in source message "
+                f"'{message.id}'."
+            )
+    timestamp = created_at or datetime.now(UTC)
     return [
         Evidence(
             id=draft.id,

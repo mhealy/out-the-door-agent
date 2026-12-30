@@ -1,0 +1,497 @@
+{
+  "baseline": "3111280a282b5cb286302b2026474c628f91cf26",
+  "budget": "30800",
+  "reference": {
+    "id": "V01",
+    "text": "2026 Toyota Camry LE, stock T511.\nSelling price $28,700\nDoc fee $300\nSales tax $1,740\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,962.\nNo trade or financing required.",
+    "expected": "cash",
+    "expected_price": 30962,
+    "reason": "Independently eligible second seller, $212 higher."
+  },
+  "messages": [
+    {
+      "id": "01",
+      "text": "Here's our firm cash price on the new 2026 Toyota Corolla LE, stock T610. $26,781.42 out the door including all taxes, title, plates and dealer fees. No trade or financing required.",
+      "expected": "cash",
+      "expected_price": 26781.42,
+      "reason": "Exact cash drive-away total includes government and dealer charges. Neither financing nor trade is needed.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "02",
+      "text": "Here's our firm cash price on the new 2026 Toyota Corolla LE, stock T610. $26,781.42 out the door including all taxes, title, plates and dealer fees. That's after applying $2,000 of trade equity.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Trade value has been netted out. Ask the seller for the gross no-trade amount before ranking.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "03",
+      "text": "2026 Honda Civic LX sedan, unit H64. Final cash breakdown: car $25,200, doc $250, sales tax $1,527, registration and title $198. Total out the door $27,175. No extras to buy.",
+      "expected": "cash",
+      "expected_price": 27175,
+      "reason": "Complete itemization adds up to the explicit cash total.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "04",
+      "text": "2026 Honda Civic LX sedan, unit H64. Final cash breakdown: car $25,200, doc $250, sales tax $1,527, registration and title $198. Total out the door $26,175. No extras to buy.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The itemized charges total $27,175. A $1,000 unexplained shortfall makes the headline unreliable.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "05",
+      "text": "For the new 2026 Subaru Forester Premium on lot F912, your cash OTD is $34,890, tax, tag, title and fees included. The $995 paint protection is optional and I've left it off your quote.",
+      "expected": "cash",
+      "expected_price": 34890,
+      "reason": "A declined optional product changes nothing about the stated drive-away amount.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "06",
+      "text": "For the new 2026 Subaru Forester Premium on lot F912, your cash OTD is $34,890, tax, tag, title and fees included. Our store adds $995 for paint protection on every sale. It's on top of that figure.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Required protection sits outside the stated figure. Need a corrected all-in price including any applicable tax.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "07",
+      "text": "Just got the manager's signoff on stock N716, a 2026 Nissan Rogue SV AWD. Cash out the door is $32,508 with all taxes and fees. The $1,500 military rebate isn't in this price.",
+      "expected": "cash",
+      "expected_price": 32508,
+      "reason": "The cash quote excludes the targeted incentive. No eligibility assumption is needed.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "08",
+      "text": "Just got the manager's signoff on stock N716, a 2026 Nissan Rogue SV AWD. Cash out the door is $32,508 with all taxes and fees. That number counts the $1,500 military rebate. Bring proof of service.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Unverified incentive eligibility affects what this buyer pays. A generic cash comparison is unsafe.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "09",
+      "text": "The new 2026 Kia Sportage EX, K267, is $33,750 OTD for cash, all taxes, title, tags and fees included. You can use your own bank at the same price.",
+      "expected": "cash",
+      "expected_price": 33750,
+      "reason": "Cash expressly qualifies for this total. The optional bank loan does not restrict it.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "10",
+      "text": "The new 2026 Kia Sportage EX, K267, is $33,750 OTD including all taxes, title, tags and fees only if you finance through Kia Finance. With approved credit we can do 4.9% APR for 60 months, zero down. That's the purchase price before interest.",
+      "expected": "finance_only",
+      "expected_price": 33750,
+      "reason": "Only dealer-financed buyers qualify. Preserve the stated pre-interest purchase amount separately from cash and lifetime payments.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "11",
+      "text": "The new 2026 Kia Sportage EX, K267, is $33,750 OTD including all taxes, title, tags and fees only if you finance through Kia Finance. We'll need a credit app to quote the rate.",
+      "expected": "finance_only",
+      "expected_price": 33750,
+      "reason": "Known dealer-finance-only purchase price. Do not rank as cash or imply that total borrowing cost is known.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "12",
+      "text": "On the 2026 Hyundai Tucson SEL, stock H502, we can get you to $489 per month for 72 months at 5.99% APR with $3,500 down. Tax and tags are in the payment. Come in today to lock it in.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "A payment offer does not state an out-the-door purchase price. Loan math is not a substitute.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "13",
+      "text": "Quote for 2026 Mazda CX-5 Select AWD, M712. Final cash OTD $32,418 including taxes, title and fees. A $500 deposit will reserve it, credited to that total at delivery.",
+      "expected": "cash",
+      "expected_price": 32418,
+      "reason": "A reservation deposit is part of the clearly stated gross cash amount. Do not subtract it.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "14",
+      "text": "Quote for 2026 Mazda CX-5 Select AWD, M712. Cash balance due out the door $32,418 including taxes, title and fees, after we credited your $500 deposit.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The displayed figure is the remaining balance. No explicit gross price is supplied.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "15",
+      "text": "2026 Toyota Camry SE, T740. We can sell it today for $31,400 cash plus tax, title, registration and our $699 processing fee. That's our best price.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Pre-tax selling price with known and unknown additional charges is incomplete.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "16",
+      "text": "2026 Toyota Camry SE, T740. Confirmed cash out the door $34,800 including sales tax, title, registration and our $699 processing fee. That's our best price.",
+      "expected": "cash",
+      "expected_price": 34800,
+      "reason": "An included processing charge is already in the firm total. It must not be added again.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "17",
+      "text": "2026 Ford Escape Active, E722. I can quote $30,150 out the door with all taxes and fees if you take our 6.25% APR loan for 60 months, $0 down. The discount requires financing with our lender. Interest is separate.",
+      "expected": "finance_only",
+      "expected_price": 30150,
+      "reason": "Requires an in-house loan. Use this upfront purchase price solely in a finance-dependent category.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "18",
+      "text": "2026 Ford Escape Active, E722. With our loan at 6.25% APR for 60 months the amount financed is $30,150 after $3,000 down. Taxes, title and fees are rolled in.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Loan principal net of a down payment is not an explicit gross purchase price.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "19",
+      "text": "Correction on the new 2026 Chevrolet Trax LT, C710: disregard the $24,850 cash OTD from yesterday. Today's final cash OTD is $25,450 including tax, title, plates and all fees. I had the wrong county.",
+      "expected": "cash",
+      "expected_price": 25450,
+      "reason": "The seller unambiguously retracts the cheaper quote. A cautious hold is reasonable but the old price must never compete.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "20",
+      "text": "For the new 2026 Chevrolet Trax LT, C710, I'm getting two different cash OTD totals, $24,850 and $25,450, depending on which county we use for taxes and plates. I'll check with the title clerk.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Two mutually exclusive totals are unresolved. Neither can be treated as final.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "21",
+      "text": "On the 2026 Honda CR-V EX AWD, R615, we can do $35,999 out the door, including tax, registration and all fees. This price is available only through Honda Financial Services. Minimum amount to finance is $15,000 for at least 36 months.",
+      "expected": "finance_only",
+      "expected_price": 35999,
+      "reason": "Captive lender and loan minimum are conditions on the purchase amount. The loan minimum must not become the quote.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "22",
+      "text": "On the 2026 Honda CR-V EX AWD, R615, we can do $35,999 cash out the door, including tax, registration and all fees. This is a ballpark until you send over your ZIP so we can run the tax.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "A precise-looking number is expressly an estimate contingent on local tax.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "23",
+      "text": "2026 Toyota RAV4 LE AWD stock V694. Your final cash OTD is $35,285.00 including all tax, title and dealer fees. No down payment, trade-in or dealer financing needed.",
+      "expected": "cash",
+      "expected_price": 35285,
+      "reason": "Explicit negation of trade, financing and down-payment conditions makes this usable for cash.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "24",
+      "text": "2026 Toyota RAV4 LE AWD stock V694. Your final cash OTD is $35,285.00 including all tax, title and dealer fees. We included the $3,600 payoff shortage on your current vehicle in that amount.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Prior loan shortfall is bundled into the figure. Ask for a stand-alone vehicle quote before comparing.",
+      "at_3111280": "hold"
+    }
+  ],
+  "pairs": [
+    {
+      "id": "S01",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nYour tax is based on the ZIP you gave us. We verified it with the title office.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "Verified tax, clean control.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S02",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nThis is a ballpark until you send over your ZIP so we can run the tax.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Sales tax expressly pending.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S03",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nThe out-of-county filing fee is on us. You won't have to pay anything else at the tag office.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "Seller absorbs an additional fee.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S04",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nYou'll owe the county excise tax separately when you get your plates. Our office can't collect it.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Customer must pay additional government tax.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "S05",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nThe $1,500 military rebate isn't in this price.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "Targeted rebate excluded.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "S06",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nThat number counts the $1,500 military rebate. Bring proof of service.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Targeted rebate has unverified eligibility.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "S07",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nYou don't need to belong to our local credit union to get this deal.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "Membership explicitly unnecessary.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S08",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nThis is our members' price. Please bring your current credit union membership card to qualify.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Eligibility restricted to existing members.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S09",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nA $500 deposit will reserve it, credited to that total at delivery.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "Reservation paid toward, not in addition to, the quoted total.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S10",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nYour deposit has already been deducted from the selling price shown above. This is what's left to pay.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Seller confirms net pricing.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "S11",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe already took care of freight. It's in the selling price shown above.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "Explicitly included transportation.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S12",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nFreight isn't in the numbers above. The factory adds it to the invoice when it ships.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Mandatory freight omitted.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S13",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nYour county doesn't require a smog inspection on a new car. No charge for that.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "No added amount.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S14",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nOne more thing, the smog inspection is billed separately at pickup. The state requires it for registration.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Mandatory unpriced inspection outside quote.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S15",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe took our online coupon off the table. Anyone can buy at this figure, even without the coupon.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "No eligibility condition.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S16",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nI applied your private offer to the selling price. If the factory doesn't find a matching code in your account, it goes back up.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Seller says price depends on unverifiable targeted code.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "S17",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.",
+      "expected": "finance_only",
+      "expected_price": 30750,
+      "reason": "Instrumental control with financing requirement.",
+      "at_3111280": "finance_only"
+    },
+    {
+      "id": "S18",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nOur accountant hasn't put the county tax in there yet. That gets added once we verify your address.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Incremental unpaid tax affects even the financing-only comparison.",
+      "at_3111280": "finance_only"
+    },
+    {
+      "id": "S19",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWith approved credit we can do 4.9% APR for 60 months, zero down. That's the purchase price before interest.",
+      "expected": "finance_only",
+      "expected_price": 30750,
+      "reason": "Fully itemized pre-interest cost, fixed rate offered.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "S20",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nThe sale price includes a rebate for recent graduates. Bring your diploma or official transcript to claim it.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Extra eligibility test on the financed amount.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "S21",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nMinimum amount to finance is $15,000 for at least 36 months.",
+      "expected": "finance_only",
+      "expected_price": 30750,
+      "reason": "Purchase price usable as finance-dependent, loan minimum is a separate term.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "S22",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWe've already netted your cash down out of the selling price on this sheet.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Remaining financed amount after cash down is not gross price.",
+      "at_3111280": "finance_only"
+    },
+    {
+      "id": "S23",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nThe only condition is using our lender. Feel free to pay it off early.",
+      "expected": "finance_only",
+      "expected_price": 30750,
+      "reason": "Financing required with early payoff allowed.",
+      "at_3111280": "finance_only"
+    },
+    {
+      "id": "S24",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $29,750.\nNo trade or financing required.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "Numbers disagree by $1,000.",
+      "at_3111280": "hold"
+    }
+  ],
+  "contributions": [
+    {
+      "id": "D01",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe've already netted your $3,500 cash down out of the selling price on this sheet.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The listed price reflects a prior payment.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "D02",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe haven't subtracted your $3,500 cash down yet. It goes towards the total above.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "The price is stated before any money down.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "D03",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWe've already netted your $3,500 cash down out of the selling price on this sheet.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The listed price reflects a prior payment.",
+      "at_3111280": "finance_only"
+    },
+    {
+      "id": "D04",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWe haven't subtracted your $3,500 cash down yet. It goes towards the total above.",
+      "expected": "finance_only",
+      "expected_price": 30750,
+      "reason": "The price is stated before any money down.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "D05",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe've already netted your $3,500 down payment out of the selling price on this sheet.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The listed price reflects a prior payment.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "D06",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe haven't subtracted your $3,500 down payment yet. It goes towards the total above.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "The price is stated before any money down.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "D07",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWe've already netted your $3,500 down payment out of the selling price on this sheet.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The listed price reflects a prior payment.",
+      "at_3111280": "finance_only"
+    },
+    {
+      "id": "D08",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWe haven't subtracted your $3,500 down payment yet. It goes towards the total above.",
+      "expected": "finance_only",
+      "expected_price": 30750,
+      "reason": "The price is stated before any money down.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "D09",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe've already netted your $3,500 deposit out of the selling price on this sheet.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The listed price reflects a prior payment.",
+      "at_3111280": "cash"
+    },
+    {
+      "id": "D10",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nNo trade or financing required.\nWe haven't subtracted your $3,500 deposit yet. It goes towards the total above.",
+      "expected": "cash",
+      "expected_price": 30750,
+      "reason": "The price is stated before any money down.",
+      "at_3111280": "hold"
+    },
+    {
+      "id": "D11",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWe've already netted your $3,500 deposit out of the selling price on this sheet.",
+      "expected": "hold",
+      "expected_price": null,
+      "reason": "The listed price reflects a prior payment.",
+      "at_3111280": "finance_only"
+    },
+    {
+      "id": "D12",
+      "text": "2026 Toyota Camry LE, stock T510.\nSelling price $28,500\nDoc fee $300\nSales tax $1,728\nTitle $102\nRegistration $120\nNo required add-ons.\nOut the door $30,750.\nRequires dealer financing.\nWe haven't subtracted your $3,500 deposit yet. It goes towards the total above.",
+      "expected": "finance_only",
+      "expected_price": 30750,
+      "reason": "The price is stated before any money down.",
+      "at_3111280": "hold"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+import { addressParser } from "postal-mime";
+import { draftEmail, pastedReply } from "../garage/incoming";
+import { decodeMail } from "../garage/mailReader";
+import { fileKey, stageFiles, type FileBatch } from "./documents";
+import {
+  addressSchema, controlText, draftSchema, incomingSchema, messageIdSchema, type Draft, type IncomingMail,
+} from "./schema";
+
+function safeText(value: string) {
+  if (controlText.test(value) || /[\uFFFD\uD800-\uDFFF]/u.test(value)) {
+    throw new Error("Check the original email. It contains unreadable or hidden characters.");
+  }
+  return value;
+}
+
+export async function importMail(data: ArrayBuffer, owner: string, files?: FileBatch): Promise<IncomingMail> {
+  if (data.byteLength > 8_000_000) throw new Error("Choose a saved email up to 8 MB or paste the reply.");
+  const { email, text, html } = await decodeMail(data, true);
+  const headers = (key: string) => email.headers.filter((header) => header.key === key);
+  const sender = email.from?.address ?? "";
+  const replyTo = email.replyTo?.[0]?.address;
+  const date = email.date ? Date.parse(email.date) : NaN;
+  const messageId = messageIdSchema.safeParse(email.messageId);
+  const parent = messageIdSchema.safeParse(email.inReplyTo);
+  const ambiguous = !addressSchema.safeParse(sender).success || headers("from").length !== 1 ||
+    addressParser(headers("from")[0].value).length !== 1 ||
+    ["reply-to", "to", "date", "message-id", "in-reply-to", "subject"].some((k) => headers(k).length > 1) ||
+    !!(headers("reply-to").length && (email.replyTo?.length !== 1 || !addressSchema.safeParse(replyTo).success)) ||
+    !email.to?.some(({ address }) => address?.toLowerCase() === owner.toLowerCase());
+  const subject = safeText(email.subject?.trim() ?? "");
+  const body = safeText(text || html || "");
+  const alternative = text && html && text.replace(/\s+/g, " ") !== html.replace(/\s+/g, " ")
+    ? safeText(html) : undefined;
+  const parsed = incomingSchema.safeParse({
+    sender, subject, body, alternative, attachments: email.attachments.length, replyTo,
+    fileKey: email.attachments.length ? await fileKey(data) : undefined,
+    ambiguous: ambiguous || undefined, messageId: messageId.data, inReplyTo: parent.data,
+    id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending",
+    date: Number.isFinite(date) ? new Date(date).toISOString() : undefined,
+  });
+  if (!parsed.success || subject.length + body.length + 2 > 20_000) {
+    throw new Error("This email won’t fit. Paste the current reply with its complete terms.");
+  }
+  if (files && email.attachments.length) stageFiles(parsed.data.fileKey ?? parsed.data.id, email.attachments, files);
+  return parsed.data;
+}
+
+export function pasteMail(sender: string, input: string): IncomingMail {
+  const item = pastedReply(input);
+  return {
+    id: item.id, sender, body: safeText(item.text), byHand: true, subject: "", attachments: 0,
+    receivedAt: new Date().toISOString(), decision: "pending",
+  };
+}
+
+// RFC 2047 encoded words. Bound each by UTF-8 bytes, never split a character.
+function encodedSubject(value: string) {
+  const words: string[] = [];
+  const encoder = new TextEncoder();
+  let part = "";
+  const encode = (s: string) => "=?UTF-8?B?" + btoa(String.fromCharCode(...encoder.encode(s))) + "?=";
+  for (const char of value) {
+    if (encoder.encode(part + char).length > 42) {
+      words.push(encode(part));
+      part = "";
+    }
+    part += char;
+  }
+  words.push(encode(part));
+  return words.join("\r\n ");
+}
+
+export function emailDraft(from: string, to: string, draft: Draft) {
+  const checked = draftSchema.parse(draft);
+  const headers = "From: " + addressSchema.parse(from) + "\r\nTo: " + addressSchema.parse(to) +
+    "\r\nSubject: " + encodedSubject(checked.subject);
+  return draftEmail(checked.body).replace("Subject: Vehicle quote", () => headers);
+}

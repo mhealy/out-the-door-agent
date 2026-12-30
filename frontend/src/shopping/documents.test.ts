@@ -1,0 +1,251 @@
+import { expect, it } from "vitest";
+import { blankListing, blankPlan } from "../garage/model";
+import { backup, readBackup } from "../garage/library";
+import { readEmail } from "../garage/mailReader";
+import { importMail } from "./email";
+import { addContact, beginShopping, capture, checkVersions, getThread, holdPrice, pending, reviewFiles, sendBlock } from "./workflow";
+import { aiPreview, evidence, newestSection } from "./review";
+import { fileSections, separatePrices } from "./fileSections";
+import { readingQuery } from "./useReadings";
+import type { FileBatch } from "./documents";
+
+const owner = "buy@inbox.example";
+const seller = "alder@dealer.example";
+const original = "Only with dealer financing.\r\n\r\nOn Thu, Buyer wrote:\r\n> Please quote.";
+const transcript = "Stock AJ543. ZIP 85004.\nOut the door $32,300.";
+function message(value = transcript, body = original, type = "text/plain") {
+  const lines = [
+    "From: Dealer <" + seller + ">", "To: " + owner, "Subject: Stock AJ543",
+    "Message-ID: <offer@dealer.example>", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="files"', "",
+    ...(body ? ["--files", "Content-Type: text/plain", "", body] : []),
+    "--files", "Content-Type: " + type, 'Content-Disposition: attachment; filename="Private-Buyer-Name.txt"',
+    "Content-Transfer-Encoding: base64", "", btoa(value), "--files--", "",
+  ];
+  return new TextEncoder().encode(lines.join("\r\n")).buffer;
+}
+
+const car = { ...blankListing(), vehicle: "2027 Alder Cove", dealer: "Porter Motors",
+  offer: { id: "car", quote: null, reference: "AJ543", advertised_price: null } };
+const base = addContact(beginShopping({ ...blankPlan(), name: "Car", listings: [car] },
+  { mode: "manual", address: owner, zip: "85004" }), "car", seller);
+
+it("uses a wrapped reply header only when the entire excluded block consists of quotes", () => {
+  const current = "Stock AJ543. This quote requires financing.";
+  const history = "On Fri, 20 Nov 2026 at 10:55, Alex\n<buyer@shop.example> wrote:\n> Ask for a cash quote.\n>\n> Please.";
+  expect(newestSection(current + "\n" + history)).toBe(current);
+  for (const tail of ["\nTax is extra.", "\nPay a deposit.", "\nCan you stop by?"]) {
+    expect(newestSection(current + "\n" + history + tail)).toBeNull();
+  }
+  expect(newestSection("On this price, we need dealer financing.\nBuyer wrote:\n> can you quote")).toBeNull();
+});
+
+it("keeps a multipart offer on hold until the buyer checks the copy containing every line", async () => {
+  const simple = "Stock AJ543.\nTotal $32,300";
+  const fuller = simple + "\nDealer financing required.";
+  for (const [body, alternative] of [[simple, fuller], [fuller, simple]]) {
+    const mail = { ...await importMail(message(), owner), body, alternative };
+    const { plan } = capture(base, [mail]);
+    expect(sendBlock(plan, getThread(plan, "car"))).toMatch(/versions/);
+    expect(() => reviewFiles(plan, "car", mail.id, transcript)).toThrow();
+    expect(() => checkVersions(plan, "car", crypto.randomUUID())).toThrow();
+    const checked = checkVersions(plan, "car", mail.id);
+    expect(sendBlock(checked, getThread(checked, "car"))).toMatch(/attachment/);
+    const done = reviewFiles(checked, "car", mail.id, transcript);
+    const actual = pending(getThread(done, "car"))!;
+    expect(actual.body).toEqual(body);
+    expect(actual.alternative).toEqual(alternative);
+    expect(evidence(actual)).toBe(mail.subject + "\n\n" + fuller + "\n\n" + transcript);
+    expect(holdPrice(done, "car")).toBe(true);
+    const replay = capture(base, [actual]).plan;
+    expect(sendBlock(replay, getThread(replay, "car"))).toMatch(/versions/);
+    expect(pending(getThread(readBackup(backup(done)), "car"))).toEqual(actual);
+    expect(() => checkVersions(done, "car", mail.id)).toThrow();
+  }
+});
+
+it("rejects a conflicting variant even if both versions refer to the same vehicle", async () => {
+  const body = "Stock AJ543.\nCash OTD $32,300";
+  const raw = await importMail(message(), owner);
+  for (const alternative of [body.replace("32,300", "32,30"), body.replace("Cash", "Finance"),
+    "Only a deposit.", "Stock AJ543.\nCash OTD $32,3000", "Stock AJ543.\nCash OTD $32,300 + tax",
+    "Stock AJ543.\nNo restrictions.\nCash OTD $32,300"]) {
+    const mail = { ...raw, body, alternative };
+    const { plan } = capture(base, [mail]);
+    expect(() => checkVersions(plan, "car", mail.id), alternative).toThrow();
+    expect(sendBlock(plan, getThread(plan, "car"))).toMatch(/versions/);
+  }
+});
+
+it("offers only a matching current section when both versions have fully quoted histories", async () => {
+  const body = "Stock AJ543. OTD $32,300.";
+  const raw = ["From: " + seller, "To: " + owner, "Subject: Reply", "MIME-Version: 1.0",
+    "Content-Type: multipart/alternative; boundary=parts", "",
+    "--parts", "Content-Type: text/plain", "", body, "On Thu, Driver wrote:", "> Prior price $31,000", "> Can you match?",
+    "--parts", "Content-Type: text/html", "", "<div>" + body + "</div><p>On Thu, Driver wrote:</p>",
+    "<blockquote><p>Prior price $31,000</p><div>Can you match that?</div></blockquote>", "--parts--"].join("\r\n");
+  const mail = await importMail(new TextEncoder().encode(raw).buffer, owner);
+  expect(mail.alternative).toContain("> Prior price $31,000\n> Can you match that?");
+  const confirmed = checkVersions(capture(base, [mail]).plan, "car", mail.id);
+  const reply = pending(getThread(confirmed, "car"))!;
+  expect(evidence(reply)).toBe("Reply\n\n" + body);
+  expect(reply.body).toContain("31,000");
+  expect(reply.alternative).toContain("31,000");
+  for (const alternative of [mail.alternative + "\nOnly with dealer financing.", "Different amount\nOn Thu, A wrote:\n> Prior price."]) {
+    expect(() => checkVersions(capture(base, [{ ...mail, alternative }]).plan, "car", mail.id)).toThrow();
+  }
+});
+
+
+it("prepares a preview with common contact details removed for a second reading and never falls back to raw mail on overflow", () => {
+  const source = "Stock AJ543. ZIP 85004.\nSales tax $1,875.00\nCall 602 555 0110 or test@dealer.example. SSN: 000-00-0000";
+  expect(aiPreview(source)).toEqual({
+    count: 3,
+    text: "Stock AJ543. ZIP 85004.\nSales tax $1,875.00\nCall [phone removed] or [email removed]. SSN: [SSN removed]",
+  });
+  expect(aiPreview(transcript)).toEqual({ count: 0, text: transcript });
+  expect(aiPreview("a@b.co ".repeat(2400))).toBeNull();
+});
+
+
+it("retains only the text and a fingerprint in the purchase, with safe temporary names in a separate batch", async () => {
+  const files: FileBatch = new Map();
+  const mail = await importMail(message(), owner, files);
+  expect(mail.attachments).toBe(1);
+  expect(mail.fileKey).toBeTruthy();
+  const staged = files.get(mail.fileKey!);
+  expect(staged).toHaveLength(1);
+  expect(staged?.[0].file.name).toBe("attachment-1.txt");
+  expect(staged?.[0].file.size).toBe(transcript.length);
+  const { plan } = capture(base, [mail]);
+  const saved = backup(plan);
+  expect(saved).not.toContain("Private-Buyer-Name");
+  expect(saved).not.toContain(btoa(transcript));
+  expect(saved).not.toContain("32,300");
+  expect(holdPrice(plan, "car")).toBe(true);
+  expect(sendBlock(plan, getThread(plan, "car"))).toMatch(/attachment/i);
+  const html = await importMail(message("hidden", original, "text/html"), owner, files);
+  expect(html.attachments).toBe(1);
+  expect(files.has(html.fileKey!)).toBe(false);
+});
+
+it("never loses a changed document behind repeated words, nor processes a duplicate twice", async () => {
+  const first = await importMail(message(), owner);
+  const repeat = await importMail(message(), owner);
+  const changed = await importMail(message("Stock AJ543. New price."), owner);
+  const batch = capture(base, [first, repeat, changed]);
+  expect(batch).toMatchObject({ added: 1, duplicates: 1, held: 1 });
+  expect(batch.plan.shopping?.held[0].reason).toBe("conflict");
+  expect(capture(base, [first, { ...changed, messageId: "<update@dealer.example>" }]).added).toBe(2);
+});
+
+it("restores exactly the matching file after import without creating a second reply", async () => {
+  const saved = readBackup(backup(capture(base, [await importMail(message(), owner)]).plan));
+  const files: FileBatch = new Map();
+  const again = await importMail(message(), owner, files);
+  const prior = pending(getThread(saved, "car"))!;
+  expect(again.id).not.toBe(prior.id);
+  const batch = capture(saved, [again]);
+  expect(batch).toMatchObject({ added: 0, duplicates: 1, held: 0 });
+  const restored = files.get(prior.fileKey!)!;
+  expect(restored).toHaveLength(1);
+  expect(restored[0].file.size).toBe(transcript.length);
+  const other = await importMail(message("Changed."), owner, files);
+  expect(files.get(other.fileKey!)).not.toBe(restored);
+  expect(files.get(prior.fileKey!)).toBe(restored);
+  expect(() => reviewFiles(saved, "car", prior.id, "Price\u200b$39,000")).toThrow(/hidden characters/i);
+});
+
+
+it("checks a manually selected transcript with the covering terms without editing the original email", async () => {
+  const mail = await importMail(message(), owner);
+  const { plan } = capture(base, [mail]);
+  const attached = reviewFiles(plan, "car", mail.id, transcript);
+  const latest = pending(getThread(attached, "car"))!;
+  expect(latest.body).toEqual(mail.body);
+  expect(latest.fileReview?.text).toEqual(transcript);
+  expect(evidence(latest)).toBe(mail.subject + "\n\n" + mail.body + "\n\n" + transcript);
+  expect(evidence(latest, true)).toBe("Stock AJ543\n\nOnly with dealer financing.\n\n" + transcript);
+  expect(latest.decision).toBe("pending");
+  expect(holdPrice(attached, "car")).toBe(true);
+  expect(getThread(attached, "car").outgoing).toHaveLength(0);
+  expect(pending(getThread(readBackup(backup(attached)), "car"))).toEqual(latest);
+  expect(capture(attached, [await importMail(message(), owner)]).duplicates).toBe(1);
+  expect(pending(getThread(capture(base, [latest]).plan, "car"))?.fileReview).toBeUndefined();
+  const logo = reviewFiles(plan, "car", mail.id, "");
+  expect(evidence(pending(getThread(logo, "car"))!)).toBe(mail.subject + "\n\n" + mail.body);
+  expect(getThread(reviewFiles(plan, "car", mail.id, "Stop emailing us."), "car").closed).toBe(true);
+});
+
+it("keeps a quote, an empty logo and eligibility terms separate over a backup and recheck", async () => {
+  const mail = { ...await importMail(message(), owner), attachments: 3 };
+  const { plan } = capture(base, [mail]);
+  const terms = "Must finance with us.\nZIP 85004. Ends Dec 31, 2027.";
+  for (const incomplete of [transcript, [transcript, ""], [transcript, "", null], [transcript, "   ", terms],
+    [transcript, "", '{"format":"out-the-door"}'], [transcript, "", "\u200bhidden"]]) {
+    expect(() => reviewFiles(plan, "car", mail.id, incomplete)).toThrow();
+  }
+  const done = reviewFiles(plan, "car", mail.id, [" \n" + transcript, "", terms]);
+  const restored = readBackup(backup(done));
+  const thread = getThread(restored, "car");
+  const checked = pending(thread)!;
+  expect(checked.fileReview?.text).toBe(transcript + "\n\n" + terms);
+  expect(fileSections(checked)).toEqual([transcript, "", terms]);
+  expect(separatePrices(checked)).toBe(false);
+  expect(evidence(checked, true)).toBe("Stock AJ543\n\nOnly with dealer financing.\n\n" + transcript + "\n\n" + terms);
+  expect(readingQuery(restored, thread, "2026-12-30").enabled).toBe(true);
+  expect(holdPrice(restored, "car")).toBe(true);
+  checked.fileReview!.lengths = [1, 0, terms.length];
+  expect(() => readBackup(backup(restored))).toThrow();
+});
+
+it("stores multiple worksheets as separate evidence without using a merged price, draft or reading", async () => {
+  const mail = { ...await importMail(message(transcript, "Here they are"), owner), attachments: 2 };
+  const { plan } = capture(base, [mail]);
+  for (const other of ["Cash offer $30,000", "Down 1200.00", "OTD 33,000", "Title $89", "Selling price 28000"]) {
+    const done = readBackup(backup(reviewFiles(plan, "car", mail.id, [other, transcript])));
+    const thread = getThread(done, "car");
+    const checked = pending(thread)!;
+    expect(fileSections(checked)).toEqual([other, transcript]);
+    expect(separatePrices(checked)).toBe(true);
+    expect(holdPrice(done, "car")).toBe(true);
+    expect(sendBlock(done, thread)).toMatch(/separate|multiple/i);
+    expect(readingQuery(done, thread, "2026-12-30").enabled).toBe(false);
+    expect(() => evidence(checked)).toThrow();
+    checked.decision = "applied";
+    expect(() => readBackup(backup(done))).toThrow();
+  }
+});
+
+it("keeps the same stop request and cumulative limit when checking separate files", async () => {
+  const mail = { ...await importMail(message(transcript, ""), owner), attachments: 2 };
+  const { plan } = capture(base, [mail]);
+  expect(() => reviewFiles(plan, "car", mail.id, ["", ""])).toThrow();
+  expect(() => reviewFiles(plan, "car", mail.id, [transcript, "a".repeat(19_999)])).toThrow();
+  const stopped = reviewFiles(plan, "car", mail.id, ["Please stop contacting us.", transcript]);
+  expect(getThread(stopped, "car").optedOut).toBe(true);
+});
+
+
+it("rejects a restored purchase that claims to have applied an unreadable attachment", async () => {
+  const mail = await importMail(message(transcript, ""), owner);
+  const { plan } = capture(base, [mail]);
+  pending(getThread(plan, "car"))!.decision = "applied";
+  expect(() => readBackup(backup(plan))).toThrow();
+});
+
+
+it("never treats an attachment-only email as an empty price or silently loses the bottom of a quote", async () => {
+  const raw = message(transcript, "");
+  await expect(readEmail(raw)).rejects.toThrow(/no readable/i);
+  const mail = await importMail(raw, owner);
+  const batch = capture(base, [mail]);
+  expect(batch.added).toBe(1);
+  expect(() => reviewFiles(batch.plan, "car", mail.id, "")).toThrow();
+  const attached = reviewFiles(batch.plan, "car", mail.id, transcript);
+  expect(evidence(pending(getThread(attached, "car"))!)).toBe("Stock AJ543\n\n" + transcript);
+  const next = capture(batch.plan, [{ ...mail, messageId: undefined, id: crypto.randomUUID(), body: "Sold" }]);
+  expect(() => reviewFiles(next.plan, "car", mail.id, transcript)).toThrow();
+  for (const input of ["x".repeat(20_000), "hello\u202e", '{"format":"out-the-door"}']) {
+    expect(() => reviewFiles(batch.plan, "car", mail.id, input)).toThrow();
+  }
+});

@@ -125,7 +125,10 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(phone, "Approve and send").click();
   await expect(phone.locator("main")).toContainText("cancelled the last approval before submission");
   await expect(button(phone, "Review request")).toHaveCount(0);
+  await expect(phone.locator(".mail-comparison")).not.toContainText("$30,500");
+  await expect(thread(phone, "West")).toContainText("Check remaining mail");
   await button(phone, "Check next batch").click();
+  await expect(phone.locator(".mail-comparison")).toContainText("$30,500");
   await expect(thread(phone, "Storm")).toContainText("Review reply");
   await expect(button(phone, "Review request")).toBeVisible();
   await expect(phone.locator("main")).not.toContainText("This message may already be out");

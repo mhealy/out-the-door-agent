@@ -1,8 +1,8 @@
 import { archiveOffer } from "../garage/archive";
-import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
+import { referenceKey } from "../garage/vehicleReference";
 import { planSchema, type Plan } from "../garage/model";
 import {
-  addressSchema, draftSchema, incomingSchema, referenceSchema, relatedMail, shoppingSchema,
+  addressSchema, draftSchema, incomingSchema, mailReferences, referenceSchema, relatedMail, shoppingSchema,
   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
 } from "./schema";
 
@@ -166,8 +166,8 @@ export function matchSuggestion(plan: Plan, held: Held) {
     mail.replyTo && (!addressSchema.safeParse(mail.replyTo).success || sameAddress(mail.replyTo, box.address))) return;
   if (mail.messageId && (box.threads.some((t) => [...t.messages, ...t.outgoing].some((m) => m.messageId === mail.messageId)) ||
     box.held.some((h) => h.message.id !== mail.id && h.message.messageId === mail.messageId))) return;
-  const refs = mentionedReferences(mail.subject + "\n" + mail.body + "\n" + (mail.alternative ?? ""));
-  const options = box.threads.filter((t) => relatedMail(mail, t) || refs.includes(t.reference));
+  const refs = mailReferences(mail);
+  const options = box.threads.filter((t) => relatedMail(mail, t));
   if (options.length !== 1) return;
   const thread = options[0];
   if (!matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||

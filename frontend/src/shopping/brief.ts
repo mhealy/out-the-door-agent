@@ -3,7 +3,7 @@ import type { Plan } from "../garage/model";
 import { dateText, dateTimeText, money } from "../garage/ui";
 import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
-import type { Thread } from "./schema";
+import { uncheckedMail, type Thread } from "./schema";
 import {
   actionableHolds, awaiting, concerns, declined, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
 } from "./workflow";
@@ -58,6 +58,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   if (thread.withdrawn) return { focus: "closed", action: "Retired", detail: "Out of comparison. Contact ended." };
   if (!matchingCar(plan, thread)) return { focus: "closed", action: "Listing changed",
     detail: "Check the original car in My garage before using these messages." };
+  if (uncheckedMail(box)) return { focus: "check", action: "Check remaining mail",
+    detail: "Finish checking the original mailbox before relying on this price." };
   if (concerns(box, thread).length) return { focus: "check", action: "Review held mail",
     detail: "Verify the sender and message independently before relying on this offer." };
   if (pending(thread)) {
@@ -111,7 +113,7 @@ export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading 
   const title = ranked.length === 1 ? "One reviewed cash quote" : gap?.difference === 0 ? "Tied for lowest cash price" :
     "Lowest of " + ranked.length + " reviewed cash quotes";
   return {
-    practice: box.mode === "practice", rows, asOf, checkedAt: box.checkedAt, more: box.more,
+    practice: box.mode === "practice", rows, asOf, checkedAt: box.checkedAt, more: uncheckedMail(box),
     held: actionableHolds(box).length, decisions: rows.filter((row) => row.focus === "check").length,
     headline: best ? money(best.check.calculated_total) + " · " + label(best.dealer) :
       asOf ? "No verified cash prices yet" : "Recheck prices in Compare",

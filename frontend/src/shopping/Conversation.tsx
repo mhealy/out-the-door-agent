@@ -18,10 +18,10 @@ import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
 import { PriceReview } from "./PriceReview";
 import { correctable, decide, inspect, newestSection, type Decision, type Reading } from "./review";
-import type { IncomingMail, Outgoing, Thread } from "./schema";
+import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import {
-  awaiting, declined, draftFor, latest, mailbox, markAside, matchingCar, pending,
+  awaiting, concerns, declined, draftFor, latest, mailbox, markAside, matchingCar, pending,
   sendBlock, setDecision, submitted, unresolved,
 } from "./workflow";
 
@@ -211,7 +211,8 @@ export function Conversation(props: Props) {
   const done = practice && sent.length >= 2;
   const ready = !mail && latest(thread)?.decision === "applied";
   const saved = ready ? savedPrice(thread, props.summary) : undefined;
-  const needsCheck = box.mode === "connected" && (!box.cursor || box.more);
+  const needsCheck = uncheckedMail(box);
+  const held = concerns(box, thread).length > 0;
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
   const wait = props.busy || busy;
@@ -259,7 +260,11 @@ export function Conversation(props: Props) {
           <button className="text-btn" onClick={() => void local.refetch()}>Check again</button>
           <button className="text-btn" onClick={() => show("aside")}>Keep current terms</button>
         </div> : <Pending>Checking this reply…</Pending>
-      : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
+      : needsCheck || held ? <section className="mail-focus stack is-held">
+        <h3>{needsCheck ? "Check remaining mail" : "Price on hold"}</h3>
+        <p>{needsCheck ? "Later messages can change the offer. Finish checking your inbox first." :
+          "A held message could affect this offer. Check the sender and terms before using the saved price."}</p>
+      </section> : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
       : saved ? <section className="mail-focus stack is-ready">
         <span className="mail-eyebrow"><Check size={16}/>Reviewed by you</span>
         <div className="mail-amount"><strong>{money(saved.entry.check.calculated_total)}</strong><span>Saved cash total</span></div>

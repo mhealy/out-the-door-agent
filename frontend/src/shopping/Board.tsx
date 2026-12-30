@@ -4,10 +4,10 @@ import {
   ArrowRight, ChevronRight, CircleAlert, Columns3, Inbox, LockKeyhole, MailCheck,
   MailPlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Square, Unplug,
 } from "lucide-react";
-import { Alert, Modal, money } from "../garage/ui";
+import { Alert, dateTimeText, Modal, money } from "../garage/ui";
 import type { Plan } from "../garage/model";
 import type { Report } from "../garage/api";
-import type { Thread } from "./schema";
+import { uncheckedMail, type Thread } from "./schema";
 import type { Decision } from "./review";
 import { cashSummary, draftQueue, needsAttention, nextDecision, sellerStatus, type CashSummary } from "./attention";
 import { DraftReview } from "./DraftReview";
@@ -15,7 +15,7 @@ import { DealerBrief } from "./DealerBrief";
 import { buildBrief } from "./brief";
 import { useReadings } from "./useReadings";
 import {
-  actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar,
+  actionableHolds, awaiting, changeBox, closeSeller, mailbox, markWithdrawn, matchingCar,
   pause, pending, resume, stop, unresolved,
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
@@ -152,7 +152,10 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         reportNotice(batchText(batch));
         setRescan(false);
       } catch (error) {
-        if (error instanceof MailError && error.code === "mailbox_changed") setRescan(true);
+        if (error instanceof MailError && error.code === "mailbox_changed") {
+          setRescan(true);
+          if (!box.more) await save(changeBox(plan, { more: true }));
+        }
         if (error instanceof MailError && error.code === "owner_required") setConnection(undefined);
         throw error;
       }
@@ -175,6 +178,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
           <p>{practice ? "Practice · No real email" : connected ? locked ? "Mailbox locked" : connection?.canSend ?
             "Connected · Approval required" : "Connected · Read only" : box.mode === "copy" ? "Restored mail history" :
               "Saved emails & drafts"} · ZIP {box.zip}</p>
+          {box.checkedAt && <p>Last check {dateTimeText(box.checkedAt)}</p>}
         </div>
       </div>
       <div className="button-line">
@@ -198,7 +202,11 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     </p>}
     {box.phase === "paused" && <p className="mail-warning">Outreach is paused for all dealers. You can still review incoming mail.</p>}
     {unsynced && <Alert>Mail saved. A contact stop is saved only in this browser. Unlock to retry syncing it to the server.</Alert>}
-    {connected && api && (!box.cursor || box.more) && <p className="mail-warning">Check {box.more ? "the rest of your mail" : "your mailbox"} before sending a message.</p>}
+    {uncheckedMail(box) && <p className="mail-warning">
+      {box.mode === "copy" ? "This backup was made before all mail was checked. Finish checking in the original browser."
+        : (locked ? "Unlock and check " : "Check ") + (box.more ? "the rest of your mail" : "your mailbox") +
+          " before relying on prices or sending a message."}
+    </p>}
     {held.length > 0 && <div className="mail-warning mail-hold">
       <span><CircleAlert size={17}/> {held.length === 1 ? "One message needs a closer look." : held.length + " messages need a closer look."}</span>
       <button className="btn ghost" onClick={() => present("held")}>Review held mail</button>

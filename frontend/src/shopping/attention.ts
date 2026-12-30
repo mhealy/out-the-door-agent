@@ -4,8 +4,8 @@ import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
 import { decide, evidence, namesStock, newestSection, type Decision, type Reading } from "./review";
-import type { Thread } from "./schema";
-import { awaiting, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
+import { uncheckedMail, type Thread } from "./schema";
+import { awaiting, concerns, declined, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved } from "./workflow";
 
 export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: string[]) {
   const ranked = (checks ?? []).flatMap((check) => {
@@ -60,6 +60,9 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision) {
   if (thread.withdrawn) return "Retired";
   if (!matchingCar(plan, thread)) return "Check listing";
   if (thread.optedOut) return "Contact stopped";
+  const box = mailbox(plan);
+  if (uncheckedMail(box)) return "Check remaining mail";
+  if (concerns(box, thread).length) return "Review held mail";
   if (awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "hold") return "Check terms";
@@ -85,7 +88,7 @@ export type DraftItem = {
 // together. Never queue speculative final asks, withdrawn cars or commitments.
 export function draftQueue(plan: Plan, readings: (Reading | undefined)[]): DraftItem[] {
   const box = mailbox(plan);
-  if (box.mode === "connected" && !box.cursor || box.threads.some(unresolved)) return [];
+  if (uncheckedMail(box) || box.threads.some(unresolved)) return [];
   return box.threads.flatMap((thread): DraftItem[] => {
     const { listingId } = thread;
     if (sendBlock(plan, thread)) return [];

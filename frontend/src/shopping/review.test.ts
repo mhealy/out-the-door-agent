@@ -59,6 +59,16 @@ it("rejects an old check even when its message, dealer and all numbers still mat
   expect(() => keepPrice(plan, thread.listingId, stale)).toThrow();
 });
 
+it("will not apply a price from an earlier page of a mailbox with newer items waiting", () => {
+  const { plan, thread, mail } = exercise();
+  const firstPage = { ...plan, shopping: { ...plan.shopping!, more: true } };
+  const check = reading(thread, mail);
+  expect(decide(firstPage, thread, check).kind).toBe("hold");
+  expect(correctable(firstPage, thread, check)).toBe(false);
+  expect(() => keepPrice(firstPage, thread.listingId, check)).toThrow();
+});
+
+
 it("keeps manual corrections for a specific current vehicle with a written price", () => {
   const { plan, thread, mail } = exercise();
   const check = reading(thread, mail);

@@ -7,7 +7,7 @@ import { needsOnlyReview, readReport, type Check } from "../garage/review";
 import { request } from "../garage/transport";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
-import type { Thread, IncomingMail } from "./schema";
+import { uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { changeThread, concerns, getThread, mailbox, matchingCar, pending } from "./workflow";
 
 export type Reading = {
@@ -84,6 +84,9 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     kind: "withdrawn", title: "This offer may be gone",
     reason: "Check the dealer’s words. If this car sold or the price was withdrawn, end contact and retire the price.",
   };
+  if (uncheckedMail(box)) return hold("Check the remaining mail", box.mode === "copy"
+    ? "This backup was made before all mail was checked. Use the original browser to finish."
+    : "Later replies can change this price. Finish checking your inbox first.");
   if (concerns(box, thread).length) return hold("Review held mail", "Check the address and the newest terms first.");
   if (mail.alternative || mail.attachments) return hold("Check the original email", mail.alternative
     ? "The HTML and plain text differ. Check both versions before relying on this price."

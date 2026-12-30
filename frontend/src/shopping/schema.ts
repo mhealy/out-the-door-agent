@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Plan } from "../garage/model";
+import { mentionedReferences } from "../garage/vehicleReference";
 
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
 const domain = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
@@ -91,16 +92,33 @@ export type Outgoing = z.infer<typeof outgoing>;
 export type Held = z.infer<typeof heldSchema>;
 export type Draft = z.infer<typeof draftSchema>;
 
+export function uncheckedMail(box: Shopping) {
+  return !!box.more || ((box.mode === "connected" || box.mode === "copy") && !box.cursor);
+}
+
+// A stock number is grounds to pause for review, never permission to file
+// or send. Cache one scan per immutable message, not per saved vehicle.
+const references = new WeakMap<IncomingMail, string[]>();
+
+export function mailReferences(message: IncomingMail) {
+  const cached = references.get(message);
+  if (cached) return cached;
+  const refs = mentionedReferences([message.subject, message.body, message.alternative].join("\n"));
+  references.set(message, refs);
+  return refs;
+}
+
 export function relatedMail(message: IncomingMail, thread: Thread) {
   const address = thread.recipient.toLowerCase();
   return message.sender.toLowerCase() === address || message.replyTo?.toLowerCase() === address ||
-    !!message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo);
+    !!message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo) ||
+    mailReferences(message).includes(thread.reference);
 }
 
 export function holdPrice(plan: Plan, id: string) {
   const box = plan.shopping;
   const thread = box?.threads.find((item) => item.listingId === id);
   if (!thread || !box) return false;
-  return !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
-    box.held.some(({ message, dismissed }) => !dismissed && relatedMail(message, thread));
+  return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
+    box.held.some(({ message, dismissed, reason }) => !dismissed && (reason === "unreadable" || relatedMail(message, thread)));
 }

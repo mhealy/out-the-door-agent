@@ -153,9 +153,47 @@ describe("one purchase, one dedicated mailbox", () => {
       expect(reviewOffers(batch.plan)[0].quote?.reviewed).toBe(false);
       expect(holdPrice(dismissHeld(batch.plan, mail.id), "west")).toBe(false);
     }
-    const stranger = capture(prior, [letter({ sender: "other@unrelated.example" })]);
+    const stranger = capture(prior, [letter({ sender: "other@unrelated.example", subject: "News", body: "Stock sale this week." })]);
     expect(holdPrice(stranger.plan, "west")).toBe(false);
   });
+
+it("holds prices until the last mailbox batch and clearance of any unreadable item", () => {
+    const plan = setup("connected");
+    const waiting: Plan = { ...plan, shopping: { ...plan.shopping!, cursor: { uid: 12, validity: 5 }, more: true } };
+    const caughtUp = { ...waiting, shopping: { ...waiting.shopping!, more: false } };
+    const bad = letter({ sender: "", subject: "Open the original", body: "" });
+    const unknown = capture(caughtUp, [bad]).plan;
+    for (const held of [waiting, unknown]) {
+      expect(holdPrice(held, "west")).toBe(true);
+      expect(reviewOffers(held)[0].quote?.reviewed).toBe(false);
+      expect(held.listings[0].offer.quote?.reviewed).toBe(true);
+      expect(() => send(held)).toThrow();
+      expect(holdPrice(readBackup(backup(held)), "west")).toBe(true);
+    }
+    expect(holdPrice(caughtUp, "west")).toBe(false);
+    expect(holdPrice(dismissHeld(unknown, bad.id), "west")).toBe(false);
+  });
+
+  it("a stranger naming the exact stock pauses its price and outreach pending review, never routes mail", () => {
+    const original = setup();
+    const other = { ...listing, dealer: "East", offer: { ...listing.offer, id: "east", reference: "QT-170" } };
+    const both = addContact({ ...original, listings: [listing, other] }, "east", "east@dealer.example");
+    for (const patch of [
+      { body: "We sold stock QT-17 just now." }, { subject: "Stock #QT-17 unavailable" },
+      { alternative: "Stock QT-17 now requires our financing" },
+    ]) {
+      const update = letter({ sender: "rep@elsewhere.example", subject: "Update", body: "Please call", ...patch });
+      const { plan, held } = capture(both, [update]);
+      expect(held).toBe(1);
+      expect(thread(plan).messages).toEqual([]);
+      expect(thread(plan).recipient).toBe(seller);
+      expect(holdPrice(plan, "west")).toBe(true);
+      expect(holdPrice(plan, "east")).toBe(false);
+      expect(() => send(plan)).toThrow();
+      expect(holdPrice(dismissHeld(plan, update.id), "west")).toBe(false);
+    }
+  });
+
 
   it("lets a buyer link a verified salesperson without changing the saved recipient, evidence or accepted quote", () => {
     const prior = setup();

@@ -1,6 +1,6 @@
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
-import { holdPrice } from "../shopping/schema";
+import { holdPrice, uncheckedMail } from "../shopping/schema";
 import { portable } from "./edition";
 import { useAction } from "./actions";
 import { clearReminder } from "./pendingReplies";
@@ -25,7 +25,8 @@ export function ReplyReminder() {
     return <section className="reply-reminder" aria-label="Shopping inbox update">
       <Inbox size={24}/>
       <div>
-        <h2>{withdrawn ? "Offer withdrawn" : "Check the latest dealer reply"}</h2>
+        <h2>{withdrawn ? "Offer withdrawn" : plan.shopping && uncheckedMail(plan.shopping)
+          ? "Check remaining mail" : "Check the latest dealer reply"}</h2>
         <p><strong>{entry.dealer}</strong> · {replyReference(entry)} is out of the ranking.
           {withdrawn ? " The prior price is kept for reference." : " Your saved figures haven’t changed."}</p>
         {!portable && <Link className="text-btn screen-only" to={"/inbox?plan=" + plan.id + "&offer=" + id}>

@@ -183,6 +183,32 @@ test("correct a missing fee on the original reply, recheck the evidence, then ex
   await expect(page.locator(".mail-event .mail-letter")).toHaveText(unfamiliarFee + "\n" + noConditions);
 });
 
+test("a second salesperson mentioning the stock pauses the ranking even before the sender is verified", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, unfamiliarFee.replace("County permit fee 175", "Dealer fee $175") + "\n" + noConditions);
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
+  await click(page, "Add reply");
+  const text = "From: manager@dealer.example\r\nTo: buyer@inbox.example\r\nSubject: Availability\r\n\r\n" +
+    "Sorry, stock AJ543 just sold.";
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "changed.eml", mimeType: "message/rfc822", buffer: Buffer.from(text),
+  });
+  await expect(open(page, "Porter")).toContainText("Review held mail");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,600");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await expect(page.getByRole("button", { name: "Review final ask" })).toHaveCount(0);
+  await click(page, "Review held mail");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "File for review");
+  await expect(page.getByText("This offer may be gone")).toBeVisible();
+  await expect(page.locator(".mail-party")).toContainText("AJ543@dealer.example");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,600");
+});
+
+
 test("price approval never carries into the next comparison day", async ({ page }) => {
   await page.clock.install({ time: new Date("2028-04-09T23:58:00Z") });
   await start(page);

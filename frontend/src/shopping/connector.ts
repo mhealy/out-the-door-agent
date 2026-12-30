@@ -156,7 +156,9 @@ export function privateMailbox(original: Plan, key: string) {
         subject: "Message " + result.cursor.validity + " / " + item.uid + " · Check in your mail app",
       });
     }
-    if (result.cursor.uid < last) throw new MailError("malformed");
+    if (result.cursor.uid < last || (result.more && result.cursor.uid === (current?.uid ?? 0))) {
+      throw new MailError("malformed");
+    }
     const batch = capture(plan, incoming);
     return { ...batch, files, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
   }
@@ -259,4 +261,34 @@ export function privateMailbox(original: Plan, key: string) {
     status: () => post("status", account, status),
     control, syncStops, check, reopen, prepare, submit, reconcile,
   };
+}
+
+export const maxBatches = 5;
+
+export async function checkBatches(plan: Plan, { read, restart, save, progress, signal }: {
+  read: PrivateMailbox["check"];
+  restart: boolean;
+  save: (next: Plan, files?: FileBatch, previous?: Plan) => Promise<Plan>;
+  progress: (pages: number) => void;
+  signal: AbortSignal;
+}) {
+  // Persist an unfinished check *before* reading. If a tab is closed, the
+  // last durable cursor survives and prices stay on hold until caught up.
+  const box = mailbox(plan);
+  if (!signal.aborted && box.cursor && !box.more) {
+    plan = await save(changeBox(plan, { more: true }));
+  }
+  const counts = { added: 0, duplicates: 0, held: 0, pages: 0 };
+  while (!signal.aborted && counts.pages < maxBatches) {
+    const batch = await read(plan, restart && !counts.pages);
+    // Commit each whole batch before asking for more. This also lets a
+    // local opt-out reach the server before the next read.
+    plan = await save(batch.plan, batch.files, plan);
+    counts.added += batch.added;
+    counts.held += batch.held;
+    counts.duplicates += batch.duplicates;
+    progress(++counts.pages);
+    if (!mailbox(plan).more) break;
+  }
+  return { ...counts, more: !!mailbox(plan).more };
 }

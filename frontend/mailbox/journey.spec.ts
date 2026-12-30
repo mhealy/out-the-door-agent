@@ -158,8 +158,33 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await expect(dialog(phone).getByRole("checkbox")).not.toBeChecked();
   await expect(button(phone, "Approve and send")).toBeDisabled();
   await button(phone, "Close").click();
+  const positions: number[] = [];
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  const filter = "**/api/shopping/check";
+  await phone.route(filter, async (route) => {
+    positions.push(route.request().postDataJSON().cursor.uid);
+    const response = await route.fetch();
+    if (positions.length === 1) await blocked;
+    await route.fulfill({ response });
+  });
   await button(phone, "Check mail").click();
+  try {
+    await expect(phone.locator(".mail-comparison")).not.toContainText("$30,500");
+    await button(phone, "Stop after this batch").click({ timeout: 4000 });
+  } finally { release(); }
+  await expect(button(phone, "Check next batch")).toBeEnabled();
+  await expect(phone.getByRole("status").filter({ hasText: "12 duplicates skipped" })).toBeVisible();
+  expect(positions).toEqual([4]);
+  await phone.reload();
+  await expect(phone.locator(".mail-comparison")).not.toContainText("$30,500");
+  await unlock(phone);
+  await button(phone, "Check next batch").click();
   await expect(thread(phone, "Bay")).toContainText("Check attachments");
+  await expect(phone.getByRole("status").filter({ hasText: "1 new reply · 12 duplicates skipped" })).toBeVisible();
+  expect(positions).toEqual([4, 16, 28]);
+  await phone.unroute(filter);
+  await expect(phone.locator(".mail-comparison")).toContainText("$30,500");
   await thread(phone, "Bay").click();
   await expect(phone.locator("main")).toContainText("Accepted message 5");
   await expect(thread(phone, "Birch")).toContainText("Draft ready");

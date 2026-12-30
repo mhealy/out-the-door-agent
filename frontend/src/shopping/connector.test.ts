@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { blankListing, blankPlan, type Plan } from "../garage/model";
-import { privateMailbox } from "./connector";
+import { checkBatches, privateMailbox } from "./connector";
 import { addContact, beginShopping, capture, draftFor, getThread, matchHeld, pause } from "./workflow";
 
 const owner = "buyer@shopping.example";
@@ -21,6 +21,72 @@ function setup() {
 
 const ok = (value: unknown) => ({ ok: true, json: async () => value });
 afterEach(() => vi.unstubAllGlobals());
+
+function runCheck(plan = setup(), restart = false) {
+  const abort = new AbortController();
+  const updates: Plan[] = [];
+  const save = vi.fn(async (next: Plan) => {
+    const saved = { ...next, revision: next.revision + 1 };
+    updates.push(saved);
+    return saved;
+  });
+  const progress = vi.fn();
+  const read = privateMailbox(plan, key).check;
+  const run = () => checkBatches(plan, { read, restart, signal: abort.signal, save, progress });
+  return { run, updates, save, progress, abort };
+}
+
+it("limits one check to five pages, including empty UID windows, and persists the last good position", async () => {
+  let uid = 20;
+  const mock = vi.fn(async () => ok({ messages: [], cursor: { ...cursor, uid: ++uid }, more: true }));
+  vi.stubGlobal("fetch", mock);
+  const check = runCheck();
+  expect(await check.run()).toMatchObject({ pages: 5, more: true });
+  expect(check.updates.map((p) => [p.shopping!.cursor!.uid, p.revision, p.shopping!.more]))
+    .toEqual([20, 21, 22, 23, 24, 25].map((value, i) => [value, i + 1, true]));
+  expect(mock).toHaveBeenCalledTimes(5);
+  expect(check.progress).toHaveBeenCalledTimes(5);
+});
+
+it("a failed second save cannot skip a page and a restart only affects the first read", async () => {
+  const pages = [10, 15, 16].map((uid) => ok({ messages: [], cursor: { validity: 9, uid }, more: true }));
+  const mock = vi.fn().mockImplementation(async () => pages.shift());
+  vi.stubGlobal("fetch", mock);
+  const plan = setup();
+  plan.shopping!.more = true;
+  const check = runCheck(plan, true);
+  check.save.mockImplementationOnce(async (next) => { check.updates.push(next); return next; })
+    .mockRejectedValueOnce(new Error("Out of space"));
+  await expect(check.run()).rejects.toThrow("Out of space");
+  expect(check.updates.map((p) => p.shopping!.cursor!.uid)).toEqual([10]);
+  expect(check.updates[0].shopping!.more).toBe(true);
+  expect(mock.mock.calls.map(([, config]) => JSON.parse(config.body).cursor)).toEqual([undefined, { validity: 9, uid: 10 }]);
+});
+
+it("a stalled or unavailable provider leaves the old cursor and the incomplete flag in place", async () => {
+  const mock = vi.fn().mockResolvedValueOnce(ok({ messages: [], cursor, more: true }))
+    .mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("fetch", mock);
+  const check = runCheck();
+  await expect(check.run()).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(check.updates.map((p) => p.shopping!.cursor)).toEqual([cursor]);
+  expect(check.updates[0].shopping!.more).toBe(true);
+  const next = runCheck(check.updates[0]);
+  await expect(next.run()).rejects.toThrow();
+  expect(next.updates).toHaveLength(0);
+  expect(mock).toHaveBeenCalledTimes(2);
+});
+
+it("stopping while saving prevents any further read", async () => {
+  const mock = vi.fn().mockResolvedValue(ok({ messages: [], cursor: { ...cursor, uid: 25 }, more: true }));
+  vi.stubGlobal("fetch", mock);
+  const query = runCheck();
+  query.progress.mockImplementationOnce(() => query.abort.abort());
+  expect(await query.run()).toMatchObject({ pages: 1, more: true });
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(query.updates.at(-1)?.shopping?.cursor?.uid).toBe(25);
+});
 
 it("keeps outreach paused on pairing and records dealer opt-outs before new approvals", async () => {
   const plan = pause(capture(setup(), [{

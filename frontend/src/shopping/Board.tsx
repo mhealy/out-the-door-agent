@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight, ChevronRight, CircleAlert, Columns3, Inbox, LockKeyhole, MailCheck,
@@ -15,11 +15,11 @@ import { DealerBrief } from "./DealerBrief";
 import { buildBrief } from "./brief";
 import { useReadings } from "./useReadings";
 import {
-  actionableHolds, awaiting, changeBox, closeSeller, mailbox, markWithdrawn, matchingCar,
+  actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar,
   pause, pending, resume, stop, unresolved,
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
-import { type Command, type PrivateMailbox, type Save, MailError, withControls } from "./connector";
+import { type Command, type PrivateMailbox, type Save, checkBatches, MailError, maxBatches, withControls } from "./connector";
 import { Conversation } from "./Conversation";
 import type { FileBatch } from "./documents";
 import { useMailTask } from "./tasks";
@@ -90,6 +90,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const [notice, reportNotice] = useState("");
   const [rescan, setRescan] = useState(false);
   const [unsynced, setUnsynced] = useState(false);
+  const checking = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<{ page: number; stopping?: boolean }>();
+  useEffect(() => () => checking.current?.abort(), []);
   const { error, setError, run, busy } = useMailTask();
   const held = actionableHolds(box);
   const attention = threads.filter((t) => needsAttention(plan, t)).length;
@@ -132,15 +135,17 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     });
   }
 
-  async function saveIncoming(next: Plan, incoming?: FileBatch) {
+  async function saveIncoming(next: Plan, incoming?: FileBatch, previous = plan) {
     // Keep the evidence and local stop even if the server is unavailable.
     const saved = await save(next);
     if (incoming?.size) stage(incoming);
-    if (api && mailbox(saved).threads.some((t) => t.closed && !threads.find((prior) => prior.listingId === t.listingId)?.closed)) {
+    if (api && mailbox(saved).threads.some((t) => t.closed &&
+      !mailbox(previous).threads.find((prior) => prior.listingId === t.listingId)?.closed)) {
       try {
         await api.syncStops(saved, await api.status());
       } catch {
         setUnsynced(true);
+        checking.current?.abort();
         lock();
       }
     }
@@ -150,20 +155,33 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   function checkMail() {
     void run(async () => {
       if (!api) return;
+      const controller = new AbortController();
+      checking.current = controller;
+      reportNotice("");
       try {
         const status = await api.syncStops(plan, await api.status());
-        const batch = await api.check(withControls(plan, status), rescan);
+        if (controller.signal.aborted) return;
         setConnection({ api, canSend: status.send_enabled });
-        await saveIncoming(batch.plan, batch.files);
-        reportNotice(batchText(batch));
-        setRescan(false);
+        let page = 0;
+        const result = await checkBatches(withControls(plan, status), {
+          signal: controller.signal, restart: rescan, save: saveIncoming,
+          read: (current, restart) => {
+            setProgress({ page: ++page });
+            return api.check(current, restart);
+          },
+          progress: () => setRescan(false),
+        });
+        const counts = batchText(result);
+        reportNotice(result.more
+          ? (result.added + result.held + result.duplicates ? counts + ". " : "") + "More mail to check."
+          : counts);
       } catch (error) {
-        if (error instanceof MailError && error.code === "mailbox_changed") {
-          setRescan(true);
-          if (!box.more) await save(changeBox(plan, { more: true }));
-        }
+        if (error instanceof MailError && error.code === "mailbox_changed") setRescan(true);
         if (error instanceof MailError && error.code === "owner_required") lock();
         throw error;
+      } finally {
+        checking.current = null;
+        setProgress(undefined);
       }
     });
   }
@@ -215,10 +233,17 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     </p>}
     {held.length > 0 && <div className="mail-warning mail-hold">
       <span><CircleAlert size={17}/> {held.length === 1 ? "One message needs a closer look." : held.length + " messages need a closer look."}</span>
-      <button className="btn ghost" onClick={() => present("held")}>Review held mail</button>
+      <button className="btn ghost" disabled={busy} onClick={() => present("held")}>Review held mail</button>
     </div>}
     {!!error && !panel && <Alert>{error}</Alert>}
-    {busy && !panel && <p role="status" className="hint">Updating your inbox…</p>}
+    {busy && !panel && (progress ? <div className="button-line">
+      <span role="status" className="hint">{progress.stopping ? "Finishing this batch…" :
+        "Checking mail · Batch " + progress.page + " of up to " + maxBatches}</span>
+      {progress.page < maxBatches && !progress.stopping && <button className="text-btn" onClick={() => {
+        checking.current?.abort();
+        setProgress({ ...progress, stopping: true });
+      }}>Stop after this batch</button>}
+    </div> : <p role="status" className="hint">Updating your inbox…</p>)}
     {notice && <div className="mail-toast" role="status">{notice}</div>}
     {!open ? <section className="mail-card mail-empty stack">
       <div className="mail-symbol"><MailPlus/></div>

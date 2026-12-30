@@ -52,7 +52,12 @@ def reply_to(accepted, imap, smtp):
             subtype="plain",
             filename="private-buyer-worksheet.txt",
         )
-        imap.messages[number] = response.as_bytes()
+        # Two pages of duplicate deliveries followed by a new price.
+        # The browser should be able to stop and then resume at the first
+        # unsaved UID, without asking the buyer to open each page.
+        for uid in range(number, number + 24):
+            imap.messages[uid] = imap.messages[4]
+        imap.messages[number + 24] = response.as_bytes()
         return
     else:
         response.set_content(f"Accepted message {number}. Please allow one day.")

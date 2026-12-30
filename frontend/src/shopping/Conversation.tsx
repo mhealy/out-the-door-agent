@@ -81,8 +81,9 @@ type Props = {
   files: FileBatch; saveIncoming: Save;
 };
 
-function VerifySubmission({ api, thread, save, plan, notice }: Props) {
-  const { run, busy, error } = useMailTask();
+function VerifySubmission({ api, thread, save, plan, notice, busy: updating }: Props) {
+  const { run, busy: saving, error } = useMailTask();
+  const busy = updating || saving;
   const [choice, choose] = useState<Resolution>();
   const entry = unresolved(thread)!;
   const reconcile = (decision?: Resolution) => void run(async () => {

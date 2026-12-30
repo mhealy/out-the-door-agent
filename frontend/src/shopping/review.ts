@@ -2,6 +2,7 @@ import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, t
 import { anchors } from "../garage/source";
 import { matchesWrittenLines } from "../garage/writtenLines";
 import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
+import { findDetails, removeDetails } from "../garage/privacy";
 import { readQuote } from "../garage/quoteReader";
 import { needsOnlyReview, readReport, type Check } from "../garage/review";
 import { request } from "../garage/transport";
@@ -34,9 +35,26 @@ export function evidence(mail: IncomingMail, section = false) {
   return (mail.subject ? mail.subject + "\n\n" : "") + body;
 }
 
-export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, ai = false): Promise<Reading> {
-  const draft = await readQuote(evidence(mail, section), ai ? "openai" : "local", signal);
-  const result = await checkFigures(thread, draft.quote, signal);
+export function aiPreview(source: string) {
+  const details = findDetails(source);
+  try {
+    return { count: details.length, text: removeDetails(source, details) };
+  } catch {
+    // Replacement labels may exceed the input limit. Never retry with raw mail.
+    return null;
+  }
+}
+
+export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, shared?: string): Promise<Reading> {
+  const source = evidence(mail, section);
+  const ai = shared !== undefined;
+  if (ai && (!shared || shared !== aiPreview(source)?.text)) {
+    throw new Error("The reply changed. Check the text again before sharing.");
+  }
+  const draft = await readQuote(shared ?? source, ai ? "openai" : "local", signal);
+  // A model can suggest figures from the approved excerpt only. Re-run the
+  // normal comparison against the complete source for this selected reply.
+  const result = await checkFigures(thread, { ...draft.quote, source }, signal);
   return { id: mail.id, reference: draft.reference, section, ai, ...result };
 }
 

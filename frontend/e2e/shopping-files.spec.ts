@@ -79,6 +79,9 @@ test("a buyer can read a PDF from an email locally and checks it with the cover 
   await expect(page.locator(".mail-focus")).toContainText("Attachment text checked by you");
   await expect(page.locator(".mail-focus")).toContainText(cover);
   await click(page, "Review follow-up");
+  await modal.getByText("Read the reply behind this draft", { exact: true }).click();
+  await expect(modal.locator(".mail-proof")).toContainText("Sales tax $1,875");
+  await expect(modal.locator(".mail-proof")).toContainText(cover);
   await expect(modal.getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/i);
 });
 
@@ -175,6 +178,7 @@ test("keep the extra terms in multipart email and never send a shorter version f
   expect(bodies.length).toBeGreaterThan(0);
   expect(bodies.every((value) => value.includes(term) && !value.includes("openai"))).toBe(true);
   await click(page, "Review follow-up");
+  await expect(dialog(page).locator(".mail-proof")).toContainText(term);
   await expect(dialog(page).getByRole("textbox", { name: "Message", exact: true })).toHaveValue(/without dealer financing/);
 });
 
@@ -190,6 +194,52 @@ test("two incompatible prices stay visible and held with no choice to select a c
   await expect(page.locator(".mail-comparison")).toContainText("No current cash");
   await page.reload();
   await expect(page.locator(".mail-focus")).toContainText("Check both versions");
+});
+
+
+test("a second reading previews exactly one scrubbed text and checks the result against the full original", async ({ page }) => {
+  const shared: Record<string, unknown>[] = [];
+  const checks: string[] = [];
+  // Intercept every price reading. The synthetic 'AI' response is generated
+  // with the same local reader, with a changed source checked at the boundary.
+  await page.route("**/api/capabilities", (route) => route.fulfill({ json: { demo_mode: "sample", ai_available: true } }));
+  await page.route("**/buyer/read", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.mode === "openai") shared.push(body);
+    const response = await route.fetch({ postData: { text: body.text, mode: "local" } });
+    await route.fulfill({ response });
+  });
+  page.on("request", (r) => {
+    if (r.url().endsWith("/buyer/compare")) checks.push(r.postData() ?? "");
+  });
+  await start(page);
+  const cover = "This price is only available with dealer financing.\nSigned by dealer@reply.example (602) 555-0108";
+  await receive(page, cover.replace("\n", "\r\n"), Buffer.from(quote));
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · TXT");
+  await dialog(page).getByRole("checkbox", { name: /I checked every attachment/i }).check();
+  await click(page, "Save checked text");
+  await page.getByText("Get a second reading with AI", { exact: true }).click();
+  const preview = page.getByRole("region", { name: "Text to share with OpenAI" });
+  await expect(preview).toBeVisible();
+  const text = await preview.innerText();
+  expect(text).toContain("Written price for AJ543");
+  expect(text).toContain("$32,400");
+  expect(text).toContain("only available with dealer financing");
+  expect(text).toMatch(/\[email removed\].*\[phone removed\]/);
+  expect(text).not.toMatch(/@|555-0108|do-not-share/);
+  expect(shared).toEqual([]);
+  checks.length = 0;
+  await click(page, "Share this text with OpenAI");
+  await expect(page.locator(".mail-focus")).toContainText("AI reading");
+  expect(shared).toEqual([{ mode: "openai", text }]);
+  expect(checks.some((value) => value.includes("dealer@reply.example") && value.includes("$32,400"))).toBe(true);
+  await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
+  await expect(page.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
+  await expect(page.locator(".mail-focus")).not.toContainText("AI reading");
+  expect(shared).toHaveLength(1);
 });
 
 

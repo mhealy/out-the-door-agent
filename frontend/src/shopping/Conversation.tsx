@@ -21,7 +21,7 @@ import type { PrivateMailbox, Resolution, Save } from "./connector";
 import { versionsPending } from "./versions";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
-import { correctable, decide, evidence, inspect, newestSection, type Decision, type Reading } from "./review";
+import { aiPreview, correctable, decide, evidence, inspect, newestSection, type Decision, type Reading } from "./review";
 import { uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import {
@@ -120,9 +120,11 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
   plan: Plan; thread: Thread; summary: CashSummary;
   result: Decision; reading: Reading; mail: IncomingMail; action: React.ReactNode; earlier: React.ReactNode;
   review: () => void; correct: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
-  ai: boolean; askAI: () => void; busy: boolean;
+  ai: boolean; askAI: (shared: string) => void; busy: boolean;
 }) {
   const ready = result.kind === "review";
+  const canShare = ai && !reading.ai && result.kind === "clarify";
+  const preview = canShare && aiPreview(reading.quote.source);
   const lead = result.kind === "clarify" ? leadFor(plan, thread, reading, summary.best) : null;
   const change = ready ? priceChange(plan, thread, reading) : null;
   const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
@@ -174,10 +176,15 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
     {!reading.section && !mail.alternative && newestSection(mail.body) && <button disabled={busy} className="text-btn" onClick={isolate}>
       Check only the top reply
     </button>}
-    {!ready && !earlier && ai && !reading.ai && <details className="mail-proof">
+    {canShare && <details className="mail-proof" key={mail.id + (reading.section ? "-top" : "")}>
       <summary>Get a second reading with AI</summary>
-      <p>Only use this if the text is safe to share. The displayed message text and subject go to OpenAI. This can incur API charges. No sending permission is granted.</p>
-      <button disabled={busy} className="text-btn" onClick={askAI}><Sparkles/>Share this text with OpenAI</button>
+      {preview ? <div className="stack">
+        <p>Review the exact text below. Sharing it with OpenAI can incur API charges. No email will be sent.</p>
+        <p className="hint">{preview.count > 0 && ("Removed " + preview.count + (preview.count === 1 ? " possible personal detail. " : " possible personal details. "))}
+          Check for names, addresses and other private information. The original stays in your purchase for price checks.</p>
+        <div className="mail-letter" tabIndex={0} role="region" aria-label="Text to share with OpenAI">{preview.text}</div>
+        <button disabled={busy} className="text-btn" onClick={() => askAI(preview.text)}><Sparkles/>Share this text with OpenAI</button>
+      </div> : <p>This message is too long after removing possible personal details. No text has been shared.</p>}
     </details>}
     {reading.ai && <button className="text-btn" onClick={complete}>Return to the rule-based check</button>}
   </div>;
@@ -266,8 +273,8 @@ export function Conversation(props: Props) {
           correct={() => { setProof(reading); show("edit"); }} retire={() => props.end(true)}
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
           complete={() => { setModel(undefined); setSection(undefined); }}
-          ai={!practice && !!capabilities.data?.ai_available} askAI={() => void run(async () => {
-            setModel(await inspect(thread, mail, new AbortController().signal, isolated, true));
+          ai={!practice && !!capabilities.data?.ai_available} askAI={(shared) => void run(async () => {
+            setModel(await inspect(thread, mail, new AbortController().signal, isolated, shared));
           })}/>
         : local.error ? <div className="stack">
           <Alert>Couldn’t verify this reading. The original is saved. This price stays out of Compare.</Alert>

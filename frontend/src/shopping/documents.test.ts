@@ -4,7 +4,7 @@ import { backup, readBackup } from "../garage/library";
 import { readEmail } from "../garage/mailReader";
 import { importMail } from "./email";
 import { addContact, beginShopping, capture, checkVersions, getThread, holdPrice, pending, reviewFiles, sendBlock } from "./workflow";
-import { evidence, newestSection } from "./review";
+import { aiPreview, evidence, newestSection } from "./review";
 import type { FileBatch } from "./documents";
 
 const owner = "buy@inbox.example";
@@ -91,6 +91,17 @@ it("offers only a matching current section when both versions have fully quoted 
   for (const alternative of [mail.alternative + "\nOnly with dealer financing.", "Different amount\nOn Thu, A wrote:\n> Prior price."]) {
     expect(() => checkVersions(capture(base, [{ ...mail, alternative }]).plan, "car", mail.id)).toThrow();
   }
+});
+
+
+it("prepares a preview with common contact details removed for a second reading and never falls back to raw mail on overflow", () => {
+  const source = "Stock AJ543. ZIP 85004.\nSales tax $1,875.00\nCall 602 555 0110 or test@dealer.example. SSN: 000-00-0000";
+  expect(aiPreview(source)).toEqual({
+    count: 3,
+    text: "Stock AJ543. ZIP 85004.\nSales tax $1,875.00\nCall [phone removed] or [email removed]. SSN: [SSN removed]",
+  });
+  expect(aiPreview(transcript)).toEqual({ count: 0, text: transcript });
+  expect(aiPreview("a@b.co ".repeat(2400))).toBeNull();
 });
 
 

@@ -4,6 +4,7 @@ import { download } from "../garage/library";
 import type { Plan } from "../garage/model";
 import { Alert, CopyButton, Modal } from "../garage/ui";
 import type { Preview, PrivateMailbox, Save } from "./connector";
+import { replyBody } from "./review";
 import { simulate } from "./practice";
 import type { Draft, Thread } from "./schema";
 import { useMailTask } from "./tasks";
@@ -93,9 +94,11 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
     eyebrow={eyebrow} busy={busy} onClose={leave} dirty={edited}>
     <div className="modal-body stack">
       {series && <p className="hint">One draft at a time. Each decision applies only to this dealer. Close to leave the rest untouched.</p>}
-      {series && reply && <details className="mail-proof">
+      {reply && <details className="mail-proof">
         <summary>Read the reply behind this draft</summary>
-        <b>{reply.subject}</b><div className="mail-letter">{reply.body}</div>
+        {reply.subject && <b>{reply.subject}</b>}
+        {reply.fileReview?.text && <p className="hint">Includes attachment text checked by you.</p>}
+        <div className="mail-letter">{replyBody(reply)}</div>
       </details>}
       <div className="mail-meta">
         <div><span>From</span><b>{box.address}</b></div>

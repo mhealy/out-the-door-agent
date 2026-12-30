@@ -363,6 +363,29 @@ test("a second salesperson mentioning the stock pauses the ranking even before t
 });
 
 
+test("a frozen group of drafts needs fresh approval on a new comparison day", async ({ page }) => {
+  await page.clock.install({ time: new Date("2028-04-09T23:58:00Z") });
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await add(page, "Ocean Motors", "2027 Alder Cove", "OC125");
+  await click(page, "Review 2 drafts");
+  await click(page, "I sent it myself");
+  const record = dialog(page).getByRole("button", { name: "Record sent" });
+  await dialog(page).getByRole("checkbox").check();
+  await expect(record).toBeEnabled();
+  await page.clock.fastForward(130_000);
+  await expect(record).toBeDisabled();
+  await expect(dialog(page).getByRole("alert")).toContainText("comparison day changed");
+  await click(page, "Edit");
+  await expect(dialog(page).getByRole("button", { name: "Download draft" })).toBeDisabled();
+  await click(page, "Close");
+  await click(page, "Review 2 drafts");
+  await click(page, "I sent it myself");
+  await expect(record).toBeDisabled();
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+});
+
+
 test("price approval never carries into the next comparison day", async ({ page }) => {
   await page.clock.install({ time: new Date("2028-04-09T23:58:00Z") });
   await start(page);

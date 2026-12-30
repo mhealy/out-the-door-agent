@@ -114,7 +114,7 @@ Look for `read-only` on a first install. With optional SMTP configured, the mode
 
 ## What approving does
 
-Inspect **From**, **To**, car, subject and message. Choose **Check before sending**, review the exact proposal, check the confirmation and choose **Approve and send** once. The submission has one recipient and no attachments or copies. A changed draft needs a new approval. A preview lasts ten minutes. New mail detected at approval requires another check. A reply can still arrive between that check and SMTP acceptance.
+Inspect **From**, **To**, car, subject and message. Choose **Check before sending**, review the exact proposal, check the confirmation and choose **Approve and send** once. The submission has one recipient and no attachments or copies. A changed draft needs a new approval. A preview lasts up to ten minutes and ends at midnight UTC if that comes first. The comparison day can change which offers are current. Reopen any drafts still under review when that happens. New mail detected at approval requires another check. A reply can still arrive between that check and SMTP acceptance.
 
 A server contact is pinned to a listing and a dealer address when a preview is prepared or a stop is recorded. There is a maximum of three submitted messages per dealer and one per reply or initial request. This is a ceiling, never a schedule. There are no autonomous sends or retries. Any mail you send separately is outside the connector's control.
 

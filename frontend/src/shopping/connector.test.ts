@@ -219,6 +219,7 @@ it("persists the exact reviewed text before calling approve, never retries a los
   expect(preview.mail.recipient).toBe(seller);
   expect(preview.mail.body).toBe(draft.body);
   await expect(api.submit({ ...plan, revision: 99 }, preview, save)).rejects.toThrow(/changed/i);
+  await expect(api.submit(plan, { ...preview, expires_at: 0 }, save)).rejects.toThrow(/approval/i);
   expect(save).not.toHaveBeenCalled();
   expect(mock).toHaveBeenCalledTimes(1);
   const waiting = await api.submit(plan, preview, save);

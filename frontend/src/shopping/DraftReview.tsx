@@ -15,6 +15,7 @@ export function DraftReview({ items, plan, save, api, canSend, close, notice, vi
   // Freeze the buyer's initial set. Replies during review must never add a
   // new recipient to it. Each keyed composer starts with no approval.
   const [queue] = useState(items);
+  const [day] = useState(() => new Date().toISOString().slice(0, 10));
   const [step, advance] = useState({ index: 0, revision: plan.revision });
   const item = queue[step.index];
   const thread = mailbox(plan).threads.find((t) => t.listingId === item.listingId);
@@ -51,5 +52,5 @@ export function DraftReview({ items, plan, save, api, canSend, close, notice, vi
     <div className="modal-body">Close this list and review the latest purchase.</div>
   </Modal>;
   return <Composer key={item.listingId} plan={plan} thread={thread} question={item.question}
-    save={save} api={api} canSend={canSend} close={close} notice={notice} series={{ label, revision: step.revision, complete }}/>;
+    save={save} api={api} canSend={canSend} close={close} notice={notice} series={{ label, day, revision: step.revision, complete }}/>;
 }

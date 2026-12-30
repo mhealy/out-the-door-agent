@@ -207,6 +207,7 @@ export function privateMailbox(original: Plan, key: string) {
   async function submit(plan: Plan, preview: Awaited<ReturnType<typeof prepare>>, save: Save) {
     const { listing_id: listing, source_id: source, subject, body } = preview.mail;
     const draft = { source, subject, body };
+    if (preview.expires_at * 1000 <= Date.now()) throw new MailError("stale_preview");
     if (plan.revision !== preview.revision || JSON.stringify(preview.mail) !== JSON.stringify(envelope(plan, listing, draft))) {
       throw new Error("The conversation changed. Review the new version before sending.");
     }

@@ -610,6 +610,39 @@ def test_reload_can_distinguish_no_approval_from_a_lost_acknowledgement(mailbox)
     assert not provider.calls
 
 
+def test_a_ticket_expires_before_the_comparison_day_changes(mailbox, monkeypatch):
+    client, provider, *_ = mailbox
+    bind(client)
+    midnight = 22_000 * 86_400
+    monkeypatch.setattr("app.services.shopping.time", lambda: midnight - 90)
+    old = preview(client)
+    assert old["expires_at"] == midnight
+
+    monkeypatch.setattr("app.services.shopping.time", lambda: midnight)
+    assert approve(client, old).status_code == 409
+    assert not provider.calls
+    fresh = preview(client)
+    assert fresh["expires_at"] == midnight + 600
+    assert approve(client, fresh).is_success
+    assert len(provider.accepted) == 1
+
+
+def test_a_new_day_during_the_imap_recheck_cancels_approval(mailbox, monkeypatch):
+    client, provider, *_ = mailbox
+    bind(client)
+    midnight = 22_000 * 86_400
+    monkeypatch.setattr("app.services.shopping.time", lambda: midnight - 1)
+    old = preview(client)
+
+    def next_day():
+        monkeypatch.setattr("app.services.shopping.time", lambda: midnight)
+        return provider.position
+
+    monkeypatch.setattr(provider, "head", next_day)
+    assert approve(client, old).status_code == 409
+    assert not provider.calls
+
+
 def test_expired_or_abandoned_tickets_do_not_authorize_delivery(mailbox):
     client, provider, _, sessions, _ = mailbox
     bind(client)

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useCalendarDay } from "../garage/useCalendarDay";
 import { Download, Edit3, FileCheck2, MailCheck, Send, ShieldCheck } from "lucide-react";
 import { download } from "../garage/library";
 import type { Plan } from "../garage/model";
@@ -13,7 +14,7 @@ import { draftFor, logOutgoing, mailbox, now, recordDraft, setDecision } from ".
 type Props = {
   plan: Plan; thread: Thread; question?: string; save: Save;
   api?: PrivateMailbox; canSend: boolean; close: () => void; notice: (text: string) => void;
-  series?: { label: string; revision: number; complete: (saved: Plan, submitted: boolean) => void };
+  series?: { label: string; day: string; revision: number; complete: (saved: Plan, submitted: boolean) => void };
 };
 
 function Envelope({ plan, thread, draft }: { plan: Plan; thread: Thread; draft: Draft }) {
@@ -28,7 +29,10 @@ function Envelope({ plan, thread, draft }: { plan: Plan; thread: Thread; draft: 
 export function Composer({ plan, thread, question, save, api, canSend, close, notice, series }: Props) {
   const box = mailbox(plan);
   const id = thread.listingId;
-  const [initial] = useState(() => ({ revision: series?.revision ?? plan.revision, draft: draftFor(plan, id, question) }));
+  const day = useCalendarDay("utc");
+  const [initial] = useState(() => ({
+    day: series?.day ?? day, revision: series?.revision ?? plan.revision, draft: draftFor(plan, id, question),
+  }));
   const [draft, edit] = useState(initial.draft);
   const reply = thread.messages.find((mail) => mail.id === draft.source);
   const [preview, setPreview] = useState<Preview>();
@@ -36,7 +40,14 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
   const [confirmed, confirm] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const { busy, run, error } = useMailTask();
-  const changed = plan.revision !== initial.revision;
+  const [expired, expire] = useState<string>();
+  useEffect(() => {
+    if (!preview) return;
+    const timer = window.setTimeout(() => expire(preview.id), Math.max(0, preview.expires_at * 1000 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [preview]);
+  const timedOut = preview && expired === preview.id;
+  const changed = timedOut || day !== initial.day || plan.revision !== initial.revision;
   const disabled = busy || changed;
   const practice = box.mode === "practice";
   const dirty = draft.body !== initial.draft.body || draft.subject !== initial.draft.subject;
@@ -53,10 +64,13 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
   }
 
   function written() {
-    if (changed) throw new Error("Close this preview and review the latest conversation.");
+    if (changed || now().slice(0, 10) !== initial.day) throw new Error("Close this preview and review the latest conversation.");
     return recordDraft(plan, id, draft);
   }
-  const stale = changed && !busy && <Alert>Your purchase changed. Close this preview and check the latest conversation.</Alert>;
+  const stale = changed && !busy && <Alert>{day !== initial.day ?
+    "The comparison day changed (UTC). Close this preview and review the latest terms." :
+    timedOut ? "This approval expired. Choose Edit to prepare a new preview." :
+      "Your purchase changed. Close this preview and check the latest conversation."}</Alert>;
 
   if (preview || record) return <Modal key="confirm" title={record ? "Record a sent message" : "Approve this email?"}
     eyebrow={eyebrow} onClose={leave} busy={busy} dirty={edited} onBack={() => {
@@ -80,6 +94,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
         confirm(false); setRecord(false); setPreview(undefined);
       }}><Edit3/>Edit</button>
       <button className="btn primary" disabled={disabled || !confirmed} onClick={() => void run(async () => {
+        written();
         if (record) {
           const saved = await save(logOutgoing(plan, id, { ...draft, status: "recorded", id: crypto.randomUUID(), at: now() }));
           finish(saved, "Recorded as sent by you. The app didn’t send an email.", true);
@@ -120,7 +135,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
             download(emailDraft(box.address, thread.recipient, draft), "outthedoor-draft.eml", "message/rfc822");
             setDownloaded(true);
           })}><Download/>Download draft</button>
-          <CopyButton value={draft.body} label="Copy message" className="btn ghost"/>
+          {!changed && <CopyButton value={draft.body} label="Copy message" className="btn ghost"/>}
         </div>
         <p className="hint" role="status">{downloaded ? "Unsent draft created. " : "The .eml file is an unsent draft. "}
           Open it in a compatible mail app or copy the message. Check the sending account and recipient there.</p>

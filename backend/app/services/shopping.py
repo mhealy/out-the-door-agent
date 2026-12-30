@@ -24,6 +24,7 @@ from app.persistence.shopping import MailConflict, ShoppingStore, fingerprint
 from app.providers.shopping import Mailbox, MailboxChanged, MailRefused
 
 PREVIEW_SECONDS = 600
+UTC_DAY_SECONDS = 86_400
 STALLED_SECONDS = 180
 MAX_MESSAGES = 3
 
@@ -215,6 +216,9 @@ class ShoppingService(MailLedger):
             self.check_contact(account, mail)
             self.store.discard_previews(mail.listing_id)
             now = int(time())
+            # The date used to judge quoted prices can change during
+            # approval. Revalidate after checking IMAP as well as before it.
+            next_day = (now // UTC_DAY_SECONDS + 1) * UTC_DAY_SECONDS
             row = ShoppingSubmission(
                 id=str(uuid4()),
                 account=self.store.key,
@@ -222,7 +226,7 @@ class ShoppingService(MailLedger):
                 source_id=str(mail.source_id) if mail.source_id else None,
                 fingerprint=fingerprint(mail.model_dump_json()),
                 status="prepared",
-                expires_at=now + PREVIEW_SECONDS,
+                expires_at=min(now + PREVIEW_SECONDS, next_day),
                 updated_at=now,
             )
             self.store.db.add(row)

@@ -1,6 +1,7 @@
 """The dedicated shopping mailbox, separate from all demo transports."""
 
 import re
+from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -67,9 +68,30 @@ class MessagePosition(Cursor):
     uid: int = Field(strict=True, gt=0, le=4294967295)
 
 
+AUTO_READ_BYTES = 2_000_000
+SELECTED_MAIL_BYTES = 8_000_000
+MailKey = Annotated[str, Field(pattern=r"^[A-Za-z0-9+/]{43}=$")]
+
+
 class ReopenMail(Account):
     position: MessagePosition
-    file_key: str = Field(pattern=r"^[A-Za-z0-9+/]{43}=$")
+    file_key: MailKey
+
+
+class ReadLarge(Account):
+    position: MessagePosition
+    size: int = Field(strict=True, gt=AUTO_READ_BYTES, le=SELECTED_MAIL_BYTES)
+    header_key: MailKey
+
+
+class LargeMail(Record):
+    """Limited search hints only. An incomplete email never enters a conversation."""
+
+    size: int = Field(gt=AUTO_READ_BYTES)
+    header_key: MailKey | None = None
+    sender: str = ""
+    subject: str = ""
+    date: datetime | None = None
 
 
 class MailItem(Record):
@@ -77,6 +99,7 @@ class MailItem(Record):
     # Parse MIME once in the browser for both file imports and IMAP.
     # No remote resources or attachments are opened by the app.
     raw: str | None
+    large: LargeMail | None = None
 
 
 class MailPage(Record):

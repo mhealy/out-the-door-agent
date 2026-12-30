@@ -127,6 +127,100 @@ def test_readonly_inbox_bounded_fetch_uid_binding_and_no_replays(local_mail):
         transport.read(None)
 
 
+LARGE = (
+    b"From: Sales <west@dealer.example>\r\n"
+    b"Date: Mon, 04 Jan 2027 06:10:57 -0700\r\n"
+    b"Subject: =?utf-8?Q?Price_=E2=80=93_West?=\r\n"
+    b"Message-ID: <fictional@dealer.example>\r\n"
+    b"X-Private: omitted\r\n\r\nPrivate body\r\n" + b"z" * 2_000_000
+)
+
+
+def test_only_get_identifying_headers_until_the_owner_selects_a_large_message(
+    local_mail,
+):
+    transport, imap, smtp = local_mail
+    imap.messages = {43: LARGE}
+    page = transport.read(None)
+    (item,) = page.messages
+    assert item.raw is None and not page.more and item.uid == page.cursor.uid
+    info = item.large
+    assert info.size == len(LARGE)
+    assert info.sender == "west@dealer.example"
+    assert info.subject == "Price – West"
+    assert info.date.isoformat() == "2027-01-04T13:10:57+00:00"
+    assert (
+        "omitted" not in page.model_dump_json()
+        and "Private body" not in page.model_dump_json()
+    )
+    assert info.header_key and len(info.header_key) == 44
+    assert all("BODY.PEEK[]" not in cmd for cmd in imap.commands)
+    fetched = transport.read_large(page.cursor, info.size, info.header_key)
+    assert base64.b64decode(fetched.raw) == LARGE
+    assert sum("BODY.PEEK[]" in cmd for cmd in imap.commands) == 1
+    assert base64.b64decode(transport.reopen(page.cursor).raw) == LARGE
+    assert not smtp.commands
+
+
+@pytest.mark.parametrize(
+    "change", ["uid", "cycle", "removed", "shorter", "title", "too-large", "key"]
+)
+def test_never_download_a_substitute_for_a_selected_large_message(local_mail, change):
+    transport, imap, smtp = local_mail
+    imap.messages = {43: LARGE}
+    page = transport.read(None)
+    hint = page.messages[0].large
+    position = page.cursor
+    if change == "uid":
+        imap.mode = "different"
+    elif change == "cycle":
+        position = Cursor(validity=100, uid=43)
+    elif change == "removed":
+        imap.messages = {44: REPLY}
+    elif change == "shorter":
+        imap.messages[43] = LARGE[:-1]
+    elif change == "title":
+        imap.messages[43] = LARGE.replace(b"Price", b"Terms")
+    elif change == "too-large":
+        imap.messages[43] = None
+        hint = hint.model_copy(update={"size": 11_000_000})
+    else:
+        hint = hint.model_copy(update={"header_key": "a" * 43 + "="})
+    with pytest.raises(MailboxChanged):
+        transport.read_large(position, hint.size, hint.header_key)
+    assert all("BODY.PEEK[]" not in cmd for cmd in imap.commands)
+    assert not smtp.commands
+
+
+@pytest.mark.parametrize("reason", ["refused", "too long"])
+def test_a_missing_or_oversized_header_leaves_a_hold_and_allows_the_rest_of_the_batch(
+    local_mail, reason
+):
+    transport, imap, _ = local_mail
+    imap.mode = "no-headers" if reason == "refused" else "normal"
+    imap.messages = {42: LARGE.replace(b"Price", b"b" * 9000), 43: REPLY}
+    first, second = transport.read(None).messages
+    assert first.raw is None and first.large.size > 2_000_000
+    assert not first.large.header_key and not first.large.subject
+    assert base64.b64decode(second.raw) == REPLY
+
+
+def test_ambiguous_headers_cannot_identify_a_download_and_huge_mail_stays_remote(
+    local_mail,
+):
+    transport, imap, _ = local_mail
+    imap.messages = {
+        41: b"From: othersales@dealer.example\r\n" + LARGE,
+        42: LARGE.replace(b"Price", b"Bad\x07"),
+        43: LARGE + b"x" * 6_000_000,
+    }
+    duplicated, unsafe, huge = transport.read(None).messages
+    assert not duplicated.large.header_key and not duplicated.large.sender
+    assert not unsafe.large.subject
+    assert huge.large.sender == "west@dealer.example" and not huge.large.header_key
+    assert all("BODY.PEEK[]" not in cmd for cmd in imap.commands)
+
+
 def test_only_the_exact_envelope_and_plain_text_are_accepted(local_mail):
     transport, imap, smtp = local_mail
     mail = letter()

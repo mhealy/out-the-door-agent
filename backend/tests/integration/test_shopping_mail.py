@@ -163,6 +163,53 @@ def test_only_reopen_unchanged_email_from_this_pair_without_advancing_or_sending
     assert approve(client, ticket).json()["status"] == "submitted"
 
 
+def test_the_selected_large_message_must_belong_to_a_completed_mail_check(mailbox):
+    client, provider, settings, *_ = mailbox
+    endpoint = "/shopping/reopen"
+    raw = b"Fictional" * 235000
+    key = "A" * 43 + "="
+    position = dict(POSITION, uid=13)
+    request = dict(ACCOUNT, position=position, size=len(raw), header_key=key)
+    fetched = []
+
+    def read(where, size, header_key):
+        fetched.append((where.uid, size, header_key))
+        return MailItem(uid=where.uid, raw=base64.b64encode(raw).decode())
+
+    provider.read_large = read
+    assert client.post(endpoint, json=request).status_code == 409
+    bind(client)
+    settings.shopping_send_enabled = False
+    for patch, status in [
+        ({"position": dict(position, uid=99)}, 409),
+        ({"position": dict(position, validity=3)}, 409),
+        ({"header_key": "bad key"}, 422),
+        ({"size": 2_000_000}, 422),
+        ({"size": 8_000_001}, 422),
+        ({"purchase_id": str(uuid4())}, 409),
+        ({"file_key": key}, 422),
+        ({"address": "else@shop.example"}, 403),
+    ]:
+        response = client.post(endpoint, json={**request, **patch})
+        assert response.status_code == status, response.text
+        assert key not in response.text
+    assert not fetched
+    response = client.post(endpoint, json=request)
+    assert (
+        response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+    )
+    assert base64.b64decode(response.json()["raw"]) == raw
+    assert fetched == [(13, len(raw), key)]
+    assert (
+        client.post(endpoint, json={**request, "size": len(raw) - 1}).status_code == 409
+    )
+    provider.read = lambda _: MailPage(cursor=provider.position, more=True, messages=[])
+    assert client.post("/shopping/check", json=ACCOUNT).json()["more"]
+    assert client.post(endpoint, json=request).status_code == 409
+    assert len(fetched) == 2
+    assert not provider.calls
+
+
 def test_reopen_never_substitutes_another_message_or_returns_private_errors(mailbox):
     client, provider, _, _, _ = mailbox
     bind(client)

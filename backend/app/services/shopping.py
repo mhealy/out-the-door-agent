@@ -14,6 +14,7 @@ from app.domain.shopping import (
     MailItem,
     MailPage,
     MailStatus,
+    ReadLarge,
     Receipt,
     ReopenMail,
     Resolution,
@@ -168,26 +169,39 @@ class ShoppingService(MailLedger):
                 account.uid = next_uid
         return page
 
-    def reopen(self, request: ReopenMail) -> MailItem:
-        # The provider's UID and mailbox generation locate the email. A
-        # byte match with the buyer's copy is required even if both agree.
-        # Reopening never advances the check position or alters a preview.
+    def reopen(self, request: ReopenMail | ReadLarge) -> MailItem:
+        # A previously downloaded message must match the buyer's complete
+        # copy. For a first large download we have only the size and selected
+        # headers, so require a complete check and import as unreviewed mail.
         position = request.position
+        large = isinstance(request, ReadLarge)
         with self.store.db.begin():
             account = self.store.account()
-            if account.validity != position.validity or (
-                account.uid is not None and position.uid > account.uid
+            if (
+                account.validity != position.validity
+                or (account.uid is not None and position.uid > account.uid)
+                or (large and account.uid is None)
             ):
                 raise MailConflict("original_unavailable")
         try:
-            item = self.provider.reopen(position)
+            item = (
+                self.provider.read_large(position, request.size, request.header_key)
+                if large
+                else self.provider.reopen(position)
+            )
             data = base64.b64decode(item.raw or "", validate=True)
         except MailboxChanged:
             raise MailConflict("original_unavailable") from None
         except Exception:  # noqa: BLE001 - omit provider and message details
             raise MailUnavailable from None
-        digest = base64.b64encode(sha256(data).digest()).decode("ascii")
-        if not data or item.uid != position.uid or digest != request.file_key:
+        if not data or item.uid != position.uid or item.large is not None:
+            raise MailConflict("original_unavailable")
+        if isinstance(request, ReadLarge):
+            if len(data) != request.size:
+                raise MailConflict("original_unavailable")
+        elif (
+            base64.b64encode(sha256(data).digest()).decode("ascii") != request.file_key
+        ):
             raise MailConflict("original_unavailable")
         return item
 

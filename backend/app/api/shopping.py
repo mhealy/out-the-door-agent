@@ -20,6 +20,7 @@ from app.domain.shopping import (
     MailItem,
     MailPage,
     MailStatus,
+    ReadLarge,
     Receipt,
     ReopenMail,
     Resolution,
@@ -119,7 +120,7 @@ def check(request: CheckMail, mailbox: Private) -> MailPage:
 
 
 @router.post("/reopen")
-def reopen(request: ReopenMail, mailbox: Private) -> MailItem:
+def reopen(request: ReopenMail | ReadLarge, mailbox: Private) -> MailItem:
     return mailbox(request).reopen(request)
 
 

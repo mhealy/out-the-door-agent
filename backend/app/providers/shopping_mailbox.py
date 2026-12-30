@@ -8,16 +8,26 @@ import ssl
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from email.message import EmailMessage
-from email.policy import SMTP
+from email.parser import BytesHeaderParser
+from email.policy import SMTP, default
 from email.utils import format_datetime
+from hashlib import sha256
 
 from app.config import Settings
-from app.domain.shopping import Cursor, Letter, MailItem, MailPage
+from app.domain.shopping import (
+    AUTO_READ_BYTES,
+    SELECTED_MAIL_BYTES,
+    Cursor,
+    LargeMail,
+    Letter,
+    MailItem,
+    MailPage,
+    valid_address,
+)
 from app.providers.shopping import MailboxChanged, MailRefused
 
 _TIMEOUT = 15
 _MAX_MESSAGES = 12
-_MESSAGE_BYTES = 2_000_000
 _PAGE_BYTES = 4_000_000
 _UID_WINDOW = 20_000
 
@@ -52,9 +62,10 @@ def _size(client: imaplib.IMAP4_SSL, uid: int) -> int:
     raise ValueError("Missing message size.")
 
 
-def _fetch(client: imaplib.IMAP4_SSL, uid: int, size: int) -> str:
-    # Fetch a bounded literal even if the mailbox's size estimate was wrong.
-    rows = _ok(client.uid("FETCH", str(uid), f"(UID BODY.PEEK[]<0.{size + 1}>)"))
+def _literal(client: imaplib.IMAP4_SSL, uid: int, section: str, bound: int) -> bytes:
+    rows = _ok(
+        client.uid("FETCH", str(uid), f"(UID BODY.PEEK[{section}]<0.{bound + 1}>)")
+    )
     for index, row in enumerate(rows):
         if not isinstance(row, tuple):
             continue
@@ -63,9 +74,59 @@ def _fetch(client: imaplib.IMAP4_SSL, uid: int, size: int) -> str:
         suffix = rows[index + 1] if index + 1 < len(rows) else b""
         if isinstance(suffix, bytes) and not re.match(rb"\d+ +\(", suffix):
             header += b" " + suffix
-        if _matches(header, uid) and len(data) == size:
-            return base64.b64encode(data).decode("ascii")
+        if _matches(header, uid) and len(data) <= bound:
+            return data
     raise ValueError("Incomplete or mismatched message.")
+
+
+def _fetch(client: imaplib.IMAP4_SSL, uid: int, size: int) -> str:
+    # Fetch a bounded literal even if the mailbox's size estimate was wrong.
+    data = _literal(client, uid, "", size)
+    if len(data) != size:
+        raise ValueError("Incomplete message.")
+    return base64.b64encode(data).decode("ascii")
+
+
+def _large_hint(client: imaplib.IMAP4_SSL, uid: int, size: int) -> LargeMail:
+    # Ask only for the few headers a buyer can use to locate an oversized
+    # email. No body, HTML, filename or attachment from this partial read.
+    section = "HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)"
+    try:
+        data = _literal(client, uid, section, 8192)
+    except imaplib.IMAP4.abort:
+        raise
+    except (imaplib.IMAP4.error, ValueError):
+        return LargeMail(size=size)
+    if not data.endswith((b"\r\n\r\n", b"\n\n")):
+        return LargeMail(size=size)
+    try:
+        headers = BytesHeaderParser(policy=default).parsebytes(data)
+        keys = {name.lower() for name in headers}
+        if (
+            headers.defects
+            or len(keys) != len(headers)
+            or not keys <= {"from", "subject", "date", "message-id"}
+        ):
+            return LargeMail(size=size)
+        addresses = headers["From"].addresses if "From" in headers else []
+        sender = addresses[0].addr_spec if len(addresses) == 1 else ""
+        if not valid_address(sender):
+            sender = ""
+        subject = str(headers.get("Subject", "")).strip()
+        if not subject.isprintable() or len(subject) > 500 or "\ufffd" in subject:
+            subject = ""
+        when = headers["Date"].datetime if "Date" in headers else None
+        return LargeMail(
+            size=size,
+            sender=sender,
+            subject=subject,
+            date=when.astimezone(UTC) if when and when.tzinfo else None,
+            header_key=base64.b64encode(sha256(data).digest()).decode("ascii")
+            if size <= SELECTED_MAIL_BYTES and (sender or subject)
+            else None,
+        )
+    except Exception:  # noqa: BLE001 - malformed encoded headers stay on hold
+        return LargeMail(size=size)
 
 
 class DedicatedMailbox:
@@ -124,7 +185,11 @@ class DedicatedMailbox:
             for uid in ids[:_MAX_MESSAGES]:
                 size = _size(client, uid)
                 raw = None
-                if 0 < size <= _MESSAGE_BYTES:
+                if size > AUTO_READ_BYTES:
+                    info = _large_hint(client, uid, size)
+                    messages.append(MailItem(uid=uid, raw=None, large=info))
+                    continue
+                if size > 0:
                     if size > remaining:
                         break
                     raw = _fetch(client, uid, size)
@@ -139,6 +204,16 @@ class DedicatedMailbox:
 
     def reopen(self, position: Cursor) -> MailItem:
         """Read one prior message without searching for new mail."""
+        return self._selected(position)
+
+    def read_large(self, position: Cursor, size: int, header_key: str) -> MailItem:
+        if not AUTO_READ_BYTES < size <= SELECTED_MAIL_BYTES:
+            raise MailboxChanged
+        return self._selected(position, (size, header_key))
+
+    def _selected(
+        self, position: Cursor, hint: tuple[int, str] | None = None
+    ) -> MailItem:
         with self._inbox() as (client, current):
             uid = position.uid
             if current.validity != position.validity or not 0 < uid <= current.uid:
@@ -147,7 +222,11 @@ class DedicatedMailbox:
                 size = _size(client, uid)
             except ValueError:  # Deleted, moved, or no longer uniquely identifiable.
                 raise MailboxChanged from None
-            raw = _fetch(client, uid, size) if 0 < size <= _MESSAGE_BYTES else None
+            if hint is not None and (
+                hint[0] != size or _large_hint(client, uid, size).header_key != hint[1]
+            ):
+                raise MailboxChanged
+            raw = _fetch(client, uid, size) if 0 < size <= SELECTED_MAIL_BYTES else None
             return MailItem(uid=uid, raw=raw)
 
     def submit(self, mail: Letter, message_id: str) -> None:

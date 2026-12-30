@@ -68,6 +68,27 @@ class Inbound(Peer):
                 if "RFC822.SIZE" in cmd:
                     size = len(reply) if reply is not None else 11_000_000
                     self.answer(f"* 1 FETCH (UID {uid} RFC822.SIZE {size})")
+                elif (
+                    "BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]<0.8193>"
+                    in cmd
+                ):
+                    if reply is None or self.server.mode == "no-headers":
+                        self.answer(f"{tag} NO no header")
+                        continue
+                    lines = reply.partition(b"\r\n\r\n")[0].split(b"\r\n")
+                    header = b"\r\n".join(
+                        line
+                        for line in lines
+                        if line.lower().startswith(
+                            (b"from:", b"date:", b"subject:", b"message-id:")
+                        )
+                    )
+                    data = (header + b"\r\n\r\n")[:8193]
+                    actual = 19 if self.server.mode == "different" else uid
+                    self.answer(
+                        f"* 1 FETCH (BODY[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]<0> {{{len(data)}}}"
+                    )
+                    self.wfile.write(data + f" UID {actual})\r\n".encode())
                 elif "BODY.PEEK[]" in cmd:
                     actual = 19 if self.server.mode == "different" else uid
                     self.answer(f"* 1 FETCH (UID {actual} BODY[]<0> {{{len(reply)}}}")

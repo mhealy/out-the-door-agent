@@ -1,6 +1,7 @@
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
-import { holdPrice, uncheckedMail } from "../shopping/schema";
+import { referenceKey } from "./vehicleReference";
+import { holdPrice, pendingReference, uncheckedMail } from "../shopping/schema";
 import { portable } from "./edition";
 import { useAction } from "./actions";
 import { clearReminder } from "./pendingReplies";
@@ -9,7 +10,7 @@ import { Alert } from "./ui";
 import { useGarage } from "./workspace";
 import "./replyReminder.css";
 
-export function ReplyReminder() {
+export default function ReplyReminder() {
   const { replies, sample, plan, entries, commit, show } = useGarage();
   const { run, error, pending } = useAction();
   const open = () => show({ kind: "inbox" });
@@ -21,7 +22,10 @@ export function ReplyReminder() {
   </div> : null;
   const waiting = replies.waiting.includes(id);
   if (holdPrice(plan, id)) {
-    const withdrawn = plan.shopping?.threads.find((thread) => thread.listingId === id)?.withdrawn;
+    const contact = plan.shopping?.threads.find((thread) => thread.listingId === id);
+    const withdrawn = contact?.withdrawn;
+    const reference = referenceKey(entry.offer.reference);
+    const source = contact || plan.shopping?.threads.find((thread) => pendingReference(thread, reference));
     return <section className="reply-reminder" aria-label="Shopping inbox update">
       <Inbox size={24}/>
       <div>
@@ -29,7 +33,7 @@ export function ReplyReminder() {
           ? "Check remaining mail" : "Check the latest dealer reply"}</h2>
         <p><strong>{entry.dealer}</strong> · {replyReference(entry)} is out of the ranking.
           {withdrawn ? " The prior price is kept for reference." : " Your saved figures haven’t changed."}</p>
-        {!portable && <Link className="text-btn screen-only" to={"/inbox?plan=" + plan.id + "&offer=" + id}>
+        {!portable && <Link className="text-btn screen-only" to={"/inbox?plan=" + plan.id + (source ? "&offer=" + source.listingId : "")}>
           Open shopping inbox
         </Link>}
       </div>

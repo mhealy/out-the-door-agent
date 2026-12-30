@@ -14,7 +14,7 @@ const written = [
   "Your cash OTD is $27,125.",
 ].join("\n");
 
-async function keepFiguresOnly(page: Page) {
+async function garagePrice(page: Page, keepSource = false) {
   await page.goto("/");
   await button(page, "Use my quotes").click();
   await field(page, "Purchase name").fill("Shopping for a Civic");
@@ -25,14 +25,69 @@ async function keepFiguresOnly(page: Page) {
   await field(page, "Dealer text (optional)").fill(written);
   await button(page, "Find figures").click();
   await button(page, "Use these figures").click();
-  await field(page, "Dealer text (optional)").clear();
+  if (!keepSource) await field(page, "Dealer text (optional)").clear();
   await page.getByRole("checkbox", { name: /I reviewed/ }).check();
   await button(page, "Save offer").click();
   await expect(page.getByText("1 of 1 comparable")).toBeVisible();
 }
 
+test("a held stock reference pauses a garage car without a contact and opens the actual mail", async ({ page }) => {
+  await garagePrice(page, true);
+  await page.goto("/inbox");
+  await field(page, "Shopping email").fill("buyer@shopping.example");
+  await field(page, "Registration ZIP").fill("85004");
+  await button(page, "Start shopping inbox").click();
+  await button(page, "Add dealer").click();
+  await page.getByLabel("Choose a car").selectOption("");
+  await field(page, "Dealer name").fill("Pine Motors");
+  await field(page, "Vehicle").fill("Civic");
+  await field(page, "Stock number or VIN").fill("CS4237");
+  await field(page, "Dealer email").fill("pine@dealer.example");
+  await button(page, "Save contact").click();
+  const summary = page.locator(".mail-comparison");
+  await expect(summary).toContainText("Sunrise Motors");
+  await button(page, "Add reply").click();
+  const message = "From: unknown@dealer.example\r\nTo: buyer@shopping.example\r\nSubject: Stock CS423\r\n" +
+    "Message-ID: <one@dealer.example>\r\n\r\nCheck the new terms.";
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "saved.eml", mimeType: "message/rfc822", buffer: Buffer.from(message),
+  });
+  await expect(button(page, "Review held mail")).toBeVisible();
+  await expect(summary).toContainText("No current cash offers");
+  await summary.getByRole("link", { name: "Compare offers" }).click();
+  const update = page.getByRole("region", { name: "Shopping inbox update" });
+  await expect(update).toContainText("Sunrise Motors");
+  await update.getByRole("link", { name: "Open shopping inbox" }).click();
+  await expect(button(page, "Review held mail")).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await button(page, "Review held mail").click();
+  await expect(dialog(page)).toContainText("Sunrise Motors");
+  await expect(button(page, "File for review")).toHaveCount(0);
+  await button(page, "Decide later").click();
+  await page.reload();
+  await expect(summary).toContainText("No current cash offers");
+  await button(page, "Review held mail").click();
+  await button(page, "Keep aside").click();
+  await expect(summary).toContainText("$27,125");
+  await expect(page.getByRole("button", { name: /Open Sunrise/ })).toHaveCount(0);
+
+  // A known contact can also mention the unlinked price. Keep the reply
+  // with its sender and name the held car before releasing the price.
+  await button(page, "Add reply").click();
+  await field(page, "Dealer reply").fill("Stock CS423 sold. Can we talk about another car?");
+  await button(page, "Save reply").click();
+  await expect(page.locator(".mail-focus")).toContainText("Check the car");
+  await expect(summary).toContainText("No current cash offers");
+  await expect(page.locator(".mail-thread")).toContainText("Sunrise Motors · CS423");
+  await button(page, "Keep current terms").click();
+  await expect(dialog(page)).toContainText("Sunrise Motors · CS423");
+  await expect(button(page, "No changes to these offers")).toBeVisible();
+  await button(page, "Back").click();
+  await expect(summary).toContainText("No current cash offers");
+});
+
 test("a manually confirmed price needs its written terms before it can lead a shopping purchase", async ({ page }) => {
-  await keepFiguresOnly(page);
+  await garagePrice(page);
   await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Start with Shopping for a Civic" })).toBeVisible();
   await expect(page.locator(".mail-start")).toContainText("Sunrise Motors");

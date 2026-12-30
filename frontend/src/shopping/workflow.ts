@@ -366,6 +366,28 @@ export function checkEarlier(plan: Plan, id: string, sources: string[]) {
 }
 
 
+// These references can warn a buyer about other prices. They cannot
+// identify a sender or supply an address to the composer.
+type AffectedCar = Pick<Thread, "listingId" | "dealer" | "reference">;
+
+export function unlinkedMentions(plan: Plan, messages: IncomingMail[]): AffectedCar[] {
+  const refs = new Set(messages.flatMap(mailReferences));
+  if (!refs.size) return [];
+  const box = mailbox(plan);
+  return plan.listings.flatMap(({ dealer, offer }) => {
+    if (!offer.quote || box.threads.some((thread) => thread.listingId === offer.id)) return [];
+    const reference = referenceKey(offer.reference);
+    return reference && refs.has(reference) ? [{ listingId: offer.id, dealer, reference }] : [];
+  });
+}
+
+export function otherPrices(plan: Plan, thread: Thread): AffectedCar[] {
+  return [
+    ...mailbox(plan).threads.filter((item) => mentionsOtherCar(thread, item)),
+    ...unlinkedMentions(plan, pendingReplies(thread)),
+  ];
+}
+
 export function sendBlock(plan: Plan, thread: Thread) {
   const box = mailbox(plan);
   if (thread.optedOut) return "The dealer asked for no more emails. Outreach is closed.";
@@ -377,7 +399,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (box.more) return "Check the rest of your mail before replying.";
   const other = otherConversation(box, thread);
   if (other) return "Check the reference to this car in the reply from " + other.dealer + ".";
-  if (box.threads.some((target) => mentionsOtherCar(thread, target))) return "Check the other stock number in this conversation.";
+  if (otherPrices(plan, thread).length) return "Check the other stock number in this conversation.";
   const incoming = pending(thread);
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";

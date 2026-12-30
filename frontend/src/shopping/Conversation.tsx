@@ -25,11 +25,11 @@ import { versionsPending } from "./versions";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { PriceReview } from "./PriceReview";
 import { aiPreview, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
-import { mentionsOtherCar, otherConversation, uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
+import { otherConversation, uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { AddressEdit } from "./AddressEdit";
 import { useMailTask } from "./tasks";
 import {
-  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, garageQuote, latest, mailbox, markAside, matchingCar, pending,
+  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, garageQuote, latest, mailbox, markAside, matchingCar, otherPrices, pending,
   sendBlock, setDecision, submitted, unresolved,
 } from "./workflow";
 
@@ -230,14 +230,14 @@ export function Conversation(props: Props) {
   const needsCheck = uncheckedMail(box);
   const held = concerns(box, thread).length > 0;
   const source = otherConversation(box, thread);
-  const affected = box.threads.filter((other) => mentionsOtherCar(thread, other));
+  const affected = otherPrices(plan, thread);
   const linked = source && <button disabled={props.busy || busy} className="btn ghost" onClick={() => props.visit(source.listingId)}>
     Check reply from {source.dealer}<ArrowRight/>
   </button>;
   const alsoOnHold = affected.length ? <div className="mail-warning stack">
     <strong>Also on hold</strong>
     {affected.map((other) => <b key={other.listingId}>{other.dealer} · {other.reference}</b>)}
-    <p>A reply here mentions another car. Verify which car it’s about and save any changes in the right conversation first.</p>
+    <p>A reply here mentions another car. Verify which car it’s about and save changes to the right offer first.</p>
   </div> : null;
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);

@@ -9,7 +9,7 @@ import { type PrivateMailbox, type Save, hasConnector, mailAllowed, privateMailb
 import { MailSetup } from "./MailSetup";
 import { useMailTask } from "./tasks";
 import type { FileBatch } from "./documents";
-import { addContact, capture, changeBox, dismissHeld, mailbox, matchHeld, matchSuggestion } from "./workflow";
+import { addContact, capture, changeBox, dismissHeld, mailbox, matchHeld, matchSuggestion, unlinkedMentions } from "./workflow";
 import { useQuery } from "@tanstack/react-query";
 
 type Props = { plan: Plan; close: () => void; save: Save };
@@ -170,6 +170,7 @@ function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, 
   const match = matchSuggestion(plan, item);
   const large = mail.large;
   const box = mailbox(plan);
+  const unlinked = unlinkedMentions(plan, [mail]);
   const available = large?.headerKey && large.size <= 8_000_000 && box.mode === "connected" &&
     !!mail.position && mail.position.validity === box.cursor?.validity && mail.position.uid <= box.cursor.uid;
   return <Modal title="Check this message" eyebrow={"Held separately · " + (index + 1) + " of " + items.length}
@@ -183,6 +184,10 @@ function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, 
         {mail.date && <div><span>Dated</span><b>{dateTimeText(mail.date)}</b></div>}
         <div><span>Subject</span><b>{mail.subject || "No subject"}</b></div>
       </div>
+      {unlinked.map(({ dealer, listingId, reference }) => <p className="mail-warning" key={listingId}>
+        This message mentions {reference}. The saved price from {dealer} is on hold.
+        Verify the sender separately and update the offer in your garage if its terms changed.
+      </p>)}
       {mail.body && <MailText label="Held email text">{mail.body}</MailText>}
       {mail.alternative && <MailText label="Other version of held mail">{mail.alternative}</MailText>}
       {!!mail.attachments && <p className="hint">{mail.attachments === 1 ? "One attachment" : mail.attachments + " attachments"}. Check the original before using this message.</p>}

@@ -42,6 +42,54 @@ it("leaving mail out of a copy never silently promotes a price without its text"
   expect(restoreSelection(plan, { ...omit, omitMail: false }).listings[1].offer.quote?.reviewed).toBe(true);
 });
 
+it("keeps every price on hold during a partial check even before a contact is selected", () => {
+  const plan = beginShopping(buyer, { mode: "manual", address: sender, zip: "77002" });
+  const clean = { ...plan.shopping!, mode: "connected" as const, cursor: { validity: 2, uid: 9 } };
+  const unlinked = { ...listing, offer: { ...listing.offer, id: "unlinked", reference: "" } };
+  const cars = [listing, unlinked];
+  for (const shopping of [{ ...clean, more: true }, { ...clean, cursor: undefined }]) {
+    const waiting = { ...plan, listings: cars, shopping };
+    expect(reviewOffers(waiting).map((item) => item.quote?.reviewed)).toEqual([false, false]);
+    expect(reviewOffers({ ...waiting, shopping: clean }).map((item) => item.quote?.reviewed)).toEqual([true, true]);
+    const restored = readBackup(backup(waiting));
+    expect(reviewOffers(restored).map((item) => item.quote?.reviewed)).toEqual([false, false]);
+    const dropped = restoreSelection(restored, { omitMail: true, omitBudget: false, excluded: [], text: new Map() });
+    expect(reviewOffers(dropped).map((item) => item.quote?.reviewed)).toEqual([false, false]);
+  }
+});
+
+it("checks unreadable messages and exact stock references for a car with no email address", () => {
+  const plan = setup();
+  const add = (id: string, reference: string) => ({ ...listing, dealer: "East", offer: { ...listing.offer, id, reference } });
+  plan.listings.push(add("east", "Stock #QT-170"), add("north", ""), add("south", "QT-1701"));
+  for (const sender of ["unfamiliar@dealer.example", seller]) {
+    const mail = letter({ sender, subject: "Stock QT-170 has changed", body: "Still interested?" });
+    const batch = capture(plan, [mail]);
+    expect(holdPrice(batch.plan, "east")).toBe(true);
+    expect(holdPrice(batch.plan, "west")).toBe(sender === seller);
+    expect(holdPrice(batch.plan, "north")).toBe(false);
+    expect(holdPrice(batch.plan, "south")).toBe(false);
+    expect(batch.plan.shopping!.threads).toHaveLength(1);
+    expect(batch.plan.listings[1].offer.quote?.reviewed).toBe(true);
+    if (batch.held) {
+      expect(matchSuggestion(batch.plan, batch.plan.shopping!.held[0])).toBeUndefined();
+      expect(holdPrice(dismissHeld(batch.plan, mail.id), "east")).toBe(false);
+    } else {
+      expect(sendBlock(batch.plan, thread(batch.plan))).toMatch(/stock number/);
+      expect(() => send(batch.plan)).toThrow(/stock number/);
+      expect(holdPrice(markAside(batch.plan, "west", mail.id), "east")).toBe(false);
+      const removed = removeOffer(batch.plan, "west");
+      expect(removed.listings[0].offer.quote?.reviewed).toBe(false);
+      expect(removed.listings[1].offer.quote?.reviewed).toBe(true);
+    }
+  }
+  const unreadable = capture(plan, [letter({ sender: "", subject: "", body: "" })]).plan;
+  expect(reviewOffers(unreadable).every((item) => !item.quote?.reviewed)).toBe(true);
+  const archived = archiveOffer(unreadable, "east", "other");
+  const reduced = restoreSelection(archived, { omitMail: true, omitBudget: false, excluded: [], text: new Map() });
+  expect(restoreOffer(reduced, "east").listings.find((item) => item.offer.id === "east")?.offer.quote?.reviewed).toBe(false);
+});
+
 it("new dealer mail cannot claim to have confirmed an earlier worksheet", () => {
   const current = setup();
   const received = capture(current, [letter({ confirmationOf: crypto.randomUUID() })]);

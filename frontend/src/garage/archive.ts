@@ -1,4 +1,5 @@
-import { holdPrice, mentionsOtherCar, relatedMail } from "../shopping/schema";
+import { holdPrice, mailReferences, pendingReference, relatedMail } from "../shopping/schema";
+import { referenceKey } from "./vehicleReference";
 import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
 
 // Move the original listing intact. In particular, don't change its quote
@@ -30,9 +31,11 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     // Dropping the entire inbox also drops its requirement for written terms.
     // Never turn that into approval of a typed price, even on an unlinked car.
     const omitted = !!original.shopping && !copy.shopping;
-    const lost = thread && holdPrice(original, id) && (!holdPrice(copy, id) ||
-      dropped.some(({ message }) => relatedMail(message, thread)) ||
-      removed.some((source) => mentionsOtherCar(source, thread)));
+    const reference = thread?.reference ?? referenceKey(item.offer.reference);
+    const lost = holdPrice(original, id) && (!holdPrice(copy, id) ||
+      dropped.some(({ message, reason }) => reason === "unreadable" ||
+        (thread ? relatedMail(message, thread) : mailReferences(message).includes(reference))) ||
+      removed.some((source) => (!thread || source.reference !== reference) && pendingReference(source, reference)));
     const recheckQuote = lost || (omitted && quote && !quote.source.trim());
     const recheckLoan = omitted && option && !option.quote.source.trim();
     if (!recheckQuote && !recheckLoan) return item;

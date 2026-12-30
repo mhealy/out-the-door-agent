@@ -10,7 +10,6 @@ import { onDemand } from "./garage/onDemand";
 import { compare, getExample } from "./garage/api";
 import { reviewBasis } from "./garage/continuity";
 import { useReplyReview } from "./garage/useReplyReview";
-import { ReplyReminder } from "./garage/ReplyReminder";
 import { savedFromInbox } from "./garage/pendingReplies";
 import type { Incoming } from "./garage/incoming";
 import { useCalendarDay } from "./garage/useCalendarDay";
@@ -27,6 +26,7 @@ import { SavedOffers } from "./garage/SavedOffers";
 const AgentDemo = portable ? null : onDemand("agent demo", () => import("./AgentDemo"));
 const FindCars = portable ? null : onDemand("car search", () => import("./search/FindCars"));
 const ShoppingInbox = portable ? null : onDemand("shopping inbox", () => import("./shopping/ShoppingInbox"));
+const ReplyReminder = onDemand("reply reminder", () => import("./garage/ReplyReminder"));
 const Comparison = onDemand("comparison", () => import("./garage/Comparison"));
 const Financing = onDemand("financing", () => import("./garage/Financing"));
 const LoanContract = onDemand("loan contract", () => import("./garage/LoanContract"));
@@ -372,7 +372,7 @@ function Workspace() {
             </button>
           </section> : null}
           {checked || preserveForm ? <CheckedPage key={plan?.id + pathname} current={checked} failure={!!failure}>
-            <ReplyReminder/>
+            {(replies.affected.length > 0 || !sample && replies.messages > 0) && <ReplyReminder/>}
             {isTrade ? <TradeComparison /> : isContract ? <LoanContract /> : isDiscount ? <FinanceDiscount key={selected} /> :
               pathname === "/visit" ? <DealerVisit key={selected} /> : pathname === "/compare" ? <Comparison /> :
               pathname === "/financing" ? <Financing /> : <Overview />}

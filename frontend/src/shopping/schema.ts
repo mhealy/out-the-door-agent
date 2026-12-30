@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Plan } from "../garage/model";
 import { fileSections, separatePrices } from "./fileSections";
 import { coverText } from "./versions";
-import { mentionedReferences } from "../garage/vehicleReference";
+import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
 
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
 const domain = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
@@ -153,8 +153,12 @@ export function relatedMail(message: IncomingMail, thread: Thread) {
 // Keep the message with its sender. Another price is held only for a
 // different, explicitly labeled reference while that reply is outstanding.
 export function mentionsOtherCar(source: Thread, other: Thread) {
-  return source.reference !== other.reference && source.messages.some((mail) =>
-    mail.decision === "pending" && mailReferences(mail).includes(other.reference));
+  return source.reference !== other.reference && pendingReference(source, other.reference);
+}
+
+export function pendingReference(thread: Thread, reference: string) {
+  return !!reference && thread.messages.some((mail) =>
+    mail.decision === "pending" && mailReferences(mail).includes(reference));
 }
 
 export function otherConversation(box: Shopping, thread: Thread) {
@@ -163,8 +167,19 @@ export function otherConversation(box: Shopping, thread: Thread) {
 
 export function holdPrice(plan: Plan, id: string) {
   const box = plan.shopping;
-  const thread = box?.threads.find((item) => item.listingId === id);
-  if (!thread || !box) return false;
+  if (!box) return false;
+  const thread = box.threads.find((item) => item.listingId === id);
+  // The garage can hold written quotes before any contact is entered.
+  // Never turn a matching stock number into an address or a filed reply.
+  if (!thread) {
+    const car = plan.listings.find((item) => item.offer.id === id) ??
+      plan.archive?.find((item) => item.listing.offer.id === id)?.listing;
+    if (!car?.offer.quote) return false;
+    const reference = referenceKey(car.offer.reference);
+    return uncheckedMail(box) || box.threads.some((source) => pendingReference(source, reference)) ||
+      box.held.some(({ message, dismissed, reason }) => !dismissed &&
+        (reason === "unreadable" || mailReferences(message).includes(reference)));
+  }
   return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
     !!otherConversation(box, thread) ||
     box.held.some(({ message, dismissed, reason }) => !dismissed && (reason === "unreadable" || relatedMail(message, thread)));

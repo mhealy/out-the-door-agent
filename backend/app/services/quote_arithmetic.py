@@ -18,10 +18,11 @@ _LEFT = re.compile(rf"{_AMOUNT}{_SEPARATOR}(?P<label>.+)")
 _RIGHT = re.compile(rf"(?P<label>.+?){_SEPARATOR}{_AMOUNT}")
 _ISOLATED = re.compile(_AMOUNT)
 _NUMBERED = re.compile(r"^([1-9]\d?)[.)]\s+(?=[A-Za-z])")
+_CLOCK = r"[0-2]?\d:[0-5]\d(?::[0-5]\d)?(?:[ \t]?[AP]M)?"
 _CONTACT = re.compile(
     r"(?<!\d)(?:\(?[2-9]\d{2}\)?[. -]?\d{3}[.-]\d{4}|"
     r"(?:[01]?\d)/[0-3]?\d/(?:\d{4}|\d{2})|"
-    r"[0-2]?\d:[0-5]\d(?:\s?[AP]M)?)(?!\d)",
+    rf"{_CLOCK})(?!\d)",
     re.IGNORECASE,
 )
 _TAX_RATE = re.compile(
@@ -170,7 +171,12 @@ def _cell_label(text: str, start: int) -> str:
         if right - left > 200:
             return ""
         line = text[left:right]
-    body = _NUMBERED.sub("", line.lstrip()).rstrip()
+    # A copied chat clock can look like the amount on the left or put
+    # digits into a fee label. Match only the row after the prefix. Keep
+    # the actual offset and the full message for citations and conditions.
+    body = _CHAT_START.sub("", line.lstrip())
+    body = _NUMBERED.sub("", body).rstrip()
+    body = re.sub(r"(?<=\d)[.!;?]$", "", body)
     match = _LEFT.fullmatch(body) or _RIGHT.fullmatch(body)
     if not match or left + line.index(body) + match.start("token") != start:
         return ""
@@ -318,6 +324,10 @@ _DAY = (
     r"(?:20\d{2}-[01]?\d-[0-3]?\d|[01]?\d[/-][0-3]?\d[/-](?:20)?\d\d|"
     r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
     r"aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) [0-3]?\d,? 20\d\d)"
+)
+_CHAT_START = re.compile(
+    rf"^\[?(?:(?:{_DAY}),?[ \t]+)?{_CLOCK}\]?[ \t]+(?:[-–—•][ \t]+)?",
+    re.IGNORECASE,
 )
 _DATED_RECORD = re.compile(
     rf"(?:{_RECORD}|(?:{_RECORD} |buyer['’]?s order )?(?:quote )?(?:date:? )?{_DAY})",

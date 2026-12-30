@@ -324,6 +324,44 @@ _DATED_RECORD = re.compile(
 )
 
 
+_REFERENCE = re.compile(
+    r"\b(?:quote|proposal|deal|order|worksheet|invoice|stock|vehicle|buyer|customer)"
+    r"[ \t]*(?:#|(?:ref(?:erence)?|no\.?|id|number)[ \t]*[:#]?)"
+    r"[ \t]*(?P<id>\d{1,12})\b",
+    re.IGNORECASE,
+)
+_MILES = r"(?:\d{1,3},\d{3}|\d{1,6})(?:\.\d{1,2})?"
+_DISTANCE = re.compile(
+    rf"\b(?:odometer(?: reading)?|mileage|miles?|mi)\b[ \t]*:?[ \t]*{_MILES}\b|"
+    rf"\b{_MILES}[ \t-]*(?:miles?|mi)\b",
+    re.IGNORECASE,
+)
+_CALENDAR_DATE = re.compile(rf"\b{_DAY}\b", re.IGNORECASE)
+
+
+def non_price_positions(text: str) -> set[int]:
+    """Exclude specific numeric spans from citations, even in mid-sentence.
+
+    An otherwise unlabeled number can be used in a buyer correction. Its
+    value alone doesn't make mileage, a date or a contact line a price.
+    Preserve nearby charges, including ones on the very same line.
+    """
+    positions = {m.start("id") for m in _REFERENCE.finditer(text)}
+
+    def note(match: re.Match[str]) -> None:
+        positions.update(
+            match.start() + m.start() for m in re.finditer(r"\d+", match[0])
+        )
+
+    for pattern in (_DISTANCE, _CONTACT, _CALENDAR_DATE):
+        for match in pattern.finditer(text):
+            note(match)
+    for line in re.finditer(r"[^\n]+", text):
+        if len(line[0]) <= 220 and _STREET_ADDRESS.fullmatch(" ".join(line[0].split())):
+            note(line)
+    return positions
+
+
 def _metadata(text: str) -> bool:
     if len(text) <= 220:
         header = " ".join(text.split())

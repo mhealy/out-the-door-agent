@@ -10,7 +10,12 @@ from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
-from app.services.quote_arithmetic import possible_fee, printed_role, unassigned_cell
+from app.services.quote_arithmetic import (
+    non_price_positions,
+    possible_fee,
+    printed_role,
+    unassigned_cell,
+)
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_fragments import split_amounts
@@ -95,6 +100,7 @@ def scan_source(text: str) -> SourceFacts:
         identity=find_references(text),
     )
     excluded, split = split_amounts(text)
+    excluded.update(non_price_positions(text))
     if split:
         facts.fine_print.scope.append(split)
     pairs = {}

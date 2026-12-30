@@ -96,6 +96,20 @@ def amount_fields(quote: Quote) -> dict[str, Decimal]:
     return {key: value for key, value in values.items() if value is not None}
 
 
+def _unverified_amount(quote: Quote, field: str) -> str:
+    if field == "selling_price":
+        name = "selling price"
+    elif field == "claimed_otd":
+        name = "out-the-door price"
+    else:
+        name = quote.charges[int(field.removeprefix("charges."))].name
+    amount = amount_fields(quote)[field]
+    return (
+        f"Couldn't verify the {name} of ${amount:,.2f} in the original text. "
+        "Check that it has its own written amount or ask for an itemized quote."
+    )
+
+
 def _subtotal(quote: Quote, kind: ChargeKind) -> Decimal | None:
     items = [item for item in quote.charges if item.kind == kind]
     if not items or any(item.amount is None for item in items):
@@ -531,6 +545,8 @@ def _check(
                     f"${written:,.2f}, a ${abs(written - total):,.2f} difference. "
                     "Check the total against the latest quote."
                 )
+            elif len(missing) == 1 and not source.too_long:
+                detail = _unverified_amount(quote, next(iter(missing)))
             issue(
                 "source",
                 detail,

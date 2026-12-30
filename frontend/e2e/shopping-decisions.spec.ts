@@ -565,6 +565,23 @@ test("a quick quote can confirm the dealer's printed total without treating a ba
 });
 
 
+test("matching mileage cannot stand in for a missing selling price during correction", async ({ page }) => {
+  await start(page);
+  await add(page, "Valley", "2024 Alder Cove", "AJ543");
+  const reply = printedCash.replace("Selling price $30,000", "Odometer 30,000 miles").replace("Grand total", "Out the door");
+  await paste(page, reply);
+  await click(page, "Correct figures");
+  const sheet = dialog(page);
+  const price = sheet.getByLabel("Selling price", { exact: true });
+  await expect(price).toHaveValue("");
+  await price.fill("30000");
+  await click(page, "Check my figures");
+  await expect(sheet).toContainText("selling price of $30,000.00");
+  await expect(sheet.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await expect(sheet).toContainText("Odometer 30,000 miles");
+});
+
+
 test("an unfamiliar product keeps its exact price without assuming it is required", async ({ page }) => {
   await start(page);
   await add(page, "Lark Motors", "2027 Alder Cove", "AJ543");

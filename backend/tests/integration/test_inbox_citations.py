@@ -116,6 +116,21 @@ def test_keep_supported_lines_but_require_a_buyer_to_confirm_a_generic_total(
     assert check(draft.quote, claimed_otd=Decimal(29400)).rank == 1
 
 
+@pytest.mark.parametrize("cropped", [False, True])
+def test_unsupported_selling_price_cannot_be_cited_from_mileage(cropped):
+    message, output = worksheet(
+        "{} miles on the odometer", "Out the door {}", cropped=cropped
+    )
+    with pytest.raises(EvidenceValidationError):
+        from_extraction(message, output)
+    draft = from_extraction(message, output, keep_supported_fields=True)
+    assert draft.omitted_fields == ["selling_price"]
+    assert draft.quote.selling_price is None
+    assert draft.quote.claimed_otd == 29400
+    assert "selling_price" not in draft.evidence
+    assert check(draft.quote, selling_price=Decimal(26700)).rank is None
+
+
 def test_an_explicit_out_the_door_price_keeps_its_role_and_evidence():
     message, output = worksheet("Cash Sale Price {}", "Out the door {}")
     draft = from_extraction(message, output)

@@ -149,10 +149,11 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
         : <><b>{money(Math.abs(change.cents) / 100)} {change.cents > 0 ? "higher" : "lower"}</b>
           {" "}than this dealer’s previous {money(change.prior)} cash quote.</>}</p>}
       <p>{result.reason}</p>
+      {result.timing?.excerpt && <blockquote className="quote-text">{result.timing.excerpt}</blockquote>}
     </div>
     {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
     {showAmount && <WrittenRows data={reading.check.written_lines}/>}
-    {reading.check.valid_through && showAmount && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
+    {reading.check.valid_through && showAmount && !result.timing && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
     {earlier}
     <div className="button-line">
@@ -216,6 +217,7 @@ export function Conversation(props: Props) {
   const done = practice && sent.length >= 2;
   const ready = !mail && latest(thread)?.decision === "applied";
   const saved = ready ? savedPrice(thread, props.summary) : undefined;
+  const timing = ready ? props.summary.timing.get(id) : undefined;
   const needsCheck = uncheckedMail(box);
   const held = concerns(box, thread).length > 0;
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
@@ -229,7 +231,7 @@ export function Conversation(props: Props) {
   const fileButton = canCheckFiles && <button disabled={wait} className={mail.fileReview ? "text-btn" : "btn primary"}
     onClick={() => reviewDocuments(mail)}>{mail.fileReview ? "Recheck attachments" : "Review attachments"}</button>;
   const compose = canWrite ? <button disabled={wait} className="btn primary" onClick={() => show("compose")}>
-    {ready ? saved?.tax ? "Review tax question" : saved?.products ? "Ask about products" : "Review final ask"
+    {timing ? "Review deadline question" : ready ? saved?.tax ? "Review tax question" : saved?.products ? "Ask about products" : "Review final ask"
       : mail ? "Review follow-up" : "Review request"}<ArrowRight/>
   </button> : null;
   const failed = thread.outgoing[0]?.status === "refused";
@@ -294,9 +296,18 @@ export function Conversation(props: Props) {
         <p>{needsCheck ? "Later messages can change the offer. Finish checking your inbox first." :
           "A held message could affect this offer. Check the sender and terms before using the saved price."}</p>
       </section> : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
-      : saved ? <section className="mail-focus stack is-ready">
+      : timing ? <section className="mail-focus stack is-held">
+        <h3>Confirm the deadline</h3>
+        <p>{timing.detail}</p>
+        {timing.excerpt && <blockquote className="quote-text">{timing.excerpt}</blockquote>}
+        <p>{awaiting(thread) ? "Waiting for the dealer. The price is on hold." :
+          "The saved quote stays in your history and is out of the ranking."}</p>
+        {compose}
+      </section> : saved ? <section className="mail-focus stack is-ready">
         <span className="mail-eyebrow"><Check size={16}/>Reviewed by you</span>
         <div className="mail-amount"><strong>{money(saved.entry.check.calculated_total)}</strong><span>Saved cash total</span></div>
+        {saved.entry.check.valid_through && <p className="hint">Valid through {dateText(saved.entry.check.valid_through)} · Checked by UTC day.
+          Confirm the dealer’s local cutoff.</p>}
         <TaxNotice gap={saved.tax}/>
         <ProductsNotice products={saved.products}/>
         <p>{awaiting(thread) ? "Waiting for a reply. This is the last price you checked."
@@ -333,7 +344,7 @@ export function Conversation(props: Props) {
     {documents && <FileReview {...props} original={documents} close={close}
       exit={{ dialog: true, label: "Back to email", back: close }}/>}
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
-      question={result?.question ?? saved?.question} api={api} canSend={props.canSend}/>}
+      question={result?.question ?? timing?.question ?? saved?.question} api={api} canSend={props.canSend}/>}
     {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">

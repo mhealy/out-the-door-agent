@@ -20,7 +20,7 @@ export type Reading = {
 };
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "clarify" | "review" | "note";
-  title: string; reason: string; question?: string; cashNeeded?: boolean;
+  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing;
 };
 
 export { newestSection } from "./versions";
@@ -87,6 +87,23 @@ const acknowledgment = /\b(?:automatic reply|auto[- ]?response|out of (?:the )?o
 export function namesStock(body: string, key: string) {
   return body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
     mentionedReferences(body).includes(key);
+}
+
+export type Timing = {
+  detail: string; excerpt?: string; question: string; end: string | null;
+};
+
+export function checkTiming(thread: Thread, check: Check, source: string): Timing | undefined {
+  const issue = check.issues.find((i) => i.code === "expired" || i.code === "not_started" ||
+    i.code === "deadline" && !i.input);
+  if (!issue) return;
+  return {
+    detail: issue.detail, end: check.valid_through,
+    excerpt: issue.excerpts?.find((text) => text.trim() && source.includes(text)),
+    question: "Is your itemized cash out-the-door price for stock " + thread.reference +
+      " available now without dealer financing or a trade-in? Please confirm the current total, " +
+      "effective dates, cutoff time and time zone in writing.",
+  };
 }
 
 export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
@@ -160,6 +177,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     question: "Can you confirm the itemized cash price applies to stock " + key + " for registration in " + box.zip + "?",
   };
   const question = shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
+  const timing = checkTiming(thread, check, quote.source);
+  if (timing && !codes.includes("history")) return {
+    kind: "clarify", title: "Confirm the deadline", reason: timing.detail, question: timing.question, timing,
+  };
   const candidate = printedChoice(quote, check);
   if (candidate?.kind === "total" && exact) {
     return { kind: "clarify", title: "Confirm the printed total",

@@ -65,7 +65,7 @@ export function MailSetup({ unavailable, allowed, retry }: {
         <section>
           <h3>4. Pair this purchase</h3>
           <p>Choose <b>Check setup again</b> above, then pair with the separate inbox key. Pairing checks IMAP.
-            Choose <b>Check mail</b> to read a batch. You can keep sending off indefinitely.</p>
+            Choose <b>Check mail</b> to read up to 60 messages at a time. Sending can stay off.</p>
           <p className="hint">See <code>docs/SHOPPING_INBOX.md</code> for optional SMTP, approval limits, recovery and removal.</p>
         </section>
       </div>

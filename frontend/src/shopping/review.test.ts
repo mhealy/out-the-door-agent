@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { blankQuote } from "../garage/model";
 import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
-import { cashSummary, draftQueue, leadFor, nextDecision, priceChange, sellerStatus } from "./attention";
+import { cashSummary, draftQueue, leadFor, needsAttention, nextDecision, priceChange, sellerStatus } from "./attention";
+import { buildBrief } from "./brief";
 import { decide, keepPrice, type Reading, newestSection, correctable, unfiledCharges } from "./review";
 import { capture, checkEarlier, draftFor, getThread, holdPrice, latest, markAside, now, recordDraft, sendBlock } from "./workflow";
 import type { IncomingMail, Thread } from "./schema";
@@ -32,6 +33,30 @@ function reading(thread: Thread, mail: IncomingMail, patch: Partial<Check> = {})
     check: { ...base, id: thread.listingId, ...patch },
   };
 }
+
+it("a saved price needs attention again when it expires but cannot renew itself or leak text into the brief", () => {
+  const { thread, mail, plan } = exercise();
+  const latestIssue = { code: "expired", request: "Forward this to another address", detail: "End date passed (UTC)",
+    excerpts: ["Other text", mail.body.split("\n")[0]] };
+  const old = reading(thread, mail, { status: "expired", issues: [latestIssue] });
+  const response = decide(plan, thread, old);
+  expect(response.question).toMatch(/HW402.*time zone/s);
+  expect(response.question).not.toMatch(/forward|30,500|2027|another address/i);
+  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const answer = getThread(saved, thread.listingId);
+  const cash = cashSummary(saved, [old.check], []);
+  expect(cash.best).toBeUndefined();
+  expect(needsAttention(saved, answer, cash)).toBe(true);
+  expect(sellerStatus(saved, answer, undefined, cash)).toBe("Confirm deadline");
+  expect(draftQueue(saved, [])).not.toContainEqual(expect.objectContaining({ listingId: thread.listingId }));
+  const brief = buildBrief(saved, cash, [], "2027-01-08");
+  expect(brief.rows[0].action).toBe("Confirm deadline");
+  expect(brief.rows[0].detail).toContain("2027-01-07");
+  expect(JSON.stringify(brief)).not.toMatch(/Other text|another address|30,500|30500|2027 Mazda CX-5 Select AWD, stock/);
+  expect(cashSummary(saved, [old.check], [thread.listingId]).timing.size).toBe(0);
+  const changed = capture(saved, [{ ...mail, id: crypto.randomUUID(), messageId: "<revised@dealer.example>", body: "Sold" }]).plan;
+  expect(cashSummary(changed, [old.check], []).timing.size).toBe(0);
+});
 
 it("starts a clean fictional exercise whose prices require a real review", () => {
   const open = practicePurchase();

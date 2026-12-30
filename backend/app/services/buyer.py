@@ -318,16 +318,16 @@ def _check(
     elif findings.timed_start and findings.starts_on == today:
         issue(
             "deadline",
-            f"The comparison date {today} (UTC) matches a written start time. "
-            "Verify the price is already available.",
+            f"The dealer gave a start time for {today}. "
+            "We check by UTC date. Ask if the price is available yet.",
             "Is this offer already available? Please confirm the start time and time zone.",
             findings.excerpts.get("not_started"),
         )
     elif findings.timed_end and findings.expires_on == today:
         issue(
             "deadline",
-            f"The comparison date {today} (UTC) matches a written cutoff with a time. "
-            "Verify a current offer before relying on this price.",
+            f"The dealer gave a cutoff time for {today}. "
+            "We check by UTC date. Ask if the price still stands.",
             "Is this quote still available? Please confirm the end date, cutoff time and time zone.",
             findings.excerpts.get("expired"),
         )

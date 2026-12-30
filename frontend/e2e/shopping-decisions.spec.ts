@@ -363,6 +363,67 @@ test("a second salesperson mentioning the stock pauses the ranking even before t
 });
 
 
+test("an expired reply asks about the date without repeating an out-of-date total", async ({ page }) => {
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, unfamiliarFee.replace("County permit fee 175", "Dealer fee $175") +
+    "\n" + noConditions + "\nValid through July 10, 2025.");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Confirm the deadline");
+  await expect(focus).toContainText("2025-07-10");
+  await expect(focus).toContainText("UTC");
+  await expect(focus).toContainText("Valid through July 10, 2025.");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/AJ543.*time zone/s);
+  await expect(message(page)).not.toHaveValue(/expired|32,600|2025/);
+});
+
+test("an approved price that ages out is a decision again, with an editable renewal question", async ({ page }) => {
+  await page.clock.install({ time: new Date("2031-04-09T23:58:00Z") });
+  await start(page);
+  await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+  await paste(page, unfamiliarFee.replace("County permit fee 175", "Dealer fee $175") +
+    "\n" + noConditions + "\nGood through April 9, 2031.");
+  await review(page);
+  await click(page, "Review final ask");
+  await message(page).fill("Can you do better?");
+  await click(page, "Save draft");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("$32,600");
+
+  // The live server clock doesn't move with the browser. Project the
+  // next day's response, separately verified in the two policy adapters.
+  await page.route("**/api/buyer/compare", async (route) => {
+    const response = await route.fetch();
+    const report = await response.json();
+    report.as_of = "2031-04-10";
+    report.best_ids = [];
+    Object.assign(report.results[0], { valid_through: "2031-04-09", status: "expired", rank: null,
+      budget_remaining: null, issues: [{ code: "expired", detail: "Written end date 2031-04-09 is before the comparison date 2031-04-10 (UTC).",
+        request: null, excerpts: ["Good through April 9, 2031."] }] });
+    await route.fulfill({ response, json: report });
+  });
+  await page.clock.fastForward(130_000);
+  await expect(open(page, "Porter")).toContainText("Confirm deadline");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,600");
+  await expect(page.locator(".mail-focus")).toContainText("Good through April 9, 2031.");
+  await expect(page.locator(".mail-focus")).toContainText("2031-04-10 (UTC)");
+  await click(page, "View brief");
+  await expect(dialog(page)).toContainText("Confirm deadline");
+  await expect(dialog(page)).toContainText("2031-04-09");
+  await expect(dialog(page)).not.toContainText("$32,600");
+  await click(page, "Close");
+  await click(page, "Review deadline question");
+  await expect(message(page)).toHaveValue("Can you do better?");
+  await click(page, "Use current question");
+  await expect(message(page)).toHaveValue(/AJ543.*time zone/s);
+  await expect(message(page)).not.toHaveValue(/32,600|expired/);
+  await click(page, "Restore saved draft");
+  await expect(message(page)).toHaveValue("Can you do better?");
+  await expectAccessible(page);
+});
+
+
 test("a frozen group of drafts needs fresh approval on a new comparison day", async ({ page }) => {
   await page.clock.install({ time: new Date("2028-04-09T23:58:00Z") });
   await start(page);

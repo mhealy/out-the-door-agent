@@ -31,13 +31,14 @@ type Props = {
 
 type Panel = "dealer" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts" | "brief";
 
-function DealerButton({ thread, plan, active, open, decision, error }: {
+function DealerButton({ thread, plan, active, open, decision, error, summary }: {
+  summary: CashSummary;
   thread: Thread; plan: Plan; active: boolean; open: () => void; decision?: Decision; error: boolean;
 }) {
-  const status = error ? "Retry check" : sellerStatus(plan, thread, decision);
+  const status = error ? "Retry check" : sellerStatus(plan, thread, decision, summary);
   const name = thread.dealer.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const color = thread.dealer.charCodeAt(0) % 4;
-  const flag = needsAttention(plan, thread);
+  const flag = needsAttention(plan, thread, summary);
   return <button className={"mail-dealer" + (active ? " current" : "")}
     aria-pressed={active} onClick={open}>
     <span className={"mail-monogram tone-" + color} aria-hidden>{name}</span>
@@ -75,7 +76,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const summary = cashSummary(plan, report?.results, affected);
   const practice = box.mode === "practice";
   const connected = box.mode === "connected";
-  const [start] = useState(() => (threads.find(unresolved) ?? threads.find((t) => needsAttention(plan, t)))?.listingId);
+  const [start] = useState(() => (threads.find(unresolved) ?? threads.find((t) => needsAttention(plan, t, summary)))?.listingId);
   const open = threads.find((t) => t.listingId === (focus || start)) || threads[0];
   const chosen = !!focus && !threads.some((t) => t.listingId === focus) && plan.listings.some((v) => v.offer.id === focus);
   const [panel, show] = useState<Panel | undefined>(() => chosen && !practice && box.phase === "active" ? "dealer" : undefined);
@@ -95,12 +96,12 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   useEffect(() => () => checking.current?.abort(), []);
   const { error, setError, run, busy } = useMailTask();
   const held = actionableHolds(box);
-  const attention = threads.filter((t) => needsAttention(plan, t)).length;
+  const attention = threads.filter((t) => needsAttention(plan, t, summary)).length;
   const waiting = threads.filter((t) => awaiting(t) && !t.closed && matchingCar(plan, t)).length;
   const drafts = draftQueue(plan, readings.map(({ reading }) => reading));
   const canAdd = !practice && box.phase === "active" && threads.length < 25 &&
     (plan.listings.length < 25 || plan.listings.some((car) => !threads.some((t) => t.listingId === car.offer.id)));
-  const next = open && nextDecision(plan, open);
+  const next = open && nextDecision(plan, open, summary);
   const confirmPanel = panel === "stop" || panel === "close" || panel === "retire";
 
   useEffect(() => {
@@ -266,7 +267,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
               </button> : drafts.length + (drafts.length === 1 ? " draft ready" : " drafts ready")}
           </div>
           <div className={"mail-rail" + (threads.length <= 3 ? " compact" : "")}>
-            {threads.map((thread, i) => <DealerButton key={thread.listingId} thread={thread}
+            {threads.map((thread, i) => <DealerButton key={thread.listingId} thread={thread} summary={summary}
               decision={readings[i].decision} error={!!readings[i].error}
               active={thread === open} plan={plan} open={() => visit(thread.listingId)}/>)}
           </div>
@@ -274,7 +275,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}/>
       </div>
       <Conversation key={open.listingId} plan={plan} files={files} saveIncoming={saveIncoming} thread={open} api={api} canSend={!!connection?.canSend}
-        summary={summary} checking={!report && !retryCompare} nextReview={!!next && needsAttention(plan, next)}
+        summary={summary} checking={!report && !retryCompare} nextReview={!!next && needsAttention(plan, next, summary)}
         save={save} notice={reportNotice} add={() => present("reply")} unlock={() => present("unlock")} busy={busy}
         end={(retire) => present(retire ? "retire" : "close")} next={next ? () => visit(next.listingId) : undefined}/>
     </div>}

@@ -343,8 +343,12 @@ export function draftFor(plan: Plan, id: string, question?: string): Draft {
   const thread = getThread(plan, id);
   const source = sourceId(thread);
   if (thread.draft && thread.draft.source === source) return thread.draft;
+  return suggestedDraft(thread, mailbox(plan).zip, question);
+}
+
+export function suggestedDraft(thread: Thread, zip: string, question?: string): Draft {
+  const source = sourceId(thread);
   const reference = thread.reference;
-  const zip = mailbox(plan).zip;
   const initial = "Is stock " + reference + " still available? Please send a written cash out-the-door quote for registration in " + zip +
     ".\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. " +
     "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.";

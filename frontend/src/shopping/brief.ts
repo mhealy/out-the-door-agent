@@ -23,6 +23,7 @@ function replyLine(plan: Plan, thread: Thread, reading: Reading | undefined, cas
     return check("Check reply", "Open this conversation to verify the latest terms.");
   }
   const result = decide(plan, thread, reading);
+  if (result.timing) return timingLine(result.timing.end);
   if (result.kind === "withdrawn") return check("Check availability", "The vehicle may be sold or the price withdrawn.");
   if (result.kind === "sequence") return check(result.title, "Verify all outstanding terms before using the latest reply.");
   if (result.kind === "hold") return check(result.title, "Read the original before responding. Price on hold.");
@@ -54,6 +55,13 @@ function replyLine(plan: Plan, thread: Thread, reading: Reading | undefined, cas
   return check(result.title, reason);
 }
 
+// Only the structured date can enter the brief. Cutoff excerpts and
+// other parts of the dealer's original email stay in the inbox.
+function timingLine(end: string | null): DecisionLine {
+  return { focus: "check", action: "Confirm deadline", detail: (end ? "End date " + end + ". " : "") +
+    "On hold by UTC day. Verify the dealer’s cutoff time and time zone." };
+}
+
 function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, cash: CashSummary): DecisionLine {
   const box = mailbox(plan);
   if (unresolved(thread)) return { focus: "check", action: "Verify submission",
@@ -81,6 +89,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     };
     return line;
   }
+  const timing = cash.timing.get(thread.listingId);
+  if (timing) return timingLine(timing.end);
   const saved = cash.ranked.find((entry) => entry.offer.id === thread.listingId);
   if (saved) {
     const products = requiredProducts(saved.offer.quote, saved.check);
@@ -108,7 +118,7 @@ function label(value: string) {
 
 export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading | undefined)[], asOf?: string) {
   const box = mailbox(plan);
-  const cash: CashSummary = asOf ? summary : { best: undefined, ranked: [], gap: null };
+  const cash: CashSummary = asOf ? summary : { best: undefined, ranked: [], gap: null, timing: new Map() };
   const { best, ranked, gap } = cash;
   const rows: Row[] = box.threads.map((thread) => {
     const id = thread.listingId;

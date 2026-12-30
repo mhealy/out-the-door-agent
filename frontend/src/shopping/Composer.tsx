@@ -9,7 +9,7 @@ import { replyBody } from "./review";
 import { simulate } from "./practice";
 import type { Draft, Thread } from "./schema";
 import { useMailTask } from "./tasks";
-import { draftFor, logOutgoing, mailbox, now, recordDraft, setDecision } from "./workflow";
+import { draftFor, logOutgoing, mailbox, now, recordDraft, setDecision, suggestedDraft } from "./workflow";
 
 type Props = {
   plan: Plan; thread: Thread; question?: string; save: Save;
@@ -34,6 +34,9 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
     day: series?.day ?? day, revision: series?.revision ?? plan.revision, draft: draftFor(plan, id, question),
   }));
   const [draft, edit] = useState(initial.draft);
+  const suggestion = thread.draft && question && thread.draft.source === draft.source
+    ? suggestedDraft(thread, box.zip, question).body : undefined;
+  const usingSaved = draft.body === initial.draft.body;
   const reply = thread.messages.find((mail) => mail.id === draft.source);
   const [preview, setPreview] = useState<Preview>();
   const [record, setRecord] = useState(false);
@@ -122,6 +125,16 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
       </div>
       <label className="field">Subject<input required maxLength={200} value={draft.subject}
         onChange={(e) => { edit({ ...draft, subject: e.target.value }); setDownloaded(false); }}/></label>
+      {suggestion && suggestion !== initial.draft.body && (usingSaved || draft.body === suggestion) &&
+        <section className="inset stack">
+          <span>{usingSaved ? "This saved draft differs from the current suggestion." :
+            "Using the current question. Your saved draft is unchanged until you save or send."}</span>
+          {usingSaved && <p>{question}</p>}
+          <div><button type="button" className="text-btn" disabled={disabled} onClick={() => {
+            edit({ ...draft, body: usingSaved ? suggestion : initial.draft.body });
+            setDownloaded(false);
+          }}>{usingSaved ? "Use current question" : "Restore saved draft"}</button></div>
+        </section>}
       <label className="field">Message<textarea required rows={9} maxLength={6000} value={draft.body}
         onChange={(e) => { edit({ ...draft, body: e.target.value }); setDownloaded(false); }}/></label>
       <div className="mail-privacy"><ShieldCheck size={18}/>{practice

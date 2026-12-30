@@ -168,6 +168,15 @@
 .mail-prior { gap: 7px; overflow-wrap: anywhere; }
 .mail-prior + .mail-prior { border-top: 1px solid var(--line); padding-top: 15px; }
 .mail-prior > b:first-child { color: #15544b; }
+.mail-setup { overflow-wrap: anywhere; }
+.mail-setup > summary { font-size: 16px; }
+.mail-setup h3 { font-size: 16px; margin-bottom: 5px; }
+.mail-setup p + p { margin-top: 7px; }
+.mail-snippet { margin-block: 12px; padding: 14px; background: #f1f6f4; border-radius: 12px; }
+.mail-snippet pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5;
+  font-family: ui-monospace, monospace; margin: 0 0 5px;
+}
 .mail-omissions {
   background: #eef7f3; color: var(--deep); border-radius: 14px; padding: 15px;
   gap: 9px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere;

@@ -59,12 +59,13 @@ export function mailAllowed() {
 
 export async function hasConnector() {
   if (!mailAllowed()) return false;
-  try {
-    const response = await fetch(apiBase + "/shopping/capabilities", {
-      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
-    });
-    return response.ok && (await response.json()).enabled === true;
-  } catch { return false; }
+  const response = await fetch(apiBase + "/shopping/capabilities", {
+    redirect: "error", cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new MailError("network");
+  const result = await response.json();
+  if (typeof result?.enabled !== "boolean") throw new MailError("malformed");
+  return result.enabled;
 }
 
 export function withControls(plan: Plan, current: MailStatus) {

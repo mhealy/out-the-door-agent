@@ -5,6 +5,7 @@ import { Alert, Modal, dateTimeText } from "../garage/ui";
 import { referenceKey, vinWarning } from "../garage/vehicleReference";
 import { addressSchema, referenceSchema, type Held, type Thread } from "./schema";
 import { type PrivateMailbox, type Save, hasConnector, mailAllowed, privateMailbox } from "./connector";
+import { MailSetup } from "./MailSetup";
 import { useMailTask } from "./tasks";
 import type { FileBatch } from "./documents";
 import { addContact, capture, changeBox, dismissHeld, mailbox, matchHeld, matchSuggestion } from "./workflow";
@@ -196,11 +197,15 @@ function CheckHeld({ plan, items, index, next, visit, save, close }: HeldProps &
 export function Connect({ plan, close, unlock }: { plan: Plan; close: () => void;
   unlock: (api: PrivateMailbox, candidate: Plan) => Promise<void>;
 }) {
-  const configured = useQuery({ queryKey: ["shopping-connector"], queryFn: hasConnector, retry: false });
+  const configured = useQuery({
+    queryKey: ["shopping-connector"], queryFn: hasConnector, retry: false, gcTime: 0,
+    refetchOnWindowFocus: false, refetchOnReconnect: false, networkMode: "always",
+  });
   const { busy, error, run } = useMailTask();
   const box = mailbox(plan);
   const first = box.mode === "manual";
-  const ready = configured.data && mailAllowed();
+  const checking = configured.isFetching || configured.isPending;
+  const ready = !checking && !configured.isError && configured.data && mailAllowed();
   return <Modal title={first ? "Connect a dedicated mailbox" : "Unlock this inbox"} eyebrow={box.address}
     onClose={close} busy={busy}>
     <form onSubmit={(e) => {
@@ -214,9 +219,9 @@ export function Connect({ plan, close, unlock }: { plan: Plan; close: () => void
       });
     }}>
       <div className="modal-body stack">
-        <p><strong>Use a separate mailbox just for this purchase.</strong> Checking mail reads the entire Inbox in batches, including messages from unfamiliar senders.</p>
+        <p><strong>Use a separate mailbox just for this purchase.</strong> Checking mail passes the entire Inbox through your private server in batches, including attachments and messages from unfamiliar senders.</p>
         <p>Message text and addresses are saved in this browser and included in your purchase backups. The app server checks quotes and keeps submission records. Each send needs your approval.</p>
-        {configured.isPending ? <p role="status">Checking server settings…</p> : ready ? <>
+        {checking ? <p role="status">Checking server settings…</p> : ready ? <>
           <label className="field">Private inbox key
             <input type="password" name="owner" required minLength={32} autoComplete="off"/>
           </label>
@@ -224,11 +229,7 @@ export function Connect({ plan, close, unlock }: { plan: Plan; close: () => void
           {first && <label className="check-field">
             <input required type="checkbox"/><span>I own {box.address} and want to pair it with this purchase only.</span>
           </label>}
-        </> : <div className="mail-warning stack">
-          <strong>Mail access is off on this installation.</strong>
-          <p>Keep using pasted replies and unsent drafts. To connect, use a private installation with a dedicated IMAP account and the optional SMTP settings.</p>
-          <p>See <code>docs/SHOPPING_INBOX.md</code> in the project for setup and privacy limits.</p>
-        </div>}
+        </> : <MailSetup allowed={mailAllowed()} unavailable={configured.isError} retry={() => void configured.refetch()}/>}
         {error && <Alert>{error}</Alert>}
       </div>
       <footer className="modal-actions">

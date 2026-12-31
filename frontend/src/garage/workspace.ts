@@ -5,7 +5,7 @@ import type { Commit } from "./actions";
 import type { useReplyReview } from "./useReplyReview";
 import type { ReplyTarget } from "./inboxMatch";
 import type { Incoming } from "./incoming";
-import type { Filter } from "./discovery";
+import type { Filter } from "./offerSearch";
 import type { Listing, Plan } from "./model";
 
 export type Entry = Listing & { check: Check };

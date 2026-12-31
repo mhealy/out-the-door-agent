@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { blankListing, blankQuote } from "./model";
 import type { Entry } from "./workspace";
 import { draftSnapshot, logSent } from "./contact";
-import { deadline, findOffers, nextOffers, offerName, referenceHint } from "./discovery";
+import { findOffers } from "./offerSearch";
+import { deadline, nextOffers, offerName, referenceHint } from "./discovery";
 
 const today = "2028-02-28";
 

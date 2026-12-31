@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible } from "./inspection";
+import { expectAccessible, garageModule } from "./inspection";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const list = (page: Page) => page.getByRole("region", { name: /Dealer offers/ });
@@ -221,4 +221,13 @@ test("narrow a common year fragment to a stock code or VIN without changing the 
   await expectAccessible(page);
   expect(requests).toEqual([]);
   expect(page.url()).not.toMatch(/grey|stock|vin|JH-204/i);
+});
+
+test("a failed filter download still leaves all seven saved offers readable", async ({ page }) => {
+  await page.route(garageModule("OfferFilters"), (route) => route.abort("failed"));
+  await setup(page);
+  await expect(list(page)).toContainText("Couldn’t open offer filters");
+  await expect(rows(page)).toHaveCount(7);
+  await rows(page).filter({ hasText: "Lakeview" }).getByRole("button").first().click();
+  await expect(page.getByRole("dialog")).toContainText("Lakeview Honda");
 });

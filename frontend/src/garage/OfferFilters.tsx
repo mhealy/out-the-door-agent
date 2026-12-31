@@ -1,14 +1,15 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import { ChevronDown, Columns3, ListFilter, Search } from "lucide-react";
 
-import { offerFilters, type Filter, type findOffers } from "./discovery";
-import { useGarage } from "./workspace";
+import { offerFilters, type Filter, findOffers } from "./offerSearch";
+import { type Entry, useGarage } from "./workspace";
 
-type Props = ReturnType<typeof findOffers> & { filtering: boolean; focus: RefObject<boolean> };
+type Props = { filtering: boolean; focus: RefObject<boolean>; results: (entries: Entry[]) => ReactNode };
 
-export default function OfferFilters({ visible, counts, refinements, filtering, focus }: Props) {
-  const { entries, plan, view, changeView, link } = useGarage();
+export default function OfferFilters({ filtering, focus, results }: Props) {
+  const { entries, plan, report, view, changeView, link } = useGarage();
+  const { visible, counts, refinements } = findOffers(entries, report.as_of, view, plan);
   const { filter, text } = view;
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
@@ -28,7 +29,7 @@ export default function OfferFilters({ visible, counts, refinements, filtering, 
     input.current?.focus();
   }
 
-  return <div className="offer-search screen-only">
+  return <><div className="offer-search screen-only">
     <div className="lookup-line">
       <label>
         <Search size={17}/>
@@ -57,5 +58,5 @@ export default function OfferFilters({ visible, counts, refinements, filtering, 
       {filtering && visible.length === 2 && <button className="text-btn" onClick={compareBoth}><Columns3/>Compare these two</button>}
       {filtering && <button className="text-btn" onClick={clear}>Clear filters</button>}
     </div>
-  </div>;
+  </div>{filtering && results(visible)}</>;
 }

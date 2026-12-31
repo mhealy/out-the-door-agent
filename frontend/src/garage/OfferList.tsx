@@ -7,7 +7,7 @@ import {
 import { onDemand } from "./onDemand";
 import { garageBlock } from "./outreach";
 import { ArchiveButton } from "./ArchiveButton";
-import { deadline, findOffers, referenceHint } from "./discovery";
+import { deadline, orderOffers, referenceHint } from "./discovery";
 import { activeOption } from "./paymentOptions";
 import { firstPrice, offerLimit } from "./model";
 import { dateText, DealerMark, money, Status } from "./ui";
@@ -73,14 +73,13 @@ function OfferRow({ entry }: { entry: Entry }) {
 }
 
 export function OfferList() {
-  const { entries, sample, show, plan, report, replies, view, changeView } = useGarage();
+  const { entries, sample, report, view, changeView } = useGarage();
   const { sort, filter, text, expanded } = view;
   const focus = useRef(false);
   const filtering = !!text.trim() || filter !== "all";
   const compact = entries.length < 5;
   const opened = (!compact || expanded || filtering) && !sample;
-  const { visible, counts, refinements } = findOffers(entries, report.as_of, { text, filter, sort }, plan);
-  const canVisit = visible.some(({ check, offer }) => check.rank && !replies.affected.includes(offer.id));
+  const results = (visible: Entry[]) => <OfferRows visible={visible}/>;
 
   return <section className="card offers-card" aria-labelledby="offers-title">
     <div className="card-heading">
@@ -106,10 +105,18 @@ export function OfferList() {
         </label>}
       </div>
     </div>
+    {opened && <OfferFilters filtering={filtering} focus={focus} results={results}/>}
+    {(!opened || !filtering) && results(orderOffers([...entries], report.as_of, sort))}
+  </section>;
+}
+
+function OfferRows({ visible }: { visible: Entry[] }) {
+  const { entries, sample, show, plan, report, replies } = useGarage();
+  const canVisit = visible.some(({ check, offer }) => check.rank && !replies.affected.includes(offer.id));
+  return <>
     <p className="print-only">{visible.length} of {entries.length} offers shown.
       {canVisit && " Use the dealer visit sheet to share one reviewed cash quote."}</p>
     {entries.length ? <>
-      {opened && <OfferFilters visible={visible} counts={counts} refinements={refinements} filtering={filtering} focus={focus}/>}
       {visible.length ? <>
         <div className="offer-columns row-grid" aria-hidden>
           <span>Dealer</span><span>{sample ? "Listed" : "Price"}</span><span>Out-the-door</span><span>Status</span>
@@ -136,5 +143,5 @@ export function OfferList() {
       <p>Start with an advertised price, paste a dealer email, or import an itemized quote. You can fill in missing details as you go.</p>
       <button className="btn primary" onClick={() => show({ kind: "offer", original: plan })}><Plus />Add offer</button>
     </div>}
-  </section>;
+  </>;
 }

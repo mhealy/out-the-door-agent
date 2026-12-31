@@ -123,7 +123,14 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(phone, "Refresh status").click();
   await expect(thread(phone, "River")).toContainText("Waiting for reply");
   await button(phone, "Check mail").click();
-  await expect(thread(phone, "River")).toContainText("Review reply");
+  // River quotes a question that isn't a copy of the recorded request.
+  // Keep both parts visible and hold this seller alone. Storm below is
+  // the ordinary receipt control, with no unverified history.
+  await expect(thread(phone, "River")).toContainText("Check quoted text");
+  await expect(phone.locator(".mail-focus")).toContainText("Check the quoted text");
+  await expect(phone.locator(".mail-focus")).toContainText("Is it available?");
+  await expect(button(phone, "Check only the top reply")).toHaveCount(0);
+  await expect(button(phone, "Review price")).toHaveCount(0);
   await expect(phone.locator("main")).toContainText("Accepted message 3");
   await expect(phone.locator("main")).toContainText("Sent from my phone 👨\u200d🔧");
   await expect(thread(phone, "West")).toContainText("Price saved");

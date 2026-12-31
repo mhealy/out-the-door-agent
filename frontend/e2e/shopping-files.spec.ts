@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { searchableSheet, worksheetPdf } from "./documentProof";
 import { expectAccessible, photographedQuote } from "./inspection";
@@ -655,4 +656,64 @@ test("a second copy of the same worksheet on a later page needs a check before a
   await expect(panel.getByRole("textbox", { name: "Attachment text" })).toHaveValue("");
   await expect(panel.getByRole("button", { name: "Save checked text" })).toBeDisabled();
   await expect(panel.getByRole("checkbox", { name: /I checked every/ })).toBeDisabled();
+});
+
+test("file labels identify an unreadable middle file without exposing names after review", async ({ page }) => {
+  await start(page);
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  const files = [
+    ["image/png", "brand.png", Buffer.from("synthetic empty image")],
+    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "folder/check-this.docx", Buffer.from("private-file-copy")],
+    ["application/octet-stream", "copy.pdf", worksheetPdf({ text: cash })],
+  ] as const;
+  const email = [
+    "From: sales@dealer.example", "To: buyer@inbox.example", "Subject: Price for AJ543",
+    "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="files"', "",
+    "--files", "Content-Type: text/plain", "", "See attached.",
+    ...files.flatMap(([type, name, body]) => [
+      "--files", "Content-Type: " + type, 'Content-Disposition: attachment; filename="' + name + '"',
+      "Content-Transfer-Encoding: base64", "", body.toString("base64"),
+    ]), "--files--", "",
+  ].join("\r\n");
+  await click(page, "Add reply");
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "sender.eml", mimeType: "message/rfc822", buffer: Buffer.from(email),
+  });
+  await click(page, "Review attachments");
+  const panel = dialog(page);
+  await expect(panel).toContainText("brand.png");
+  await click(page, "No terms in file 1");
+  await expect(panel).toContainText("File 2 of 3");
+  await expect(panel).toContainText("check-this.docx");
+  await expect(panel).toContainText("Word document");
+  await expect(panel).toContainText("17 bytes");
+  await expect(panel).toContainText(/can’t read.*original/i);
+  await expect(panel).not.toContainText("folder");
+  await expect(panel.getByRole("button", { name: /^(Scan|Read) attachment/ })).toHaveCount(0);
+  await expectAccessible(page);
+  await panel.getByRole("textbox", { name: "Attachment text" }).fill("Must finance with this dealer.");
+  await click(page, "Keep text for file 2");
+  await expect(panel).toContainText("copy.pdf");
+  await click(page, "Read attachment 3 · PDF");
+  await click(page, "Keep text for file 3");
+  await expect(panel).toContainText("check-this.docx");
+  await panel.getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  await expect(page.locator(".mail-focus")).toContainText("This price has conditions");
+  const leaked = /private-file-copy|check-this\.docx|brand\.png|copy\.pdf|JVBERi/;
+  expect(posts.join(" ")).not.toMatch(leaked);
+  await page.reload();
+  await click(page, "Recheck attachments");
+  await expect(panel).toContainText("Must finance with this dealer.");
+  await expect(panel).toContainText("File 2");
+  await expect(panel).toContainText("$32,400");
+  await expect(panel).not.toContainText(leaked);
+  await click(page, "Back");
+  await click(page, "Back up purchase");
+  const downloading = page.waitForEvent("download");
+  await click(page, "Download private backup");
+  const backup = await readFile(await (await downloading).path(), "utf8");
+  expect(backup).toContain("Must finance with this dealer.");
+  expect(backup).not.toMatch(leaked);
 });

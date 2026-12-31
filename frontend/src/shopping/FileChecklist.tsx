@@ -2,9 +2,22 @@ import { useEffect, useRef } from "react";
 import { MailText } from "./MailText";
 
 import { DocumentEntry } from "../garage/DocumentEntry";
-import type { StagedFiles } from "./documents";
+import { readable, type StagedFile, type StagedFiles } from "./documents";
 import { fileSections, mayContainSeparatePrices } from "./fileSections";
 import type { IncomingMail } from "./schema";
+
+function fileSize(size: number) {
+  if (size < 1000) return size + (size === 1 ? " byte" : " bytes");
+  return size < 1_000_000 ? Math.round(size / 1000) + " KB" : (size / 1_000_000).toFixed(1) + " MB";
+}
+
+export function FileLabel({ item, reviewed }: { item?: StagedFile; reviewed?: boolean }) {
+  if (!item) return null;
+  return <div className="mail-file-label">
+    <p><bdi>{item.label}</bdi> <span className="hint">· {item.kind} · {fileSize(item.size)}</span></p>
+    {!reviewed && item.reason && <p className="mail-warning">{item.reason} Paste any prices and terms below.</p>}
+  </div>;
+}
 
 export function startChecklist(mail: IncomingMail) {
   const saved = fileSections(mail);
@@ -45,8 +58,9 @@ export function FileChecklist({ state, change, staged, busy, setBusy, reset }: {
     {done && mayContainSeparatePrices(parts) && <p className="mail-warning">
       Multiple files may contain prices. Saving keeps this offer on hold. No combined price or draft will be created.
     </p>}
+    {!done && <FileLabel item={staged?.[index]}/>}
     {!done && <DocumentEntry key={index} purpose="mail" source={text}
-      attachments={staged?.filter((file) => file.index === number)}
+      attachments={readable(staged?.filter((file) => file.index === number))}
       onText={(value) => change({ ...state, text: value, dirty: true })}
       onReset={reset} busy={busy} setBusy={setBusy}>
       {({ disabled }) => <div className="button-line">
@@ -66,6 +80,7 @@ export function FileChecklist({ state, change, staged, busy, setBusy, reset }: {
         {done && <button type="button" className="text-btn" disabled={busy}
           onClick={() => change({ ...state, index: i, text: part })}>Edit file {i + 1}</button>}
       </div>
+      <FileLabel item={staged?.[i]} reviewed/>
       {part && <MailText label="Text from this file">{part}</MailText>}
     </section>)}
   </section>;

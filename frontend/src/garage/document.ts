@@ -149,7 +149,13 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
     }
   } catch (reason) {
     if (reason instanceof RangeError || reason instanceof NeedsScan || reason instanceof IncompletePage) throw reason;
-    throw new Error("Couldn’t read every PDF page. Nothing was imported. Paste the full quote or enter the figures manually.");
+    if (reason instanceof pdf.PasswordException) {
+      throw new IncompletePage("This PDF needs a password. Nothing was imported. " +
+        "Check the original in your PDF reader and enter the complete terms here.");
+    }
+    const page = pages.length + 1;
+    throw new IncompletePage("Couldn’t read every PDF page. Nothing was imported. Check page " +
+      page + " in the original and enter the full terms manually.");
   } finally {
     signal.removeEventListener("abort", cancel);
     if (!signal.aborted) await task.destroy();

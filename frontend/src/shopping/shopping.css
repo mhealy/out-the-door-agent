@@ -193,6 +193,9 @@
 .mail-proof { font-size: 14px; border-top: 1px solid #173d301c; padding-top: 10px; }
 .mail-proof > summary { color: #15544b; font-weight: 700; padding-block: 5px; }
 .mail-proof[open] > summary { margin-bottom: 10px; }
+.mail-file-label { overflow-wrap: anywhere; }
+.mail-file-label bdi { color: var(--deep); font-weight: 700; }
+.mail-file-label .mail-warning { margin-top: 8px; }
 .mail-prior { gap: 7px; overflow-wrap: anywhere; }
 .mail-prior + .mail-prior { border-top: 1px solid var(--line); padding-top: 15px; }
 .mail-prior > b:first-child { color: #15544b; }

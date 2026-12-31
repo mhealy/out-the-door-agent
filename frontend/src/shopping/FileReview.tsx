@@ -4,8 +4,8 @@ import { DocumentEntry } from "../garage/DocumentEntry";
 import type { Plan } from "../garage/model";
 import { Alert, Modal } from "../garage/ui";
 import type { PrivateMailbox, Save } from "./connector";
-import { FileChecklist, startChecklist } from "./FileChecklist";
-import type { FileBatch, StagedFiles } from "./documents";
+import { FileChecklist, FileLabel, startChecklist } from "./FileChecklist";
+import { readable, type FileBatch, type StagedFiles } from "./documents";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import { coverText } from "./versions";
@@ -64,8 +64,9 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
       </div>
       {cover && <MailText label="Cover email">{cover}</MailText>}
       <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
-        {staged?.length ? " Read a file here or choose a saved copy." : " Choose a saved copy or paste the complete text."}
-        {" "}Check any other files in your mail app.</p>
+        {staged?.length ? " Names are supplied by the sender. Match each file to the original." :
+          " Choose a saved copy or paste the complete text."}</p>
+      {!list && staged?.map((item) => <FileLabel key={item.index} item={item}/>)}
       {!staged && canRetrieve && (api ? <>
         <p>Retrieve this email again from your dedicated inbox. The app checks it matches your saved message before you open a file.</p>
         <button className="btn tinted" type="button" disabled={working} onClick={() => {
@@ -76,7 +77,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
       </> : <p>Unlock the inbox before opening this view to retrieve the original email.</p>)}
       {staged?.length === 0 && <p role="status">No supported files found. Check this email in your mail app.</p>}
       <p className="hint">Reading a file happens on this device. Saving checks the text together with the original email on the app server.
-        No file is saved in your purchase. No message is sent.</p>
+        File names and originals stay out of your purchase. No message is sent.</p>
       {!list && !!cover.trim() && !text.trim() && <label className="check-field">
         <input type="checkbox" disabled={working} checked={skip} onChange={(e) => { reset(); setSkip(e.target.checked); }}/>
         <span>No prices or terms in these attachments</span>
@@ -87,7 +88,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
         {complete && (missing ? <Alert>This email has no text. Check for an offer or terms in at least one file.</Alert>
           : confirmation(false))}
       </> : skip ? confirmation(false) : <DocumentEntry purpose="mail" source={text}
-        attachments={staged} onText={(next) => { reset(); edit(next); }} onReset={reset}
+        attachments={readable(staged)} onText={(next) => { reset(); edit(next); }} onReset={reset}
         busy={working} setBusy={setReading}>
         {({ disabled }) => confirmation(disabled)}
       </DocumentEntry>}

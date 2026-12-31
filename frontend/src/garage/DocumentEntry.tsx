@@ -141,7 +141,7 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
       </button>;
     })}
     <div className="split">
-      <h3>{order ? "Buyer’s order" : mail ? "Saved copy" : "Written quote"}</h3>
+      <h3>{order ? "Buyer’s order" : mail ? "Check this file" : "Written quote"}</h3>
       <input ref={file} type="file" hidden accept=".txt,.pdf,text/plain,application/pdf" onChange={(event) => {
         const selected = event.target.files?.[0];
         event.target.value = "";

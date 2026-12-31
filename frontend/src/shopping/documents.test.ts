@@ -198,8 +198,8 @@ it("retains only the text and a fingerprint in the purchase, with safe temporary
   expect(mail.fileKey).toBeTruthy();
   const staged = files.get(mail.fileKey!);
   expect(staged).toHaveLength(1);
-  expect(staged?.[0].file.name).toBe("attachment-1.txt");
-  expect(staged?.[0].file.size).toBe(transcript.length);
+  expect(staged?.[0].file?.name).toBe("attachment-1.txt");
+  expect(staged?.[0].file?.size).toBe(transcript.length);
   const { plan } = capture(base, [mail]);
   const saved = backup(plan);
   expect(saved).not.toContain("Private-Buyer-Name");
@@ -209,7 +209,10 @@ it("retains only the text and a fingerprint in the purchase, with safe temporary
   expect(sendBlock(plan, getThread(plan, "car"))).toMatch(/attachment/i);
   const html = await importMail(message("hidden", original, "text/html"), owner, files);
   expect(html.attachments).toBe(1);
-  expect(files.has(html.fileKey!)).toBe(false);
+  const unavailable = files.get(html.fileKey!)!;
+  expect(unavailable[0]).toMatchObject({ kind: "HTML", label: "Private-Buyer-Name.txt" });
+  expect(unavailable[0].file).toBeUndefined();
+  expect(JSON.stringify(unavailable)).not.toContain("hidden");
 });
 
 it("never loses a changed document behind repeated words, nor processes a duplicate twice", async () => {
@@ -232,7 +235,7 @@ it("restores exactly the matching file after import without creating a second re
   expect(batch).toMatchObject({ added: 0, duplicates: 1, held: 0 });
   const restored = files.get(prior.fileKey!)!;
   expect(restored).toHaveLength(1);
-  expect(restored[0].file.size).toBe(transcript.length);
+  expect(restored[0].file?.size).toBe(transcript.length);
   const other = await importMail(message("Changed."), owner, files);
   expect(files.get(other.fileKey!)).not.toBe(restored);
   expect(files.get(prior.fileKey!)).toBe(restored);

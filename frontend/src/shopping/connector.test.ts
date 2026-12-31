@@ -204,7 +204,7 @@ it("holds a large header until the buyer reads that one full email and checks th
   expect(held.shopping?.held[0].message).toEqual(mail);
   expect(current).toMatchObject({ decision: "pending", receivedAt: mail.receivedAt, position: mail.position, attachments: 1 });
   expect(current.large).toBeUndefined();
-  expect(batch.files.get(current.fileKey!)?.[0].file.size).toBeGreaterThan(2_000_000);
+  expect(batch.files.get(current.fileKey!)?.[0].file?.size).toBeGreaterThan(2_000_000);
   expect(JSON.stringify(batch.plan)).not.toContain("Earlier worksheet");
   expect(JSON.parse(mock.mock.calls[1][1].body)).toEqual({
     address: owner, purchase_id: plan.id, position: { uid: 21, validity: 7 },
@@ -267,7 +267,7 @@ it("keeps the staged download out of the server ledger and the saved purchase", 
   const api = privateMailbox(plan, key);
   const batch = await api.check(plan);
   const mail = getThread(batch.plan, id).messages[0];
-  expect(batch.files.get(mail.fileKey!)?.[0].file.size).toBe(18);
+  expect(batch.files.get(mail.fileKey!)?.[0].file?.size).toBe(18);
   expect(JSON.stringify(batch.plan)).not.toContain("Confidential");
   expect(JSON.stringify(mock.mock.calls)).not.toContain("Confidential");
   await expect(api.prepare(batch.plan, id, draftFor(batch.plan, id))).rejects.toThrow(/attachments/);
@@ -277,7 +277,7 @@ it("keeps the staged download out of the server ledger and the saved purchase", 
   const before = JSON.stringify(batch.plan);
   mock.mockResolvedValueOnce(ok({ uid: 21, raw }));
   const files = await api.reopen(batch.plan, id, mail.id);
-  expect(files[0].file.size).toBe(18);
+  expect(files[0].file?.size).toBe(18);
   const [url, options] = mock.mock.calls[1];
   expect(url).toMatch(/\/shopping\/reopen$/);
   expect(JSON.parse(options.body)).toEqual({

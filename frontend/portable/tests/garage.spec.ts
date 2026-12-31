@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { omittedPrice, restoreStopped } from "../../e2e/restoredPrice";
+import { mismatchedVehicle, omittedPrice, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -742,5 +742,11 @@ test("saved stock and color searches work with only a local purchase copy", asyn
 test("a stopped email leaves a private contact restriction when restoring without the inbox", async ({ page }) => {
   const verify = await openFile(page);
   await restoreStopped(page, true);
+  await verify();
+});
+
+test("a different vehicle on a restored worksheet cannot supply a price or visit sheet", async ({ page }) => {
+  const verify = await openFile(page);
+  await mismatchedVehicle(page, true);
   await verify();
 });

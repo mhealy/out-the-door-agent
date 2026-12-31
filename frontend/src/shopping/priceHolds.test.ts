@@ -277,3 +277,17 @@ it("reopening held mail returns the original notice without changing a saved add
   expect(restored.shopping?.threads).toEqual(batch.shopping?.threads);
   expect(() => reopenHeld(restored, first.id)).toThrow();
 });
+
+it("withholds a mismatched worksheet from earlier backups even when the covering message is gone", () => {
+  const plan = purchase();
+  const wrong = "Stock QT-17\nVehicle: 2027 Alder Hill Touring\nOut the door $30,500";
+  plan.listings[0].offer.quote!.source = wrong;
+  const restored = reload(plan);
+  expect(current(restored)).toEqual(["East", "North"]);
+  expect(restored.listings[0].offer.quote?.source).toBe(wrong);
+  expect(sendBlock(restored, getThread(restored, "West"))).toMatch(/car|vehicle/i);
+  delete restored.shopping;
+  expect(current(reload(restored))).toEqual(["East", "North"]);
+  restored.listings[0].offer.quote!.source = wrong.replace("Hill", "Cove");
+  expect(current(reload(restored))).toEqual(["West", "East", "North"]);
+});

@@ -1,3 +1,4 @@
+import { vehicleConflict, vehicleWarning } from "./vehicleConflict";
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
 import { noticesFor } from "../shopping/priceHolds";
@@ -24,6 +25,15 @@ export default function ReplyReminder() {
   const waiting = replies.waiting.includes(id);
   if (entry.needsNewQuote) return <section className="reply-reminder" aria-label="Missing dealer update">
     <Inbox size={24}/><MissingReply plan={plan} entry={entry} show={show}/>
+  </section>;
+  const mismatch = vehicleConflict(entry);
+  if (mismatch) return <section className="reply-reminder" aria-label="Check vehicle">
+    <Inbox size={24}/>
+    <div>
+      <h2>Check the car at {entry.dealer}</h2>
+      <p>{vehicleWarning(entry, mismatch)} This quote is out of the ranking.</p>
+      <button className="text-btn screen-only" onClick={() => show({ kind: "details", entry, original: plan })}>Check saved quote</button>
+    </div>
   </section>;
   if (holdPrice(plan, id)) {
     const contact = plan.shopping?.threads.find((thread) => thread.listingId === id);

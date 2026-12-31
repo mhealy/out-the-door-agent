@@ -10,6 +10,7 @@ import { request } from "../garage/transport";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
+import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
 import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionsPending } from "./versions";
@@ -196,6 +197,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const key = referenceKey(thread.reference);
   const issues = check.issues.filter((item) => item.code !== "review");
   const codes = issues.map(({ code }) => code);
+  const mismatch = vehicleConflict(car, quote.source);
+  if (mismatch) return hold("Check the car", vehicleWarning(car, mismatch));
   const ids = mentionedReferences(quote.source);
   const other = otherConversation(plan, thread);
   if (namesAnotherCar(plan, thread, mail) || ids.some((id) => id !== key) ||

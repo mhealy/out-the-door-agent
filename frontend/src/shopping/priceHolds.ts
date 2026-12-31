@@ -1,4 +1,5 @@
 import type { Listing, Plan } from "../garage/model";
+import { vehicleConflict } from "../garage/vehicleConflict";
 import { sameDealer } from "../garage/identity";
 import { mentionedReferences, referenceKey, referenceMentions } from "../garage/vehicleReference";
 import { unverifiedHistory } from "./replyHistory";
@@ -180,12 +181,12 @@ export function ownPriceHold(box: Shopping, thread: Thread) {
 }
 
 export function holdPrice(plan: Plan, id: string) {
-  if (savedCars(plan).some((car) => car.offer.id === id && car.needsNewQuote)) return true;
+  const car = savedCars(plan).find((item) => item.offer.id === id);
+  if (car && (car.needsNewQuote || vehicleConflict(car))) return true;
   const box = plan.shopping;
   if (!box) return false;
   const thread = box.threads.find((item) => item.listingId === id);
   if (!thread) {
-    const car = savedCars(plan).find((item) => item.offer.id === id);
     if (!car?.offer.quote) return false;
     return uncheckedMail(box) || noticesFor(plan, id).some((item) => !item.reviewed) ||
       box.held.some(({ message, dismissed, reason }) => !dismissed &&

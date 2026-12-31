@@ -259,3 +259,15 @@ describe("different payment methods on one selected vehicle", () => {
     expect(planSchema.safeParse({ ...plan, archive: [{ listing: duplicate, at: stamp, reason: "sold" }], listings: [row] }).success).toBe(false);
   });
 });
+
+it("prevents a quote for a different model from backing a paired loan", () => {
+  const saved = keep();
+  const row = saved.listings[0];
+  row.vehicle = row.dealerOption!.vehicle = "2027 Honda Civic Sport";
+  row.dealerOption!.quote.source = "Vehicle: 2027 Honda Accord\n" + option.source;
+  const restored = readBackup(backup(saved));
+  expect(activeOption(restored.listings[0])).toBeUndefined();
+  expect(reviewOffers(restored)[0]).not.toHaveProperty("dealer_option");
+  expect(reviewOffers(restored)[0].quote?.reviewed).toBe(true);
+  expect(restored.listings[0].dealerOption?.quote.source).toContain("Accord");
+});

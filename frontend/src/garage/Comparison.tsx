@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Calculator, ChevronRight, Download, Plus, Printer } from "lucide-react";
 
+import { vehicleConflict } from "./vehicleConflict";
 import { download } from "./library";
 import { PossibleRevisions } from "./PossibleRevisions";
 import { ArchiveButton } from "./ArchiveButton";
@@ -76,7 +77,8 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
       <tr className="checks"><th scope="row">Cash comparison</th>
         {entries.map((e) => <td key={e.offer.id}>
           {replies.affected.includes(e.offer.id) ? <strong>{e.needsNewQuote ?
-            "Previous figures only. Get a new written quote." : "Check reply before using this price."}</strong> : e.check.rank
+            "Previous figures only. Get a new written quote." : vehicleConflict(e) ?
+              "The worksheet may describe a different car." : "Check reply before using this price."}</strong> : e.check.rank
             ? <strong>{best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
                 !printing && Number(e.check.budget_remaining) < 0 ? "Over budget" : report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
             : <ul>{e.check.issues.map((item) => <li key={item.code}>{item.detail}</li>)}</ul>}

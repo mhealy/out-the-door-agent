@@ -891,3 +891,50 @@ it("a bare cross-reference must never suggest retiring the wrong car", () => {
   expect(decide(next, getThread(next, thread.listingId), offer)).toMatchObject({ kind: "hold", title: "Check the car" });
   expect(holdPrice(next, other.listingId)).toBe(true);
 });
+
+function attachmentFor(description: string) {
+  const { plan, thread, mail } = exercise();
+  const text = mail.body.replace(/^New .*?, stock HW402\./, description);
+  mail.body = "See attached for HW402.";
+  mail.attachments = 1;
+  mail.fileReview = { text, at: now() };
+  const reviewed = reading(thread, mail);
+  reviewed.quote.source = evidence(mail);
+  return { plan, thread, mail, reviewed };
+}
+
+it.each([
+  "Vehicle: 2027 Mazda CX-30 Preferred AWD",
+  "Vehicle: 2027 Mazda CX-50 · Stock HW402",
+  "Vehicle: 2027 Mazda CX-5\nVehicle: 2027 Mazda CX-30",
+  "New 2027 Mazda CX-3",
+  "2027 Mazda3 Preferred",
+  "2026 Mazda CX-5 Sport",
+  "Vehicle: 2027 Honda CR-V",
+  "Year / Make / Model: 2027 Mazda CX-90",
+  "Vehicle: Mazda MX-5",
+  "Model: CX-30",
+  "Inventory # HW403",
+  "#HW403",
+])("does not borrow the cover's stock code for a conflicting sheet — %s", (description) => {
+  const { plan, thread, reviewed } = attachmentFor(description + "\n");
+  const result = decide(plan, thread, reviewed);
+  expect(result).toMatchObject({ kind: "hold", title: "Check the car" });
+  expect(result.reason).toContain(thread.vehicle);
+  expect(result.reason).toContain(description.split("\n").at(-1)!.replace(/^.*?: /, "").replace(/ ·.*/, "").replace(/^#/, ""));
+  expect(correctable(plan, thread, reviewed)).toBe(false);
+  expect(() => keepPrice(plan, thread.listingId, reviewed)).toThrow();
+  expect(draftQueue(plan, [reviewed]).some((row) => row.listingId === thread.listingId)).toBe(false);
+  expect(sendBlock(plan, thread)).toMatch(/car|vehicle/i);
+});
+
+it.each([
+  "Vehicle: 2027 Mazda CX-5 Select AWD", "New 2027 MAZDA CX5", "Vehicle: 2027 Mazda CX 5",
+  "Model: CX-5", "Vehicle: Mazda CX‑5", "2027 Mazda CX–5", "Vehicle: 2027 Mazda CX-5",
+  "Every 2027 Mazda comes with free maintenance.", "Winner of the 2025 Mazda Gold Cup",
+  "2026 Mazda Dealer of the Year", "Trade-in: 2024 Mazda CX-30", "Quote #HW403",
+  "Inventory # HW402", "Registration ZIP 85004", "Stock HW402",
+])("keeps matching, abbreviated and unrelated non-vehicle lines out of conflicts — %s", (description) => {
+  const { plan, thread, reviewed } = attachmentFor(description + "\n");
+  expect(decide(plan, thread, reviewed).kind).toBe("review");
+});

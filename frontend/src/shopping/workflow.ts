@@ -1,3 +1,4 @@
+import { vehicleConflict } from "../garage/vehicleConflict";
 import { contactRequest, pendingRestriction } from "./restrictions";
 import { contactLimit, openSubmission } from "./contactLimits";
 import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
@@ -441,6 +442,8 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";
   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
+  const written = incoming ? [coverText(incoming), incoming.fileReview?.text].join("\n") : car.offer.quote?.source;
+  if (vehicleConflict(car, written)) return "Check the car in the dealer’s message before writing.";
   if (quotedHold(thread, box.address)) return "Check the quoted text before replying.";
   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
   if (car.draft && !pending(thread)) return "Check the saved draft in My garage first.";

@@ -152,3 +152,41 @@ export async function restoreStopped(page: Page, offline: boolean) {
   await expect(page.locator(".mail-thread")).toContainText("Contact stopped");
   await expect(page.getByRole("button", { name: /Review request|Review price update request/ })).toHaveCount(0);
 }
+
+export async function mismatchedVehicle(page: Page, offline: boolean) {
+  const modal = page.getByRole("dialog").last();
+  const backup = JSON.parse(revisedPrice(10));
+  const original = backup.plan.listings[0].offer.quote;
+  const car = "2027 Alder Hill Sport";
+  original.source = "Vehicle: " + car + "\n" + original.source;
+  delete backup.plan.shopping;
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/buyer/compare")) posts.push(r.postData() ?? ""); });
+  await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
+  await modal.locator("input[type=file]").setInputFiles({
+    name: "purchase.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await modal.getByRole("button", { name: "Restore a copy" }).click();
+  const west = page.getByRole("button", { name: /^Review West/ });
+  await expect(west).toContainText("Check car");
+  if (!offline) {
+    await page.reload();
+    await expect(west).toContainText("Check car");
+    const requests = posts.filter((post) => post.includes("QT-17"));
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.some((post) => post.includes("Alder Cove"))).toBe(false);
+  }
+  await expect(page.getByRole("region", { name: "Check vehicle" })).toContainText(car);
+  await west.click();
+  await expect(modal).toContainText("Check the car");
+  await expect(modal).toContainText("2027 Alder Cove");
+  await expect(modal).toContainText(car);
+  await expect(modal.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await expect(modal.getByRole("button", { name: /Review and confirm|Draft message/ })).toHaveCount(0);
+  await modal.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: /^Review East/ }).click();
+  await modal.getByRole("link", { name: "Dealer visit sheet" }).click();
+  const print = await printedCashVisit(page, "QT-22");
+  expect(print).toContain("31,000");
+  expect(print).not.toMatch(/QT-17|West|30,500|Alder Hill/);
+}

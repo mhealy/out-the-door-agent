@@ -472,3 +472,29 @@ test("an updated total in the email holds the attachment through cash edits and 
   await expect(draft).toHaveValue(/Which total applies/);
   await expect(draft).not.toHaveValue(/32,400|33,300|900/);
 });
+
+for (const match of [false, true]) test("check the worksheet vehicle when only the email has the stock number — " +
+    (match ? "same car" : "different car"), async ({ page }) => {
+  await start(page);
+  const vehicle = match ? "2027 Alder Cove Touring" : "2027 Alder Hill Touring";
+  const worksheet = "Vehicle: " + vehicle + "\n" + cash.replace("Stock AJ543. ", "");
+  await receive(page, "See attached for the numbers on AJ543.", Buffer.from(worksheet));
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · TXT");
+  await expect(dialog(page).getByRole("textbox", { name: "Attachment text" })).toHaveValue(worksheet);
+  await dialog(page).getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  const focus = page.locator(".mail-focus");
+  if (match) {
+    await expect(focus.getByRole("button", { name: "Review price", exact: true })).toBeVisible();
+    return;
+  }
+  await expect(focus).toContainText("Check the car");
+  await page.reload();
+  await expect(focus).toContainText("Check the car");
+  await expect(focus.getByText(/The dealer wrote/)).toContainText(vehicle);
+  await expect(focus.getByText(/The dealer wrote/)).toContainText("2027 Alder Cove");
+  await expect(focus.getByRole("button", { name: /Review price|Review follow-up|Correct figures/ })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await expectAccessible(page);
+});

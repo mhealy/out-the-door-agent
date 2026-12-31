@@ -1,3 +1,4 @@
+import { vehicleConflict } from "./vehicleConflict";
 import { holdPrice } from "../shopping/schema";
 import { cents, type Listing, type Plan, type Quote, type ReviewOffer } from "./model";
 
@@ -24,7 +25,7 @@ function sameVehicle(row: Listing) {
   const option = row.dealerOption;
   return !row.needsNewQuote && !!option && !option.needsNewQuote && !!row.offer.quote?.claimed_otd && option.dealer === row.dealer &&
     option.vehicle === row.vehicle && option.color === row.color && option.reference === row.offer.reference &&
-    row.offer.quote.terms !== "finance" && canPairQuotes(row.offer.quote, option.quote);
+    !vehicleConflict(row, option.quote.source) && row.offer.quote.terms !== "finance" && canPairQuotes(row.offer.quote, option.quote);
 }
 
 export function activeOption(row: Listing) {

@@ -3,6 +3,7 @@ import { pendingRestriction } from "./restrictions";
 import { waitingInGarage } from "../garage/outreach";
 import type { Plan } from "../garage/model";
 import { dateText, dateTimeText, money } from "../garage/ui";
+import { vehicleConflict } from "../garage/vehicleConflict";
 import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
 import { separatePrices } from "./fileSections";
@@ -112,6 +113,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   }
   if (current.needsNewQuote) return { focus: "check", action: "New quote needed",
     detail: "A dealer update is missing. Get new written terms before comparing." };
+  if (vehicleConflict(current)) return { focus: "check", action: "Check the car",
+    detail: "The written quote appears to describe a different car. Check the original worksheet." };
   const timing = cash.timing.get(thread.listingId);
   if (timing) return timingLine(timing.end);
   const saved = cash.ranked.find((entry) => entry.offer.id === thread.listingId);

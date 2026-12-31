@@ -1,4 +1,5 @@
 import { cheaperUnresolved, productQuestion, registrationQuestion, requiredProducts, taxReversal } from "../garage/decision";
+import { vehicleConflict } from "../garage/vehicleConflict";
 import { usedMessages, waitingInGarage } from "../garage/outreach";
 import { cents, type Plan } from "../garage/model";
 import { priceGap } from "../garage/priceGap";
@@ -87,7 +88,8 @@ export function savedPrice(thread: Thread, summary: CashSummary) {
 export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, summary?: CashSummary) {
   if (unresolved(thread)) return "Check submission";
   if (thread.withdrawn) return "Retired";
-  if (!matchingCar(plan, thread)) return "Check listing";
+  const car = matchingCar(plan, thread);
+  if (!car) return "Check listing";
   if (thread.optedOut || thread.closed) return "Contact stopped";
   if (thread.readOnly) return "Review only";
   if (pendingRestriction(thread)) return "Contact paused";
@@ -96,8 +98,9 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (concerns(box, thread).length) return "Review held mail";
   if (otherConversation(plan, thread)) return "Check stock number";
   if (quotedHold(thread, box.address)) return "Check quoted text";
-  if (!pending(thread) && matchingCar(plan, thread)?.needsNewQuote) return "New quote needed";
-  if (waitingInGarage(matchingCar(plan, thread), thread) || awaiting(thread)) return "Waiting for reply";
+  if (!pending(thread) && car.needsNewQuote) return "New quote needed";
+  if (!pending(thread) && vehicleConflict(car)) return "Check car";
+  if (waitingInGarage(car, thread) || awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "sequence") return "Check replies";
   if (decision?.top) return "Check latest reply";
@@ -112,7 +115,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (mail?.attachments && !mail.fileReview) return "Check attachments";
   if (mail) return "Review reply";
   if (usedMessages(thread) >= 3) return "Message limit reached";
-  if (matchingCar(plan, thread)?.draft) return "Draft in garage";
+  if (car.draft) return "Draft in garage";
   if (thread.garageCount && !latest(thread) && !garageQuote(plan, thread)) return "Request recorded";
   if (declined(thread)) return "Draft set aside";
   if (latest(thread)?.decision === "applied") return "Price saved";

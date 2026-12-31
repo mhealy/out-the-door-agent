@@ -10,6 +10,7 @@ import { request } from "../garage/transport";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
+import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionsPending } from "./versions";
 import { topReply, unverifiedHistory } from "./replyHistory";
@@ -197,16 +198,21 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const codes = issues.map(({ code }) => code);
   const ids = mentionedReferences(quote.source);
   const other = otherConversation(plan, thread);
-  if (other) return hold("Check the stock number",
-    "A reply from " + other.dealer + " mentions this car. Check both conversations before continuing.");
-  if (ids.some((id) => id !== key) || (reading.reference && referenceKey(reading.reference) !== key)) {
+  if (namesAnotherCar(plan, thread, mail) || ids.some((id) => id !== key) ||
+    (reading.reference && referenceKey(reading.reference) !== key)) {
     return hold("Check the car", "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.");
   }
+  // An explicit sale of this car can retire this conversation only.
+  // The other listing keeps its own independent decision.
+  const checkBoth = () => hold("Check the stock number",
+    "A reply from " + other?.dealer + " mentions this car. Check both conversations before continuing.");
+  if (other && !ids.includes(key)) return checkBoth();
   if (soldCar.test(quote.source) || issues.some(({ code, excerpts }) => code === "unconfirmed" &&
     excerpts?.some((text) => withdrawal.test(text)))) return {
     kind: "withdrawn", title: "This offer may be gone",
     reason: "Check the dealer’s words. If this car sold or the price was withdrawn, end contact and retire the price.",
   };
+  if (other) return checkBoth();
   if (uncheckedMail(box)) return hold("Check the remaining mail", box.mode === "copy"
     ? "This backup was made before all mail was checked. Use the original browser to finish."
     : "Later replies can change this price. Finish checking your inbox first.");

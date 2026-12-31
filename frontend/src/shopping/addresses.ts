@@ -1,6 +1,7 @@
 import type { Plan } from "../garage/model";
 import type { MailStatus } from "./connector";
-import { addressSchema, relatedMail, type Thread } from "./schema";
+import { affectsThread } from "./priceHolds";
+import { addressSchema, type Thread } from "./schema";
 import { changeBox, changeThread, getThread, mailbox, matchingCar, sameAddress } from "./workflow";
 
 function unused(thread: Thread) {
@@ -16,7 +17,7 @@ export function canCorrectEmail(plan: Plan, id?: string) {
   }
   const thread = getThread(plan, id);
   return unused(thread) && !!matchingCar(plan, thread) &&
-    !box.held.some(({ message }) => relatedMail(message, thread));
+    !box.held.some(({ message }) => affectsThread(message, thread));
 }
 
 export async function correctEmail(plan: Plan, input: string, id?: string, status?: () => Promise<MailStatus>) {

@@ -879,3 +879,15 @@ it("accepting the latest terms for one car cannot answer a sale notice for anoth
   expect(holdPrice(readBackup(backup(accepted)), other.listingId)).toBe(true);
   expect(getThread(accepted, other.listingId)).toEqual(other);
 });
+
+it("a bare cross-reference must never suggest retiring the wrong car", () => {
+  const { plan, thread, mail } = exercise();
+  const other = plan.shopping!.threads[1];
+  const body = other.reference + " sold this morning.";
+  const notice = { ...mail, id: crypto.randomUUID(), messageId: "<other@dealer.example>", subject: "Inventory", body };
+  const next = capture(plan, [notice]).plan;
+  const offer = reading(thread, notice, { issues: [{ code: "unconfirmed", detail: "Unavailable", request: null,
+    excerpts: [body] }] });
+  expect(decide(next, getThread(next, thread.listingId), offer)).toMatchObject({ kind: "hold", title: "Check the car" });
+  expect(holdPrice(next, other.listingId)).toBe(true);
+});

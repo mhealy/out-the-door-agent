@@ -1,6 +1,5 @@
-import { noticesFor } from "../shopping/priceHolds";
-import { holdPrice, mailReferences, relatedMail } from "../shopping/schema";
-import { referenceKey } from "./vehicleReference";
+import { affectsCar, affectsThread, noticesFor } from "../shopping/priceHolds";
+import { holdPrice } from "../shopping/schema";
 import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
 
 // Move the original listing intact. In particular, don't change its quote
@@ -26,16 +25,13 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     !copy.shopping?.threads.some((t) => t.listingId === thread.listingId)) || [];
   function recheck(item: Listing): Listing {
     const id = item.offer.id;
-    const thread = original.shopping?.threads.find((t) => t.listingId === id);
     const { quote } = item.offer;
     const option = item.dealerOption;
     // Dropping the entire inbox also drops its requirement for written terms.
     // Never turn that into approval of a typed price, even on an unlinked car.
     const omitted = !!original.shopping && !copy.shopping;
-    const reference = thread?.reference ?? referenceKey(item.offer.reference);
     const lost = holdPrice(original, id) && (!holdPrice(copy, id) ||
-      dropped.some(({ message, reason }) => reason === "unreadable" ||
-        (thread ? relatedMail(message, thread) : mailReferences(message).includes(reference))) ||
+      dropped.some(({ message, reason }) => reason === "unreadable" || affectsCar(original, message, item)) ||
       noticesFor(original, id).some(({ source, reviewed }) => !reviewed && removed.includes(source)));
     const recheckQuote = lost || (omitted && quote && !quote.source.trim());
     const recheckLoan = omitted && option && !option.quote.source.trim();
@@ -60,7 +56,7 @@ export function forgetConversation(plan: Plan, id: string): Plan {
   return protectRemovedEvidence(plan, { ...plan, shopping: {
     ...box,
     threads: box.threads.filter((item) => item !== thread),
-    held: box.held.filter(({ message }) => !relatedMail(message, thread)),
+    held: box.held.filter(({ message }) => !affectsThread(message, thread)),
   } });
 }
 

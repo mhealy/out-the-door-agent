@@ -134,7 +134,8 @@ export function backup(original: Plan) {
     plan.scenarios.some((scenario) => scenario.pairId);
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
-  const checks = plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length));
+  const checks = plan.shopping?.held.some(({ message }) => message.priceChecks?.length) ||
+    plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length));
   const version: typeof backupVersions[number] = checks ? 12 : protectedMail ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :

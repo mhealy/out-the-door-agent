@@ -5,7 +5,7 @@ import { blankListing, blankPlan, blankQuote, type Plan } from "../garage/model"
 import { reviewOffers } from "../garage/paymentOptions";
 import { needsAttention, sellerStatus } from "./attention";
 import { pasteMail } from "./email";
-import { addContact, beginShopping, capture, checkPriceNotice, getThread, holdPrice, markAside, markWithdrawn,
+import { addContact, beginShopping, capture, checkPriceNotice, getThread, holdPrice, markAside, markWithdrawn, matchHeld, matchSuggestion,
   recordDraft, draftFor, sendBlock } from "./workflow";
 
 const west = "west@dealer.example";
@@ -105,4 +105,125 @@ it("setting one reply aside cannot clear a different car unless explicitly inclu
   expect(current(included)).toEqual(["North"]);
   expect(() => markAside(next, "West", second.id, ["East"])).toThrow();
   expect(holdPrice(markAside(own, "West", first.id, ["East"]), "North")).toBe(true);
+});
+
+function fromColleague(body: string, changes: Partial<ReturnType<typeof pasteMail>> = {}) {
+  return { ...pasteMail("rep@dealer.example", body), byHand: undefined, subject: "Availability", ...changes };
+}
+
+it("a bare whole stock code can pause but never file a message or redirect a draft", () => {
+  for (const mail of [
+    fromColleague("QT-17 sold this morning."),
+    fromColleague("Sold this morning.", { subject: "Re: [qt-17]" }),
+    fromColleague("Call me.", { alternative: "QT–17 is now $31,900." }),
+    fromColleague("We no longer have #QT-17."),
+  ]) {
+    const { plan, held, added } = capture(purchase(), [mail]);
+    expect([held, added]).toEqual([1, 0]);
+    expect(current(reload(plan))).toEqual(["East", "North"]);
+    expect(JSON.parse(backup(plan)).version).toBe(12);
+    const thread = getThread(plan, "West");
+    expect(thread.recipient).toBe(west);
+    expect(thread.messages).toEqual([]);
+    expect(sendBlock(plan, thread)).toMatch(/held mail/);
+    expect(sellerStatus(plan, thread)).toBe("Review held mail");
+    expect(matchSuggestion(plan, plan.shopping!.held[0])).toBeUndefined();
+    expect(() => matchHeld(plan, mail.id, "West")).toThrow();
+    expect(() => recordDraft(plan, "West", draftFor(plan, "West"))).toThrow();
+  }
+  const plan = purchase();
+  plan.listings.push(car("Number", "85004"), car("Short", "Q1"));
+  for (const text of ["QT-1700", "XQT-17", "QT-17B", "QT-17.1", "QT-17/2", "QT-17_X",
+    "QT-17-A", "QT-17@dealer.example", "We sold 17. ZIP 85004. Q1 deals.", "Newsletter about cars"]) {
+    expect(current(capture(plan, [fromColleague(text)]).plan), text).toEqual(current(plan));
+  }
+});
+
+it("keeps a bare cross-reference with its sender, including after retirement", () => {
+  const note = pasteMail(west, "QT-170 sold this morning.");
+  const start = capture(purchase(), [note]).plan;
+  expect(current(start)).toEqual(["North"]);
+  expect(current(reload(markWithdrawn(start, "West", note.id)))).toEqual(["North"]);
+  const mixed = capture(purchase(), [fromColleague("Stock QT-17 sold. QT-170 too.")]).plan;
+  expect(current(mixed)).toEqual(["North"]);
+  expect(matchSuggestion(mixed, mixed.shopping!.held[0])).toBeUndefined();
+});
+
+it("protects the same dealer’s second copy, or the same VIN, without mistaking another dealer’s stock for it", () => {
+  for (const [reference, dealer, held] of [
+    ["QT-17", " WEST  ", true], ["QT-17", "Other dealer", false],
+    ["JM3KFBCM9V0123456", "Other dealer", true],
+  ] as const) {
+    const plan = beginShopping({ ...blankPlan(), name: "Cars", listings: [
+      car("West", reference), car("Other", reference, dealer),
+    ] }, { address: buyer, mode: "manual", zip: "85004" });
+    const both = addContact(addContact(plan, "West", west), "Other", east);
+    const update = pasteMail(east, "Stock " + reference + " sold this morning.");
+    const changed = capture(both, [update]).plan;
+    expect(holdPrice(changed, "West"), dealer).toBe(held);
+    expect(holdPrice(reload(markWithdrawn(changed, "Other", update.id)), "West")).toBe(held);
+    expect(getThread(changed, "West").recipient).toBe(west);
+    if (!held) {
+      const separate = capture(both, [fromColleague("Stock QT-17 sold.")]).plan;
+      expect(current(separate)).toEqual([]);
+      expect(matchSuggestion(separate, separate.shopping!.held[0])).toBeUndefined();
+    }
+  }
+});
+
+it("follows one reviewed VIN and stock pair in either direction without adopting competing references", () => {
+  const vin = "JM3KFBCM9V0123456";
+  const pair = "Stock QT-17, VIN " + vin + ". ZIP 85004.";
+  for (const [saved, alias] of [[vin, "QT-17"], ["QT-17", vin]]) {
+    const plan = purchase();
+    const car = plan.listings[0];
+    car.offer.reference = saved;
+    getThread(plan, "West").reference = saved;
+    car.offer.quote!.source = pair;
+    for (const body of [alias + " sold.", (alias === vin ? "VIN " : "Stock ") + alias + " now costs more."]) {
+      const batch = capture(plan, [fromColleague(body)]).plan;
+      expect(current(batch)).toEqual(["East", "North"]);
+      expect(matchSuggestion(batch, batch.shopping!.held[0])).toBeUndefined();
+      expect(current(reload(batch))).toEqual(["East", "North"]);
+    }
+    for (const extra of [" Stock TP77", " VIN JM3KFBCM9V0123457"]) {
+      car.offer.quote!.source = pair + extra;
+      expect(current(capture(plan, [fromColleague(alias + " sold.")]).plan)).toEqual(current(plan));
+    }
+    car.offer.quote!.source = pair;
+    car.offer.quote!.reviewed = false;
+    expect(holdPrice(capture(plan, [fromColleague(alias + " sold.")]).plan, "West")).toBe(false);
+  }
+});
+
+it("uses both identifiers from an attached dealer listing, never a detached identifier", () => {
+  const plan = purchase();
+  const listing = plan.listings[0];
+  const vin = "JM3KFBCM9V0123456";
+  getThread(plan, "West").reference = vin;
+  listing.offer.reference = vin;
+  listing.inventory = { source: "dealer", listingId: "123", dealerId: "west", observed: listing.updated,
+    updated: listing.updated, vin, stock: "SS433", price: "28000", terms: "unknown", note: null };
+  const note = fromColleague("Stock SS433 sold.");
+  expect(holdPrice(capture(plan, [note]).plan, "West")).toBe(true);
+  listing.inventory.vin = "JM3KFBCM9V0123457";
+  expect(holdPrice(capture(plan, [note]).plan, "West")).toBe(false);
+});
+
+it("prior manual filing protects a later answer with no reference without learning a recipient", () => {
+  const first = fromColleague("Stock QT-17, please call.", { messageId: "<first@dealer.example>" });
+  const matched = matchHeld(capture(purchase(), [first]).plan, first.id, "West");
+  const checked = reload(markAside(matched, "West", first.id));
+  expect(holdPrice(checked, "West")).toBe(false);
+  for (const change of [{}, { sender: "desk@dealer.example", inReplyTo: first.messageId }]) {
+    const mail = fromColleague("Rebate ended yesterday. Now $31,900.", change);
+    const next = capture(checked, [mail]).plan;
+    expect(current(next)).toEqual(["East", "North"]);
+    expect(getThread(next, "West").messages).toHaveLength(1);
+    expect(sendBlock(next, getThread(next, "West"))).toMatch(/held mail/);
+    expect(getThread(next, "West").recipient).toBe(west);
+    expect(matchSuggestion(next, next.shopping!.held[0])).toBeUndefined();
+  }
+  const unrelated = fromColleague("Rebate ended.", { sender: "other@dealer.example" });
+  expect(current(capture(checked, [unrelated]).plan)).toEqual(current(checked));
 });

@@ -5,7 +5,7 @@ function identity(text: string) {
   return text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-export function sameDealer(a: Listing, b: Listing) {
+export function sameDealer(a: Pick<Listing, "dealer">, b: Pick<Listing, "dealer">) {
   return identity(a.dealer) === identity(b.dealer);
 }
 

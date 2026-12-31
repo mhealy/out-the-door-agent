@@ -337,7 +337,7 @@ it("holds prices until the last mailbox batch and clearance of any unreadable it
     const both = addContact({ ...setup(), listings: [listing, other] }, "east", "east@dealer.example");
     for (const patch of [
       { subject: "Update for stock QT-170" }, { body: "Stock QT-170 sold yesterday." },
-      { alternative: "Stock QT-170 now costs more." }, { attachments: 1 },
+      { alternative: "Stock QT-170 now costs more." }, { attachments: 1 }, { body: "QT-170" },
     ]) {
       const mail = letter(patch);
       let plan: Plan = capture(both, [mail]).plan;
@@ -359,7 +359,7 @@ it("holds prices until the last mailbox batch and clearance of any unreadable it
     }
     // A partial reference, a different unrelated code or the same stock
     // number used by two dealers is not evidence of a mix-up.
-    for (const text of ["Stock QT-17.", "Stock QT-1701.", "Stock AB123", "QT-170"]) {
+    for (const text of ["Stock QT-17.", "Stock QT-1701.", "Stock AB123", "QT-1701"]) {
       expect(holdPrice(capture(both, [letter({ body: text })]).plan, "east")).toBe(false);
     }
     const twin = addContact({ ...setup(), listings: [listing, { ...other,

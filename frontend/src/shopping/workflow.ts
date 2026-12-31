@@ -1,4 +1,4 @@
-import { noticesFor, retainPriceChecks } from "./priceHolds";
+import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
 import { separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
 import { quotedHold, submitted } from "./replyHistory";
@@ -30,7 +30,7 @@ export const declined = (thread: Thread) => thread.skipped === (sourceId(thread)
 export const awaiting = (thread: Thread) => submitted(thread).some((item) => item.source === sourceId(thread));
 export const actionableHolds = (box: Shopping) => box.held.filter((item) => !item.dismissed);
 export const concerns = (box: Shopping, thread: Thread) => actionableHolds(box).filter((item) =>
-  relatedMail(item.message, thread) || ["bounce", "unreadable"].includes(item.reason));
+  affectsThread(item.message, thread) || ["bounce", "unreadable"].includes(item.reason));
 
 export function mailbox(plan: Plan) {
   if (!plan.shopping) throw new Error("Set up this purchase’s inbox first.");
@@ -234,7 +234,8 @@ export function matchSuggestion(plan: Plan, held: Held) {
   const options = box.threads.filter((t) => relatedMail(mail, t));
   if (options.length !== 1) return;
   const thread = options[0];
-  if (!matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||
+  if (mail.priceChecks?.some((item) => item.listingId !== thread.listingId) ||
+    !matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||
     thread.messages.length >= 60 || thread.messages.some((m) => m.decision !== "ignored" &&
       (m.receivedAt > mail.receivedAt || isEarlier(mail, m)))) return;
   return thread;
@@ -393,17 +394,6 @@ export function checkEarlier(plan: Plan, id: string, sources: string[]) {
 // These references can warn a buyer about other prices. They cannot
 // identify a sender or supply an address to the composer.
 type AffectedCar = Pick<Thread, "listingId" | "dealer" | "reference">;
-
-export function unlinkedMentions(plan: Plan, messages: IncomingMail[]): AffectedCar[] {
-  const refs = new Set(messages.flatMap(mailReferences));
-  if (!refs.size) return [];
-  const box = mailbox(plan);
-  return plan.listings.flatMap(({ dealer, offer }) => {
-    if (!offer.quote || box.threads.some((thread) => thread.listingId === offer.id)) return [];
-    const reference = referenceKey(offer.reference);
-    return reference && refs.has(reference) ? [{ listingId: offer.id, dealer, reference }] : [];
-  });
-}
 
 export function otherPrices(plan: Plan, thread: Thread, mail?: IncomingMail): AffectedCar[] {
   const ids = new Set((mail ? [mail] : thread.messages).flatMap((item) =>

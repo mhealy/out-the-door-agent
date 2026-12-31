@@ -1455,3 +1455,64 @@ test("a car saved in the garage after a sale can be checked without reopening th
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
   await expect(open(page, "West")).toHaveCount(1);
 });
+
+test("a bare exact reference in the subject or body only holds that car and never offers to file", async ({ page }) => {
+  await twoReviewedOffers(page);
+  const summary = page.locator(".mail-comparison");
+  for (const [subject, body, paused] of [
+    ["Availability", "QT-1700 sold yesterday.", false],
+    ["Availability", "QT-170 sold yesterday.", true],
+    ["Re: QT-170", "It sold yesterday.", true],
+  ] as const) {
+    await click(page, "Add reply");
+    const raw = "From: manager@dealer.example\r\nTo: buyer@inbox.example\r\nSubject: " + subject + "\r\n\r\n" + body;
+    await dialog(page).locator("input[type=file]").setInputFiles({
+      name: "update.eml", mimeType: "message/rfc822", buffer: Buffer.from(raw),
+    });
+    await expect(dialog(page)).toHaveCount(0);
+    await page.reload();
+    await expect(summary).toContainText(paused ? "One current price" : "Lowest of 2");
+    await expect(summary).toContainText(paused ? "$33,400" : "$32,400");
+    await expect(open(page, "West")).toContainText("Price saved");
+    await expect(open(page, "East")).toContainText(paused ? "Review held mail" : "Price saved");
+    await click(page, "Review held mail");
+    await expect(dialog(page)).toContainText("manager@dealer.example");
+    await expect(dialog(page).getByRole("button", { name: "File for review" })).toHaveCount(0);
+    if (paused) {
+      await expect(dialog(page)).toContainText("East Motors · QT-170");
+      await expect(dialog(page)).toContainText("$32,400");
+      await expect(dialog(page)).not.toContainText("West Motors");
+    }
+    await click(page, "Keep aside");
+    await expect(summary).toContainText("Lowest of 2");
+  }
+});
+
+test("two contacts for the same dealer stock cannot leave a sold car ahead of another dealer", async ({ page }) => {
+  await twoReviewedOffers(page);
+  await click(page, "Add dealer");
+  for (const [label, value] of [
+    ["Dealer name", "East Motors"], ["Vehicle", "2027 Alder Cove"], ["Stock number or VIN", "QT-170"],
+    ["Dealer email", "second@dealer.example"],
+  ]) await dialog(page).getByLabel(label, { exact: true }).fill(value);
+  await click(page, "Save contact");
+  await expect(page.locator(".mail-party")).toContainText("second@dealer.example");
+  await paste(page, "Stock QT-170 is sold.");
+  await expect(page.locator(".mail-comparison")).toContainText("$33,400");
+  await expect(page.getByRole("button", { name: "Retire offer" })).toBeVisible();
+  await click(page, "Retire offer");
+  await click(page, "Retire and stop");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("One current price");
+  await expect(page.locator(".mail-comparison")).toContainText("$33,400");
+  await open(page, "East").filter({ hasText: "Check stock number" }).click();
+  await expect(page.locator(".mail-party")).toContainText("QT-170@dealer.example");
+  await click(page, "Review update for QT-170");
+  await expect(dialog(page)).toContainText("second@dealer.example");
+  await expect(dialog(page)).toContainText("$32,400");
+  await expect(dialog(page)).toContainText("Stock QT-170 is sold.");
+  await click(page, "Decide later");
+  await page.locator(".mail-comparison").getByRole("link").click();
+  await expect(page.getByRole("region", { name: "Shopping inbox update" })).toContainText("QT-170");
+  await expect(page.getByText("Lowest of 2", { exact: true })).toHaveCount(0);
+});

@@ -134,6 +134,7 @@ export function shortReply(
   const request = codes.has("tax_calculation") ?
     " Please show the taxable amount, the rate and the dollar amount of tax included in the total." +
       (codes.has("conditional") ? " What would I pay without dealer financing, a trade or special incentives?" : "")
+    : codes.has("price_conflict") ? " Which total applies? Please reconcile the amount due with the itemized price."
     : codes.has("math") ? " Please reconcile the listed items with the written total."
     : topic ? " " + costQuestion[topic]
     : codes.has("partial_total") ? " Please include all tax, title and registration, plus any costs due later, before any deposit, trade or down payment."

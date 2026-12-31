@@ -91,6 +91,8 @@ def test_reviewed_cash_and_dealer_credit_keep_their_own_dates_and_only_one_cash_
         ("Plus tax at delivery.", "costs"),
         ("Registration is extra.", "costs"),
         ("Freight is excluded.", "costs"),
+        ("Balance due at delivery $31,000.", "source"),
+        ("The total should read 30,995.", "source"),
         ("Requires proof of loyalty.", "terms"),
         ("Valid through 2026-11-01.", "expiry"),
         ("Stock #Q921.", "identity"),

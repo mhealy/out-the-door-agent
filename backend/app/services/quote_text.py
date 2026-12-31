@@ -70,6 +70,13 @@ class Occurrence:
         return not self.role or self.role == group
 
 
+@dataclass(frozen=True, slots=True)
+class OtherTotal:
+    amount: Decimal
+    excerpt: str
+    correction: bool
+
+
 @dataclass
 class SourceFacts:
     """Source-only observations shared by the reader and comparison checks."""
@@ -82,6 +89,7 @@ class SourceFacts:
     )
     charges: list[tuple[Charge, str]] = field(default_factory=list)
     advertised: dict[Decimal, str] = field(default_factory=dict)
+    other_totals: list[OtherTotal] = field(default_factory=list)
     discounts: list[WrittenDiscount] = field(default_factory=list)
     too_long: bool = False
 
@@ -169,6 +177,16 @@ def scan_source(text: str) -> SourceFacts:
         consumed = label.end
         group = label.group
         excerpt = text[label.start : label.end]
+        if group in {"due", "correction"}:
+            # Never reuse these figures as worksheet evidence or a new price.
+            facts.other_totals.append(
+                OtherTotal(
+                    amount,
+                    excerpt_at(text, label.start, label.end),
+                    correction=group == "correction",
+                )
+            )
+            continue
         if label.charge == "addon" or label.conflicting:
             facts.fine_print.product(
                 label.name, excerpt_at(text, label.start, label.end)

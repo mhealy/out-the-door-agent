@@ -70,6 +70,20 @@ it("separates a complete recorded request in quoted, folded and desktop mail wit
   }
 });
 
+it("shows a payment conflict to the buyer but asks the dealer to resolve it without quoting either figure", () => {
+  const { plan, thread, mail } = exercise();
+  mail.body += "\nTotal due at signing $31,000";
+  const detail = "The worksheet shows $30,500.00. The dealer lists an amount due of $31,000.00, a $500.00 difference.";
+  const pending = reading(thread, mail, { status: "mismatch", issues: [
+    { code: "price_conflict", detail, request: null, excerpts: ["Total due at signing $31,000"] },
+  ] });
+  const choice = decide(plan, thread, pending);
+  expect(choice).toMatchObject({ kind: "clarify", title: "Confirm which total applies", reason: detail });
+  expect(choice.question).toContain("amount due");
+  expect(choice.question).not.toContain("$");
+  expect(() => keepPrice(plan, thread.listingId, pending)).toThrow();
+});
+
 it("never removes inline additions, another question, a refused draft or incomplete desktop headers", () => {
   const { plan, thread, mail } = exercise();
   const current = mail.body;

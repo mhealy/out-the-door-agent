@@ -82,6 +82,7 @@ export function primaryAction(issues: Check["issues"]) {
     finance_terms: "Check the borrowing requirements",
     missing_source: "Add the dealer text",
     source: "Check numbers against the quote",
+    price_conflict: "Confirm which total applies",
     unassigned: "Check unexplained amounts",
     identity: "Check the vehicle",
     duplicate: "Resolve possible revisions",

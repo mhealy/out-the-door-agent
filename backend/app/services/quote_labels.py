@@ -145,6 +145,17 @@ _PAYMENT_TIMING = re.compile(
     r" (?:on|upon|at|by|before|after|prior to)(?: the| vehicle)? $",
     re.IGNORECASE,
 )
+# A separate demand for payment isn't the purchase price. Preserve it as
+# counterevidence even when the figure has no currency sign.
+_WHEN_DUE = r"(?:today|(?:at|on|upon) (?:signing|delivery|pickup))"
+_WRITTEN_TOTAL = r"(?:total|otd|out[ -]the[ -]door(?: total)?)"
+_OTHER_TOTAL = re.compile(
+    rf"\b(?:(?P<due>(?<!loan )(?<!trade )(?:total|balance|amount|cash) due(?: {_WHEN_DUE})?"
+    rf"|(?P<bare>due {_WHEN_DUE}))|"
+    rf"(?P<correction>{_WRITTEN_TOTAL} should (?:read|be)|corrected {_WRITTEN_TOTAL}))"
+    r"(?: is| of| will be)? *[:=-]?$",
+    re.IGNORECASE,
+)
 _TOTAL_QUALIFIER = re.compile(r"\b(?:total|combined|full) $", re.IGNORECASE)
 _FEES = ("government", "dealer", "addon")
 _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
@@ -273,6 +284,10 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     before = DealerText(text[left:start])
     after = text[end : end + 160]
     excluded = Label("excluded", "", start, end)
+    other = _OTHER_TOTAL.search(before.normal)
+    if other and (not other["bare"] or before.at_clause_start(other.start())):
+        edge = left + before.original_at(other.start())
+        return Label("due" if other["due"] else "correction", "", edge, end)
     for kind, pattern in _PREFIX:
         match = pattern.search(before.normal)
         if not match:

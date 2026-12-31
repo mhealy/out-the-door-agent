@@ -15,6 +15,13 @@ function quote() {
   return draft;
 }
 
+it("asks about conflicting figures without guessing the final amount", () => {
+  const reply = shortReply("P812", ["price_conflict"]);
+  expect(reply).toContain("amount due");
+  expect(reply).toContain("P812");
+  expect(reply).not.toContain("$");
+});
+
 it("keeps a reply specific without passing raw dealer wording into the draft", () => {
   for (const [topic, phrase] of [
     ["delivery", /shipping|delivery/], ["tax", /where I register/], ["recurring", /recurring/],

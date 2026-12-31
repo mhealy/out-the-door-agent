@@ -212,6 +212,24 @@ def _unassigned(
     )
 
 
+def _price_conflict(source: SourceFacts, total: Decimal) -> Issue | None:
+    """Partial payments can be smaller. A stated correction can go either way."""
+    for other in source.other_totals:
+        if other.amount == total or (other.amount < total and not other.correction):
+            continue
+        label = "a corrected total" if other.correction else "an amount due"
+        return Issue(
+            code="price_conflict",
+            detail=(
+                f"The worksheet shows ${total:,.2f}. The dealer lists {label} of "
+                f"${other.amount:,.2f}, a ${abs(other.amount - total):,.2f} difference."
+            ),
+            request="Which total applies? Please reconcile the amount due with the itemized cash price.",
+            excerpts=[other.excerpt],
+        )
+    return None
+
+
 def _difference(
     quote: Quote, source: SourceFacts, calculated: Decimal, difference: Decimal
 ) -> Issue:
@@ -516,6 +534,8 @@ def _check(
         issues.append(credit)
 
     if quote.source:
+        if total is not None and (conflict := _price_conflict(source, total)):
+            issues.append(conflict)
         if unassigned := _unassigned(quote, source, evidence):
             issues.append(unassigned)
         missing = amount_fields(quote).keys() - evidence.keys()
@@ -628,7 +648,8 @@ def _check(
             # transcription. Preserve balanced arithmetic and its separate
             # evidence warnings, but never ask a seller to reconcile this.
             unverified = any(
-                i.code in {"unassigned", "source", "missing_source"} for i in issues
+                i.code in {"unassigned", "source", "missing_source", "price_conflict"}
+                for i in issues
             )
             if (partial_lines and not difference) or (difference and unverified):
                 calculated = difference = None
@@ -648,6 +669,7 @@ def _check(
     codes = {item.code for item in issues}
     printed = None
     if (calculated is None or total is None or "unassigned" in codes) and not codes & {
+        "price_conflict",
         "currency",
         "history",
         "identity",
@@ -698,7 +720,7 @@ def _check(
     )
     if "expired" in codes:
         result.status = "expired"
-    elif codes & {"math", "identity", "source"}:
+    elif codes & {"math", "identity", "source", "price_conflict"}:
         result.status = "mismatch"
     elif "conditional" in codes:
         result.status = "conditional"

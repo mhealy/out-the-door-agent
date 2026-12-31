@@ -243,6 +243,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (timing && !codes.includes("history")) return {
     kind: "clarify", title: "Confirm the deadline", reason: timing.detail, question: timing.question, timing,
   };
+  const conflict = issues.find((item) => item.code === "price_conflict");
+  if (conflict) return { kind: "clarify", title: "Confirm which total applies", reason: conflict.detail, question };
   const candidate = printedChoice(quote, check);
   if (candidate?.kind === "total" && exact) {
     return { kind: "clarify", title: "Confirm the printed total",

@@ -318,3 +318,82 @@ def test_late_qualifiers(risk, clean):
         ).finance_price
         is None
     )
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Total due at signing",
+        "Total due today",
+        "Total due at delivery",
+        "Total due upon delivery",
+        "Balance due",
+        "Balance due at delivery",
+        "Amount due at delivery",
+        "Cash due at delivery",
+        "Due at delivery",
+    ],
+)
+def test_a_larger_amount_due_challenges_the_total_without_replacing_it(label):
+    for value in ("$31,000.00", "31000"):
+        line = f"{label}: {value}"
+        text = BASE + CASH + "\n" + line
+        quote = read_local(text).quote
+        assert quote.claimed_otd == 30500
+        held = row(text, force_cash=True)
+        assert held.rank is held.finance_price is held.budget_remaining is None
+        assert held.status == "mismatch"
+        conflict = next(i for i in held.issues if i.code == "price_conflict")
+        assert all(
+            n in conflict.detail for n in ("$30,500.00", "$31,000.00", "$500.00")
+        )
+        assert conflict.excerpts == [line] and conflict.request
+    assert row(BASE + CASH + f"\n{label} $30,500.00").rank == 1
+    assert row(BASE + CASH + f"\n{label} $500.00").rank == 1
+    assert read_local(f"{label} $31,000").quote.claimed_otd is None
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "The total should read 30,995.",
+        "The total should be $30,005.00.",
+        "Corrected OTD: 30995",
+    ],
+)
+def test_revised_total_is_cited_as_a_conflict_not_an_extra_charge(wording):
+    held = row(BASE + CASH + wording)
+    assert held.rank is held.finance_price is None
+    assert [i.code for i in held.issues] == ["price_conflict"]
+    assert "$495.00" in held.issues[0].detail and wording in held.issues[0].excerpts
+    assert row(BASE + CASH + "The total should read 30,500.").rank == 1
+
+
+def test_due_amounts_never_become_worksheet_evidence_or_monthly_costs():
+    for text in (
+        "Loan balance due $35,000.",
+        "MSRP $35,000.",
+        "Odometer 31,000 miles.",
+    ):
+        assert row(BASE + CASH + "\n" + text).rank == 1
+    text = (
+        BASE.replace("Out the door: $30,500.00", "Total due at signing: $30,500.00")
+        + CASH
+    )
+    quote = read_local(text).quote
+    quote.claimed_otd, quote.reviewed = Decimal(30500), True
+    checked = compare(CompareRequest(offers=[Offer(id="a", quote=quote)]), today=DAY)
+    assert not checked.best_ids and "claimed_otd" not in checked.results[0].evidence
+
+
+def test_due_amount_uses_exact_cents_even_after_review():
+    line = "Total due upon delivery: $30,500.01"
+    held = row(BASE + CASH + "\n" + line)
+    assert held.rank is None and "$0.01" in held.issues[0].detail
+
+
+def test_amount_due_at_start_of_row_survives_a_heading_without_punctuation():
+    text = BASE + CASH + "\nAt the store\nDue at delivery: $31,000"
+    held = row(text)
+    assert held.rank is None and held.issues[0].code == "price_conflict"
+    assert held.issues[0].excerpts == ["Due at delivery: $31,000"]

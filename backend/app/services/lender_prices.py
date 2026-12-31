@@ -78,7 +78,7 @@ def _reason(
         if loan_commitment(" ".join(remaining.split())):
             return "terms"
     if (
-        codes & {"source", "missing_source"}
+        codes & {"source", "missing_source", "price_conflict"}
         or (not quote.source and not quote.reviewed)
         or (quote.source and set(source.prices["claimed_otd"]) != {quote.claimed_otd})
         or len(source.prices["selling_price"]) > 1

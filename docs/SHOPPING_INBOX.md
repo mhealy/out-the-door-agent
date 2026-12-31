@@ -65,6 +65,8 @@ A printed total may include only some costs. Confirm what it covers before using
 
 ### When the quote is attached
 
+Pasting a reply copies only the text. If the dealer mentions an attachment, **Files to check** starts at one. Choose the actual count, up to 12, even if the email says only “Here you go.” Save the reply and choose **Review attachments** to select a local PDF, scan a photo or transcribe each file. If the original has no extra terms, confirm that after checking it. If you’re still looking for a file, go back. The price and any follow-up stay on hold.
+
 **Review attachments** appears on a matched reply, even if the only attachment is a logo. Check who sent it and look at the original before opening any files. The offer stays on hold.
 
 1. Choose **Read attachment** for a PDF or text file, or **Scan attachment** for a JPEG, PNG or WebP photo. Reading and text recognition run on this device only when you choose a file. For a scanned PDF you can request an extra scan. Check any other formats in the original mailbox.

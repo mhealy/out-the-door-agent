@@ -12,6 +12,7 @@ import { type PrivateMailbox, type Save, hasConnector, mailAllowed, privateMailb
 import { MailSetup } from "./MailSetup";
 import { useMailTask } from "./tasks";
 import type { FileBatch } from "./documents";
+import { mentionsFile } from "./fileHint";
 import { addContact, capture, changeBox, dismissHeld, mailbox, matchHeld, matchSuggestion } from "./workflow";
 import { useQuery } from "@tanstack/react-query";
 
@@ -91,6 +92,8 @@ export function AddReply({ plan, close, save, thread, notice }: Omit<Props, "sav
   thread: Thread; notice: (text: string) => void; save: (next: Plan, files?: FileBatch) => Promise<Plan>;
 }) {
   const [text, edit] = useState("");
+  const [count, setCount] = useState(0);
+  const suggested = mentionsFile(text);
   const { busy, error, run } = useMailTask();
   const leave = () => { if (!text.trim() || window.confirm("Discard this unsaved reply?")) close(); };
   async function add(files?: File[]) {
@@ -101,7 +104,7 @@ export function AddReply({ plan, close, save, thread, notice }: Omit<Props, "sav
     const { importMail, pasteMail } = await import("./email");
     const documents: FileBatch = new Map();
     const letters = files ? await Promise.all(files.map(async (file) =>
-      importMail(await file.arrayBuffer(), mailbox(plan).address, documents))) : [pasteMail(thread.recipient, text)];
+      importMail(await file.arrayBuffer(), mailbox(plan).address, documents))) : [pasteMail(thread.recipient, text, count)];
     const batch = capture(plan, letters);
     await save(batch.plan, documents);
     close();
@@ -114,6 +117,18 @@ export function AddReply({ plan, close, save, thread, notice }: Omit<Props, "sav
       <label className="field">Dealer reply
         <textarea rows={7} value={text} placeholder="Paste the latest dealer message…" onChange={(e) => edit(e.target.value)}/>
       </label>
+      {!!text.trim() && <label className="field">Files to check
+        <select aria-label="Files to check" value={count || Number(suggested)} disabled={busy}
+          onChange={(event) => setCount(Number(event.target.value))}>
+          {!suggested && <option value="0">No files</option>}
+          {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>
+            {i + 1} {i ? "files" : "file"}
+          </option>)}
+        </select>
+        <span className="hint">{suggested ? "This reply may refer to a file. " : ""}
+          {suggested || count ? "After saving, check each file or confirm that none adds terms." :
+            "Have a PDF or photo? Choose how many files to review after saving."}</span>
+      </label>}
       <div className="mail-or"><span>or</span></div>
       <label className="field"><span><FileUp size={16}/> Import saved emails for any dealer</span>
         <input disabled={busy || !!text.trim()} type="file" accept=".eml,message/rfc822" multiple onChange={(event) => {

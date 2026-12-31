@@ -29,8 +29,9 @@ export function Original({ mail }: { mail: IncomingMail }) {
         <b>File {index + 1}{!value && " · No terms"}</b>
         {value && <MailText label="Checked file text">{value}</MailText>}
       </div>) : mail.fileReview.text && <MailText label="Checked attachment text">{mail.fileReview.text}</MailText>}
-      <p className="hint">{mail.attachments} checked · {dateTimeText(mail.fileReview.at)}</p>
-    </> : !!mail.attachments && <p className="hint">Attachments to check · {mail.attachments}</p>}
+      <p className="hint">{mail.byHand ? "Checked with original" : mail.attachments + " checked"} · {dateTimeText(mail.fileReview.at)}</p>
+    </> : !!mail.attachments && <p className="hint">{mail.byHand
+      ? "Check the original for files. Pasting only saved the text." : "Attachments to check · " + mail.attachments}</p>}
     {mail.matchedAt && <p className="hint">Filed by you {dateTimeText(mail.matchedAt)}
       {mail.replyTo && " · Original Reply-To " + mail.replyTo}</p>}
     <p className="hint">{mail.byHand ? "Pasted by you" : "Sender and date are unverified"} · Saved {dateTimeText(mail.receivedAt)}</p>

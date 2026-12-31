@@ -41,7 +41,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
   const disabled = working || !checked || stale || missing;
   const confirmation = (blocked: boolean) => <label className="check-field">
     <input type="checkbox" disabled={blocked || busy || stale} checked={checked} onChange={(e) => confirm(e.target.checked)}/>
-    <span>I checked every attachment against the original email.
+    <span>{original.byHand ? "I checked the original reply and any files." : "I checked every attachment against the original email."}
       {skip ? " No attachment changes the offer, conditions or vehicle." :
         " This text includes all the prices and terms for this car."}</span>
   </label>;
@@ -63,9 +63,11 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
         {original.subject && <div><span>Subject</span><b>{original.subject}</b></div>}
       </div>
       {cover && <MailText label="Cover email">{cover}</MailText>}
-      <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
+      {original.byHand ? <p><strong>No file came with the pasted text.</strong> Choose a saved copy,
+        scan a photo or enter the complete terms. If you need to find a file first, go back and check it later.</p> :
+        <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
         {staged?.length ? " Names are supplied by the sender. Match each file to the original." :
-          " Choose a saved copy or paste the complete text."}</p>
+          " Choose a saved copy or paste the complete text."}</p>}
       {!list && staged?.map((item) => <FileLabel key={item.index} item={item}/>)}
       {!staged && canRetrieve && (api ? <>
         <p>Retrieve this email again from your dedicated inbox. The app checks it matches your saved message before you open a file.</p>
@@ -80,7 +82,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
         File names and originals stay out of your purchase. No message is sent.</p>
       {!list && !!cover.trim() && !text.trim() && <label className="check-field">
         <input type="checkbox" disabled={working} checked={skip} onChange={(e) => { reset(); setSkip(e.target.checked); }}/>
-        <span>No prices or terms in these attachments</span>
+        <span>{original.byHand ? "No file adds prices or terms to this reply" : "No prices or terms in these attachments"}</span>
       </label>}
       {list ? <>
         <FileChecklist state={list} change={(next) => { reset(); update(next); }} staged={staged}

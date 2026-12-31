@@ -87,3 +87,56 @@ it("rejects unreadable, excessively large and non-mail payloads", async () => {
   expect(() => pasteMail(dealer, '{"format":"out-the-door"}')).toThrow();
   expect(pasteMail(dealer, "Test response")).toMatchObject({ byHand: true, body: "Test response", sender: dealer });
 });
+
+it.each([
+  "See attached for the numbers on QT-17.",
+  "Our price is enclosed in the PDF.",
+  "Attached is your quote.",
+  "Worksheet attached.",
+  "Please review the attachments.",
+  "I've attached your out-the-door numbers.",
+  "See attached photos.",
+  "Attaching the quote for you.",
+  "Please see the enclosed sheet.",
+  "See the PDF for details.",
+  "Your buyer's order is in the attachment.",
+  "Here you go, price.pdf",
+  "PFA the buyer's order.",
+  "Attached please find our worksheet.",
+  "Your numbers are in the PDF.",
+  "Enclosed you'll find the breakdown.",
+  "See both attachments. Each one is for your car.",
+  "I've included a PDF with your out-the-door price.",
+  "The hitch is attached to the frame. Check the attachment for its price.",
+])("routes a pasted reference to a file for buyer review — %s", (body) => {
+  const mail = pasteMail("a@dealer.example", body);
+  expect(mail.attachments).toBe(1);
+  expect(mail.fileKey).toBeUndefined();
+  expect(mail.body).toBe(body);
+  expect(mail.fileReview).toBeUndefined();
+});
+
+it.each([
+  "No strings attached.",
+  "No attachment needed.",
+  "There are no attachments.",
+  "Sorry, it was not attached.",
+  "The hitch is attached to the frame.",
+  "The dealership has an attached garage.",
+  "The price comes with an attached roof rack.",
+  "I haven't attached anything this time.",
+  "I did not attach the offer.",
+  "The backup camera is attached to the car.",
+  "PDF unavailable. Price below.",
+  "Our last number is $30,000.\n> Please see attached.",
+  "The enclosed trailer is optional.",
+  "The file is on the service desk.",
+])("does not invent a file for unrelated language — %s", (body) => {
+  expect(pasteMail("a@dealer.example", body).attachments).toBe(0);
+});
+
+it("lets the buyer identify files even when the cover does not mention them", () => {
+  expect(pasteMail("a@dealer.example", "Here you go.", 3).attachments).toBe(3);
+  expect(pasteMail("a@dealer.example", "See attached.", 0).attachments).toBe(1);
+  for (const count of [13, 0.5, -1, NaN]) expect(() => pasteMail("a@dealer.example", "Okay.", count)).toThrow();
+});

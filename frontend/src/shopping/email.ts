@@ -1,3 +1,4 @@
+import { mentionsFile } from "./fileHint";
 import { addressParser } from "postal-mime";
 import { draftEmail, pastedReply } from "../garage/incoming";
 import { decodeMail } from "../garage/mailReader";
@@ -56,10 +57,14 @@ export async function importMail(data: ArrayBuffer, owner: string, files?: FileB
   return parsed.data;
 }
 
-export function pasteMail(sender: string, input: string): IncomingMail {
+export function pasteMail(sender: string, input: string, count = 0): IncomingMail {
   const item = pastedReply(input);
+  if (!Number.isInteger(count) || count < 0 || count > 12) throw new Error("Choose up to 12 files to check.");
+  // For a by-hand reply, this is the number of reviews needed. There
+  // are no actual MIME parts, mailbox position or file fingerprint.
+  const attachments = count || Number(mentionsFile(item.text));
   return {
-    id: item.id, sender, body: safeText(item.text), byHand: true, subject: "", attachments: 0,
+    id: item.id, sender, body: safeText(item.text), byHand: true, subject: "", attachments,
     receivedAt: new Date().toISOString(), decision: "pending",
   };
 }

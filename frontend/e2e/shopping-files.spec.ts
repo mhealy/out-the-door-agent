@@ -717,3 +717,56 @@ test("file labels identify an unreadable middle file without exposing names afte
   expect(backup).toContain("Must finance with this dealer.");
   expect(backup).not.toMatch(leaked);
 });
+
+for (const extra of ["pdf", "none", "two"]) {
+  test("check files with a pasted reply — " + extra, async ({ page }) => {
+    await start(page);
+    const posts: string[] = [];
+    page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+    await click(page, "Add reply");
+    const panel = dialog(page);
+    const body = extra === "none" ? cash + "\nWorksheet attached." : extra === "two"
+      ? "Here you go for AJ543." : "See attached for the numbers on AJ543.";
+    await panel.getByLabel("Dealer reply", { exact: true }).fill(body);
+    if (extra === "two") await panel.getByLabel("Files to check").selectOption("2");
+    await click(page, "Save reply");
+    const focus = page.locator(".mail-focus");
+    await expect(focus.getByRole("button", { name: "Review attachments", exact: true })).toBeVisible();
+    await expect(focus).toContainText("Pasted");
+    await expect(focus.getByRole("button", { name: /Review follow-up|Review price|Correct figures/ })).toHaveCount(0);
+    await page.reload();
+    await click(page, "Review attachments");
+    await expect(panel).toContainText("No file came with the pasted text.");
+    await expect(panel.getByRole("button", { name: /^(Scan|Read) attachment/ })).toHaveCount(0);
+    if (extra === "none") {
+      await panel.getByLabel(/No prices or terms|No file adds/).check();
+      await expect(panel.getByRole("button", { name: "Use email text only" })).toBeDisabled();
+    } else {
+      const sheet = worksheetPdf({ text: cash });
+      await panel.locator('input[accept*=".pdf"]').setInputFiles({
+        name: "only-on-this-phone.pdf", mimeType: "application/pdf", buffer: sheet,
+      });
+      const field = panel.getByRole("textbox", { name: "Attachment text" });
+      await expect(field).toHaveValue(cash);
+      if (extra === "two") {
+        await click(page, "Keep text for file 1");
+        await field.fill("Requires dealer financing.");
+        await click(page, "Keep text for file 2");
+      }
+    }
+    expect(posts.join(" ")).not.toContain("AJ543.");
+    await panel.getByRole("checkbox", { name: /I checked/ }).last().check();
+    await click(page, extra === "none" ? "Use email text only" : "Save checked text");
+    if (extra === "two") {
+      await expect(focus).toContainText("This price has conditions");
+      await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+    } else {
+      await click(page, "Review price");
+      await panel.getByRole("checkbox").check();
+      await click(page, "Add to Compare");
+      await page.reload();
+      await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+    }
+    expect(posts.join(" ")).not.toMatch(/only-on-this-phone|JVBERi|%PDF/);
+  });
+}

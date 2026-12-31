@@ -18,10 +18,13 @@ export type Library = { plans: Plan[]; unreadable: number };
 export type Recovery = { candidate: Plan | null; file: string | null };
 
 let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
+// A client that can't read a newer backup must not rewrite its fields in a
+// shared garage either. Upgrading closes older writers without moving records.
+const backupVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const garageVersion = Math.max(...backupVersions);
+
 function openGarage() {
-  // Prior clients cannot preserve all messages, pending reminders and price matches on save.
-  // Keep the records and close writers using an older schema.
-  connection ??= openDB<GarageDB>("out-the-door", 9, {
+  connection ??= openDB<GarageDB>("out-the-door", garageVersion, {
     upgrade(db, old) {
       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
     },
@@ -127,7 +130,7 @@ export function backup(plan: Plan) {
     outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
   const twoPrices = items.some((item) => item.dealerOption || item.history.some((h) => h.dealerFinance)) ||
     plan.scenarios.some((scenario) => scenario.pairId);
-  const version = plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
+  const version: typeof backupVersions[number] = plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;
@@ -138,7 +141,7 @@ export function backup(plan: Plan) {
 
 export const backupSchema = z.object({
   format: z.literal("out-the-door"),
-  version: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+  version: z.literal(backupVersions),
   plan: planSchema,
 });
 

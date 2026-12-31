@@ -90,8 +90,10 @@ next action too, particularly opening the quote reader.
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
-  Database version 9 retains the original store and prevents earlier tabs
-  from silently removing newer fields. Each stored purchase is read separately.
+  IndexedDB opens at the highest supported backup version (currently 10).
+  An upgrade retains the original store, closes older connections and stops
+  earlier tabs from silently dropping inboxes. Revisit both formats and the
+  stored-field test when adding a field. Each purchase is read separately.
   A damaged record stays out of the query cache and cannot be overwritten or
   deleted through normal edits. Recovery copies only intact, unambiguous
   listings and resets quote review. Raw recovery downloads are separate
@@ -117,9 +119,10 @@ next action too, particularly opening the quote reader.
   comparison API, drafts and shared summaries exclude private replies.
 - Backups use the earliest format that can represent the purchase. Basic
   offers use v1, correspondence v2, archive v3, classified follow-ups v4,
-  price matches or earlier filings v5, pending reply checks v6 private replies v7
-  and linked financing prices, filings or estimates v8. This includes archived offers. Readers reject unknown versions
-  to guard against silent loss during a downgrade.
+  price matches or earlier filings v5, pending reply checks v6, private replies
+  v7, linked financing prices, filings or estimates v8, inventory snapshots v9
+  and shopping inboxes v10. This includes archived offers. Readers reject
+  unknown versions to guard against silent loss during a downgrade.
 - `archive.ts` moves an intact listing between the active set and the private
   archive. Each set holds at most 25 listings, with unique offer IDs across
   both. Only the active set feeds comparisons, reminders and dealer visits.
@@ -479,8 +482,8 @@ The partner must permit retention before the operator enables reviewed saves.
 The UI rechecks once to draft and again to save. It never updates a previous
 offer on refresh. Imported listings use new local IDs. Conditional and
 unverified ad prices stay in the listing snapshot outside the quote payload.
-Only backups containing a snapshot use version 9. Web and portable readers
-also accept versions 1 through 8. The [inventory guide](INVENTORY.md)
+An inventory snapshot requires at least v9. If the purchase also has a
+shopping inbox, its backup uses v10. The [inventory guide](INVENTORY.md)
 describes the controls, assumptions and limitations.
 
 ## Guided agent

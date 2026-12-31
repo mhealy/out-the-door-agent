@@ -33,6 +33,7 @@ describe("local purchases", () => {
     await expect(openDB("out-the-door", 6)).rejects.toHaveProperty("name", "VersionError");
     await expect(openDB("out-the-door", 7)).rejects.toHaveProperty("name", "VersionError");
     await expect(openDB("out-the-door", 8)).rejects.toHaveProperty("name", "VersionError");
+    await expect(openDB("out-the-door", 9)).rejects.toHaveProperty("name", "VersionError");
     await forget(original);
   });
 

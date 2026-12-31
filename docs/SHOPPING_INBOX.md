@@ -177,6 +177,13 @@ A server contact is pinned to a listing and a dealer address when a preview is p
 
 ### Check your private backup
 
+Before switching builds, save your work, download a private backup and close
+other tabs. Opening this release updates the browser database in place. An
+older tab that asks you to reload can no longer save to that garage. Reopen
+it with the current release. If you roll back the app, keep the newer build
+available to open your purchases. A code rollback cannot restore lost mail.
+Test older builds in a separate browser profile with fictional data.
+
 From the inbox choose **Back up purchase** and **Download private backup**. Make sure the file is in your downloads, then choose **Check downloaded file** and select that JSON file. The app compares the full export with this purchase on the device, without uploading it or importing a copy. A match records the time and purchase version in this browser when storage is available. A later change makes the reminder stale. It cannot tell if you subsequently move or delete that file.
 
 **Restore a backup** on a fresh home page or inbox opens **My garage**. Choose **Import backup**, review any personal information, then choose **Restore a copy**. The copy gets a new purchase ID. Restoring a connected purchase keeps its history offline from the mail provider. Use the original browser and purchase to check for new mail and send.

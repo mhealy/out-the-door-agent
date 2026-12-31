@@ -42,7 +42,7 @@ save the phone image from the dealer visit sheet before going offline.
    icon beside each purchase before switching tabs, closing or refreshing.
    Confirm that the download finished. Download another copy after edits.
 
-The order worksheet, loan contract check and unprocessed inbox messages are
+The order worksheet, loan contract check and messages in the temporary importer are
 temporary. They stay out of a purchase backup. Keep the original paperwork
 and messages. Review possible corrections before relying on an older price.
 If you save a quote while another possible revision is waiting, its review
@@ -60,7 +60,10 @@ The app checks deadlines against your device's UTC date. Check the date and
 confirm any time-of-day deadline directly. Saved listing links open external
 websites only if you choose them. The portable app has no model connection,
 account, inventory connection, agent simulation, message delivery or automatic sync.
-It can open authorized listing snapshots saved in a version 9 garage backup.
+It can open authorized listing snapshots in v9 and v10 backups. A v10 backup
+can include a saved shopping inbox. If you keep that history on import, it
+stays in the purchase and its next backup. Use the web app to read those
+conversations. A restored connected inbox cannot send or reconnect.
 Browser-only saved search filters stay on their original device.
 
 ## Build and verify

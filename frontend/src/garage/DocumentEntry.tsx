@@ -48,6 +48,7 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [matchedRows, setMatchedRows] = useState(0);
+  const [notices, setNotices] = useState<string[]>([]);
   const [photos, setPhotos] = useState<ScanPreview[]>([]);
   const [scanCandidate, setScanCandidate] = useState<File | null>(null);
   const [scanStatus, setScanStatus] = useState("");
@@ -96,11 +97,12 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
     const timeout = window.setTimeout(() => current.abort("timeout"),
       action === "file" ? 25_000 : action === "photo" ? 45_000 : 100_000);
     try {
-      const { text, photos, rows } = action === "photo"
-        ? await readPhoto(selected, current.signal, setScanStatus)
+      const { text, rows, photos, notices } = action === "photo"
+        ? { ...await readPhoto(selected, current.signal, setScanStatus), notices: [] }
         : await loadDocument(selected, current.signal, action === "scanPdf" ? setScanStatus : undefined);
       if (!current.signal.aborted) {
         setThread(null);
+        setNotices(notices);
         setMatchedRows(rows);
         setPhotos(photos);
         onText(text);
@@ -150,6 +152,7 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
     </div>
     {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected} order={order}
       dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
+    {notices.map((notice) => <p className="example-note" role="status" key={notice}>{notice}</p>)}
     {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the original.</p>}
     {purpose === "shopping" && <p className="hint">Keep the complete price and conditions for this car.
       You can save figures on their own. Add the dealer text to compare them.</p>}

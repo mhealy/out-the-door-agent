@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { worksheetPdf } from "./documentProof";
 import { expectAccessible, photographedQuote } from "./inspection";
 
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -497,4 +498,69 @@ for (const match of [false, true]) test("check the worksheet vehicle when only t
   await expect(focus.getByRole("button", { name: /Review price|Review follow-up|Correct figures/ })).toHaveCount(0);
   await expect(page.locator(".mail-comparison")).toContainText("No current cash");
   await expectAccessible(page);
+});
+
+for (const [kind, value] of [
+  ["FreeText", "+ $900.00 theft package, already on the car"],
+  ["Text", "NEW TOTAL $33,300.00"],
+  ["Widget", "Dealer installed options $900.00"],
+] as const) test("a " + kind + " PDF entry stays visible through local review and blocks the old price", async ({ page }) => {
+  await start(page);
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  const pdf = worksheetPdf({ text: cash }, { text: "Additional terms", note: { kind, value } });
+  await receive(page, "Quote for AJ543", pdf, "application/pdf");
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · PDF");
+  const panel = dialog(page);
+  const field = panel.getByRole("textbox", { name: "Attachment text" });
+  await expect(field).toHaveValue(/Additional terms/);
+  const text = await field.inputValue();
+  expect(text.split(value)).toHaveLength(2);
+  expect(text).toContain("Out the door $32,400");
+  await expect(panel).toContainText(/Page 2 has .*?(?:note|field)/);
+  expect(posts.join(" ")).not.toContain(value);
+  await panel.getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  const focus = page.locator(".mail-focus");
+  await expect(focus.locator("blockquote:visible")).toContainText([value]);
+  await expect(focus.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await page.reload();
+  await expect(focus.locator("blockquote:visible")).toContainText([value]);
+  await page.getByText("Read the original reply", { exact: true }).click();
+  await expect(focus.locator(".mail-proof").first()).toContainText(value);
+  expect(posts.join(" ")).not.toMatch(/internal-identifier|do-not-share|JVBERi|%PDF/);
+});
+
+for (const [kind, value] of [["Widget", "900"], ["StrikeOut", ""]] as const) {
+  test("a PDF with ambiguous " + kind + " changes cannot supply a partial transcript", async ({ page }) => {
+    await start(page);
+    const pdf = worksheetPdf({ text: cash }, { text: "Changes", note: { kind, value } });
+    await receive(page, "See attached for AJ543.", pdf, "application/pdf");
+    await click(page, "Review attachments");
+    await click(page, "Read attachment 1 · PDF");
+    const panel = dialog(page);
+    await expect(panel.getByRole("alert")).toContainText("Page 2");
+    await expect(panel.getByRole("alert")).toContainText(kind === "Widget" ? "form field" : "crossed out");
+    await expect(panel.getByRole("textbox", { name: "Attachment text" })).toHaveValue("");
+    await expect(panel.getByRole("checkbox", { name: /I checked every/ })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Save checked text" })).toBeDisabled();
+  });
+}
+
+test("a plain PDF link is ignored without fetching it or losing the quote", async ({ page }) => {
+  await start(page);
+  const url = "https://outside.example/private-info";
+  const outside: string[] = [];
+  await page.route("https://outside.example/**", (r) => { outside.push(r.request().url()); return r.abort(); });
+  await receive(page, "Offer for AJ543", worksheetPdf({ text: cash, note: { kind: "Link", value: url } }), "application/pdf");
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · PDF");
+  const panel = dialog(page);
+  await expect(panel.getByRole("textbox", { name: "Attachment text" })).toHaveValue(cash);
+  await panel.getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toBeVisible();
+  expect(outside).toEqual([]);
 });

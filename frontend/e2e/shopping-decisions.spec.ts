@@ -522,6 +522,43 @@ test("a one-off check distinguishes an unlabeled cash basis from a complete item
 
 const noConditions = "No required add-ons. No dealer financing or trade-in required.";
 
+test("a higher amount due survives a cash edit and reload without changing the other dealer’s visit sheet", async ({ page }) => {
+  await start(page);
+  const west = [
+    "Stock QT-17. Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+    "Sales tax $1,770", "Title and registration $185", "Out the door $30,500", noConditions,
+  ].join("\n");
+  await add(page, "East Motors", "2027 Alder Cove", "QT-170");
+  await paste(page, west.replace("QT-17", "QT-170").replace("28,320", "28,820").replace("30,500", "31,000")
+    + "\nThis vehicle is sold with a full warranty.");
+  await review(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await paste(page, west + "\nTotal due at signing $31,000\nSales team 👨‍🔧");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Confirm which total applies");
+  await expect(focus).toContainText("$500.00 difference");
+  await click(page, "Correct figures");
+  const form = dialog(page);
+  await form.getByLabel("Purchase conditions").selectOption("cash");
+  await click(page, "Check my figures");
+  await expect(form.locator(".issues")).toContainText("Total due at signing $31,000");
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await expectAccessible(page);
+  await page.reload();
+  await open(page, "West").click();
+  await expect(focus).toContainText("$500.00 difference");
+  await expect(page.locator(".mail-comparison")).toContainText("One current price");
+  await expect(page.locator(".mail-comparison")).toContainText("$31,000");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("button", { name: /Review East Motors/ }).click();
+  await dialog(page).getByRole("link", { name: "Dealer visit sheet" }).click();
+  const paper = await printedCashVisit(page, "QT-170");
+  expect(paper).toContain("East Motors");
+  expect(paper).toContain("31,000");
+  expect(paper).not.toMatch(/West Motors|30,500|QT-17\b|signing \$31,000/);
+});
+
 const unfamiliarFee = [
   "Your offer for stock AJ543. ZIP 85004.",
   "Selling price $30,000", "Doc fee $250", "County permit fee 175",

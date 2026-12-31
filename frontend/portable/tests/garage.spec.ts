@@ -380,6 +380,35 @@ test("original eligibility and cost clauses survive offline without ranking a ne
 });
 
 
+test("a balanced price still needs a current car, a complete total and unconditional terms offline", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  const text = "Stock AB321\n" + quote;
+  for (const [reply, cue] of [
+    [text + "\nTotal due at signing $27,625", "$500.00 difference"],
+    [text + "\nTheft recovery 795 (required)", "$795.00"],
+    [text.replace("27,125.", "27,125, but registration is extra."), "registration is extra"],
+    [text + "\nThis offer is void if not signed by 12/01/2020.", "12/01/2020"],
+    [text + "\nThe desk hasn't approved these numbers.", "hasn't approved"],
+    [text + "\nA couple bought AB321 this morning.", "bought AB321"],
+    [text + "\nThe price goes up without dealer financing.", "goes up"],
+    [text + "\nThis price is only for financed deals.", "financed deals"],
+  ]) {
+    await field("Dealer text").fill(reply);
+    await button("Check quote").click();
+    await expect(dialog.locator(".issues")).toContainText(cue);
+    await expect(button("Check buyer’s order")).toHaveCount(0);
+    await expect(button("Check financing-only order")).toHaveCount(0);
+    await button("Back to text").click();
+  }
+  await field("Dealer text").fill(text + "\nThis vehicle is sold with two keys.\nBalance due $27,125");
+  await button("Check quote").click();
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await verify();
+});
+
+
 test("a funding condition follows an order from a temporary check without retaining its text", async ({ page }) => {
   const verify = await openFile(page);
   const { button, field, review, dialog } = controls(page);

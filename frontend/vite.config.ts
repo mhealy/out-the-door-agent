@@ -35,7 +35,9 @@ export default defineConfig(({ mode }) => {
           codeSplitting: {
             groups: [
               { name: "framework", test: /[\\/]node_modules[\\/](?:react(?:-dom)?|scheduler|react-router)[\\/]/ },
-              { name: "garage", test: /[\\/]src[\\/]App\.tsx$/ },
+              // Keep the query provider with the initial garage so the two
+              // can share compression without pulling in inbox-only checks.
+              { name: "garage", test: /[\\/]src[\\/](?:main|App)\.tsx$/ },
             ],
           },
         },

@@ -88,7 +88,12 @@ def reply_to(accepted, imap, smtp):
         imap.messages[number + 24] = response.as_bytes()
         return
     else:
-        response.set_content(f"Accepted message {number}. Please allow one day.")
+        text = f"Accepted message {number}. Please allow one day."
+        if number == 3:
+            # A joined emoji and the invisible prefix some phones put in
+            # quoted mail must not hide the sender or pause other prices.
+            text += "\nSent from my phone 👨\u200d🔧\n\n> \ufeff\n> Is it available?"
+        response.set_content(text)
         imap.messages[number] = response.as_bytes()
         return
     response.set_content(

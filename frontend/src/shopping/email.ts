@@ -6,8 +6,15 @@ import {
   addressSchema, controlText, draftSchema, incomingSchema, messageIdSchema, type Draft, type IncomingMail,
 } from "./schema";
 
-function safeText(value: string) {
-  if (controlText.test(value) || /[\uFFFD\uD800-\uDFFF]/u.test(value)) {
+// Check joiners in context without changing the displayed emoji. A joiner
+// between digits or letters is still a hidden character.
+const emojiJoin = /(\p{Extended_Pictographic}\ufe0f?\p{Emoji_Modifier}?)\u200d(?=\p{Extended_Pictographic})/gu;
+
+function safeText(input: string) {
+  // Some phones prefix each quoted block with a byte order mark. Never
+  // remove one inside a value, where it could splice two amounts together.
+  const value = input.replace(/^([> \t]*)\ufeff+/gm, "$1");
+  if (controlText.test(value.replace(emojiJoin, "$1")) || /[\uFFFD\uD800-\uDFFF]/u.test(value)) {
     throw new Error("Check the original email. It contains unreadable or hidden characters.");
   }
   return value;
@@ -29,8 +36,9 @@ export async function importMail(data: ArrayBuffer, owner: string, files?: FileB
     !email.to?.some(({ address }) => address?.toLowerCase() === owner.toLowerCase());
   const subject = safeText(email.subject?.trim() ?? "");
   const body = safeText(text || html || "");
-  const alternative = text && html && text.replace(/\s+/g, " ") !== html.replace(/\s+/g, " ")
-    ? safeText(html) : undefined;
+  const other = text && html ? safeText(html) : undefined;
+  const alternative = other && body.replace(/\s+/g, " ") !== other.replace(/\s+/g, " ")
+    ? other : undefined;
   const parsed = incomingSchema.safeParse({
     sender, subject, body, alternative, attachments: email.attachments.length, replyTo,
     fileKey: email.attachments.length ? await fileKey(data) : undefined,

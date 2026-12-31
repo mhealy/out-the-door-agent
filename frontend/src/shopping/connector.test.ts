@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { blankListing, blankPlan, type Plan } from "../garage/model";
 import { checkBatches, privateMailbox } from "./connector";
-import { addContact, beginShopping, capture, draftFor, getThread, matchHeld, pause, recordDraft } from "./workflow";
+import { addContact, beginShopping, capture, draftFor, getThread, holdPrice, matchHeld, pause, recordDraft } from "./workflow";
 import { buildBrief } from "./brief";
 import { cashSummary } from "./attention";
 
@@ -142,6 +142,31 @@ it("processes a page as one save and surfaces an oversized message to the buyer"
   expect(JSON.stringify(batch.plan)).not.toContain(raw);
   await expect(api.check({ ...plan, id: crypto.randomUUID() })).rejects.toThrow();
   expect(mock).toHaveBeenCalledTimes(1);
+});
+
+it("a phone reply and an unrelated joined emoji hold only the affected dealer's price", async () => {
+  const initial = setup();
+  const east = { ...initial.listings[0], dealer: "East",
+    offer: { ...initial.listings[0].offer, id: "east", reference: "QT-22" } };
+  const plan = addContact({ ...initial, listings: [...initial.listings, east] }, "east", "east@dealer.example");
+  const message = (uid: number, from: string, subject: string, text: string) => {
+    const raw = new TextEncoder().encode(["From: " + from, "To: " + owner, "Subject: " + subject,
+      "Content-Type: text/plain; charset=UTF-8", "", text].join("\r\n"));
+    return { uid, raw: btoa(String.fromCharCode(...raw)) };
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok({ cursor: { ...cursor, uid: 22 }, more: false,
+    messages: [
+      message(21, seller, "Re: QT-17", "The car has sold.\r\n> \ufeff\r\n> Is this available?"),
+      message(22, "news@tires.example", "Winter tires 👨\u200d🔧", "Weekend hours"),
+    ] })));
+  const batch = await privateMailbox(plan, key).check(plan);
+  expect(batch).toMatchObject({ added: 1, held: 1 });
+  expect(getThread(batch.plan, id).messages[0].body).toContain("The car has sold.");
+  expect(batch.plan.shopping?.held[0]).toMatchObject({
+    reason: "stranger", message: { sender: "news@tires.example", subject: "Winter tires 👨\u200d🔧" },
+  });
+  expect(holdPrice(batch.plan, id)).toBe(true);
+  expect(holdPrice(batch.plan, "east")).toBe(false);
 });
 
 function largePage(newer = false) {

@@ -125,6 +125,9 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(phone, "Check mail").click();
   await expect(thread(phone, "River")).toContainText("Review reply");
   await expect(phone.locator("main")).toContainText("Accepted message 3");
+  await expect(phone.locator("main")).toContainText("Sent from my phone 👨\u200d🔧");
+  await expect(thread(phone, "West")).toContainText("Price saved");
+  await expect(phone.locator(".mail-comparison")).toContainText("$30,500");
   await add(phone, "Storm", "ST803");
   await prepare(phone);
   await button(phone, "Approve and send").click();

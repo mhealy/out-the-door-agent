@@ -41,6 +41,30 @@ it("keeps differing HTML as text and leaves attachments in the original mailbox"
   expect(JSON.stringify(email)).not.toMatch(/tracker|Extra \$42|fees.txt/);
 });
 
+it("reads a phone's quoted line markers and preserves joined emoji and differing terms", async () => {
+  const reply = "QT-17 is $30,500 👩🏽\u200d🔧\n> \ufeff\n> \ufeffIs this available?";
+  const expected = "QT-17 is $30,500 👩🏽\u200d🔧\n> \n> Is this available?";
+  const raw = file("Content-Type: multipart/alternative; boundary=ALT\r\n",
+    ["--ALT", "Content-Type: text/plain; charset=utf-8", "", reply,
+      "--ALT", "Content-Type: text/html; charset=utf-8", "",
+      "<p>Only with financing 👨\u200d👩\u200d👧</p>", "--ALT--"].join("\r\n"));
+  expect(await importMail(raw, owner)).toMatchObject({
+    sender: dealer, body: expected, alternative: "Only with financing 👨\u200d👩\u200d👧",
+  });
+  expect(pasteMail(dealer, reply).body).toBe(expected);
+});
+
+it("does not join amounts, references or words or remove direction controls to admit mail", async () => {
+  for (const text of ["$30\ufeff500", "$30\u200d500", "QT-\u200b17", "fi\u200cnancing",
+    "👨\u200d500", "1\u200d2", "👨\u200d🔧\u202e200", ">\u200fHello", ">\ufeff\u2066$50"]) {
+    await expect(importMail(file("Content-Type: text/plain; charset=utf-8\r\n", text), owner)).rejects.toThrow();
+    expect(() => pasteMail(dealer, text)).toThrow();
+  }
+  const odd = file("Reply-To: we\u200dst@dealer.example\r\n", "Price update 👨\u200d🔧");
+  expect((await importMail(odd, owner)).ambiguous).toBe(true);
+  expect(() => emailDraft(owner, dealer, { subject: "Hello", body: "👨\u200d🔧", source: null })).toThrow();
+});
+
 it("exports an editable unsent addressed message with no injected headers", async () => {
   const draft = { source: null, subject: "A written price · QT-17 — " + "Thank you ".repeat(11),
     body: "Hello,\nBcc: private@other.example\nOnly this dealer.\n$24,500." };

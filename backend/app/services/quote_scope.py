@@ -11,9 +11,15 @@ from app.services.quote_excerpts import DealerText, excerpt_at
 
 _PRICE = r"(?:price|amount|bid|offer|request|quote|deal|total|otd|out[ -]the[ -]door|worksheet|figures?|numbers?)"
 _OBJECT = rf"(?:(?:(?:a|an|this|the|that|your|our|previous|earlier|original|requested|written|current|cash) ){{0,3}}{_PRICE}|\$ *\d[\d,.]*|that\b|it (?:at|for) \$?\d[\d,.]*)"
+# Limit denial of approval to the offered terms. A bank may have declined
+# a loan or the service desk may still need to approve an appointment.
+_TERMS = r"(?:prices?|offers?|quotes?|deals?|totals?|otd|worksheet|figures?|numbers?)"
+_NOT_YET = r"(?:has|have|had)(?:n't| not) (?:yet )?"
 _REFUSAL = re.compile(
     rf"\b(?:(?:can(?:not|'t| not| no longer)|won't|will not|unable to|couldn't|not able to|didn't|did not) "
     rf"(?:do|take|match|accept|honou?r|offer|sell|approve|agree to) {_OBJECT}|"
+    rf"{_NOT_YET}approved (?:(?:this|that|the|these|those|our|your|final|quoted|cash) ){{0,3}}{_TERMS}|"
+    rf"{_TERMS} {_NOT_YET}been approved|"
     r"(?:declined|withdrawn|rejected|revoked|cancell?ed|disregard|ignore|"
     rf"(?:don't|do not) (?:use|rely on)|(?:need to|must|have to|hereby) withdraw) {_OBJECT}|"
     rf"{_PRICE}(?: (?:of |is )?\$?[\d,.]+)? (?:is |are |was |were |has been |have been |now )?"

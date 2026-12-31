@@ -18,6 +18,12 @@ _WINDOW = re.compile(
 )
 _ONE_DAY = re.compile(rf"\b({_DAY}) only\b", re.IGNORECASE)
 _OFFER = r"(?:offers?|prices?|pricing|quote|sale|deal)"
+# Keep the price as the subject. A waiver or service agreement may have
+# its own signature date on the same sheet.
+_SIGNATURE = (
+    rf"{_OFFER} (?:(?:is|becomes|will be) )?(?:void|invalid) "
+    r"(?:unless|if not|if (?:the )?(?:contract|offer|agreement) (?:is not|isn't)) signed"
+)
 _START = re.compile(
     rf"\b(?:{_OFFER} (?:starts?|begins?)|(?:valid|good|effective) (?:starting|from)|"
     r"effective(?= (?:on )?(?:\d|[a-z]{3,9}\.? \d)))\b",
@@ -27,7 +33,7 @@ _DEADLINE = re.compile(
     r"\b(?:(?<!not )(?<!n't )expires?|(?<!no )expiration(?: date)?|"
     rf"{_OFFER} ends?|"
     r"(?:(?:must )?(?:take delivery|purchase|buy|sign)|must be (?:purchased|signed|delivered|picked up)|"
-    r"delivery required|"
+    rf"delivery required|{_SIGNATURE}|"
     r"(?:delivery|purchase|contract) must (?:occur|be taken|be completed|be signed)) "
     r"(?:by|before|no later than|on or before)|"
     r"valid to|(?:valid|good|guaranteed|available) (?:only )?(?:until|till|through|thru)|"

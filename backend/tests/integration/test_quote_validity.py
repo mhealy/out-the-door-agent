@@ -35,6 +35,9 @@ def checked(footer, today=TODAY, expiry=None):
         "Must be delivered by 12/20/2026.",
         "Take delivery by 12/20/2026.",
         "Sign before 12/21/2026.",
+        "This offer is void if not signed by 12/20/2026.",
+        "Quote becomes invalid unless signed before 12/21/2026.",
+        "Price is void if the contract isn't signed on or before December 20, 2026.",
         "Delivery required on or before 12/20/2026.",
         "Offer expires at 6:00pm on 12/20/2026.",
         "Delivery must be completed by 12/20/2026.",
@@ -104,10 +107,30 @@ def day_of_month(day):
     return date(2026, 12, day)
 
 
+def test_written_signature_cutoff_still_applies_after_editing_the_expiry():
+    footer = "This offer is void if not signed by 12/19/2026."
+    for day in (18, 19, 20):
+        report, row = checked(footer, day_of_month(day), expiry=date(2027, 1, 8))
+        assert row.valid_through == day_of_month(19)
+        assert report.best_ids == (["written"] if day <= 19 else [])
+    _, earlier = checked(footer, day_of_month(19), expiry=day_of_month(18))
+    assert earlier.status == "expired"
+
+
+def test_timed_signature_cutoff_needs_confirmation_on_its_last_day():
+    footer = "Offer void if not signed by 12/29/2026 at 4pm."
+    assert checked(footer, day_of_month(28))[1].rank == 1
+    _, row = checked(footer, day_of_month(29), expiry=date(2027, 1, 8))
+    assert row.rank is None and row.valid_through == day_of_month(29)
+    assert any(i.code == "deadline" and footer in i.excerpts for i in row.issues)
+    assert checked(footer, day_of_month(30))[1].status == "expired"
+
+
 @pytest.mark.parametrize(
     "footer",
     [
         "Price guaranteed for 24 hours.",
+        "Offer is void unless signed by Friday.",
         "Offer ends tomorrow at 7pm.",
         "This price is valid for 48 hours from the date of this email.",
         "Available until close of business.",
@@ -151,6 +174,8 @@ def test_ambiguous_deadlines_need_a_calendar_date(footer):
     "footer",
     [
         "Warranty expires 12/20/2026.",
+        "Warranty is void if not signed by 12/20/2026.",
+        "Please confirm the service appointment by 12/20/2026."
         "Your registration expiration date is 12/20/2026.",
         "No expiration date.",
         "Quote has no expiration.",

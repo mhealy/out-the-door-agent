@@ -1,4 +1,4 @@
-import { forgetConversation, protectRemovedEvidence } from "./archive";
+import { forgetConversations, protectRemovedEvidence } from "./archive";
 import { activeOption } from "./paymentOptions";
 import { updateListing, type Listing, type Plan } from "./model";
 
@@ -88,12 +88,11 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
     const updated = updateListing(item, { ...next, offer: edited });
     return { ...updated, history: item.history };
   });
-  let copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
+  const copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
   if (!plan.shopping) return copy;
   if (edits.omitMail) {
     delete copy.shopping;
     return protectRemovedEvidence(plan, copy);
   }
-  for (const id of removed) copy = forgetConversation(copy, id);
-  return copy;
+  return forgetConversations(plan, copy, removed);
 }

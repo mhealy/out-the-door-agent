@@ -55,7 +55,8 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
   const id = useId();
   const feedback = useRef<HTMLDivElement>(null);
   const mail = pending(thread);
-  const previous = matchingCar(plan, thread)?.offer.quote?.claimed_otd;
+  const current = matchingCar(plan, thread);
+  const previous = current?.offer.quote?.claimed_otd;
   const stale = revision !== plan.revision || original.day !== day || mail?.id !== original.id;
   const dirty = draft !== original.quote;
   const leave = () => { if (!dirty || window.confirm("Discard your unsaved figures?")) close(); };
@@ -129,6 +130,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
     onClose={leave} busy={busy} dirty={dirty}>
     <div className="modal-body stack offer-detail">
       {heading}
+      {current?.needsNewQuote && <p className="mail-warning">A dealer update is missing. Only use a new written quote received after that update.</p>}
       {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
       {dirty && <p className="hint">Edited by you · These figures were checked against the original reply.</p>}
       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>

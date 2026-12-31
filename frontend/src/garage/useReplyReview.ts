@@ -44,6 +44,6 @@ export function useReplyReview(plans: Plan[] | undefined, plan: Plan | undefined
     { waiting: [], missing: [], messages: items.length }, [plan, items, lost]);
   const release = (planId: string, offerId: string) => setLost((previous) =>
     previous.filter(([pid, oid]) => pid !== planId || oid !== offerId));
-  const shopping = plan?.shopping ? plan.listings.filter((item) => holdPrice(plan, item.offer.id)).map((v) => v.offer.id) : [];
+  const shopping = plan ? plan.listings.filter((item) => holdPrice(plan, item.offer.id)).map((v) => v.offer.id) : [];
   return { ...state, affected: [...new Set([...shopping, ...state.waiting, ...state.missing])], release };
 }

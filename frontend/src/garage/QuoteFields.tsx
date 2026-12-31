@@ -2,17 +2,18 @@ import { MinusCircle, Plus } from "lucide-react";
 import { chargeLabels, termsLabels, type Charge, type Quote } from "./model";
 import { MoneyField } from "./ui";
 
-export function ReviewField({ reviewed, onChange }: { reviewed: boolean; onChange: (value: boolean) => void }) {
+export function ReviewField({ reviewed, onChange, fresh }: { reviewed: boolean; fresh?: boolean; onChange: (value: boolean) => void }) {
   return <label className="check-field">
     <input type="checkbox" checked={reviewed} onChange={(event) => onChange(event.target.checked)} />
     <span><strong>I reviewed the written quote</strong>
+      {fresh && "I received these current terms from the dealer after the missing update. "}
       I checked the vehicle, amounts, required fees, discounts and conditions against the dealer’s offer.
     </span>
   </label>;
 }
 
-export function QuoteFields({ quote, change, review = true }: {
-  quote: Quote; review?: boolean; change: (patch: Partial<Quote>) => void;
+export function QuoteFields({ quote, change, review = true, fresh }: {
+  quote: Quote; review?: boolean; fresh?: boolean; change: (patch: Partial<Quote>) => void;
 }) {
   function line(index: number, patch: Partial<Charge>) {
     change({ charges: quote.charges.map((item, i) => index === i ? { ...item, ...patch } : item) });
@@ -68,6 +69,6 @@ export function QuoteFields({ quote, change, review = true }: {
           onChange={(event) => change({ expires_on: event.target.value || null })} />
       </label>
     </div>
-    {review && <ReviewField reviewed={quote.reviewed} onChange={(reviewed) => change({ reviewed })}/>}
+    {review && <ReviewField fresh={fresh} reviewed={quote.reviewed} onChange={(reviewed) => change({ reviewed })}/>}
   </div>;
 }

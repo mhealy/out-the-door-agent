@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
+import { omittedPrice } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -684,6 +685,12 @@ for (const version of [10, 11]) test("a connected v" + version + " backup keeps 
   const saved = JSON.parse(await readFile(await (await download).path(), "utf8"));
   expect(saved.version).toBe(version);
   expect(saved.plan.shopping).toEqual({ ...plan.shopping, mode: "copy", phase: "stopped" });
+  await verify();
+});
+
+for (const version of [10, 11]) test("omitted v" + version + " revision cannot win offline", async ({ page }) => {
+  const verify = await openFile(page);
+  await omittedPrice(page, version, true);
   await verify();
 });
 

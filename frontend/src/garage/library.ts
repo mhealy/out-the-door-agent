@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { z } from "zod";
+import { holdPrice } from "../shopping/schema";
 import { needsCurrentReader } from "../shopping/replyHistory";
 
 import {
@@ -56,7 +57,7 @@ export async function loadLibrary(): Promise<Library> {
 
 function recoverOffers(record: unknown): Plan | null {
   const candidates = z.array(z.unknown()).max(offerLimit).catch([]);
-  const source = z.object({ listings: candidates, archive: candidates }).safeParse(record);
+  const source = z.object({ listings: candidates, archive: candidates, shopping: z.unknown().optional() }).safeParse(record);
   if (!source.success) return null;
   const active: Listing[] = [];
   const archived: Archived[] = [];
@@ -73,7 +74,16 @@ function recoverOffers(record: unknown): Plan | null {
   const listings = active.filter(unique);
   const archive = archived.filter((item) => unique(item.listing));
   if (!listings.length && !archive.length) return null;
-  for (const { offer, dealerOption } of all) {
+  const purchase = { ...blankPlan(), name: "Recovered purchase", listings, archive };
+  // Recover offers independently of damaged mail. When we cannot establish
+  // which cars it affected, require new terms before trusting any old price.
+  const original = planSchema.safeParse({ ...purchase, shopping: source.data.shopping });
+  for (const item of all) {
+    const { offer, dealerOption } = item;
+    if (source.data.shopping != null && (!original.success || holdPrice(original.data, offer.id))) {
+      item.needsNewQuote = true;
+      if (dealerOption) dealerOption.needsNewQuote = true;
+    }
     if (dealerOption) {
       dealerOption.quote.reviewed = false;
       dealerOption.detached = true;
@@ -81,7 +91,7 @@ function recoverOffers(record: unknown): Plan | null {
     }
     if (offer.quote) offer.quote.reviewed = false;
   }
-  return planSchema.parse({ ...blankPlan(), name: "Recovered purchase", listings, archive });
+  return planSchema.parse(purchase);
 }
 
 // Read raw records only for an explicit recovery request. Never return
@@ -134,7 +144,8 @@ export function backup(original: Plan) {
     plan.scenarios.some((scenario) => scenario.pairId);
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
-  const checks = plan.shopping?.held.some(({ message }) => message.priceChecks?.length) ||
+  const checks = items.some((row) => row.needsNewQuote || row.dealerOption?.needsNewQuote) ||
+    plan.shopping?.held.some(({ message }) => message.priceChecks?.length) ||
     plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length));
   const version: typeof backupVersions[number] = checks ? 12 : protectedMail ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :

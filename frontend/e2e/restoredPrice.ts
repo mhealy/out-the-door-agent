@@ -1,0 +1,107 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page } from "@playwright/test";
+import { printedCashVisit } from "./inspection";
+
+function dealerText(reference: string, total: number) {
+  return [
+    "Stock " + reference + ". Registration ZIP 85004.", "Selling price $" + (total - 2180).toLocaleString("en-US"),
+    "Doc fee $225", "Sales tax $1,770", "Title and registration $185",
+    "Out the door $" + total.toLocaleString("en-US"), "No required add-ons. No dealer financing or trade-in required.",
+  ].join("\n");
+}
+
+export function revisedPrice(version: number) {
+  const updated = "2026-12-31T12:00:00Z";
+  const vehicle = "2027 Alder Cove";
+  function car(dealer: string, reference: string, price: number) {
+    return { dealer, vehicle, color: "", miles_away: null, url: "", notes: "", history: [], updated,
+      offer: { id: dealer, reference, advertised_price: null, quote: {
+        selling_price: String(price - 2180), claimed_otd: String(price), charges: [
+          { kind: "dealer", name: "Doc fee", amount: "225" },
+          { kind: "government", name: "Sales tax", amount: "1770" },
+          { kind: "government", name: "Title and registration", amount: "185" },
+        ], addons: "none", terms: "cash", expires_on: null, source: dealerText(reference, price), reviewed: true,
+      } } };
+  }
+  const sender = "west@dealer.example";
+  const prior = dealerText("QT-17", 30500);
+  const common = { sender, subject: "Private revision", receivedAt: updated, attachments: 0 };
+  const messages = [
+    { ...common, id: crypto.randomUUID(), body: dealerText("QT-17", 31500), decision: "pending" },
+    { ...common, id: crypto.randomUUID(), body: prior, decision: "applied",
+      ...(version === 11 && { alternative: prior + "\nEarlier message", versionsCheckedAt: updated }) },
+  ];
+  const shopping = { mode: "manual", address: "buyer@shop.example", zip: "85004", phase: "active", held: [],
+    threads: [{ listingId: "West", recipient: sender, dealer: "West", vehicle, reference: "QT-17", closed: false, messages, outgoing: [] }] };
+  return JSON.stringify({ format: "out-the-door", version, plan: {
+    id: crypto.randomUUID(), name: "Two dealers", revision: 3, updated, location: "", budget: null, scenarios: [],
+    listings: [car("West", "QT-17", 30500), car("East", "QT-22", 31000)], shopping,
+  } });
+}
+
+export async function omittedPrice(page: Page, version: number, offline: boolean) {
+  const modal = page.getByRole("dialog").last();
+  const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+  const offer = (name: string) => page.getByRole("button", { name: new RegExp("^Review " + name) });
+  const west = offer("West");
+  async function restore(copy: string, omit: boolean) {
+    await button(offline || !omit ? "My garage" : "Restore a backup").click();
+    await modal.locator("input[type=file]").setInputFiles({
+      name: "purchase.json", mimeType: "application/json", buffer: Buffer.from(copy),
+    });
+    await expect(modal.getByRole("button", { name: "Restore a copy" })).toBeVisible();
+    if (omit) await modal.getByRole("checkbox", { name: /Include shopping inbox/ }).uncheck();
+    const warning = modal.getByRole("status").filter({ hasText: "Check the original mail" });
+    await expect(warning).toContainText("West · QT-17");
+    await expect(warning).not.toContainText(/East|31,500|Private revision|@/);
+    await button("Restore a copy").click();
+    await expect(modal).toHaveCount(0);
+    await expect(west).toContainText("New quote needed");
+    await expect(offer("East")).not.toContainText("New quote needed");
+    await west.click();
+    await expect(modal).toContainText("New written quote needed");
+    await expect(modal).not.toContainText(/31,500|Private revision|Review and confirm|Draft message|Dealer visit sheet/);
+    await modal.getByRole("button", { name: "Close", exact: true }).click();
+  }
+  await restore(revisedPrice(version), true);
+  if (!offline) {
+    await page.reload();
+    await expect(west).toContainText("New quote needed");
+    await button("My garage").click();
+  }
+  const download = page.waitForEvent("download");
+  if (offline) await button("Save copy").click();
+  else await modal.getByRole("button", { name: /^Download backup for / }).first().click();
+  const file = await readFile(await (await download).path(), "utf8");
+  expect(JSON.parse(file).version).toBe(12);
+  expect(file).not.toMatch(/@|31,500|31500|Private revision|shopping/);
+  await page.reload();
+  await restore(file, false);
+  await offer("East").click();
+  await modal.getByRole("link", { name: "Dealer visit sheet" }).click();
+  const print = await printedCashVisit(page, "QT-22");
+  expect(print).toContain("31,000");
+  expect(print).not.toMatch(/QT-17|West|30,500|31,500|Private revision/);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /East · \$31,000/ })).toBeVisible();
+  const difference = page.getByRole("region", { name: "Price difference" });
+  await expect(difference).toHaveCount(0);
+  await page.getByRole("region", { name: "Missing dealer update" }).getByRole("button", { name: "Add current quote" }).click();
+  const text = modal.getByRole("textbox", { name: "Dealer text", exact: true });
+  await expect(text).toBeEmpty();
+  for (const amount of [30500, 31500]) {
+    await text.fill(dealerText("QT-17", amount));
+    await button("Find figures").click();
+    await button("Use these figures").click();
+    await expect(button("Save revision")).toBeDisabled();
+    await modal.getByRole("checkbox", { name: /after the missing update/ }).check();
+    await button("Save revision").click();
+    if (amount === 30500) await expect(modal.getByRole("alert")).toContainText("new written quote");
+  }
+  await expect(modal).toHaveCount(0);
+  await expect(difference).toContainText("$500 less at East");
+  if (!offline) await page.reload();
+  await expect(difference).toContainText("$500 less at East");
+  await expect(page.getByRole("region", { name: "Missing dealer update" })).toHaveCount(0);
+}

@@ -57,7 +57,7 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
           <span>{[entry.vehicle, entry.color].filter(Boolean).join(" · ")}</span>
           {entry.offer.reference && <span className="vehicle-reference">{entry.offer.reference}</span>}
         </button>
-        <Status check={entry.check}/>
+        {entry.needsNewQuote ? <span className="status status-conditional">New quote needed</span> : <Status check={entry.check}/>}
       </th>)}
     </tr></thead>
     <tbody>
@@ -75,8 +75,9 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
       </tr>
       <tr className="checks"><th scope="row">Cash comparison</th>
         {entries.map((e) => <td key={e.offer.id}>
-          {e.check.rank
-            ? <strong>{replies.affected.includes(e.offer.id) ? "Check reply" : best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
+          {replies.affected.includes(e.offer.id) ? <strong>{e.needsNewQuote ?
+            "Previous figures only. Get a new written quote." : "Check reply before using this price."}</strong> : e.check.rank
+            ? <strong>{best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
                 !printing && Number(e.check.budget_remaining) < 0 ? "Over budget" : report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
             : <ul>{e.check.issues.map((item) => <li key={item.code}>{item.detail}</li>)}</ul>}
         </td>)}

@@ -22,6 +22,7 @@ import { currentDraft, currentRequest } from "./contact";
 import { visitPath } from "./visit";
 import { clearHistoryText } from "./privacy";
 import { PocketDisclosure } from "./Pocket";
+import { MissingReply } from "./MissingReply";
 import { questionCard } from "./pocket";
 
 type Props = {
@@ -53,7 +54,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   if (panel.kind === "reply") return <DealerReply original={original} plans={plans} entry={entry} stale={stale}
     exit={currentRequest(entry) ? close : () => show({ ...panel, kind: "details" })}
     commit={commit} enterQuote={() => show({
-      kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
+      kind: "offer", listing: entry, original, revision: !!quote || entry.needsNewQuote, quote: true, reply: entry,
     })}/>;
   if (panel.kind === "draft" && !onHold) return <DraftMessage panel={panel} show={show} affected={affected} entries={entries} stale={stale} commit={commit}/>;
   const finish = !sample && !onHold && (needsOnlyReview(offer, check) || !!check.finance_review);
@@ -120,7 +121,8 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   }
   return <Modal title={entry.dealer} eyebrow={sample ? "Sample offer" : `Updated ${dateText(entry.updated)}`} onClose={close} busy={pending} wide>
     <div className="modal-body stack offer-detail">
-      {pendingReply && <p className="example-note"><strong>Check recent replies.</strong> A reply may refer to this car. Check the original before relying on the saved price.</p>}
+      {entry.needsNewQuote ? <section className="inset"><MissingReply plan={original} entry={entry} show={show}/></section> :
+        pendingReply && <p className="example-note"><strong>Check recent replies.</strong> A reply may refer to this car. Check the original before relying on the saved price.</p>}
       <div className="split">
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
         <Status check={check} />
@@ -165,7 +167,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
         <button className="btn primary" onClick={() => show({ ...panel, kind: "verify" })}>
           <ClipboardCheck/>Review and confirm
         </button>
-      </section> : <ReviewIssues check={check}/>}
+      </section> : !entry.needsNewQuote && <ReviewIssues check={check}/>}
       {!sample && <ContactHistory entry={entry} original={original} show={show} commit={commit} key={original.revision}/> }
       {!onHold && !check.rank && asOf && <PocketDisclosure card={questionCard(sample, asOf, check)}/>}
       {check.finance_price && !pendingReply && <section className="inset stack">
@@ -182,7 +184,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
       </section>}
       {entry.history.length > 0 && <RevisionReview key={"history-" + entry.updated} entry={entry}/>}
       {quote && <QuoteBreakdown quote={quote} check={check} key={entry.updated}
-        revision={!sample && <button className="text-btn" onClick={() => show({
+        revision={!sample && !entry.needsNewQuote && <button className="text-btn" onClick={() => show({
           kind: "offer", original, listing: entry, revision: true,
         })}><FileText/>Enter revised quote</button>}/>}
       {entry.notes && <section className="screen-only"><h3>Private notes</h3><p className="notes">{entry.notes}</p></section>}
@@ -218,7 +220,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
       {!onHold && <button className={`btn ${sample ? "primary" : "ghost"}`} onClick={() => show({ ...panel, kind: "draft" })}>
         <MessageSquareText/>{currentDraft(entry, eligibleTotal(check)) ? "Resume draft" : currentRequest(entry) ? "Follow up" : quote ? "Draft message" : "Request quote"}
       </button>}
-      {!sample && <button className="btn primary" onClick={() => show({ kind: "offer", original, listing: entry, quote: !quote })}>
+      {!sample && <button className="btn primary" onClick={() => show({ kind: "offer", original, listing: entry, quote: !quote, revision: !quote && entry.needsNewQuote })}>
         {quote ? <><Pencil />Edit offer</> : <><FileText />Add quote</>}
       </button>}
     </footer>

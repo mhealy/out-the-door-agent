@@ -96,7 +96,9 @@ export function SavedOffers({ plan, retry, loading }: { plan: Plan; retry: () =>
       return <details key={item.offer.id} className="card disclosure">
         <summary><span>{item.dealer}</span>{held && <b>Price on hold</b>}<ChevronDown size={18}/></summary>
         <div className="stack">
-          {held && <Alert>Saved terms are for reference only. Check the latest dealer reply before relying on this price.</Alert>}
+          {held && <Alert>Saved terms are for reference only. {item.needsNewQuote ?
+            "An update is missing. Get a new written quote before comparing." :
+            "Check the latest dealer reply before relying on this price."}</Alert>}
           <SavedDetails item={item} paused={held}/>
         </div>
       </details>;

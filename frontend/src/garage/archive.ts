@@ -1,4 +1,4 @@
-import { affectsCar, affectsThread, noticesFor } from "../shopping/priceHolds";
+import { affectsCar, noticesFor, ownPriceHold, savedCars } from "../shopping/priceHolds";
 import { holdPrice } from "../shopping/schema";
 import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
 
@@ -30,7 +30,8 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     // Dropping the entire inbox also drops its requirement for written terms.
     // Never turn that into approval of a typed price, even on an unlinked car.
     const omitted = !!original.shopping && !copy.shopping;
-    const lost = holdPrice(original, id) && (!holdPrice(copy, id) ||
+    const lost = holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
+      removed.some((t) => t.listingId === id && ownPriceHold(original.shopping!, t)) ||
       dropped.some(({ message, reason }) => reason === "unreadable" || affectsCar(original, message, item)) ||
       noticesFor(original, id).some(({ source, reviewed }) => !reviewed && removed.includes(source)));
     const recheckQuote = lost || (omitted && quote && !quote.source.trim());
@@ -38,9 +39,13 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     if (!recheckQuote && !recheckLoan) return item;
     return {
       ...item,
+      // A warning or clearing "reviewed" alone is reversible from the old
+      // sheet. Preserve only the need for new evidence, never the omitted mail.
+      ...(lost && { needsNewQuote: true as const }),
       ...(recheckQuote && quote && { offer: { ...item.offer, quote: { ...quote, reviewed: false } } }),
       ...(option && { dealerOption: { ...option, detached: true as const,
-        quote: recheckLoan ? { ...option.quote, reviewed: false } : option.quote } }),
+        ...(lost && { needsNewQuote: true as const }),
+        quote: lost || recheckLoan ? { ...option.quote, reviewed: false } : option.quote } }),
     };
   }
   return { ...copy, listings: copy.listings.map(recheck),
@@ -49,21 +54,23 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
 
 // Permanently removing a car must also remove its mail and matching held
 // messages from this local copy. Archiving and restoring keep them intact.
-export function forgetConversation(plan: Plan, id: string): Plan {
-  const box = plan.shopping;
-  const thread = box?.threads.find((item) => item.listingId === id);
-  if (!box || !thread) return plan;
-  return protectRemovedEvidence(plan, { ...plan, shopping: {
+export function forgetConversations(original: Plan, copy: Plan, ids: Set<string>): Plan {
+  const box = original.shopping;
+  if (!box || !ids.size) return copy;
+  // Evaluate all links on the untouched original, even when the buyer
+  // excluded several listings or the car never had its own conversation.
+  const cars = savedCars(original).filter((car) => ids.has(car.offer.id));
+  return protectRemovedEvidence(original, { ...copy, shopping: {
     ...box,
-    threads: box.threads.filter((item) => item !== thread),
-    held: box.held.filter(({ message }) => !affectsThread(message, thread)),
+    threads: box.threads.filter((item) => !ids.has(item.listingId)),
+    held: box.held.filter(({ message }) => !cars.some((car) => affectsCar(original, message, car))),
   } });
 }
 
 export function removeOffer(plan: Plan, id: string): Plan {
   const listings = plan.listings.filter((item) => item.offer.id !== id);
   if (listings.length === plan.listings.length) throw new Error("This offer is no longer active.");
-  return forgetConversation({ ...plan, listings }, id);
+  return forgetConversations(plan, { ...plan, listings }, new Set([id]));
 }
 
 function withoutArchiveEntry(plan: Plan, id: string): Plan {
@@ -74,7 +81,7 @@ function withoutArchiveEntry(plan: Plan, id: string): Plan {
 }
 
 export function removeArchivedOffer(plan: Plan, id: string): Plan {
-  return forgetConversation(withoutArchiveEntry(plan, id), id);
+  return forgetConversations(plan, withoutArchiveEntry(plan, id), new Set([id]));
 }
 
 export function restoreOffer(plan: Plan, id: string): Plan {

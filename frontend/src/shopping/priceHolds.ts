@@ -173,7 +173,14 @@ export function otherConversation(plan: Plan, thread: Thread) {
   return noticesFor(plan, thread.listingId).find((item) => !item.reviewed)?.source;
 }
 
+export function ownPriceHold(box: Shopping, thread: Thread) {
+  const active = thread.messages.find((item) => item.decision !== "ignored");
+  return !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
+    !!(active?.decision === "applied" && unverifiedHistory(active, thread, box.address));
+}
+
 export function holdPrice(plan: Plan, id: string) {
+  if (savedCars(plan).some((car) => car.offer.id === id && car.needsNewQuote)) return true;
   const box = plan.shopping;
   if (!box) return false;
   const thread = box.threads.find((item) => item.listingId === id);
@@ -184,9 +191,7 @@ export function holdPrice(plan: Plan, id: string) {
       box.held.some(({ message, dismissed, reason }) => !dismissed &&
         (reason === "unreadable" || affectsCar(plan, message, car)));
   }
-  const active = thread.messages.find((item) => item.decision !== "ignored");
-  return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
-    active?.decision === "applied" && unverifiedHistory(active, thread, box.address) ||
+  return uncheckedMail(box) || ownPriceHold(box, thread) ||
     !!otherConversation(plan, thread) ||
     box.held.some(({ message, dismissed, reason }) => !dismissed && (reason === "unreadable" || affectsThread(message, thread)));
 }

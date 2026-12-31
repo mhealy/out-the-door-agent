@@ -34,8 +34,8 @@ type Props = {
 
 type Filing = "current" | "earlier" | "both";
 
-function QuoteChoice({ saved, incoming, mailDate, value, change }: {
-  saved: Quote; incoming: Quote; mailDate?: string; value?: Filing; change: (choice: Filing) => void;
+function QuoteChoice({ saved, incoming, mailDate, value, change, fresh }: {
+  fresh?: boolean; saved: Quote; incoming: Quote; mailDate?: string; value?: Filing; change: (choice: Filing) => void;
 }) {
   const savedCue = replacementCue(saved);
   const incomingCue = replacementCue(incoming);
@@ -53,9 +53,9 @@ function QuoteChoice({ saved, incoming, mailDate, value, change }: {
     <label className="check-field">
       <input type="radio" name="filing" checked={value === "earlier"} onChange={() => change("earlier")}/>
       <span><strong>Keep the saved quote · {money(saved.claimed_otd)}</strong>
-        File the incoming quote as earlier. Keep the current price, order check and reminders.</span>
+        File the incoming quote as earlier. {fresh ? "The saved price stays on hold." : "Keep the current price, order check and reminders."}</span>
     </label>
-    {canPairQuotes(saved, incoming) && <label className="check-field">
+    {!fresh && canPairQuotes(saved, incoming) && <label className="check-field">
       <input type="radio" name="filing" checked={value === "both"} onChange={() => change("both")}/>
       <span><strong>Both prices still apply</strong>
         Keep one car with two prices for different lenders.</span>
@@ -192,7 +192,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
           </p> : null}
           {prior.offer.quote && quote && <>
             <RevisionPreview before={prior.offer.quote} after={quote} incoming/>
-            <QuoteChoice saved={prior.offer.quote} incoming={quote} mailDate={mailDate} value={filing} change={chooseFiling}/>
+            <QuoteChoice fresh={prior.needsNewQuote} saved={prior.offer.quote} incoming={quote} mailDate={mailDate} value={filing} change={chooseFiling}/>
             {filing === "current" && activeOption(prior) && <p className="example-note">
               This revision will pause the linked loan comparison. Both earlier messages stay with this offer.
             </p>}
@@ -234,13 +234,14 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
         {!plan.revision && <p className="hint">{plan.name ? `New purchase · ${plan.name}` :
           "We’ll name the new purchase after this vehicle. You can change it later."}</p>}
         {!historical && hasQuotePrice(quote) && !adOnly(item) && <fieldset disabled={undecided}>
-          <ReviewField reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
+          <ReviewField fresh={prior?.needsNewQuote} reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
         </fieldset>}
       </fieldset>
       {order && orderStarted(order) && <p className="example-note">{historical ? "The temporary order check for this earlier quote will be discarded." :
         "Order entries stay in this tab only. Review this same quote to resume the check from the saved offer."}</p>}
       <p className="hint">{historical ? "An earlier quote won’t enter comparisons." :
         !price.amount ? "This message has no price to compare." : adOnly(item) ? "Keep this ad and ask for an itemized quote. Ads stay out of price comparisons." :
+        prior?.needsNewQuote ? "A dealer update is missing. You’ll need a new written quote for this car, with the stock number or VIN and out-the-door total." :
         "You can save before reviewing. Only checked and reviewed cash prices can rank."}
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}

@@ -1,4 +1,5 @@
-import { hasQuotePrice, planSchema, updateListing, type Listing, type Plan } from "./model";
+import { saveRevision } from "./currentQuote";
+import { hasQuotePrice, planSchema, type Listing, type Plan } from "./model";
 import { closeRequest } from "./contact";
 import { revisionChoices } from "./identity";
 import type { Check } from "./review";
@@ -50,7 +51,7 @@ export function keepRevision(
   plan: Plan, id: string, item: Listing, reviewed: boolean, reply = false,
 ) {
   const { previous, quote } = revisionDestination(plan, id, item);
-  const updated = updateListing(previous, {
+  const updated = saveRevision(previous, {
     ...previous,
     offer: {
       ...previous.offer, reference: previous.offer.reference || item.offer.reference,

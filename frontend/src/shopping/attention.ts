@@ -92,6 +92,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (concerns(box, thread).length) return "Review held mail";
   if (otherConversation(plan, thread)) return "Check stock number";
   if (quotedHold(thread, box.address)) return "Check quoted text";
+  if (!pending(thread) && matchingCar(plan, thread)?.needsNewQuote) return "New quote needed";
   if (awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "sequence") return "Check replies";

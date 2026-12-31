@@ -433,7 +433,9 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (thread.optedOut) return "The dealer asked for no more emails. Outreach is closed.";
   if (thread.closed || thread.withdrawn) return "Contact with this dealer has ended.";
   if (box.phase !== "active") return box.phase === "paused" ? "Outreach is paused." : "Outreach has ended.";
-  if (!matchingCar(plan, thread)) return "The saved car or dealer has changed. Check the original listing.";
+  const car = matchingCar(plan, thread);
+  if (!car) return "The saved car or dealer has changed. Check the original listing.";
+  if (car.needsNewQuote) return "Get a new written quote before following up on this price.";
   if (unresolved(thread)) return "Check whether your previous message went out before writing again.";
   if (concerns(box, thread).length) return "Review the held mail first.";
   if (box.more) return "Check the rest of your mail before replying.";

@@ -108,6 +108,7 @@ const dealerOption = z.object({
   dealer: shortName, vehicle: shortName, reference: offerSchema.shape.reference, color: listingFields.shape.color,
   quote: quoteSchema.extend({ claimed_otd: price }),
   detached: z.literal(true).optional(),
+  needsNewQuote: z.literal(true).optional(),
 });
 export type DealerOption = z.infer<typeof dealerOption>;
 export type ReviewOffer = z.infer<typeof offerSchema> & { dealer_option?: Quote };
@@ -130,6 +131,7 @@ export const listingSchema = listingFields.extend({
   quoteAt: z.iso.datetime().optional(),
   dealerOption: dealerOption.optional(),
   checkLatest: z.literal(true).optional(),
+  needsNewQuote: z.literal(true).optional(),
   draft: draftSchema.optional(),
   replies: z.array(dealerReplySchema).max(replyLimit).refine((items) =>
     new Set(items.map(({ id }) => id)).size === items.length).optional(),
@@ -274,6 +276,10 @@ export function updateListing(previous: Listing, next: Listing): Listing {
   const now = new Date();
   if (now.toISOString() === quoteAt) now.setMilliseconds(now.getMilliseconds() + 1);
   const updated = { ...next, updated: now.toISOString(), quoteAt: different ? undefined : quoteAt, history };
+  if (previous.needsNewQuote) {
+    updated.needsNewQuote = true;
+    if (updated.offer.quote) updated.offer = { ...updated.offer, quote: { ...updated.offer.quote, reviewed: false } };
+  }
   if (identityChanged) delete updated.inventory;
   if (updated.dealerOption && (different || previous.color !== next.color)) {
     updated.dealerOption = { ...updated.dealerOption, detached: true };

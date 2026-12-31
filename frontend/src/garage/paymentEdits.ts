@@ -52,6 +52,7 @@ export function keepBothPrices(
 ): Plan {
   if (plan.id === exampleId) throw new Error("Choose an active vehicle.");
   const { previous, quote } = revisionDestination(plan, id, item);
+  if (previous.needsNewQuote) throw new Error("Get a new written quote before linking two prices.");
   const original = previous.offer.quote;
   if (!original?.claimed_otd || !quote.claimed_otd || cents(original.claimed_otd) === cents(quote.claimed_otd)) {
     throw new Error("Use two different written out-the-door totals.");

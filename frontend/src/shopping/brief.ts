@@ -101,6 +101,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     };
     return line;
   }
+  if (current.needsNewQuote) return { focus: "check", action: "New quote needed",
+    detail: "A dealer update is missing. Get new written terms before comparing." };
   const timing = cash.timing.get(thread.listingId);
   if (timing) return timingLine(timing.end);
   const saved = cash.ranked.find((entry) => entry.offer.id === thread.listingId);

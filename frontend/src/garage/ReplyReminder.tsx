@@ -6,6 +6,7 @@ import { portable } from "./edition";
 import { useAction } from "./actions";
 import { clearReminder } from "./pendingReplies";
 import { replyReference } from "./replyIdentity";
+import { MissingReply } from "./MissingReply";
 import { Alert } from "./ui";
 import { useGarage } from "./workspace";
 import "./replyReminder.css";
@@ -21,6 +22,9 @@ export default function ReplyReminder() {
     <button className="text-btn" onClick={open}><Inbox/>{replies.messages} {replies.messages === 1 ? "message" : "messages"} to review</button>
   </div> : null;
   const waiting = replies.waiting.includes(id);
+  if (entry.needsNewQuote) return <section className="reply-reminder" aria-label="Missing dealer update">
+    <Inbox size={24}/><MissingReply plan={plan} entry={entry} show={show}/>
+  </section>;
   if (holdPrice(plan, id)) {
     const contact = plan.shopping?.threads.find((thread) => thread.listingId === id);
     const withdrawn = contact?.withdrawn;

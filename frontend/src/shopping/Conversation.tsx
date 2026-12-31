@@ -347,6 +347,9 @@ export function Conversation(props: Props) {
         <p>A message from {source.dealer} mentions {thread.reference}.
           This price and new outreach are on hold until you check both conversations.</p>
         {linked}
+      </section> : current?.needsNewQuote ? <section className="mail-focus stack is-held">
+        <h3>New written quote needed</h3>
+        <p>A dealer update is missing. Add the latest itemized quote to this offer in My garage or import a new reply.</p>
       </section> : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
       : timing ? <section className="mail-focus stack is-held">
         <h3>Confirm the deadline</h3>

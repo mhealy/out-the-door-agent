@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 
 import { portable } from "./edition";
-import { holdPrice } from "../shopping/schema";
+import { savedCars } from "../shopping/priceHolds";
 import type { Listing, Plan } from "./model";
 import { activeOption } from "./paymentOptions";
 import { PersonalDetails } from "./PersonalDetails";
@@ -75,14 +75,20 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
   </div>;
 }
 
-function OmittedMail({ source }: { source: Plan }) {
-  const threads = source.shopping?.threads ?? [];
-  const names = (rows: typeof threads) => rows.map((t) => t.dealer + " · " + t.reference).join(", ");
-  const held = names(threads.filter((t) => holdPrice(source, t.listingId)));
-  const stopped = names(threads.filter((t) => t.closed));
+function OmittedMail({ source, copy }: { source: Plan; copy: Plan }) {
+  const removed = source.shopping?.threads.filter((t) =>
+    !copy.shopping?.threads.some(({ listingId }) => t.listingId === listingId)) ?? [];
+  const held = savedCars(copy).filter((car) => car.needsNewQuote)
+    .map(({ dealer, offer, vehicle }) => dealer + " · " + (offer.reference || vehicle)).join(", ");
+  const stopped = removed.filter((t) => t.closed).map((t) => t.dealer + " · " + t.reference).join(", ");
+  const dropped = !!source.shopping && (!copy.shopping || removed.length > 0 ||
+    source.shopping.held.length > copy.shopping.held.length);
+  if (!held && !dropped) return null;
   return <div role="status">
-    <p>This copy leaves out replies and contact stops. An older price may look current. Check the original before confirming a price or contacting anyone.</p>
-    {held && <p><strong>Check the original mail for {held}.</strong></p>}
+    {dropped &&
+      <p>Excluded conversations leave out replies, drafts and contact stops. Check the original before contacting anyone.</p>}
+    {held && <p><strong>Check the original mail for {held}.</strong> A dealer update is missing.
+      Each affected price stays on hold until you add a new written quote.</p>}
     {stopped && <p><strong>Keep contact stopped for {stopped}.</strong></p>}
   </div>;
 }
@@ -96,6 +102,7 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
     return count + findDetails(edits.text.get(offer.id) ?? offer.quote?.source ?? "").length +
       findDetails(edits.text.get(offer.id + ":dealer") ?? activeOption(item)?.quote.source ?? "").length;
   }, 0), [source, edits]);
+  const copy = useMemo(() => restoreSelection(source, edits), [source, edits]);
   const count = source.listings.length - edits.excluded.length;
   const archived = source.archive?.length ?? 0;
   return <section className="restore-copy stack" aria-label={cancel ? "Review backup" : "Review recovery"}>
@@ -115,7 +122,7 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
           Quote text and history can still contain personal details.
           {edits.omitMail && " Prices without dealer text will need a new review."}</span>
       </label>}
-      {edits.omitMail && <OmittedMail source={source}/>}
+      <OmittedMail source={source} copy={copy}/>
     </div>
     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.
       Check names, addresses and other details yourself.</p>}
@@ -136,7 +143,7 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
     <p>A new copy with {count} active {count === 1 ? "offer" : "offers"}{archived ? ` and ${archived} archived` : ""} will be added to this {portable ? "tab" : "browser"}.</p>
     <div className="button-line">
       {cancel && <button type="button" className="btn ghost" disabled={pending} onClick={cancel}>Cancel restore</button>}
-      <button type="button" className="btn primary" disabled={pending} onClick={() => onRestore(restoreSelection(source, edits))}>
+      <button type="button" className="btn primary" disabled={pending} onClick={() => onRestore(copy)}>
         {cancel ? "Restore a copy" : "Recover a copy"}
       </button>
     </div>

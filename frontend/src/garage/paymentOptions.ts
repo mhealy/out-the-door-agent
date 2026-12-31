@@ -14,7 +14,7 @@ export function canPairQuotes(a: Quote, b: Quote) {
 }
 
 export function canPairWorksheet(prior: Listing, worksheet: Listing) {
-  return prior.offer.id === worksheet.offer.id && prior.dealer === worksheet.dealer &&
+  return !prior.needsNewQuote && prior.offer.id === worksheet.offer.id && prior.dealer === worksheet.dealer &&
     prior.vehicle === worksheet.vehicle && prior.color === worksheet.color &&
     (!prior.offer.reference || prior.offer.reference === worksheet.offer.reference) &&
     !!prior.offer.quote && !!worksheet.offer.quote && canPairQuotes(prior.offer.quote, worksheet.offer.quote);
@@ -22,7 +22,7 @@ export function canPairWorksheet(prior: Listing, worksheet: Listing) {
 
 function sameVehicle(row: Listing) {
   const option = row.dealerOption;
-  return !!option && !!row.offer.quote?.claimed_otd && option.dealer === row.dealer &&
+  return !row.needsNewQuote && !!option && !option.needsNewQuote && !!row.offer.quote?.claimed_otd && option.dealer === row.dealer &&
     option.vehicle === row.vehicle && option.color === row.color && option.reference === row.offer.reference &&
     row.offer.quote.terms !== "finance" && canPairQuotes(row.offer.quote, option.quote);
 }

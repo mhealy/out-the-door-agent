@@ -3,6 +3,7 @@ import { ChevronDown, ClipboardCheck, Download, FileText, LoaderCircle, Tag } fr
 
 import { type Commit, useAction } from "./actions";
 import { compare, type Check } from "./api";
+import { saveRevision } from "./currentQuote";
 import { closeRequest, currentRequest } from "./contact";
 import { backup, download } from "./library";
 import { blankListing, blankQuote, hasQuotePrice, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
@@ -163,7 +164,13 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         answering ? "Both prices saved. Follow-up completed." : "Both prices saved on one offer."));
       return;
     }
-    const saved = updateListing(listing ?? initial, valid);
+    let saved: Listing;
+    try {
+      saved = revision && listing ? saveRevision(listing, valid) : updateListing(listing ?? initial, valid);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Check the new written quote.");
+      return;
+    }
     const updated = editedText && clearEarlier ? clearHistoryText(saved) : saved;
     if (answering && !currentRequest(updated)) {
       setError("This reply must be for the same dealer and vehicle as your request. Save a different car as a separate offer.");
@@ -192,7 +199,10 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     }}>
       <div className="modal-body stack editor">
         {answering && <p className="inset">Saving this reply completes the follow-up for {listing?.dealer}. Check the new figures against the written quote before comparing.</p>}
-        {revision && <p className="example-note">Start with the new reply. Saving a revision moves the previous quote to history. If both prices still apply with different lenders, you can keep them together.</p>}
+        {listing?.needsNewQuote ? <p className="example-note">{revision ?
+          "Enter a new written quote for this dealer and car. Include the stock number or VIN and the labeled out-the-door total. Check the terms before saving. The older price stays in history." :
+          "A dealer update is missing. Edits keep the price on hold. Choose Add current quote on the offer to supply new written terms."}</p> :
+          revision && <p className="example-note">Start with the new reply. Saving a revision moves the previous quote to history. If both prices still apply with different lenders, you can keep them together.</p>}
         <fieldset className="stack" disabled={disabled}>
           <ListingFields listing={input} update={(patch) => replace(changed(input, patch))}/>
           {!reply && !listing?.offer.quote && <div className="segment" role="group" aria-label="Offer type">
@@ -208,7 +218,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         </fieldset>
         {!withQuote ? <p className="hint">Track the listing now. You can request an itemized price and add the reply later.</p> :
           <>
-            <QuoteSource listing={worksheet} shopping={!!original.shopping} sourceFirst={panel.sourceFirst} onText={(source) => changeQuote({ source })} onApply={(next) => replace(next)}
+            <QuoteSource listing={worksheet} shopping={!!original.shopping || listing?.needsNewQuote} sourceFirst={panel.sourceFirst} onText={(source) => changeQuote({ source })} onApply={(next) => replace(next)}
               busy={disabled} setBusy={setBusy} />
             {untouchedRevision && !!quote.source.trim() && <p className="example-note">
               No new price on the worksheet. Find or enter a selling price or total before saving.
@@ -224,7 +234,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
                 This permanently clears their dealer text for this offer. Figures, notes, messages and existing downloads stay intact.</p>
             </div> : listing?.offer.quote && <p className="hint">When figures change, we keep up to 20 earlier quotes with this offer.</p>}
             <fieldset className="stack" disabled={disabled}>
-              <QuoteFields quote={quote} change={changeQuote}/>
+              <QuoteFields quote={quote} change={changeQuote} review={!listing?.needsNewQuote || !!revision} fresh={listing?.needsNewQuote}/>
               {revision && listing?.offer.quote && !noFigures && listingSchema.safeParse(worksheet).success && <>
                 <RevisionPreview before={listing.offer.quote} after={quote} incoming={!!pairing}/>
                 {canPair && <label className="check-field">
@@ -259,7 +269,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         {withQuote && <button className="btn tinted" type="button" disabled={disabled || untouchedRevision}
           onClick={(e) => { if (e.currentTarget.form?.reportValidity()) void submit(true); }}>
           {checking ? <LoaderCircle className="spin" /> : <ClipboardCheck/>}Check figures</button>}
-        <button className="btn primary" type="submit" disabled={disabled || untouchedRevision || undecided}>
+        <button className="btn primary" type="submit" disabled={disabled || untouchedRevision || undecided || (listing?.needsNewQuote && revision && !quote.reviewed)}>
           {pairing ? "Save both prices" : reply ? "Save reply" : revision ? "Save revision" : listing ? "Save changes" : withQuote ? "Save offer" : "Save listing"}
         </button>
       </footer>

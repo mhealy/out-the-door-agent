@@ -108,6 +108,8 @@ export function DealerReply({ original, plans, entry, enterQuote, exit, incoming
         </div>
         {!kind && <p className="hint">Check the dealer and vehicle. Use a revised quote for any change in price, dates, fees or conditions.</p>}
       </>}
+      {original.shopping?.threads.some((t) => t.listingId === entry.offer.id && !t.closed) &&
+        <p className="hint">Private notes don’t stop email. If this dealer asked for no more mail, choose Stop seller in Shopping inbox.</p>}
       {stale && <Alert>This {request ? "request" : "offer"} has changed. Reopen the offer before recording the reply.</Alert>}
       {kind && result && <>
         <p>{result.effect}{request && (privateNote ? " Keep waiting for a full reply." : " This completes your follow-up.")}</p>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { garageBlock } from "./outreach";
 import { removalNotice } from "../shopping/contactLimits";
 import { Link } from "react-router";
 import { holdPrice } from "../shopping/schema";
@@ -43,6 +44,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   const { quote } = offer;
   const pendingReply = affected.includes(offer.id);
   const onHold = holdPrice(original, offer.id);
+  const restriction = garageBlock(original, entry);
   const sample = original.id === exampleId;
   const detachedText = !activeOption(entry) && !!entry.dealerOption?.quote.source;
   const oldTexts = entry.history.filter((item) => item.quote.source).length + Number(detachedText);
@@ -57,7 +59,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     commit={commit} enterQuote={() => show({
       kind: "offer", listing: entry, original, revision: !!quote || entry.needsNewQuote, quote: true, reply: entry,
     })}/>;
-  if (panel.kind === "draft" && !onHold) return <DraftMessage panel={panel} show={show} affected={affected} entries={entries} stale={stale} commit={commit}/>;
+  if (panel.kind === "draft" && !onHold && !restriction) return <DraftMessage panel={panel} show={show} affected={affected} entries={entries} stale={stale} commit={commit}/>;
   const finish = !sample && !onHold && (needsOnlyReview(offer, check) || !!check.finance_review);
   if ((panel.kind === "details" || panel.kind === "verify") && stale) return <Modal title={entry.dealer} onClose={close}>
     <div className="modal-body stack"><Pending>Rechecking this offer…</Pending>
@@ -129,6 +131,8 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
         <Status check={check} />
       </div>
+      {restriction && <p className="hint"><strong>{restriction}.</strong> {portable ?
+        "Check the original purchase and its contact history." : "Check the conversation in Shopping inbox."}</p>}
       {(entry.url || !sample) && <div className="button-line">
         {!portable && !sample && <Link className="text-btn" to={"/inbox?plan=" + original.id + "&offer=" + offer.id} onClick={close}>
           <MessageSquareText/>Shopping inbox
@@ -219,7 +223,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     <footer className="modal-actions">
       {!sample && <button className="icon-btn destructive push-left" aria-label="Remove offer" title="Remove offer"
         onClick={() => show({ ...panel, kind: "remove" })}><Trash2/></button>}
-      {!onHold && <button className={`btn ${sample ? "primary" : "ghost"}`} onClick={() => show({ ...panel, kind: "draft" })}>
+      {!onHold && !restriction && <button className={`btn ${sample ? "primary" : "ghost"}`} onClick={() => show({ ...panel, kind: "draft" })}>
         <MessageSquareText/>{currentDraft(entry, eligibleTotal(check)) ? "Resume draft" : currentRequest(entry) ? "Follow up" : quote ? "Draft message" : "Request quote"}
       </button>}
       {!sample && <button className="btn primary" onClick={() => show({ kind: "offer", original, listing: entry, quote: !quote, revision: !quote && entry.needsNewQuote })}>

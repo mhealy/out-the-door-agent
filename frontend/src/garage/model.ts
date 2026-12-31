@@ -216,7 +216,17 @@ const storedPlan = z.object({
 }, "Duplicate offer IDs");
 
 export type Plan = z.infer<typeof storedPlan>;
-export const planSchema = storedPlan.overwrite(retainPriceChecks);
+export const planSchema = storedPlan.overwrite(retainPriceChecks).overwrite((plan) => {
+  // Recover counts for older files and contacts added to a saved car.
+  if (plan.shopping) {
+    const cars = [...plan.listings, ...plan.archive?.map((a) => a.listing) ?? []];
+    for (const thread of plan.shopping.threads) {
+      const recorded = cars.find((item) => item.offer.id === thread.listingId)?.messages?.length ?? 0;
+      if (recorded > (thread.garageCount ?? 0)) thread.garageCount = Math.min(3, recorded);
+    }
+  }
+  return plan;
+});
 export type Listing = z.infer<typeof listingSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
 export type Charge = Quote["charges"][number];

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { garageBlock } from "./outreach";
 import { Link } from "react-router";
 import { Calculator, ChevronDown, MessageSquareText } from "lucide-react";
 
@@ -39,6 +40,8 @@ export function PriceDifference({ gap }: { gap: Gap }) {
   }
   const visible = rows.filter((row) => row.lower || row.higher || row.kind === "selling");
   const largest = Math.max(1, ...visible.map((row) => Math.abs(row.change)));
+  const checkLower = lower.draft || currentRequest(lower) || garageBlock(plan, lower);
+  const blocked = garageBlock(plan, higher);
   const resume = currentDraft(higher, eligibleTotal(higher.check));
   const remaining = plan.budget ? cents(plan.budget) - cents(lower.check.calculated_total!) : null;
   const over = remaining !== null && remaining < 0;
@@ -58,20 +61,20 @@ export function PriceDifference({ gap }: { gap: Gap }) {
       {caution && <p className="gap-warning">{cautionText[caution]}</p>}
       {!provisional && <TaxNotice gap={gap}/>}
       {over && <p className="gap-warning screen-only">Both prices exceed your budget. Even the lower price is <strong>{money(-remaining / 100)} over budget</strong>.</p>}
-      {!provisional && gap.canMatch && <label className="gap-check screen-only">
+      {!provisional && !blocked && gap.canMatch && <label className="gap-check screen-only">
         <input type="checkbox" checked={checked} onChange={(event) => confirm(event.target.checked)}/>
         <span>I checked the trim, mileage, condition and registration terms. These cars are comparable for a price match.</span>
       </label>}
       {!provisional && <div className="button-line screen-only">
-        {!over && (target || resume) && <button className="btn" onClick={() =>
+        {!blocked && !over && (target || resume) && <button className="btn" onClick={() =>
           show({ kind: "draft", original: plan, entry: higher, priceMatch: draft })}>
           <MessageSquareText/>
           <span>{resume ? "Resume draft" : `Draft a ${money(target)} offer`}<small>For {higher.dealer}</small></span>
         </button>}
         {over ? <button className="btn" onClick={() => show({
-          kind: lower.draft || currentRequest(lower) ? "details" : "draft", original: plan, entry: lower,
+          kind: checkLower ? "details" : "draft", original: plan, entry: lower,
         })}>
-          <MessageSquareText/>{lower.draft || currentRequest(lower) ? "Review messages" : "Ask for a lower price"}
+          <MessageSquareText/>{checkLower ? "Review messages" : "Ask for a lower price"}
         </button> : <Link className="text-btn" to={link("/financing") + "&offer=" + lower.offer.id}><Calculator/>Estimate payments</Link>}
       </div>}
     </div>

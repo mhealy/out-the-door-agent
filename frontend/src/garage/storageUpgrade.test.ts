@@ -76,7 +76,7 @@ it("pins the stored field sets to their writer version", () => {
     "body source subject",
     "body subject",
     "checkLatest color dealer dealerOption draft history inventory messages miles_away needsNewQuote noOutreach notes offer quoteAt replies updated url vehicle",
-    "closed dealer draft listingId messages optedOut outgoing previousDraft readOnly recipient reference skipped vehicle withdrawn",
+    "closed dealer draft garageCount listingId messages optedOut outgoing previousDraft readOnly recipient reference skipped vehicle withdrawn",
     "dealerId listingId note observed price source stock terms updated vin",
     "dismissed message reason",
     "headerKey size",

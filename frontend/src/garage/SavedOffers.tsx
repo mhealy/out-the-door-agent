@@ -1,4 +1,5 @@
 import { ChevronDown, Download, RefreshCw } from "lucide-react";
+import { garageBlock } from "./outreach";
 
 import { holdPrice } from "../shopping/schema";
 import { backup, download } from "./library";
@@ -99,7 +100,7 @@ export function SavedOffers({ plan, retry, loading }: { plan: Plan; retry: () =>
           {held && <Alert>Saved terms are for reference only. {item.needsNewQuote ?
             "An update is missing. Get a new written quote before comparing." :
             "Check the latest dealer reply before relying on this price."}</Alert>}
-          <SavedDetails item={item} paused={held}/>
+          <SavedDetails item={item} paused={held || !!garageBlock(plan, item)}/>
         </div>
       </details>;
     })}

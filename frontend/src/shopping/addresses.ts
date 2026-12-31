@@ -6,7 +6,7 @@ import { addressSchema, type Thread } from "./schema";
 import { changeBox, changeThread, getThread, mailbox, matchingCar, sameAddress } from "./workflow";
 
 function unused(thread: Thread) {
-  return !thread.readOnly && !thread.withdrawn && !thread.closed && !thread.optedOut &&
+  return !thread.readOnly && !thread.garageCount && !thread.withdrawn && !thread.closed && !thread.optedOut &&
     !thread.messages.length && !thread.outgoing.length;
 }
 

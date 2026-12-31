@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { garageBlock } from "./outreach";
 import { CalendarClock, ChevronDown, MailCheck, MessageSquareReply, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
 import {
@@ -50,6 +51,7 @@ function ReplySummary({ entry }: { entry: Entry }) {
 }
 
 export function ContactHistory({ entry, original, show, commit }: Props) {
+  const blocked = garageBlock(original, entry);
   const open = currentRequest(entry);
   const draft = currentDraft(entry, eligibleTotal(entry.check));
   const [due, setDue] = useState(open?.due ?? "");
@@ -76,7 +78,7 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
   })}><MessageSquareReply/>Enter dealer reply</button>;
   return <section className="stack correspondence screen-only">
     <ReplySummary entry={entry}/>
-    {open ? <div className="inset stack">
+    {open && !blocked ? <div className="inset stack">
       <div className="split">
         <h3><CalendarClock size={18}/>Waiting for a reply</h3>
         {reply}
@@ -94,7 +96,7 @@ export function ContactHistory({ entry, original, show, commit }: Props) {
     </div> : <div className="button-line">{reply}</div>}
     <PrivateReplies replies={entry.replies} pending={pending} remove={forgetReply}/>
     {entry.draft && <details className="disclosure">
-      <summary>{draft ? "Saved draft" : "Earlier draft · Offer has changed"} <ChevronDown size={16}/></summary>
+      <summary>{blocked ? "Earlier draft · Reference only" : draft ? "Saved draft" : "Earlier draft · Offer has changed"} <ChevronDown size={16}/></summary>
       <div className="stack">
         <p className="hint">{entry.draft.dealer} · {entry.draft.vehicle} · {dateText(entry.draft.at)}</p>
         <p className="quote-text">{entry.draft.body}</p>

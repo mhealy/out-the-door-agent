@@ -1,4 +1,6 @@
+import type { Plan } from "./model";
 import type { Check } from "./api";
+import { garageBlock } from "./outreach";
 import { addDays, currentRequest } from "./contact";
 import { sameDealer } from "./priceGap";
 import { referenceKey } from "./vehicleReference";
@@ -107,7 +109,7 @@ export const offerFilters = {
 
 export type Filter = keyof typeof offerFilters;
 
-function filtersFor(entry: Entry, day: string): Filter[] {
+function filtersFor(entry: Entry, day: string, plan?: Plan): Filter[] {
   const { check } = entry;
   const filters: Filter[] = ["all"];
   if (check.rank !== null) {
@@ -117,7 +119,8 @@ function filtersFor(entry: Entry, day: string): Filter[] {
     filters.push(check.status);
   } else filters.push("review");
   if (deadline(check, day)) filters.push("soon");
-  if (currentRequest(entry)) filters.push("waiting");
+  const contact = plan && garageBlock(plan, entry);
+  if (contact ? contact === "Waiting for reply" : currentRequest(entry)) filters.push("waiting");
   return filters;
 }
 
@@ -133,10 +136,10 @@ function byDeadline(a: Entry, b: Entry, day: string) {
 
 type View = { text: string; filter: string; sort: string };
 
-export function findOffers(entries: Entry[], day: string, { text, filter, sort }: View) {
+export function findOffers(entries: Entry[], day: string, { text, filter, sort }: View, plan?: Plan) {
   const counts = Object.fromEntries(Object.keys(offerFilters).map((key) => [key, 0])) as Record<Filter, number>;
   const visible = search(entries, text).filter((item) => {
-    const keys = filtersFor(item, day);
+    const keys = filtersFor(item, day, plan);
     for (const key of keys) counts[key]++;
     return keys.some((key) => key === filter);
   });

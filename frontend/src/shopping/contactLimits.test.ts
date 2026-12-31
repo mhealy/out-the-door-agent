@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { archiveOffer, removeArchivedOffer, removeOffer } from "../garage/archive";
+import { closeRequest, draftSnapshot, logSent, withMessage } from "../garage/contact";
 import { backup, readBackup } from "../garage/library";
 import { blankListing, blankPlan, planSchema, updateListing, type Plan } from "../garage/model";
 import { restoreSelection } from "../garage/privacy";
@@ -125,4 +126,42 @@ it("keeps omitted outreach restrictions across car edits, whole-purchase pauses 
   const current = { address, phase: "active", closed: [], receipts: [], send_enabled: true } as const;
   const synced = withControls(stop(setup(true)), { ...current, closed: [], receipts: [] });
   expect(synced.shopping?.phase).toBe("stopped");
+});
+
+it("counts garage contact even after deleting the private text and never invites a second initial message", () => {
+  const item = { ...car("AA17"), updated: "2026-10-22T19:58:00.000Z" };
+  const sent = logSent(item, draftSnapshot(item, null, "clarify", "Private first letter"), "2027-01-21");
+  const first = withMessage(setup(), sent);
+  expect(sellerStatus(first, getThread(first, "AA17"))).toBe("Waiting for reply");
+  expect(draftQueue(first, [])).toEqual([]);
+  expect(() => send(first, "AA17")).toThrow();
+  const closed = withMessage(first, closeRequest(sent, "closed"));
+  expect(() => send(closed, "AA17")).toThrow();
+  expect(draftQueue(closed, [])).toEqual([]);
+  const deleted = withMessage(first, { ...sent, messages: [] });
+  expect(backup(deleted)).not.toContain("Private first letter");
+  const reloaded = readBackup(backup(deleted));
+  expect(() => send(reloaded, "AA17")).toThrow();
+  expect(() => send(readd(removeOffer(reloaded, "AA17")), "AA19")).toThrow();
+
+  // An actual new reply allows a different question within the remaining budget.
+  const answer = (plan: Plan, body: string) => capture(plan, [pasteMail(west, body)]).plan;
+  const next = send(answer(reloaded, "Can you visit Thursday?"), "AA17");
+  const third = send(answer(next, "Change of date, can you visit Friday?"), "AA17");
+  const last = answer(third, "Saturday works too.");
+  expect(sendBlock(last, getThread(last, "AA17"))).toContain("limit of three");
+});
+
+it("acknowledges a garage request before adding an inbox, even on an older file", () => {
+  const sample = setup();
+  const item = car("AA17");
+  const sent = logSent(item, draftSnapshot(item, null, "clarify", "One question"), "2027-01-21");
+  const before = { ...sample, shopping: undefined, listings: [sent] };
+  const active = addContact(beginShopping(before, input), "AA17", west);
+  const legacy = readBackup(backup({ ...sample, listings: [sent] }));
+  for (const plan of [active, legacy]) {
+    expect(canCorrectEmail(plan, "AA17")).toBe(false);
+    expect(() => send(plan, "AA17")).toThrow();
+    expect(draftQueue(plan, [])).toEqual([]);
+  }
 });

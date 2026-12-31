@@ -150,7 +150,18 @@ export function replyResult(item: Listing, total: string | null) {
 }
 
 export function withMessage(plan: Plan, item: Listing): Plan {
-  return { ...plan, listings: plan.listings.map((v) => v.offer.id === item.offer.id ? item : v) };
+  const id = item.offer.id;
+  const next = { ...plan, listings: plan.listings.map((v) => v.offer.id === id ? item : v) };
+  const first = item.messages?.[0];
+  if (!plan.shopping || !first) return next;
+  const previous = plan.listings.find((v) => v.offer.id === id)?.messages ?? [];
+  if (previous.some((m) => m.id === first.id)) return next;
+  // Removing a private note later must never buy another request.
+  const threads = plan.shopping.threads.map((thread) => thread.listingId !== id ? thread : {
+    ...thread, garageCount: Math.min(3, Math.max(previous.length, thread.garageCount ?? 0) + 1),
+    draft: undefined, previousDraft: undefined,
+  });
+  return { ...next, shopping: { ...plan.shopping, threads } };
 }
 
 const order = { overdue: 0, today: 1, draft: 2, waiting: 3 };

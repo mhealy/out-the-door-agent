@@ -1,21 +1,25 @@
 import { useRef } from "react";
-import { useNavigate } from "react-router";
 import {
-  ArrowDownUp, BadgeCheck, CalendarClock, ChevronDown, ChevronRight, CircleHelp, Columns3, FilePlus2,
-  ListFilter, Plus, Search, X,
+  ArrowDownUp, BadgeCheck, CalendarClock, ChevronDown, ChevronRight, CircleHelp, FilePlus2,
+  Plus, Search, X,
 } from "lucide-react";
 
+import { onDemand } from "./onDemand";
+import { garageBlock } from "./outreach";
 import { ArchiveButton } from "./ArchiveButton";
-import { deadline, findOffers, offerFilters, referenceHint, type Filter } from "./discovery";
+import { deadline, findOffers, referenceHint } from "./discovery";
 import { activeOption } from "./paymentOptions";
 import { firstPrice, offerLimit } from "./model";
 import { dateText, DealerMark, money, Status } from "./ui";
 import { useGarage, type Entry } from "./workspace";
 import "./discovery.css";
 
+const OfferFilters = onDemand("offer filters", () => import("./OfferFilters"));
+
 function OfferRow({ entry }: { entry: Entry }) {
   const { plan, show, report, sample, replies } = useGarage();
   const { offer, check } = entry;
+  const contact = garageBlock(plan, entry);
   const over = Number(check.budget_remaining) < 0;
   const pending = replies.affected.includes(offer.id);
   const best = !replies.affected.length && !over && check.rank === 1 && report.savings !== null;
@@ -35,6 +39,7 @@ function OfferRow({ entry }: { entry: Entry }) {
         <DealerMark listing={entry} />
         <span><strong><span className="sr-only">Review </span>{entry.dealer}</strong>
           <span className="screen-only">{details}</span>
+          {contact && <span className="screen-only"><b>{contact}</b></span>}
           <span className="print-only">{[entry.vehicle, entry.color].filter(Boolean).join(" · ")}</span>
           {(code || ending) && <span className="offer-identifiers">
             {code && <span className="stock-tag">{code}</span>}
@@ -68,26 +73,14 @@ function OfferRow({ entry }: { entry: Entry }) {
 }
 
 export function OfferList() {
-  const { entries, sample, show, plan, report, replies, view, changeView, link } = useGarage();
-  const navigate = useNavigate();
+  const { entries, sample, show, plan, report, replies, view, changeView } = useGarage();
   const { sort, filter, text, expanded } = view;
-  const input = useRef<HTMLInputElement>(null);
+  const focus = useRef(false);
   const filtering = !!text.trim() || filter !== "all";
   const compact = entries.length < 5;
   const opened = (!compact || expanded || filtering) && !sample;
-  const { visible, counts, refinements } = findOffers(entries, report.as_of, { text, filter, sort });
+  const { visible, counts, refinements } = findOffers(entries, report.as_of, { text, filter, sort }, plan);
   const canVisit = visible.some(({ check, offer }) => check.rank && !replies.affected.includes(offer.id));
-
-  function compareBoth() {
-    const pair = visible.map((entry) => entry.offer.id);
-    changeView({ pair, hide: entries.map((entry) => entry.offer.id).filter((id) => !pair.includes(id)) });
-    void navigate(link("/compare"));
-  }
-
-  function clear() {
-    changeView({ text: "", filter: "all", expanded: true });
-    input.current?.focus();
-  }
 
   return <section className="card offers-card" aria-labelledby="offers-title">
     <div className="card-heading">
@@ -97,7 +90,7 @@ export function OfferList() {
         {compact && !sample && (entries.length > 1 || filtering) && <button aria-expanded={opened}
           className="toggle-lookup" aria-label="Find or filter offers" title="Find or filter offers" onClick={() => {
             changeView({ text: "", filter: "all", expanded: !opened });
-            if (!opened) requestAnimationFrame(() => input.current?.focus());
+            focus.current = !opened;
           }}>{opened ? <X size={18}/> : <Search size={17}/>}</button>}
         {entries.length > 1 && <label className="sort">
           <ArrowDownUp size={15}/>
@@ -116,36 +109,7 @@ export function OfferList() {
     <p className="print-only">{visible.length} of {entries.length} offers shown.
       {canVisit && " Use the dealer visit sheet to share one reviewed cash quote."}</p>
     {entries.length ? <>
-      {opened && <div className="offer-search screen-only">
-        <div className="lookup-line">
-          <label>
-            <Search size={17}/>
-            <input type="search" value={text} maxLength={160} ref={input} autoComplete="off" spellCheck={false}
-              aria-label="Find an offer" placeholder="Dealer, car, VIN or stock #" onChange={(e) => changeView({ text: e.target.value })}/>
-          </label>
-          <label>
-            <ListFilter size={16}/>
-            <select aria-label="Filter offers" value={filter} onChange={(event) => changeView({ filter: event.target.value as Filter })}>
-              {(Object.keys(offerFilters) as Filter[]).map((key) =>
-                (key !== "budget" || plan.budget || filter === key) &&
-                <option key={key} value={key}>{offerFilters[key]} ({counts[key]})</option>)}
-            </select>
-            <ChevronDown size={15}/>
-          </label>
-        </div>
-        {refinements.length > 0 && <div className="lookup-refine">
-          <span>Narrow results</span>
-          {refinements.map(scope => <button className="text-btn" key={scope} type="button" onClick={() => {
-            changeView({ text: scope + " " + text.trim() });
-            input.current?.focus();
-          }}>{scope === "stock" ? "Stock only" : "VIN only"}</button>)}
-        </div>}
-        <div className="lookup-summary">
-          <p role="status">{filtering && <>{visible.length} shown · Rankings use all {entries.length} {entries.length === 1 ? "offer" : "offers"}.</>}</p>
-          {filtering && visible.length === 2 && <button className="text-btn" onClick={compareBoth}><Columns3/>Compare these two</button>}
-          {filtering && <button className="text-btn" onClick={clear}>Clear filters</button>}
-        </div>
-      </div>}
+      {opened && <OfferFilters visible={visible} counts={counts} refinements={refinements} filtering={filtering} focus={focus}/>}
       {visible.length ? <>
         <div className="offer-columns row-grid" aria-hidden>
           <span>Dealer</span><span>{sample ? "Listed" : "Price"}</span><span>Out-the-door</span><span>Status</span>

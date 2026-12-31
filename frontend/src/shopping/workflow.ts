@@ -3,6 +3,7 @@ import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
 import { separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
 import { quotedHold, submitted } from "./replyHistory";
+import { usedMessages, waitingInGarage } from "../garage/outreach";
 import { archiveOffer } from "../garage/archive";
 import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
@@ -456,7 +457,12 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
   if (quotedHold(thread, box.address)) return "Check the quoted text before replying.";
   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
-  if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";
+  if (car.draft && !pending(thread)) return "Check the saved draft in My garage first.";
+  if (waitingInGarage(car, thread)) return "A request is already recorded in My garage.";
+  if (thread.garageCount && !latest(thread) && !garageQuote(plan, thread)) {
+    return "Check the earlier garage request and add a reply before writing again.";
+  }
+  if (usedMessages(thread) >= 3) return "You’ve reached the limit of three messages to this dealer.";
   if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
   if (declined(thread)) return "You set this draft aside.";
   return "";

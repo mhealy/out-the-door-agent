@@ -1,4 +1,5 @@
 import { requiredProducts, taxReversal } from "../garage/decision";
+import { waitingInGarage } from "../garage/outreach";
 import type { Plan } from "../garage/model";
 import { dateText, dateTimeText, money } from "../garage/ui";
 import { leadFor, priceChange, type CashSummary } from "./attention";
@@ -127,7 +128,7 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     detail: "Review the original garage quote and its conditions in Compare." };
   if (latest(thread)?.decision === "applied") return { focus: "check", action: "Recheck the quote",
     detail: "A saved price needs a current comparison. Check its date and terms." };
-  if (awaiting(thread)) return { focus: "waiting", action: "Waiting for a reply", detail: "Submission does not confirm delivery." };
+  if (waitingInGarage(current, thread) || awaiting(thread)) return { focus: "waiting", action: "Waiting for a reply", detail: "Submission does not confirm delivery." };
   if (declined(thread)) return { focus: "waiting", action: "Draft set aside", detail: "No new message was sent." };
   if (sendBlock(plan, thread)) return { focus: "waiting", action: "Outreach on hold", detail: "Check the conversation before writing." };
   return { focus: "write", action: "Review request", detail: "Check the address and request an itemized cash quote." };

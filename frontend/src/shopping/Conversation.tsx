@@ -6,6 +6,7 @@ import {
   ArrowDownLeft, ArrowRight, ArrowUpRight, Ban, Check, CircleAlert, FileText,
   History, LockKeyhole, MailPlus, MessageSquarePlus, ShieldCheck, Sparkles,
 } from "lucide-react";
+import { usedMessages, waitingInGarage } from "../garage/outreach";
 import { getCapabilities } from "../garage/api";
 import { requiredProducts } from "../garage/decision";
 import { ProductsNotice, TaxNotice } from "../garage/DecisionNotice";
@@ -246,6 +247,7 @@ export function Conversation(props: Props) {
   const restricted = thread.closed || thread.readOnly || box.phase !== "active";
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
+  const logged = waitingInGarage(current, thread);
   const wait = props.busy || busy;
   const [proof, setProof] = useState<Reading>();
   const [documents, reviewDocuments] = useState<IncomingMail>();
@@ -393,12 +395,17 @@ export function Conversation(props: Props) {
           : "This reply no longer matches a verified current cash quote. Check the latest terms and dates in Compare."}</p>
         {previous && <Link className="text-btn" to={"/compare?plan=" + plan.id}>Check in Compare <ArrowRight/></Link>}
         {compose}
-      </section> : restricted ? null : awaiting(thread) ? <section className="mail-focus stack">
+      </section> : restricted ? null : logged || current.draft ? <section className="mail-focus stack">
+        <span className="mail-eyebrow"><MailPlus size={16}/>{logged ? "Recorded in My garage" : "Draft in My garage"}</span>
+        <h3>{logged ? "Waiting for a reply" : "Review your earlier draft"}</h3>
+        <p>{logged ? "Add the dealer’s answer here when it arrives." : "Check the saved draft before writing again."}</p>
+        <Link className="text-btn" to={"/?plan=" + plan.id}>Open My garage <ArrowRight/></Link>
+      </section> : awaiting(thread) ? <section className="mail-focus stack">
         <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>
         <h3>Waiting for the dealer</h3>
         <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
           {box.mode === "connected" ? "Check mail for a reply." : "Paste the reply or add a saved email when it arrives."}</p>
-      </section> : <section className="mail-focus stack">
+      </section> : thread.garageCount ? null : <section className="mail-focus stack">
         <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
         <h3>Get a written cash price</h3>
         {!block && <MailText label="First request">{draftFor(plan, id).body}</MailText>}
@@ -406,12 +413,12 @@ export function Conversation(props: Props) {
       </section>}
     {mail?.fileReview && !filesPending(mail) && fileButton}
     {mail && linked}
-    {block && !restricted && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+    {block && !restricted && !logged && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
     {declined(thread) && !restricted && <button disabled={wait} className="text-btn" onClick={() =>
       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
     {error && <Alert>{error}</Alert>}
     <div className="mail-foot">
-      <span><LockKeyhole size={15}/>{thread.readOnly || thread.closed ? "No further outreach" : sent.length + " of 3 messages used"}</span>
+      <span><LockKeyhole size={15}/>{thread.readOnly || thread.closed ? "No further outreach" : Math.min(3, usedMessages(thread)) + " of 3 messages used"}</span>
       {!thread.closed && box.phase !== "stopped" &&
         <button disabled={wait || locked} className="text-btn" onClick={() => props.end(false)}><Ban/>Stop seller</button>}
       {props.next && <button className="text-btn" onClick={props.next}>{props.nextReview ? "Next decision" : "Next dealer"}<ArrowRight/></button>}

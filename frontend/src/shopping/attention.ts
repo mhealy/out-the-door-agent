@@ -1,4 +1,5 @@
 import { cheaperUnresolved, productQuestion, registrationQuestion, requiredProducts, taxReversal } from "../garage/decision";
+import { usedMessages, waitingInGarage } from "../garage/outreach";
 import { cents, type Plan } from "../garage/model";
 import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
@@ -94,7 +95,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (otherConversation(plan, thread)) return "Check stock number";
   if (quotedHold(thread, box.address)) return "Check quoted text";
   if (!pending(thread) && matchingCar(plan, thread)?.needsNewQuote) return "New quote needed";
-  if (awaiting(thread)) return "Waiting for reply";
+  if (waitingInGarage(matchingCar(plan, thread), thread) || awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "sequence") return "Check replies";
   if (decision?.top) return "Check latest reply";
@@ -108,6 +109,9 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (mail && separatePrices(mail)) return "Check separate prices";
   if (mail?.attachments && !mail.fileReview) return "Check attachments";
   if (mail) return "Review reply";
+  if (usedMessages(thread) >= 3) return "Message limit reached";
+  if (matchingCar(plan, thread)?.draft) return "Draft in garage";
+  if (thread.garageCount && !latest(thread) && !garageQuote(plan, thread)) return "Request recorded";
   if (declined(thread)) return "Draft set aside";
   if (latest(thread)?.decision === "applied") return "Price saved";
   if (garageQuote(plan, thread)) {

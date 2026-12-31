@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { garageBlock } from "./outreach";
 import { Link } from "react-router";
 import {
   ArrowRight, CalendarClock, Calculator, ChevronDown, ChevronRight, ClipboardCheck,
@@ -117,7 +118,7 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
   const remaining = first?.check.budget_remaining;
   const over = Number(remaining) < 0;
   const gap = report.savings;
-  const ask = over && !(first.draft || currentRequest(first));
+  const ask = over && !(first.draft || currentRequest(first) || garageBlock(plan, first));
   const caution = second && pairCaution(first, second);
   const lowerLead = unresolvedLead(first, entries, []);
   const paired = entries.filter((entry) => availablePair(entry, []));
@@ -138,7 +139,7 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
       </> : over ? <>
         <h3><em>{money(Math.abs(Number(remaining)))}</em> over budget</h3>
         <p><strong>{offerName(first, entries)}</strong> has the lowest reviewed cash total at <strong>{money(first.check.calculated_total)}</strong>.
-          {" "}Ask for a lower written price before planning a visit.</p>
+          {" "}{ask ? "Ask for a lower written price before planning a visit." : "Review your messages before planning a visit."}</p>
       </> : second ? <>
         <h3>{tied ? <>A tie at <em>{money(first.check.calculated_total)}</em></>
           : <>Price gap <em>{money(gap)}</em></>}</h3>
@@ -194,8 +195,9 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
 function NextSteps() {
   const { entries, link, show, plan, report } = useGarage();
   const [expanded, expand] = useState(false);
-  const unasked = entries.filter((entry) => !entry.draft && !currentRequest(entry));
-  const unresolved = nextOffers(entries, report.as_of);
+  const available = entries.filter((entry) => !garageBlock(plan, entry));
+  const unasked = available.filter((entry) => !entry.draft && !currentRequest(entry));
+  const unresolved = nextOffers(available, report.as_of);
   const visible = expanded ? unresolved : unresolved.slice(0, 3);
   const addon = sortedEntries(unasked).find(({ check }) => check.rank && !deadline(check, report.as_of) && Number(check.subtotals.addon) > 0);
   const first = sortedEntries(entries).find(({ check }) => check.rank);
@@ -244,14 +246,15 @@ function NextSteps() {
 }
 
 export function Overview() {
-  const { sample, entries, replies } = useGarage();
+  const { sample, entries, replies, plan } = useGarage();
   const narrow = useNarrowScreen(1010);
   const today = useCalendarDay("local");
-  const followUps = collectFollowUps(entries.filter((row) => !replies.affected.includes(row.offer.id)), today);
+  const contactable = entries.filter((row) => !garageBlock(plan, row));
+  const followUps = collectFollowUps(contactable.filter((row) => !replies.affected.includes(row.offer.id)), today);
   const due = followUps.filter(({ kind }) => kind === "today" || kind === "overdue").length;
   const briefFirst = narrow && !sample && entries.length > 0;
   const current = !replies.affected.length;
-  const onlyAds = current && !sample && pendingAds(entries);
+  const onlyAds = current && !sample && contactable.length === entries.length && pendingAds(entries);
   return <>
     {sample ? <SampleIntro/> : <PurchaseHero due={due}/>}
     <PossibleRevisions/>

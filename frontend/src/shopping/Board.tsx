@@ -6,6 +6,7 @@ import {
   MailPlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Square, Unplug, X,
 } from "lucide-react";
 import { Alert, dateTimeText, Modal, money } from "../garage/ui";
+import { waitingInGarage } from "../garage/outreach";
 import type { Listing, Plan } from "../garage/model";
 import type { Report } from "../garage/api";
 import { uncheckedMail, type Thread } from "./schema";
@@ -41,7 +42,7 @@ function DealerButton({ thread, plan, active, open, decision, error, summary }: 
   summary: CashSummary;
   thread: Thread; plan: Plan; active: boolean; open: () => void; decision?: Decision; error: boolean;
 }) {
-  const status = error ? "Retry check" : sellerStatus(plan, thread, decision, summary);
+  const status = error && !thread.closed && !thread.readOnly ? "Retry check" : sellerStatus(plan, thread, decision, summary);
   const name = thread.dealer.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const color = thread.dealer.charCodeAt(0) % 4;
   const flag = needsAttention(plan, thread, summary);
@@ -150,7 +151,8 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const { error, setError, run, busy } = useMailTask();
   const held = actionableHolds(box);
   const attention = threads.filter((t) => needsAttention(plan, t, summary)).length;
-  const waiting = threads.filter((t) => awaiting(t) && !t.closed && matchingCar(plan, t)).length;
+  const waiting = threads.filter((t) => !t.closed && !t.readOnly && matchingCar(plan, t) &&
+    (awaiting(t) || waitingInGarage(matchingCar(plan, t), t))).length;
   const drafts = draftQueue(plan, readings.map(({ reading }) => reading));
   const canAdd = !practice && box.phase === "active" && threads.length < 25 &&
     (plan.listings.length < 25 || plan.listings.some((car) => !threads.some((t) => t.listingId === car.offer.id)));
@@ -377,7 +379,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       <div className="modal-body stack">
         <p>{panel === "stop" ? "This permanently ends new drafts and submissions for this purchase. To take a break, use Pause instead."
           : panel === "retire" ? "This closes contact and moves the offer to Archived offers in My garage. Its price stays out of comparison, even if you restore it."
-          : "This permanently stops new requests in this conversation. You’ll keep the price and correspondence. To take a break from all dealers, use Pause outreach."}</p>
+          : "This permanently stops new requests to this address for this purchase. You’ll keep the price and correspondence. To take a break from all dealers, use Pause outreach."}</p>
         <p>This cannot recall a message already being submitted or stop a draft in another mail app.</p>
         {error && <Alert>{error}</Alert>}
       </div>

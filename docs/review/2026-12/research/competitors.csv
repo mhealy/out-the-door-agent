@@ -1,0 +1,222 @@
+group,name,address,takes,price,sign of use,note
+reads your offer,Odigos,https://odigosauto.com/,"paste, photo, PDF",free,none seen; its own counter returned 0,"Verdict, red flags, missing items, fee limits and a reply. Open source (MIT): https://github.com/jclekkas/Odigos"
+reads your offer,OTDZEN,https://otdzen.app/,"paste, photo, PDF, email",first check free; $19 a car; $29 final papers,none seen,"Closest on features: splits price, fees, tax and rebates, marks conditions, compares offers, checks the final paperwork"
+reads your offer,BuildPriceOption Quote X-Ray,https://www.buildpriceoption.com/out-the-door-price-calculator/,"paste, one charge per line","free, with ads",none seen,"Runs in the browser. Adds the lines, names the gap to the dealer's total in dollars, writes a reply"
+reads your offer,CarFeeCheck,https://www.carfeecheck.com/before-you-sign/,"photo or PDF, typed",free; $19.99 cancellation packet,"about 23,300th of 27,309 Claude connectors",Reads in the browser and shows the text it read; five tools inside Claude
+reads your offer,LeaseWorth,https://leaseworth.app/calculator/,"paste, photo, PDF (leases)","free, with ads; $29.99 in the iPhone app",1 App Store rating,"Runs on the device. Accepts a figure only when the sums prove it; otherwise ""please check"" or ""missing"""
+reads your offer,Tagwise,https://tagwisecars.com/,photo; lines typed,free,none seen,"Reads up to three papers on the device; flags words such as ""spot delivery"""
+reads your offer,PencilProof,https://pencilproof.com/,photo or PDF,free scan; $39 audit,none seen,Reads in the browser first; rebuilds the payment and writes a request
+reads your offer,DealPrepare,https://dealprepare.com/,"photo, PDF, handwriting",one scan a month free; $9 to $349,133 scans behind its last 90 quotes (own count),"Published the add-on and fee lines of its last 90 quotes as open data, without dealer, price or total"
+reads your offer,EV Deal-Checker,https://www.evsforidiots.com/deal-checker,paste,free,none seen,Flags add-ons and false claims about the old EV credit
+reads your offer,SignArmor,https://signarmor.app/car-dealer-contract-checker,paste (contracts),free; paid app,0 App Store ratings,Looks for 31 phrases in finance contracts
+reads your offer,Dealer Fee & OTD Decoder (Smart Hustle Lab),https://otd.smarthustlelab.com/dealer-fee-decoder,"paste, one per line",free,none seen,Sorts the lines into five groups
+reads your offer,PennyPilot,https://chromewebstore.google.com/detail/pbcejbnmeonenabbeminmcelhdkpemga,"paste, PDF, text file",free; $9.99,3 users (Chrome Web Store),"The only Chrome extension found that reads a quote, also inside Gmail"
+reads your offer,SignSmart,https://apps.apple.com/us/app/signsmart-car-deal-checker/id6839409552,"photo, PDF, paste",lines free; $7.99 or $19.99,0 App Store ratings,"Buyer's orders, leases and handwritten sheets; A to F grade; comparison"
+reads your offer,"Ugh, Car",https://apps.apple.com/us/app/ugh-car-deal-check/id6796794049,"photo, typed",findings free; $3.99 a month,0 App Store ratings,17 offline checks
+reads your offer,Shortfall,https://apps.apple.com/us/app/shortfall-car-contract-check/id6763161521,camera or PDF,one check free; $4.99,1 App Store rating,Fee limits in 17 states
+reads your offer,DealShield: Car Buying,https://apps.apple.com/us/app/dealshield-car-buying/id6802137284,"paste, photo",free; $9.99,0 App Store ratings,"Closest iPhone match: breaks down a quote, compares offers, checks the final paperwork"
+reads your offer,DealShield (PlayRiot),https://apps.apple.com/us/app/dealshield-car-loan-lease/id6764470469,"photo, paste",first scan free; $4.99 a week,0 App Store ratings,"Reads on the phone, then sends figures out"
+reads your offer,CarCost AI,https://apps.apple.com/us/app/carcost-ai/id6825178629,photo,$9.99,1 App Store rating,Photo read on the iPhone
+reads your offer,Car Haggle Hero,https://apps.apple.com/us/app/car-haggle-hero/id6841056833,photo or PDF,change in total free; $9.99 a car,0 App Store ratings,Agreed offer against final paperwork
+reads your offer,Ratifi,https://ratifi.app/,photo or PDF,first free; $9.99,6 App Store ratings,Its own code does the sums; tap a figure to see the printed line
+reads your offer,BeSure AI,https://apps.apple.com/us/app/besure-ai/id6758687933,photo,$6.99 to $49.99,"345 App Store ratings, mostly for car history reports",Contract scan is a side feature
+reads your offer,SignSpark,https://signspark.com/,photo or PDF,basic free; $19.99,0 App Store ratings; 500+ Android installs,Fairness score
+reads your offer,DealBuddy,https://apps.apple.com/us/app/dealbuddy-auto-deal-analysis/id6787434711,"photo, typed",credit packs at $4.99 (store); $9.99 a month (its own text),0 App Store ratings,Deal analysis
+reads your offer,CarBuyer (iPhone),https://apps.apple.com/us/app/carbuyer/id6759848781,"photo, typed",$9.99 to $99.99,0 US App Store ratings,One thread per dealer
+reads your offer,DealLens,https://trydeallens.com/,photo (contracts),not checked,"""5 reviews"" (own claim)",Its US App Store page is gone
+reads your offer,AutoQuoteCheck,https://auto.fairquotehq.com/,"paste, photo, PDF",top flag free; $9.99,none seen,Fee limits for 50 states with the law named
+reads your offer,Motrix,https://usemotrix.com/fee-scanner,"paste, photo, PDF",check free; $499 negotiation,12 closed deals (own dashboard),"Junk, negotiable or legitimate for each line"
+reads your offer,Visor Deal Check,https://visor.vin/dealcheck,photo or PDF,free,"app: 76 App Store ratings; 500,000 buyers (own claim)",Compares with similar cars; the buyer can correct the numbers
+reads your offer,SmartBuyerAI,https://www.smartbuyerai.us/,photo or PDF,first review free; $99 a year,own savings claims only,Score and list of items to question
+reads your offer,Carlay,https://www.carlay.today/,photo or PDF,not seen; dealers pay,$24.7 million in deal sheets sent in (own counter),A to F grade against the market
+reads your offer,Elak,https://elak.app/,photo or PDF,$29 or $39,1 point on Hacker News,14 kinds of car paper
+reads your offer,DrivrShield AI,https://www.drivrshieldai.com/,photo,3 questions free; $9.99 or $19.99 a month,none seen,"Explains each line, with words to say"
+reads your offer,DriveYo,https://driveyo.ai/,"paste, photo, PDF","one-time packs, prices not confirmed",6 App Store ratings; 10+ Android installs,"Market price, fees, rate"
+reads your offer,VeraRide,https://www.veraride.com/,photo,free,none seen,"Junk fees, rate, target total, messages"
+reads your offer,Vettor,https://vettordeal.com/,"photo, link, VIN",free,none seen,Fee check line by line and a counter-offer
+reads your offer,Beat the Dealer,https://www.beatthedealer.app/,photo,$19.99 or $39.99,none seen,Finds fees and coaches live
+reads your offer,Driveline USA,https://drivelineusa.com/,photo,$5 for 14 days,one testimonial,Verdict and script
+you type the numbers,CarJudgeAI,https://www.carjudgeai.com/,typed; photos of the car,first report free,none seen,
+reads your offer,Ask Bobby J,https://www.askbobbyj.com/,photo,5 answers free; $19 a month,none seen,Adviser built from an ex-dealer's material
+reads your offer,AutoAdvisorAI,https://autoadvisorai.com/car-deal-audit/,"photo, PDF, typed",$39,"""first 50 free"" still open",Report by email
+reads your offer,TrustedFox,https://trustedfox.com/dealer-fee-checker,photo or PDF,$1.99 for 3 scans,none seen,Any contract or quote
+reads your offer,Lexplio,https://lexplio.com/contracts/car-purchase,"paste, file",one free preview; $9.99,none seen,Purchase contracts
+reads your offer,AutoPremo,https://www.autopremo.com/,file,$9 or $29,none seen,Invoice price and dealer margin
+reads your offer,DealSnap,https://www.dealsnap.cc/,"photo, PDF, typed",first free; $4.99,"""12+ deals scanned"" (own counter)",Score and script
+reads your offer,No BS Car Deal,https://www.dealscan.org/,photo,free,none seen,Score and tips
+reads your offer,CatchFees,https://www.catchfees.com/,file,3 checks free,none seen,Purchase agreements
+reads your offer,DetectHiddenFees,https://detecthiddenfees.com/,file,$15,none seen,Any document
+reads your offer,Contract Analyzer,https://contract-analyzer.app/analyze/vehicle-purchase-agreement,file,credits,none seen,"General contracts, with a car page"
+reads your offer,ContractScanner,https://contractscanner.app/how-it-works/,"paste, photo, PDF",preview free; $4.99,none seen,"Reads on the device, hides personal data, then sends the text"
+reads your offer,Redline,https://redlineapp.net/,"photo, PDF, paste (contracts)",from $1,0 App Store ratings,Any contract; car-lease pages
+reads your offer,Overquoted,https://play.google.com/store/apps/details?id=com.overquoted.app,photo,$24.99 a year,"1,000+ Android installs, no rating","Any bill, quote or lease"
+reads your offer,Cardazo,https://play.google.com/store/apps/details?id=com.cardazo.app,typed; photo of the window sticker or the signed contract,free,0+ Android installs,Window sticker and signed contract
+reads your offer,Auto Buyer Ally (OfferGuard),https://www.autobuyerally.com/,photo or PDF,free beta; $99 or $299 with a person,none seen,Software plus people
+reads your offer,DealHelp.org,https://dealhelp.org/,photo or file,free,none seen,Calls itself a non-profit; volunteers
+reads your offer,Car Real Talk,https://carrealtalk.com/deal-analyzer/,typed; photo in the paid report,free; $49 or $99,none seen,"18 rules, each tied to a law"
+reads your offer,CarBuyersAI,https://carbuyersai.com/,"paste, email",builder free; $19 to $149,none seen,Drafts checked by a person
+reads your offer,Synero deal check,https://synero.ai/money-paperwork/car-deals,photo or PDF,3 questions free,none seen,Four assistants explain the same paper
+reads your offer,KallyAI,https://kallyai.com/blog/how-to-avoid-calling/car-dealership,"email, paste",from $19 a month,none seen,General assistant; compares written dealer replies
+reads your offer,DealerShield (dealershield.app),https://dealershield.app/,photo,$9 (search result),none seen,Worksheet check
+reads your offer,CoPilot Overcharge Check,https://www.copilotsearch.com/dealershiptricks,a listing link and a typed price; the sheet itself in the paid part,check free; $99.99,"CoPilot app: 14,541 App Store ratings",Free part compares the advertised price with the total
+reads your offer,CarEdge agent,https://caredge.com/ai-buying-agent,dealers' replies,$49.99,"182,006 dealer conversations (own claim)",Gets the itemised quotes for the buyer
+reads your offer,QuoteStrip,https://quotestrip.vercel.app/quote-checker,"paste, one per line",free; $19 or $29,"launched Dec 24, 2026",Stays in the browser; fee limits with links to the law
+reads your offer,OTD Shield (OTDCheck),https://otdcheck.com/shield,photo,first scan free,none seen,Quote against contract; script in English and Spanish
+reads your offer,CarWhere DealDrive,https://www.carwhere.com/dealdrive,"photo, PDF, typed",first free; $12.99 or $34.99 a month,"""3,000+"", ""4,224"" and ""6,000+"" deals (own claims)",An agent also writes to dealers
+reads your offer,TheiaScan,https://theiascan.com/,"photo, PDF, typed",preview free; $8.99 or $34.99,none seen,"Picture read on the device, figures sent out"
+reads your offer,QuoteDefender,https://quotedefender.com/,"photo, PDF, typed",6 a day free; $9.99,"3,841 quotes checked (own claim)",Payment check
+reads your offer,DriversSeat,https://driversseat.ai/,"photo, dealers' replies",first free; $29; $79.99,none seen,Writes to dealers after approval; side by side
+reads your offer,DEALCHECKR,https://dealrhackr.com/deal-check/,"photo, typed",first free; $100 for 90 days,none seen,People also negotiate
+reads your offer,FairDeal,https://cardealapp.com/,"photo, typed",one free; $9.99 a month,none seen,Coach
+reads your offer,Car Dealer Markup Negotiator,https://cardealsnegotiator.com/,paste,one free; $9 or $19,none seen,Script and comparison
+reads your offer,Before You Sign,https://beforeyousignauto.com/,"paste, photo; PDF after signing in",snapshot free; $9.99 to $49.99,none seen,"Free look needs no account and reads on the device; no sum check, no conditions"
+reads your offer,Sign or Walk,https://signorwalk.com/,"paste, photo",free,none seen,Script
+reads your offer,Validate My Car Deal,https://www.validatemycardeal.com/,photo or file,free,none seen,Also at AIDealLens
+reads your offer,LeaseMax,https://www.leasemax.com/,"photo, typed (leases)",free,"about 1,365th of 2,004 finance apps in ChatGPT",Against bank lease programs
+reads your offer,Ask Dom,https://askdomaboutcars.com/,paste,$69,none seen,"Fee limits, rate, words to use"
+reads your offer,MotiveGrid,https://motivegrid.com/tools/car-deal-checker,"photo, PDF, typed",typed free; upload paid,none seen,
+works inside an AI assistant,Before the Lot,https://beforethelot.com/,"paste, typed",free,"about 16,300th of 27,309 Claude connectors, no reviews","In the browser: reads a pasted email, says when the lines and the total disagree, ranks dealers, sends nothing. Also 16 tools inside assistants: https://glama.ai/mcp/connectors/com.beforethelot/before-the-lot"
+works inside an AI assistant,car-negotiation-skill (IdentityCop),https://github.com/IdentityCop/car-negotiation-skill,"email, paste, photo","free, MIT",about 950 stars in late December 2026,Runs the whole purchase by email and re-adds the numbers before signing
+works inside an AI assistant,buy-me-a-car,https://github.com/DaizeDong/buy-me-a-car,"paste, email","free, MIT",15 stars,16 skills for a coding assistant
+works inside an AI assistant,LetYouKnow prompts,https://letyouknow.com/guides/how-to-audit-a-dealer-worksheet/,"paste, photo",free,own testimonials,15 ready questions for any assistant
+works inside an AI assistant,Motorlane,https://glama.ai/mcp/connectors/site.chatgpt.bushyb.motorlane-car-search/motorlane,typed,not shown,none seen,Adds up an itemised quote; unknown amounts stay unknown
+works inside an AI assistant,Get Carvis,https://quote.getcarvis.com/,typed,free,no reviews,Compares 2 to 10 typed quotes
+you type the numbers,Outsmart the Lot,https://outsmartthelot.com/quote-check,typed,free,none seen,"Lines against the total, 50 states' fee limits, up to 20 offers in the browser; asks for the price without a conditional credit"
+you type the numbers,Vehicle Deal Analyzer,https://vehicle-deal-analyzer.dplooy.com/,typed,free,none seen,Any number of offers side by side; nothing leaves the browser
+you type the numbers,CarSniper,https://carsniperapp.com/,typed,free; $49 review,none seen,Shows a total that does not add up and writes a message
+you type the numbers,Carlarity,https://getcarlarity.com/,typed,$39.99 or $69.99,none seen,"Signing check against the deal; says ""insufficient evidence"""
+you type the numbers,TheRealOTD,https://therealotd.com/,typed,free,two sample deals,"50 states, and real deals from buyers"
+you type the numbers,Carro,https://drivecarro.com/,typed,quick check free; $29,"4.8 stars from 142 ratings, only in the page's hidden data for search engines",Deal score
+you type the numbers,LeaseHackr calculator,https://leasehackr.com/calculator,typed,free,"about 788,000 site visits in Nov 2026 (estimate)",Leases; separate boxes for conditional incentives
+you type the numbers,LeaseQuoteCheck,https://leasequotecheck.com/,typed,free,none seen,Leases
+you type the numbers,Beat4Square,https://beat4square.com/,typed,free,none seen,Four-square sheets
+you type the numbers,EbookAuto grader,https://ebookauto.com/grader/,typed,free; $49 to $349 with a person,none seen,Illinois
+you type the numbers,Full Frame Auto,https://fullframeauto.com/compare/,typed,free,none seen,Three quotes side by side
+you type the numbers,CheckMyCarDeal,https://checkmycardeal.com/,typed,free; $10.99,none seen,For after signing
+you type the numbers,Car Deal Decoder,https://car.thedecodernetwork.com/,typed,$69,none seen,
+you type the numbers,DealerBS,https://dealerbs.com/,typed,free; $12,none seen,
+you type the numbers,AutoPilot,https://autopilotbuyer.com/,typed,not noted,none seen,
+you type the numbers,Auto Lantern,https://auto-lantern.vercel.app/,typed,not noted,none seen,
+you type the numbers,DriveWise OTD,https://car-otd-calc.netlify.app/,typed,free,none seen,Comparison in the browser
+you type the numbers,Auto Shopping IQ,https://autoshoppingiq.com/cardealcomparison/,typed,free,none seen,Comparison
+you type the numbers,Autolitics,https://studio.autolitics.com/resources/dealer-offer-comparison,typed,not noted,none seen,Comparison
+you type the numbers,CarMarkup,https://www.carmarkup.com/dealership-audit,typed,free,none seen,"On December 28 its fee limit for Minnesota was $125, the one from before July 2023"
+you type the numbers,OTD Fee Check,https://otdfeecheck.us/,typed,free; $9,none seen,Writes a reply
+you type the numbers,BeyondSticker,https://beyondsticker.com/car-deal-checker,typed,free,none seen,
+you type the numbers,TotalOTD,https://totalotd.com/,typed,free,none seen,Estimate by VIN and ZIP code
+you type the numbers,CarOutTheDoor,https://www.caroutthedoor.com/,typed,free,none seen,50 states
+you type the numbers,taxes.vin,http://taxes.vin/,typed,free,none seen,Each line says its source
+you type the numbers,CARMIND,https://carmindapp.com/tools/out-the-door-price,typed,free,none seen,
+you type the numbers,Fair Deal (netlify),https://fair-deal-car-check.netlify.app/,typed,free,none seen,Compare and email writer
+you type the numbers,Glove Box Math,https://gloveboxmath.com/doc-fees/,typed,free,none seen,Fee limits for 51 places
+you type the numbers,Junk Fee Detector,https://huggingface.co/spaces/heartandkarma/dealer-scam-junk-fee-detector,typed,"free, Apache-2.0",0 likes,Typed fees against ranges
+you type the numbers,Money Factor,https://apps.apple.com/us/app/money-factor-lease-loan/id6784068163,typed,free; $4.99,0 App Store ratings,Lease and loan check
+you type the numbers,Lease Calculator & Negotiator,https://apps.apple.com/us/app/lease-calculator-negotiator/id6762063623,typed,$4.99,0 App Store ratings; 50+ Android installs,Leases
+you type the numbers,Car Deal Check,https://play.google.com/store/apps/details?id=com.cardealcheck.app,typed,"free, with ads",0+ Android installs,"Launched Dec 26, 2026"
+you type the numbers,Car Loan Calculator & Lease (FighttechVN),https://play.google.com/store/apps/details?id=vn.fighttech.carloan,typed,$4.99 to $49.99,100+ Android installs,Finds the hidden rate
+you type the numbers,DealDecoder: Car Lease Checker,https://play.google.com/store/apps/details?id=com.vk.webconnectapp,typed,free,10+ Android installs,"Leases, A to F"
+you type the numbers,CarDadApp,https://apps.apple.com/us/app/cardadapp/id6776963984,typed,$79.99,0 App Store ratings,Practice against an AI salesperson
+you type the numbers,Deal Pivot AI,https://dealpivotai.com/,typed,not found,none seen,For use at the desk
+people check it or buy for you,CarEdge Concierge,https://caredge.com/pricing,any,$999,own claims,
+people check it or buy for you,Delivrd,https://delivrd.com/insta-pay-service,any,"$1,000",$2.3 million revenue in 2025; 400+ deals a month (own claims),
+people check it or buy for you,Axel,https://withaxel.com/,any,"$199, only if you buy",187 first quotes from 181 dealers in ten weeks (own count),
+people check it or buy for you,Steer Me Right,https://www.steermeright.com/,any,$395 or $695; asking is free,none seen,
+people check it or buy for you,Buyer for Hire,https://www.carbuyerforhire.com/good-deal-review,any,$99,"average saving $2,341 (own claim)",
+people check it or buy for you,Deal Defender,https://getdealdefender.com/,any,$74.99 to $500,none seen,
+people check it or buy for you,Car Clarity,https://carclaritynow.com/,any,check free; $99; $499,none seen,
+people check it or buy for you,Car Deal Help,https://cardealhelp.com/get-your-deal-reviewed,any,$85,own claims,
+people check it or buy for you,CarVizors,https://www.carvizors.com/,any,$69.99,just started,
+people check it or buy for you,The Homework Guy,https://thehomeworkguy.com/,any,"$99 call; $1,049",228 to 231 reviews (page data and search result),
+people check it or buy for you,My Auto Advocate,https://myautoadvocate.com/,any,first look free; $197,none seen,
+people check it or buy for you,FirstCar Coach,https://firstcarcoach.com/,any,$49 to $299,none seen,
+people check it or buy for you,The Auto Advocate,https://www.autoadvocacy.net/,any,$49 to $599,none seen,
+people check it or buy for you,Auto Ally,https://autoallyofficial.com/,any,$999,none seen,
+people check it or buy for you,Chicago Auto Consulting,https://www.chiautoconsulting.us/,any,$395 and up,none seen,
+people check it or buy for you,"One call, call Paul",https://onecallonepaul.com/,any,$500,none seen,
+people check it or buy for you,Car Price Negotiator,https://carpricenegotiator.com/,any,$100 plus 1%,69 Google reviews (own claim),
+people check it or buy for you,National Auto Deal Negotiators,https://nationalautodealnegotiators.com/,any,$800,none seen,
+people check it or buy for you,Car Concierge Pro,https://carconciergepro.com/,any,$998,"1,200+ clients since 2020 (own claim)",
+people check it or buy for you,The Car Deal Guy,https://www.thecardealguy.com/,any,check free; $795,none seen; on December 28 its address and phone number were placeholders,
+people check it or buy for you,Real Deal Coach,https://www.realdealcoach.com/,any,$299 to $799,none seen,
+people check it or buy for you,Car Haggle Helper,https://carhagglehelper.com/,any,30% of the saving,own claims,
+people check it or buy for you,HaggleCars,https://www.hagglecars.com/,any,share of the saving,own claims,
+people check it or buy for you,Coastal Motor Group,https://coastalmotor.group/deal-review,any,free; earns if you buy through them,400+ Google reviews (own claim),
+people check it or buy for you,AutoLux,https://www.myautolux.com/dealer-quote-review/,any,free; earns if you buy through them,none seen,
+people check it or buy for you,Novauto,https://novautousa.com/better-price,any,free; earns if you buy through them,none seen,
+people check it or buy for you,Authority Auto,https://www.authorityauto.com/improve-your-deal,any,free; half of the saving,own claims,
+people check it or buy for you,Car Leasing Concierge,https://www.carleasingconcierge.com/my-best-car-deal,any,check free; $499,own testimonials,
+people check it or buy for you,Thornebriar,https://thornebriar.com/blogs/tips-insights/are-car-buying-services-worth-it,any,$24.99,none seen,
+people check it or buy for you,BE Automotive Solutions,https://beautomotivesolutions.com/pricing,any,$99,none seen,
+people check it or buy for you,Quotd,https://quotd.vercel.app/,any,$200,none seen,
+people check it or buy for you,The Car Chick,https://www.thecarchick.com/deal-review-package,any,not shown,none seen,
+people check it or buy for you,Automatch Consulting,https://automatchconsulting.com/,any,$499 or $599,none seen,
+people check it or buy for you,Fighting Chance,https://fightingchance.com/,any,$69.95,"150,000 customers in 30 years (own claim)",
+people check it or buy for you,CarOracle,https://www.caroracle.com/,any,$299 or $399,97 reviews (own claim),
+people check it or buy for you,Cartelligent,https://cartelligent.com/,any,not shown,"50,000 cars (own claim)",
+people check it or buy for you,AssetLane,https://menafn.com/1111743728/Assetlane-Launches-A-New-Approach-To-Car-Buying-AI-Powered-Insight-And-A-Dedicated-Advisor-In-Every-Clients-Corner,any,$995,none seen,
+closed or not live,DealScore,https://cardealscore.com/,,,,"quote check for assistants; ""Deal Score is closed. Thanks for trying it."""
+closed or not live,Sidekick,https://sidekick.vin/,,,,"""We shut down in December 2026."""
+closed or not live,SignSafe,https://sign-safe.app/,,,,"""This app isn't live yet"""
+closed or not live,Rodo Dealer Quote Audit,https://www.rodo.com/,,,,"site did not answer on December 28, 2026"
+closed or not live,CarBargains (Consumers' Checkbook),https://www.checkbook.org/carbargains/,,,,"ended September 15, 2023 after 32 years"
+closed or not live,Haggl,https://www.haggl.app/,,,,waiting list only
+closed or not live,Karpilot,https://karpilot.com/,,,,waiting list only
+seen only in search results,VaultRubric,https://vaultrubric.com/,,,,
+seen only in search results,Dealer Decoder,,,,,
+seen only in search results,GetNegotiated finance audit,,,,,
+seen only in search results,AI for a Buck,https://aiforabuck.com/car-negotiating,,,,
+seen only in search results,CarContractScan (Android),https://play.google.com/store/apps/details?id=com.fractalthink.carcontractscan,,,,
+seen only in search results,lease-vs-buy.com deal check,https://lease-vs-buy.com/deal-check,,,,
+seen only in search results,Deal Protectors,https://dealprotectors.com/,,,,
+seen only in search results,DealCheck Defender,https://www.producthunt.com/posts/1236836,,,,
+seen only in search results,Integrity Car Buyer,https://integritycarbuyer.com/,,,,
+seen only in search results,ADVOKARS,https://advokars.com/,,,,
+seen only in search results,CarXprt,https://carxprt.com/,,,,
+seen only in search results,SmartCarAgent,https://smartcaragent.com/,,,,
+seen only in search results,DuoDrive,https://duodrive.app/deal-room,,,,
+seen only in search results,HeyCarBuddy,https://heycarbuddy.com/,,,,
+seen only in search results,Vindicated,,,,,
+seen only in search results,MyClearDeal,,,,,
+outside the US,Drivn (Canada),https://drivn.deal/free-quote-check/,,,,
+outside the US,Vehicle Purchase Buddy (Canada),https://evriskindex.com/vehicle-purchase-buddy/,,,,
+outside the US,LotCheck (Canada),https://lotcheck.ca/,,,,
+outside the US,CAN Auto Audit (Canada),https://autoaudit.exactusgroup.com/,,,,
+outside the US,Pull The Trigger Auto (Canada),https://pullthetriggerauto.ca/services,,,,
+outside the US,CarBrokerCanada,https://carbrokercanada.ca/,,,,
+outside the US,Holdback (Canada),https://holdback.ca/,,,,
+outside the US,Price Driven (Canada),https://www.pricedriven.ca/,,,,
+outside the US,Car Help Canada,https://www.carhelpcanada.com/,,,,
+outside the US,Unhaggle (Canada),https://unhaggle.com/,,,,
+outside the US,BestCarPrice.au,https://bestcarprice.au/pages/upload-dealer-quote,,,,
+outside the US,DealDrive (Australia),https://www.dealdrive.com.au/,,,,
+outside the US,QuoteHound (Australia),https://quotehound.com.au/,,,,
+outside the US,Private Fleet (Australia),https://privatefleet.com.au/,,,,
+outside the US,Car Deal Checker (Australia),https://cardealchecker.com.au/,,,,
+outside the US,CarSahiHai (India),https://carsahihai.com/tools/dealer-quote-checker,,,,
+outside the US,CarBachat (India),https://carbachat.com/,,,,
+outside the US,Rata Vera (Italy),https://github.com/Hiberius/calcolo-rata-auto,,,,
+reads your offer,VinVerdict,https://vinverdict.vercel.app/,"paste, photo, PDF","free, MIT",1 GitHub star,"Reads in the browser, and can ask a free AI service, with phone numbers and email addresses removed first. Marks each line, compares a later paper with the first one, writes the reply"
+reads your offer,Low Key,https://lowkey.autos/,photo,"free, MIT",1 GitHub star,"Hackathon site; the buyer confirms the figures, then its own code does the sums"
+reads your offer,Spec Scout,https://leasescout-weld.vercel.app/,"photo, PDF, text (mostly leases)",free,none seen,Checks the lease rate against the bank's base rate
+you type the numbers,Carhandled,https://carhandled.com/,typed,free; $29 for the toolkit,"""1,000+ deals negotiated"" (own claim)",Names the gap and drafts the question; ignores $75 or less
+you type the numbers,carfinder,https://destinjones.github.io/carfinder/,typed,"free, MIT",2 GitHub stars,"Fee limits for 18 states, each with its source"
+you type the numbers,DealBoard,https://dealboard-community.vercel.app/,typed (leases),"free, MIT",0 GitHub stars,Refuses to compare leases whose terms differ
+people check it or buy for you,TheExactMatch,https://github.com/jeffakrong26/TheExactMatch,typed,review free,none seen,A person checks each draft
+people check it or buy for you,AutoLenis,https://autolenis.com/,any,free; $499,none seen,Dealers bid; the contract is checked
+reads your offer,Ask CarEdge,https://caredge.com/askcaredge,file or photo in a chat,3 messages free; 15 with an account,none shown,CarEdge's own chat invites buyers to share a dealer quote (beta)
+reads your offer,BuyWithAI Auto,https://buywithaiauto.com/,"paste, photo, PDF",free with an account; earns from dealer services,none seen,A chat explains the quote and keeps track of the deal
+reads your offer,DealerShield: Car OTD War Room,https://apps.apple.com/us/app/dealershield-car-otd-war-room/id6839924686,photo,$9.99 to $79.99,0 App Store ratings,"Reads on the iPhone, compares the total with your target, writes the email"
+reads your offer,021 Auto Leasing quote check,https://021autoleasing.com/library/check-my-quote,paste (leases),free; the owner is a broker,none seen,"Stays in the browser; about 30 word rules, also for rebates with a condition"
+reads your offer,CarBuyerRep fee checker,https://carbuyerrep.com/,"paste, one per line","free; $399 to $1,499 for an agent",none seen,Sorts the lines in the browser; same maker as CarBuyersAI
+reads your offer,AutoLease.co quote checker,https://autolease.co/tools/lease-quote-checker/,paste (leases),free,none seen,"An AI reads the numbers, its own calculator does the sums"
+you type the numbers,Used-Car Deal Console,https://selfreliantamerican.substack.com/p/use-this-four-word-request-before,typed (Excel file),free,none seen,Compares three dealers and marks any change in the final contract
+you type the numbers,BorrowMetric,https://borrowmetric.com/dealership-offer-analyzer,typed (loan offers),free,none seen,
+you type the numbers,Luxemetry,https://luxemetry.com/desk,typed (leases),free,none seen,
+you type the numbers,MiniWebtool,https://miniwebtool.com/out-the-door-price-calculator/,typed,free,none seen,Compares your estimate with the dealer's total
+you type the numbers,TrimScout,https://apps.apple.com/us/app/trimscout/id6837693257,typed; dealers' quotes it asked for,free,1 App Store rating,Compares out-the-door quotes line by line
+people check it or buy for you,WeNegotiateCars,https://wenegotiatecars.com/,any,not shown,none seen,Collects written totals and checks the papers before signing
+people check it or buy for you,AutoAnon,https://autoanon.app/get-dealer-quotes,dealers' bids,free,none seen,
+seen only in search results,BuyingAdvice quote check,https://buyingadvice.com/is-this-a-good-deal,,,,
+seen only in search results,CarWise LA,https://carwisela.com/,,,,
+seen only in search results,KlutchAuto,https://klutchauto.com/,,,,
+you type the numbers,CarDealSheet,https://cardealsheet.com/,typed,free; links that pay it,none seen,"A printable sheet with columns for target, dealer's quote and showroom"

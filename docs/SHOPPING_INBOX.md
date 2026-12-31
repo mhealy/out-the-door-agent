@@ -96,7 +96,14 @@ A link identifies a purchase stored in the original browser profile at that site
 
 A restored history with an incomplete mail check cannot refresh its prices. Finish checking mail in the original browser before exporting a new copy.
 
-Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update or a saved financing price source need v12. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
+Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update, contact restrictions or a saved financing price source need v12. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
+
+### Contact restrictions and removal
+
+- **Stop seller** lasts for this purchase. You can still review incoming terms. Removing a car or leaving out its inbox during a restore cannot undo a stop. A previous send also makes a removed address review-only if you add it again. Archive instead to preserve the original conversation and remaining allowance. Resolve any uncertain delivery in the original inbox before removing a car.
+- Removing a restricted conversation leaves a private code in the purchase and its backups. It uses a random salt and SHA-256 of the normalized address with that salt. The code omits message text and the address itself. Anyone with the copy could still check a guessed address. The match ignores case and surrounding spaces. A different address or alias can belong to the same person. Always check the original, especially when using a file that predates the stop. At 500 retained addresses, all new contacts are review-only.
+- **End outreach** stays final, including when you leave out all mail. A pause still requires an explicit resume. A restored connected inbox remains history only. If recovery cannot preserve the contact history, the recovered copy allows price review only.
+- **Delete purchase** erases that browser copy including local restrictions. It cannot erase an older file, the original purchase in a different browser, the provider’s mailbox or the connected server’s ledger. There is no shared contact directory. Honor earlier stops in separate purchases too.
 
 ### Leaving out part of a purchase
 

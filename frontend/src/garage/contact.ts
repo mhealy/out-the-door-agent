@@ -1,4 +1,4 @@
-import { archiveOffer } from "./archive";
+import { archiveOffer } from "./moveOffer";
 import {
   amountSchema, cents, draftSchema, messageLimit, sentSchema, updateListing,
   type Draft, type Listing, type Plan, type Sent,

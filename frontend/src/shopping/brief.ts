@@ -75,6 +75,11 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   const current = matchingCar(plan, thread);
   if (!current) return { focus: "closed", action: "Listing changed",
     detail: "Check the original car in My garage before using these messages." };
+  if (thread.closed || thread.readOnly || box.phase === "stopped") {
+    const action = thread.closed ? "Contact stopped" : thread.readOnly ? "Review only" : "Outreach ended";
+    return pending(thread) ? { focus: "check", action, detail: "Check the latest terms. No further outreach." } :
+      { focus: "closed", action, detail: "No further outreach." };
+  }
   if (uncheckedMail(box)) return { focus: "check", action: "Check remaining mail",
     detail: "Finish checking the original mailbox before relying on this price." };
   if (otherConversation(plan, thread)) return { focus: "check", action: "Check stock number",
@@ -96,8 +101,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     if (awaiting(thread)) return { focus: "waiting", action: "Waiting for clarification",
       detail: "A follow-up is on record. The prior price remains on hold." };
     const line = replyLine(plan, thread, reading, cash);
-    if (thread.closed || box.phase !== "active") return {
-      ...line, detail: thread.closed ? "Contact stopped. Check the written terms." : "Outreach is " + box.phase + ". Check the written terms.",
+    if (box.phase !== "active") return {
+      ...line, detail: "Outreach is paused. Check the written terms.",
     };
     return line;
   }
@@ -122,7 +127,6 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     detail: "Review the original garage quote and its conditions in Compare." };
   if (latest(thread)?.decision === "applied") return { focus: "check", action: "Recheck the quote",
     detail: "A saved price needs a current comparison. Check its date and terms." };
-  if (thread.closed || box.phase === "stopped") return { focus: "closed", action: "Contact ended", detail: "No further outreach." };
   if (awaiting(thread)) return { focus: "waiting", action: "Waiting for a reply", detail: "Submission does not confirm delivery." };
   if (declined(thread)) return { focus: "waiting", action: "Draft set aside", detail: "No new message was sent." };
   if (sendBlock(plan, thread)) return { focus: "waiting", action: "Outreach on hold", detail: "Check the conversation before writing." };

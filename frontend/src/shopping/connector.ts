@@ -92,7 +92,8 @@ export function withControls(plan: Plan, current: MailStatus) {
   const box = mailbox(plan);
   if (box.address !== current.address || box.mode !== "connected") throw new MailError("address_mismatch");
   return changeBox(plan, {
-    phase: current.phase,
+    phase: box.phase === "stopped" || current.phase === "stopped" ? "stopped" :
+      box.phase === "paused" ? "paused" : current.phase,
     threads: box.threads.map((thread) => {
       const closed = thread.closed || current.closed.includes(thread.listingId);
       if (!closed && current.phase !== "stopped") return thread;

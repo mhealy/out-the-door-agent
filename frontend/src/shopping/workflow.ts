@@ -1,3 +1,4 @@
+import { contactLimit, openSubmission } from "./contactLimits";
 import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
 import { separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
@@ -22,8 +23,7 @@ export const now = () => new Date().toISOString();
 export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const latest = (thread: Thread) => thread.messages.find((item) => item.decision !== "ignored");
 export const pending = (thread: Thread) => thread.messages.find((item) => item.decision === "pending");
-export const unresolved = (thread: Thread) => thread.outgoing.find((item) =>
-  item.status === "submitting" || item.status === "unknown");
+export const unresolved = openSubmission;
 export { submitted };
 const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
 export const declined = (thread: Thread) => thread.skipped === (sourceId(thread) ?? "initial");
@@ -54,9 +54,11 @@ export function changeThread(plan: Plan, id: string, patch: Partial<Thread>) {
 
 export function beginShopping(plan: Plan, input: Pick<Shopping, "address" | "mode" | "zip">) {
   if (plan.shopping) throw new Error("This purchase already has an inbox.");
-  const box = shoppingSchema.safeParse({ ...input, phase: "active", threads: [], held: [] });
+  if (plan.outreach === "stopped") throw new Error("Outreach has ended for this purchase.");
+  const box = shoppingSchema.safeParse({ ...input, phase: plan.outreach ?? "active", threads: [], held: [] });
   if (!box.success) throw new Error("Use a single shopping address and a five-digit registration ZIP.");
-  return planSchema.parse({ ...plan, shopping: box.data });
+  const { outreach, ...active } = plan;
+  return planSchema.parse({ ...active, shopping: box.data });
 }
 
 export function addContact(plan: Plan, id: string, address: string) {
@@ -79,9 +81,11 @@ export function newContact(plan: Plan, id: string, address: string) {
   if (!referenceSchema.safeParse(reference).success) {
     throw new Error("Save a stock number or VIN with this listing first.");
   }
+  const limit = contactLimit(plan, recipient);
   const thread: Thread = {
     listingId: id, recipient, dealer: car.dealer, vehicle: car.vehicle, reference,
-    closed: false, outgoing: [], messages: [],
+    closed: limit === "stopped", outgoing: [], messages: [],
+    ...((car.noOutreach || limit === "limited") && { readOnly: true }),
   };
   return thread;
 }
@@ -435,6 +439,9 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (box.phase !== "active") return box.phase === "paused" ? "Outreach is paused." : "Outreach has ended.";
   const car = matchingCar(plan, thread);
   if (!car) return "The saved car or dealer has changed. Check the original listing.";
+  if (thread.readOnly || car.noOutreach || contactLimit(plan, thread.recipient)) {
+    return "Contact is restricted by earlier activity in this purchase. You can still review replies.";
+  }
   if (car.needsNewQuote) return "Get a new written quote before following up on this price.";
   if (unresolved(thread)) return "Check whether your previous message went out before writing again.";
   if (concerns(box, thread).length) return "Review the held mail first.";

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { removalNotice } from "../shopping/contactLimits";
 import { ArchiveRestore, ChevronDown, Trash2 } from "lucide-react";
 
 import { useAction, type Commit } from "./actions";
@@ -16,6 +17,7 @@ export default function ArchiveDialog({ plan, commit, close }: Props) {
   if (remove) return <Modal key="delete" title={`Delete ${remove.dealer}?`} onClose={close} busy={pending}>
     <div className="modal-body stack">
       <p>This permanently deletes the {remove.vehicle} offer, quotes, notes and messages from this purchase. Existing backups stay unchanged.</p>
+      <p className="hint">{removalNotice(plan, remove.offer.id)}</p>
       {error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">

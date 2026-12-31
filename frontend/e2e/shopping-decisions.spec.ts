@@ -14,12 +14,12 @@ async function start(page: Page) {
   await click(page, "Start shopping inbox");
 }
 
-async function add(page: Page, dealer: string, vehicle: string, reference: string) {
+async function add(page: Page, dealer: string, vehicle: string, reference: string, address = reference + "@dealer.example") {
   await click(page, "Add dealer");
   await dialog(page).getByLabel("Dealer name", { exact: true }).fill(dealer);
   await dialog(page).getByLabel("Vehicle", { exact: true }).fill(vehicle);
   await dialog(page).getByLabel("Stock number or VIN", { exact: true }).fill(reference);
-  await dialog(page).getByLabel("Dealer email", { exact: true }).fill(reference + "@dealer.example");
+  await dialog(page).getByLabel("Dealer email", { exact: true }).fill(address);
   await click(page, "Save contact");
   await expect(open(page, dealer)).toHaveAttribute("aria-pressed", "true");
 }
@@ -1588,4 +1588,38 @@ test("a new exact sale notice halts the garage draft and a visit already open in
   await expect(dialog(page)).toContainText("Check recent replies");
   await expect(dialog(page).getByRole("button", { name: /Draft message|Resume draft|Follow up/ })).toHaveCount(0);
   await expect(dialog(page).getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+});
+
+async function overview(page: Page) {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("button", { name: /Review West Motors/ })).toBeVisible();
+}
+
+test("a removed seller stays stopped for another car after reload while a second seller can still receive a draft", async ({ page }) => {
+  await start(page);
+  await add(page, "East Motors", "Alder Cove", "QT-22");
+  await add(page, "West Motors", "Alder Cove", "QT-17", "west@dealer.example");
+  await paste(page, "Stock QT-17 is sold. Please stop emailing me.");
+  await expect(open(page, "West")).toContainText("Contact stopped");
+  const inbox = page.url();
+  await overview(page);
+  await page.getByRole("button", { name: /Review West Motors/ }).click();
+  await click(page, "Remove offer");
+  await expect(dialog(page)).toContainText("Contact stays stopped for this address");
+  await expect(dialog(page)).toContainText("match a guessed email address");
+  await dialog(page).getByRole("button", { name: "Remove offer" }).click();
+  await expect(page.getByRole("button", { name: /Review West Motors/ })).toHaveCount(0);
+  await page.goto(inbox);
+  await add(page, "West Motors", "Alder Cove", "QT-19", "WEST@dealer.example");
+  await page.reload();
+  await open(page, "West").click();
+  const thread = page.locator(".mail-thread");
+  await expect(open(page, "West")).toContainText("Contact stopped");
+  await expect(thread).toContainText("QT-19");
+  await expect(thread).not.toContainText("First request");
+  await expect(thread.getByRole("button", { name: /Review request|^Edit$/ })).toHaveCount(0);
+  await expectAccessible(page);
+  await open(page, "East").click();
+  await click(page, "Review request");
+  await expect(message(page)).toHaveValue(/QT-22/);
 });

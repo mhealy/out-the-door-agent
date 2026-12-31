@@ -1,4 +1,4 @@
-import { archiveOffer } from "./archive";
+import { archiveOffer } from "./moveOffer";
 import { currentRequest, withMessage } from "./contact";
 import {
   dealerReplySchema, exampleId, hasQuotePrice, noteLimit, replyLimit, updateListing,

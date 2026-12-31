@@ -1,20 +1,9 @@
+import { keepContactLimits, openSubmission, removedLimit } from "../shopping/contactLimits";
 import { affectsCar, noticesFor, ownPriceHold, savedCars } from "../shopping/priceHolds";
 import { holdPrice } from "../shopping/schema";
-import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
+import { offerLimit, type Listing, type Plan } from "./model";
 
-// Move the original listing intact. In particular, don't change its quote
-// timestamp, fabricate a dealer response or reset a reminder's due date.
-export function archiveOffer(plan: Plan, id: string, reason: ArchiveReason, at = new Date().toISOString()): Plan {
-  const listing = plan.listings.find((item) => item.offer.id === id);
-  if (!listing) throw new Error("This offer is no longer active.");
-  const archive = plan.archive ?? [];
-  if (archive.length >= offerLimit) throw new Error(`The archive holds up to ${offerLimit} offers.`);
-  return {
-    ...plan,
-    listings: plan.listings.filter((item) => item !== listing),
-    archive: [{ listing, at, reason }, ...archive],
-  };
-}
+export { archiveOffer } from "./moveOffer";
 
 // A message can refer to two contacts, e.g. a response with a different
 // From address. Deleting it is never confirmation that a price still holds.
@@ -23,32 +12,38 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
   const dropped = original.shopping?.held.filter(({ message, dismissed }) => !dismissed && !kept.has(message.id)) || [];
   const removed = original.shopping?.threads.filter((thread) =>
     !copy.shopping?.threads.some((t) => t.listingId === thread.listingId)) || [];
+  const omitted = !!original.shopping && !copy.shopping;
+  const phase = original.shopping?.phase;
+  const contactLimits = keepContactLimits(original, removed);
   function recheck(item: Listing): Listing {
     const id = item.offer.id;
     const { quote } = item.offer;
     const option = item.dealerOption;
     // Dropping the entire inbox also drops its requirement for written terms.
     // Never turn that into approval of a typed price, even on an unlinked car.
-    const omitted = !!original.shopping && !copy.shopping;
+    const noOutreach = removed.some((t) => t.listingId === id && removedLimit(t));
     const lost = holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
       removed.some((t) => t.listingId === id && ownPriceHold(original.shopping!, t)) ||
       dropped.some(({ message, reason }) => reason === "unreadable" || affectsCar(original, message, item)) ||
       noticesFor(original, id).some(({ source, reviewed }) => !reviewed && removed.includes(source)));
     const recheckQuote = lost || (omitted && quote && !quote.source.trim());
     const recheckLoan = omitted && option && !option.quote.source.trim();
-    if (!recheckQuote && !recheckLoan) return item;
+    if (!recheckQuote && !recheckLoan && !noOutreach) return item;
     return {
       ...item,
+      ...(noOutreach && { noOutreach: true as const }),
       // A warning or clearing "reviewed" alone is reversible from the old
       // sheet. Preserve only the need for new evidence, never the omitted mail.
       ...(lost && { needsNewQuote: true as const }),
       ...(recheckQuote && quote && { offer: { ...item.offer, quote: { ...quote, reviewed: false } } }),
-      ...(option && { dealerOption: { ...option, detached: true as const,
+      ...(option && (recheckQuote || recheckLoan) && { dealerOption: { ...option, detached: true as const,
         ...(lost && { needsNewQuote: true as const }),
         quote: lost || recheckLoan ? { ...option.quote, reviewed: false } : option.quote } }),
     };
   }
   return { ...copy, listings: copy.listings.map(recheck),
+    ...(contactLimits && { contactLimits }),
+    ...(omitted && phase && phase !== "active" && { outreach: phase }),
     ...(copy.archive && { archive: copy.archive.map((row) => ({ ...row, listing: recheck(row.listing) })) }) };
 }
 
@@ -67,7 +62,15 @@ export function forgetConversations(original: Plan, copy: Plan, ids: Set<string>
   } });
 }
 
+function checkSubmission(plan: Plan, id: string) {
+  if (plan.shopping?.mode === "connected" &&
+    plan.shopping.threads.some((t) => t.listingId === id && openSubmission(t))) {
+    throw new Error("Check the pending submission in Shopping inbox before deleting this offer. Archiving keeps its history.");
+  }
+}
+
 export function removeOffer(plan: Plan, id: string): Plan {
+  checkSubmission(plan, id);
   const listings = plan.listings.filter((item) => item.offer.id !== id);
   if (listings.length === plan.listings.length) throw new Error("This offer is no longer active.");
   return forgetConversations(plan, { ...plan, listings }, new Set([id]));
@@ -81,6 +84,7 @@ function withoutArchiveEntry(plan: Plan, id: string): Plan {
 }
 
 export function removeArchivedOffer(plan: Plan, id: string): Plan {
+  checkSubmission(plan, id);
   return forgetConversations(plan, withoutArchiveEntry(plan, id), new Set([id]));
 }
 

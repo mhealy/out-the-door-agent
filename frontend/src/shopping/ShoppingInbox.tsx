@@ -81,6 +81,11 @@ function Setup({ plan, disabled, start }: {
   const { busy, error, run } = useMailTask();
   const missing = plan?.listings.filter(needsDealerText) ?? [];
 
+  if (plan?.outreach === "stopped") return <section className="mail-card stack">
+    <h2>Outreach ended</h2>
+    <p>This copy can’t start another inbox. Check the original purchase for mail or submission records.
+      You can still review prices in My garage.</p>
+  </section>;
   return <div className="mail-setup">
     <form className="mail-card mail-start stack" onSubmit={(e) => {
       e.preventDefault();
@@ -91,6 +96,8 @@ function Setup({ plan, disabled, start }: {
     }}>
       <div className="mail-symbol"><Inbox size={25}/></div>
       <h2>{plan ? "Start with " + plan.name : "Bring your dealer replies together"}</h2>
+      {plan?.outreach === "paused" && <p className="mail-warning">Outreach will stay paused until you resume it.</p>}
+      {plan?.contactLimits && <p>Earlier contact restrictions stay in place. You can still add a dealer for review.</p>}
       <p>Get a draft for each car, see what’s missing from a quote and compare the cash prices you’ve checked.</p>
       {missing.length > 0 && <p className="mail-warning">
         Your figures stay saved. Once you start an inbox, prices need dealer text to enter the comparison.

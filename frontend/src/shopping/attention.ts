@@ -86,7 +86,8 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (unresolved(thread)) return "Check submission";
   if (thread.withdrawn) return "Retired";
   if (!matchingCar(plan, thread)) return "Check listing";
-  if (thread.optedOut) return "Contact stopped";
+  if (thread.optedOut || thread.closed) return "Contact stopped";
+  if (thread.readOnly) return "Review only";
   const box = mailbox(plan);
   if (uncheckedMail(box)) return "Check remaining mail";
   if (concerns(box, thread).length) return "Review held mail";
@@ -107,7 +108,6 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (mail && separatePrices(mail)) return "Check separate prices";
   if (mail?.attachments && !mail.fileReview) return "Check attachments";
   if (mail) return "Review reply";
-  if (thread.closed) return "Closed";
   if (declined(thread)) return "Draft set aside";
   if (latest(thread)?.decision === "applied") return "Price saved";
   if (garageQuote(plan, thread)) {

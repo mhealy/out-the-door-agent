@@ -131,6 +131,7 @@ export const listingSchema = listingFields.extend({
   quoteAt: z.iso.datetime().optional(),
   dealerOption: dealerOption.optional(),
   checkLatest: z.literal(true).optional(),
+  noOutreach: z.literal(true).optional(),
   needsNewQuote: z.literal(true).optional(),
   draft: draftSchema.optional(),
   replies: z.array(dealerReplySchema).max(replyLimit).refine((items) =>
@@ -190,7 +191,11 @@ export const archivedSchema = z.object({
 });
 export type Archived = z.infer<typeof archivedSchema>;
 
+// Private, purchase-local restrictions survive when mail is left behind.
+const markers = z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(500);
 const storedPlan = z.object({
+  contactLimits: z.object({ salt: z.uuid(), stopped: markers, limited: markers }).optional(),
+  outreach: z.enum(["paused", "stopped"]).optional(),
   shopping: shoppingSchema.optional(),
   id: z.uuid(),
   revision: z.number().int().nonnegative(),
@@ -203,7 +208,8 @@ const storedPlan = z.object({
   scenarios: z.array(scenario).max(maxScenarios).refine((items) =>
     new Set(items.map((v) => v.id)).size === items.length &&
     new Set(items.map((v) => v.name.toLowerCase())).size === items.length).default([]),
-}).refine(({ listings, archive = [] }) => {
+}).refine((plan) => !plan.shopping || !plan.outreach)
+  .refine(({ listings, archive = [] }) => {
   const all = [...listings, ...archive.map((row) => row.listing)];
   const options = all.flatMap((item) => item.dealerOption ? [item.dealerOption.id] : []);
   return new Set(all.map((v) => v.offer.id)).size === all.length && new Set(options).size === options.length;
@@ -285,6 +291,7 @@ export function updateListing(previous: Listing, next: Listing): Listing {
     updated.needsNewQuote = true;
     if (updated.offer.quote) updated.offer = { ...updated.offer, quote: { ...updated.offer.quote, reviewed: false } };
   }
+  if (previous.noOutreach) updated.noOutreach = true;
   if (identityChanged) delete updated.inventory;
   if (updated.dealerOption && (different || previous.color !== next.color)) {
     updated.dealerOption = { ...updated.dealerOption, detached: true };

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { removalNotice } from "../shopping/contactLimits";
 import { Link } from "react-router";
 import { holdPrice } from "../shopping/schema";
 import { portable } from "./edition";
@@ -100,6 +101,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   if (panel.kind === "remove") return <Modal title={`Remove ${entry.dealer}?`} onClose={close} busy={pending}>
     <div className="modal-body stack">
       <p>This removes the {entry.vehicle} offer, quote history and messages from this purchase.</p>
+      <p className="hint">{removalNotice(original, offer.id)}</p>
       {error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">

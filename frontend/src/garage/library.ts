@@ -57,7 +57,8 @@ export async function loadLibrary(): Promise<Library> {
 
 function recoverOffers(record: unknown): Plan | null {
   const candidates = z.array(z.unknown()).max(offerLimit).catch([]);
-  const source = z.object({ listings: candidates, archive: candidates, shopping: z.unknown().optional() }).safeParse(record);
+  const source = z.object({ listings: candidates, archive: candidates, shopping: z.unknown().optional(),
+    contactLimits: z.unknown().optional(), outreach: z.unknown().optional() }).safeParse(record);
   if (!source.success) return null;
   const active: Listing[] = [];
   const archived: Archived[] = [];
@@ -91,7 +92,9 @@ function recoverOffers(record: unknown): Plan | null {
     }
     if (offer.quote) offer.quote.reviewed = false;
   }
-  return planSchema.parse(purchase);
+  // With incomplete contact history, recover prices for review only.
+  const mail = source.data.shopping != null || source.data.contactLimits != null || source.data.outreach != null;
+  return planSchema.parse(mail ? { ...purchase, outreach: "stopped" } : purchase);
 }
 
 // Read raw records only for an explicit recovery request. Never return
@@ -144,7 +147,8 @@ export function backup(original: Plan) {
     plan.scenarios.some((scenario) => scenario.pairId);
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
-  const checks = plan.scenarios.some((s) => s.priceFrom) ||
+  const checks = plan.contactLimits || plan.outreach || items.some((item) => item.noOutreach) ||
+    plan.shopping?.threads.some((t) => t.readOnly) || plan.scenarios.some((s) => s.priceFrom) ||
     items.some((row) => row.needsNewQuote || row.dealerOption?.needsNewQuote) ||
     plan.shopping?.held.some(({ message }) => message.priceChecks?.length) ||
     plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length));

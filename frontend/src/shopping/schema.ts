@@ -67,6 +67,7 @@ const threadSchema = z.object({
   dealer: z.string().min(1).max(120), vehicle: z.string().min(1).max(120),
   reference: referenceSchema, closed: z.boolean(), withdrawn: z.boolean().optional(),
   optedOut: z.boolean().optional(),
+  readOnly: z.literal(true).optional(),
   // The previous text has no reply ID and is never an active proposal.
   previousDraft: draftSchema.omit({ source: true }).optional(),
   draft: draftSchema.optional(), skipped: z.string().max(64).optional(),

@@ -243,6 +243,7 @@ export function Conversation(props: Props) {
     {affected.map((other) => <b key={other.listingId}>{other.dealer} · {other.reference}</b>)}
     <p>A reply here mentions another car. Verify which car it’s about and save changes to the right offer first.</p>
   </div> : null;
+  const restricted = thread.closed || thread.readOnly || box.phase !== "active";
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
   const wait = props.busy || busy;
@@ -254,7 +255,7 @@ export function Conversation(props: Props) {
   const fileButton = canCheckFiles && <button disabled={wait} className={mail.fileReview ? "text-btn" : "btn primary"}
     onClick={() => reviewDocuments(mail)}>{mail.fileReview ? "Recheck attachments" : "Review attachments"}</button>;
   const question = result?.question ?? timing?.question ?? saved?.question;
-  const asked = !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
+  const asked = !block && !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
     alreadyAsked(thread, draftFor(plan, id, question).body);
   function composeLabel() {
     if (asked) return "Write a new question";
@@ -284,11 +285,16 @@ export function Conversation(props: Props) {
       </button>}
     </header>
     {locked && <div className="mail-warning">Mail is locked. <button className="text-btn" onClick={props.unlock}>Unlock inbox</button></div>}
+    {restricted && !thread.withdrawn && <div className="mail-warning">
+      <strong>{thread.closed ? "Contact stopped" : thread.readOnly ? "Review only" :
+        box.phase === "paused" ? "Outreach paused" : "Outreach ended"}</strong>
+      {" "}{block}
+    </div>}
     {unresolved(thread) && <VerifySubmission {...props}/>}
     {current && !thread.withdrawn && <PriceNotices key={plan.revision} plan={plan} car={current} save={save} disabled={wait}/>}
     {alsoOnHold}
-    {failed && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
-    {cancelled && !thread.closed && <div className="mail-warning">
+    {failed && !restricted && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
+    {cancelled && !restricted && <div className="mail-warning">
       The server cancelled the last approval before submission. {needsCheck
         ? "Check mail before reviewing a new draft." : "Review the latest terms before writing again."}
     </div>}
@@ -387,7 +393,7 @@ export function Conversation(props: Props) {
           : "This reply no longer matches a verified current cash quote. Check the latest terms and dates in Compare."}</p>
         {previous && <Link className="text-btn" to={"/compare?plan=" + plan.id}>Check in Compare <ArrowRight/></Link>}
         {compose}
-      </section> : awaiting(thread) ? <section className="mail-focus stack">
+      </section> : restricted ? null : awaiting(thread) ? <section className="mail-focus stack">
         <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>
         <h3>Waiting for the dealer</h3>
         <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
@@ -395,17 +401,17 @@ export function Conversation(props: Props) {
       </section> : <section className="mail-focus stack">
         <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
         <h3>Get a written cash price</h3>
-        {box.phase === "active" && !thread.closed && <MailText label="First request">{draftFor(plan, id).body}</MailText>}
+        {!block && <MailText label="First request">{draftFor(plan, id).body}</MailText>}
         {compose}
       </section>}
     {mail?.fileReview && !filesPending(mail) && fileButton}
     {mail && linked}
-    {block && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
-    {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
+    {block && !restricted && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+    {declined(thread) && !restricted && <button disabled={wait} className="text-btn" onClick={() =>
       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
     {error && <Alert>{error}</Alert>}
     <div className="mail-foot">
-      <span><LockKeyhole size={15}/>{sent.length} of 3 messages used</span>
+      <span><LockKeyhole size={15}/>{thread.readOnly || thread.closed ? "No further outreach" : sent.length + " of 3 messages used"}</span>
       {!thread.closed && box.phase !== "stopped" &&
         <button disabled={wait || locked} className="text-btn" onClick={() => props.end(false)}><Ban/>Stop seller</button>}
       {props.next && <button className="text-btn" onClick={props.next}>{props.nextReview ? "Next decision" : "Next dealer"}<ArrowRight/></button>}

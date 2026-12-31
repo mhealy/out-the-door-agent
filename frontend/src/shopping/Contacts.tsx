@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { contactLimit } from "./contactLimits";
 import { affectsCar } from "./priceHolds";
 import { SavedTerms } from "./PriceNotices";
 import { MailText } from "./MailText";
@@ -30,6 +31,7 @@ export function AddDealer({ plan, close, save, focus, visit, several }: Props & 
   const proposed = referenceKey(existing?.offer.reference || reference);
   const warning = proposed && vinWarning(proposed, existing?.vehicle || vehicle);
   const blocked = !!warning || !!(existing?.offer.quote && !existing.offer.reference);
+  const limit = contactLimit(plan, recipient);
   const dirty = !!(dealer || vehicle || reference || recipient);
   const leave = () => { if (!dirty || window.confirm("Discard this unsaved contact?")) close(); };
   return <Modal title="Add a dealer" eyebrow={plan.name} busy={busy} dirty={dirty} onClose={leave}>
@@ -69,6 +71,9 @@ export function AddDealer({ plan, close, save, focus, visit, several }: Props & 
         <label className="field">Dealer email<input required maxLength={254} value={recipient} type="email"
           autoComplete="off" placeholder="sales@dealer.com" onChange={(e) => setRecipient(e.target.value)}/></label>
         <p className="hint">Verify the address on the dealer’s own site. One address per car. Replies cannot change who you write to.</p>
+        {(limit || existing?.noOutreach) && <p className="mail-warning" role="status">
+          {limit === "stopped" ? "Contact stopped for this address." : "Contact restricted by earlier activity."}
+          {" "}Saving lets you review replies only.</p>}
         {!dirty && <div className="button-line">
           <button type="button" className="text-btn" onClick={several}>Add several dealers</button>
         </div>}

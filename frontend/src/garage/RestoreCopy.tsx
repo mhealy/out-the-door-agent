@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 
 import { portable } from "./edition";
+import { markerPrivacy } from "../shopping/contactLimits";
 import { savedCars } from "../shopping/priceHolds";
 import type { Listing, Plan } from "./model";
 import { activeOption } from "./paymentOptions";
@@ -107,10 +108,12 @@ function OmittedMail({ source, copy }: { source: Plan; copy: Plan }) {
   const stopped = removed.filter((t) => t.closed).map((t) => t.dealer + " · " + t.reference).join(", ");
   const dropped = !!source.shopping && (!copy.shopping || removed.length > 0 ||
     source.shopping.held.length > copy.shopping.held.length);
-  if (!held && !dropped) return null;
+  if (!held && !dropped && !copy.outreach && !copy.contactLimits) return null;
   return <div role="status">
     {dropped &&
-      <p>Excluded conversations leave out replies, drafts and contact stops. Check the original before contacting anyone.</p>}
+      <p>Excluded conversations leave out inbox addresses, replies and drafts. Earlier contact restrictions still apply.</p>}
+    {copy.outreach && <p>Outreach stays {copy.outreach} in this copy.</p>}
+    {copy.contactLimits && <p>{markerPrivacy}</p>}
     {held && <p><strong>Check the original mail for {held}.</strong> A dealer update is missing.
       Each affected price stays on hold until you add a new written quote.</p>}
     {stopped && <p><strong>Keep contact stopped for {stopped}.</strong></p>}

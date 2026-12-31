@@ -1,11 +1,12 @@
 import type { Plan } from "../garage/model";
+import { contactLimit } from "./contactLimits";
 import type { MailStatus } from "./connector";
 import { affectsThread } from "./priceHolds";
 import { addressSchema, type Thread } from "./schema";
 import { changeBox, changeThread, getThread, mailbox, matchingCar, sameAddress } from "./workflow";
 
 function unused(thread: Thread) {
-  return !thread.withdrawn && !thread.closed && !thread.optedOut &&
+  return !thread.readOnly && !thread.withdrawn && !thread.closed && !thread.optedOut &&
     !thread.messages.length && !thread.outgoing.length;
 }
 
@@ -31,6 +32,7 @@ export async function correctEmail(plan: Plan, input: string, id?: string, statu
     box.threads.some((t) => t.listingId !== id && sameAddress(next, t.recipient))) {
     throw new Error("This address already belongs to someone in the purchase.");
   }
+  if (contactLimit(plan, next)) throw new Error("This address has an earlier contact restriction in this purchase.");
   if (id === undefined) return changeBox(plan, { address: next });
   if (box.held.some(({ message }) =>
     sameAddress(next, message.sender) || !!message.replyTo && sameAddress(next, message.replyTo))) {

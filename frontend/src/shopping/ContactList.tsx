@@ -43,8 +43,9 @@ export function Shortlist({ plan, close, save, visit }: Props) {
     <div className="modal-body stack">
       <p>Saving adds these cars and contacts to this purchase. You’ll review each email separately before anything goes out.</p>
       <ol className="contact-list">
-        {preview.created.map(({ listingId, reference, vehicle, dealer, recipient }) =>
-          <li key={listingId}><strong>{dealer}</strong><p>{vehicle} · {reference}</p><b>{recipient}</b></li>)}
+        {preview.created.map(({ listingId, reference, vehicle, dealer, recipient, closed, readOnly }) =>
+          <li key={listingId}><strong>{dealer}</strong><p>{vehicle} · {reference}</p><b>{recipient}</b>
+            {(closed || readOnly) && <p>{closed ? "Contact stopped" : "Review only"} · No new requests</p>}</li>)}
       </ol>
       <label className="check-field">
         <input type="checkbox" disabled={stale || busy} checked={verified} onChange={(e) => verify(e.target.checked)}/>

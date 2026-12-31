@@ -136,6 +136,8 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
     return <Modal title={`Remove ${panel.original.name}?`} onClose={close} busy={pending}>
       <div className="modal-body prose">
         <p>This deletes every offer, quote revision, message and note in this purchase from this {portable ? "tab" : "browser"}.</p>
+        {(panel.original.shopping || panel.original.contactLimits || panel.original.outreach) && <p>
+          This also erases local contact restrictions. Other purchases, older backups and mailbox records stay separate.</p>}
         {panel.original.shopping?.mode === "connected" && <p>This purchase is paired with a mailbox.
           Deleting the local copy leaves the server pairing and submission records in place. You won’t be able
           to reconnect from a backup. Check for uncertain submissions and end outreach in the inbox first.

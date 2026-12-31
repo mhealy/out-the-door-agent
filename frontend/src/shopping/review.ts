@@ -12,7 +12,7 @@ import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicle
 import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionsPending } from "./versions";
-import { topReply } from "./replyHistory";
+import { topReply, unverifiedHistory } from "./replyHistory";
 import { confirmationFor, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
@@ -157,6 +157,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     return hold("Recheck this reply", "A new day has started. Check the current terms before comparing.");
   }
   if (mail && separatePrices(mail)) return hold("Check separate prices", "Ask for a complete offer in one document.");
+  if (mail && unverifiedHistory(mail, thread, box.address)) return hold("Check the quoted text",
+    "The quoted lines don’t match this conversation. They may contain new terms. Check the original and add one complete current reply.");
   const proof = reading.confirmation;
   const current = proof && confirmationFor(thread, box.zip, reading.section);
   if (proof && (!current || current.sheet !== proof.sheet || current.request !== proof.request ||

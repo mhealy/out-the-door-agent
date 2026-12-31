@@ -1,10 +1,13 @@
 import { expect, it } from "vitest";
 import { blankQuote } from "../garage/model";
+import { backup, readBackup } from "../garage/library";
+import { restoreSelection } from "../garage/privacy";
 import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
 import { cashSummary, draftQueue, leadFor, needsAttention, nextDecision, priceChange, savedPrice, sellerStatus } from "./attention";
 import { buildBrief } from "./brief";
-import { decide, keepPrice, type Reading, newestSection, correctable, unfiledCharges } from "./review";
+import { decide, evidence, keepPrice, type Reading, newestSection, correctable, unfiledCharges } from "./review";
+import { topReply } from "./replyHistory";
 import { capture, checkEarlier, draftFor, getThread, holdPrice, latest, markAside, now, recordDraft, sendBlock } from "./workflow";
 import type { IncomingMail, Thread } from "./schema";
 
@@ -68,6 +71,80 @@ it("separates a complete recorded request in quoted, folded and desktop mail wit
     expect(saved.listings[0].offer.quote?.source).toBe(price.quote.source);
     expect(latest(getThread(saved, thread.listingId))?.body).toContain(original);
   }
+});
+
+it("a dated attribution cannot suppress edits, extra quotes or terms in the other version", () => {
+  const { plan, thread, mail } = exercise();
+  const sent = thread.outgoing[0];
+  const current = mail.body;
+  const price = reading(thread, mail);
+  const header = "On Tue, Dec 29, 2026 at 10:12 AM <" + plan.shopping!.address + "> wrote:";
+  const original = current + "\n" + header + "\n" + sent.body.replace(/^/gm, "> ");
+  const inserted = original.replace("> Hello,", "> Hello,\n> Dealer financing is required.");
+  for (const body of [
+    inserted, original.replace("Hello,", "Hello, there is a $600 fee."),
+    original.replace("registration in 85004", "registration in 85005"), original.replace(plan.shopping!.address, "other@shop.example"),
+    original + "\n> From: Sales <other@shop.example>\n> A trade is required.",
+    original + "\n> On Fri, Sales wrote:\n>> Price withdrawn.",
+    original.replace(" <" + plan.shopping!.address, " Loan Required <" + plan.shopping!.address),
+  ]) {
+    const altered = { ...mail, body };
+    const seller = { ...thread, messages: [altered] };
+    const changed = { ...plan, shopping: { ...plan.shopping!, threads: [seller] } };
+    const full = reading(seller, altered);
+    const choice = decide(changed, seller, full);
+    expect(choice.kind, body).toBe("hold");
+    expect(choice.top, body).toBeUndefined();
+    expect(choice.question).toBeUndefined();
+    expect(evidence(altered)).toContain(body);
+    expect(correctable(changed, seller, full)).toBe(false);
+    expect(sendBlock(changed, seller)).toMatch(/quoted/i);
+    expect(() => keepPrice(changed, seller.listingId, { ...price, section: true })).toThrow();
+    // A v10 copy can already have the shortened price in Compare.
+    const applied: IncomingMail = { ...altered, decision: "applied" };
+    const prior = { ...seller, messages: [applied] };
+    const saved = { ...changed, shopping: { ...changed.shopping, threads: [prior] }, listings: changed.listings.map((item) =>
+      item.offer.id === seller.listingId ? { ...item, offer: { ...item.offer, quote: { ...price.quote, reviewed: true } } } : item) };
+    expect(holdPrice(saved, seller.listingId)).toBe(true);
+    expect(needsAttention(saved, prior)).toBe(true);
+    expect(sellerStatus(saved, prior)).toBe("Check quoted text");
+  }
+  for (const [body, alternative] of [[original, inserted], [inserted, original]]) {
+    const stale = { ...mail, body, alternative, versionsCheckedAt: now() };
+    const seller = { ...thread, messages: [stale] };
+    const changed = { ...plan, shopping: { ...plan.shopping!, threads: [seller] } };
+    expect(decide(changed, seller, price).kind).toBe("hold");
+    expect(() => keepPrice(changed, seller.listingId, price)).toThrow();
+  }
+  // No copy of the request means no permission to set a quotation aside.
+  expect(topReply({ ...mail, body: original }, { ...thread, outgoing: [] })).toBeUndefined();
+});
+
+it("retains a shortened v10 offer as history without letting it win again after restore", () => {
+  const { plan, thread, mail } = exercise();
+  const id = thread.listingId;
+  const original = mail.body;
+  const price = reading(thread, mail);
+  const block = thread.outgoing[0].body.replace(/^/gm, "> ");
+  const history = "\nOn Thu, Driver wrote:\n" + block;
+  mail.body = original + history;
+  const good = keepPrice(plan, id, { ...price, section: true });
+  expect(holdPrice(good, id)).toBe(false);
+  const legacy = JSON.parse(backup(good));
+  expect(legacy.version).toBe(11);
+  legacy.version = 10;
+  const valid = readBackup(JSON.stringify(legacy));
+  expect(holdPrice(valid, id)).toBe(false);
+  legacy.plan.shopping.threads[0].messages[0].body += "\n> This figure requires financing.";
+  const restored = readBackup(JSON.stringify(legacy));
+  expect(restored.listings[0].offer.quote?.source).toContain(original);
+  expect(holdPrice(restored, id)).toBe(true);
+  const exported = backup(restored);
+  expect(JSON.parse(exported).version).toBe(11);
+  expect(holdPrice(readBackup(exported), id)).toBe(true);
+  const omitted = restoreSelection(restored, { excluded: [], text: new Map(), omitMail: true, omitBudget: false });
+  expect(omitted.shopping).toBeUndefined();
+  expect(omitted.listings[0].offer.quote?.reviewed).toBe(false);
 });
 
 it("shows a payment conflict to the buyer but asks the dealer to resolve it without quoting either figure", () => {

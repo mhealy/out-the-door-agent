@@ -121,7 +121,7 @@ next action too, particularly opening the quote reader.
   offers use v1, correspondence v2, archive v3, classified follow-ups v4,
   price matches or earlier filings v5, pending reply checks v6, private replies
   v7, linked financing prices, filings or estimates v8, inventory snapshots v9,
-  shopping inboxes v10 and inboxes with HTML presentation warnings v11.
+  shopping inboxes v10 and inboxes with quoted history or HTML warnings v11.
   This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.
 - `archive.ts` moves an intact listing between the active set and the private

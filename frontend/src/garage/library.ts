@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { z } from "zod";
+import { needsCurrentReader } from "../shopping/replyHistory";
 
 import {
   archivedSchema, blankPlan, exampleId, listingSchema, offerLimit, planSchema, type Archived, type Listing, type Plan,
@@ -130,9 +131,9 @@ export function backup(plan: Plan) {
     outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
   const twoPrices = items.some((item) => item.dealerOption || item.history.some((h) => h.dealerFinance)) ||
     plan.scenarios.some((scenario) => scenario.pairId);
-  const warnings = plan.shopping?.held.some(({ message }) => message.htmlWarning) ||
-    plan.shopping?.threads.some((thread) => thread.messages.some((m) => m.htmlWarning));
-  const version: typeof backupVersions[number] = warnings ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
+  const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
+    plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
+  const version: typeof backupVersions[number] = protectedMail ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;

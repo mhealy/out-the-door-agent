@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Plan } from "../garage/model";
 import { fileSections, separatePrices } from "./fileSections";
 import { coverText } from "./versions";
+import { unverifiedHistory } from "./replyHistory";
 import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
 
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
@@ -182,7 +183,9 @@ export function holdPrice(plan: Plan, id: string) {
       box.held.some(({ message, dismissed, reason }) => !dismissed &&
         (reason === "unreadable" || mailReferences(message).includes(reference)));
   }
+  const active = thread.messages.find((item) => item.decision !== "ignored");
   return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
+    active?.decision === "applied" && unverifiedHistory(active, thread, box.address) ||
     !!otherConversation(box, thread) ||
     box.held.some(({ message, dismissed, reason }) => !dismissed && (reason === "unreadable" || relatedMail(message, thread)));
 }

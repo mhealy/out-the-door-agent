@@ -5,6 +5,7 @@ import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
 import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
+import { quotedHold } from "./replyHistory";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
   actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, latest, mailbox, matchingCar, needsDealerText, pending, sendBlock, unresolved,
@@ -83,6 +84,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   const mail = pending(thread);
   if (mail?.htmlWarning) return { focus: "check", action: "Check original email",
     detail: "Formatting or a picture could change the offer. Get a complete price in plain text." };
+  if (quotedHold(thread, box.address)) return { focus: "check", action: "Check quoted text",
+    detail: "Terms inside earlier messages could affect this price. Verify the complete offer." };
   if (mail && versionsPending(mail)) return { focus: "check", action: "Check email versions",
     detail: "The plain text and HTML versions differ. Check the complete terms." };
   if (mail && separatePrices(mail)) return { focus: "check", action: "Check separate prices",

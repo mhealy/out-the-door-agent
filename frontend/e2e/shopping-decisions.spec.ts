@@ -182,6 +182,46 @@ test("a saved-price confirmation never covers the current comparison or the next
 });
 
 
+async function quotedRequest(page: Page, inserted: string) {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await click(page, "Review request");
+  const sent = await message(page).inputValue();
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  const rows = ["Stock QT-17. ZIP 85004.", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+    "Title and registration $175", "Out the door $32,400", "No required add-ons. No dealer financing or trade-in required."];
+  const attribution = "On Tue, Dec 29, 2026 at 10:12 AM <buyer@inbox.example> wrote:";
+  await click(page, "Add reply");
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "reply.eml", mimeType: "message/rfc822", buffer: Buffer.from([
+      "From: QT-17@dealer.example", "To: buyer@inbox.example", "Subject: Written price QT-17",
+      "MIME-Version: 1.0", "Content-Type: multipart/alternative; boundary=two", "",
+      "--two", "Content-Type: text/plain; charset=utf-8", "", ...rows, "",
+      attribution.replace(" AM", "\u202fAM"), "", sent.replace("Please itemize", "Please\nitemize").replace(/^/gm, "> "),
+      "--two", "Content-Type: text/html; charset=utf-8", "", rows.join("<br>"),
+      "<p>" + attribution.replace("<", "&lt;").replace(">", "&gt;") + "</p>",
+      "<blockquote>" + sent.replace("Hello,", "Hello,\n" + inserted).replace(/\n/g, "<br>") + "</blockquote>",
+      "--two--",
+    ].join("\r\n")),
+  });
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+test("an added condition inside a quoted request stays visible after reload and cannot become a price", async ({ page }) => {
+  const line = "The price requires our dealer financing.";
+  await quotedRequest(page, line);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the quoted text");
+  await page.reload();
+  await expect(focus.getByRole("region", { name: "Other version of email" })).toContainText(line);
+  await expect(focus.getByRole("region", { name: "Original email text" })).not.toContainText(line);
+  await expect(focus.getByRole("button", { name: /Review (price|follow-up)|Check only|Check complete|Correct figures/ })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await expectAccessible(page);
+});
+
 test("a copied request offers the top reply before drafting a follow-up and keeps the complete email", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

@@ -1,5 +1,6 @@
 import { separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
+import { quotedHold, submitted } from "./replyHistory";
 import { archiveOffer } from "../garage/archive";
 import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
@@ -22,8 +23,7 @@ export const latest = (thread: Thread) => thread.messages.find((item) => item.de
 export const pending = (thread: Thread) => thread.messages.find((item) => item.decision === "pending");
 export const unresolved = (thread: Thread) => thread.outgoing.find((item) =>
   item.status === "submitting" || item.status === "unknown");
-export const submitted = (thread: Thread) => thread.outgoing.filter((item) =>
-  ["submitted", "recorded", "simulated", "verified_sent"].includes(item.status));
+export { submitted };
 const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
 export const declined = (thread: Thread) => thread.skipped === (sourceId(thread) ?? "initial");
 export const awaiting = (thread: Thread) => submitted(thread).some((item) => item.source === sourceId(thread));
@@ -405,6 +405,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";
   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
+  if (quotedHold(thread, box.address)) return "Check the quoted text before replying.";
   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
   if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";
   if (awaiting(thread)) return "Waiting for a new reply from this dealer.";

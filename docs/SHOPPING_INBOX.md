@@ -94,7 +94,7 @@ A link identifies a purchase stored in the original browser profile at that site
 
 A restored history with an incomplete mail check cannot refresh its prices. Finish checking mail in the original browser before exporting a new copy.
 
-Inboxes with a warning about missing pictures or strike marks need a v11 backup, including warnings in held mail. Other inboxes still export as v10. Use an up-to-date copy of the app for restoration. Opening the updated garage also closes older writes on this site to prevent losing these warnings.
+Inboxes with recognized quoted history or warnings about missing pictures or strike marks need a v11 backup. This includes held mail. Older readers can miss a condition inside a quoted letter. Other inboxes still export as v10. Use an up-to-date copy of the app for restoration. Opening the updated garage also closes older writes on this site to prevent losing these warnings.
 
 Use a current browser on HTTPS or localhost. Plain HTTP over a local network may lack the secure identifiers the app requires. In that case OutTheDoor shows browser guidance before reading your saved purchases. Keep the original site data while recovering access.
 

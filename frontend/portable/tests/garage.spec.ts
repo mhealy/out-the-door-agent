@@ -649,12 +649,13 @@ test("a dealer ad and written quote survive an offline stock-only note and a new
   await verify();
 });
 
-test("a connected v10 backup keeps history offline and explains where to read it", async ({ page }) => {
+for (const version of [10, 11]) test("a connected v" + version + " backup keeps history offline and explains where to read it", async ({ page }) => {
   const verify = await openFile(page);
   const { button, dialog } = controls(page);
   const updated = "2026-12-31T12:00:00Z";
   const message = { id: crypto.randomUUID(), sender: "dealer@west.example", subject: "Quote",
-    body: "Stock QT-17 is no longer available.", decision: "pending", receivedAt: updated, attachments: 0 };
+    body: "Stock QT-17 is no longer available.", decision: "pending", receivedAt: updated, attachments: 0,
+    ...(version === 11 && { htmlWarning: "struck" }) };
   const plan = {
     id: crypto.randomUUID(), name: "Private shopping", revision: 3, updated, location: "", budget: null, scenarios: [],
     listings: [{ dealer: "West", vehicle: "Alder", color: "", miles_away: null, url: "", notes: "", history: [], updated,
@@ -666,7 +667,7 @@ test("a connected v10 backup keeps history offline and explains where to read it
   await button("My garage").click();
   await dialog.locator("input[type=file]").setInputFiles({
     name: "purchase.json", mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 10, plan })),
+    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version, plan })),
   });
   await expect(dialog).toContainText("Open the backup in the server edition to read messages");
   const mail = dialog.getByRole("checkbox", { name: /Include shopping inbox/ });
@@ -681,7 +682,7 @@ test("a connected v10 backup keeps history offline and explains where to read it
   const download = page.waitForEvent("download");
   await button("Save copy").click();
   const saved = JSON.parse(await readFile(await (await download).path(), "utf8"));
-  expect(saved.version).toBe(10);
+  expect(saved.version).toBe(version);
   expect(saved.plan.shopping).toEqual({ ...plan.shopping, mode: "copy", phase: "stopped" });
   await verify();
 });

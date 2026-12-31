@@ -4,7 +4,7 @@ import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
 import { checkTiming, decide, evidence, namesStock, replyBody, type Decision, type Reading, type Timing } from "./review";
-import { topReply } from "./replyHistory";
+import { quotedHold, topReply } from "./replyHistory";
 import { separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
@@ -91,6 +91,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (uncheckedMail(box)) return "Check remaining mail";
   if (concerns(box, thread).length) return "Review held mail";
   if (otherConversation(box, thread)) return "Check stock number";
+  if (quotedHold(thread, box.address)) return "Check quoted text";
   if (awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "sequence") return "Check replies";
@@ -119,7 +120,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
 export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
   const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
   return !!unresolved(thread) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
-    (pending(thread) || timed) && !awaiting(thread));
+    (quotedHold(thread, mailbox(plan).address) || (pending(thread) || timed) && !awaiting(thread)));
 }
 
 export type DraftItem = {

@@ -73,7 +73,10 @@ def assert_blocked(body, code, cue):
         ("Could you do $30,100.00 out the door on this vehicle?", "could you"),
         ("You asked for $30,100 out the door.", "asked"),
         ("OTD $30,100 is not approved.", "not approved"),
-        ("OTD $30,100. The sales desk hasn't approved these numbers yet.", "hasn't approved"),
+        (
+            "OTD $30,100. The sales desk hasn't approved these numbers yet.",
+            "hasn't approved",
+        ),
         ("My manager has not approved the quoted price. OTD $30,100.", "not approved"),
         ("OTD $30,100. They haven’t approved our final figures.", "haven’t approved"),
         ("Those figures haven't been approved. OTD $30,100.", "haven't been approved"),
@@ -194,7 +197,7 @@ def test_local_us_dollar_policy_cannot_rank_a_foreign_currency_as_usd(line):
         "Manager approved OTD $30,100.",
         "The sales desk has approved these numbers. OTD $30,100.",
         "OTD $30,100. We haven't approved your service appointment.",
-        "OTD $30,100. The bank has not approved a loan."
+        "OTD $30,100. The bank has not approved a loan.",
         "We can honor your requested price. OTD $30,100.",
         "OTD $30,100. No manager approval needed.",
         "OTD $30,100. No approval required.",

@@ -175,7 +175,7 @@ def test_ambiguous_deadlines_need_a_calendar_date(footer):
     [
         "Warranty expires 12/20/2026.",
         "Warranty is void if not signed by 12/20/2026.",
-        "Please confirm the service appointment by 12/20/2026."
+        "Please confirm the service appointment by 12/20/2026.",
         "Your registration expiration date is 12/20/2026.",
         "No expiration date.",
         "Quote has no expiration.",

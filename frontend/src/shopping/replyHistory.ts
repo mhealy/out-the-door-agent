@@ -1,63 +1,101 @@
 import type { IncomingMail, Thread } from "./schema";
-import { attributed, newestSection, sentDate, versionCandidate } from "./versions";
+import { byline, newestSection, quoteStart, sentDate, versionCandidate } from "./versions";
 
 export const submitted = (thread: Thread) => thread.outgoing.filter((item) =>
   ["submitted", "recorded", "simulated", "verified_sent"].includes(item.status));
 
-// A mail client may add > and wrap lines. Preserve every word, number
-// and punctuation mark. Never search for just a substring of a request.
+// Only line wrapping can change. Keep punctuation, digits and word boundaries.
 const flat = (text: string) => text.trim().replace(/\s+/g, " ");
-const history = /^(?:[ \t]*>|From: .+\n(?:Sent|Date):|-----Original Message-----|Original Message:|On .{1,280} wrote:)/im;
-const terms = /\b(?:loan|financ\w*|required|fee|tint|sold|void|bank|only|plus|more|must|needs?|extra|due|add|trade)\b/i;
+const name = /^\p{Lu}[\p{L}'-]{0,39}(?: \p{Lu}[\p{L}'-]{0,39})?$/u;
+const terms = /\b(?:loan|financ\w*|require\w*|fee|tint|sold|void|bank|only|plus|more|must|needs?|extra|due|add|trade|cash|tax|deposit|credit|rebate|pays?|price|withdrawn|purchase|includes?)\b/i;
 
-function header(line: string, buyer?: string) {
-  const address = /<([^<> ]+)> wrote:$/i.exec(line)?.[1];
-  return attributed(line) && !terms.test(line) &&
-    (!address || !buyer || address.toLowerCase() === buyer.toLowerCase());
+// A header locates a boundary. It can never change the saved contact.
+// The buyer's address is checked by the plan before offering a cut.
+function participant(value: string, expected?: string, nameOnly = false) {
+  const match = /^(?:(.{1,100}) )?<([^<>\s]+)>$/.exec(value);
+  const address = match?.[2] ?? value;
+  const label = match?.[1];
+  const person = (s: string) => name.test(s) && !terms.test(s);
+  if (!/^[^@<>\s]+@[^@<>\s]+\.[^@<>\s]+$/.test(address)) return nameOnly && person(value);
+  return (!expected || address.toLowerCase() === expected.toLowerCase()) &&
+    (!label || label === address || person(label));
 }
 
-// A structured header block is useful only for finding a boundary. It
-// cannot establish who sent a message or change the saved contact.
-function recordedCopy(body: string, mail: IncomingMail, thread: Thread, buyer?: string) {
-  const sent = submitted(thread).filter((item) => (!mail.inReplyTo || !item.messageId ||
-    mail.inReplyTo === item.messageId) && flat(item.body).length >= 24);
-  if (!sent.length) return;
-  const lines = body.trimEnd().split("\n");
-  const before = (n: number) => lines.slice(0, n).join("\n").trim();
+const marker = /^(?:From: |On .{1,278} wrote:|Original Message:$)/i;
+const rule = /^(?:-----Original Message-----|-------- Original message --------|_{8,80})$/;
+const numeric = /^Date: \d{1,2}\/\d{1,2}\/\d{2} \d{1,2}:\d{2} [AP]M \(GMT[-+]\d\d:\d\d\)$/;
+type Copy = { text: string; subject?: string };
 
-  // Some clients use an unquoted copy after a fixed header block. Extra
-  // lines, added conditions, unknown dates and forwarded subjects stay put.
-  const marker = lines.lastIndexOf("-----Original Message-----");
-  if (marker > 0) {
-    const [from, when, to, subject, blank, ...rest] = lines.slice(marker + 1);
-    const author = /^From: (?:[A-Za-z'-]{1,40} <([^<> ]+)>|([^<> ]+))$/.exec(from || "");
-    const recipient = thread.recipient.toLowerCase();
-    const expected = ["to: " + recipient, "to: " + thread.dealer.toLowerCase() + " <" + recipient + ">"];
-    const address = author && (author[1] || author[2]);
-    if (blank === "" && address && /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(address) &&
-      (!buyer || address.toLowerCase() === buyer.toLowerCase()) &&
-      sentDate.test(when) && expected.includes(to.toLowerCase())) {
-      const text = flat(rest.join("\n"));
-      if (sent.some((item) => "Subject: " + item.subject === subject && flat(item.body) === text)) return before(marker);
-    }
-    return;
+function copies(tail: string, seller: string, buyer?: string) {
+  const lines = tail.split("\n").map((s) => flat(s.trim().replace(/^>+(?:[ \t]|$)/, ""))).filter(Boolean);
+  const blocks: Copy[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const ours = blocks.length % 2 === 0;
+    const from = ours ? buyer : seller;
+    let subject: string | undefined;
+    if (rule.test(lines[i])) i++;
+    const first = lines[i] ?? "";
+    if (first.startsWith("From: ")) {
+      const date = lines[i + 1] ?? "", to = lines[i + 2] ?? "", title = lines[i + 3] ?? "";
+      if (!participant(first.slice(6), from) || !(sentDate.test(date) || numeric.test(date)) ||
+        !to.startsWith("To: ") || !participant(to.slice(4), ours ? seller : buyer) || !title.startsWith("Subject: ")) return;
+      subject = title.slice(9);
+      i += 4;
+    } else if (first === "Original Message:") {
+      if (!ours || lines[i + 1] !== "From: Web Customer" ||
+        !/^Received: \d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d{2} [AP]M$/.test(lines[i + 2] ?? "")) return;
+      i += 3;
+    } else if (/^On /i.test(first)) {
+      const single = byline.exec(first);
+      const author = single ?? byline.exec(first + " " + lines[i + 1]);
+      if (!author || !participant(author[1], from, !blocks.length)) return;
+      i += single ? 1 : 2;
+    } else if (i || !tail.trimStart().startsWith(">")) return;
+    const start = i;
+    while (i < lines.length && !marker.test(lines[i]) && !rule.test(lines[i])) i++;
+    if (i === start) return;
+    blocks.push({ subject, text: lines.slice(start, i).join(" ") });
   }
+  return blocks;
+}
 
-  let cut = lines.length;
-  while (cut && (!lines[cut - 1].trim() || lines[cut - 1].trimStart().startsWith(">"))) cut--;
-  if (!cut || cut === lines.length) return;
-  const tail = lines.slice(cut).map((s) => s.trim().slice(1).trim()).filter(Boolean);
-  if (header(tail[0] || "", buyer)) tail.shift();
-  const text = flat(tail.join(" "));
-  if (!sent.some((item) => flat(item.body) === text)) return;
-  if (header(flat(lines[cut - 1]), buyer)) cut--;
-  else if (cut > 1 && header(flat(lines[cut - 2] + " " + lines[cut - 1]), buyer)) cut -= 2;
-  else if (/wrote:$/i.test(lines[cut - 1].trim())) return;
-  return before(cut);
+function matches(block: Copy, record: { subject: string; body: string }) {
+  const subject = (s: string) => flat(s).replace(/^re: /i, "Re: ");
+  return (block.subject === undefined || subject(block.subject) === subject(record.subject)) && block.text === flat(record.body);
+}
+
+// Each nested dealer message must be the specific one that the previous
+// request answered. Walk backwards through this thread, never a bag of lines.
+function recordedCopy(body: string, mail: IncomingMail, thread: Thread, buyer?: string) {
+  const cut = quoteStart.exec(body)?.index;
+  if (!cut) return;
+  const blocks = copies(body.slice(cut), thread.recipient, buyer);
+  if (!blocks?.length) return;
+  let sent = submitted(thread);
+  let parent = mail.inReplyTo;
+  const chain: string[] = [];
+  for (let i = 0; i < blocks.length; i += 2) {
+    const linked = parent && sent.some((item) => item.messageId);
+    const index = sent.findIndex((item) => (!linked || parent === item.messageId) &&
+      item.at <= mail.receivedAt && blocks[i].text.length >= 24 && matches(blocks[i], item));
+    if (index < 0) return;
+    const request = sent[index];
+    chain.push(request.id);
+    if (!blocks[i + 1]) break;
+    const previous = thread.messages.find((m) => m.id === request.source);
+    if (!previous || previous.id === mail.id || previous.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
+      previous.attachments || previous.alternative || previous.matchedAt || previous.htmlWarning ||
+      previous.receivedAt > request.at || !matches(blocks[i + 1], previous)) return;
+    chain.push(previous.id);
+    parent = previous.inReplyTo;
+    sent = sent.slice(index + 1);
+  }
+  return { text: body.slice(0, cut).trim(), chain: chain.join("/") };
 }
 
 function hasHistory(mail: IncomingMail) {
-  return history.test(mail.body) || history.test(mail.alternative ?? "");
+  return quoteStart.test(mail.body) || quoteStart.test(mail.alternative ?? "");
 }
 
 export const needsCurrentReader = (mail: IncomingMail) => !!mail.htmlWarning || hasHistory(mail);
@@ -67,12 +105,12 @@ export const needsCurrentReader = (mail: IncomingMail) => !!mail.htmlWarning || 
 export function unverifiedHistory(mail: IncomingMail, thread: Thread, buyer: string) {
   if (!hasHistory(mail)) return false;
   const first = recordedCopy(mail.body, mail, thread, buyer);
-  if (!first || history.test(first)) return true;
+  if (!first?.text) return true;
   if (!mail.alternative) return false;
   const second = recordedCopy(mail.alternative, mail, thread, buyer);
+  if (!second || first.chain !== second.chain || flat(first.text) !== flat(second.text)) return true;
   const candidate = versionCandidate(mail);
-  return !second || flat(first) !== flat(second) || candidate?.kind !== "current" ||
-    flat(candidate.text) !== flat(first);
+  return candidate?.kind !== "wrapped" && (candidate?.kind !== "current" || flat(candidate.text) !== flat(first.text));
 }
 
 export function quotedHold(thread: Thread, buyer: string) {
@@ -82,13 +120,13 @@ export function quotedHold(thread: Thread, buyer: string) {
 }
 
 export function topReply(mail: IncomingMail, thread?: Thread) {
-  if (mail.htmlWarning || mail.alternative) return;
+  if (mail.htmlWarning || mail.alternative && (!mail.versionsCheckedAt || versionCandidate(mail)?.kind !== "wrapped")) return;
   if (!thread) {
     // Standalone document preview only. Price checks always pass a thread.
     const text = newestSection(mail.body);
     if (text) return { text, own: false };
     return;
   }
-  const text = recordedCopy(mail.body, mail, thread);
-  if (text && !history.test(text)) return { text, own: true };
+  const text = recordedCopy(mail.body, mail, thread)?.text;
+  if (text) return { text, own: true };
 }

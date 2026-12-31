@@ -2,7 +2,9 @@ const weekday = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]{0,6}";
 const month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]{0,6}";
 const dated = "(?:" + weekday + ",? )?(?:" + month + " [0-9]{1,2}|[0-9]{1,2} " + month + "),? [0-9]{4}";
 const clock = "(?:,? (?:at )?[0-9]{1,2}:[0-9]{2}(?: [AP]M)?)?";
-export const sentDate = new RegExp("^Sent: " + dated + clock + "$", "i");
+export const sentDate = new RegExp("^(?:Sent|Date): " + dated + clock + "$", "i");
+const zoned = " at [0-9]{1,2}:[0-9]{2}:[0-9]{2} [AP]M (?:[ECMP][SD]T|UTC|GMT)";
+export const byline = new RegExp("^On (?:" + dated + "(?:" + zoned + "|" + clock + ")|" + weekday + "),? (.+) wrote:$", "i");
 const wrote = new RegExp("^On (?:" + dated + clock + "|" + weekday + ")" +
   ",?(?: [\\p{L}'-]{1,40}){0,4}(?: <[^<>\\s@]{1,64}@[^<>\\s@]{1,100}>)? wrote:$", "iu");
 
@@ -33,6 +35,11 @@ export function newestSection(body: string) {
 type Letter = { body: string; alternative?: string; versionsCheckedAt?: string; htmlWarning?: string };
 const lines = (text: string) => text.split("\n").map((s) => s.trim().replace(/[ \t]+/g, " "))
   .filter(Boolean).join("\n");
+// A proposed wrap match is not permission to omit anything. The thread
+// still has to prove both histories and the buyer sees both originals.
+export const quoteStart = /^[ \t]*(?:>|From: .+\n[ \t]*(?:Sent|Date):|-+ *Original message *-+|Original Message:|_{8,80}\nFrom: |On .{1,280}(?:\n(?!>).{1,180})? wrote:)/im;
+const reflow = (text: string) => text.replace(/^[ \t]*>+(?=[ \t]|$)|^_{8,80}(?=\nFrom: )/gm, "")
+  .trim().replace(/\s+/g, " ");
 
 // Never pick between conflicting figures or allow a shorter variant to
 // suppress conditions. An exact whole-line prefix is required. If both
@@ -45,6 +52,9 @@ export function versionCandidate({ body, alternative, htmlWarning }: Letter) {
   if (top && other && lines(top) === lines(other)) return { kind: "current", text: top };
   if (b.startsWith(a + "\n")) return { kind: "html", text: alternative };
   if (a.startsWith(b + "\n")) return { kind: "plain", text: body };
+  if (quoteStart.test(body) && quoteStart.test(alternative) && reflow(body) === reflow(alternative)) {
+    return { kind: "wrapped", text: body };
+  }
 }
 
 export function coverText(mail: Letter) {

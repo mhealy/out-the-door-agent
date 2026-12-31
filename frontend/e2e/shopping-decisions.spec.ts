@@ -209,6 +209,29 @@ async function quotedRequest(page: Page, inserted: string) {
   await expect(dialog(page)).toHaveCount(0);
 }
 
+test("a rewrapped request in both versions keeps its original evidence after the buyer reviews the top", async ({ page }) => {
+  await quotedRequest(page, "");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("The same words wrap differently");
+  const complete = focus.getByRole("button", { name: "Check complete text" });
+  await expect(complete).toBeDisabled();
+  await focus.getByRole("checkbox").check();
+  await complete.click();
+  await expect(focus).toContainText("your sent message");
+  await click(page, "Check only the top reply");
+  await expect(focus).toContainText("Checking the top reply only");
+  await click(page, "Check the whole email");
+  await expect(focus).toContainText("Check the latest reply");
+  await click(page, "Check only the top reply");
+  await review(page);
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await page.locator(".mail-event summary").first().click();
+  const history = page.locator(".mail-event").first();
+  await expect(history).toContainText("Other version of this email");
+  await expect(history).toContainText("Please itemize");
+});
+
 test("an added condition inside a quoted request stays visible after reload and cannot become a price", async ({ page }) => {
   const line = "The price requires our dealer financing.";
   await quotedRequest(page, line);

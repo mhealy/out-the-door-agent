@@ -7,7 +7,8 @@ import { practicePurchase, simulate } from "./practice";
 import { cashSummary, draftQueue, leadFor, needsAttention, nextDecision, priceChange, savedPrice, sellerStatus } from "./attention";
 import { buildBrief } from "./brief";
 import { decide, evidence, keepPrice, type Reading, newestSection, correctable, unfiledCharges } from "./review";
-import { topReply } from "./replyHistory";
+import { topReply, unverifiedHistory } from "./replyHistory";
+import { versionCandidate } from "./versions";
 import { capture, checkEarlier, draftFor, getThread, holdPrice, latest, markAside, now, recordDraft, sendBlock } from "./workflow";
 import type { IncomingMail, Thread } from "./schema";
 
@@ -66,7 +67,7 @@ it("separates a complete recorded request in quoted, folded and desktop mail wit
     expect(draftQueue(plan, [all]).some((item) => item.listingId === thread.listingId)).toBe(false);
     expect(() => keepPrice(plan, thread.listingId, all)).toThrow();
     const selected = { ...price, section: true };
-    expect(decide(plan, thread, selected).kind).toBe("review");
+    expect(decide(plan, thread, selected).kind, original).toBe("review");
     const saved = keepPrice(plan, thread.listingId, selected);
     expect(saved.listings[0].offer.quote?.source).toBe(price.quote.source);
     expect(latest(getThread(saved, thread.listingId))?.body).toContain(original);
@@ -145,6 +146,104 @@ it("retains a shortened v10 offer as history without letting it win again after 
   const omitted = restoreSelection(restored, { excluded: [], text: new Map(), omitMail: true, omitBudget: false });
   expect(omitted.shopping).toBeUndefined();
   expect(omitted.listings[0].offer.quote?.reviewed).toBe(false);
+});
+
+it("matches only complete recorded requests behind phone, web, desktop and form headers", () => {
+  const { plan, thread, mail } = exercise();
+  const buyer = plan.shopping!.address;
+  const request = thread.outgoing[0];
+  const desktop = ["From: " + buyer + " <" + buyer + ">", "Sent: Tuesday, December 29, 2026 10:12 AM",
+    "To: Sam West <" + thread.recipient + ">", "Subject: " + request.subject].join("\n");
+  const phone = "> On Dec 29, 2026, at 10:12\u202fAM, " + buyer + " wrote:";
+  const online = "On Tue, Dec 29, 2026 at 10:12\u202fAM Alex Driver <" + buyer + "> wrote:";
+  const form = "Original Message:\nFrom: Web Customer\nReceived: 12/29/2026 10:12 AM";
+  const dated = "On Tuesday, December 29, 2026 at 10:12:44 AM MST, " + buyer + " <" + buyer + "> wrote:";
+  for (const header of [phone, online, dated, desktop, "________________________________\n" + desktop,
+    desktop.replace("Sent:", "Date:"), "-------- Original message --------\n" +
+      desktop.replace("Sent: Tuesday, December 29, 2026 10:12 AM", "Date: 12/29/26 10:12 AM (GMT-07:00)"), form]) {
+    const quote = request.body.replace("Please itemize", "Please\nitemize");
+    const text = header === phone || header === online ? quote.replace(/^/gm, "> ") : quote;
+    const body = mail.body + "\n\n" + header + "\n\n" + text;
+    const reply = { ...mail, body };
+    expect(topReply(reply, thread), header).toEqual({ text: mail.body, own: true });
+    expect(unverifiedHistory(reply, thread, buyer), header).toBe(false);
+    for (const edit of [body + "\nDealer financing required.", body.replace("Hello,", "Hello, plus tax."),
+      body.replace("Thank you!", "Thank you! $500 deposit.")]) {
+      expect(unverifiedHistory({ ...mail, body: edit }, thread, buyer), header).toBe(true);
+    }
+  }
+  const outlook = mail.body + "\n" + desktop + "\n" + request.body;
+  for (const body of [
+    outlook.replace("Sam West", "Needs Loan"), outlook.replace("Sam West", "Plus $500"),
+    outlook.replace("Sam West", "Only if you finance"), outlook.replace("Sam West", "Sold"),
+    outlook.replace(thread.recipient, "other@dealer.example"), outlook.replace(buyer, "someone@else.example"),
+    outlook.replace("Subject: ", "Subject: Only if you finance "),
+    outlook.replace("10:12 AM", "10:12 AM plus a fee"), outlook.replace("Hello,", "Add $300\nHello,"),
+  ]) expect(unverifiedHistory({ ...mail, body }, thread, buyer), body).toBe(true);
+});
+
+it("compares both entire copies before accepting differently wrapped text", () => {
+  const { plan, thread, mail } = exercise();
+  const buyer = plan.shopping!.address;
+  const request = thread.outgoing[0];
+  const quoted = request.body.replace(/^/gm, "> ");
+  const header = "\nOn Tue, Dec 29, 2026 at 10:12\u202fAM <" + buyer + "> wrote:\n";
+  const alternative = mail.body + header.replace("\u202f", " ") + quoted;
+  const body = mail.body.replace("required add-ons", "required\nadd-ons") + header +
+    quoted.replace("Please itemize", "Please\n> itemize");
+  const both = { ...mail, body, alternative };
+  expect(versionCandidate(both)).toMatchObject({ kind: "wrapped", text: body });
+  expect(topReply(both, thread)).toBeUndefined();
+  const checked = { ...both, versionsCheckedAt: now() };
+  expect(evidence(checked)).toContain(quoted.slice(-20));
+  expect(unverifiedHistory(checked, thread, buyer)).toBe(false);
+  expect(topReply(checked, thread)?.text).toBe(body.split(header)[0]);
+  for (const change of [alternative.replace("30,500", "33,500"), alternative.replace("$225", "-$225"),
+    alternative.replace("Hello,", "Hello, plus a trade."), alternative.replace("30,500", "3 0,500")]) {
+    const edited = { ...both, alternative: change };
+    expect(versionCandidate(edited)).toBeUndefined();
+    expect(unverifiedHistory(edited, thread, buyer)).toBe(true);
+  }
+});
+
+it("does not combine two different sent requests or a decorative byline as the same history", () => {
+  const { plan, thread, mail } = exercise();
+  const buyer = plan.shopping!.address;
+  const first = thread.outgoing[0];
+  const second = { ...first, id: crypto.randomUUID(), body: "What would it cost to pay by check instead?", messageId: undefined };
+  const header = "\nOn Tue, Dec 29, 2026 at 10:12 AM <" + buyer + "> wrote:\n";
+  const body = mail.body + header + first.body.replace(/^/gm, "> ");
+  const alternative = mail.body + header + "> " + second.body;
+  const history = { ...thread, outgoing: [second, first] };
+  expect(unverifiedHistory({ ...mail, body, alternative, inReplyTo: undefined }, history, buyer)).toBe(true);
+  expect(unverifiedHistory({ ...mail, body: alternative }, history, buyer)).toBe(true);
+  for (const label of ["Buyer Pays", "Price Withdrawn", "With Purchase", "Requires Financing", "Includes Rebate"]) {
+    const changed = body.replace("<" + buyer, label + " <" + buyer);
+    expect(unverifiedHistory({ ...mail, body: changed }, thread, buyer), label).toBe(true);
+  }
+});
+
+it("separates only a nested sequence with the recorded earlier reply and matching source", () => {
+  const { plan, thread, mail } = exercise();
+  const buyer = plan.shopping!.address;
+  const before = thread.outgoing[0];
+  const follow = { ...before, id: crypto.randomUUID(), source: mail.id, at: mail.receivedAt, messageId: "<next@shopping.example>",
+    body: "Hello, what is the total without any financing conditions?" };
+  const line = (sender: string) => "On Tue, Dec 29, 2026 at 10:12 AM <" + sender + "> wrote:";
+  const history = [line(buyer), "> " + follow.body, "> " + line(mail.sender), mail.body.replace(/^/gm, ">> "),
+    ">> " + line(buyer), before.body.replace(/^/gm, ">>> ")].join("\n");
+  const current = "Stock HW402. Revised total $31,000.";
+  const reply = { ...mail, id: crypto.randomUUID(), inReplyTo: follow.messageId, body: current + "\n" + history };
+  const next = { ...thread, outgoing: [follow, before], messages: [reply, mail] };
+  expect(topReply(reply, next)).toEqual({ text: current, own: true });
+  expect(unverifiedHistory(reply, next, buyer)).toBe(false);
+  expect(unverifiedHistory(reply, { ...next, messages: [reply] }, buyer)).toBe(true);
+  expect(unverifiedHistory(reply, { ...next, outgoing: [before, follow] }, buyer)).toBe(true);
+  expect(unverifiedHistory(reply, { ...next, outgoing: [{ ...follow, source: null }, before] }, buyer)).toBe(true);
+  for (const body of [reply.body.replace("30,500", "30,501"), reply.body.replace(mail.sender, "finance@other.example"),
+    reply.body + "\n>>> New requirement", reply.body.replace("Hello,", "New restriction. Hello,")]) {
+    expect(unverifiedHistory({ ...reply, body }, next, buyer)).toBe(true);
+  }
 });
 
 it("shows a payment conflict to the buyer but asks the dealer to resolve it without quoting either figure", () => {

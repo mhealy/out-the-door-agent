@@ -12,6 +12,10 @@ import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
 export function Original({ mail }: { mail: IncomingMail }) {
   const parts = fileSections(mail);
   return <>
+    {mail.htmlWarning && <div className="mail-warning">
+      {mail.htmlWarning !== "image" && <p>Some text is crossed out in the original. The text below has lost those markings.</p>}
+      {mail.htmlWarning !== "struck" && <p>This email refers to a picture. Images are not loaded and may contain prices or conditions.</p>}
+    </div>}
     {mail.body && <MailText label="Original email text">{mail.body}</MailText>}
     {mail.alternative && <>
       <strong>Other version of this email</strong>
@@ -39,6 +43,13 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
   const [checked, confirm] = useState(false);
   const { busy, error, run } = useMailTask();
   const candidate = versionCandidate(mail);
+  if (mail.htmlWarning) return <section className="mail-focus stack is-held">
+    <h3>Check the original email</h3>
+    <p>This price is on hold. Check your mailbox, then add a new reply with the complete current terms in plain text.</p>
+    <b>{mail.subject || "No subject"} · {mail.sender}</b>
+    <Original mail={mail}/>
+    <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
+  </section>;
   return <section className="mail-focus stack is-held">
     <h3>Check both versions</h3>
     <p>The plain text and HTML in this email differ. This price is on hold.</p>

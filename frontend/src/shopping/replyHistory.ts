@@ -44,7 +44,7 @@ function recordedCopy(mail: IncomingMail, thread: Thread) {
 }
 
 export function topReply(mail: IncomingMail, thread?: Thread) {
-  if (mail.alternative) return;
+  if (mail.htmlWarning || mail.alternative) return;
   const own = thread && recordedCopy(mail, thread);
   const text = own || newestSection(mail.body);
   if (text) return { text, own: !!own };

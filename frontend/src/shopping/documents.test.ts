@@ -29,6 +29,68 @@ const car = { ...blankListing(), vehicle: "2027 Alder Cove", dealer: "Porter Mot
 const base = addContact(beginShopping({ ...blankPlan(), name: "Car", listings: [car] },
   { mode: "manual", address: owner, zip: "85004" }), "car", seller);
 
+async function fromHTML(html: string, plain?: string) {
+  const header = ["From: " + seller, "To: " + owner, "Subject: Reply", "MIME-Version: 1.0"];
+  const parts = plain ? ['Content-Type: multipart/alternative; boundary="parts"', "",
+    "--parts", "Content-Type: text/plain", "", plain, "--parts", "Content-Type: text/html", "", html, "--parts--"]
+    : ["Content-Type: text/html", "", html];
+  return importMail(new TextEncoder().encode([...header, ...parts].join("\r\n")).buffer, owner);
+}
+
+it("keeps a presentation hold separate from the text through filing, duplicate checks and restore", async () => {
+  const line = "Stock AJ543. Out the door $32,300.";
+  const banner = '<img src="https://dealer.example/banner" alt="Add $500">';
+  const ordinary = await fromHTML("<p>" + line + "</p>");
+  const accepted = capture(base, [ordinary]).plan;
+  expect(JSON.parse(backup(accepted)).version).toBe(10);
+  for (const [markup, warning] of [
+    ["<s>" + line + "</s>", "struck"],
+    ["<del>" + line + "</del>", "struck"],
+    ["<strike>" + line + "</strike>", "struck"],
+    ['<span style="TEXT-DECORATION-LINE: line-through">' + line + "</span>", "struck"],
+    ["<p>" + line + "</p>" + banner, "image"],
+    [line + "<p>[image: price needs our dealer financing]</p>", "image"],
+    ["<s>" + line + "</s>" + banner, "both"],
+  ] as const) {
+    const mail = await fromHTML(markup, line);
+    expect(mail.htmlWarning, markup).toBe(warning);
+    expect(mail.body).toBe(line);
+    const received = capture(accepted, [mail]);
+    expect(received.duplicates).toBe(0);
+    const copy = backup(received.plan);
+    expect(JSON.parse(copy).version).toBe(11);
+    expect(copy).not.toMatch(/banner|Add \$500/);
+    const restored = readBackup(copy);
+    const thread = getThread(restored, "car");
+    expect(pending(thread)?.htmlWarning).toBe(warning);
+    expect(holdPrice(restored, "car")).toBe(true);
+    expect(readingQuery(restored, thread, "2026-12-30").enabled).toBe(false);
+    expect(sendBlock(restored, thread)).toMatch(/original email/);
+    expect(() => checkVersions(restored, "car", mail.id)).toThrow();
+  }
+});
+
+it("keeps a warning on an unmatched reply even when there are no matched messages", async () => {
+  const mail = await fromHTML("<p><s>Stock AJ543. Out the door $32,300</s></p>");
+  const flagged = capture(base, [{ ...mail, sender: "new@dealer.example" }]).plan;
+  const saved = backup(flagged);
+  expect(JSON.parse(saved).version).toBe(11);
+  const copy = readBackup(saved);
+  expect(copy.shopping?.held[0]?.message.htmlWarning).toBe("struck");
+  expect(holdPrice(copy, "car")).toBe(true);
+  const changed = JSON.parse(backup(capture(base, [mail]).plan));
+  changed.plan.shopping.threads[0].messages[0].decision = "applied";
+  expect(() => readBackup(JSON.stringify(changed))).toThrow();
+});
+
+it("a plain text mention cannot hide a term and a tiny blank tracking image cannot erase a price", async () => {
+  const text = "Stock AJ543. Image shown at delivery. Dealer financing required.";
+  const mail = await fromHTML(text + '<img src="https://dealer.example/track" width="1" height="1" alt="">');
+  expect(mail.htmlWarning).toBeUndefined();
+  expect(mail.body).toBe(text);
+  expect(JSON.stringify(mail)).not.toContain("dealer.example/track");
+});
+
 it("uses a wrapped reply header only when the entire excluded block consists of quotes", () => {
   const current = "Stock AJ543. This quote requires financing.";
   const history = "On Fri, 20 Nov 2026 at 10:55, Alex\n<buyer@shop.example> wrote:\n> Ask for a cash quote.\n>\n> Please.";

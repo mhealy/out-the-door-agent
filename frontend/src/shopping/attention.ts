@@ -100,6 +100,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (decision?.kind === "review") return "Review price";
   if (decision?.cashNeeded) return "Cash price needed";
   const mail = pending(thread);
+  if (mail?.htmlWarning) return "Check original email";
   if (mail && versionsPending(mail)) return "Check versions";
   if (mail && separatePrices(mail)) return "Check separate prices";
   if (mail?.attachments && !mail.fileReview) return "Check attachments";

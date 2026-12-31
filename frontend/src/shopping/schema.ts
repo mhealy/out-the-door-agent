@@ -43,6 +43,7 @@ export const incomingSchema = z.object({
   confirmationOf: z.uuid().optional(),
   versionsCheckedAt: z.iso.datetime().optional(),
   alternative: z.string().max(20_000).optional(),
+  htmlWarning: z.enum(["struck", "image", "both"]).optional(),
   attachments: z.number().int().min(0).max(200),
   fileKey: z.string().length(44).optional(),
   position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),
@@ -106,6 +107,7 @@ export const shoppingSchema = z.object({
       const text = record.fileReview?.text ?? "";
       characters += (record.alternative?.length ?? 0) + text.length;
       const cover = coverText(record);
+      if (record.htmlWarning && (record.decision === "applied" || record.versionsCheckedAt || record.fileReview)) return false;
       if (record.versionsCheckedAt && !cover || record.alternative && !record.versionsCheckedAt &&
         (record.fileReview || record.decision === "applied")) return false;
       if (record.fileReview?.lengths && (!fileSections(record) ||

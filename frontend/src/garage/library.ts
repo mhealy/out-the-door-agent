@@ -20,7 +20,7 @@ export type Recovery = { candidate: Plan | null; file: string | null };
 let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
 // A client that can't read a newer backup must not rewrite its fields in a
 // shared garage either. Upgrading closes older writers without moving records.
-const backupVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const backupVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 const garageVersion = Math.max(...backupVersions);
 
 function openGarage() {
@@ -130,7 +130,9 @@ export function backup(plan: Plan) {
     outcome && ["confirmed", "withdrawn", "sold"].includes(outcome.kind)));
   const twoPrices = items.some((item) => item.dealerOption || item.history.some((h) => h.dealerFinance)) ||
     plan.scenarios.some((scenario) => scenario.pairId);
-  const version: typeof backupVersions[number] = plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
+  const warnings = plan.shopping?.held.some(({ message }) => message.htmlWarning) ||
+    plan.shopping?.threads.some((thread) => thread.messages.some((m) => m.htmlWarning));
+  const version: typeof backupVersions[number] = warnings ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;

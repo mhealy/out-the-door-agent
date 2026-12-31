@@ -30,15 +30,15 @@ export function newestSection(body: string) {
   return null;
 }
 
-type Letter = { body: string; alternative?: string; versionsCheckedAt?: string };
+type Letter = { body: string; alternative?: string; versionsCheckedAt?: string; htmlWarning?: string };
 const lines = (text: string) => text.split("\n").map((s) => s.trim().replace(/[ \t]+/g, " "))
   .filter(Boolean).join("\n");
 
 // Never pick between conflicting figures or allow a shorter variant to
 // suppress conditions. An exact whole-line prefix is required. If both
 // histories differ, only a matching current section can be selected.
-export function versionCandidate({ body, alternative }: Letter) {
-  if (!alternative || !body.trim()) return;
+export function versionCandidate({ body, alternative, htmlWarning }: Letter) {
+  if (htmlWarning || !alternative || !body.trim()) return;
   const a = lines(body), b = lines(alternative);
   const top = newestSection(body);
   const other = newestSection(alternative);
@@ -52,5 +52,5 @@ export function coverText(mail: Letter) {
 }
 
 export function versionsPending(mail: Letter) {
-  return !!mail.alternative && !(mail.versionsCheckedAt && versionCandidate(mail));
+  return !!mail.htmlWarning || !!mail.alternative && !(mail.versionsCheckedAt && versionCandidate(mail));
 }

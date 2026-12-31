@@ -993,6 +993,44 @@ test("correct a missing fee on the original reply, recheck the evidence, then ex
   await expect(page.locator(".mail-event .mail-letter")).toHaveText(unfamiliarFee + "\n" + noConditions);
 });
 
+test("a crossed-out sheet and a picture pause a price without loading the picture", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  const quote = ["Stock QT-17. ZIP 85004.", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+    "Title and registration $175", "Out the door $32,400", "No required add-ons. No dealer financing or trade-in required."];
+  const url = "https://dealer.example/banner.jpg";
+  const requests: string[] = [];
+  await page.route(url, (route) => { requests.push(route.request().url()); return route.abort(); });
+  await click(page, "Add reply");
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "withdrawn.eml", mimeType: "message/rfc822", buffer: Buffer.from([
+      "From: QT-17@dealer.example", "To: buyer@inbox.example", "Subject: Revised", "MIME-Version: 1.0",
+      "Content-Type: text/html", "", "<p>We'll send a corrected sheet soon.</p><del>" + quote.join("<br>") + "</del>",
+      '<img src="' + url + '" alt="Finance here for this price">',
+    ].join("\r\n")),
+  });
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the original email");
+  await page.reload();
+  await expect(focus).toContainText("crossed out");
+  await expect(focus).toContainText("picture");
+  await expect(focus).toContainText("$32,400");
+  await expect(focus).not.toContainText("Finance here");
+  await expect(page.getByRole("button", { name: /^Review (price|follow-up)/ })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await expectAccessible(page);
+
+  await paste(page, quote.join("\n").replace("30,000", "31,000").replace("32,400", "33,400"));
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await expect(focus).toContainText("crossed out");
+  await focus.getByRole("checkbox").check();
+  await click(page, "Use latest reply");
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$33,400");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  expect(requests).toEqual([]);
+});
+
 test("a second salesperson mentioning the stock pauses the ranking even before the sender is verified", async ({ page }) => {
   await start(page);
   await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");

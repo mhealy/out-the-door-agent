@@ -22,7 +22,7 @@ function safeText(input: string) {
 
 export async function importMail(data: ArrayBuffer, owner: string, files?: FileBatch): Promise<IncomingMail> {
   if (data.byteLength > 8_000_000) throw new Error("Choose a saved email up to 8 MB or paste the reply.");
-  const { email, text, html } = await decodeMail(data, true);
+  const { email, text, html, htmlWarning } = await decodeMail(data, true);
   const headers = (key: string) => email.headers.filter((header) => header.key === key);
   const sender = email.from?.address ?? "";
   const replyTo = email.replyTo?.[0]?.address;
@@ -40,7 +40,7 @@ export async function importMail(data: ArrayBuffer, owner: string, files?: FileB
   const alternative = other && body.replace(/\s+/g, " ") !== other.replace(/\s+/g, " ")
     ? other : undefined;
   const parsed = incomingSchema.safeParse({
-    sender, subject, body, alternative, attachments: email.attachments.length, replyTo,
+    sender, subject, body, alternative, htmlWarning, attachments: email.attachments.length, replyTo,
     fileKey: email.attachments.length ? await fileKey(data) : undefined,
     ambiguous: ambiguous || undefined, messageId: messageId.data, inReplyTo: parent.data,
     id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending",

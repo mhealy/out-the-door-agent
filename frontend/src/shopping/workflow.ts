@@ -131,7 +131,7 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
   if (a.messageId && b.messageId && a.messageId !== b.messageId) return false;
   if (a.date && b.date && a.date !== b.date) return false;
   if (a.attachments && (!a.fileKey || a.fileKey !== b.fileKey)) return false;
-  return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative &&
+  return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative && a.htmlWarning === b.htmlWarning &&
     a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo &&
     a.inReplyTo === b.inReplyTo && a.ambiguous === b.ambiguous;
 }
@@ -401,6 +401,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (other) return "Check the reference to this car in the reply from " + other.dealer + ".";
   if (otherPrices(plan, thread).length) return "Check the other stock number in this conversation.";
   const incoming = pending(thread);
+  if (incoming?.htmlWarning) return "Check the original email for formatting or pictures before replying.";
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";
   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";

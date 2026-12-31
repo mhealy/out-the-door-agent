@@ -90,7 +90,7 @@ next action too, particularly opening the quote reader.
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
-  IndexedDB opens at the highest supported backup version (currently 10).
+  IndexedDB opens at the highest supported backup version (currently 11).
   An upgrade retains the original store, closes older connections and stops
   earlier tabs from silently dropping inboxes. Revisit both formats and the
   stored-field test when adding a field. Each purchase is read separately.
@@ -120,8 +120,9 @@ next action too, particularly opening the quote reader.
 - Backups use the earliest format that can represent the purchase. Basic
   offers use v1, correspondence v2, archive v3, classified follow-ups v4,
   price matches or earlier filings v5, pending reply checks v6, private replies
-  v7, linked financing prices, filings or estimates v8, inventory snapshots v9
-  and shopping inboxes v10. This includes archived offers. Readers reject
+  v7, linked financing prices, filings or estimates v8, inventory snapshots v9,
+  shopping inboxes v10 and inboxes with HTML presentation warnings v11.
+  This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.
 - `archive.ts` moves an intact listing between the active set and the private
   archive. Each set holds at most 25 listings, with unique offer IDs across
@@ -492,7 +493,7 @@ The UI rechecks once to draft and again to save. It never updates a previous
 offer on refresh. Imported listings use new local IDs. Conditional and
 unverified ad prices stay in the listing snapshot outside the quote payload.
 An inventory snapshot requires at least v9. If the purchase also has a
-shopping inbox, its backup uses v10. The [inventory guide](INVENTORY.md)
+shopping inbox, its backup uses at least v10. The [inventory guide](INVENTORY.md)
 describes the controls, assumptions and limitations.
 
 ## Guided agent

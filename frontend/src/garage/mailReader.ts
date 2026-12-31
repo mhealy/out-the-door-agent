@@ -10,12 +10,19 @@ const skip = new Set(["head", "script", "style", "template", "svg", "iframe", "n
 function plain(html: string) {
   const parts: string[] = [];
   let hidden = 0, quoted = 0;
+  let crossed = false, image = false;
   let marked = false;
   const newline = () => { parts.push("\n"); marked = false; };
   const parser = new Parser({
-    onopentag(name) {
+    onopentag(name, attrs) {
       if (skip.has(name)) hidden++;
       if (hidden) return;
+      // Never insert markers or attribute values into a seller's evidence.
+      // A blank tracking pixel does not carry a visible price.
+      if (["s", "strike", "del"].includes(name) ||
+        /\btext-decoration(?:-line)?\s*:[^;]*\bline-through\b/i.test(attrs.style ?? "")) crossed = true;
+      if (name === "img" && (attrs.width !== "1" || attrs.height !== "1" ||
+        attrs.alt?.trim() || attrs.title?.trim() || attrs["aria-label"]?.trim())) image = true;
       if (block.has(name)) newline();
       if (name === "blockquote") quoted++;
       if (name === "td" || name === "th") parts.push(" ");
@@ -35,7 +42,11 @@ function plain(html: string) {
     },
   }, { decodeEntities: true });
   parser.end(html);
-  return parts.join("").split(/\n+/).map((s) => s.trim()).filter(Boolean).join("\n");
+  const text = parts.join("").split(/\n+/).map((s) => s.trim()).filter(Boolean).join("\n");
+  // Some clients replace an inline picture with an explicit description.
+  image ||= /\[image\s*:/i.test(text);
+  const warning = crossed ? image ? "both" : "struck" : image ? "image" : undefined;
+  return { text, warning };
 }
 
 export async function decodeMail(data: ArrayBuffer, attachmentsOnly = false) {
@@ -47,11 +58,12 @@ export async function decodeMail(data: ArrayBuffer, attachmentsOnly = false) {
     throw new Error("This is an unsent draft. Choose a reply from the dealer instead.");
   }
   const text = email.text?.trim().replace(/\r\n?/g, "\n");
-  const html = email.html && plain(email.html);
+  const rendered = email.html ? plain(email.html) : undefined;
+  const html = rendered?.text;
   if (!email.headers.length || !(text || html || attachmentsOnly && email.attachments.length)) {
     throw new Error("No readable email body. If the quote is attached, open that file in Check a quote.");
   }
-  return { email, text, html };
+  return { email, text, html, htmlWarning: rendered?.warning };
 }
 
 export async function readEmail(data: ArrayBuffer) {

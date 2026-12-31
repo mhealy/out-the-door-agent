@@ -81,6 +81,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   if (concerns(box, thread).length) return { focus: "check", action: "Review held mail",
     detail: "Verify the sender and message independently before relying on this offer." };
   const mail = pending(thread);
+  if (mail?.htmlWarning) return { focus: "check", action: "Check original email",
+    detail: "Formatting or a picture could change the offer. Get a complete price in plain text." };
   if (mail && versionsPending(mail)) return { focus: "check", action: "Check email versions",
     detail: "The plain text and HTML versions differ. Check the complete terms." };
   if (mail && separatePrices(mail)) return { focus: "check", action: "Check separate prices",

@@ -3,7 +3,7 @@ import { expectAccessible, printedText } from "./inspection";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
-const count = (page: Page, i: number) => page.getByRole("spinbutton", { name: "Payment count " + i });
+const count = (page: Page, i: number) => page.getByRole("spinbutton", { name: "Payment count " + i, exact: true });
 const result = (page: Page) => page.getByRole("region", { name: "Contract findings" });
 const path = "**/buyer/finance/contract";
 
@@ -228,6 +228,28 @@ test("a balanced schedule far above the APR estimate prompts a lender question w
   expect(pdf).toContain("0.9% APR");
 });
 
+test("payment group keyboard entry follows additions and removals without editing an earlier count", async ({ page }) => {
+  await page.goto("/financing/contract");
+  await button(page, "Start blank").click();
+  const add = button(page, "Add payment group");
+  await count(page, 1).fill("9");
+  for (let i = 2; i <= 12; i++) {
+    await add.press("Enter");
+    await expect(count(page, i)).toBeFocused();
+    await page.keyboard.type(String(i));
+    await expect(count(page, i)).toHaveValue(String(i));
+  }
+  await expect(add).toHaveCount(0);
+  await button(page, "Remove payment group 12").press("Enter");
+  await expect(count(page, 11)).toBeFocused();
+  await expect(count(page, 11)).toHaveValue("11");
+  await expect(add).toBeVisible();
+  await button(page, "Remove payment group 2").press("Space");
+  await expect(count(page, 2)).toBeFocused();
+  await expect(count(page, 2)).toHaveValue("3");
+  await expect(count(page, 1)).toHaveValue("9");
+});
+
 test("a small final adjustment keeps the rate warning and a balloon makes the skipped check visible", async ({ page }) => {
   await page.goto("/financing/contract");
   await button(page, "Start blank").click();
@@ -241,7 +263,10 @@ test("a small final adjustment keeps the rate warning and a balloon makes the sk
   await count(page, 1).fill("59");
   await field(page, "Payment amount 1").fill("650");
   await button(page, "Add payment group").click();
-  await count(page, 2).fill("1");
+  await expect(count(page, 2)).toBeFocused();
+  await page.keyboard.type("1");
+  await expect(count(page, 1)).toHaveValue("59");
+  await expect(count(page, 2)).toHaveValue("1");
   const summary = result(page).locator(".contract-summary");
   for (const last of [648, 2200]) {
     await field(page, "Payment amount 2").fill(String(last));

@@ -1,3 +1,4 @@
+import { contactRequest, pendingRestriction } from "./restrictions";
 import { contactLimit, openSubmission } from "./contactLimits";
 import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
 import { separatePrices } from "./fileSections";
@@ -145,28 +146,6 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
     a.inReplyTo === b.inReplyTo && a.ambiguous === b.ambiguous;
 }
 
-// Act only on an explicit instruction. A footer offering an unsubscribe
-// link, a quoted line or a request to stop *calling* isn't an email opt-out.
-const stopContact = /^(?:do not|don't|never) (?:e-?mail|contact|message|reach out to) (?:me|us|this address)\b(?! (?:by|on|at|via|over|using) (?:my |the )?(?:phone|cell|text|sms|number))/i;
-const stopSending = /^stop (?:e-?mailing|contacting|messaging|sending (?:me |us )?(?:e-?mails?|messages?)(?: to)?) (?:me|us|this address)\b/i;
-const removeContact = /^(?:unsubscribe (?:me|us)|(?:remove|take) (?:me|us) (?:from|off) (?:your|the|this) (?:(?:mailing|e-?mail|contact) )?list)\b/i;
-const directStop = /^(?:stop|no more (?:e-?mails?|messages?)|stop sending (?:me |us )?(?:e-?mails?|messages?))(?:,? please)?$/i;
-
-function requestsStop(mail: IncomingMail) {
-  for (const part of [mail.subject, mail.body, mail.alternative ?? "", mail.fileReview?.text ?? ""]) {
-    for (const raw of part.split("\n")) {
-      const line = raw.trim().replaceAll("’", "'").replace(/[ \t]+/g, " ");
-      if (/^on .{1,180} wrote:$|^-{2,}\s*original message/i.test(line)) break;
-      if (line.startsWith(">")) continue;
-      for (const sentence of line.split(/[.!?;]+(?:\s+|$)/)) {
-        const words = sentence.replace(/^(?:re:\s*)?(?:please,? )?/i, "").trim();
-        if (stopContact.test(words) || stopSending.test(words) || removeContact.test(words) || directStop.test(words)) return true;
-      }
-    }
-  }
-  return false;
-}
-
 // A new reply or new evidence invalidates a proposed email, even if its
 // source ID stays the same. Preserve just the buyer's wording for reference.
 export function retireDraft(thread: Thread, closed = thread.closed) {
@@ -182,8 +161,11 @@ export function forgetDraftText(plan: Plan, id: string) {
 }
 
 function addMail(thread: Thread, mail: IncomingMail) {
+  const request = contactRequest(mail);
+  // Both the batch duplicate check and the conversation use this detached copy.
+  if (request === "pause") mail.contactPause = true;
   thread.messages.unshift(mail);
-  if (requestsStop(mail)) {
+  if (request === "stop") {
     thread.closed = true;
     thread.optedOut = true;
   }
@@ -201,6 +183,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     delete mail.priceChecks;
     delete mail.matchedAt;
     delete mail.confirmationOf;
+    delete mail.contactPause;
     delete mail.earlierCheckedAt;
     delete mail.versionsCheckedAt;
     delete mail.fileReview;
@@ -312,7 +295,9 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
   const fileReview = { at: now(), text, ...(parts && { lengths: parts.map((part) => part.length) }) };
   const next = { ...mail, fileReview, earlierCheckedAt: undefined,
     priceChecks: mail.priceChecks?.map((item) => ({ ...item, reviewed: false })) };
-  const optedOut = requestsStop(next);
+  const request = contactRequest(next);
+  if (request === "pause") next.contactPause = true;
+  const optedOut = request === "stop";
   // A reviewed file cannot open another route or buy another round of mail.
   return changeThread(plan, id, {
     messages: thread.messages.map((item) => item.id === source ? next : item),
@@ -437,6 +422,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   const box = mailbox(plan);
   if (thread.optedOut) return "The dealer asked for no more emails. Outreach is closed.";
   if (thread.closed || thread.withdrawn) return "Contact with this dealer has ended.";
+  if (pendingRestriction(thread)) return "Contact paused. Review the dealer’s limits before writing.";
   if (box.phase !== "active") return box.phase === "paused" ? "Outreach is paused." : "Outreach has ended.";
   const car = matchingCar(plan, thread);
   if (!car) return "The saved car or dealer has changed. Check the original listing.";
@@ -550,6 +536,22 @@ export function resume(plan: Plan) {
 
 export function stop(plan: Plan) {
   return changeBox(plan, { phase: "stopped", threads: mailbox(plan).threads.map((t) => ({ ...t, draft: undefined, previousDraft: undefined })) });
+}
+
+// Clear only the instruction the buyer actually reviewed. No price,
+// message decision, approval or other restriction changes with it.
+export function resumeContact(plan: Plan, id: string, source: string) {
+  const thread = getThread(plan, id);
+  const box = mailbox(plan);
+  const mail = pendingRestriction(thread);
+  if (!mail || mail.id !== source || thread.closed || thread.optedOut || thread.readOnly || thread.withdrawn ||
+    box.phase !== "active" || !matchingCar(plan, thread) || unresolved(thread) || uncheckedMail(box) ||
+    !["connected", "manual"].includes(box.mode)) {
+    throw new Error("Reopen this conversation to check its current contact restrictions.");
+  }
+  return changeThread(plan, id, {
+    messages: thread.messages.map((m) => m !== mail ? m : { ...mail, contactPause: undefined }),
+  });
 }
 
 export function closeSeller(plan: Plan, id: string) {

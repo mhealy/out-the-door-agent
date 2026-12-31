@@ -59,7 +59,7 @@ it("pins the stored field sets to their writer version", () => {
     "addons charges claimed_otd expires_on reviewed selling_price source terms",
     "address checkedAt cursor held mode more phase threads zip",
     "advertised_price id quote reference",
-    "alternative ambiguous attachments autoReply body byHand confirmationOf date decision earlierCheckedAt fileKey fileReview htmlWarning id inReplyTo large matchedAt messageId position priceChecks receivedAt replyTo sender subject versionsCheckedAt",
+    "alternative ambiguous attachments autoReply body byHand confirmationOf contactPause date decision earlierCheckedAt fileKey fileReview htmlWarning id inReplyTo large matchedAt messageId position priceChecks receivedAt replyTo sender subject versionsCheckedAt",
     "amount kind name",
     "apr down extra months price trade_payoff trade_value",
     "archive budget contactLimits id listings location name outreach revision scenarios shopping updated",

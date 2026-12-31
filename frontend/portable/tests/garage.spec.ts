@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { omittedPrice } from "../../e2e/restoredPrice";
+import { omittedPrice, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -736,5 +736,11 @@ test("saved stock and color searches work with only a local purchase copy", asyn
   await search.fill("grey");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Gray");
+  await verify();
+});
+
+test("a stopped email leaves a private contact restriction when restoring without the inbox", async ({ page }) => {
+  const verify = await openFile(page);
+  await restoreStopped(page, true);
   await verify();
 });

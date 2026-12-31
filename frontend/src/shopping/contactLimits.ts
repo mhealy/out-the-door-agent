@@ -24,7 +24,8 @@ export function contactLimit(plan: Plan, address: string) {
 
 export function removedLimit(thread: Thread) {
   if (thread.closed || thread.optedOut || thread.withdrawn) return "stopped";
-  if (thread.readOnly || thread.garageCount || openSubmission(thread) || submitted(thread).length) return "limited";
+  if (thread.readOnly || thread.garageCount || openSubmission(thread) || submitted(thread).length ||
+    thread.messages.some((m) => m.contactPause)) return "limited";
 }
 
 // Keep only addresses with an actual restriction. Never evict an earlier

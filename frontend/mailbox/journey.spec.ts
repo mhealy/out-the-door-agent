@@ -296,6 +296,33 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await dialog(phone).getByRole("checkbox", { name: /same worksheet/ }).check();
   await button(phone, "Add to Compare").click();
   await expect(phone.locator(".mail-comparison")).toContainText("$29,300");
+  // The address remains pinned to its earlier submission. Closing a new
+  // listing for West must close both IDs and leave the other dealers usable.
+  await phone.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  await phone.getByRole("button", { name: /^Review West/ }).click();
+  await button(phone, "Remove offer").click();
+  await expect(dialog(phone)).toContainText("review only");
+  await dialog(phone).getByRole("button", { name: "Remove offer" }).click();
+  await expect(dialog(phone)).toHaveCount(0);
+  await phone.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Shopping inbox" }).click();
+  await add(phone, "West", "CC446");
+  await unlock(phone);
+  await expect(thread(phone, "West")).toContainText("Review only");
+  await expect(button(phone, "Review request")).toHaveCount(0);
+  await button(phone, "Add reply").click();
+  await dialog(phone).getByLabel("Dealer reply", { exact: true }).fill("Please stop emailing us.");
+  const closed = phone.waitForResponse((response) => response.url().endsWith("/shopping/control"));
+  await button(phone, "Save reply").click();
+  const result = await closed;
+  expect(result.ok()).toBe(true);
+  expect((await result.json()).closed).toHaveLength(2);
+  await expect(thread(phone, "West")).toContainText("Contact stopped");
+  await phone.reload();
+  await unlock(phone);
+  await button(phone, "Check mail").click();
+  await expect(button(phone, "Check mail")).toBeEnabled();
+  await expect(thread(phone, "Birch")).toContainText("Price saved");
+  await expect(thread(phone, "West")).toContainText("Contact stopped");
   await button(phone, "Pause outreach").click();
   await expect(button(phone, "Resume outreach")).toBeVisible();
   await button(phone, "End outreach").click();

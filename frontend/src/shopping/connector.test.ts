@@ -432,3 +432,17 @@ it("never submits if local storage conflicts and never trusts another action’s
   const next = await api.submit(plan, preview, async (p) => p);
   expect(getThread(next, id).outgoing[0].status).toBe("unknown");
 });
+
+it("keeps a temporary contact limit local and blocks preparation without sending a permanent server stop", async () => {
+  const plan = capture(setup(), [{
+    id: crypto.randomUUID(), sender: seller, subject: "West Motors", body: "Don't email us until Monday.",
+    attachments: 0, receivedAt: new Date().toISOString(), decision: "pending",
+  }]).plan;
+  const current = { address: owner, send_enabled: true, phase: "active" as const, closed: [], receipts: [] };
+  const mock = vi.fn();
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  expect(await api.syncStops(plan, current)).toEqual(current);
+  await expect(api.prepare(plan, id, draftFor(plan, id))).rejects.toThrow(/Contact paused/);
+  expect(mock).not.toHaveBeenCalled();
+});

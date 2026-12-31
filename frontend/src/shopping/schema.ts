@@ -39,6 +39,7 @@ export const incomingSchema = z.object({
   // Only the earlier worksheet supplies amounts. Keep the confirming
   // reply linked to that exact message across reload and restore.
   confirmationOf: z.uuid().optional(),
+  contactPause: z.literal(true).optional(),
   versionsCheckedAt: z.iso.datetime().optional(),
   alternative: z.string().max(20_000).optional(),
   htmlWarning: z.enum(["struck", "image", "both"]).optional(),

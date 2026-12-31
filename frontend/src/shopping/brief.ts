@@ -1,4 +1,5 @@
 import { requiredProducts, taxReversal } from "../garage/decision";
+import { pendingRestriction } from "./restrictions";
 import { waitingInGarage } from "../garage/outreach";
 import type { Plan } from "../garage/model";
 import { dateText, dateTimeText, money } from "../garage/ui";
@@ -81,6 +82,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     return pending(thread) ? { focus: "check", action, detail: "Check the latest terms. No further outreach." } :
       { focus: "closed", action, detail: "No further outreach." };
   }
+  if (pendingRestriction(thread)) return { focus: "check", action: "Contact paused",
+    detail: "Review the dealer’s limits in the inbox. Nothing resumes automatically." };
   if (uncheckedMail(box)) return { focus: "check", action: "Check remaining mail",
     detail: "Finish checking the original mailbox before relying on this price." };
   if (otherConversation(plan, thread)) return { focus: "check", action: "Check stock number",

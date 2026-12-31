@@ -105,3 +105,50 @@ export async function omittedPrice(page: Page, version: number, offline: boolean
   await expect(difference).toContainText("$500 less at East");
   await expect(page.getByRole("region", { name: "Missing dealer update" })).toHaveCount(0);
 }
+
+export async function restoreStopped(page: Page, offline: boolean) {
+  const original = JSON.parse(revisedPrice(10));
+  const seller = original.plan.shopping.threads[0];
+  seller.messages = [];
+  seller.closed = true;
+  const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+  const modal = page.getByRole("dialog").last();
+  await button(offline ? "My garage" : "Restore a backup").click();
+  await modal.locator("input[type=file]").setInputFiles({
+    name: "stopped.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(original)),
+  });
+  await modal.getByRole("checkbox", { name: /Include shopping inbox/ }).uncheck();
+  await expect(modal).toContainText("Keep contact stopped for West");
+  await expect(modal).toContainText("match a guessed email address");
+  await button("Restore a copy").click();
+  const west = page.getByRole("button", { name: /^Review West/ });
+  await expect(west).toContainText("Review only");
+  await west.click();
+  await expect(modal.getByRole("button", { name: /Draft message|Resume draft|Request quote/ })).toHaveCount(0);
+  await modal.getByRole("button", { name: "Close", exact: true }).click();
+  const download = page.waitForEvent("download");
+  if (offline) await button("Save copy").click();
+  else {
+    await button("My garage").click();
+    await modal.getByRole("button", { name: /^Download backup for / }).first().click();
+  }
+  const file = await readFile(await (await download).path(), "utf8");
+  expect(file).not.toMatch(/@|Private revision/);
+  const { version, plan } = JSON.parse(file);
+  expect(version).toBe(12);
+  expect(plan.shopping).toBeUndefined();
+  expect(plan.contactLimits.stopped).toHaveLength(1);
+  if (offline) return;
+  await page.reload();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Shopping inbox" }).click();
+  await page.getByLabel("Shopping email", { exact: true }).fill("buyer@shopping.example");
+  await page.getByLabel("Registration ZIP", { exact: true }).fill("85004");
+  await button("Start shopping inbox").click();
+  await button("Add dealer").click();
+  await modal.getByLabel("Choose a car").selectOption("East");
+  await modal.getByLabel("Dealer email", { exact: true }).fill(seller.recipient);
+  await expect(modal).toContainText("Contact stopped for this address.");
+  await button("Save contact").click();
+  await expect(page.locator(".mail-thread")).toContainText("Contact stopped");
+  await expect(page.getByRole("button", { name: /Review request|Review price update request/ })).toHaveCount(0);
+}

@@ -48,6 +48,16 @@ A lost acknowledgement stays unresolved until receipt reconciliation or
 explicit provider verification. See [setup, limits and recovery](SHOPPING_INBOX.md).
 No agent or model can access the connector through the assistant tools.
 
+The dedicated server pins one contact per address within a purchase.
+Stopping that address through a re-added car closes the original reservation
+and the new listing without reassigning either or resetting receipts. A
+temporary contact instruction waits on the specific browser message. It
+cannot authorize an address change, price decision or submission. The garage
+respects these controls and shares the three-message limit. A buyer-recorded
+garage message counts without becoming proof of delivery. If the buyer removes
+a restricted conversation, the browser retains a salted address match in
+that purchase and its backups, as described in [contact restrictions](SHOPPING_INBOX.md#contact-restrictions-and-removal).
+
 ## Personal garage
 
 React Router handles `/`, `/compare`, `/financing`, `/financing/discount`,
@@ -123,7 +133,7 @@ next action too, particularly opening the quote reader.
   v7, linked financing prices, filings or estimates v8, inventory snapshots v9,
   shopping inboxes v10 and inboxes with quoted history, HTML warnings or
   an automatic reply indicator v11. Per-car message decisions, missing-update
-  holds and saved loan sources require v12. The browser database version is
+  holds, contact restrictions and saved loan sources require v12. The browser database version is
   the highest supported backup version, including for a simple purchase.
   This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.

@@ -25,6 +25,8 @@ import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { quotedHold } from "./replyHistory";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
+import { ContactPause } from "./ContactPause";
+import { pendingRestriction } from "./restrictions";
 import { SetAside } from "./SetAside";
 import { PriceNotices } from "./PriceNotices";
 import { PriceReview } from "./PriceReview";
@@ -145,7 +147,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
     {mail.versionsCheckedAt && <p className="hint">Email versions checked by you</p>}
     {mail.matchedAt && <p className="hint">Filed by you from <b>{mail.sender}</b>. The saved dealer address is unchanged.</p>}
     <div>
-      <h3>{result.title}</h3>
+      <h3>{result.kind === "clarify" && !action && /^Ask /.test(result.title) ? "Check the current price" : result.title}</h3>
       {ready && reading.confirmation && <blockquote className="quote-text">{reading.confirmation.answer}</blockquote>}
       {showAmount && !reading.check.written_lines && reading.quote.claimed_otd && <div className="mail-amount">
         <strong>{money(reading.quote.claimed_otd)}</strong>
@@ -245,6 +247,7 @@ export function Conversation(props: Props) {
     <p>A reply here mentions another car. Verify which car it’s about and save changes to the right offer first.</p>
   </div> : null;
   const restricted = thread.closed || thread.readOnly || box.phase !== "active";
+  const pause = !restricted && pendingRestriction(thread);
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
   const logged = waitingInGarage(current, thread);
@@ -287,16 +290,18 @@ export function Conversation(props: Props) {
       </button>}
     </header>
     {locked && <div className="mail-warning">Mail is locked. <button className="text-btn" onClick={props.unlock}>Unlock inbox</button></div>}
+    {pause && <ContactPause key={pause.id + plan.revision} plan={plan} mail={pause} thread={thread}
+      disabled={wait || locked || !current || !!unresolved(thread) || needsCheck} save={save}/>}
     {restricted && !thread.withdrawn && <div className="mail-warning">
       <strong>{thread.closed ? "Contact stopped" : thread.readOnly ? "Review only" :
-        box.phase === "paused" ? "Outreach paused" : "Outreach ended"}</strong>
+        box.phase === "paused" ? "Outreach paused" : "This purchase is closed"}</strong>
       {" "}{block}
     </div>}
     {unresolved(thread) && <VerifySubmission {...props}/>}
     {current && !thread.withdrawn && <PriceNotices key={plan.revision} plan={plan} car={current} save={save} disabled={wait}/>}
     {alsoOnHold}
-    {failed && !restricted && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
-    {cancelled && !restricted && <div className="mail-warning">
+    {failed && !restricted && !pause && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
+    {cancelled && !restricted && !pause && <div className="mail-warning">
       The server cancelled the last approval before submission. {needsCheck
         ? "Check mail before reviewing a new draft." : "Review the latest terms before writing again."}
     </div>}
@@ -395,7 +400,7 @@ export function Conversation(props: Props) {
           : "This reply no longer matches a verified current cash quote. Check the latest terms and dates in Compare."}</p>
         {previous && <Link className="text-btn" to={"/compare?plan=" + plan.id}>Check in Compare <ArrowRight/></Link>}
         {compose}
-      </section> : restricted ? null : logged || current.draft ? <section className="mail-focus stack">
+      </section> : restricted || pause ? null : logged || current.draft ? <section className="mail-focus stack">
         <span className="mail-eyebrow"><MailPlus size={16}/>{logged ? "Recorded in My garage" : "Draft in My garage"}</span>
         <h3>{logged ? "Waiting for a reply" : "Review your earlier draft"}</h3>
         <p>{logged ? "Add the dealer’s answer here when it arrives." : "Check the saved draft before writing again."}</p>
@@ -413,8 +418,8 @@ export function Conversation(props: Props) {
       </section>}
     {mail?.fileReview && !filesPending(mail) && fileButton}
     {mail && linked}
-    {block && !restricted && !logged && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
-    {declined(thread) && !restricted && <button disabled={wait} className="text-btn" onClick={() =>
+    {block && !restricted && !pause && !logged && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+    {declined(thread) && !restricted && !pause && <button disabled={wait} className="text-btn" onClick={() =>
       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
     {error && <Alert>{error}</Alert>}
     <div className="mail-foot">
@@ -423,12 +428,12 @@ export function Conversation(props: Props) {
         <button disabled={wait || locked} className="text-btn" onClick={() => props.end(false)}><Ban/>Stop seller</button>}
       {props.next && <button className="text-btn" onClick={props.next}>{props.nextReview ? "Next decision" : "Next dealer"}<ArrowRight/></button>}
     </div>
-    <EarlierDraft thread={thread} busy={wait} remove={() => {
+    {!pause && <EarlierDraft thread={thread} busy={wait} remove={() => {
       if (window.confirm("Delete the earlier draft text from this purchase?")) void run(async () => {
         await save(forgetDraftText(plan, id));
         notice("Earlier draft deleted.");
       });
-    }}/>
+    }}/> }
     {current && !thread.withdrawn && thread.messages[0]?.decision === "ignored" && <div className="mail-prior">
       <p className="hint">You set aside the latest reply from {thread.messages[0].sender}.</p>
       <button className="text-btn" disabled={wait} onClick={() => void run(async () => {

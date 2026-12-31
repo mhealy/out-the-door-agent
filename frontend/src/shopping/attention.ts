@@ -7,6 +7,7 @@ import type { Entry } from "../garage/workspace";
 import { checkTiming, decide, evidence, namesStock, replyBody, type Decision, type Reading, type Timing } from "./review";
 import { quotedHold, topReply } from "./replyHistory";
 import { separatePrices } from "./fileSections";
+import { pendingRestriction } from "./restrictions";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
@@ -89,6 +90,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (!matchingCar(plan, thread)) return "Check listing";
   if (thread.optedOut || thread.closed) return "Contact stopped";
   if (thread.readOnly) return "Review only";
+  if (pendingRestriction(thread)) return "Contact paused";
   const box = mailbox(plan);
   if (uncheckedMail(box)) return "Check remaining mail";
   if (concerns(box, thread).length) return "Review held mail";
@@ -124,7 +126,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
 
 export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
   const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
-  return !!unresolved(thread) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
+  return !!unresolved(thread) || !!(!thread.closed && !thread.readOnly && pendingRestriction(thread)) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
     (otherConversation(plan, thread) || quotedHold(thread, mailbox(plan).address) || (pending(thread) || timed) && !awaiting(thread)));
 }
 

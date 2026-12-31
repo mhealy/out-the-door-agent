@@ -6,6 +6,7 @@ import {
   MailPlus, Pause, Play, Plus, RefreshCw, ShieldCheck, Square, Unplug, X,
 } from "lucide-react";
 import { Alert, dateTimeText, Modal, money } from "../garage/ui";
+import { pendingRestriction } from "./restrictions";
 import { waitingInGarage } from "../garage/outreach";
 import type { Listing, Plan } from "../garage/model";
 import type { Report } from "../garage/api";
@@ -42,7 +43,7 @@ function DealerButton({ thread, plan, active, open, decision, error, summary }: 
   summary: CashSummary;
   thread: Thread; plan: Plan; active: boolean; open: () => void; decision?: Decision; error: boolean;
 }) {
-  const status = error && !thread.closed && !thread.readOnly ? "Retry check" : sellerStatus(plan, thread, decision, summary);
+  const status = error && !thread.closed && !thread.readOnly && !pendingRestriction(thread) ? "Retry check" : sellerStatus(plan, thread, decision, summary);
   const name = thread.dealer.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const color = thread.dealer.charCodeAt(0) % 4;
   const flag = needsAttention(plan, thread, summary);
@@ -151,7 +152,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const { error, setError, run, busy } = useMailTask();
   const held = actionableHolds(box);
   const attention = threads.filter((t) => needsAttention(plan, t, summary)).length;
-  const waiting = threads.filter((t) => !t.closed && !t.readOnly && matchingCar(plan, t) &&
+  const waiting = threads.filter((t) => !t.closed && !t.readOnly && !pendingRestriction(t) && matchingCar(plan, t) &&
     (awaiting(t) || waitingInGarage(matchingCar(plan, t), t))).length;
   const drafts = draftQueue(plan, readings.map(({ reading }) => reading));
   const canAdd = !practice && box.phase === "active" && threads.length < 25 &&

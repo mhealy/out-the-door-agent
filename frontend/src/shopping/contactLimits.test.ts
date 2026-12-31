@@ -7,11 +7,12 @@ import { restoreSelection } from "../garage/privacy";
 import { canCorrectEmail, correctEmail } from "./addresses";
 import { draftQueue, sellerStatus } from "./attention";
 import { withControls } from "./connector";
+import { garageBlock } from "../garage/outreach";
 import { pasteMail } from "./email";
 import { prepareContacts } from "./shortlist";
 import {
   addContact, beginShopping, capture, closeSeller, draftFor, getThread, logOutgoing, pause,
-  recordDraft, resume, sendBlock, stop, updateReceipt,
+  markAside, recordDraft, resume, resumeContact, reviewFiles, sendBlock, stop, updateReceipt,
 } from "./workflow";
 
 const west = "west@dealer.example";
@@ -164,4 +165,81 @@ it("acknowledges a garage request before adding an inbox, even on an older file"
     expect(() => send(plan, "AA17")).toThrow();
     expect(draftQueue(plan, [])).toEqual([]);
   }
+});
+
+it("holds qualified instructions for a buyer, including time, topic, address and exceptions", () => {
+  for (const line of [
+    "Please do not contact me until Monday, I am off.", "Please stop emailing me for a week.",
+    "Don’t email us before 10 am.", "Please don't contact me on Saturdays.",
+    "Do not contact me about trades.", "Please do not email me regarding your card number.",
+    "Please do not email me at this address, use another@dealer.example instead.",
+    "Do not contact us unless you have a stock number.", "Do not contact us if you need financing.",
+    "Please do not contact me while I'm out.", "Don't email me with your Social Security number.",
+    "No more emails until next week.", "Stop contacting me for now.",
+    "Please do not email me\nuntil next Monday.",
+  ]) {
+    const current = setup();
+    const saved = recordDraft(current, "AA17", draftFor(current, "AA17"));
+    const mail = pasteMail(west, line);
+    const plan = capture(saved, [mail]).plan;
+    const thread = getThread(plan, "AA17");
+    expect(thread.closed, line).toBe(false);
+    expect(thread.draft, line).toBeUndefined();
+    expect(sellerStatus(plan, thread), line).toBe("Contact paused");
+    expect(garageBlock(plan, plan.listings[0]), line).toBe("Contact paused");
+    expect(sendBlock(plan, thread), line).toContain("Contact paused");
+    expect(() => send(plan, "AA17"), line).toThrow();
+    const aside = readBackup(backup(markAside(plan, "AA17", mail.id)));
+    expect(draftQueue(aside, []), line).toEqual([]);
+    expect(() => send(aside, "AA17"), line).toThrow();
+    expect(() => send(readd(removeOffer(aside, "AA17")), "AA19"), line).toThrow();
+    const opened = resumeContact(aside, "AA17", mail.id);
+    expect(sendBlock(opened, getThread(opened, "AA17")), line).toBe("");
+    expect(getThread(opened, "AA17").outgoing).toEqual([]);
+    expect(() => resumeContact(opened, "AA17", mail.id)).toThrow();
+  }
+});
+
+it("retains every contact pause through newer mail and requires a decision for each original", () => {
+  const one = pasteMail(west, "Please do not contact me about financing.");
+  const two = pasteMail(west, "Please do not email me today.");
+  const duplicate = capture(setup(), [one, { ...one, id: crypto.randomUUID() }]);
+  expect(duplicate).toMatchObject({ added: 1, duplicates: 1 });
+  const added = capture(setup(), [one, two, pasteMail(west, "My manager is back.")]).plan;
+  const held = readBackup(backup(added));
+  expect(JSON.parse(backup(added)).version).toBe(12);
+  expect(() => resumeContact(held, "AA17", one.id)).toThrow();
+  expect(() => resumeContact(pause(held), "AA17", two.id)).toThrow();
+  expect(() => resumeContact(closeSeller(held, "AA17"), "AA17", two.id)).toThrow();
+  const earlier = resumeContact(held, "AA17", two.id);
+  expect(sendBlock(earlier, getThread(earlier, "AA17"))).toContain("Contact paused");
+  const done = resumeContact(earlier, "AA17", one.id);
+  expect(sendBlock(done, getThread(done, "AA17"))).toContain("earlier replies");
+  expect(getThread(done, "AA17").messages.map((m) => m.decision)).toEqual(["pending", "pending", "pending"]);
+});
+
+it("a firm stop beats a qualification in another part, in checked attachment terms or on a later reply", () => {
+  const short = "Do not email me until Monday.";
+  for (const body of [
+    "Please do not contact me again about this car.", "Do not email me about this vehicle.",
+    "Never email us again.", "Please take me off your mailing list.", "Don't contact this address ever again.",
+    "Please stop contacting me.", "Do not contact us by phone or email.", "Stop emailing me about this quote.",
+  ]) {
+    const mail = { ...pasteMail(west, body), subject: short };
+    for (const plan of [
+      capture(setup(), [mail]).plan,
+      capture(setup(), [{ ...mail, body: short, alternative: body }]).plan,
+      capture(setup(), [pasteMail(west, short), pasteMail(west, body)]).plan,
+    ]) {
+      expect(getThread(plan, "AA17").optedOut, body).toBe(true);
+      expect(() => resumeContact(plan, "AA17", mail.id)).toThrow();
+    }
+  }
+  const file = { ...pasteMail(west, "See attached."), attachments: 1 };
+  const saved = capture(setup(), [file]).plan;
+  const checked = reviewFiles(saved, "AA17", file.id, short);
+  expect(getThread(checked, "AA17").closed).toBe(false);
+  expect(sendBlock(checked, getThread(checked, "AA17"))).toContain("Contact paused");
+  const final = reviewFiles(checked, "AA17", file.id, "Stop emailing us.");
+  expect(getThread(final, "AA17").optedOut).toBe(true);
 });

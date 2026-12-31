@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 
 import { portable } from "./edition";
+import { holdPrice } from "../shopping/schema";
 import type { Listing, Plan } from "./model";
 import { activeOption } from "./paymentOptions";
 import { PersonalDetails } from "./PersonalDetails";
@@ -74,6 +75,18 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
   </div>;
 }
 
+function OmittedMail({ source }: { source: Plan }) {
+  const threads = source.shopping?.threads ?? [];
+  const names = (rows: typeof threads) => rows.map((t) => t.dealer + " · " + t.reference).join(", ");
+  const held = names(threads.filter((t) => holdPrice(source, t.listingId)));
+  const stopped = names(threads.filter((t) => t.closed));
+  return <div role="status">
+    <p>This copy leaves out replies and contact stops. An older price may look current. Check the original before confirming a price or contacting anyone.</p>
+    {held && <p><strong>Check the original mail for {held}.</strong></p>}
+    {stopped && <p><strong>Keep contact stopped for {stopped}.</strong></p>}
+  </div>;
+}
+
 export default function RestoreCopy({ source, pending, onRestore, cancel }: Props) {
   const [expanded, toggle] = useState(false);
   const [edits, setEdits] = useState<ImportEdits>({ excluded: [], omitBudget: false, text: new Map() });
@@ -102,6 +115,7 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
           Quote text and history can still contain personal details.
           {edits.omitMail && " Prices without dealer text will need a new review."}</span>
       </label>}
+      {edits.omitMail && <OmittedMail source={source}/>}
     </div>
     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.
       Check names, addresses and other details yourself.</p>}

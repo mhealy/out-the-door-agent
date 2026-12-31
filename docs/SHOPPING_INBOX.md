@@ -211,7 +211,7 @@ The report lists the purchase ID, phase, number of closed contacts and receipt I
 1. Save any private copies you need, end outreach and resolve uncertain submissions with your provider. Record the exact purchase ID from `status`.
 2. Stop the application server. Disable `OTD_SHOPPING_ENABLED` and `OTD_SHOPPING_SEND_ENABLED`, keep the shopping address and database location configured, and revoke the app password at the provider.
 3. Only if you intend to delete this account's pairing, stops and submission history, run `python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` from the backend. For Compose use `docker compose -f docker-compose.yml -f docker-compose.mail.yml run --rm --no-deps backend python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` with the existing project and volume. This command refuses active pairings and unresolved submissions.
-4. Remove the remaining mailbox settings. Deleting these database rows does not wipe backups, local browser purchases, provider mail or copies received by others. Remove those separately where appropriate. Use a fresh address for a future purchase.
+4. Remove the remaining mailbox settings. The `erase` command deletes the active rows. Depending on the SQLite build and storage, address fingerprints can remain in unused database space. Treat the database and its journal files as private even after deletion. Backups, local browser purchases, provider mail and copies received by others remain. Remove them separately where appropriate. Use a fresh address for a future purchase.
 
 ## Verification
 

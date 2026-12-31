@@ -125,10 +125,11 @@ export function AddReply({ plan, close, save, thread, notice }: Omit<Props, "sav
   </Modal>;
 }
 
-export function batchText({ added, duplicates, held }: { added: number; duplicates: number; held: number }) {
+export function batchText({ added, duplicates, held }: { added: number; duplicates: number; held: number },
+  empty = "No new mail.") {
   const items = [added && (added === 1 ? "1 new reply" : added + " new replies"),
     held && held + " held for review", duplicates && (duplicates === 1 ? "1 duplicate skipped" : duplicates + " duplicates skipped")];
-  return items.filter(Boolean).join(" · ") || "No new mail.";
+  return items.filter(Boolean).join(" · ") || empty;
 }
 
 const heldReasons: Record<Held["reason"], string> = {

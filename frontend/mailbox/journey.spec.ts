@@ -56,7 +56,7 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await dialog(page).getByLabel("Private inbox key").fill(key);
   await button(page, "Pair mailbox").click();
   await button(page, "Check mail").click();
-  await expect(page.getByText("No new mail.", { exact: true })).toBeVisible();
+  await expect(page.getByText("No new mail. Only the Inbox was checked. Look in spam and other folders for missing replies.", { exact: true })).toBeVisible();
   await expect(button(page, "Edit shopping email")).toHaveCount(0);
   const edit = async (newAddress: string) => {
     await button(page, "Edit dealer email").click();

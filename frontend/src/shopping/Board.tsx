@@ -229,7 +229,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
           },
           progress: () => setRescan(false),
         });
-        const counts = batchText(result);
+        const counts = batchText(result, "No new mail. Only the Inbox was checked. Look in spam and other folders for missing replies.");
         reportNotice(result.more
           ? (result.added + result.held + result.duplicates ? counts + ". " : "") + "More mail to check."
           : counts);

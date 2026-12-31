@@ -632,7 +632,7 @@ test("a connected v10 backup keeps history offline and explains where to read it
       offer: { id: "west", reference: "QT-17", advertised_price: "28900", quote: null } }],
     shopping: { mode: "connected", address: "buyer@shop.example", zip: "85004", phase: "active", held: [],
       threads: [{ listingId: "west", recipient: message.sender, dealer: "West", vehicle: "Alder",
-        reference: "QT-17", closed: false, messages: [message], outgoing: [] }] },
+        reference: "QT-17", closed: true, messages: [message], outgoing: [] }] },
   };
   await button("My garage").click();
   await dialog.locator("input[type=file]").setInputFiles({
@@ -640,6 +640,13 @@ test("a connected v10 backup keeps history offline and explains where to read it
     buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 10, plan })),
   });
   await expect(dialog).toContainText("Open the backup in the server edition to read messages");
+  const mail = dialog.getByRole("checkbox", { name: /Include shopping inbox/ });
+  await mail.uncheck();
+  await expect(dialog).toContainText("Check the original mail for West · QT-17");
+  await expect(dialog).toContainText("Keep contact stopped for West · QT-17");
+  await expect(dialog).not.toContainText(message.body);
+  await mail.check();
+  await expect(dialog).not.toContainText("Keep contact stopped");
   await button("Restore a copy").click();
   await expect(page.getByRole("link", { name: "Shopping inbox" })).toHaveCount(0);
   const download = page.waitForEvent("download");

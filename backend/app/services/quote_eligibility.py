@@ -128,6 +128,15 @@ _PRIVATE_OFFER = re.compile(
     rf"(?:need|must have|must provide) (?:a |your )?(?:matching |valid )?{_OFFER} to qualify)\b",
     re.IGNORECASE,
 )
+# "Financed deals only" rules out cash but doesn't say which lender.
+# The dealer-loan path requires separate evidence of dealer financing.
+_FINANCED = r"financed (?:deals|purchases|transactions)"
+_FINANCED_ONLY = re.compile(
+    rf"\b(?:(?:(?:price|quote|total|offer) (?:is )?|(?:available|valid|good) )"
+    rf"(?:only (?:for|on) {_FINANCED}|(?:for|on) {_FINANCED} only)|"
+    rf"(?:^|(?<=[.!?;] )){_FINANCED} only)\b",
+    re.IGNORECASE,
+)
 _DECLINED = re.compile(
     r"\b(?:no|without|not) (?:(?:a|any|special|valid|matching|private) ){0,2}$",
     re.IGNORECASE,
@@ -135,10 +144,12 @@ _DECLINED = re.compile(
 
 
 def personal_price(text: str) -> tuple[CostTopic, re.Match[str]] | None:
-    for pattern in (_MEMBERSHIP, _PRIVATE_OFFER):
+    for pattern, topic in (
+        (_MEMBERSHIP, "membership"),
+        (_PRIVATE_OFFER, "private_offer"),
+        (_FINANCED_ONLY, "lender"),
+    ):
         for match in pattern.finditer(text):
             if not _DECLINED.search(text[max(0, match.start() - 36) : match.start()]):
-                return (
-                    "membership" if pattern is _MEMBERSHIP else "private_offer"
-                ), match
+                return topic, match
     return None

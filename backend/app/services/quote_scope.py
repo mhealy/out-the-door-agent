@@ -15,6 +15,12 @@ _OBJECT = rf"(?:(?:(?:a|an|this|the|that|your|our|previous|earlier|original|requ
 # a loan or the service desk may still need to approve an appointment.
 _TERMS = r"(?:prices?|offers?|quotes?|deals?|totals?|otd|worksheet|figures?|numbers?)"
 _NOT_YET = r"(?:has|have|had)(?:n't| not) (?:yet )?"
+# A complete present-tense description of what's included doesn't say
+# someone bought it. Keep looking for a real sale elsewhere in the reply.
+_DESCRIPTION = (
+    r"(?<=\bis sold) (?:with (?:a (?:full |factory )?warranty|(?:two|2) keys)|"
+    r"new|subject to prior sale)(?=[.!?;]|$)"
+)
 _REFUSAL = re.compile(
     rf"\b(?:(?:can(?:not|'t| not| no longer)|won't|will not|unable to|couldn't|not able to|didn't|did not) "
     rf"(?:do|take|match|accept|honou?r|offer|sell|approve|agree to) {_OBJECT}|"
@@ -26,7 +32,7 @@ _REFUSAL = re.compile(
     r"(?:rejected|declined|withdrawn|revoked|off the table|no longer (?:available|valid|good)|"
     r"not (?:valid|available|approved)|(?:falls |is )?below (?:our |my )?cost)|"
     rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE}|"
-    r"(?:it(?:'s| is| has| was)|that one(?:'s| is| has| was)) (?:already )?(?:been )?sold\b(?! as[ -]is)|"
+    rf"(?:it(?:'s| is| has| was)|that one(?:'s| is| has| was)) (?:already )?(?:been )?sold\b(?! as[ -]is|{_DESCRIPTION})|"
     r"(?:^|(?<=\. )|(?<=! )|(?<=; )|(?<=sorry, )|(?<=sorry ))"
     r"(?:already |just )?sold(?=[.!;,]|$))",
     re.IGNORECASE,
@@ -39,10 +45,20 @@ _IDENTIFIER = (
     r"(?=[a-z0-9_-]{0,39}\d)(?=[a-z0-9_-]{0,39}[a-z])[a-z0-9][a-z0-9_-]{1,39})"
 )
 _VEHICLE = r"(?:vehicle|car|truck|unit|suv|van|this one|that one)"
+_OTHER_BUYER = r"(?:(?:another|a different) (?:buyer|customer|client|family|couple)|some(?:one|body) else)"
+_TRANSFER = re.compile(
+    rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}|it) (?:"
+    rf"(?:went|has gone) to {_OTHER_BUYER}|"
+    rf"(?:(?:is|was|has been) )?(?:reserved|(?:put )?on hold) for {_OTHER_BUYER})|"
+    rf"(?:{_OTHER_BUYER}|(?:a|an) (?:[a-z-]+ )?(?:buyer|customer|couple|family)) "
+    rf"(?:(?:has|have|just|already) ){{0,2}}(?:bought|purchased) "
+    rf"(?:{_IDENTIFIER}|(?:this|that|the) {_VEHICLE}|it))\b",
+    re.IGNORECASE,
+)
 _UNAVAILABLE = re.compile(
     rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
     r"(?:(?:is|was|has|just|already|been|now) ){0,4}"
-    r"(?:sold(?! as[ -]is)|gone|no longer available|out of stock|no longer in stock|"
+    rf"(?:sold(?! as[ -]is|{_DESCRIPTION})|gone|no longer available|out of stock|no longer in stock|"
     r"(?:isn't|not) available(?! (?:if|with|without|unless)))|"
     r"(?:we|i|they)(?:'ve| have)? (?:just |already )?sold "
     rf"(?:it|this one|that one|(?:the|this|that|your) {_VEHICLE}|{_IDENTIFIER}))\b",
@@ -93,8 +109,10 @@ def scope_issues(source: DealerText) -> list[Issue]:
         )
     # A conditional discount is reviewed as a discount. It says nothing
     # about whether a separately stated total came from the buyer.
+    transfer = _TRANSFER.search(source.normal)
     disputed = (
-        _UNAVAILABLE.search(source.normal)
+        transfer
+        or _UNAVAILABLE.search(source.normal)
         or _REFUSAL.search(source.normal)
         or next(
             (
@@ -111,7 +129,9 @@ def scope_issues(source: DealerText) -> list[Issue]:
         issues.append(
             Issue(
                 code="unconfirmed",
-                detail="This may be a request, a declined price or an offer awaiting approval. Get a current written offer on its own.",
+                detail="This vehicle may have gone to another buyer or be on hold. Confirm availability before using this price."
+                if transfer
+                else "This may be a request, a declined price or an offer awaiting approval. Get a current written offer on its own.",
                 request="Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?",
                 excerpts=[source.excerpt(disputed)],
             )

@@ -99,8 +99,11 @@ async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal) 
 
 // The service owns eligibility. Offer the retirement action only on a
 // specific statement of withdrawal, not every use of the word "sold".
-const withdrawal = /\b(?:sold(?! as[ -]is| separately)|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b/i;
-const soldCar = /\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}sold\b(?! as[ -]is| separately)/i;
+// Keep the local fallback as narrow as the matching exception in quote_scope.
+const description = String.raw`(?<=\bis sold) (?:with (?:a (?:full |factory )?warranty|(?:two|2) keys)|new|subject to prior sale)(?=[.!?;]|$)`;
+const sold = String.raw`sold\b(?! as[ -]is| separately|${description})`;
+const withdrawal = new RegExp(String.raw`\b(?:${sold}|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b`, "i");
+const soldCar = new RegExp(String.raw`\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}${sold}`, "i");
 const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
 const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
 const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;

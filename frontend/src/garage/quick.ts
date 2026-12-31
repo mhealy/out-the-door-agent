@@ -88,6 +88,7 @@ export const costQuestion: Record<NonNullable<Topic>, string> = {
   loyalty: "What would I pay without the loyalty discount, dealer financing or a trade? Please include taxes and required fees.",
   film: "Is the film optional? Please show the total without it, including taxes and required fees.",
   private_offer: "What would I pay without a private offer or code? Please list any conditional discounts separately.",
+  lender: "Which lender, if any, must I use? What would I pay in cash without financing?",
   tax: "Does that include sales tax, title and fees where I register the car? What will I owe later?",
   trade_basis: "What is the price before my trade? Please show the allowance, payoff and equity separately.",
   recurring: "What recurring charges are required, for how long, and what would it cost to cancel?",

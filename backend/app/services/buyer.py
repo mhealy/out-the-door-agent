@@ -41,6 +41,7 @@ _COST_QUESTIONS: dict[CostTopic, str] = {
     "membership": "What is the itemized cash price without a membership or any other conditional discount?",
     "loyalty": "What is the itemized cash price without a loyalty discount, dealer financing or a trade?",
     "private_offer": "What is the itemized cash price without a private offer or code? Please list any conditional discounts separately.",
+    "lender": "Which lender, if any, must I use? What is the itemized cash price without financing?",
     "trade_basis": "What is the all-in price before my trade? Please show the allowance, loan payoff and net equity separately.",
     "tax": "Please include all sales and use tax, title and registration for my address. What will I still owe at registration?",
     "delivery": "Is delivery required? Please include all freight, shipping and handling in the total and show the pickup price if different.",
@@ -406,7 +407,9 @@ def _check(
         labels = {
             "trade": "a trade-in",
             "finance": "dealer financing",
-            "other": "special eligibility",
+            "other": "financing with an unspecified lender"
+            if findings.eligibility_topic == "lender"
+            else "special eligibility",
         }
         conditions = [labels[kind] for kind in restrictions]
         condition = " and ".join(conditions)

@@ -466,6 +466,8 @@ it("keeps both prices out of the brief when a known dealer reports the other sto
 it("treats a sold vehicle differently from a warranty or another color sold separately", () => {
   const { plan, mail, thread } = exercise();
   for (const wording of ["Not sold. It’s still here.", "Sold as-is, no warranty.",
+    "This vehicle is sold with a full warranty.", "The car is sold with two keys.",
+    "This car is sold subject to prior sale.", "The vehicle is sold new.",
     "The service plan is sold separately.", "The red one sold. This blue one is available.",
     "We haven't sold this one.", "We sold 29 of these last year.", "No credit check required."]) {
     const message = { ...mail, body: mail.body + "\n" + wording };
@@ -473,6 +475,8 @@ it("treats a sold vehicle differently from a warranty or another color sold sepa
     expect(decide(plan, seller, reading(seller, message)).kind, wording).toBe("review");
   }
   for (const wording of ["We just sold that vehicle.", "HW402 sold.", "The price is off the table.",
+    "This vehicle was sold with a full warranty.", "The car is sold with two keys to another customer.",
+    "The vehicle is sold with a warranty. I just sold it.", "The vehicle is sold with two keys today.",
     "That one is gone.", "Do not use that worksheet.", "We’ve sold this one."]) {
     const message = { ...mail, body: wording + "\n" + mail.body };
     const seller = { ...thread, messages: [message] };

@@ -235,6 +235,46 @@ def test_scoped_negation(wording):
         ("We've sold this one.", "We haven't sold this one."),
         ("We sold stock EA119.", "The service plan is sold separately."),
         ("That one is gone.", "The other color is gone."),
+        (
+            "A young couple bought EA119 this morning.",
+            "Another buyer purchased a different car.",
+        ),
+        ("Someone else bought stock EA119.", "Nobody bought EA119."),
+        (
+            "Another customer has purchased this vehicle.",
+            "The dealership purchased this vehicle.",
+        ),
+        ("EA119 went to another customer.", "Another customer asked to see EA119."),
+        (
+            "The car was put on hold for another customer.",
+            "The car is on hold for you.",
+        ),
+        (
+            "The car is reserved for a different buyer.",
+            "The car is not reserved for another buyer.",
+        ),
+        (
+            "The truck is on hold for someone else.",
+            "Can I put the truck on hold for you?",
+        ),
+        (
+            "The car was sold with a full warranty.",
+            "This vehicle is sold with a full warranty.",
+        ),
+        ("EA119 has been sold with two keys.", "The truck is sold with two keys."),
+        ("It is sold with a warranty to another buyer.", "It is sold with a warranty."),
+        (
+            "The vehicle is sold with two keys today.",
+            "The vehicle is sold subject to prior sale.",
+        ),
+        (
+            "The car is sold with a warranty and a deposit was paid.",
+            "The car is sold new.",
+        ),
+        (
+            "The vehicle is sold with two keys. I sold it.",
+            "The vehicle is sold with two keys.",
+        ),
         ("EA119 is out of stock.", "The other color is out of stock."),
         ("The vehicle isn't available.", "That warranty isn't available."),
         ("I need to withdraw this quote.", "I need to review this quote."),
@@ -485,3 +525,46 @@ def test_keep_metadata_out_of_the_prices(line):
 def test_a_duration_can_still_require_a_deadline_without_becoming_a_cost():
     checked = row(BASE + CASH + "\nValid for 45 days")
     assert [issue.code for issue in checked.issues] == ["deadline"]
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        "This price is only for financed deals.",
+        "The quote is for financed purchases only.",
+        "Available only on financed transactions.",
+        "Financed deals only.",
+    ],
+)
+def test_a_dealer_limiting_the_price_to_a_financed_purchase_cannot_be_overridden(
+    ending,
+):
+    offer = row(BASE + ending, force_cash=True)
+    assert offer.rank is offer.budget_remaining is offer.finance_price is None
+    assert not offer.finance_review
+    # "finance" in the worksheet specifically means dealer financing.
+    assert offer.restrictions == ["other"] and offer.effective_terms != "finance"
+    issue = next(i for i in offer.issues if i.code == "conditional")
+    assert issue.topic == "lender" and ending in issue.excerpts
+    assert "dealer financing" not in issue.detail.lower() and "lender" in issue.request
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        "Available for cash or financed purchases.",
+        "This price is not for financed purchases only.",
+    ],
+)
+def test_a_genuine_cash_choice_stays_available(ending):
+    assert row(BASE + CASH + ending).rank == 1
+
+
+def test_a_separately_qualified_discount_is_not_evidence_of_a_required_lender():
+    # Preserve the existing request for clarification of a separate incentive.
+    offer = row(
+        BASE
+        + CASH
+        + "That discount is for financed deals only. It is not in this quote."
+    )
+    assert offer.restrictions == ["other"] and offer.rank is None

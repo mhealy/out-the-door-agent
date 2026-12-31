@@ -95,6 +95,7 @@ def test_reviewed_cash_and_dealer_credit_keep_their_own_dates_and_only_one_cash_
         ("Theft recovery 795 (required)", "costs"),
         ("The total should read 30,995.", "source"),
         ("Requires proof of loyalty.", "terms"),
+        ("This price is only for financed deals.", "terms"),
         ("Valid through 2026-11-01.", "expiry"),
         ("Stock #Q921.", "identity"),
         (
@@ -102,6 +103,9 @@ def test_reviewed_cash_and_dealer_credit_keep_their_own_dates_and_only_one_cash_
             "scope",
         ),
         ("The price is in Canadian dollars.", "scope"),
+        ("P812 went to another customer.", "scope"),
+        ("Another customer bought P812.", "scope"),
+        ("The car is on hold for someone else.", "scope"),
     ],
 )
 def test_one_unsuitable_price_stops_both_loan_estimates(field, addition, reason):

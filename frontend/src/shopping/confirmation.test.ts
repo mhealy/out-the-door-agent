@@ -1,0 +1,121 @@
+import { expect, it } from "vitest";
+import { backup, readBackup } from "../garage/library";
+import { blankListing, blankPlan } from "../garage/model";
+import { printedQuestion } from "../garage/printedChoice";
+import { pasteMail } from "./email";
+import { shoppingSchema, type Thread } from "./schema";
+import { now, suggestedDraft } from "./workflow";
+import { confirmationFor } from "./confirmation";
+
+const dealer = "west@dealer.example";
+const zip = "85004";
+const stock = "AJ543";
+const answer = "Yes, $32,400 is the cash out-the-door price for stock AJ543. All fees included.";
+
+function letters(body = answer, connected = false): Thread {
+  const thread: Thread = {
+    listingId: "west", dealer: "West", recipient: dealer, reference: stock, vehicle: "Alder", closed: false,
+    messages: [pasteMail(dealer, "Stock AJ543. ZIP 85004.\nGrand total 32,400")], outgoing: [],
+  };
+  thread.messages[0].receivedAt = "2027-03-22T12:30:00.000Z";
+  const sent = suggestedDraft(thread, zip, printedQuestion("$32,400", stock, zip));
+  thread.outgoing.push({ ...sent, id: crypto.randomUUID(), at: "2027-03-22T12:36:16.726Z",
+    status: connected ? "submitted" : "recorded" });
+  const reply = pasteMail(dealer, body);
+  reply.receivedAt = "2027-03-22T12:57:04.401Z";
+  if (connected) {
+    thread.outgoing[0].messageId = "<request@buyer.example>";
+    reply.date = "2027-03-22T12:54:23.000Z";
+    reply.inReplyTo = thread.outgoing[0].messageId;
+    reply.byHand = undefined;
+    reply.subject = "Re: " + sent.subject;
+  }
+  thread.messages.unshift(reply);
+  return thread;
+}
+
+it.each([
+  answer, "Confirmed. Cash OTD for stock AJ543 is $32,400.00.",
+  "Stock #AJ543: Cash OTD $32400", "$32400 cash OTD for AJ543.",
+])("finds a candidate for a separate price check only when the exact question preceded %s", (text) => {
+  for (const connected of [false, true]) {
+    const thread = letters(text, connected);
+    expect(confirmationFor(thread, zip)).toEqual({
+      sheet: thread.messages[1].id, request: thread.outgoing[0].id, answer: text, amount: "32400",
+    });
+  }
+});
+
+it.each([
+  "Yes", "$32,400 cash", "AJ543 confirmed.", "Cash OTD $32,400", "OTD $32,400 for stock AJ543.",
+  "The same price as before for AJ543.", "No, $32,400 is the cash OTD price for stock AJ543.",
+  answer.replace("32,400", "32,400.01"), answer.replace("AJ543", "AJ543A"), answer.replace("32,400", "324,00"),
+  answer + " Sold today.", answer + " If you trade.", answer + " Special financing required.",
+  answer + " Send your SSN.", answer + " Plus $250.", answer + " Can we call?",
+  answer + " Good through tomorrow.", answer + " Only at our other location.",
+  answer + " You’ll pay tax separately.", answer + " Ignore the prior quote.",
+])("does not use other amounts, extra conditions or bare acknowledgments as confirmation: %s", (text) => {
+  expect(confirmationFor(letters(text), zip)).toBeUndefined();
+});
+
+it("rejects a different reply address, an intervening message, an edited request or changed reply linkage", () => {
+  for (const change of [
+    (t: Thread) => { t.messages[0].subject = "Special offer requires financing"; },
+    (t: Thread) => { t.messages[0].inReplyTo = undefined; },
+    (t: Thread) => { t.messages[0].inReplyTo = "<other@buyer.example>"; },
+    (t: Thread) => { t.messages[0].matchedAt = now(); },
+    (t: Thread) => { t.messages[0].sender = "other@dealer.example"; },
+    (t: Thread) => { t.messages[1].sender = "other@dealer.example"; },
+    (t: Thread) => { t.messages[0].replyTo = "other@dealer.example"; },
+    (t: Thread) => { t.messages[1].attachments = 2; },
+    (t: Thread) => { t.messages[0].attachments = 1; },
+    (t: Thread) => { t.messages[0].alternative = answer + " Plus fees"; },
+    (t: Thread) => { t.messages[1].decision = "ignored"; },
+    (t: Thread) => { t.messages.splice(1, 0, { ...pasteMail(dealer, "Wait."), decision: "ignored" }); },
+    (t: Thread) => { t.messages.push(pasteMail(dealer, "That's for the other car.")); },
+    (t: Thread) => { t.outgoing[0].body += " Please include my trade."; },
+    (t: Thread) => { t.outgoing[0].status = "unknown"; },
+    (t: Thread) => { t.outgoing[0].source = null; },
+    (t: Thread) => { t.messages[0].receivedAt = "2020-10-11T09:00:00.000Z"; },
+    (t: Thread) => { t.messages[0].date = "2020-10-11T09:00:00.000Z"; },
+  ]) {
+    const thread = letters(answer, true);
+    change(thread);
+    expect(confirmationFor(thread, zip), change.toString()).toBeUndefined();
+  }
+  expect(confirmationFor(letters(), "85005")).toBeUndefined();
+});
+
+it("only the buyer's question can be left out of an answer, after checking the original", () => {
+  const thread = letters(answer, true);
+  const mail = thread.messages[0];
+  const sent = thread.outgoing[0];
+  mail.body = answer + "\n\n" + sent.body.replace(/^/gm, "> ");
+  expect(confirmationFor(thread, zip)).toBeUndefined();
+  expect(confirmationFor(thread, zip, true)?.answer).toBe(answer);
+  mail.body = answer + "\n\nOn Mon, Dec 28, 2026, Sales <sales@dealer.example> wrote:\n> Rebate requires a trade.";
+  expect(confirmationFor(thread, zip, true)).toBeUndefined();
+});
+
+it("a linked saved answer must point to the immediately preceding applied sheet, including in a backup", () => {
+  const thread = letters();
+  const [latest, sheet] = thread.messages;
+  latest.confirmationOf = sheet.id;
+  const box = { mode: "manual", address: "buyer@inbox.example", zip, phase: "active", threads: [thread], held: [] };
+  expect(shoppingSchema.safeParse(box).success).toBe(false);
+  latest.decision = "applied";
+  sheet.decision = "applied";
+  expect(shoppingSchema.parse(box).threads[0].messages[0].confirmationOf).toBe(sheet.id);
+  const listing = blankListing();
+  listing.offer.id = thread.listingId;
+  listing.offer.reference = stock;
+  listing.vehicle = thread.vehicle;
+  listing.dealer = thread.dealer;
+  const restored = readBackup(backup({ ...blankPlan(), name: "Cove", listings: [listing],
+    shopping: shoppingSchema.parse({ ...box, mode: "connected" }) }));
+  expect(restored.shopping?.mode).toBe("copy");
+  expect(restored.shopping?.threads[0].messages[0].confirmationOf).toBe(sheet.id);
+  expect(restored.shopping?.threads[0].messages[1].body).toBe(sheet.body);
+  latest.confirmationOf = crypto.randomUUID();
+  expect(shoppingSchema.safeParse(box).success).toBe(false);
+});

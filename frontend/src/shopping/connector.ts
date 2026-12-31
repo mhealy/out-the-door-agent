@@ -1,0 +1,352 @@
+import { z } from "zod";
+import type { Plan } from "../garage/model";
+import { apiBase } from "../garage/transport";
+import type { FileBatch } from "./documents";
+import { addressSchema, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
+import {
+  alreadyAsked, capture, changeBox, getThread, latest, logOutgoing, mailbox, now, pending, recordDraft, unresolved, updateReceipt,
+} from "./workflow";
+
+const ticket = z.object({ id: z.uuid(), message_id: messageIdSchema, expires_at: z.number().int() });
+const receipt = ticket.extend({
+  listing_id: z.string(), updated_at: z.number().int(),
+  status: z.enum(["prepared", "discarded", "submitting", "unknown", "submitted", "refused", "verified_sent", "verified_not_sent"]),
+});
+const status = z.object({
+  address: addressSchema, send_enabled: z.boolean(), phase: z.enum(["active", "paused", "stopped"]),
+  closed: z.array(z.string()), receipts: z.array(receipt),
+  pinned: z.array(z.string()).optional(), // Older servers can still read mail. Require this for edits.
+});
+const largeHint = z.object({
+  size: z.number().int().gt(2_000_000), sender: z.string().max(254), subject: z.string().max(500),
+  date: z.iso.datetime().nullable(), header_key: z.string().regex(/^[a-zA-Z0-9+/]{43}=$/).nullable(),
+});
+const wireMail = z.object({
+  uid: z.number().int().positive(), raw: z.string().max(2_666_668).nullable(), large: largeHint.nullish(),
+});
+const selectedMail = wireMail.extend({ raw: z.string().max(10_666_668).nullable() });
+
+// Write into a single buffer rather than allocating an intermediate array
+// of millions of individual characters on a phone.
+function decoded(raw: string): ArrayBuffer {
+  const bytes = atob(raw);
+  const data = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
+  return data.buffer;
+}
+
+const page = z.object({
+  cursor: cursorSchema, more: z.boolean(),
+  messages: z.array(wireMail).max(12),
+});
+export type MailStatus = z.infer<typeof status>;
+export type Save = (plan: Plan) => Promise<Plan>;
+export type Command = "pause" | "resume" | "stop" | "close";
+export type Resolution = "verified_not_sent" | "verified_sent";
+export type PrivateMailbox = ReturnType<typeof privateMailbox>;
+export type Preview = Awaited<ReturnType<PrivateMailbox["prepare"]>>;
+
+const errors: Record<string, string> = {
+  disabled: "Dedicated mail is off on this server. You can still use saved emails.",
+  owner_required: "Check the private mailbox key for this installation.",
+  address_mismatch: "Use the dedicated address configured on this server.",
+  invalid_mail: "Check the mailbox address, subject and plain text.",
+  purchase_mismatch: "This mailbox is paired with a different purchase. Open the original in My garage.",
+  contact_changed: "A contact changed or is closed. Check the original dealer address and car.",
+  contact_limit: "This mailbox has reached its contact limit.",
+  paused: "Outreach has been paused. Refresh your mailbox status.",
+  stopped: "Outreach has ended for this purchase.",
+  original_unavailable: "Couldn’t verify the original email. Check it in your mailbox or choose a saved copy.",
+  mailbox_changed: "The provider reset the inbox index. Recheck this inbox from the beginning.",
+  mail_unavailable: "The mail service couldn’t be reached. Check the mailbox settings and connection.",
+  check_mail: "New or unchecked mail may affect this conversation. Check mail before preparing another message.",
+  submission_disabled: "This installation allows reading only. You can still save an unsent draft.",
+  stale_preview: "This approval is no longer current. Check the latest status before continuing.",
+  already_submitted: "A message was already submitted for this reply.",
+  unknown: "The previous submission is unresolved. Check its status before writing again.",
+};
+
+export class MailError extends Error {
+  constructor(public code: string) {
+    super(Object.hasOwn(errors, code) ? errors[code] : "Couldn’t verify the mailbox connection. Check your settings and try again.");
+  }
+}
+
+export function mailAllowed() {
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  return new URL(apiBase || "/", location.href).origin === location.origin && (location.protocol === "https:" || local);
+}
+
+export async function hasConnector() {
+  if (!mailAllowed()) return false;
+  const response = await fetch(apiBase + "/shopping/capabilities", {
+    redirect: "error", cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new MailError("network");
+  const result = await response.json();
+  if (typeof result?.enabled !== "boolean") throw new MailError("malformed");
+  return result.enabled;
+}
+
+export function withControls(plan: Plan, current: MailStatus) {
+  const box = mailbox(plan);
+  if (box.address !== current.address || box.mode !== "connected") throw new MailError("address_mismatch");
+  return changeBox(plan, {
+    phase: current.phase,
+    threads: box.threads.map((thread) => {
+      const closed = thread.closed || current.closed.includes(thread.listingId);
+      if (!closed && current.phase !== "stopped") return thread;
+      return { ...thread, closed, draft: undefined, previousDraft: undefined };
+    }),
+  });
+}
+
+// The key lives in this closure for the open page only. Never put it in
+// React Query, browser storage, purchase backups, URLs or an error message.
+export function privateMailbox(original: Plan, key: string) {
+  const box = mailbox(original);
+  if (box.mode !== "connected" || !mailAllowed()) throw new MailError("disabled");
+  if (!/^[!-~]{32,}$/.test(key)) throw new MailError("owner_required");
+  const account = { purchase_id: original.id, address: box.address };
+
+  function assertBound(plan: Plan) {
+    if (plan.id !== account.purchase_id || plan.shopping?.mode !== "connected" ||
+      plan.shopping.address !== account.address) throw new MailError("purchase_mismatch");
+  }
+
+  async function post<T>(path: string, payload: unknown, schema: z.ZodType<T>): Promise<T> {
+    const response = await fetch(apiBase + "/shopping/" + path, {
+      method: "POST", redirect: "error", cache: "no-store", credentials: "omit",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(60_000),
+    }).catch(() => { throw new MailError("network"); });
+    const value = await response.json().catch(() => null);
+    if (!response.ok) throw new MailError(typeof value?.detail === "string" && Object.hasOwn(errors, value.detail) ? value.detail : "network");
+    const result = schema.safeParse(value);
+    if (!result.success) throw new MailError("malformed");
+    return result.data;
+  }
+
+  function control(action: Command, listing_id?: string, recipient?: string) {
+    return post("control", { ...account, action, listing_id, recipient }, status);
+  }
+
+  // A purchase can already be paused or have closed sellers when a buyer
+  // connects. Only propagate restrictions. Never reactivate anyone on sync.
+  async function syncStops(plan: Plan, current: MailStatus) {
+    assertBound(plan);
+    if (current.address !== account.address) throw new MailError("address_mismatch");
+    const { phase, threads } = mailbox(plan);
+    if (phase === "stopped" && current.phase !== "stopped") current = await control("stop");
+    if (current.phase === "stopped") return current;
+    if (phase === "paused" && current.phase === "active") current = await control("pause");
+    for (const thread of threads) {
+      if (thread.closed && !current.closed.includes(thread.listingId)) {
+        current = await control("close", thread.listingId, thread.recipient);
+        if (!current.closed.includes(thread.listingId)) throw new MailError("malformed");
+      }
+    }
+    return current;
+  }
+
+  async function check(plan: Plan, restart = false) {
+    assertBound(plan);
+    const current = restart ? undefined : mailbox(plan).cursor;
+    const result = await post("check", { ...account, cursor: current }, page);
+    if (current && current.validity !== result.cursor.validity) throw new MailError("mailbox_changed");
+    let last = current?.uid ?? 0;
+    const incoming: IncomingMail[] = [];
+    const files: FileBatch = new Map();
+    const { importMail } = await import("./email");
+    for (const item of result.messages) {
+      if (item.uid <= last || item.uid > result.cursor.uid) throw new MailError("malformed");
+      last = item.uid;
+      const position = { validity: result.cursor.validity, uid: item.uid };
+      if (item.large) {
+        if (item.raw) throw new MailError("malformed");
+        const { sender, subject, date, size, header_key } = item.large;
+        incoming.push({
+          id: crypto.randomUUID(), receivedAt: now(), sender, subject, position, date: date ?? undefined,
+          large: { size, headerKey: header_key ?? undefined }, body: "", attachments: 0, decision: "pending",
+        });
+        continue;
+      }
+      if (item.raw) {
+        try {
+          const data = decoded(item.raw);
+          if (data.byteLength > 2_000_000) throw new MailError("malformed");
+          const message = await importMail(data, account.address, files);
+          incoming.push({ ...message, position });
+          continue;
+        } catch { /* Keep a visible hold without storing unparsed email or attachments. */ }
+      }
+      incoming.push({
+        id: crypto.randomUUID(), receivedAt: now(), sender: "", body: "", attachments: 0, decision: "pending",
+        subject: "Message " + result.cursor.validity + " / " + item.uid + " · Check in your mail app",
+      });
+    }
+    if (result.cursor.uid < last || (result.more && result.cursor.uid === (current?.uid ?? 0))) {
+      throw new MailError("malformed");
+    }
+    const batch = capture(plan, incoming);
+    return { ...batch, files, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
+  }
+
+  async function readLarge(plan: Plan, source: string) {
+    assertBound(plan);
+    const box = mailbox(plan);
+    const held = box.held.find((h) => !h.dismissed && h.reason === "unreadable" && h.message.id === source);
+    const mail = held?.message;
+    const position = mail?.position;
+    if (!mail?.large?.headerKey || mail.large.size > 8_000_000 || !position || box.more ||
+      !box.cursor || position.validity !== box.cursor.validity || position.uid > box.cursor.uid) {
+      throw new MailError("original_unavailable");
+    }
+    const { size, headerKey } = mail.large;
+    const item = await post("reopen", { ...account, position, size, header_key: headerKey }, selectedMail);
+    if (item.large || !item.raw || item.uid !== position.uid) throw new MailError("original_unavailable");
+    const data = decoded(item.raw);
+    if (data.byteLength !== size) throw new MailError("original_unavailable");
+    const files: FileBatch = new Map();
+    const { importMail } = await import("./email");
+    const full = await importMail(data, account.address, files);
+    if (mail.sender && mail.sender !== full.sender || mail.subject && mail.subject !== full.subject) {
+      throw new MailError("original_unavailable");
+    }
+    // Remove the placeholder only in the same save that files or re-holds
+    // the complete email. Never assign the sender based on a partial header.
+    const next = changeBox(plan, { held: box.held.filter((h) => h !== held) });
+    const batch = capture(next, [{ ...full, receivedAt: mail.receivedAt, position }]);
+    return { ...batch, files, listing: batch.plan.shopping!.threads.find((t) => t.messages[0]?.id === full.id)?.listingId };
+  }
+
+  async function reopen(plan: Plan, listing: string, source: string) {
+    assertBound(plan);
+    const mail = pending(getThread(plan, listing));
+    const cursor = mailbox(plan).cursor;
+    if (!mail?.fileKey || !mail.position || mail.id !== source || !mail.attachments || !cursor ||
+      mail.position.validity !== cursor.validity || mail.position.uid > cursor.uid) throw new MailError("original_unavailable");
+    const item = await post("reopen", { ...account, position: mail.position, file_key: mail.fileKey }, selectedMail);
+    if (!item.raw || item.uid !== mail.position.uid) throw new MailError("original_unavailable");
+
+    // Parse into a temporary batch only. Re-fetching must never insert
+    // messages, advance the cursor, or display bytes from another email.
+    const files: FileBatch = new Map();
+    try {
+      const { importMail } = await import("./email");
+      const current = await importMail(decoded(item.raw), account.address, files);
+      if (current.fileKey === mail.fileKey && current.attachments === mail.attachments) {
+        return files.get(mail.fileKey) ?? [];
+      }
+    } catch { /* Fall back to a local copy if parsing or verification failed. */ }
+    throw new MailError("original_unavailable");
+  }
+
+  function envelope(plan: Plan, listing: string, draft: Draft) {
+    assertBound(plan);
+    const current = mailbox(plan);
+    if (!current.cursor || current.more) throw new MailError("check_mail");
+    const thread = getThread(recordDraft(plan, listing, draft), listing);
+    if (alreadyAsked(thread, draft.body)) throw new Error("You already used this message with this dealer. Write a new question.");
+    const reply = latest(thread);
+    return {
+      ...account, listing_id: listing, recipient: thread.recipient, subject: draft.subject, body: draft.body,
+      source_id: draft.source, in_reply_to: reply?.matchedAt ? null : reply?.messageId ?? null, cursor: current.cursor,
+    };
+  }
+
+  async function prepare(plan: Plan, listing: string, draft: Draft) {
+    const mail = envelope(plan, listing, draft);
+    const token = await post("prepare", mail, ticket);
+    return { ...token, mail, revision: plan.revision };
+  }
+
+  async function submit(plan: Plan, preview: Awaited<ReturnType<typeof prepare>>, save: Save) {
+    const { listing_id: listing, source_id: source, subject, body } = preview.mail;
+    const draft = { source, subject, body };
+    if (preview.expires_at * 1000 <= Date.now()) throw new MailError("stale_preview");
+    if (plan.revision !== preview.revision || JSON.stringify(preview.mail) !== JSON.stringify(envelope(plan, listing, draft))) {
+      throw new Error("The conversation changed. Review the new version before sending.");
+    }
+    // A conflict here prevents the HTTP request entirely. A crash after the
+    // save can be reconciled by id, even if the network request never began.
+    const claimed = await save(logOutgoing(plan, listing, {
+      ...draft, at: now(), id: preview.id, messageId: preview.message_id, status: "submitting",
+    }));
+    let result: "unknown" | "refused" | "submitted" = "unknown";
+    try {
+      const answer = await post("approve", { id: preview.id, approved: true, mail: preview.mail }, receipt);
+      if (answer.id === preview.id && answer.listing_id === listing && answer.message_id === preview.message_id &&
+        (answer.status === "refused" || answer.status === "submitted")) result = answer.status;
+    } catch (error) {
+      // A stale approval can mean the provider was never contacted, or a
+      // previous request already succeeded. Only cancel a verified preview.
+      // Network loss stays held until the buyer asks to refresh the receipt.
+      if (error instanceof MailError &&
+        ["check_mail", "mail_unavailable", "stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code)) {
+        const current = await reconcile(claimed, listing).catch(() => null);
+        if (current) {
+          const check = error.code === "check_mail" || error.code === "mail_unavailable";
+          return save(check ? changeBox(current, { more: true }) : current);
+        }
+      }
+    }
+    return save(updateReceipt(claimed, preview.id, result));
+  }
+
+  async function reconcile(plan: Plan, listing: string, decision?: Resolution) {
+    assertBound(plan);
+    const entry = unresolved(getThread(plan, listing));
+    if (!entry) throw new MailError("stale_preview");
+    const query = { ...account, id: entry.id };
+    const current = decision ? await post("resolve", { ...query, decision }, receipt) : await post("receipt", query, receipt);
+    const match = (item: z.infer<typeof receipt>) => {
+      if (item.id !== entry.id || item.listing_id !== listing || item.message_id !== entry.messageId) {
+        throw new MailError("stale_preview");
+      }
+    };
+    match(current);
+    // An interrupted preview must be revoked before another can take its
+    // place. The server serializes discard with concurrent approvals.
+    const result = current.status === "prepared" ? await post("resolve", { ...query, decision: "discard" }, receipt) : current;
+    match(result);
+    if (result.status === "prepared") throw new MailError("stale_preview");
+    return updateReceipt(plan, entry.id, result.status === "submitting" ? "unknown" : result.status);
+  }
+
+  return {
+    connect: () => post("connect", account, status),
+    status: () => post("status", account, status),
+    control, syncStops, check, reopen, readLarge, prepare, submit, reconcile,
+  };
+}
+
+export const maxBatches = 5;
+
+export async function checkBatches(plan: Plan, { read, restart, save, progress, signal }: {
+  read: PrivateMailbox["check"];
+  restart: boolean;
+  save: (next: Plan, files?: FileBatch, previous?: Plan) => Promise<Plan>;
+  progress: (pages: number) => void;
+  signal: AbortSignal;
+}) {
+  // Persist an unfinished check *before* reading. If a tab is closed, the
+  // last durable cursor survives and prices stay on hold until caught up.
+  const box = mailbox(plan);
+  if (!signal.aborted && box.cursor && !box.more) {
+    plan = await save(changeBox(plan, { more: true }));
+  }
+  const counts = { added: 0, duplicates: 0, held: 0, pages: 0 };
+  while (!signal.aborted && counts.pages < maxBatches) {
+    const batch = await read(plan, restart && !counts.pages);
+    // Commit each whole batch before asking for more. This also lets a
+    // local opt-out reach the server before the next read.
+    plan = await save(batch.plan, batch.files, plan);
+    counts.added += batch.added;
+    counts.held += batch.held;
+    counts.duplicates += batch.duplicates;
+    progress(++counts.pages);
+    if (!mailbox(plan).more) break;
+  }
+  return { ...counts, more: !!mailbox(plan).more };
+}

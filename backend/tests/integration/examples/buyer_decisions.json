@@ -1,0 +1,176 @@
+{
+  "control_price": "30600",
+  "budget": "31000",
+  "reference_input": "Selling price $28,500. Doc fee $250. Tax, title and license $1,850. No required add-ons. No trade or financing required. OTD $30,600.",
+  "cases": [
+    {
+      "id": "cash",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.",
+      "expected": "cash"
+    },
+    {
+      "id": "discount_control",
+      "input": "Selling price $29,000. Additional dealer discount $1,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100. Discount applies to all buyers. No proof needed.",
+      "expected": "cash"
+    },
+    {
+      "id": "optional",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100. Optional maintenance plan available at $45/month for 36 months.",
+      "expected": "cash"
+    },
+    {
+      "id": "own_bank",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100. Same price if you finance through your own bank.",
+      "expected": "cash"
+    },
+    {
+      "id": "no_deposit",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nNo deposit is required.",
+      "expected": "cash",
+      "expected_deposit": false
+    },
+    {
+      "id": "deposit_received",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nWe received your $1,000 deposit.",
+      "expected": "cash",
+      "expected_deposit": false
+    },
+    {
+      "id": "loan_only",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade required. Dealer financing required. OTD $30,100.",
+      "expected": "finance"
+    },
+    {
+      "id": "denied_control",
+      "input": "Selling price $29,000. Additional dealer discount $1,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100. Discount is not available to cash buyers.",
+      "expected": "hold"
+    },
+    {
+      "id": "minimum_control",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade required. Dealer financing required. OTD $30,100. Minimum amount financed $25,000.",
+      "expected": "hold"
+    },
+    {
+      "id": "monthly_control",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100. Requires subscription to our maintenance club at $45/month for 36 months.",
+      "expected": "hold"
+    },
+    {
+      "id": "fee_control",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nFees outside this total:\nElectronic title service $895.00",
+      "expected": "hold"
+    },
+    {
+      "id": "tax_zero",
+      "input": "Selling price $28,000. Doc fee $250. Sales tax $0. Title and registration $314. No required add-ons. No trade or financing required. OTD $28,564.",
+      "expected": "cash"
+    },
+    {
+      "id": "tax_included",
+      "input": "Selling price $28,000. Doc fee $250. Title and registration $314. No required add-ons. No trade or financing required. OTD $28,564.\nSales tax included in the registration charges.",
+      "expected": "cash"
+    },
+    {
+      "id": "tax_excluded",
+      "input": "Selling price $28,000. Doc fee $250. Title and registration $314. No required add-ons. No trade or financing required. OTD $28,564.\nYou still owe 8% of the selling price in sales tax at registration.",
+      "expected": "hold"
+    },
+    {
+      "id": "trade_before",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nTrade allowance $9,500. Trade payoff $5,000. The OTD is before trade-in.",
+      "expected": "cash"
+    },
+    {
+      "id": "trade_net",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nTrade allowance $9,500. Trade payoff $5,000. Your equity has already been applied to this price.",
+      "expected": "hold"
+    },
+    {
+      "id": "optional_home_delivery",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nOptional home delivery is $995 if you need it.",
+      "expected": "cash"
+    },
+    {
+      "id": "discount_not_applied",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nNo military or college discounts have been applied.",
+      "expected": "cash"
+    },
+    {
+      "id": "down_not_applied",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nNo down payment is applied to the price shown.",
+      "expected": "cash"
+    },
+    {
+      "id": "fee_dash",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nFees outside this total:\nElectronic title service - $895.00",
+      "expected": "hold"
+    },
+    {
+      "id": "excluded_shipping",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nNot included in this price: mandatory shipping - $1,495",
+      "expected": "hold"
+    },
+    {
+      "id": "cash_percentage",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nThe OTD above is subject to a 3% cash processing fee.",
+      "expected": "hold"
+    },
+    {
+      "id": "mandatory_subscription",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nMandatory roadside assistance at $39.95 per month for 36 months.",
+      "expected": "hold"
+    },
+    {
+      "id": "deposit_credit",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nI already reduced the selling price by your $1,500 deposit.",
+      "expected": "hold"
+    },
+    {
+      "id": "deposit_plus",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nWe need a $1,500 nonrefundable deposit in addition to this total.",
+      "expected": "hold",
+      "expected_deposit": true
+    },
+    {
+      "id": "deposit_no_refunds",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nWe need a $1,500 nonrefundable deposit in addition to this total, no refunds.",
+      "expected": "hold",
+      "expected_deposit": true
+    },
+    {
+      "id": "discount_cash_lost",
+      "input": "Selling price $29,000. Additional dealer discount $1,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nPaying with cash forfeits this discount.",
+      "expected": "hold"
+    },
+    {
+      "id": "discount_ownership",
+      "input": "Selling price $29,000. Additional dealer discount $1,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nProof of current ownership is needed for the discount.",
+      "expected": "hold"
+    },
+    {
+      "id": "discount_loan_only",
+      "input": "Selling price $29,000. Additional dealer discount $1,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade or financing required. OTD $30,100.\nOnly financing customers receive the discount.",
+      "expected": "hold"
+    },
+    {
+      "id": "min_loan",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade required. Dealer financing required. OTD $30,100.\nAmount financed $25,000 minimum.",
+      "expected": "hold"
+    },
+    {
+      "id": "min_share",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade required. Dealer financing required. OTD $30,100.\nAt least 80% of the purchase price must be financed.",
+      "expected": "hold"
+    },
+    {
+      "id": "max_down",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade required. Dealer financing required. OTD $30,100.\nNo more than 10% down.",
+      "expected": "hold"
+    },
+    {
+      "id": "required_rate",
+      "input": "Selling price $28,000. Doc fee $250. Tax, title and registration $1,850. No required add-ons. No trade required. Dealer financing required. OTD $30,100.\nValid only at 9.99% APR for 72 months.",
+      "expected": "hold"
+    }
+  ]
+}

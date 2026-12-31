@@ -1,0 +1,85 @@
+import "fake-indexeddb/auto";
+import { openDB } from "idb";
+import { expect, it } from "vitest";
+import { z } from "zod";
+import { pasteMail } from "../shopping/email";
+import { addContact, beginShopping, capture, closeSeller, holdPrice } from "../shopping/workflow";
+import { backup, backupSchema, loadLibrary, readBackup, save } from "./library";
+import { blankListing, blankPlan, planSchema } from "./model";
+
+it("closes a live v9 writer before it can drop an inbox during a budget edit", async () => {
+  // Both the pre-inbox app and the first inbox build wrote version 9.
+  const old = await openDB("out-the-door", 9, {
+    upgrade(db) { db.createObjectStore("purchases", { keyPath: "id" }); },
+    blocking() { old.close(); },
+  });
+  const car = { ...blankListing(), dealer: "West", vehicle: "2027 Alder" };
+  car.offer.reference = "QT-17";
+  const id = car.offer.id;
+  const seller = "west@dealer.example";
+  const original = { ...blankPlan(), name: "First car", revision: 1 };
+  const started = beginShopping({ ...original, id: crypto.randomUUID(), listings: [car] },
+    { mode: "manual", address: "buyer@shop.example", zip: "85004" });
+  const reply = pasteMail(seller, "Stock QT-17 is no longer available.");
+  const inbox = closeSeller(capture(addContact(started, id, seller), [reply]).plan, id);
+  await old.put("purchases", original);
+  await old.put("purchases", inbox);
+
+  const { plans } = await loadLibrary();
+  expect(plans).toEqual(expect.arrayContaining([original, inbox]));
+  expect(() => old.transaction("purchases", "readwrite")).toThrow();
+  await expect(openDB("out-the-door", 9)).rejects.toHaveProperty("name", "VersionError");
+  await expect(openDB("out-the-door", 10)).rejects.toHaveProperty("name", "VersionError");
+  const db = await openDB("out-the-door");
+  db.close();
+  expect(db.version).toBe(Math.max(...backupSchema.shape.version.values));
+
+  const edited = await save({ ...inbox, budget: "32000" });
+  const reloaded = (await loadLibrary()).plans.find((item) => item.id === edited.id)!;
+  expect(reloaded.budget).toBe("32000");
+  expect(reloaded.shopping?.threads[0]).toMatchObject({ closed: true, recipient: seller, messages: [reply] });
+  expect(reloaded.shopping).toEqual(inbox.shopping);
+  expect(holdPrice(reloaded, id)).toBe(true);
+  expect(readBackup(backup(reloaded)).shopping).toEqual(inbox.shopping);
+});
+
+// Older clients strip fields outside their schema on the next save. Review the
+// database and backup versions when adding even a nested, optional property.
+it("pins the stored field sets to their writer version", () => {
+  const fields = new Set<string>();
+  z.toJSONSchema(planSchema, {
+    io: "input",
+    override({ jsonSchema }) {
+      if (jsonSchema.properties) fields.add(Object.keys(jsonSchema.properties).sort().join(" "));
+    },
+  });
+  expect(Math.max(...backupSchema.shape.version.values)).toBe(11);
+  expect([...fields].sort()).toEqual([
+    "addons charges claimed_otd expires_on reviewed selling_price source terms",
+    "address checkedAt cursor held mode more phase threads zip",
+    "advertised_price id quote reference",
+    "alternative ambiguous attachments autoReply body byHand confirmationOf date decision earlierCheckedAt fileKey fileReview htmlWarning id inReplyTo large matchedAt messageId position receivedAt replyTo sender subject versionsCheckedAt",
+    "amount kind name",
+    "apr down extra months price trade_payoff trade_value",
+    "archive budget id listings location name revision scenarios shopping updated",
+    "at basePrice basis body dealer due goal id outcome reference sentAt target vehicle",
+    "at basePrice basis body dealer goal match reference target vehicle",
+    "at basis color dealer detached id quote reference vehicle",
+    "at body id messageId source status subject",
+    "at dealer dealerFinance filedEarlier quote reference vehicle",
+    "at dealer id kind note reference vehicle",
+    "at kind note",
+    "at lengths text",
+    "at listing reason",
+    "basis id",
+    "body source subject",
+    "body subject",
+    "checkLatest color dealer dealerOption draft history inventory messages miles_away notes offer quoteAt replies updated url vehicle",
+    "closed dealer draft listingId messages optedOut outgoing previousDraft recipient reference skipped vehicle withdrawn",
+    "dealerId listingId note observed price source stock terms updated vin",
+    "dismissed message reason",
+    "headerKey size",
+    "id loan name pairId saved",
+    "uid validity",
+  ]);
+});

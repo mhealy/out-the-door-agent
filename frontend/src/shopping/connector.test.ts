@@ -1,0 +1,434 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { blankListing, blankPlan, type Plan } from "../garage/model";
+import { checkBatches, privateMailbox } from "./connector";
+import { addContact, beginShopping, capture, draftFor, getThread, holdPrice, matchHeld, pause, recordDraft } from "./workflow";
+import { buildBrief } from "./brief";
+import { cashSummary } from "./attention";
+
+const owner = "buyer@shopping.example";
+const key = "A-very-long-fake-owner-key-for-this-test";
+const seller = "west@dealer.example";
+const id = "a";
+const cursor = { uid: 20, validity: 7 };
+const ticket = { id: crypto.randomUUID(), message_id: "<123@shopping.example>", expires_at: 2_100_000_000 };
+const receipt = { ...ticket, listing_id: id, status: "submitted", updated_at: 1_900_000_000 };
+function setup() {
+  const car = { ...blankListing(), vehicle: "2027 Alder", dealer: "West",
+    offer: { ...blankListing().offer, reference: "QT-17", id } };
+  const empty = { ...blankPlan(), name: "Car shopping", listings: [car] };
+  const plan = addContact(beginShopping(empty, { mode: "connected", address: owner, zip: "77002" }), id, seller);
+  plan.shopping!.cursor = cursor;
+  return plan;
+}
+
+const ok = (value: unknown) => ({ ok: true, json: async () => value });
+afterEach(() => vi.unstubAllGlobals());
+
+function runCheck(plan = setup(), restart = false) {
+  const abort = new AbortController();
+  const updates: Plan[] = [];
+  const save = vi.fn(async (next: Plan) => {
+    const saved = { ...next, revision: next.revision + 1 };
+    updates.push(saved);
+    return saved;
+  });
+  const progress = vi.fn();
+  const read = privateMailbox(plan, key).check;
+  const run = () => checkBatches(plan, { read, restart, signal: abort.signal, save, progress });
+  return { run, updates, save, progress, abort };
+}
+
+it("limits one check to five pages, including empty UID windows, and persists the last good position", async () => {
+  let uid = 20;
+  const mock = vi.fn(async () => ok({ messages: [], cursor: { ...cursor, uid: ++uid }, more: true }));
+  vi.stubGlobal("fetch", mock);
+  const check = runCheck();
+  expect(await check.run()).toMatchObject({ pages: 5, more: true });
+  expect(check.updates.map((p) => [p.shopping!.cursor!.uid, p.revision, p.shopping!.more]))
+    .toEqual([20, 21, 22, 23, 24, 25].map((value, i) => [value, i + 1, true]));
+  expect(mock).toHaveBeenCalledTimes(5);
+  expect(check.progress).toHaveBeenCalledTimes(5);
+});
+
+it("a failed second save cannot skip a page and a restart only affects the first read", async () => {
+  const pages = [10, 15, 16].map((uid) => ok({ messages: [], cursor: { validity: 9, uid }, more: true }));
+  const mock = vi.fn().mockImplementation(async () => pages.shift());
+  vi.stubGlobal("fetch", mock);
+  const plan = setup();
+  plan.shopping!.more = true;
+  const check = runCheck(plan, true);
+  check.save.mockImplementationOnce(async (next) => { check.updates.push(next); return next; })
+    .mockRejectedValueOnce(new Error("Out of space"));
+  await expect(check.run()).rejects.toThrow("Out of space");
+  expect(check.updates.map((p) => p.shopping!.cursor!.uid)).toEqual([10]);
+  expect(check.updates[0].shopping!.more).toBe(true);
+  expect(mock.mock.calls.map(([, config]) => JSON.parse(config.body).cursor)).toEqual([undefined, { validity: 9, uid: 10 }]);
+});
+
+it("a stalled or unavailable provider leaves the old cursor and the incomplete flag in place", async () => {
+  const mock = vi.fn().mockResolvedValueOnce(ok({ messages: [], cursor, more: true }))
+    .mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("fetch", mock);
+  const check = runCheck();
+  await expect(check.run()).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(check.updates.map((p) => p.shopping!.cursor)).toEqual([cursor]);
+  expect(check.updates[0].shopping!.more).toBe(true);
+  const next = runCheck(check.updates[0]);
+  await expect(next.run()).rejects.toThrow();
+  expect(next.updates).toHaveLength(0);
+  expect(mock).toHaveBeenCalledTimes(2);
+});
+
+it("stopping while saving prevents any further read", async () => {
+  const mock = vi.fn().mockResolvedValue(ok({ messages: [], cursor: { ...cursor, uid: 25 }, more: true }));
+  vi.stubGlobal("fetch", mock);
+  const query = runCheck();
+  query.progress.mockImplementationOnce(() => query.abort.abort());
+  expect(await query.run()).toMatchObject({ pages: 1, more: true });
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(query.updates.at(-1)?.shopping?.cursor?.uid).toBe(25);
+});
+
+it("keeps outreach paused on pairing and records dealer opt-outs before new approvals", async () => {
+  const plan = pause(capture(setup(), [{
+    id: crypto.randomUUID(), sender: seller, subject: "West Motors", body: "Please stop contacting us.",
+    attachments: 0, receivedAt: new Date().toISOString(), decision: "pending",
+  }]).plan);
+  const initial = { address: owner, send_enabled: true, phase: "active" as const, closed: [], receipts: [] };
+  const paused = { ...initial, phase: "paused" as const };
+  const final = { ...paused, closed: [id] };
+  const mock = vi.fn().mockResolvedValueOnce(ok(paused)).mockResolvedValueOnce(ok(final));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const result = await api.syncStops(plan, initial);
+  expect(result).toEqual(final);
+  expect(mock.mock.calls.map(([url]) => url)).toEqual(["/api/shopping/control", "/api/shopping/control"]);
+  expect(JSON.parse(mock.mock.calls[0][1].body)).toMatchObject({ action: "pause" });
+  expect(JSON.parse(mock.mock.calls[1][1].body)).toMatchObject({ action: "close", recipient: seller, listing_id: id });
+  await api.syncStops(plan, result);
+  expect(mock).toHaveBeenCalledTimes(2);
+});
+
+it("never pairs a practice inbox or sends keys in a URL, body, local purchase or error message", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ detail: "raw " + key }) });
+  vi.stubGlobal("fetch", mock);
+  expect(() => privateMailbox({ ...plan, shopping: { ...plan.shopping!, mode: "practice" } }, key)).toThrow();
+  const api = privateMailbox(plan, key);
+  await expect(api.connect()).rejects.toThrow(/connection|mailbox/i);
+  expect(mock).toHaveBeenCalledTimes(1);
+  const [url, config] = mock.mock.calls[0];
+  expect(url).toBe("/api/shopping/connect");
+  expect(config.headers.Authorization).toBe("Bearer " + key);
+  expect(config.redirect).toBe("error");
+  expect(JSON.parse(config.body)).toEqual({ address: owner, purchase_id: plan.id });
+  expect(JSON.stringify([plan, api])).not.toContain(key);
+});
+
+it("processes a page as one save and surfaces an oversized message to the buyer", async () => {
+  const plan = setup();
+  const raw = btoa("From: " + seller + "\r\nTo: " + owner + "\r\nSubject: New quote\r\n\r\nPlease see stock QT-17.");
+  const mock = vi.fn().mockResolvedValue(ok({ cursor: { ...cursor, uid: 22 }, more: false,
+    messages: [{ uid: 21, raw }, { uid: 22, raw: null }] }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const batch = await api.check(plan);
+  expect(batch.added).toBe(1);
+  expect(batch.held).toBe(1);
+  expect(batch.plan.shopping?.held[0].reason).toBe("unreadable");
+  expect(batch.plan.shopping?.cursor?.uid).toBe(22);
+  expect(plan.shopping?.cursor?.uid).toBe(20);
+  expect(JSON.stringify(batch.plan)).not.toContain(raw);
+  await expect(api.check({ ...plan, id: crypto.randomUUID() })).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(1);
+});
+
+it("a phone reply and an unrelated joined emoji hold only the affected dealer's price", async () => {
+  const initial = setup();
+  const east = { ...initial.listings[0], dealer: "East",
+    offer: { ...initial.listings[0].offer, id: "east", reference: "QT-22" } };
+  const plan = addContact({ ...initial, listings: [...initial.listings, east] }, "east", "east@dealer.example");
+  const message = (uid: number, from: string, subject: string, text: string) => {
+    const raw = new TextEncoder().encode(["From: " + from, "To: " + owner, "Subject: " + subject,
+      "Content-Type: text/plain; charset=UTF-8", "", text].join("\r\n"));
+    return { uid, raw: btoa(String.fromCharCode(...raw)) };
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok({ cursor: { ...cursor, uid: 22 }, more: false,
+    messages: [
+      message(21, seller, "Re: QT-17", "The car has sold.\r\n> \ufeff\r\n> Is this available?"),
+      message(22, "news@tires.example", "Winter tires 👨\u200d🔧", "Weekend hours"),
+    ] })));
+  const batch = await privateMailbox(plan, key).check(plan);
+  expect(batch).toMatchObject({ added: 1, held: 1 });
+  expect(getThread(batch.plan, id).messages[0].body).toContain("The car has sold.");
+  expect(batch.plan.shopping?.held[0]).toMatchObject({
+    reason: "stranger", message: { sender: "news@tires.example", subject: "Winter tires 👨\u200d🔧" },
+  });
+  expect(holdPrice(batch.plan, id)).toBe(true);
+  expect(holdPrice(batch.plan, "east")).toBe(false);
+});
+
+function largePage(newer = false) {
+  const bytes = [
+    "From: " + seller, "To: " + owner, "Subject: Paper offer", "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="abc"', "", "--abc", "Content-Type: text/plain", "",
+    "Your price for QT-17.", "--abc", "Content-Type: text/plain", "Content-Disposition: attachment", "",
+    "Earlier worksheet" + "a".repeat(2_000_000), "--abc--", "",
+  ].join("\r\n");
+  const large = { size: bytes.length, header_key: "x".repeat(43) + "=", sender: seller, subject: "Paper offer", date: null };
+  const later = { uid: 22, raw: btoa("From: " + seller + "\r\nTo: " + owner + "\r\nSubject: Revised\r\n\r\nA newer price for QT-17.") };
+  const reply = { cursor: { ...cursor, uid: 22 }, more: false,
+    messages: [{ uid: 21, raw: null, large }, ...(newer ? [later] : [])] };
+  const mock = vi.fn().mockResolvedValueOnce(ok(reply));
+  vi.stubGlobal("fetch", mock);
+  return { mock, reply, large, full: { uid: 21, raw: btoa(bytes) } };
+}
+
+it("holds a large header until the buyer reads that one full email and checks the attachment", async () => {
+  const plan = setup();
+  const { mock, reply, large, full } = largePage();
+  const api = privateMailbox(plan, key);
+  const held = (await api.check(plan)).plan;
+  const mail = held.shopping!.held[0].message;
+  expect(mail.large?.size).toBe(large.size);
+  expect(mail.subject).toBe(large.subject);
+  expect(getThread(held, id).messages).toHaveLength(0);
+  await expect(api.prepare(held, id, draftFor(held, id))).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(1);
+  mock.mockResolvedValueOnce(ok(full));
+  const batch = await api.readLarge(held, mail.id);
+  const [current] = getThread(batch.plan, id).messages;
+  expect(batch.plan.shopping?.held).toEqual([]);
+  expect(batch.plan.shopping?.cursor).toEqual(held.shopping?.cursor);
+  expect(held.shopping?.held[0].message).toEqual(mail);
+  expect(current).toMatchObject({ decision: "pending", receivedAt: mail.receivedAt, position: mail.position, attachments: 1 });
+  expect(current.large).toBeUndefined();
+  expect(batch.files.get(current.fileKey!)?.[0].file.size).toBeGreaterThan(2_000_000);
+  expect(JSON.stringify(batch.plan)).not.toContain("Earlier worksheet");
+  expect(JSON.parse(mock.mock.calls[1][1].body)).toEqual({
+    address: owner, purchase_id: plan.id, position: { uid: 21, validity: 7 },
+    size: large.size, header_key: large.header_key,
+  });
+  await expect(api.prepare(batch.plan, id, draftFor(batch.plan, id))).rejects.toThrow(/attachments/);
+  mock.mockResolvedValueOnce(ok(full));
+  expect(await api.reopen(batch.plan, id, current.id)).toHaveLength(1);
+  mock.mockResolvedValueOnce(ok(reply));
+  const again = await api.check(batch.plan, true);
+  expect(again.duplicates).toBe(1);
+  expect(again.held).toBe(0);
+});
+
+it("reading a large older message cannot make it the latest quote even without a Date header", async () => {
+  const plan = setup();
+  const { mock, full } = largePage(true);
+  const api = privateMailbox(plan, key);
+  const held = (await api.check(plan)).plan;
+  mock.mockResolvedValueOnce(ok(full));
+  const batch = await api.readLarge(held, held.shopping!.held[0].message.id);
+  expect(batch.plan.shopping!.held[0].reason).toBe("older");
+  expect(getThread(batch.plan, id).messages.map((m) => m.subject)).toEqual(["Revised"]);
+});
+
+it("limits explicit downloads to the selected item after the last batch and keeps failures on hold", async () => {
+  const plan = setup();
+  const { mock, full } = largePage();
+  const api = privateMailbox(plan, key);
+  const held = (await api.check(plan)).plan;
+  const item = held.shopping!.held[0];
+  const { message: mail } = item;
+  expect(mail.large?.headerKey).toBeTruthy();
+  const before = JSON.stringify(held);
+  await expect(api.readLarge(held, crypto.randomUUID())).rejects.toThrow();
+  for (const patch of [{ more: true }, { cursor }, { cursor: { uid: 21, validity: 8 } },
+    { held: [{ ...item, dismissed: true }] },
+    { held: [{ ...item, message: { ...mail, large: { ...mail.large!, size: 8_000_001 } } }] }]) {
+    await expect(api.readLarge({ ...held, shopping: { ...held.shopping!, ...patch } }, mail.id)).rejects.toThrow();
+  }
+  expect(mock).toHaveBeenCalledTimes(1);
+  for (const bad of [{ ...full, uid: 19 }, { uid: 21, raw: btoa("truncated") }, { uid: 21, raw: null }]) {
+    mock.mockResolvedValueOnce(ok(bad));
+    await expect(api.readLarge(held, mail.id)).rejects.toThrow(/original email/);
+  }
+  expect(JSON.stringify(held)).toBe(before);
+});
+
+it("keeps the staged download out of the server ledger and the saved purchase", async () => {
+  const plan = setup();
+  const raw = btoa([
+    "From: " + seller, "To: " + owner, "Subject: Your purchase", "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="abc"', "", "--abc", "Content-Type: text/plain", "",
+    "Stock QT-17 attached.", "--abc", "Content-Type: text/plain", "Content-Disposition: attachment", "",
+    "Confidential quote", "--abc--", "",
+  ].join("\r\n"));
+  const mock = vi.fn().mockResolvedValue(ok({ cursor: { ...cursor, uid: 21 }, more: false,
+    messages: [{ uid: 21, raw }] }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const batch = await api.check(plan);
+  const mail = getThread(batch.plan, id).messages[0];
+  expect(batch.files.get(mail.fileKey!)?.[0].file.size).toBe(18);
+  expect(JSON.stringify(batch.plan)).not.toContain("Confidential");
+  expect(JSON.stringify(mock.mock.calls)).not.toContain("Confidential");
+  await expect(api.prepare(batch.plan, id, draftFor(batch.plan, id))).rejects.toThrow(/attachments/);
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(mail.position).toEqual({ uid: 21, validity: 7 });
+
+  const before = JSON.stringify(batch.plan);
+  mock.mockResolvedValueOnce(ok({ uid: 21, raw }));
+  const files = await api.reopen(batch.plan, id, mail.id);
+  expect(files[0].file.size).toBe(18);
+  const [url, options] = mock.mock.calls[1];
+  expect(url).toMatch(/\/shopping\/reopen$/);
+  expect(JSON.parse(options.body)).toEqual({
+    purchase_id: plan.id, address: owner, position: mail.position, file_key: mail.fileKey,
+  });
+  await expect(api.reopen(batch.plan, id, crypto.randomUUID())).rejects.toThrow();
+  await expect(api.reopen(plan, id, mail.id)).rejects.toThrow();
+  expect(mock).toHaveBeenCalledTimes(2);
+
+  for (const response of [
+    { uid: 22, raw }, { uid: 21, raw: null },
+    { uid: 21, raw: btoa(atob(raw).replace("Confidential", "Changed")) },
+  ]) {
+    mock.mockResolvedValueOnce(ok(response));
+    await expect(api.reopen(batch.plan, id, mail.id)).rejects.toThrow(/original email/);
+  }
+  expect(JSON.stringify(batch.plan)).toBe(before);
+});
+
+
+it("holds repeated text across different replies before contacting the server, without blocking refused attempts", async () => {
+  const mock = vi.fn().mockResolvedValue(ok(ticket));
+  vi.stubGlobal("fetch", mock);
+  const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: seller, subject: "Quoted again", attachments: 0, body: "Stock QT-17 price." };
+  const plan = capture(setup(), [reply]).plan;
+  const draft = draftFor(plan, id, "Can you itemize the doc fee?");
+  const outgoing = getThread(plan, id).outgoing;
+  const api = privateMailbox(plan, key);
+  for (const status of ["submitted", "verified_sent", "recorded", "refused", "verified_not_sent"] as const) {
+    outgoing[0] = { ...draft, id: crypto.randomUUID(), at: new Date().toISOString(), source: crypto.randomUUID(), status };
+    mock.mockClear();
+    if (status === "refused" || status === "verified_not_sent") {
+      await expect(api.prepare(plan, id, draft)).resolves.toMatchObject({ id: ticket.id });
+    } else {
+      const same = { ...draft, subject: "Another subject", body: "  " + draft.body.replace(/\s+/g, " ").toLowerCase() };
+      await expect(api.prepare(plan, id, same)).rejects.toThrow(/already/);
+      expect(mock).not.toHaveBeenCalled();
+      await expect(api.prepare(plan, id, { ...draft, body: "Would you remove the $225 fee?" })).resolves.toMatchObject({ id: ticket.id });
+    }
+  }
+});
+
+
+it("keeps previous saved wording out of the price brief and the exact connected proposal", async () => {
+  const saved = recordDraft(setup(), id, { source: null, subject: "Old wording", body: "Private note for West" });
+  const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: seller, messageId: "<later@dealer.example>", subject: "Quote", attachments: 0, body: "Stock QT-17 price." };
+  const plan = capture(saved, [reply]).plan;
+  expect(getThread(plan, id).previousDraft?.subject).toBe("Old wording");
+  const mock = vi.fn().mockResolvedValue(ok(ticket));
+  vi.stubGlobal("fetch", mock);
+  const draft = draftFor(plan, id, "Please confirm total for cash.");
+  const preview = await privateMailbox(plan, key).prepare(plan, id, draft);
+  expect(preview.mail).toMatchObject({ recipient: seller, in_reply_to: reply.messageId, source_id: reply.id, body: draft.body });
+  const brief = buildBrief(plan, cashSummary(plan, [], []), []);
+  expect(JSON.stringify([preview, mock.mock.calls[0][1].body, brief])).not.toMatch(/Old wording|Private note/);
+});
+
+it("never follows a new sender, Reply-To or Message-ID after a manual match", async () => {
+  const reply = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: "new@dealer.example", replyTo: "crm@dealer.example", messageId: "<other@dealer.example>",
+    subject: "Quote", attachments: 0, body: "Stock QT-17 price." };
+  const plan = matchHeld(capture(setup(), [reply]).plan, reply.id, id);
+  const mock = vi.fn().mockResolvedValue(ok(ticket));
+  vi.stubGlobal("fetch", mock);
+  await privateMailbox(plan, key).prepare(plan, id, draftFor(plan, id));
+  const mail = JSON.parse(mock.mock.calls[0][1].body);
+  expect(mail).toMatchObject({ recipient: seller, in_reply_to: null, source_id: reply.id });
+  expect(JSON.stringify(mail)).not.toMatch(/(new|crm|other)@dealer/);
+});
+
+it("persists the exact reviewed text before calling approve, never retries a lost result, then reconciles", async () => {
+  const plan = setup();
+  const states: Plan[] = [];
+  const save = vi.fn(async (p: Plan) => {
+    const next = { ...p, revision: p.revision + 1 };
+    states.push(next);
+    return next;
+  });
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket)).mockImplementationOnce(() => {
+    expect(getThread(states[0], id).outgoing[0].status).toBe("submitting");
+    throw new Error("private network error");
+  }).mockResolvedValueOnce(ok(receipt));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const draft = draftFor(plan, id);
+  const preview = await api.prepare(plan, id, draft);
+  expect(preview.mail.recipient).toBe(seller);
+  expect(preview.mail.body).toBe(draft.body);
+  await expect(api.submit({ ...plan, revision: 99 }, preview, save)).rejects.toThrow(/changed/i);
+  await expect(api.submit(plan, { ...preview, expires_at: 0 }, save)).rejects.toThrow(/approval/i);
+  expect(save).not.toHaveBeenCalled();
+  expect(mock).toHaveBeenCalledTimes(1);
+  const waiting = await api.submit(plan, preview, save);
+  expect(getThread(waiting, id).outgoing[0].status).toBe("unknown");
+  const body = JSON.parse(mock.mock.calls[1][1].body);
+  expect(body).toEqual({ id: ticket.id, approved: true, mail: preview.mail });
+  expect(mock).toHaveBeenCalledTimes(2);
+  const restored = await api.reconcile(waiting, id);
+  expect(getThread(restored, id).outgoing[0].status).toBe("submitted");
+  expect(mock.mock.calls.map(([url]) => url)).toEqual(["/api/shopping/prepare", "/api/shopping/approve", "/api/shopping/receipt"]);
+});
+
+it("revokes a preview blocked by new mail only after verifying the same ticket never reached submission", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket))
+    .mockResolvedValueOnce({ ok: false, json: async () => ({ detail: "check_mail" }) })
+    .mockResolvedValueOnce(ok({ ...receipt, status: "prepared" }))
+    .mockResolvedValueOnce(ok({ ...receipt, status: "discarded" }))
+    .mockResolvedValueOnce(ok({ cursor: { ...cursor, uid: 21 }, more: false, messages: [] }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const preview = await api.prepare(plan, id, draftFor(plan, id));
+  const result = await api.submit(plan, preview, async (value) => value);
+  expect(getThread(result, id).outgoing[0].status).toBe("discarded");
+  expect(result.shopping?.more).toBe(true);
+  await expect(api.prepare(result, id, draftFor(result, id))).rejects.toThrow(/check mail/i);
+  const refreshed = await api.check(result);
+  expect(refreshed.plan.shopping?.more).toBe(false);
+  expect(mock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/shopping/prepare", "/api/shopping/approve", "/api/shopping/receipt",
+    "/api/shopping/resolve", "/api/shopping/check",
+  ]);
+  expect(JSON.parse(mock.mock.calls[3][1].body)).toMatchObject({ id: ticket.id, decision: "discard" });
+});
+
+it("never infers failure from a conflict when the matching receipt is still uncertain", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket))
+    .mockResolvedValueOnce({ ok: false, json: async () => ({ detail: "stale_preview" }) })
+    .mockResolvedValueOnce(ok({ ...receipt, status: "submitting" }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const preview = await api.prepare(plan, id, draftFor(plan, id));
+  const result = await api.submit(plan, preview, async (value) => value);
+  expect(getThread(result, id).outgoing[0].status).toBe("unknown");
+  expect(mock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/shopping/prepare", "/api/shopping/approve", "/api/shopping/receipt",
+  ]);
+});
+
+
+it("never submits if local storage conflicts and never trusts another action’s receipt", async () => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket)).mockResolvedValueOnce(ok({ ...receipt, id: crypto.randomUUID() }));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const preview = await api.prepare(plan, id, draftFor(plan, id));
+  await expect(api.submit(plan, preview, async () => { throw new Error("Conflict"); })).rejects.toThrow("Conflict");
+  expect(mock).toHaveBeenCalledTimes(1);
+  const next = await api.submit(plan, preview, async (p) => p);
+  expect(getThread(next, id).outgoing[0].status).toBe("unknown");
+});

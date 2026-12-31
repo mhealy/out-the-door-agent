@@ -1,0 +1,14 @@
+# Optional private, single-owner mailbox. No mail settings reach the client.
+# See docs/SHOPPING_INBOX.md. Never publish the resolved Compose config.
+services:
+  backend:
+    environment:
+      OTD_SHOPPING_ENABLED: ${OTD_SHOPPING_ENABLED:-false}
+      OTD_SHOPPING_SEND_ENABLED: ${OTD_SHOPPING_SEND_ENABLED:-false}
+      OTD_SHOPPING_ADDRESS: ${OTD_SHOPPING_ADDRESS:-}
+      OTD_SHOPPING_ACCESS_KEY: ${OTD_SHOPPING_ACCESS_KEY:-}
+      OTD_SHOPPING_PASSWORD: ${OTD_SHOPPING_PASSWORD:-}
+      OTD_SHOPPING_IMAP_HOST: ${OTD_SHOPPING_IMAP_HOST:-}
+      OTD_SHOPPING_IMAP_PORT: ${OTD_SHOPPING_IMAP_PORT:-993}
+      OTD_SHOPPING_SMTP_HOST: ${OTD_SHOPPING_SMTP_HOST:-}
+      OTD_SHOPPING_SMTP_PORT: ${OTD_SHOPPING_SMTP_PORT:-465}

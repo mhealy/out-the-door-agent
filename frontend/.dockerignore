@@ -1,6 +1,12 @@
 node_modules
+portable/node_modules
+portable/dist
+portable/test-results
 dist
 .vite
+test-results
+playwright-report
+blob-report
 coverage
 *.tsbuildinfo
 .env

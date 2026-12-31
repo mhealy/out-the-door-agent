@@ -4,8 +4,14 @@ from app.domain.criteria import VehicleSearchCriteria
 from app.domain.vehicle import VehicleListing
 
 
-class InventoryProvider(Protocol):
-    async def search(self, criteria: VehicleSearchCriteria) -> list[VehicleListing]: ...
+class InventorySearch[Query, Results](Protocol):
+    async def search(self, criteria: Query) -> Results: ...
+
+
+class InventoryProvider(
+    InventorySearch[VehicleSearchCriteria, list[VehicleListing]], Protocol
+):
+    """Guided search keeps its fixture lookup and durable workflow separate."""
 
     async def get_by_id(self, vehicle_id: str) -> VehicleListing | None: ...
 

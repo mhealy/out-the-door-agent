@@ -1,0 +1,245 @@
+"""Look for costs excluded from a total, payable later or still estimated."""
+
+import re
+from collections.abc import Iterator
+
+from app.domain.buyer import CostTopic
+from app.services.quote_excerpts import DealerText
+from app.services.quote_tax import TAX_LABEL, explicit_tax_base, taxable_amount
+
+_AMOUNT = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?"
+_PERCENT = r"\d{1,3}(?:\.\d{1,4})? *%"
+_PRICE = r"(?:otd|out[ -]the[ -]door|drive[ -]away|total|amount|quote|prices?|pricing)"
+_INSPECTION = r"(?:(?:(?:state|mandatory|smog|safety|vehicle|emissions?) )?inspection|(?:smog|emissions?) (?:test|check))"
+# Use the same tax labels for a quoted amount and for an exclusion.
+# A jurisdiction is part of a label only when it has an explicit suffix.
+# Never infer the applicable tax, rate, or buyer's jurisdiction.
+_PLACE = (
+    r"(?:(?!(?:only|excl\w*|extra|more|in|at|due|on|to|est\w*|outside|and|or|no|not|plus|except)\b)"
+    r"[a-z][a-z'.-]{0,21} ){1,3}(?:county|cty|parish)"
+)
+TAX_CHARGE = (
+    r"(?:tavt|(?:(?:highway use|title ad valorem|excise) )?tax(?:es)?"
+    rf"(?: for {_PLACE})?)"
+)
+GOVERNMENT_RATE = (
+    r"(?: \((?:hut|tavt)\))?"
+    rf"(?: \( *\d{{1,2}}(?:\.\d{{1,5}})? *%,? {_PLACE} *\)"
+    r"|,? *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
+)
+# Keep an amount and any local exclusion together, even when a percentage,
+# punctuation or explicit jurisdiction separates the tax label and amount.
+_TAX_LINE = rf"{TAX_CHARGE}\b{GOVERNMENT_RATE}"
+_TAX_AMOUNT = rf"(?:(?: (?:of|is))? *(?:[:=]|[.·]{{2,}})? *{_AMOUNT})"
+_TAX_CAVEAT = re.compile(
+    rf"\b{_TAX_LINE}{_TAX_AMOUNT}?"
+    r" *[-,:;(]? *(?:is |will be )?(?:extra|on top|excluded|"
+    r"not included(?! in (?:the )?(?:selling|sale|vehicle|base|advertised) price)|"
+    r"you(?:'ll| will| must)? pay it (?:at|to) (?:the )?(?:dmv|state|county|registration)|"
+    r"due (?:on|at|to) (?:the )?(?:registration|signing|state|dmv|county)|"
+    r"(?:(?:paid|charged|collected|payable) )?separately)\b",
+    re.IGNORECASE,
+)
+_CHARGE = (
+    r"(?:(?:(?:all |your own |their own |our |the |your |new )?(?:applicable |actual |final |required )?)"
+    r"(?:(?:(?:state and local|state|local|county|city)(?: sales)?|sales|use|government|dmv|dealer) )?"
+    rf"(?:{TAX_CHARGE}|{_INSPECTION}|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
+    r"registration|license(?: plates?)?|ttl|tt&l|admin|processing|doc(?:umentation)?\.?|"
+    r"d&h|shipping|handling|service charge|markup|market adjustment|(?:dealer |retail )?prep)"
+    r"(?: (?:fees?|charges?))?|(?:dealer[ -])?installed (?:options|accessories|extras|gps))"
+)
+_CHARGES = rf"{_CHARGE}(?:(?:,? (?:and |& )?){_CHARGE}){{0,5}}"
+# The selling price normally excludes tax. Without explicit all-in context,
+# only treat a standalone disclaimer as a qualification on the total.
+_ALL_IN = (
+    r"(?:otd|out[ -]the[ -]door|drive[ -]away|total)(?: (?:price|total|amount))?"
+    rf" *(?:(?:is|of|[:=-]) *)?{_AMOUNT} *[,(;-]? *(?:(?:and|but|with|though) )?"
+)
+_EXCLUSION = (
+    rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)?(?: not|n't) include|before|plus) (?:{_AMOUNT} )?{_CHARGE}|"
+    rf"{_CHARGES}(?: *: *| )(?:(?:is|are) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))"
+)
+_EXCLUDED = re.compile(
+    rf"\b(?:(?:the |this |your |all )?{_PRICE} (?:listed |shown |advertised )?)?{_EXCLUSION}\b",
+    re.IGNORECASE,
+)
+_TOTAL_EXCLUSION = re.compile(
+    rf"\b{_ALL_IN}(?:{_EXCLUSION}|(?:without |[+] *){_CHARGE})\b",
+    re.IGNORECASE,
+)
+# "Freight isn't in the selling price" is different from "freight isn't
+# in the numbers above". The former may still be a line in the total.
+_FIGURES = (
+    r"(?:(?:this|these|the|that|those|your|our) )?(?:(?:above|quoted|final|written) )?"
+    r"(?:figures?|numbers?|totals?|quote|otd|out[ -]the[ -]door|price|amount|invoice)"
+)
+_COMPONENT = re.compile(
+    r"\b(?:(?:selling|sale|sticker|car|vehicle|advertised|list) price|msrp|subtotal) $",
+    re.IGNORECASE,
+)
+_MISSING = re.compile(
+    rf"\b(?:{_CHARGES} (?:(?:is|are|was|were)(?: not|n't)|not) "
+    rf"(?:(?:(?:included|factored) )?in|part of) {_FIGURES}|"
+    rf"(?:(?:have|has|had)(?: not|n't) (?:yet )?(?:added|included|put|factored in)|"
+    rf"(?:do|does|did)(?: not|n't) (?:add|include|put|factor in)) {_CHARGE}"
+    rf"(?= *[.!?;,]|$| yet\b| (?:in|into|to|on) (?:there\b|{_FIGURES}\b)))\b",
+    re.IGNORECASE,
+)
+_DEFERRED = re.compile(
+    rf"\b(?:{_CHARGE}(?: (?:of )?{_AMOUNT})? "
+    r"(?:(?:(?:will be|to be|is|are) )?(?:"
+    r"added (?:at|on|to)|(?:billed |charged |collected |assessed |paid |payable )?separately|"
+    r"(?:collected|paid|payable) (?:by|at|to)|(?:due|payable) (?:on|at|upon|to) (?:the )?(?:dmv|state|county|delivery|signing|registration)|"
+    r"(?:must be )?purchased separately|in addition to|not included in (?:the )?(?:total|otd)|"
+    r"handled (?:directly )?(?:by|in)|at (?:your |the )?(?:local )?dmv|"
+    r"(?:your|(?:the )?(?:customer|buyer)(?:'s)?) responsibility))|"
+    rf"(?:buyers?|customers?|you)(?:'ll| will| must| (?:still )?(?:have|need) to)? (?:also )?pay(?:s)? (?:for )?(?:your state's )?{_CHARGE}(?: separately)?|"
+    rf"you (?:take (?:the )?paperwork|go) to (?:the )?(?:license office|dmv) and pay {_CHARGE}|"
+    rf"(?:you|buyers?|customers?) take(?:s)? care of {_CHARGE}|"
+    rf"(?:buyer|customer|you) (?:(?:is |are )?responsible for|must cover) {_CHARGE}|"
+    rf"(?:buyer|customer|you) (?:still )?owes? (?:your |the |any )?{_CHARGE}|"
+    rf"(?:buyers?|customers?|you) (?:still )?owe(?:s)? (?:{_PERCENT}|{_AMOUNT}) (?:[\w-]+ ){{0,7}}{_CHARGE}|"
+    rf"(?:dmv|state|county) (?:will |to )?collects? {_CHARGE}|"
+    rf"(?:additional |extra )?{_CHARGE} may apply|"
+    rf"(?:amount|price|total|quote) (?:is )?subject to {_CHARGE}|"
+    rf"{_CHARGE} (?:do(?:es)? not include|excludes?) {_CHARGE}|"
+    rf"(?:fees?|charges?) outside (?:this|the) (?:total|price|quote)|"
+    rf"not included in (?:this|the) (?:total|price|quote)[: ]+ (?:mandatory |required )?{_CHARGE}|"
+    r"will be added for (?:[\w-]+ ){0,2}(?:wheel locks?|tint|gps|accessories|protection|coverage)|"
+    rf"(?:required|mandatory) (?:{_AMOUNT} )?(?:[\w-]+ ){{1,5}}(?:is |are )?not included)\b",
+    re.IGNORECASE,
+)
+_EXTRA = re.compile(
+    rf"\b(?:(?:non[ -](?:negotiable|optional)|mandatory|required) (?:{_AMOUNT} )?(?:[\w-]+ ){{0,4}}"
+    r"(?:surcharge|in addition to|will be added)|"
+    r"(?:fee|charge|surcharge) (?:is )?(?:mandatory|required) (?:to|for) (?:purchase|buy)|"
+    rf"(?:package|system|rack|kit|charge|fee|product|equipment|accessories|extras?|protection)(?: {_AMOUNT})? "
+    r"(?:(?:will be |is |are )?(?:added (?:at|on|upon) (?:delivery|signing)|extra|in addition to))|"
+    rf"additional {_AMOUNT} (?:will be |is )?(?:charged|billed|added|payable)|"
+    r"(?:dealer |mandatory |required )?(?:pack(?:age)?|prep|freight|destination|fees?|surcharge|charge|accessories) "
+    r"(?:is |of )?\$?[\d,]{1,12}(?:\.\d{1,2})? (?:extra|additional|on top|in addition))\b",
+    re.IGNORECASE,
+)
+_RECURRING = re.compile(
+    rf"\b(?:(?:required|mandatory|must purchase) (?:[\w-]+ ){{0,8}}{_AMOUNT} *(?:/|per |a )(?:mo|month|week|year)|"
+    rf"{_AMOUNT} *(?:/|per |a )(?:mo|month|week|year) (?:[\w-]+ ){{0,5}}(?:must be purchased|is required|is mandatory))\b|"
+    r"\b(?:(?:requires?|must (?:purchase|buy)|mandatory|required) "
+    r"(?:(?!no |neither )[\w-]+ ){0,5}(?:subscription|membership plan|monthly [\w-]+ plan)|"
+    r"(?:subscription|monthly plan|membership plan) (?:is )?(?:mandatory|required|a condition)|"
+    r"(?:must join|must enroll in|requires? (?:enrollment in|joining)) (?:[\w-]+ ){0,5}(?:club|plan|program))\b",
+    re.IGNORECASE,
+)
+_NOTICE = re.compile(
+    r"\b(?:(?:please note|note|disclaimer|important|fine print|notice|warning)\s*[:,-]\s*|(?:please )?be aware that )$",
+    re.IGNORECASE,
+)
+_ESTIMATE = re.compile(
+    rf"\b{_TAX_LINE}{_TAX_AMOUNT} *[-,:;(]? *(?:is )?(?:only )?(?:an )?estimated?\b|"
+    rf"\b(?:(?:{_PRICE}(?: (?:total|price))?|{_CHARGE}) (?:(?:is|are|will be) )?"
+    r"(?:subject to change|may (?:vary|change)|(?:only )?(?:an )?(?:estimat(?:es?|ed)|approximat(?:e|ion))|recalculated|"
+    r"based on (?:zip|postal code) [\d-]+ and subject to change)|"
+    r"registration address and may (?:vary|change)|"
+    rf"estimat(?:e|ed) (?:only|{_PRICE}|{_CHARGE})|"
+    rf"(?:this|that|these numbers|these figures|{_PRICE}|{_CHARGE}) (?:is|are) "
+    r"(?:(?:only|just|still) )?(?:a |an )?(?:ballpark|rough estimate|estimate)|"
+    rf"ballpark (?:figure for )?(?:{_PRICE}|{_CHARGE}))\b",
+    re.IGNORECASE,
+)
+_PERCENT_CHARGE = re.compile(
+    rf"\b(?:(?:before |plus |add |we charge |subject to (?:an? )?(?:additional )?){_PERCENT}"
+    r" (?:[\w-]+ ){0,5}(?:fees?|charges?|surcharges?|costs?|cash deals?)|"
+    rf"{_PERCENT} (?:[\w-]+ ){{0,4}}(?:fees?|charges?|surcharges?) (?:applies|on|for)|"
+    rf"(?:extra |additional )?{_PERCENT} (?:goes on top|is added|will be added)|"
+    rf"(?:cash|check) (?:is |are )?subject to (?:an? )?(?:additional )?{_PERCENT}|"
+    rf"{_CHARGE} (?:is |at ){_PERCENT} of (?:the )?(?:price|total))(?!\w)",
+    re.IGNORECASE,
+)
+_DENIAL = re.compile(
+    r"\b(?:no|not|without|no additional|no extra|optional|no sales|no need to pay) $",
+    re.IGNORECASE,
+)
+
+
+_TITLE_ONLY = re.compile(
+    r"\b(?:title|registration|license|plates?|tags?|dmv|t&l)\b", re.IGNORECASE
+)
+_TAX = r"(?:(?:(?:state|local) )?(?:sales|use) )?tax(?:es)?"
+_TAX_ACCOUNTED_FOR = re.compile(
+    rf"\b(?:no {_TAX} (?:is due|applies|owed|due)|"
+    rf"(?:vehicle|purchase|sale|customer|buyer) (?:is )?(?:tax[ -]exempt|exempt from {_TAX})|"
+    rf"(?:price|total|otd|registration (?:fee|charges)) (?:already )?includes? (?:all )?{_TAX})\b|"
+    rf"(?:^|[.!?;:\r\n])\s*(?:all )?{_TAX} (?:(?:is|are) )?(?:already )?"
+    r"(?:included|exempt|waived|not applicable|zero|does not apply|not owed|not due)\b",
+    re.IGNORECASE,
+)
+
+
+def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
+    """An itemized title or plate fee alone cannot establish that sales tax is covered."""
+    if not government or any(TAX_LABEL.search(label) for label, _ in government):
+        return None
+    if _TAX_ACCOUNTED_FOR.search(source):
+        return None
+    return next(
+        (fragment for label, fragment in government if _TITLE_ONLY.search(label)), None
+    ) or taxable_amount(source)
+
+
+def coverage_questions(
+    source: DealerText,
+) -> Iterator[tuple[str, str, CostTopic | None, bool]]:
+    """Keep evidence as written. Never add an estimated charge to the worksheet."""
+    for pattern in (
+        _EXCLUDED,
+        _TOTAL_EXCLUSION,
+        _MISSING,
+        _DEFERRED,
+        _TAX_CAVEAT,
+        _EXTRA,
+        _ESTIMATE,
+        _RECURRING,
+        _PERCENT_CHARGE,
+    ):
+        for match in pattern.finditer(source.normal):
+            if pattern is _DEFERRED and explicit_tax_base(
+                source.original, source.original_at(match.start())
+            ):
+                continue
+            prefix = source.normal[max(0, match.start() - 32) : match.start()]
+            if (
+                pattern is _EXCLUDED
+                and not source.at_clause_start(match.start())
+                and not _NOTICE.search(prefix)
+            ):
+                continue
+            if _DENIAL.search(prefix):
+                continue
+            if pattern is _MISSING and _COMPONENT.search(prefix):
+                continue
+            detail = "The fine print may exclude taxes, fees or other required costs."
+            topic: CostTopic | None = None
+            if pattern is _ESTIMATE:
+                detail = "The written total is described as an estimate."
+            if pattern is _PERCENT_CHARGE:
+                topic = "percentage"
+                detail = "A percentage fee may be extra. Confirm its dollar amount and whether the total includes it."
+            elif pattern is _RECURRING:
+                topic = "recurring"
+                detail = "A required membership or subscription may add ongoing costs. Ask for the total commitment and cancellation terms."
+            elif re.search(rf"\b{_INSPECTION}\b", match[0], re.IGNORECASE):
+                topic = "inspection"
+                detail = "A required inspection may cost extra."
+            elif re.search(
+                r"\b(?:tax(?:es)?|tavt|title|registration|plates?|ttl|tt&l|dmv|zip|postal code)\b",
+                source.excerpt(match) if pattern is _ESTIMATE else match[0],
+                re.IGNORECASE,
+            ):
+                topic = "tax"
+            elif re.search(
+                r"\b(?:shipping|freight|destination|(?<!at )(?<!upon )(?<!on )delivery|d&h)\b",
+                match[0],
+                re.IGNORECASE,
+            ):
+                topic = "delivery"
+            yield detail, source.excerpt(match), topic, pattern is _ESTIMATE
+            break

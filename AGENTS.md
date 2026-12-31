@@ -1,5 +1,19 @@
 # OutTheDoor Agent Development Guide
 
+## Start every session with the backlog
+
+**GitHub Issues is the source of truth for the project backlog.** This applies
+to people and coding assistants across sessions. Start with the
+[pinned index](https://github.com/mhealy/out-the-door-agent/issues/37) and
+[handoff guide](CONTRIBUTING.md). Read the relevant issue, its latest updates,
+linked pull requests and outstanding reviews. Check the actual branch, commit
+and local changes before continuing. Preserve work already in progress.
+
+Record decisions, scope changes, blockers and the next useful step on the issue
+so another person or model can pick up without chat history. An idea in the
+backlog is a proposal. Check authorization before acting on it. Keep public
+records free of customer data, credentials and private conversations.
+
 ## Project Goal
 
 OutTheDoor is a full-stack agentic AI application that helps vehicle buyers acquire,
@@ -96,17 +110,16 @@ When completing a task, summarize:
 
 ## Work Planning
 
-Use GitHub Issues as a lightweight backlog for meaningful features or vertical slices.
-
-Each meaningful issue should define:
-
-- user/business value,
-- scope,
-- explicit non-goals,
-- acceptance criteria,
-- expected tests or evaluations.
-
-Do not create unnecessary process artifacts for trivial implementation tasks.
+- Search open and closed issues before creating one. Track each meaningful
+  feature, bug, investigation or design decision on a focused issue. Keep
+  routine edits and small fixes on the existing issue.
+- Define user value, scope, non-goals, testable acceptance criteria and
+  verification plans. Distinguish proposed work from approved scope.
+- Update the issue at material milestones, before a handoff, and when work
+  pauses or enters review. Link the relevant code, verification and next step.
+  Follow [the shared workflow](CONTRIBUTING.md) for labels and examples.
+- If GitHub is unavailable, preserve a concise handoff alongside the work,
+  report what has not synced and reconcile it with the issue when access returns.
 
 Branches and commits should describe capabilities or changes, not internal roadmap
 phase numbers.
@@ -164,10 +177,11 @@ For each meaningful feature or vertical slice:
 5. Run all relevant tests and builds.
 6. Review `git diff` before considering the work complete.
 7. Use focused, capability-oriented commits.
-8. Push the feature branch.
+8. Push the feature branch, link the pull request and update the issue handoff.
 9. Do not merge to `main` until the implementation has been reviewed against the
-   issue acceptance criteria, `AGENTS.md`, and `ENGINEERING_SPEC.md`.
-10. After approval, merge and begin the next issue from updated `main`.
+   issue acceptance criteria, `AGENTS.md`, and `ENGINEERING_SPEC.md` when present.
+10. Only merge after external review and explicit instruction. Check acceptance
+    against the merged result and keep unfinished work visible.
 
 ## Pull Request Requirements
 

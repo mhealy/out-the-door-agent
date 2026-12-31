@@ -1,0 +1,245 @@
+"""The two messages describe payment options, never competing vehicles."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
+from app.domain.buyer import CompareRequest, Offer
+from app.services.buyer import compare
+from app.services.quote_text import read_local
+
+TODAY = date(2026, 12, 28)
+PINE = (
+    "P812 blue Civic Sport $25,920 + film $399 + doc $699 + estimated tax $811 "
+    "+ title/tag $137 = $27,966 out the door. No other fees. Outside financing OK. Through Friday at 5."
+)
+MANAGER = (
+    "New manager offer on P812: $27,554 OTD, only if you finance with us at 7.9% for 60 months. "
+    "Original $27,966 still stands with your bank."
+)
+BANK = (
+    "Stock P812. Selling price $25,920. Doc fee $699. Tax, title and registration $1,347. "
+    "No required add-ons. No trade or financing required. Cash OTD $27,966."
+)
+DEALER = (
+    "Stock P812. Selling price $25,508. Doc fee $699. Tax, title and registration $1,347. "
+    "No required add-ons. OTD $27,554. Dealer financing required."
+)
+VIN = "1HGCM82633A004352"
+
+
+def pair(outside=PINE, dealer=MANAGER, reviewed=False, reference="P812"):
+    quote = read_local(outside).quote
+    option = read_local(dealer).quote
+    quote.reviewed = option.reviewed = reviewed
+    return Offer(id="pine", reference=reference, quote=quote, dealer_option=option)
+
+
+def check(offer):
+    return compare(CompareRequest(offers=[offer], budget="28000"), today=TODAY)
+
+
+def test_pine_can_illustrate_a_loan_without_either_price_becoming_decision_ready():
+    result = check(pair())
+    (row,) = result.results
+    choices = row.lender_comparison
+    assert choices.reason is None
+    assert choices.outside_price == Decimal(27966)
+    assert choices.dealer_price == Decimal(27554)
+    assert {issue.topic for issue in row.issues} >= {"tax", "film"}
+    assert "price" in {issue.code for issue in choices.dealer_issues}
+    assert "conditional" in {issue.code for issue in choices.dealer_issues}
+    for issue in choices.dealer_issues:
+        assert all(fragment in MANAGER for fragment in issue.excerpts)
+    assert row.rank is row.finance_price is row.budget_remaining is None
+    assert not row.finance_review and not result.best_ids and result.savings is None
+    assert row.status == "incomplete"
+    assert "27554" not in str(row.evidence)
+
+
+def test_reviewed_cash_and_dealer_credit_keep_their_own_dates_and_only_one_cash_rank():
+    car = pair(BANK, DEALER, True)
+    car.quote.expires_on = date(2027, 1, 4)
+    car.dealer_option.expires_on = date(2026, 12, 30)
+    before = check(Offer(id="pine", reference="P812", quote=car.quote))
+    after = check(car)
+    (row,) = after.results
+    assert row.model_copy(update={"lender_comparison": None}) == before.results[0]
+    assert row.rank == 1 and row.budget_remaining == Decimal(34)
+    assert row.valid_through == date(2027, 1, 4)
+    assert row.finance_price is None and not row.finance_review
+    assert row.lender_comparison.dealer_valid_through == date(2026, 12, 30)
+    assert row.lender_comparison.dealer_price == Decimal(27554)
+    assert [issue.code for issue in row.lender_comparison.dealer_issues] == [
+        "conditional"
+    ]
+    assert after.best_ids == ["pine"] and after.savings is None
+    later = compare(CompareRequest(offers=[car]), today=date(2026, 12, 31))
+    assert later.best_ids == ["pine"]
+    assert later.results[0].lender_comparison.reason == "expiry"
+    assert later.results[0].lender_comparison.dealer_price is None
+
+
+@pytest.mark.parametrize("field", ["quote", "dealer_option"])
+@pytest.mark.parametrize(
+    "addition,reason",
+    [
+        ("The price is after your $500 deposit.", "costs"),
+        ("This is after your trade equity.", "costs"),
+        ("Plus tax at delivery.", "costs"),
+        ("Registration is extra.", "costs"),
+        ("Freight is excluded.", "costs"),
+        ("Balance due at delivery $31,000.", "source"),
+        ("Theft recovery 795 (required)", "costs"),
+        ("The total should read 30,995.", "source"),
+        ("Requires proof of loyalty.", "terms"),
+        ("This price is only for financed deals.", "terms"),
+        ("Valid through 2026-11-01.", "expiry"),
+        ("Stock #Q921.", "identity"),
+        (
+            "The earlier message follows.\nFrom: Store <dealer@example.test>\nYour price was $31,000.",
+            "scope",
+        ),
+        ("The price is in Canadian dollars.", "scope"),
+        ("P812 went to another customer.", "scope"),
+        ("Another customer bought P812.", "scope"),
+        ("The car is on hold for someone else.", "scope"),
+    ],
+)
+def test_one_unsuitable_price_stops_both_loan_estimates(field, addition, reason):
+    car = pair()
+    part = getattr(car, field)
+    part.source += "\n" + addition
+    (row,) = check(car).results
+    comparison = row.lender_comparison
+    assert comparison.reason == reason
+    assert comparison.outside_price is comparison.dealer_price is None
+    assert row.rank is row.finance_price is row.budget_remaining is None
+
+
+def test_only_a_labeled_current_total_or_explicit_manual_review_can_be_transferred():
+    car = pair(BANK, DEALER)
+    car.dealer_option.source = "The $27,554 was the asking price. Other charges apply."
+    assert check(car).results[0].lender_comparison.reason in {"source", "costs"}
+    car.dealer_option.source = ""
+    assert check(car).results[0].lender_comparison.reason == "source"
+    car.dealer_option.reviewed = True
+    assert check(car).results[0].lender_comparison.dealer_price == Decimal(27554)
+    car.quote.claimed_otd = Decimal(28400)
+    assert check(car).results[0].lender_comparison.reason in {"math", "source"}
+    car.quote.source = ""
+    car.quote.reviewed = True
+    assert check(car).results[0].lender_comparison.reason == "math"
+
+
+def test_dont_apply_the_financing_price_to_the_buyers_bank_even_if_the_fields_were_reversed():
+    car = pair(DEALER, BANK, True)
+    row = check(car).results[0]
+    assert row.lender_comparison.reason == "terms"
+    assert row.rank is None
+    car = pair(BANK, DEALER + " You must keep the loan for six months.", True)
+    assert check(car).results[0].lender_comparison.reason == "terms"
+
+
+def test_identity_checks_apply_across_both_sources_even_without_a_listing_number():
+    car = pair(BANK, DEALER.replace("P812", "Q912"), True, reference="")
+    assert check(car).results[0].lender_comparison.reason == "identity"
+    car = pair(BANK + " VIN: " + VIN, DEALER + " VIN: 1G1JC5244R7252367", True)
+    assert check(car).results[0].lender_comparison.reason == "identity"
+
+
+def test_an_alternate_vin_cannot_hide_a_duplicate_and_a_pair_has_no_rank_of_its_own():
+    first = pair(BANK, DEALER + " VIN: " + VIN, True)
+    second = Offer(id="other", quote=first.quote.model_copy(deep=True))
+    second.quote.source += " VIN: " + VIN
+    result = compare(CompareRequest(offers=[first, second]), today=TODAY)
+    assert not result.best_ids
+    assert result.results[0].lender_comparison.reason == "duplicate"
+    assert all(row.issues[0].code == "duplicate" for row in result.results)
+    assert result.results[1].lender_comparison is None
+    result = compare(
+        CompareRequest(
+            offers=[pair(BANK, DEALER, True), second],
+            possible_revisions=["pine", "other"],
+        ),
+        today=TODAY,
+    )
+    assert not result.best_ids
+    assert result.results[0].lender_comparison.reason == "duplicate"
+    assert result.results[0].lender_comparison.outside_price is None
+
+
+@pytest.mark.parametrize("field", ["quote", "dealer_option"])
+def test_price_options_require_two_actual_totals(field):
+    data = pair().model_dump(mode="json")
+    data[field]["claimed_otd"] = None
+    with pytest.raises(ValidationError):
+        Offer.model_validate(data)
+    if field == "quote":
+        data[field] = None
+        with pytest.raises(ValidationError):
+            Offer.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    "text,fragment,rate,months",
+    [
+        (MANAGER, "7.9% for 60 months", "7.9", 60),
+        (MANAGER.replace("7.9%", "7.90% APR"), "7.90% APR for 60 months", "7.90", 60),
+        (MANAGER.replace("7.9%", "0% APR"), "0% APR for 60 months", "0", 60),
+    ],
+)
+def test_one_explicit_rate_and_term_can_be_offered_as_an_assumption(
+    text, fragment, rate, months
+):
+    car = pair(dealer=text)
+    response = check(car).results[0].lender_comparison
+    assert response.reason is None
+    assert response.rate.evidence == fragment
+    assert response.rate.percent == rate and response.rate.months == months
+    assert fragment in text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        MANAGER + " Another rate is 5.9% for 48 months.",
+        MANAGER + " Origination fee $450.",
+        MANAGER + " Minimum financed amount is $25,000.",
+        MANAGER.replace("at 7.9", "from 7.9"),
+        MANAGER.replace("7.9", "107.9"),
+        MANAGER.replace("60 months", "121 months"),
+        MANAGER.replace("60 months", "60 days"),
+        MANAGER.replace("7.9%", "an unknown rate"),
+    ],
+)
+def test_multiple_incomplete_or_unsupported_rate_choices_do_not_prefill(text):
+    assert check(pair(dealer=text)).results[0].lender_comparison.rate is None
+
+
+def test_a_rate_never_removes_a_separate_minimum_or_fee():
+    for extra in [
+        " Minimum amount financed $26,000.",
+        " Origination fee $450.",
+        " No payoff within six months.",
+    ]:
+        car = pair(dealer=MANAGER.replace("7.9%", "7.9% APR") + extra)
+        result = check(car).results[0].lender_comparison
+        assert result.reason == "terms" and result.rate is None
+
+
+def test_unknown_price_day_is_provisional_and_an_expired_alternative_never_transfers():
+    current = pair(BANK + " Through Friday at 5.", DEALER, True)
+    row = check(current).results[0]
+    assert row.rank is None and row.valid_through is None
+    assert any(issue.code == "deadline" for issue in row.issues)
+    assert row.lender_comparison.reason is None
+    assert row.lender_comparison.outside_price == Decimal(27966)
+    expired = pair(BANK, DEALER + " Thru 12/20/26.", True)
+    row = check(expired).results[0]
+    assert row.rank == 1
+    assert row.lender_comparison.reason == "expiry"
+    assert row.lender_comparison.dealer_price is None
+    assert row.lender_comparison.dealer_valid_through == date(2026, 12, 20)

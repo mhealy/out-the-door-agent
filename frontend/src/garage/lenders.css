@@ -1,0 +1,48 @@
+.lender-results { overflow: hidden; }
+.rate-explanation { color: #304b46; font-size: 15px; padding: 18px 26px; }
+.lender-table {
+  border-collapse: collapse;
+  font-size: 14px; font-variant-numeric: tabular-nums;
+  width: calc(100% - 52px); margin-inline: auto; text-align: right;
+}
+.lender-table tr > * { border-bottom: 1px solid var(--line); padding: 8px 5px; }
+.lender-table tr > :first-child { text-align: left; padding-left: 0; color: #3f5751; }
+.lender-table tr > :last-child { padding-right: 0; }
+.lender-table tbody th { font-weight: 500; }
+.lender-table td { font-weight: 640; }
+.lender-table thead th { font-size: 13px; text-align: right; font-weight: 730; border-color: #92b6a9; }
+.lender-table tbody tr:last-child > * { font-size: 16px; font-weight: 740; color: var(--green); padding-block: 12px; }
+.loan-balances { padding: 23px 26px; }
+.loan-balances .split strong { padding: 4px 10px; border-radius: 7px; background: var(--mint); font-size: 13px; color: var(--green); }
+.loan-balances .plot-key { margin-block: 12px; }
+.loan-balances .plot-key strong { margin-left: .3em; }
+.loan-balances > svg { display: block; width: 100%; }
+.loan-balances input { display: block; width: 100%; height: 30px; margin: 0; cursor: pointer; accent-color: var(--green); }
+.loan-balances p { margin-top: 12px; }
+.lender-save { display: flex; align-items: center; flex-wrap: wrap; padding: 17px 26px; gap: 12px 16px; border-top: 1px solid var(--line); }
+.lender-save > strong { color: var(--green); }
+.lender-save > p.hint { flex: 1 1 180px; }
+@media (max-width: 1000px) {
+  .lender-table { width: calc(100% - 36px); font-size: 13.5px; }
+  .lender-table tbody tr:last-child > * { font-size: 15px; }
+  .loan-balances, .lender-save, .rate-explanation { padding: 17px 18px; }
+}
+@media (max-width: 430px) {
+  .lender-table { width: calc(100% - 26px); font-size: 13px; }
+  .lender-table tr > * { padding: 9px 3px; }
+  .lender-table tbody tr:last-child > * { font-size: 14px; }
+}
+@media (max-width: 355px) {
+  .lender-table { font-size: 12px; }
+  .lender-table tbody tr:last-child > * { font-size: 12px; }
+}
+@media print {
+  .lender-results { overflow: visible; padding: 0; }
+  .rate-explanation, .loan-balances { padding: 6pt 9pt; font-size: 10pt; }
+  .lender-table { font-size: 10pt; width: calc(100% - 18pt); }
+  .lender-table tr > *, .lender-table tbody tr:last-child > * { padding: 4pt 3pt; }
+  .lender-table tbody tr:last-child > * { font-size: 11pt; }
+  .loan-balances .plot-key { margin-block: 4pt; }
+  .loan-balances > svg { max-height: 110pt; }
+  .loan-balances p { margin-top: 4pt; }
+}

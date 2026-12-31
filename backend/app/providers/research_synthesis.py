@@ -90,7 +90,9 @@ class OpenAIResearchSynthesizer:
         api_key: str,
         model: str,
     ) -> "OpenAIResearchSynthesizer":
-        return cls(client=AsyncOpenAI(api_key=api_key), model=model)
+        return cls(
+            client=AsyncOpenAI(api_key=api_key, timeout=70, max_retries=0), model=model
+        )
 
     async def synthesize(
         self,
@@ -117,6 +119,7 @@ class OpenAIResearchSynthesizer:
                         {"role": "user", "content": user_content},
                     ],
                     text_format=ResearchFindingDraft,
+                    max_output_tokens=4096,
                     store=False,
                 )
             except Exception as error:

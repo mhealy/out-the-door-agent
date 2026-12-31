@@ -1,0 +1,14 @@
+.reply-reminder, .reply-count {
+  display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px;
+  border: 1px solid #ebcf94; border-radius: 17px;
+  background: #fffaef; color: #513718; margin-bottom: 22px;
+}
+.reply-reminder > svg { flex-shrink: 0; color: #915312; }
+.reply-reminder p { max-width: 78ch; margin-top: 5px; }
+.reply-reminder .button-line { margin-top: 14px; }
+.reply-count { align-items: center; flex-wrap: wrap; gap: 3px 15px; padding-block: 6px; font-size: 14px; }
+@media (max-width: 560px) {
+  .reply-reminder, .reply-count { font-size: 14px; padding: 15px; margin-bottom: 14px; }
+  .reply-reminder > svg { display: none; }
+  .reply-reminder .button-line { gap: 5px; }
+}

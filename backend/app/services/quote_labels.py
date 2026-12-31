@@ -21,8 +21,10 @@ from app.services.quote_products import (
     product_status,
 )
 
+# A fixed-width printout may pad both the total and a blank row after it.
+# No marker or qualifier starts with whitespace, so consume each run once.
 _EXCLUSIONS = re.compile(
-    r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+    r"\s*+[*†‡¹²³]*\s*+[,;]?\s*+\(?\s*+(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
     r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
     r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
     r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"

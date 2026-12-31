@@ -2,6 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
+from time import process_time
 
 import pytest
 
@@ -32,6 +33,53 @@ def row(source, *, force_cash=False):
     return compare(
         CompareRequest.model_validate_json(request.model_dump_json()), today=DAY
     ).results[0]
+
+
+def test_fixed_width_worksheet_preserves_figures_and_locations_promptly():
+    plain = (
+        BASE.replace("\nNo required", "\n\nNo required")
+        + CASH
+        + "Valid through March 8, 2027."
+    )
+    padded = "\n".join(line.ljust(80) for line in plain.splitlines())
+    control = read_local(plain).quote
+    # Average warmed CPU time to limit the impact of unrelated work in the
+    # test process. No network or startup time enters this budget.
+    reads = 5
+    start = process_time()
+    quotes = [read_local(padded).quote for _ in range(reads)]
+    average = (process_time() - start) / reads
+    assert average < 0.1, f"80-column worksheet consumed {average:.3f}s of CPU per read"
+    expected = control.model_copy(update={"source": padded.strip()})
+    assert all(quote == expected for quote in quotes)
+    result = row(padded)
+    assert result.status == "ready"
+    assert result.evidence.keys() == {
+        "selling_price",
+        "claimed_otd",
+        "charges.0",
+        "charges.1",
+        "charges.2",
+    }
+    for key, amount in result.evidence.items():
+        assert padded.startswith(amount, result.evidence_locations[key].start)
+
+
+@pytest.mark.parametrize(
+    ("suffix", "complete"),
+    [
+        ("\nPlus registration", False),
+        ("†  ;  (  excludes taxes)", False),
+        ("\nBefore you visit, call us.", True),
+        ("\n+ free delivery", True),
+    ],
+)
+def test_spacing_after_a_total_preserves_exclusions_and_separate_sentences(
+    suffix, complete
+):
+    text = BASE.replace("$30,500.00", "$30,500.00" + " " * 48 + suffix) + CASH
+    assert (read_local(text).quote.claimed_otd == Decimal(30500)) is complete
+    assert (row(text).status == "ready") is complete
 
 
 @pytest.mark.parametrize(

@@ -764,9 +764,57 @@ for (const extra of ["pdf", "none", "two"]) {
       await click(page, "Review price");
       await panel.getByRole("checkbox").check();
       await click(page, "Add to Compare");
+      await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+      await expect(page.locator(".mail-comparison")).toContainText("$32,400");
       await page.reload();
       await expect(page.locator(".mail-comparison")).toContainText("$32,400");
     }
     expect(posts.join(" ")).not.toMatch(/only-on-this-phone|JVBERi|%PDF/);
   });
 }
+
+test("an interrupted attachment price save keeps both the old and proposed prices out until a successful retry", async ({ page }) => {
+  await start(page);
+  await click(page, "Add reply");
+  const panel = dialog(page);
+  await panel.getByLabel("Dealer reply", { exact: true }).fill(cash.replace("30,000", "29,500").replace("32,400", "31,900"));
+  await click(page, "Save reply");
+  await click(page, "Review price");
+  await panel.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-comparison")).toContainText("$31,900");
+  await click(page, "Add reply");
+  await panel.getByLabel("Dealer reply", { exact: true }).fill("See attached for AJ543.");
+  await click(page, "Save reply");
+  await click(page, "Review attachments");
+  await panel.getByLabel("Attachment text", { exact: true }).fill(cash);
+  await panel.getByRole("checkbox", { name: /I checked/ }).check();
+  await click(page, "Save checked text");
+  await click(page, "Review price");
+  await panel.getByRole("checkbox").check();
+  // A successful put is not a committed transaction. Interrupt the commit.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args);
+      if (this.name === "purchases") {
+        IDBObjectStore.prototype.put = put;
+        request.addEventListener("success", () => this.transaction.abort(), { once: true });
+      }
+      return request;
+    };
+  });
+  await click(page, "Add to Compare");
+  await expect(panel.getByRole("alert")).toContainText("couldn’t save");
+  await expect(page.locator(".mail-toast")).not.toContainText("Price saved.");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await expect(page.locator(".mail-focus")).toContainText("$32,400");
+  await click(page, "Review price");
+  await panel.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+});

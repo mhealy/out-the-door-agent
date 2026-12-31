@@ -526,6 +526,91 @@ def test_stop_before_first_request_blocks_the_address_across_cars(mailbox):
     assert not provider.calls
 
 
+def test_stop_on_readded_car_closes_original_and_keeps_other_mail_active(mailbox):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    sent = preview(client)
+    assert approve(client, sent).is_success
+    follow_up = {**MAIL, "source_id": str(uuid4())}
+    prepared = preview(client, follow_up)
+    second = {**MAIL, "listing_id": "qt-19", "recipient": MAIL["recipient"].upper()}
+    east = {**MAIL, "listing_id": "east", "recipient": "east@dealer.example"}
+    unaffected = preview(client, east)
+    assert client.post("/shopping/prepare", json=second).status_code == 409
+
+    stop = {
+        **ACCOUNT,
+        "action": "close",
+        "listing_id": second["listing_id"],
+        "recipient": second["recipient"],
+    }
+    for _ in range(2):
+        result = fresh().post("/shopping/control", json=stop)
+        assert result.status_code == 200, result.text
+        assert set(result.json()["closed"]) == {"car-1", "qt-19"}
+        assert "dealer.example" not in result.text.lower()
+    restarted = fresh()
+    status = restarted.post("/shopping/status", json=ACCOUNT).json()
+    assert set(status["closed"]) == {"car-1", "qt-19"}
+    assert {row["id"] for row in status["receipts"]} == {sent["id"], unaffected["id"]}
+    assert approve(restarted, prepared, follow_up).status_code == 409
+    for mail in [MAIL, second, {**second, "recipient": "other@dealer.example"}]:
+        assert restarted.post("/shopping/prepare", json=mail).status_code == 409
+    assert restarted.post("/shopping/check", json=ACCOUNT).is_success
+    assert approve(restarted, unaffected, east).is_success
+    assert [mail.listing_id for mail in provider.accepted] == ["car-1", "east"]
+
+
+def test_stop_for_readded_address_does_not_consume_a_delivery_receipt(mailbox):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    provider.problem = "timeout"
+    ticket = preview(client)
+    assert approve(client, ticket).json()["status"] == "unknown"
+    close = {
+        **ACCOUNT,
+        "action": "close",
+        "listing_id": "readded",
+        "recipient": MAIL["recipient"],
+    }
+    assert client.post("/shopping/control", json=close).is_success
+    status = fresh().post("/shopping/status", json=ACCOUNT).json()
+    assert status["receipts"][0]["status"] == "unknown"
+    assert approve(client, ticket).status_code == 409
+    assert len(provider.calls) == 1
+
+
+def test_full_contact_list_cannot_prevent_a_stop_or_admit_another_address(mailbox):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    ticket = preview(client)
+    for index in range(24):
+        preview(
+            client,
+            {
+                **MAIL,
+                "listing_id": f"other-{index}",
+                "recipient": f"seller-{index}@dealer.example",
+            },
+        )
+    close = {
+        **ACCOUNT,
+        "action": "close",
+        "listing_id": "readded",
+        "recipient": MAIL["recipient"],
+    }
+    response = client.post("/shopping/control", json=close)
+    assert response.is_success
+    assert set(response.json()["closed"]) >= {"car-1", "readded"}
+    assert len(response.json()["pinned"]) == 25
+    restarted = fresh()
+    assert approve(restarted, ticket).status_code == 409
+    newer = {**MAIL, "listing_id": "extra", "recipient": "extra@dealer.example"}
+    assert restarted.post("/shopping/prepare", json=newer).status_code == 409
+    assert restarted.post("/shopping/check", json=ACCOUNT).is_success
+    assert not provider.calls
+
+
 def test_stop_does_not_silently_change_a_pinned_recipient(mailbox):
     client, _, *_ = mailbox
     bind(client)

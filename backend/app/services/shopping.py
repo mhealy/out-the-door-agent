@@ -84,9 +84,7 @@ class MailLedger:
                     if action.recipient
                     else None
                 )
-                self.store.contact(
-                    action.listing_id, recipient, closing=True
-                ).closed = True
+                self.store.close_contact(action.listing_id, recipient)
             elif account.phase == "stopped" and action.action != "stop":
                 raise MailConflict("stopped")
             else:
@@ -95,8 +93,13 @@ class MailLedger:
                     "resume": "active",
                     "stop": "stopped",
                 }[action.action]
-            self.store.discard_previews(action.listing_id)
-        return self.status()
+                self.store.discard_previews()
+        result = self.status()
+        # A full ledger also blocks every unpinned listing permanently.
+        # Acknowledge this stop to the caller without growing the ledger.
+        if action.listing_id and action.listing_id not in result.pinned:
+            result.closed.append(action.listing_id)
+        return result
 
     def lookup(self, ticket_id: str) -> Receipt:
         with self.store.db.begin():

@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from app.domain.shopping import Account
 from app.persistence.models import ShoppingAccount, ShoppingContact, ShoppingSubmission
 
+MAX_CONTACTS = 25
+
 
 def fingerprint(text: str) -> str:
     return sha256(text.encode()).hexdigest()
@@ -62,22 +64,49 @@ class ShoppingStore:
             )
         )
 
-    def contact(
-        self, listing: str, recipient: str | None = None, *, closing: bool = False
-    ) -> ShoppingContact:
+    def close_contact(self, listing: str, recipient: str | None) -> None:
+        """Close by the original address, without transferring its send rights."""
+        contacts = self.contacts()
+        pin = next((c for c in contacts if c.listing_id == listing), None)
+        owner = next(
+            (c for c in contacts if recipient and c.recipient == recipient), None
+        )
+        # A closed alias has no recipient. Only a repeated stop against an
+        # already closed address can be acknowledged through that row.
+        repeated = pin and not pin.recipient and pin.closed and owner and owner.closed
+        if pin and recipient and pin.recipient != recipient and not repeated:
+            raise MailConflict("contact_changed")
+        if owner and owner is not pin:
+            owner.closed = True
+            self.discard_previews(owner.listing_id)
+        if pin:
+            pin.closed = True
+        elif len(contacts) < MAX_CONTACTS:
+            # Address uniqueness is unchanged. The new ID can only be closed.
+            self.db.add(
+                ShoppingContact(
+                    account=self.key,
+                    listing_id=listing,
+                    recipient=None if owner else recipient,
+                    closed=True,
+                )
+            )
+        # All slots are permanent. At capacity an unseen ID/address is
+        # already barred for the lifetime of this pairing.
+        self.discard_previews(listing)
+
+    def contact(self, listing: str, recipient: str) -> ShoppingContact:
         # One conversation per dealer address in a purchase. Switching either
         # side must not work around a stop, unresolved claim or round limit.
         matches = self.contacts()
         for item in matches:
             if item.listing_id == listing:
-                if not closing and item.closed:
-                    raise MailConflict("contact_changed")
-                if recipient and item.recipient != recipient:
+                if item.closed or item.recipient != recipient:
                     raise MailConflict("contact_changed")
                 return item
-            if recipient and item.recipient == recipient:
+            if item.recipient == recipient:
                 raise MailConflict("contact_changed")
-        if len(matches) >= 25:
+        if len(matches) >= MAX_CONTACTS:
             raise MailConflict("contact_limit")
         item = ShoppingContact(
             account=self.key, listing_id=listing, recipient=recipient

@@ -19,13 +19,15 @@ export default function HelpDialog({ close }: { close: () => void }) {
         The tray icon opens temporary imports for saved emails and assistant updates.</p>}
       <h3>Where your information goes</h3>
       {!portable && <p>The app server checks new dealer reply text, including subjects and attachment transcripts you confirm, against pricing rules.
-        Sharing a message with OpenAI requires a separate choice. Locking a connection leaves the messages
+        Locking a connection leaves the messages
         already saved in this browser available to anyone with access to it.</p>}
       {!portable && <p>Find cars sends your filters to OutTheDoor. Only a search you run with Auto.dev shares a ZIP, radius, condition and supported make and model with that service. Saved searches stay in this browser, separate from purchase backups. Opening a listing visits an outside site.</p>}
       <p>Photos and PDFs are read in your browser. A scan can miss digits or fine print. Check the original and remove personal details from the text before using it.</p>
       <p>This device flags some email addresses, U.S. phone numbers and labeled Social Security numbers. Check for other details yourself. Editing a saved quote keeps a previous copy unless you choose to clear earlier text. Old downloads stay unchanged.</p>
       {portable ? <p>Price checks, text recognition and loan calculations run here, even without a connection. The date on this device determines whether an offer is current. A saved listing link opens the dealer’s website if you choose it.</p>
-        : <p>Use a trusted, private server. It checks the quote text, vehicle ID and amounts without saving them. For your own quotes, only confirming “Send text to OpenAI” shares the displayed text with OpenAI and uses the server’s paid account.</p>}
+        : <p>Use a trusted, private server. It checks quote text, vehicle IDs and amounts without saving them.
+          To request a paid reading, choose “Send text to OpenAI” in a quote or “Share this text with OpenAI”
+          in the shopping inbox. Each action sends the displayed text to OpenAI using the server’s account.</p>}
       <h3>Keep a private copy</h3>
       <p>{portable ? "This tab starts empty each time you open or reload the file. Use Save copy before leaving, then My garage → Import backup next time." :
         "Purchases stay in this browser at this site address. Before moving devices or clearing site data, download a backup from My garage."} The file includes saved listing details, quote history, messages and private notes in plain text.</p>

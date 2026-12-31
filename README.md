@@ -65,8 +65,10 @@ are off by default. No model key is needed for search.
 **Have one reply already?** Choose **Check a quote** on the opening screen.
 Paste the reply, scan a photo or import a document, review the text and
 choose **Check quote**. Inspect any flagged conditions and copy questions
-for the dealer. For “Through Friday at 5,” confirm the date, cutoff time
-and time zone. A later manual date cannot extend a written deadline.
+for the dealer. For “Through Friday at 5,” ask for the exact date, cutoff
+time and time zone. The app uses the earlier of a recognized written end
+date and a date you enter. It can miss a deadline or rely on your entry
+when the wording is incomplete. Check the original before relying on a price.
 Closing discards this temporary check. **Save to garage**
 lets you add an offer or review a revision against the earlier quote.
 
@@ -222,8 +224,17 @@ contact a real dealer. [Try both flows with sample data](docs/DEMO.md).
   Select a detected number to zoom to its position and correct it in the text.
   Editing the full transcription clears these links. Images stay on your device.
   Check every number, the reading order, and any small print against the original.
-- The reader recognizes common US dealer wording. A buyer confirms coverage,
-  identity, fees and eligibility. Checks use USD and calendar days in UTC.
+- **Check the original before trusting a ranking or sending a follow-up.**
+  The reader can miss an excluded cost, a changed price, a sold car or a condition.
+  It can also reject complete quotes. In [three overlapping synthetic checks](https://github.com/mhealy/out-the-door-agent/pull/83)
+  the first reading matched both printed and calculated totals in 3 of 83,
+  0 of 42 and 22 of 82 checkable cases. Every pair it returned in those
+  checks was correct, but most cases lacked a pair.
+  In a separate [inbox replay](https://github.com/mhealy/out-the-door-agent/issues/88#issuecomment-8260943075)
+  only 5 of 54 valid replies could be compared after correct entry, and two
+  sold cars got through. These examples show known failure modes. We have
+  no accuracy measurement on real dealer mail. Verify the car, fees, availability,
+  cash terms and eligibility. Checks use USD and calendar days in UTC.
   Confirm time-of-day deadlines with the dealer. Compare equipment, mileage,
   and condition yourself. Loan calculations assume monthly interest at a fixed
   annual rate. A lender's daily interest and fees can differ.
@@ -244,6 +255,7 @@ variables, source control and logs. Restart the backend after changes.
 | --- | --- |
 | Find figures, compare, finance, draft a personal message | Local rules, no model calls |
 | Read with OpenAI → Send text to OpenAI | One paid attempt on the displayed dealer text, followed by buyer review |
+| Shopping inbox → Get a second reading with AI → Share this text with OpenAI | Sends the displayed text for a paid reading. Review it for private details first. This action sends no email. |
 | Agent demo with `OTD_DEMO_MODE=sample` (default) | Bundled dealer replies and reviewed labels, even with a key set |
 | Agent demo with `OTD_DEMO_MODE=live` | Paid structured extraction, bounded follow-up wording and research synthesis on demo inputs |
 

@@ -51,6 +51,8 @@ test("the help dialog explains data sharing before a buyer uses the garage or ag
   await expect(dialog(page)).toContainText("your approval each time");
   await expect(dialog(page)).toContainText("plain text");
   await expect(dialog(page)).toContainText("Send text to OpenAI");
+  await expect(dialog(page)).toContainText("Share this text with OpenAI");
+  await expect(dialog(page)).toContainText("paid");
   expect(assets.filter((url) => /AgentDemo-|traineddata|tesseract-core|pdf\.worker/.test(url))).toEqual([]);
   await expectAccessible(page);
   await dialog(page).getByRole("link", { name: "agent demo" }).click();

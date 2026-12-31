@@ -620,6 +620,36 @@ test("a dealer ad and written quote survive an offline stock-only note and a new
   await verify();
 });
 
+test("a connected v10 backup keeps history offline and explains where to read it", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, dialog } = controls(page);
+  const updated = "2026-12-31T12:00:00Z";
+  const message = { id: crypto.randomUUID(), sender: "dealer@west.example", subject: "Quote",
+    body: "Stock QT-17 is no longer available.", decision: "pending", receivedAt: updated, attachments: 0 };
+  const plan = {
+    id: crypto.randomUUID(), name: "Private shopping", revision: 3, updated, location: "", budget: null, scenarios: [],
+    listings: [{ dealer: "West", vehicle: "Alder", color: "", miles_away: null, url: "", notes: "", history: [], updated,
+      offer: { id: "west", reference: "QT-17", advertised_price: "28900", quote: null } }],
+    shopping: { mode: "connected", address: "buyer@shop.example", zip: "85004", phase: "active", held: [],
+      threads: [{ listingId: "west", recipient: message.sender, dealer: "West", vehicle: "Alder",
+        reference: "QT-17", closed: false, messages: [message], outgoing: [] }] },
+  };
+  await button("My garage").click();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "purchase.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "out-the-door", version: 10, plan })),
+  });
+  await expect(dialog).toContainText("Open the backup in the server edition to read messages");
+  await button("Restore a copy").click();
+  await expect(page.getByRole("link", { name: "Shopping inbox" })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const saved = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(saved.version).toBe(10);
+  expect(saved.plan.shopping).toEqual({ ...plan.shopping, mode: "copy", phase: "stopped" });
+  await verify();
+});
+
 test("saved stock and color searches work with only a local purchase copy", async ({ page }) => {
   const verify = await openFile(page);
   const { button, dialog } = controls(page);

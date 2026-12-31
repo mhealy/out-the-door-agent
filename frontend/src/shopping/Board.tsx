@@ -370,7 +370,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       <div className="modal-body stack">
         <p>{panel === "stop" ? "This permanently ends new drafts and submissions for this purchase. To take a break, use Pause instead."
           : panel === "retire" ? "This closes contact and moves the offer to Archived offers in My garage. Its price stays out of comparison, even if you restore it."
-          : "No more requests will be prepared for this dealer. You’ll keep the current price and correspondence."}</p>
+          : "This permanently stops new requests in this conversation. You’ll keep the price and correspondence. To take a break from all dealers, use Pause outreach."}</p>
         <p>This cannot recall a message already being submitted or stop a draft in another mail app.</p>
         {error && <Alert>{error}</Alert>}
       </div>

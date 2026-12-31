@@ -110,7 +110,8 @@ function Setup({ plan, disabled, start }: {
               required maxLength={5} pattern="[0-9]{5}" onChange={(e) => setZip(e.target.value)}/>
           </label>
         </div>
-        <p className="hint">Use an address you own. Start with pasted replies or saved emails. You can connect a dedicated mailbox later on a private server.</p>
+        <p className="hint">Use an address you own. If you plan to connect a dedicated mailbox later, enter that mailbox’s address now.
+          You can start with pasted replies or saved emails.</p>
         {error && <Alert>{error}</Alert>}
         <button className="btn primary" type="submit">Start shopping inbox <ArrowRight/></button>
       </fieldset>

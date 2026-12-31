@@ -185,8 +185,17 @@ offer and asks for the dealer and vehicle. If the vehicle ID matches an
 existing listing, the buyer sees that dealer before saving a separate offer.
 Editing a saved offer or entering a reply remains a separate operation.
 
-`POST /buyer/read` requires an explicit mode. The local reader recognizes common
-US price labels, terms, identifiers and dates. It leaves ambiguous prices unset.
+`POST /buyer/read` requires an explicit mode. The garage and shopping inbox
+default to rules for US price labels, terms, identifiers and dates. This
+deviates from the general guidance in [AGENTS.md](../AGENTS.md) to use a
+language model for semantic extraction. Reading a reply works without
+a model account or sending dealer text to a model by default. The server
+edition still sends that text to the app server. Rules can miss a condition,
+mistake an identifier for a total or reject a valid offer. See
+[#88](https://github.com/mhealy/out-the-door-agent/issues/88#issuecomment-8260943075)
+for examples and [#95](https://github.com/mhealy/out-the-door-agent/issues/95)
+for the open decision on handling ambiguous language.
+
 A personal OpenAI request sends only the supplied dealer text plus a synthetic
 message envelope. The quote adapter pairs each fact with an inline excerpt.
 The application assigns citation IDs and checks the source, including whether

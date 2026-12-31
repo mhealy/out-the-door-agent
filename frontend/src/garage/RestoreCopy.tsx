@@ -95,8 +95,9 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
       {source.shopping && <label className="check-field">
         <input type="checkbox" disabled={pending} checked={!edits.omitMail} onChange={(event) =>
           setEdits({ ...edits, omitMail: !event.target.checked })}/>
-        <span>Include shopping inbox addresses, drafts and messages. {portable ?
-          "Connected mail stays offline." : "Opening the inbox sends pending replies to the app server for price checks."}
+        <span>Include shopping inbox addresses{source.shopping.mode !== "copy" && ", drafts"} and messages. {portable ?
+          "This tab keeps the history but can’t show it. Open the backup in the server edition to read messages." :
+          "Opening the inbox sends pending replies to the app server for price checks."}
           {" "}Editing active quote text or excluding an offer leaves its conversation out.
           Quote text and history can still contain personal details.
           {edits.omitMail && " Prices without dealer text will need a new review."}</span>

@@ -71,6 +71,7 @@ test("requests, dealer conditions, human approval and a changed winner use the r
 
 test("a purchase can start without a mailbox and use paste, file import, holds and unsent email handoff", async ({ page }) => {
   await page.goto("/inbox");
+  await expect(page.locator("main")).toContainText("enter that mailbox’s address now");
   await page.getByLabel("Purchase name", { exact: true }).fill("Phoenix");
   await page.getByLabel("Shopping email", { exact: true }).fill("mycar@shop.example");
   await page.getByLabel("Registration ZIP", { exact: true }).fill("85004");
@@ -116,6 +117,11 @@ test("a purchase can start without a mailbox and use paste, file import, holds a
   await page.reload();
   await expect(button(page, "Resume outreach")).toBeVisible();
   await button(page, "Resume outreach").click();
+  await button(page, "Stop seller").click();
+  await expect(dialog(page)).toContainText("permanently");
+  await expect(dialog(page)).toContainText("Pause outreach");
+  await button(page, "Cancel").click();
+  await expect(button(page, "Stop seller")).toBeVisible();
   await button(page, "End outreach").click();
   await button(page, "End all outreach").click();
   await expect(button(page, "Resume outreach")).toHaveCount(0);

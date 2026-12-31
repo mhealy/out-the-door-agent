@@ -95,6 +95,8 @@ test("a crossed stock number pauses both sellers and opens the actual reply befo
   await click(page, "Back");
   await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
   await click(page, "Keep current terms");
+  await expect(dialog(page).getByRole("button", { name: "No changes to these offers" })).toBeDisabled();
+  await dialog(page).getByRole("checkbox").check();
   await click(page, "No changes to these offers");
   await expect(page.locator(".mail-comparison")).toContainText("$32,400");
   await expect(page.locator(".mail-comparison")).toContainText("Lowest of 2");
@@ -1515,4 +1517,75 @@ test("two contacts for the same dealer stock cannot leave a sold car ahead of an
   await page.locator(".mail-comparison").getByRole("link").click();
   await expect(page.getByRole("region", { name: "Shopping inbox update" })).toContainText("QT-170");
   await expect(page.getByText("Lowest of 2", { exact: true })).toHaveCount(0);
+});
+
+test("a pasted return to an earlier price pauses the latest quote and an accidental dismissal is reversible", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  const sheet = (selling: string, total: string) => [
+    "Stock QT-17. Registration ZIP 85004.", "Selling price $" + selling, "Doc fee $225",
+    "Sales tax $1,770", "Title and registration $185", "Out the door $" + total, noConditions,
+  ].join("\n");
+  const first = sheet("29,720", "31,900");
+  await paste(page, first);
+  await review(page);
+  await paste(page, sheet("28,320", "30,500"));
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+  await paste(page, first);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
+  await click(page, "Keep current terms");
+  const reviewBox = dialog(page);
+  await expect(reviewBox).toContainText("West Motors · QT-17");
+  await expect(reviewBox).toContainText("QT-17@dealer.example");
+  await expect(reviewBox).toContainText("Saved total $30,500");
+  await expect(reviewBox).toContainText("New written total $31,900");
+  await expect(reviewBox).toContainText("$1,400 higher");
+  const confirm = reviewBox.getByRole("button", { name: "No change to the offer" });
+  await expect(confirm).toBeDisabled();
+  await expectAccessible(page);
+  await reviewBox.getByRole("checkbox").check();
+  await confirm.click();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+  await page.reload();
+  await click(page, "Review the last reply again");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
+  await expect(page.locator(".mail-focus")).toContainText("$31,900");
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$31,900");
+  await expect(page.locator(".mail-event")).toHaveCount(3);
+});
+
+test("a new exact sale notice halts the garage draft and a visit already open in another tab", async ({ page }) => {
+  await twoReviewedOffers(page);
+  const inbox = page.url();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("button", { name: /Review East Motors/ }).click();
+  const visit = dialog(page).getByRole("link", { name: "Dealer visit sheet" });
+  await expect(visit).toBeVisible();
+  const printTab = await page.context().newPage();
+  await printTab.goto(new URL((await visit.getAttribute("href"))!, inbox).href);
+  expect(await printedCashVisit(printTab, "QT-170")).toContain("32,400");
+  await click(page, "Draft message");
+  await click(page, "Save draft");
+  await expect(page.getByRole("button", { name: /Resume draft for East/ })).toBeVisible();
+
+  await page.goto(inbox);
+  await open(page, "West").click();
+  await paste(page, "QT-170 sold this morning.");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await printTab.bringToFront();
+  await expect(printTab.getByRole("button", { name: "Print sheet" })).toHaveCount(0);
+  await expect(printTab.locator("main")).not.toContainText("$32,400");
+  await printTab.reload();
+  await expect(printTab.getByRole("button", { name: "Print sheet" })).toHaveCount(0);
+  await printTab.close();
+  await page.bringToFront();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("region", { name: "Shopping inbox update" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Resume draft for East/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /Review East Motors/ }).click();
+  await expect(dialog(page)).toContainText("Check recent replies");
+  await expect(dialog(page).getByRole("button", { name: /Draft message|Resume draft|Follow up/ })).toHaveCount(0);
+  await expect(dialog(page).getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
 });

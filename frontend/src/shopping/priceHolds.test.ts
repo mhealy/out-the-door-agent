@@ -5,8 +5,8 @@ import { blankListing, blankPlan, blankQuote, type Plan } from "../garage/model"
 import { reviewOffers } from "../garage/paymentOptions";
 import { needsAttention, sellerStatus } from "./attention";
 import { pasteMail } from "./email";
-import { addContact, beginShopping, capture, checkPriceNotice, getThread, holdPrice, markAside, markWithdrawn, matchHeld, matchSuggestion,
-  recordDraft, draftFor, sendBlock } from "./workflow";
+import { addContact, beginShopping, capture, checkPriceNotice, getThread, holdPrice, dismissHeld, markAside, markWithdrawn, matchHeld, matchSuggestion,
+  recordDraft, draftFor, reopenAside, reopenHeld, sendBlock } from "./workflow";
 
 const west = "west@dealer.example";
 const east = "east@dealer.example";
@@ -226,4 +226,54 @@ it("prior manual filing protects a later answer with no reference without learni
   }
   const unrelated = fromColleague("Rebate ended.", { sender: "other@dealer.example" });
   expect(current(capture(checked, [unrelated]).plan)).toEqual(current(checked));
+});
+
+it("distinguishes an intentional A→B→A paste from an immediate copy and a transport replay", () => {
+  const first = pasteMail(west, "Stock QT-17 now $31,900.");
+  const second = pasteMail(west, "Stock QT-17 now $30,500.");
+  const again = pasteMail(west, first.body);
+  const plan = capture(purchase(), [first, second, again, pasteMail(west, first.body)]).plan;
+  expect(getThread(plan, "West").messages.map((mail) => mail.id)).toEqual([again.id, second.id, first.id]);
+  expect(capture(reload(plan), [first, second, again])).toMatchObject({ duplicates: 3, added: 0 });
+  const fromMail = { ...first, byHand: undefined, messageId: "<price@dealer.example>" };
+  const otherMail = { ...second, byHand: undefined, messageId: "<later@dealer.example>" };
+  const inbox = capture(purchase(), [fromMail, otherMail]).plan;
+  const replay = { ...fromMail, id: crypto.randomUUID() };
+  expect(capture(reload(inbox), [replay])).toMatchObject({ duplicates: 1, added: 0 });
+  const firstUid = { ...first, byHand: undefined, position: { validity: 2, uid: 10 } };
+  const uidPlan = capture(purchase(), [firstUid, { ...otherMail, position: { validity: 2, uid: 11 } }]).plan;
+  const uidCopy = { ...firstUid, id: crypto.randomUUID() };
+  expect(capture(uidPlan, [uidCopy]).duplicates).toBe(1);
+  expect(capture(uidPlan, [{ ...uidCopy, position: { validity: 2, uid: 12 } }]).added).toBe(1);
+});
+
+it("reopening the latest dismissal rechecks earlier messages and invalidates the draft, never the stop", () => {
+  const first = pasteMail(west, "Stock QT-17 now $30,800.");
+  const later = pasteMail(west, "Stock QT-17 now $31,900.");
+  const batch = capture(purchase(), [first, later]).plan;
+  const both = markAside(markAside(batch, "West", later.id), "West", first.id);
+  const drafted = recordDraft(both, "West", draftFor(both, "West"));
+  expect(() => reopenAside(drafted, "West", first.id)).toThrow();
+  const reopened = reload(reopenAside(drafted, "West", later.id));
+  expect(holdPrice(reopened, "West")).toBe(true);
+  expect(getThread(reopened, "West").draft).toBeUndefined();
+  expect(getThread(reopened, "West").previousDraft).toBeDefined();
+  expect(getThread(reopened, "West").messages.map((m) => m.decision)).toEqual(["pending", "ignored"]);
+  expect(() => reopenAside(reopened, "West", later.id)).toThrow();
+  const optOut = pasteMail(west, "Stop emailing me.");
+  const stopped = markAside(capture(purchase(), [optOut]).plan, "West", optOut.id);
+  const back = reopenAside(stopped, "West", optOut.id);
+  expect(getThread(back, "West")).toMatchObject({ closed: true, optedOut: true });
+  expect(sendBlock(back, getThread(back, "West"))).toMatch(/dealer asked/);
+});
+
+it("reopening held mail returns the original notice without changing a saved address or assignment", () => {
+  const first = fromColleague("QT-17 sold.");
+  const batch = capture(purchase(), [first]).plan;
+  const aside = dismissHeld(batch, first.id);
+  expect(holdPrice(aside, "West")).toBe(false);
+  const restored = reload(reopenHeld(aside, first.id));
+  expect(current(restored)).toEqual(["East", "North"]);
+  expect(restored.shopping?.threads).toEqual(batch.shopping?.threads);
+  expect(() => reopenHeld(restored, first.id)).toThrow();
 });

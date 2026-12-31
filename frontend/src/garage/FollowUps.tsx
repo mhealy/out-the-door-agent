@@ -1,17 +1,13 @@
 import { CalendarClock, ChevronRight, FilePenLine, MessageSquareReply } from "lucide-react";
-import { collectFollowUps, currentDraft, currentRequest, trackedTarget } from "./contact";
+import { type collectFollowUps, currentDraft, currentRequest, trackedTarget } from "./contact";
 import { offerName } from "./discovery";
-import { useCalendarDay } from "./useCalendarDay";
 import { dateText, money } from "./ui";
-import { eligibleTotal, useGarage } from "./workspace";
+import { eligibleTotal, type Entry, useGarage } from "./workspace";
 
 const labels = { overdue: "Overdue", today: "Due today", waiting: "Waiting", draft: "Draft saved" };
 
-export function FollowUps() {
+export default function FollowUps({ rows }: { rows: ReturnType<typeof collectFollowUps<Entry>> }) {
   const { plan, entries, show } = useGarage();
-  const today = useCalendarDay("local");
-  const rows = collectFollowUps(entries, today);
-  if (!rows.length) return null;
   return <section aria-labelledby="followups-title" className="card followups">
     <div className="card-heading">
       <h2 id="followups-title" tabIndex={-1}>Follow-ups</h2>

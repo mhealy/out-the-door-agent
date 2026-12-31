@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { holdPrice } from "../shopping/schema";
 import { portable } from "./edition";
 import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileText, History, MessageSquareText, Pencil, Tag, Trash2 } from "lucide-react";
 import { useAction, type Commit } from "./actions";
@@ -39,6 +40,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
   const { offer, check } = entry;
   const { quote } = offer;
   const pendingReply = affected.includes(offer.id);
+  const onHold = holdPrice(original, offer.id);
   const sample = original.id === exampleId;
   const detachedText = !activeOption(entry) && !!entry.dealerOption?.quote.source;
   const oldTexts = entry.history.filter((item) => item.quote.source).length + Number(detachedText);
@@ -53,8 +55,8 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     commit={commit} enterQuote={() => show({
       kind: "offer", listing: entry, original, revision: !!quote, quote: true, reply: entry,
     })}/>;
-  if (panel.kind === "draft") return <DraftMessage panel={panel} show={show} affected={affected} entries={entries} stale={stale} commit={commit}/>;
-  const finish = !sample && (needsOnlyReview(offer, check) || !!check.finance_review);
+  if (panel.kind === "draft" && !onHold) return <DraftMessage panel={panel} show={show} affected={affected} entries={entries} stale={stale} commit={commit}/>;
+  const finish = !sample && !onHold && (needsOnlyReview(offer, check) || !!check.finance_review);
   if ((panel.kind === "details" || panel.kind === "verify") && stale) return <Modal title={entry.dealer} onClose={close}>
     <div className="modal-body stack"><Pending>Rechecking this offer…</Pending>
       <p>Close and reopen the offer if you changed it in another tab.</p>
@@ -154,7 +156,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
       </div>
       {entry.dealerOption && <OfferOptions plan={original} entry={entry} close={close} pending={pendingReply}
         resume={() => show({ ...panel, kind: "relink" })} retire={() => show({ ...panel, kind: "retire" })}/>}
-      <DealerRequests check={check}/>
+      {!onHold && <DealerRequests check={check}/>}
       {finish ? <section className="inset stack">
         <h3>{check.finance_review ? "Dealer financing required" : "One check left"}</h3>
         <p>{check.finance_review
@@ -165,7 +167,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
         </button>
       </section> : <ReviewIssues check={check}/>}
       {!sample && <ContactHistory entry={entry} original={original} show={show} commit={commit} key={original.revision}/> }
-      {!check.rank && asOf && <PocketDisclosure card={questionCard(sample, asOf, check)}/>}
+      {!onHold && !check.rank && asOf && <PocketDisclosure card={questionCard(sample, asOf, check)}/>}
       {check.finance_price && !pendingReply && <section className="inset stack">
         <h3>Dealer financing required</h3>
         <p>Compare the order at {money(check.finance_price, true)} only if you plan to use the dealer’s lender. Interest and loan fees are separate.</p>
@@ -213,9 +215,9 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     <footer className="modal-actions">
       {!sample && <button className="icon-btn destructive push-left" aria-label="Remove offer" title="Remove offer"
         onClick={() => show({ ...panel, kind: "remove" })}><Trash2/></button>}
-      <button className={`btn ${sample ? "primary" : "ghost"}`} onClick={() => show({ ...panel, kind: "draft" })}>
+      {!onHold && <button className={`btn ${sample ? "primary" : "ghost"}`} onClick={() => show({ ...panel, kind: "draft" })}>
         <MessageSquareText/>{currentDraft(entry, eligibleTotal(check)) ? "Resume draft" : currentRequest(entry) ? "Follow up" : quote ? "Draft message" : "Request quote"}
-      </button>
+      </button>}
       {!sample && <button className="btn primary" onClick={() => show({ kind: "offer", original, listing: entry, quote: !quote })}>
         {quote ? <><Pencil />Edit offer</> : <><FileText />Add quote</>}
       </button>}

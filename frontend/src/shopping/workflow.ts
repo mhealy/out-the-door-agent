@@ -130,6 +130,8 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
     return !!a.position && a.position.validity === b.position?.validity && a.position.uid === b.position.uid;
   }
   if (a.messageId && b.messageId && a.messageId !== b.messageId) return false;
+  if (!a.messageId && !b.messageId && a.position && a.position.validity === b.position?.validity &&
+    a.position.uid !== b.position.uid) return false;
   if (a.date && b.date && a.date !== b.date) return false;
   if (a.attachments && (!a.fileKey || a.fileKey !== b.fileKey)) return false;
   return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative && a.htmlWarning === b.htmlWarning &&
@@ -199,7 +201,10 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     delete mail.fileReview;
     const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
     const reason = route(box, thread, mail);
-    if (known.some((m) => m.id === mail.id || sameMail(m, mail))) {
+    // A paste has no transport identity. Consecutive identical pastes
+    // are copies, but a dealer can return to earlier terms after a change.
+    const paste = mail.byHand && !mail.position && !mail.messageId && !mail.date;
+    if (known.some((m) => m.id === mail.id || (!paste || m === thread?.messages[0]) && sameMail(m, mail))) {
       duplicates++;
       continue;
     }
@@ -314,6 +319,27 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
 export function dismissHeld(plan: Plan, id: string) {
   return changeBox(plan, { held: mailbox(plan).held.map((entry) =>
     entry.message.id === id ? { ...entry, dismissed: true } : entry) });
+}
+
+export function reopenHeld(plan: Plan, source: string) {
+  const box = mailbox(plan);
+  const held = box.held.find((item) => item.message.id === source);
+  if (!held?.dismissed) throw new Error("Check the latest held mail.");
+  return changeBox(plan, { held: box.held.map((item) => item === held ? { ...item, dismissed: false } : item) });
+}
+
+export function reopenAside(plan: Plan, id: string, source: string) {
+  const thread = getThread(plan, id);
+  const mail = thread.messages[0];
+  // Never put an older reply ahead of a newer decision.
+  if (!mail || mail.id !== source || mail.decision !== "ignored" || thread.withdrawn || !matchingCar(plan, thread)) {
+    throw new Error("Reopen the current conversation and check its latest reply.");
+  }
+  return changeThread(plan, id, {
+    messages: [{ ...mail, decision: "pending", earlierCheckedAt: undefined,
+      priceChecks: mail.priceChecks?.map((item) => ({ ...item, reviewed: false })) }, ...thread.messages.slice(1)],
+    ...retireDraft(thread),
+  });
 }
 
 // Only the buyer's decision for this exact car and message can clear its

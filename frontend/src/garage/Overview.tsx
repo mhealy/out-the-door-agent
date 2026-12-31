@@ -15,7 +15,6 @@ import { portable } from "./edition";
 import { collectFollowUps, currentRequest } from "./contact";
 import { useCalendarDay } from "./useCalendarDay";
 import { useNarrowScreen } from "./useNarrowScreen";
-import { FollowUps } from "./FollowUps";
 import { cautionText, pairCaution, priceGap } from "./priceGap";
 import { unresolvedLead } from "./decision";
 import { LeadNotice, TaxNotice } from "./DecisionNotice";
@@ -23,6 +22,7 @@ import { dateText, money } from "./ui";
 import { visitPath } from "./visit";
 import { primaryAction, sortedEntries, useGarage, type Entry } from "./workspace";
 
+const FollowUps = onDemand("follow-ups", () => import("./FollowUps"));
 const OrderExample = onDemand("example", () => import("./SampleOrderView"));
 
 export function CheckIntro({ start, sample, restore }: {
@@ -72,10 +72,8 @@ function SampleIntro() {
   </section>;
 }
 
-function PurchaseHero() {
+function PurchaseHero({ due }: { due: number }) {
   const { plan, entries, show } = useGarage();
-  const today = useCalendarDay("local");
-  const due = collectFollowUps(entries, today).filter(({ kind }) => kind === "today" || kind === "overdue");
   return <section className={entries.length ? "hero hero-road working" : "hero hero-road"}>
   <div className="hero-content">
     <div className="hero-label">
@@ -91,12 +89,12 @@ function PurchaseHero() {
       <button className="btn primary" onClick={() => show({ kind: "quick", original: plan })}><ScanLine/>Check a quote</button>
       <button className="btn light" disabled={entries.length >= offerLimit}
         onClick={() => show({ kind: "offer", original: plan })}><Plus/>Add offer</button>
-      {!!due.length && <button className="due-jump" onClick={() => {
+      {!!due && <button className="due-jump" onClick={() => {
         const destination = document.getElementById("followups-title");
         destination?.focus({ preventScroll: true });
         destination?.scrollIntoView({ block: "start" });
       }}>
-        <CalendarClock size={17}/>{due.length} follow-up{due.length === 1 ? "" : "s"} due <ArrowRight size={16}/>
+        <CalendarClock size={17}/>{due} follow-up{due === 1 ? "" : "s"} due <ArrowRight size={16}/>
       </button>}
     </div>
   </div>
@@ -248,17 +246,20 @@ function NextSteps() {
 export function Overview() {
   const { sample, entries, replies } = useGarage();
   const narrow = useNarrowScreen(1010);
+  const today = useCalendarDay("local");
+  const followUps = collectFollowUps(entries.filter((row) => !replies.affected.includes(row.offer.id)), today);
+  const due = followUps.filter(({ kind }) => kind === "today" || kind === "overdue").length;
   const briefFirst = narrow && !sample && entries.length > 0;
   const current = !replies.affected.length;
   const onlyAds = current && !sample && pendingAds(entries);
   return <>
-    {sample ? <SampleIntro/> : <PurchaseHero />}
+    {sample ? <SampleIntro/> : <PurchaseHero due={due}/>}
     <PossibleRevisions/>
     <div className={current ? (sample || !entries.length ? "overview-grid" : "overview-grid active-purchase") : "stack"}>
       {briefFirst && current && <BuyingBrief onlyAds={onlyAds}/>}
       <div className="stack">
         <OfferList />
-        <FollowUps />
+        {!!followUps.length && <FollowUps rows={followUps}/>}
       </div>
       <div className="overview-side">
         {!briefFirst && current && <BuyingBrief onlyAds={onlyAds}/>}

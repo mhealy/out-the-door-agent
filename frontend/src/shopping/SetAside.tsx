@@ -1,0 +1,69 @@
+import { useState } from "react";
+import type { Listing, Plan } from "../garage/model";
+import { Alert, Modal, money } from "../garage/ui";
+import { SavedTerms } from "./PriceNotices";
+import { Original } from "./ReplyEvidence";
+import { priceChange } from "./attention";
+import type { Save } from "./connector";
+import type { Reading } from "./review";
+import type { IncomingMail, Thread } from "./schema";
+import { useMailTask } from "./tasks";
+import { markAside, otherPrices } from "./workflow";
+
+type Props = {
+  plan: Plan; thread: Thread; car: Listing; mail: IncomingMail; reading?: Reading;
+  save: Save; close: () => void;
+};
+
+export function SetAside({ plan, thread, car, mail, reading, save, close }: Props) {
+  const [{ revision, id }] = useState({ revision: plan.revision, id: mail.id });
+  const [verified, verify] = useState(false);
+  const { run, busy, error } = useMailTask();
+  const stale = revision !== plan.revision || id !== mail.id;
+  const included = otherPrices(plan, thread, mail).map((item) => item.listingId);
+  const others = plan.listings.filter((item) => included.includes(item.offer.id));
+  const change = reading && priceChange(plan, thread, reading);
+  const confirm = [car, ...others].some((item) => !!item.offer.quote?.claimed_otd);
+  const disabled = busy || stale || (confirm && !verified);
+  function keep(checked: string[]) {
+    if (disabled) return;
+    void run(async () => {
+      await save(markAside(plan, thread.listingId, id, checked));
+      close();
+    });
+  }
+  return <Modal title="Set this reply aside?" eyebrow="Check the saved price" busy={busy} onClose={close}>
+    <div className="modal-body stack">
+      <div className="mail-warning stack">
+        <SavedTerms car={car}/>
+        {reading && change ? <div>
+          <p>New written total <strong>{money(reading.quote.claimed_otd)}</strong></p>
+          <strong>{change.cents === 0 ? "Same total. Check the terms." :
+            money(Math.abs(change.cents) / 100) + (change.cents > 0 ? " higher" : " lower")}</strong>
+        </div> : <p>Check the full reply for changes to the price, availability or conditions.</p>}
+        {others.map((item) => <SavedTerms key={item.offer.id} car={item}/>)}
+      </div>
+      <div className="mail-prior">
+        <p>{mail.byHand ? "Pasted for" : "From"} <b>{mail.sender}</b></p>
+        {mail.subject && <b>{mail.subject}</b>}
+      </div>
+      <Original mail={mail}/>
+      <p>Setting this reply aside can put the saved price back in Compare. If the dealer changed the offer, go back to review the new terms.</p>
+      {confirm && <label className="check-field">
+        <input type="checkbox" checked={verified} disabled={busy || stale} onChange={(e) => verify(e.target.checked)}/>
+        <span>I checked the latest written terms for the offer or offers I’m keeping.</span>
+      </label>}
+      {stale && <Alert>The conversation changed. Go back and check the latest reply.</Alert>}
+      {error && <Alert>{error}</Alert>}
+    </div>
+    <footer className="modal-actions">
+      <button disabled={busy} className="btn ghost" onClick={close}>Back</button>
+      {!!others.length && <button disabled={disabled} className="btn ghost" onClick={() => keep([])}>
+        No change to {thread.reference} only
+      </button>}
+      <button disabled={disabled} className="btn primary" onClick={() => keep(included)}>
+        {others.length ? "No changes to these offers" : "No change to the offer"}
+      </button>
+    </footer>
+  </Modal>;
+}

@@ -18,7 +18,7 @@ import { buildBrief } from "./brief";
 import { useReadings } from "./useReadings";
 import {
   actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar, needsDealerText,
-  pause, pending, resume, stop, unresolved,
+  pause, pending, reopenHeld, resume, stop, unresolved,
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
 import { type Command, type PrivateMailbox, type Save, checkBatches, MailError, maxBatches, withControls } from "./connector";
@@ -354,6 +354,10 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       {box.held.filter((h) => h.dismissed).map(({ message }) => <details key={message.id}>
         <summary>{message.sender} · {message.subject}</summary>
         <MailText label="Message to review">{message.body || "Open this message in your original mailbox."}</MailText>
+        <button className="text-btn" disabled={busy} onClick={() => void run(async () => {
+          await save(reopenHeld(plan, message.id));
+          reportNotice("Message reopened. Check held mail before relying on these prices.");
+        })}>Review held message again</button>
       </details>)}
     </details>}
     <BackupPanel key={plan.revision} plan={plan} disabled={busy}/>

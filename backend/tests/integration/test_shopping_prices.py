@@ -616,3 +616,131 @@ def test_a_separately_qualified_discount_is_not_evidence_of_a_required_lender():
         + "That discount is for financed deals only. It is not in this quote."
     )
     assert offer.restrictions == ["other"] and offer.rank is None
+
+
+def with_cover(note):
+    # A previous buyer may have accepted the attachment as written without
+    # noticing a different amount or term in the covering email.
+    source = f"Subject: Written cash price\n\nHi,\n\n{note}\n\n{BASE}{CASH}".strip()
+    saved = read_local(BASE + CASH).quote
+    saved.source = source
+    saved.reviewed = True
+    request = CompareRequest(
+        offers=[Offer(id="car", reference="EA119", quote=saved)], budget=Decimal(31000)
+    )
+    restored = CompareRequest.model_validate_json(request.model_dump_json())
+    return source, compare(restored, today=DAY).results[0]
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "We're at 31,400 out the door on EA119 now, sheet attached.",
+        "New total is 31400.",
+        "Now 31,400.",
+        "It's 31,400 for EA119 now.",
+        "EA119 is now 31,400.",
+        "It's now 31,400 OTD.",
+        "31,400 out-the-door.",
+        "We can do 31,400 out the door.",
+        "Total price has changed to 31,400.",
+        "Ignore older email, it's 31400 all in now.",
+        "See attached, 31,400 drive-away price.",
+        "The new price is 31400.",
+        "Now asking 31,400.",
+        "Price is 31,400.",
+        "We've dropped to 29,600 now.",
+        "The new OTD is $31.4k.",
+        "We're at 31.4k now.",
+        "31.4K all-in.",
+        "New price for EA119: 31,400.",
+        "Revised to $29,600.",
+        "We’re at 29,600 now, see the attachment.",
+    ],
+)
+def test_price_update_in_a_cover_note_challenges_the_attached_total(note):
+    source, saved = with_cover(note)
+    assert read_local(note).quote.claimed_otd is None
+    for checked in (saved, row(source, force_cash=True)):
+        assert checked.rank is checked.finance_price is checked.budget_remaining is None
+        conflict = next(i for i in checked.issues if i.code == "price_conflict")
+        assert note in conflict.excerpts
+        changed = "$29,600.00" if "29,600" in note else "$31,400.00"
+        assert all(n in conflict.detail for n in ("$30,500.00", changed, "$900.00"))
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "We're at 30,500 out the door on EA119 now, sheet attached.",
+        "Our new total is 30500.",
+        "It’s now 31,400 miles.",
+        "Mileage is now 31400.",
+        "Odometer now 31,400.",
+        "Your target is now 31,400 out the door.",
+        "Your budget is now 31400.",
+        "The MSRP is now 31,400.",
+        "Payment is now 525 per month.",
+        "Deposit is now 1,000.",
+        "We can do 1000 down.",
+        "Now 5,000 lb towing capacity.",
+        "Registration will be included.",
+        "Sale price is now 28,320.",
+        "The selling price is now $28,320.",
+        "New OTD 30.5K.",
+        "It is now 31.4k miles.",
+        "MSRP is 31.4K.",
+        "The advertised price is 31,400.",
+    ],
+)
+def test_repeating_the_figure_or_updating_non_prices_is_not_a_conflict(note):
+    source, saved = with_cover(note)
+    for checked in (saved, row(source)):
+        assert checked.rank == 1 and not checked.issues
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Registration will be extra.",
+        "Please note: title and registration will be additional.",
+        "Theft package 900.",
+        "Anti-theft package 900.",
+        "This price now requires dealer financing.",
+    ],
+)
+def test_new_terms_in_cover_survive_manual_review_of_the_attachment(note):
+    source, saved = with_cover(note)
+    for checked in (saved, row(source, force_cash=True)):
+        assert checked.rank is checked.finance_price is None
+        assert any(note in excerpt for i in checked.issues for excerpt in i.excerpts)
+
+
+def test_an_email_heading_cannot_hide_a_separate_exclusion():
+    text = "Subject: Your price\n\nRegistration will be extra.\n" + BASE + CASH
+    assert any(i.code == "partial_total" for i in row(text).issues)
+
+
+def test_contradictory_financing_instructions_need_clarification_before_a_loan():
+    update = "This price now requires dealer financing."
+    source, saved = with_cover(update)
+    issue = next(i for i in saved.issues if i.code == "conditional")
+    assert "conflicting" in issue.detail
+    assert any(CASH.strip() in excerpt for excerpt in issue.excerpts)
+    assert any(update in excerpt for excerpt in issue.excerpts)
+    quote = read_local(source).quote
+    pending = compare(CompareRequest(offers=[Offer(id="a", quote=quote)]), today=DAY)
+    assert not pending.results[0].finance_review
+    assert row(BASE + update).finance_price == Decimal(30500)
+
+
+@pytest.mark.parametrize("amount", ["29,220", "$29,220", "29.22K"])
+def test_cover_price_updates_compare_like_with_like(amount):
+    note = f"Sale price is now {amount}."
+    source, saved = with_cover(note)
+    for checked in (saved, row(source)):
+        assert checked.rank is None
+        issue = next(i for i in checked.issues if i.code == "price_conflict")
+        assert issue.excerpts == [note]
+        assert "selling price" in issue.detail
+        assert "$28,320.00" in issue.detail and "$900.00" in issue.detail

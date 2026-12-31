@@ -7,7 +7,7 @@ import re
 PRODUCT = (
     r"(?:(?:dealer[ -]installed )?(?:wheel locks?|(?:all[ -]weather )?floor mats?|"
     r"(?:window )?tint|(?:paint(?: and fabric)?|tire (?:and|&) wheel) protection|"
-    r"ceramic (?:coating|shield)|(?:protection|appearance|maintenance|dealer) package|"
+    r"ceramic (?:coating|shield)|(?:protection|appearance|maintenance|dealer|(?:anti[ -]?)?theft) package|"
     r"(?:extended )?warranty|(?:vehicle )?service contract|gap (?:coverage|insurance|protection)|"
     r"dealer accessories|accessories|dealer[ -]installed options|(?:vin )?etching|alarm system|security system|"
     r"tracking device|gps(?: tracker)?|lojack|securetrack|nitrogen(?: fill)?|nitro|add[ -]?ons?))"

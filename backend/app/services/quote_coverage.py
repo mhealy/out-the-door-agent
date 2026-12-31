@@ -57,10 +57,10 @@ _ALL_IN = (
 )
 _EXCLUSION = (
     rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)?(?: not|n't) include|before|plus) (?:{_AMOUNT} )?{_CHARGE}|"
-    rf"{_CHARGES}(?: *: *| )(?:(?:is|are) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))"
+    rf"{_CHARGES}(?: *: *| )(?:(?:is|are|will be) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))"
 )
 _EXCLUDED = re.compile(
-    rf"\b(?:(?:the |this |your |all )?{_PRICE} (?:listed |shown |advertised )?)?{_EXCLUSION}\b",
+    rf"\b(?:(?:the |this |your |all )?{_PRICE} (?:listed |shown |advertised )?)?(?P<cost>{_EXCLUSION})\b",
     re.IGNORECASE,
 )
 _TOTAL_EXCLUSION = re.compile(
@@ -209,6 +209,9 @@ def coverage_questions(
             if (
                 pattern is _EXCLUDED
                 and not source.at_clause_start(match.start())
+                # A heading like "Subject: Your price" can consume the
+                # optional price prefix on a separate line.
+                and not source.at_clause_start(match.start("cost"))
                 and not _NOTICE.search(prefix)
             ):
                 continue

@@ -440,3 +440,35 @@ test("a logo is never implicitly dismissed and opening the mailbox cannot load a
   await expect(page.getByRole("button", { name: "Review price", exact: true })).toBeVisible();
   expect(offsite).toEqual([]);
 });
+
+test("an updated total in the email holds the attachment through cash edits and a reload", async ({ page }) => {
+  await start(page);
+  const note = "We're at 33,300 out the door on AJ543 now, sheet attached.";
+  await receive(page, note, Buffer.from(cash));
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · TXT");
+  const panel = dialog(page);
+  await expect(panel.getByRole("textbox", { name: "Attachment text" })).toHaveValue(cash);
+  await panel.getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Confirm which total applies");
+  await expect(focus).toContainText("$33,300.00");
+  await expect(focus).toContainText("$900.00 difference");
+  await expect(focus.locator("blockquote:visible")).toContainText([note]);
+  await expect(focus.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await click(page, "Correct figures");
+  await panel.getByLabel("Purchase conditions").selectOption("cash");
+  await click(page, "Check my figures");
+  await expect(panel.locator(".issues")).toContainText(note);
+  await expect(panel.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await page.reload();
+  await expect(focus).toContainText("$900.00 difference");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await page.getByText("Read the original reply", { exact: true }).click();
+  await expect(focus.locator(".mail-proof").first()).toContainText("Out the door $32,400");
+  await click(page, "Review follow-up");
+  const draft = panel.getByRole("textbox", { name: "Message", exact: true });
+  await expect(draft).toHaveValue(/Which total applies/);
+  await expect(draft).not.toHaveValue(/32,400|33,300|900/);
+});

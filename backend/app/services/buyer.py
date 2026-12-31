@@ -215,12 +215,22 @@ def _unassigned(
     )
 
 
-def _price_conflict(source: SourceFacts, total: Decimal) -> Issue | None:
+def _price_conflict(source: SourceFacts, quote: Quote) -> Issue | None:
     """Partial payments can be smaller. A stated correction can go either way."""
     for other in source.other_totals:
-        if other.amount == total or (other.amount < total and not other.correction):
+        sale = other.kind == "sale_update"
+        total = quote.selling_price if sale else quote.claimed_otd
+        if total is None or other.amount == total:
             continue
-        label = "a corrected total" if other.correction else "an amount due"
+        if other.kind == "due" and other.amount < total:
+            continue
+        label = (
+            "an amount due"
+            if other.kind == "due"
+            else "a selling price"
+            if sale
+            else "another possible price"
+        )
         return Issue(
             code="price_conflict",
             detail=(
@@ -416,7 +426,9 @@ def _check(
         exclusions = ", ".join(conditions)
         issue(
             "conditional",
-            "Paying cash or using your own lender may increase this price."
+            "The dealer gives conflicting instructions about required financing."
+            if findings.finance_conflict
+            else "Paying cash or using your own lender may increase this price."
             if findings.surcharge and restrictions == ["finance"]
             else f"This price depends on {condition}.",
             _COST_QUESTIONS[findings.eligibility_topic]
@@ -512,7 +524,11 @@ def _check(
         or missing_products
     ):
         detail = "Required extras need clarification."
-        support = []
+        support = [
+            excerpt_at(quote.source, hit.start, hit.start + len(hit.text))
+            for i, charge in enumerate(quote.charges)
+            if charge.kind == "unknown" and (hit := evidence.get(f"charges.{i}"))
+        ][:3]
         if findings.conflicting_product:
             detail = "A product is described as both optional and required. Ask which terms apply."
         elif missing_products:
@@ -539,7 +555,7 @@ def _check(
         issues.append(credit)
 
     if quote.source:
-        if total is not None and (conflict := _price_conflict(source, total)):
+        if conflict := _price_conflict(source, quote):
             issues.append(conflict)
         if unassigned := _unassigned(quote, source, evidence):
             issues.append(unassigned)
@@ -736,6 +752,7 @@ def _check(
             codes <= {"conditional", "review"}
             and restrictions == ["finance"]
             and not findings.surcharge
+            and not findings.finance_conflict
             and result.difference == 0
             and all(len(prices) <= 1 for prices in source.prices.values())
         ):

@@ -25,6 +25,7 @@ class FinePrint:
     terms: Terms = "unknown"
     no_trade: bool = False
     no_financing: bool = False
+    finance_conflict: bool = False
     restrictions: list[Terms] = field(default_factory=list)
     starts_on: date | None = None
     unclear_start: bool = False
@@ -201,10 +202,12 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     report.surcharge = bool(cash_charge)
     unavailable = _NO_FINANCE_SURCHARGE.search(normalized)
     # The discount pass may have masked the entire list as a denied benefit.
-    neither = bool(_NEITHER.search(normalized) or _NO_LIST.search(source.normal))
+    joint = _NEITHER.search(normalized) or _NO_LIST.search(source.normal)
+    neither = bool(joint)
     normalized = _mask(_NEITHER, _mask(_NO_LIST, normalized))
     no_trade = bool(_NO_TRADE.search(normalized))
-    no_finance = bool(_NO_FINANCING.search(normalized))
+    denial = _NO_FINANCING.search(normalized)
+    no_finance = bool(denial)
     report.no_trade = neither or no_trade
     report.no_financing = neither or no_finance
     rest = _mask(_NO_FINANCING, _mask(_NO_TRADE, normalized))
@@ -245,6 +248,15 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         if match:
             report.restrictions.append(kind)
             report.record("conditional", source.excerpt(match))
+    finance = matches["finance"]
+    # A specific financing-only footnote may qualify a generic cash template.
+    # Conflicting statements in separate paragraphs (including the mail and
+    # attached worksheet) need reconciliation before either can supply a loan.
+    if finance and (denied := joint or denial):
+        first, last = sorted(source.original_at(m.start()) for m in (finance, denied))
+        if re.search(r"\r?\n[ \t]*\r?\n", source.original[first:last]):
+            report.finance_conflict = True
+            report.record("conditional", source.excerpt(denied))
     if report.restrictions:
         report.terms = report.restrictions[0]
     elif neither or (no_trade and no_finance):

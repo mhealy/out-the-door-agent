@@ -139,6 +139,10 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
   const preview = canShare && aiPreview(reading.quote.source);
   const lead = result.kind === "clarify" ? leadFor(plan, thread, reading, summary.best) : null;
   const change = ready ? priceChange(plan, thread, reading) : null;
+  const reason = result.kind === "clarify" ? reading.check.issues.find((issue) =>
+    issue.detail === result.reason && (issue.code === "price_conflict" || mail.fileReview?.text)) : undefined;
+  const excerpt = result.timing?.excerpt || reason?.excerpts?.find((text) =>
+    text.trim() && reading.quote.source.includes(text));
   const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
     ["history", "unconfirmed", "identity", "currency"].includes(i.code));
   return <div className={"mail-focus stack " + (ready ? "is-ready" : "is-held")}>
@@ -149,7 +153,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
     <div>
       <h3>{result.kind === "clarify" && !action && /^Ask /.test(result.title) ? "Check the current price" : result.title}</h3>
       {ready && reading.confirmation && <blockquote className="quote-text">{reading.confirmation.answer}</blockquote>}
-      {showAmount && !reading.check.written_lines && reading.quote.claimed_otd && <div className="mail-amount">
+      {showAmount && reason?.code !== "price_conflict" && !reading.check.written_lines && reading.quote.claimed_otd && <div className="mail-amount">
         <strong>{money(reading.quote.claimed_otd)}</strong>
         <span>{ready ? "Written cash total" : "Quoted · out of the ranking"}</span>
       </div>}
@@ -160,7 +164,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
         : <><b>{money(Math.abs(change.cents) / 100)} {change.cents > 0 ? "higher" : "lower"}</b>
           {" "}than this dealer’s previous {money(change.prior)} cash quote.</>}</p>}
       <p>{result.reason}</p>
-      {result.timing?.excerpt && <blockquote className="quote-text">{result.timing.excerpt}</blockquote>}
+      {excerpt && <blockquote className="quote-text">{excerpt}</blockquote>}
     </div>
     {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
     {result.top && <MailText label="Top reply to check">{result.top}</MailText>}

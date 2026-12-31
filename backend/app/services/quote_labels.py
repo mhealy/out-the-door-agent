@@ -158,6 +158,36 @@ _OTHER_TOTAL = re.compile(
     r"(?: is| of| will be)? *[:=-]?$",
     re.IGNORECASE,
 )
+# A conversational update can refer to the attached worksheet without
+# providing a second complete worksheet. Treat it only as counterevidence.
+_UPDATE = re.compile(
+    r"\b(?:(?:new|updated|revised|current) (?:total(?: price)?|price|figure)"
+    r"(?: is| of| for [\w#-]{2,24})?|"
+    r"(?:price|total(?: price)?|otd) (?:is|(?:has )?changed to)|"
+    r"(?:revised|updated|corrected|dropped|reduced|increased) to|now asking|"
+    r"we(?:'re| are) at|we can do|(?:it(?:'s| is)|is|are) now|now) *[:=-]?$",
+    re.IGNORECASE,
+)
+_SALE_UPDATE = re.compile(
+    r"\b(?:selling|sales?|vehicle|purchase|base) price (?:is now|now|(?:has )?changed to) *[:=-]?$",
+    re.IGNORECASE,
+)
+_UPDATE_AFTER = re.compile(
+    r"^[ \t]+(?:(?:cash )?(?:out[ -]the[ -]door|o\.?t\.?d|drive[ -]away|all[ -]in)\b"
+    r"(?![ \t]+(?:target|budget|limit|goal)\b)|(?:for|on) [\w#-]{2,24} now\b)",
+    re.IGNORECASE,
+)
+_OTHER_UPDATE = re.compile(
+    r"\b(?:mileage|miles|odometer|stock|zip|msrp|budget|target|limit|goal|deposit|"
+    r"payment|loan|balance|discount|credit|trade|rebate|fee|tax|savings|down)"
+    r"(?: (?:is|are|of|at|value|price|was|will be|has been)){0,3} *[:=-]? *$",
+    re.IGNORECASE,
+)
+_NON_PRICE_UPDATE = re.compile(
+    r"^[ \t]*(?:mi|miles?|km|lbs?|pounds?|units?|points?|rpm|hours?|days?|"
+    r"payments?|deposits?|down|off|discount|rebate|credit|msrp|trade|in savings|cash back)\b",
+    re.IGNORECASE,
+)
 _TOTAL_QUALIFIER = re.compile(r"\b(?:total|combined|full) $", re.IGNORECASE)
 _FEES = ("government", "dealer", "addon")
 _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
@@ -280,6 +310,29 @@ def _excluded_total(after: str) -> bool:
     return bool(_EXCLUSIONS.match(after) and not FULL_PRICE.match(after))
 
 
+def _possible_update(
+    before: DealerText, token: re.Match[str], after: str
+) -> Label | None:
+    prefix = before.normal
+    if _NON_PRICE_UPDATE.match(after):
+        return None
+    if _SALE_UPDATE.search(prefix):
+        return Label("sale_update", "", token.start(), token.end())
+    update = _UPDATE.search(prefix)
+    if update:
+        prefix = prefix[: update.start()]
+    if not _UPDATE_AFTER.match(after):
+        # Bare, small counts need a clear price label.
+        digits = token["number"].split(".")[0].replace(",", "")
+        if not update or (
+            len(digits) < 4 and not token["thousands"] and not token[0].startswith("$")
+        ):
+            return None
+    if _OTHER_UPDATE.search(prefix):
+        return None
+    return Label("correction", "", token.start(), token.end())
+
+
 def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     start, end = token.span()
     left = max(consumed, start - 192)
@@ -386,6 +439,9 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         and re.match(r"[, ]*sold separately\b", after, re.IGNORECASE)
     ):
         return excluded
+    # Preserve a whole labeled row if present. Otherwise a weak price cue
+    # may still invalidate an older total, even without a dollar sign.
+    unlabeled = _possible_update(before, token, after) or unlabeled
     separator = _ROW_SEPARATOR.match(after)
     if not separator or not separator.end():
         return unlabeled

@@ -28,7 +28,7 @@ from app.services.vehicle_reference import VehicleReferences, find_references
 AMOUNT = re.compile(
     r"(?<![\w$])(?<!\d[.,])(?:\$\s*)?"
     r"(?P<number>(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?)"
-    r"(?![\w%]|[.,]\d)"
+    r"(?P<thousands>[Kk])?(?![\w%]|[.,]\d)"
 )
 _INSTALLMENT = re.compile(
     r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
@@ -78,7 +78,7 @@ class Occurrence:
 class OtherTotal:
     amount: Decimal
     excerpt: str
-    correction: bool
+    kind: str
 
 
 @dataclass
@@ -181,13 +181,23 @@ def scan_source(text: str) -> SourceFacts:
         consumed = label.end
         group = label.group
         excerpt = text[label.start : label.end]
-        if group in {"due", "correction"}:
+        if token["thousands"]:
+            # An abbreviated price may conflict with the written worksheet.
+            # Never use it for a field, a charge, or a second worksheet.
+            if group == "selling_price":
+                group = "sale_update"
+            elif group == "claimed_otd":
+                group = "correction"
+            elif group not in {"due", "correction", "sale_update"}:
+                continue
+            amount *= 1000
+        if group in {"due", "correction", "sale_update"}:
             # Never reuse these figures as worksheet evidence or a new price.
             facts.other_totals.append(
                 OtherTotal(
                     amount,
                     excerpt_at(text, label.start, label.end),
-                    correction=group == "correction",
+                    kind=group,
                 )
             )
             continue

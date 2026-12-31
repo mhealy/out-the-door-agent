@@ -1,0 +1,289 @@
+diff --git a/frontend/src/garage/archive.ts b/frontend/src/garage/archive.ts
+index a328dde..8aa5f31 100644
+--- a/frontend/src/garage/archive.ts
++++ b/frontend/src/garage/archive.ts
+@@ -1,4 +1,4 @@
+-import { holdPrice, mailReferences, pendingReference, relatedMail } from "../shopping/schema";
++import { holdPrice, mailReferences, ownMail, pendingReference, relatedMail } from "../shopping/schema";
+ import { referenceKey } from "./vehicleReference";
+ import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
+ 
+@@ -18,13 +18,14 @@ export function archiveOffer(plan: Plan, id: string, reason: ArchiveReason, at =
+ 
+ // A message can refer to two contacts, e.g. a response with a different
+ // From address. Deleting it is never confirmation that a price still holds.
+-export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
++export function protectRemovedEvidence(original: Plan, copy: Plan, decided?: string): Plan {
+   const kept = new Set(copy.shopping?.held.map((item) => item.message.id));
+   const dropped = original.shopping?.held.filter(({ message, dismissed }) => !dismissed && !kept.has(message.id)) || [];
+   const removed = original.shopping?.threads.filter((thread) =>
+     !copy.shopping?.threads.some((t) => t.listingId === thread.listingId)) || [];
+   function recheck(item: Listing): Listing {
+     const id = item.offer.id;
++    if (id === decided) return item;
+     const thread = original.shopping?.threads.find((t) => t.listingId === id);
+     const { quote } = item.offer;
+     const option = item.dealerOption;
+@@ -59,7 +60,10 @@ export function forgetConversation(plan: Plan, id: string): Plan {
+   return protectRemovedEvidence(plan, { ...plan, shopping: {
+     ...box,
+     threads: box.threads.filter((item) => item !== thread),
+-    held: box.held.filter(({ message }) => !relatedMail(message, thread)),
++    held: box.held.filter(({ message }) => !ownMail(message, thread)),
++    ...((thread.optedOut || thread.closed && !thread.withdrawn) && {
++      stopped: [...new Set([...box.stopped ?? [], thread.recipient.toLowerCase()])].slice(-100),
++    }),
+   } });
+ }
+ 
+diff --git a/frontend/src/shopping/Conversation.tsx b/frontend/src/shopping/Conversation.tsx
+index b44f509..72db006 100644
+--- a/frontend/src/shopping/Conversation.tsx
++++ b/frontend/src/shopping/Conversation.tsx
+@@ -29,7 +29,7 @@ import { otherConversation, uncheckedMail, type IncomingMail, type Outgoing, typ
+ import { AddressEdit } from "./AddressEdit";
+ import { useMailTask } from "./tasks";
+ import {
+-  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, garageQuote, latest, mailbox, markAside, matchingCar, otherPrices, pending,
++  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, garageQuote, lastAside, latest, mailbox, markAside, matchingCar, otherPrices, pending, reviewAgain,
+   sendBlock, setDecision, submitted, unresolved,
+ } from "./workflow";
+ 
+@@ -242,6 +242,9 @@ export function Conversation(props: Props) {
+   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
+   const current = matchingCar(plan, thread);
+   const wait = props.busy || busy;
++  const savedTotal = current?.offer.quote?.claimed_otd ?? null;
++  const readTotal = reading?.quote.claimed_otd ?? null;
++  const otherTotal = savedTotal && readTotal && Number(savedTotal) !== Number(readTotal) ? readTotal : null;
+   const [proof, setProof] = useState<Reading>();
+   const [documents, reviewDocuments] = useState<IncomingMail>();
+   const close = () => { show(undefined); setProof(undefined); reviewDocuments(undefined); };
+@@ -264,6 +267,11 @@ export function Conversation(props: Props) {
+   }
+   const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : "btn primary"}
+     onClick={() => show("compose")}>{composeLabel()}<ArrowRight/></button>;
++  // No other branch offers a decision once this car is out of the list.
++  const settle = mail && affected.length > 0 && <>
++    <Original mail={mail}/>
++    <button disabled={wait} className="btn ghost" onClick={() => show("aside")}>Set this reply aside</button>
++  </>;
+   const failed = thread.outgoing[0]?.status === "refused";
+   const cancelled = thread.outgoing[0]?.status === "discarded";
+   return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
+@@ -289,7 +297,11 @@ export function Conversation(props: Props) {
+     </div>}
+     {thread.withdrawn ? <div className="mail-focus stack">
+         <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
+-      </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
++        {settle}
++      </div> : !current ? <div className="mail-warning stack">
++        <p>This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
++        {settle}
++      </div>
+       : mail && versionsPending(mail) ? <CheckVersions key={plan.revision} mail={mail}
+         plan={plan} thread={thread} save={save} allowed={!!canCheckFiles && !wait} aside={() => show("aside")}/>
+       : mail && filesPending(mail) ? <section className="mail-focus stack is-held">
+@@ -400,6 +412,9 @@ export function Conversation(props: Props) {
+         notice("Earlier draft deleted.");
+       });
+     }}/>
++    {!practice && box.mode !== "copy" && lastAside(thread) && current && <button disabled={wait} className="text-btn" onClick={() => void run(async () => {
++      await save(reviewAgain(plan, id, lastAside(thread)!.id));
++    })}>Review the last reply again</button>}
+     <HistoryList thread={thread}/>
+     {documents && <FileReview {...props} original={documents} close={close}
+       exit={{ dialog: true, label: "Back to email", back: close }}/>}
+@@ -409,6 +424,7 @@ export function Conversation(props: Props) {
+     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
+       <div className="modal-body stack">
+         {alsoOnHold}
++        {otherTotal && <p className="mail-warning">This reply says {money(otherTotal)}. Your saved price is {money(savedTotal)}. Setting the reply aside keeps {money(savedTotal)} in the ranking.</p>}
+         <p>Only continue if this message doesn’t change the car, price, availability or conditions. The saved price may return to the ranking.</p>
+         <Original mail={mail}/>
+         {error && <Alert>{error}</Alert>}
+diff --git a/frontend/src/shopping/addresses.ts b/frontend/src/shopping/addresses.ts
+index e6960aa..94a3e8e 100644
+--- a/frontend/src/shopping/addresses.ts
++++ b/frontend/src/shopping/addresses.ts
+@@ -30,6 +30,9 @@ export async function correctEmail(plan: Plan, input: string, id?: string, statu
+     box.threads.some((t) => t.listingId !== id && sameAddress(next, t.recipient))) {
+     throw new Error("This address already belongs to someone in the purchase.");
+   }
++  if (id !== undefined && box.stopped?.includes(next.toLowerCase())) {
++    throw new Error("Contact with this address was stopped in this purchase. Use another address the dealer publishes.");
++  }
+   if (id === undefined) return changeBox(plan, { address: next });
+   if (box.held.some(({ message }) =>
+     sameAddress(next, message.sender) || !!message.replyTo && sameAddress(next, message.replyTo))) {
+diff --git a/frontend/src/shopping/attention.ts b/frontend/src/shopping/attention.ts
+index 83975df..9ed48fc 100644
+--- a/frontend/src/shopping/attention.ts
++++ b/frontend/src/shopping/attention.ts
+@@ -9,7 +9,7 @@ import { separatePrices } from "./fileSections";
+ import { versionsPending } from "./versions";
+ import { otherConversation, uncheckedMail, type Thread } from "./schema";
+ import {
+-  alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
++  alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, holdPrice, latest, mailbox, matchingCar, otherPrices, pending, sendBlock, unresolved,
+ } from "./workflow";
+ 
+ function currentSource(thread: Thread, source: string) {
+@@ -117,7 +117,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
+ 
+ export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
+   const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
+-  return !!unresolved(thread) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
++  return !!unresolved(thread) || otherPrices(plan, thread).length > 0 || !!(!thread.withdrawn && matchingCar(plan, thread) &&
+     (pending(thread) || timed) && !awaiting(thread));
+ }
+ 
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 9d326ed..1631eb5 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -1,3 +1,4 @@
++import { protectRemovedEvidence } from "../garage/archive";
+ import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
+ import { printedChoice, printedQuestion } from "../garage/printedChoice";
+ import { anchors } from "../garage/source";
+@@ -339,10 +340,10 @@ export function keepPrice(plan: Plan, id: string, reading: Reading) {
+   // Manual outreach in the older offer log may be a different conversation.
+   // Keep its follow-up open until the buyer explicitly closes it.
+   const updated = keepRevision(plan, id, item, true);
+-  return planSchema.parse(changeThread(updated, id, {
++  return planSchema.parse(protectRemovedEvidence(plan, changeThread(updated, id, {
+     messages: thread.messages.map((mail) => mail.decision !== "pending" ? mail :
+       mail.id === reading.id ? { ...mail, decision: "applied", confirmationOf: reading.confirmation?.sheet } :
+         { ...mail, decision: mail.id === reading.confirmation?.sheet ? "applied" : "superseded" }),
+     ...retireDraft(thread),
+-  }));
++  }), id));
+ }
+diff --git a/frontend/src/shopping/schema.ts b/frontend/src/shopping/schema.ts
+index 5fe2fd7..ba0f7a2 100644
+--- a/frontend/src/shopping/schema.ts
++++ b/frontend/src/shopping/schema.ts
+@@ -74,6 +74,8 @@ export const shoppingSchema = z.object({
+   phase: z.enum(["active", "paused", "stopped"]),
+   cursor: cursorSchema.optional(), more: z.boolean().optional(), checkedAt: z.iso.datetime().optional(),
+   threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(100),
++  // Addresses that asked for no more mail, or that the buyer stopped. Deleting a car keeps these.
++  stopped: z.array(addressSchema).max(100).optional(),
+ }).refine((box) => {
+   const contacts = new Set([box.address.toLowerCase()]);
+   const ids = new Set<string>();
+@@ -142,13 +144,34 @@ export function mailReferences(message: IncomingMail) {
+   return refs;
+ }
+ 
+-export function relatedMail(message: IncomingMail, thread: Thread) {
++// An exact match on a saved code, not a guess. A code made of digits only can
++// also be a price or a year, so it still needs the word stock or VIN.
++const words = new WeakMap<IncomingMail, Set<string>>();
++export function namesCar(message: IncomingMail, reference: string) {
++  if (mailReferences(message).includes(reference)) return true;
++  if (reference.length < 4 || !/[A-Z]/.test(reference) || !/\d/.test(reference)) return false;
++  let list = words.get(message);
++  if (!list) words.set(message, list = new Set([message.subject, message.body, message.alternative, message.fileReview?.text].join("\n").toUpperCase()
++    .split(/[^A-Z0-9._/-]+/).map((word) => word.replace(/^[._/-]+|[._/-]+$/g, ""))));
++  return list.has(reference);
++}
++
++// Mail that belongs to this contact alone: suggest where to file it, delete it with the car.
++export function ownMail(message: IncomingMail, thread: Thread) {
+   const address = thread.recipient.toLowerCase();
+   return message.sender.toLowerCase() === address || message.replyTo?.toLowerCase() === address ||
+     !!message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo) ||
+     mailReferences(message).includes(thread.reference);
+ }
+ 
++// Mail that may change this price: only a reason to pause.
++export function relatedMail(message: IncomingMail, thread: Thread) {
++  const sender = message.sender.toLowerCase();
++  return ownMail(message, thread) || namesCar(message, thread.reference) ||
++    thread.messages.some((mail) => mail.matchedAt && (mail.sender.toLowerCase() === sender ||
++      !!message.inReplyTo && mail.messageId === message.inReplyTo));
++}
++
+ // A known address identifies a conversation, not every stock named in it.
+ // Keep the message with its sender. Another price is held only for a
+ // different, explicitly labeled reference while that reply is outstanding.
+@@ -178,7 +201,7 @@ export function holdPrice(plan: Plan, id: string) {
+     const reference = referenceKey(car.offer.reference);
+     return uncheckedMail(box) || box.threads.some((source) => pendingReference(source, reference)) ||
+       box.held.some(({ message, dismissed, reason }) => !dismissed &&
+-        (reason === "unreadable" || mailReferences(message).includes(reference)));
++        (reason === "unreadable" || namesCar(message, reference)));
+   }
+   return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
+     !!otherConversation(box, thread) ||
+diff --git a/frontend/src/shopping/workflow.ts b/frontend/src/shopping/workflow.ts
+index 8015ca7..49ffb15 100644
+--- a/frontend/src/shopping/workflow.ts
++++ b/frontend/src/shopping/workflow.ts
+@@ -1,12 +1,12 @@
+ import { separatePrices } from "./fileSections";
+ import { coverText, versionCandidate, versionsPending } from "./versions";
+-import { archiveOffer } from "../garage/archive";
++import { archiveOffer, protectRemovedEvidence } from "../garage/archive";
+ import { pastedReply } from "../garage/incoming";
+ import { referenceKey } from "../garage/vehicleReference";
+ import { hasQuotePrice, planSchema, type Listing, type Plan } from "../garage/model";
+ import {
+   addressSchema, controlText, draftSchema, incomingSchema, mailReferences, mentionsOtherCar, otherConversation,
+-  referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
++  ownMail, referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
+   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
+ } from "./schema";
+ 
+@@ -74,6 +74,9 @@ export function newContact(plan: Plan, id: string, address: string) {
+   if (!addressSchema.safeParse(recipient).success || sameAddress(box.address, recipient)) {
+     throw new Error("Use one dealer email address, without a name or other recipients.");
+   }
++  if (box.stopped?.includes(recipient.toLowerCase())) {
++    throw new Error("Contact with this address was stopped in this purchase. Use another address the dealer publishes.");
++  }
+   const reference = referenceKey(car.offer.reference);
+   if (!referenceSchema.safeParse(reference).success) {
+     throw new Error("Save a stock number or VIN with this listing first.");
+@@ -228,7 +231,7 @@ export function matchSuggestion(plan: Plan, held: Held) {
+   if (mail.messageId && (box.threads.some((t) => [...t.messages, ...t.outgoing].some((m) => m.messageId === mail.messageId)) ||
+     box.held.some((h) => h.message.id !== mail.id && h.message.messageId === mail.messageId))) return;
+   const refs = mailReferences(mail);
+-  const options = box.threads.filter((t) => relatedMail(mail, t));
++  const options = box.threads.filter((t) => ownMail(mail, t));
+   if (options.length !== 1) return;
+   const thread = options[0];
+   if (!matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||
+@@ -320,6 +323,21 @@ export function markAside(plan: Plan, id: string, source: string) {
+   });
+ }
+ 
++// The newest kept-aside reply can go back under review. Nothing newer has been decided since.
++export function lastAside(thread: Thread) {
++  const mail = thread.messages.find((item) => item.decision !== "pending");
++  return !pending(thread) && !thread.withdrawn && mail?.decision === "ignored" ? mail : undefined;
++}
++
++export function reviewAgain(plan: Plan, id: string, source: string) {
++  const thread = getThread(plan, id);
++  if (lastAside(thread)?.id !== source) throw new Error("A newer reply has been checked.");
++  return changeThread(plan, id, {
++    messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "pending" } : item),
++    ...retireDraft(thread),
++  });
++}
++
+ export function markWithdrawn(plan: Plan, id: string, source: string) {
+   const thread = getThread(plan, id);
+   const reply = pending(thread);
+@@ -329,7 +347,7 @@ export function markWithdrawn(plan: Plan, id: string, source: string) {
+     messages: thread.messages.map((item) => item.decision !== "pending" ? item :
+       { ...item, decision: item.id === source ? "withdrawn" : "superseded" }),
+   });
+-  return archiveOffer(retired, id, /\bsold\b/i.test(reply.body) ? "sold" : "other");
++  return protectRemovedEvidence(plan, archiveOffer(retired, id, /\bsold\b/i.test(reply.body) ? "sold" : "other"), id);
+ }
+ 
+ export function pendingReplies(thread: Thread) {

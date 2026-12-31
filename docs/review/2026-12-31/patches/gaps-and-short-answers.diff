@@ -1,0 +1,294 @@
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index c05b3b8..e18a46c 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -631,6 +631,19 @@ def _check(
+                 i.code in {"unassigned", "source", "missing_source"} for i in issues
+             )
+             if (partial_lines and not difference) or (difference and unverified):
++                if difference:
++                    # Tell the buyer what these figures come to. Keep it out of
++                    # the dealer's question, because the gap may be a missed row.
++                    side = "below" if difference < 0 else "above"
++                    for n, item in enumerate(issues):
++                        if item.code in {"unassigned", "source"}:
++                            issues[n] = item.model_copy(
++                                update={
++                                    "detail": f"{item.detail} These figures add up to ${calculated:,.2f}, "
++                                    f"${abs(difference):,.2f} {side} the written total."
++                                }
++                            )
++                            break
+                 calculated = difference = None
+             elif difference:
+                 issues.append(_difference(quote, source, calculated, difference))
+diff --git a/backend/app/services/quote_reader.py b/backend/app/services/quote_reader.py
+index f12bd06..9843c9e 100644
+--- a/backend/app/services/quote_reader.py
++++ b/backend/app/services/quote_reader.py
+@@ -100,6 +100,24 @@ def _supported_terms(
+             quote.expires_on = None
+ 
+ 
++_OUT_THE_DOOR = re.compile(
++    r"\b(?:out[ -]the[ -]door|o\.?t\.?d\b|drive[ -]?(?:out|away))", re.IGNORECASE
++)
++_PARTIAL = re.compile(
++    r"\b(?:before|plus|exclud\w+|without|not incl\w+|less|minus|except|down|deposit|month\w*|if|was|instead)\b",
++    re.IGNORECASE,
++)
++
++
++def _explicit_total(excerpt: str) -> bool:
++    """The cited line itself says out the door, with one amount and no exception."""
++    return bool(
++        _OUT_THE_DOOR.search(excerpt)
++        and not _PARTIAL.search(excerpt)
++        and len(re.findall(r"\d[\d,]*(?:\.\d\d)?", excerpt)) == 1
++    )
++
++
+ def from_extraction(
+     message: DealerMessage,
+     output: QuoteExtractorOutput,
+@@ -205,7 +223,7 @@ def from_extraction(
+     # Even a precisely cited "Grand total" may exclude taxes and registration.
+     # Keep the other rows for review. Only the buyer can confirm this mapping.
+     total = supported.get("claimed_otd")
+-    if total and not total.labeled:
++    if total and not total.labeled and not _explicit_total(evidence["claimed_otd"]):
+         warnings["Confirm that the cited amount includes all required costs."] = [
+             evidence.pop("claimed_otd")
+         ]
+diff --git a/frontend/src/garage/DecisionNotice.tsx b/frontend/src/garage/DecisionNotice.tsx
+index 3770d8c..929095a 100644
+--- a/frontend/src/garage/DecisionNotice.tsx
++++ b/frontend/src/garage/DecisionNotice.tsx
+@@ -6,7 +6,7 @@ export function TaxNotice({ gap }: { gap: Gap | null }) {
+   const reversal = taxReversal(gap);
+   if (!gap || !reversal) return null;
+   return <p className="gap-warning"><strong>Sales tax changes the order.</strong> Before the separately listed tax, {gap.lower.dealer} is
+-    {" "}{money(reversal.beforeTax / 100)} higher. Its tax figure is {money(reversal.tax / 100)} lower.
++    {" "}{money(reversal.beforeTax / 100)} higher than {gap.higher.dealer}. Its tax figure is {money(reversal.tax / 100)} lower.
+     Ask both dealers to confirm the same registration ZIP, taxable amount and rate.</p>;
+ }
+ 
+diff --git a/frontend/src/garage/Overview.tsx b/frontend/src/garage/Overview.tsx
+index 9ec1a82..326dc5c 100644
+--- a/frontend/src/garage/Overview.tsx
++++ b/frontend/src/garage/Overview.tsx
+@@ -17,7 +17,7 @@ import { useCalendarDay } from "./useCalendarDay";
+ import { useNarrowScreen } from "./useNarrowScreen";
+ import { FollowUps } from "./FollowUps";
+ import { cautionText, pairCaution, priceGap } from "./priceGap";
+-import { unresolvedLead } from "./decision";
++import { taxReversal, unresolvedLead } from "./decision";
+ import { LeadNotice, TaxNotice } from "./DecisionNotice";
+ import { dateText, money } from "./ui";
+ import { visitPath } from "./visit";
+@@ -160,7 +160,7 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
+         <p>{entries.length ? "No comparable cash quotes yet. Check the figures and confirm the terms to get a reliable comparison."
+           : "A low advertised price can hide expensive extras. Start with a listing and ask the dealer for an itemized cash quote."}</p>
+       </>}
+-      <TaxNotice gap={priceGap(first, second)}/>
++      <TaxNotice gap={first ? sortedEntries(entries).map((other) => priceGap(first, other)).find((gap) => gap?.lower.offer.id === first.offer.id && taxReversal(gap)) ?? null : null}/>
+       <LeadNotice lead={lowerLead}/>
+       {first && !over && <p className="brief-context">
+         {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
+diff --git a/frontend/src/garage/decision.ts b/frontend/src/garage/decision.ts
+index 64b972f..d6a20d5 100644
+--- a/frontend/src/garage/decision.ts
++++ b/frontend/src/garage/decision.ts
+@@ -30,7 +30,7 @@ export const productQuestion = "Is there an equivalent vehicle without the requi
+ 
+ export function requiredProducts(quote: Quote | null, check: Check) {
+   if (!quote || quote.addons !== "listed" || check.effective_terms !== "cash" ||
+-    check.issues.some((issue) => issue.code !== "review")) return null;
++    check.issues.some((issue) => !["review", "deadline"].includes(issue.code))) return null;
+   const costs = reconciledCosts(quote, check);
+   if (!costs || costs.amounts.addon <= 0) return null;
+   return {
+@@ -50,7 +50,7 @@ export function cheaperUnresolved(current: Entry | undefined, lead: Entry) {
+     pairCaution(current, lead) || sameDealer(current, lead)) return null;
+   const issues = check.issues.filter((issue) => issue.code !== "review");
+   if (!issues.length || issues.some((issue) =>
+-    !["conditional", "terms", "price", "selling_price", "dealer", "government", "addons", "finance_terms"].includes(issue.code))) return null;
++    !["conditional", "terms", "price", "selling_price", "dealer", "government", "addons", "finance_terms", "deadline"].includes(issue.code))) return null;
+   const reason = issues.find((issue) => issue.code === "conditional")?.detail ?? issues[0].detail;
+   const difference = cents(current.check.calculated_total!) - cents(total);
+   return difference > 0 ? { difference, total, reason } : null;
+diff --git a/frontend/src/shopping/confirmation.ts b/frontend/src/shopping/confirmation.ts
+index 63cc1f6..1ff5a0d 100644
+--- a/frontend/src/shopping/confirmation.ts
++++ b/frontend/src/shopping/confirmation.ts
+@@ -8,14 +8,30 @@ export type Confirmation = {
+   sheet: string; request: string; answer: string; amount: string;
+ };
+ 
++// A greeting, "Thanks" and a name, phone number or the dealer's own name below it add no term. Leave them out
++// of the match only, the buyer still sees the whole answer. Any other line stays, so an extra term stops the match.
++const greeting = /^(?:hi|hello|hey|good (?:morning|afternoon|evening))(?: [a-z'’-]+){0,2}[,.!]?$/i;
++const closing = /^(?:thanks|thank you|many thanks|best|regards|best regards|kind regards|sincerely|cheers)[,.!]?$/i;
++const person = /^[A-Z][a-z'’-]+(?: [A-Z][a-z'’.-]*){0,2}$/;
++const phone = /^(?:(?:cell|phone|office|direct|tel)[ .:]*)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}$/i;
++function plainAnswer(value: string, dealer: string) {
++  const lines = value.trim().replace(/([.!]) (thanks|thank you)[.!]?$/i, "$1\n$2").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
++  if (lines.length > 1 && greeting.test(lines[0])) lines.shift();
++  const [first, ...rest] = lines; const same = (line: string) => line.toLowerCase() === dealer.trim().toLowerCase();
++  const signed = rest.length && rest.length <= 4 && (closing.test(rest[0]) || rest.some((line) => phone.test(line) || same(line))) &&
++    rest.every((line, i) => !i && closing.test(line) || person.test(line) || phone.test(line) || same(line));
++  return signed ? first : lines.join("\n");
++}
++
+ // The *entire* answer has to be a restatement. Preserve every extra term
+ // as a reason to read the latest email on its own instead. No loose match
+ // for "yes", a partial stock number or an amount without a currency sign.
+-function restatedTotal(answer: string, reference: string) {
++function restatedTotal(value: string, reference: string, dealer: string) {
++  const answer = plainAnswer(value, dealer);
+   if (answer.length > 240) return;
+   const text = answer.trim().toLowerCase().replace(/\s+/g, " ")
+     .replace(/^(?:yes|confirmed)[.,!]? /, "")
+-    .replace(/[.!]? all fees included[.!]?$/, "").replace(/[.!]$/, "")
++    .replace(/[.,!]? all (?:taxes and )?fees included[.!]?$/, "").replace(/[.!]$/, "")
+     .replace(/\bout[ -]the[ -]door\b/, "otd");
+   const token = /\$ *(?:\d{1,3},\d{3}|\d{1,8})(?:\.\d{1,2})?/.exec(text)?.[0];
+   if (!token) return;
+@@ -55,7 +71,7 @@ export function confirmationFor(thread: Thread, zip: string, section = false): C
+   const top = section && topReply(reply, { ...thread, outgoing: [sent] });
+   if (section && (!top || !top.own)) return;
+   const answer = top ? top.text : reply.body;
+-  const amount = restatedTotal(answer, thread.reference);
++  const amount = restatedTotal(answer, thread.reference, thread.dealer);
+   if (!amount) return;
+   const question = printedQuestion(money(amount), thread.reference, zip);
+   const expected = suggestedDraft({ ...thread, messages: [sheet] }, zip, question);
+diff --git a/frontend/src/shopping/email.ts b/frontend/src/shopping/email.ts
+index 95e89c1..acf7a6d 100644
+--- a/frontend/src/shopping/email.ts
++++ b/frontend/src/shopping/email.ts
+@@ -34,6 +34,7 @@ export async function importMail(data: ArrayBuffer, owner: string, files?: FileB
+   const parsed = incomingSchema.safeParse({
+     sender, subject, body, alternative, attachments: email.attachments.length, replyTo,
+     fileKey: email.attachments.length ? await fileKey(data) : undefined,
++    automatic: headers("auto-submitted").some(({ value }) => !/^\s*no\b/i.test(value)) || undefined,
+     ambiguous: ambiguous || undefined, messageId: messageId.data, inReplyTo: parent.data,
+     id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending",
+     date: Number.isFinite(date) ? new Date(date).toISOString() : undefined,
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 9d326ed..2494ea9 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -103,14 +103,47 @@ const withdrawal = /\b(?:sold(?! as[ -]is| separately)|gone|out of stock|(?:no l
+ const soldCar = /\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}sold\b(?! as[ -]is| separately)/i;
+ const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
+ const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
++// Everyday phrases that ask the buyer for nothing. Blank them first, so a real request in the same mail still counts.
++const harmless = /\b(?:my|our) (?:\w+ ){0,2}(?:cell|phone|address|card)\b|(?<!\b(?:your|copy of|photo of|the) )\btitle(?:,| and| &) (?:and )?licen[cs]e\b|(?<!\byour )\blicen[cs]e (?:plates?|fees?)\b|\b(?:do(?:es)? not|don't|doesn't|won't|will not|no need to) (?:need|require) (?:you to |a |an |any |your ){0,3}(?:credit (?:check|application|pull)|deposit)\b|\bclick here to (?:unsubscribe|opt out|stop)|\b(?:you need|(?:we|i)(?:'ll| will| can)? (?:send|text|give) you|want me to (?:send|text|give) you) the address\b/gi;
+ const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;
+ 
++// Every figure was read and adds up. Ask only what is still open.
++const open: Record<string, string> = {
++  terms: "Can I pay this price in cash, without dealer financing, a trade-in or special eligibility?",
++  addons: "Is each product on your list required? If not, what is the total without it?",
++  deadline: "Until which date, time and time zone is this price good?",
++};
++function openQuestion(key: string, codes: string[], quote: Quote) {
++  const amounts = quote.charges.filter((c) => c.kind !== "optional").map((c) => c.amount ? cents(c.amount) * (c.kind === "credit" ? -1 : 1) : NaN);
++  if (!codes.length || codes.some((code) => !open[code]) || !quote.selling_price || !quote.claimed_otd || !amounts.length ||
++    amounts.reduce((sum, value) => sum + value, cents(quote.selling_price)) !== cents(quote.claimed_otd)) return;
++  return "Thank you for the itemized " + money(quote.claimed_otd) + " price for stock " + key + ". " + codes.map((code) => open[code]).join(" ");
++}
++
++// A bare number the buyer named first is the dealer's price only if the reply agrees to it.
++const agrees = /(?:^|[.!?\n]\s*)(?:ok(?:ay)?|sure|deal|done|great)\b(?=\s*[,.!–—-])|\b(?:yes|agreed|accepted|approved|(?:we|i)(?: can| will|'ll) (?:do|match|honou?r|sell|accept)|(?:that|this|it) works|(?:works|is fine|is good) (?:for|with) (?:us|me))\b/i;
++const refuses = /\b(?:can't|cannot|can not|couldn't|won't|unable|not able|not going to|no way|too low|declined?)\b/i;
++const names = (text: string, amount: string) => [...text.matchAll(/\$ ?(\d[\d,]*(?:\.\d{2})?)/g)].some((m) => cents(m[1].replaceAll(",", "")) === cents(amount));
++const onlyRepeated = (thread: Thread, quote: Quote, body: string) => !!quote.claimed_otd && !quote.selling_price && !quote.charges.length &&
++  names(thread.outgoing[0]?.body ?? "", quote.claimed_otd) && (!agrees.test(body.replaceAll("’", "'")) || refuses.test(body.replaceAll("’", "'"))) &&
++  !thread.messages.slice(1).some((m) => names(m.body, quote.claimed_otd!));
++
+ const hold = (title: string, reason: string): Decision => ({ kind: "hold", title, reason });
+ 
+ // Avoid chasing a dealer who just confirmed receipt or an appointment.
+ // This changes the proposed action only. No reply can dismiss itself.
+ const acknowledgment = /\b(?:automatic reply|auto[- ]?response|out of (?:the )?office|appointment|please allow|(?:message|request|inquiry) (?:has been |was )?received|(?:received|got) your (?:email|message|request|inquiry)|(?:get back to|be in touch with|contact|reach out to) you (?:soon|shortly|tomorrow)|(?:will|['’]ll) (?:send|email|prepare|work on)\b.{0,50}\b(?:quote|price|pricing|figures))\b/i;
+ 
++// A phone number, "AZ 85004", a street line or a year in a signature is not a price. Case matters here:
++// "is 28320" is not a state and a ZIP code, "30500 either way" is not a street.
++const contact = [
++  /\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g,
++  // A street counts only with its city, state and ZIP code behind it. "30,500 Cash Drive Out" is a price.
++  /(?:^|,)[ \t]*\d{1,6} (?:[NSEW]\.? )?[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,3} (?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Hwy|Highway|Pkwy|Parkway|Way)\b(?=[\s,|]+[A-Z][A-Za-z .'-]{1,40}[\s,|]+(?:A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY]),? \d{5}\b)/gm,
++  /\b(?:A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY]),? \d{5}(?:-\d{4})?\b/g, /\b20(?:19|2\d)\b/g,
++];
++const withoutContact = (text: string) => contact.reduce((value, pattern) => value.replace(pattern, " "), text);
++
+ export function namesStock(body: string, key: string) {
+   return body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
+     mentionedReferences(body).includes(key);
+@@ -196,7 +229,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+     reason: (top.own ? "The lower part matches your sent message." : "This email includes quoted messages.") +
+       " Check that the text below includes all current terms before leaving the older lines out.",
+   };
+-  const words = quote.source.replaceAll("’", "'");
++  const words = quote.source.replaceAll("’", "'").replace(harmless, " ");
+   if (personal.test(words) || commitment.test(words) || check.deposit_request) {
+     return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
+   }
+@@ -213,9 +246,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   if (codes.includes("unconfirmed") || codes.includes("currency")) {
+     return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
+   }
++  if (onlyRepeated(thread, quote, body)) return { kind: "correction", title: "Check what was offered",
++    reason: "You named this amount. The reply doesn’t clearly agree to it. If the dealer agreed, enter the itemized figures." };
+   if (!quote.selling_price && !quote.claimed_otd && !check.payment_pitch && !check.restrictions?.length &&
+-    !/[$€£]|\b\d[\d,]{3,}\b/.test(body) &&
+-    (thread.optedOut || acknowledgment.test(quote.source))) {
++    !/[$€£]|\b\d[\d,]{3,}\b/.test(withoutContact(body)) &&
++    (thread.optedOut || mail.automatic || acknowledgment.test(quote.source))) {
+     return { kind: "note", title: thread.optedOut ? "Contact stopped" : "This looks like an update",
+       reason: "Check the original for changes to the deal. If it’s only a message, keep the current terms. No follow-up is drafted." };
+   }
+@@ -238,7 +273,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+     kind: "clarify", title: "Confirm the stock number", reason: "The reply doesn’t identify the saved car in its text.",
+     question: "Can you confirm the itemized cash price applies to stock " + key + " for registration in " + box.zip + "?",
+   };
+-  const question = shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
++  const question = openQuestion(key, codes, quote) ?? shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
+   const timing = checkTiming(thread, check, quote.source);
+   if (timing && !codes.includes("history")) return {
+     kind: "clarify", title: "Confirm the deadline", reason: timing.detail, question: timing.question, timing,
+@@ -259,6 +294,19 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+         ". Could you confirm which lines are included and explain the " +
+         money(Math.abs(Number(printed.difference))) + " difference? Please send the current itemized cash price for ZIP " + box.zip + "." };
+   }
++  // A sum above the printed total costs the buyer nothing and usually means a line was counted twice.
++  // Let the buyer check the reading before the dealer is asked to explain it.
++  if (codes.includes("math") && Number(check.difference) > 0 && check.calculated_total && quote.claimed_otd) {
++    return { kind: "correction", title: "Check the listed items", reason: "The lines I read add up to " + money(check.calculated_total) +
++      ", " + money(Number(check.difference)) + " more than the printed total of " + money(quote.claimed_otd) + ". One may be counted twice." };
++  }
++  // The whole gap is printed in the reply on a line the reader did not use, with or without a dollar sign.
++  const gap = Math.abs(Number(check.difference ?? 0));
++  const read = [quote.selling_price, quote.claimed_otd, ...quote.charges.map((c) => c.amount)].some((v) => v && Number(v) === gap);
++  if (codes.includes("math") && gap && !read && [...quote.source.matchAll(/(?<![\d.,/-])\d[\d,]*(?:\.\d\d)?(?![\d%]|[.,/-]\d)/g)].some((m) => Number(m[0].replaceAll(",", "")) === gap)) {
++    return { kind: "correction", title: "Check the listed items", reason: "The reply also shows " + money(gap) +
++      ", the exact gap between the lines I read and the printed total. Add it if it’s a charge." };
++  }
+   if (codes.includes("math") && check.difference && check.calculated_total && quote.claimed_otd) {
+     return { kind: "clarify", title: "The amounts differ", reason: issues.find((item) => item.code === "math")!.detail,
+       question: "For stock " + key + ", the listed items add up to " + money(check.calculated_total) +
+diff --git a/frontend/src/shopping/schema.ts b/frontend/src/shopping/schema.ts
+index 5fe2fd7..5260fba 100644
+--- a/frontend/src/shopping/schema.ts
++++ b/frontend/src/shopping/schema.ts
+@@ -36,7 +36,7 @@ export const incomingSchema = z.object({
+   subject: z.string().max(500), body: z.string().max(20_000),
+   sender: z.string().max(320), replyTo: z.string().max(320).optional(),
+   matchedAt: z.iso.datetime().optional(), earlierCheckedAt: z.iso.datetime().optional(),
+-  byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
++  byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(), automatic: z.literal(true).optional(),
+   messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
+   // Only the earlier worksheet supplies amounts. Keep the confirming
+   // reply linked to that exact message across reload and restore.

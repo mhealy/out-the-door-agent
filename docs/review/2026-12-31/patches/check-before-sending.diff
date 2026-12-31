@@ -1,0 +1,51 @@
+diff --git a/frontend/src/shopping/Composer.tsx b/frontend/src/shopping/Composer.tsx
+index ee1f6f1..f104c40 100644
+--- a/frontend/src/shopping/Composer.tsx
++++ b/frontend/src/shopping/Composer.tsx
+@@ -10,7 +10,7 @@ import { replyBody } from "./review";
+ import { simulate } from "./practice";
+ import type { Draft, Thread } from "./schema";
+ import { useMailTask } from "./tasks";
+-import { alreadyAsked, draftFor, garageQuote, logOutgoing, mailbox, now, recordDraft, setDecision, submitted, suggestedDraft } from "./workflow";
++import { alreadyAsked, draftFor, garageQuote, latest, logOutgoing, mailbox, now, recordDraft, sendBlock, setDecision, submitted, suggestedDraft } from "./workflow";
+ 
+ type Props = {
+   plan: Plan; thread: Thread; question?: string; save: Save;
+@@ -55,6 +55,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+     };
+   });
+   const [draft, edit] = useState(initial.draft);
++  const [revision, setRevision] = useState(initial.revision);
+   const previous = !!garageQuote(plan, thread);
+   const suggestion = thread.draft && (question || previous) && thread.draft.source === draft.source
+     ? suggestedDraft(thread, box.zip, question, previous).body : undefined;
+@@ -72,7 +73,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+     return () => window.clearTimeout(timer);
+   }, [preview]);
+   const timedOut = preview && expired === preview.id;
+-  const changed = timedOut || day !== initial.day || plan.revision !== initial.revision;
++  const changed = timedOut || day !== initial.day || plan.revision !== revision;
+   const disabled = busy || changed;
+   const practice = box.mode === "practice";
+   const repeated = alreadyAsked(thread, draft.body);
+@@ -204,7 +205,19 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+         })}><Send/>Simulate send</button> : api && canSend ?
+           <button className="btn primary" disabled={unavailable} onClick={() => void run(async () => {
+             written();
+-            setPreview(await api.prepare(plan, id, draft));
++            // Read new mail now, not only at the approval. Mail that does not
++            // concern this dealer no longer cancels the approval afterwards.
++            const batch = await api.check(plan);
++            let current = plan;
++            if (batch.added || batch.held || batch.duplicates || mailbox(batch.plan).more) {
++              current = await save(batch.plan);
++              const updated = mailbox(current).threads.find((item) => item.listingId === id);
++              if (!updated || (latest(updated)?.id ?? null) !== (draft.source ?? null) || sendBlock(current, updated)) {
++                throw new Error("New mail concerns this dealer. Close this draft and read it first.");
++              }
++              setRevision(current.revision);
++            }
++            setPreview(await api.prepare(current, id, draft));
+           })}><FileCheck2/>Check before sending</button> :
+           <button className="btn primary" disabled={disabled || empty} onClick={() => void run(async () => {
+             written(); setRecord(true);

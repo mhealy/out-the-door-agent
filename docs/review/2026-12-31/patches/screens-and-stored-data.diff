@@ -1,0 +1,310 @@
+diff --git a/frontend/src/garage/DisclosureForm.tsx b/frontend/src/garage/DisclosureForm.tsx
+index f0f9143..1fae16f 100644
+--- a/frontend/src/garage/DisclosureForm.tsx
++++ b/frontend/src/garage/DisclosureForm.tsx
+@@ -49,7 +49,7 @@ function ScheduleFields({ fields: { payments }, update }: Editor) {
+   }
+   function add() {
+     update({ payments: [...payments, { count: "", amount: "" }] });
+-    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>("div:last-child input[type=number]")?.focus());
++    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>(":scope > div:last-child input[type=number]")?.focus());
+   }
+   return <>
+     <div className="contract-label">
+diff --git a/frontend/src/garage/Financing.tsx b/frontend/src/garage/Financing.tsx
+index 45c0bc3..16c970e 100644
+--- a/frontend/src/garage/Financing.tsx
++++ b/frontend/src/garage/Financing.tsx
+@@ -128,7 +128,7 @@ export default function Financing() {
+   const [route, follow] = useState(navigation);
+   const [selected, choose] = useState(() => choice(preferred));
+   const select = (id: string) => choose(choice(id));
+-  const [loan, setLoan] = useState<Loan>({ ...initial, price: plan.budget ?? "" });
++  const [loan, setLoan] = useState<Loan>(initial);
+   const [customTerm, setCustomTerm] = useState(false);
+   const [byLimit, setByLimit] = useState(false);
+   const [monthly, setMonthly] = useState("");
+@@ -205,7 +205,7 @@ export default function Financing() {
+   };
+   function reset() {
+     setMonthly("");
+-    setLoan({ ...initial, price: plan.budget ?? "" });
++    setLoan(initial);
+     select(preferred);
+     setCustomTerm(false);
+   }
+diff --git a/frontend/src/garage/Overview.tsx b/frontend/src/garage/Overview.tsx
+index 9ec1a82..08f92e5 100644
+--- a/frontend/src/garage/Overview.tsx
++++ b/frontend/src/garage/Overview.tsx
+@@ -197,7 +197,12 @@ function NextSteps() {
+   const { entries, link, show, plan, report } = useGarage();
+   const [expanded, expand] = useState(false);
+   const unasked = entries.filter((entry) => !entry.draft && !currentRequest(entry));
+-  const unresolved = nextOffers(entries, report.as_of);
++  // A request or a stop in the shopping inbox answers this step. Keep checks of a ranked price.
++  const threads = plan.shopping?.threads ?? [];
++  const wrote = (t: typeof threads[number]) => t.outgoing.some(({ status }) => !["refused", "verified_not_sent", "discarded"].includes(status));
++  const asked = new Set(threads.filter((t) => t.closed || wrote(t)).map((t) => t.listingId));
++  const waiting = threads.filter((t) => !t.closed && wrote(t) && entries.some((e) => e.offer.id === t.listingId && !e.offer.quote));
++  const unresolved = nextOffers(entries, report.as_of).filter((e) => e.check.rank !== null || !asked.has(e.offer.id));
+   const visible = expanded ? unresolved : unresolved.slice(0, 3);
+   const addon = sortedEntries(unasked).find(({ check }) => check.rank && !deadline(check, report.as_of) && Number(check.subtotals.addon) > 0);
+   const first = sortedEntries(entries).find(({ check }) => check.rank);
+@@ -206,6 +211,14 @@ function NextSteps() {
+   return <section className="card next-steps" aria-labelledby="next-title">
+     <div className="card-heading"><h2 id="next-title">Next steps</h2></div>
+     <ul>
++      {waiting.length > 0 && !portable && <li>
++        <Link className="next-action" to={"/inbox?plan=" + plan.id + (waiting.length === 1 ? "&offer=" + waiting[0].listingId : "")}>
++          <span className="step-icon"><ScanLine/></span>
++          <span><strong>Waiting for {waiting.length === 1 ? "a reply" : waiting.length + " replies"}</strong>
++            <span>{waiting.map((t) => t.dealer).join(", ")} · Open shopping inbox</span></span>
++          <ChevronRight/>
++        </Link>
++      </li>}
+       {visible.map((entry) => {
+         const ending = deadline(entry.check, report.as_of);
+         const review = ["review", "duplicate"].includes(entry.check.issues[0]?.code) || entry.check.rank !== null;
+diff --git a/frontend/src/garage/RestoreCopy.tsx b/frontend/src/garage/RestoreCopy.tsx
+index ae44482..dc5f02c 100644
+--- a/frontend/src/garage/RestoreCopy.tsx
++++ b/frontend/src/garage/RestoreCopy.tsx
+@@ -115,6 +115,11 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
+             setEdits({ ...edits, omitBudget: !event.target.checked })}/>
+           <span>Include my budget of {money(source.budget)}</span>
+         </label>}
++        {source.scenarios.length > 0 && <label className="check-field">
++          <input type="checkbox" checked={!edits.omitLoans} onChange={(event) =>
++            setEdits({ ...edits, omitLoans: !event.target.checked })}/>
++          <span>Include saved loan estimates ({source.scenarios.map(({ name }) => name).join(", ")}). They can show your budget.</span>
++        </label>}
+         {source.listings.map((item) => <OfferChoice item={item} edits={edits} key={item.offer.id} setEdits={setEdits}/>)}
+       </fieldset>}
+     </>}
+diff --git a/frontend/src/garage/base.css b/frontend/src/garage/base.css
+index 6d0a11d..cf3e571 100644
+--- a/frontend/src/garage/base.css
++++ b/frontend/src/garage/base.css
+@@ -116,6 +116,7 @@ svg.lucide { stroke-width: 1.9; }
+ .text-btn { color: var(--green); width: fit-content; min-height: 30px; gap: 6px; }
+ .text-btn svg { width: 16px; height: 16px; }
+ .text-btn:hover, a.crumb:hover, .brief-link:hover { text-decoration: underline; text-underline-offset: 4px; }
++@media (min-width: 641px) { .wordmark, .nav-tools .btn { white-space: nowrap; } }
+ .garage-btn { border-color: transparent !important; padding: 9px; }
+ .garage-btn svg:last-child { width: 14px; }
+ .push-left { margin-right: auto; }
+@@ -133,6 +134,7 @@ svg.lucide { stroke-width: 1.9; }
+ .working svg { width: 18px; }
+ .spin { animation: spin 1.15s infinite linear; }
+ @keyframes spin { to { transform: rotate(360deg); } }
++@media (max-width: 1300px) { .main-nav a svg { display: none; } }
+ @media (max-width: 1180px) {
+   .frame { width: calc(100% - 64px); }
+   .main-nav { gap: 20px; }
+@@ -141,7 +143,6 @@ svg.lucide { stroke-width: 1.9; }
+   .main-nav a { font-size: 14px; }
+ }
+ @media (max-width: 1120px) {
+-  .main-nav a svg { display: none; }
+   .main-nav { gap: 18px; }
+   .wordmark { font-size: 21px; }
+ }
+diff --git a/frontend/src/garage/library.ts b/frontend/src/garage/library.ts
+index b0ef557..b57190e 100644
+--- a/frontend/src/garage/library.ts
++++ b/frontend/src/garage/library.ts
+@@ -21,7 +21,7 @@ let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
+ function openGarage() {
+   // Prior clients cannot preserve all messages, pending reminders and price matches on save.
+   // Keep the records and close writers using an older schema.
+-  connection ??= openDB<GarageDB>("out-the-door", 9, {
++  connection ??= openDB<GarageDB>("out-the-door", 10, {
+     upgrade(db, old) {
+       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
+     },
+diff --git a/frontend/src/garage/pages.css b/frontend/src/garage/pages.css
+index 4e45b9a..0b59515 100644
+--- a/frontend/src/garage/pages.css
++++ b/frontend/src/garage/pages.css
+@@ -320,3 +320,8 @@
+   .scenario-cards .premium, .scenario-price { font-size: 10pt; margin: 3pt 0; padding: 0; }
+   .scenario-cards h3 { font-size: 11pt; }
+ }
++
++@media print {
++  body:has(dialog[open]) .garage-main > * { display: none !important; }
++  body:has(dialog[open]) .garage-main::after { content: "Close this window to print your offers, or open the dealer visit sheet to print one."; }
++}
+diff --git a/frontend/src/garage/privacy.ts b/frontend/src/garage/privacy.ts
+index c516764..1cf6812 100644
+--- a/frontend/src/garage/privacy.ts
++++ b/frontend/src/garage/privacy.ts
+@@ -66,7 +66,7 @@ export function clearHistoryText(listing: Listing): Listing {
+   };
+ }
+ 
+-export type ImportEdits = { excluded: string[]; omitBudget: boolean; omitMail?: boolean; text: Map<string, string> };
++export type ImportEdits = { excluded: string[]; omitBudget: boolean; omitMail?: boolean; omitLoans?: boolean; text: Map<string, string> };
+ 
+ // Make edits before a new record exists. Never copy the original transcript
+ // into the new quote's history or inherit buyer review on altered evidence.
+@@ -88,7 +88,10 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
+     const updated = updateListing(item, { ...next, offer: edited });
+     return { ...updated, history: item.history };
+   });
+-  let copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
++  // Saved estimates carry the dealer, stock number and price they were made from.
++  const pairs = new Set(plan.listings.filter(({ offer }) => edits.excluded.includes(offer.id)).map((item) => item.dealerOption?.id));
++  const scenarios = edits.omitLoans ? [] : plan.scenarios.filter(({ pairId }) => !pairId || !pairs.has(pairId));
++  let copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings, scenarios };
+   if (!plan.shopping) return copy;
+   if (edits.omitMail) {
+     delete copy.shopping;
+diff --git a/frontend/src/garage/ui.tsx b/frontend/src/garage/ui.tsx
+index 4d942e1..dd23ab5 100644
+--- a/frontend/src/garage/ui.tsx
++++ b/frontend/src/garage/ui.tsx
+@@ -86,7 +86,15 @@ export function Modal({ title, eyebrow, onClose, onBack = onClose, children, wid
+   useLayoutEffect(() => {
+     const dialog = ref.current!;
+     dialog.showModal();
+-    return () => dialog.close();
++    return () => {
++      dialog.close();
++      // The button that opened this window can be gone after saving.
++      requestAnimationFrame(() => {
++        if (document.activeElement === document.body && !document.querySelector("dialog[open]")) {
++          document.querySelector<HTMLElement>("[data-after-dialog]")?.focus({ preventScroll: true });
++        }
++      });
++    };
+   }, []);
+   return <dialog ref={ref} className={`modal${wide ? " wide" : ""}`} aria-labelledby={id}
+     onCancel={(event) => { event.preventDefault(); if (!busy) onBack(); }}
+diff --git a/frontend/src/garage/worksheet.ts b/frontend/src/garage/worksheet.ts
+index c8b5158..7814679 100644
+--- a/frontend/src/garage/worksheet.ts
++++ b/frontend/src/garage/worksheet.ts
+@@ -39,7 +39,7 @@ export function validateDocument(raw: string) {
+ export function exportRows(rows: (string | null)[][]) {
+   const field = (value: string | null) => {
+     const text = value ?? "";
+-    const safe = /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/.test(text) || /^[\t\r\n]/.test(text) ? "'" + text : text;
++    const safe = !/^-\d+(\.\d+)?$/.test(text) && /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/.test(text) || /^[\t\r\n]/.test(text) ? "'" + text : text;
+     return '"' + safe.replaceAll('"', '""') + '"';
+   };
+   return rows.map((row) => row.map(field).join(",") + "\r\n").join("");
+diff --git a/frontend/src/shopping/Composer.tsx b/frontend/src/shopping/Composer.tsx
+index ee1f6f1..d82043a 100644
+--- a/frontend/src/shopping/Composer.tsx
++++ b/frontend/src/shopping/Composer.tsx
+@@ -96,7 +96,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+     return recordDraft(plan, id, draft);
+   }
+   const stale = changed && !busy && <Alert>{day !== initial.day ?
+-    "The comparison day changed (UTC). Close this preview and review the latest terms." :
++    "The comparison day changed (UTC). Save your draft, then open it again to check the latest terms." :
+     timedOut ? "This approval expired. Choose Edit to prepare a new preview." :
+       "Your purchase changed. Close this preview and check the latest conversation."}</Alert>;
+ 
+@@ -183,7 +183,11 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+             download(emailDraft(box.address, thread.recipient, draft), "outthedoor-draft.eml", "message/rfc822");
+             setDownloaded(true);
+           })}><Download/>Download draft</button>
++          {!unavailable && <a className="btn ghost" href={"mailto:" + encodeURIComponent(thread.recipient).replace("%40", "@") +
++            "?subject=" + encodeURIComponent(draft.subject) + "&body=" + encodeURIComponent(draft.body.replace(/\r?\n/g, "\r\n"))}>Open in mail app</a>}
+           {!unavailable && <CopyButton value={draft.body} label="Copy message" className="btn ghost"/>}
++          {!unavailable && <CopyButton value={thread.recipient} label="Copy address" className="btn ghost"/>}
++          {!unavailable && <CopyButton value={draft.subject} label="Copy subject" className="btn ghost"/>}
+         </div>
+         <p className="hint" role="status">{downloaded ? "Unsent draft created. " : "The .eml file is an unsent draft. "}
+           Open it in a compatible mail app or copy the message. Check the sending account and recipient there.</p>
+@@ -196,8 +200,8 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+         finish(await save(setDecision(empty && initial.prior ? plan : written(), id, true)), "Draft set aside. No message sent.");
+       })}>Set aside</button>
+       <div className="button-line">
+-        <button className="btn ghost" disabled={unavailable} onClick={() => void run(async () => {
+-          finish(await save(written()), "Draft saved in this browser.");
++        <button className="btn ghost" disabled={busy || plan.revision !== initial.revision || !!repeated || empty} onClick={() => void run(async () => {
++          finish(await save(recordDraft(plan, id, draft)), "Draft saved in this browser.");
+         })}>Save draft</button>
+         {practice ? <button className="btn primary" disabled={unavailable} onClick={() => void run(async () => {
+           finish(await save(simulate(plan, id, draft)), "Simulated send · A new practice reply arrived.", true);
+diff --git a/frontend/src/shopping/Conversation.tsx b/frontend/src/shopping/Conversation.tsx
+index b44f509..ddf1aa2 100644
+--- a/frontend/src/shopping/Conversation.tsx
++++ b/frontend/src/shopping/Conversation.tsx
+@@ -269,7 +269,7 @@ export function Conversation(props: Props) {
+   return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
+     <header className="mail-party">
+       <div>
+-        <h2 ref={props.heading} tabIndex={-1}>{thread.dealer}</h2>
++        <h2 ref={props.heading} tabIndex={-1} data-after-dialog="">{thread.dealer}</h2>
+         <p>{thread.vehicle} · <b>{thread.reference}</b></p>
+         <p className="hint">{thread.recipient}{" "}
+           <AddressEdit plan={plan} id={id} api={api} disabled={wait} save={save} notice={notice}/>
+@@ -373,7 +373,7 @@ export function Conversation(props: Props) {
+         {compose}
+       </section> : awaiting(thread) ? <section className="mail-focus stack">
+         <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>
+-        <h3>Waiting for the dealer</h3>
++        <h3>{thread.closed ? "Contact ended" : "Waiting for the dealer"}</h3>
+         <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
+           {box.mode === "connected" ? "Check mail for a reply." : "Paste the reply or add a saved email when it arrives."}</p>
+       </section> : <section className="mail-focus stack">
+@@ -384,7 +384,7 @@ export function Conversation(props: Props) {
+       </section>}
+     {mail?.fileReview && !filesPending(mail) && fileButton}
+     {mail && linked}
+-    {block && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
++    {block && !source && !affected.length && result?.kind !== "sequence" && (!awaiting(thread) || thread.closed) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+     {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
+       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
+     {error && <Alert>{error}</Alert>}
+diff --git a/frontend/src/shopping/attention.ts b/frontend/src/shopping/attention.ts
+index 83975df..b1f9636 100644
+--- a/frontend/src/shopping/attention.ts
++++ b/frontend/src/shopping/attention.ts
+@@ -91,7 +91,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
+   if (uncheckedMail(box)) return "Check remaining mail";
+   if (concerns(box, thread).length) return "Review held mail";
+   if (otherConversation(box, thread)) return "Check stock number";
+-  if (awaiting(thread)) return "Waiting for reply";
++  if (awaiting(thread)) return thread.closed ? "Contact ended" : "Waiting for reply";
+   if (decision?.kind === "withdrawn") return "Check availability";
+   if (decision?.kind === "sequence") return "Check replies";
+   if (decision?.top) return "Check latest reply";
+diff --git a/frontend/src/shopping/documents.ts b/frontend/src/shopping/documents.ts
+index 42abd06..3b7a821 100644
+--- a/frontend/src/shopping/documents.ts
++++ b/frontend/src/shopping/documents.ts
+@@ -7,14 +7,25 @@ const extensions = new Map([
+   ["text/plain", "txt"], ["application/pdf", "pdf"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
+ ]);
+ 
++// Some mail systems send a PDF or a photo under a general type.
++function fileType(declared: string, bytes: Uint8Array) {
++  if (declared === "image/jpg") return "image/jpeg";
++  if (declared !== "application/octet-stream" && declared !== "application/x-pdf") return declared;
++  const start = String.fromCharCode(...bytes.subarray(0, 8));
++  return start.startsWith("%PDF-") ? "application/pdf" : start.startsWith("\xff\xd8\xff") ? "image/jpeg" :
++    start === "\x89PNG\r\n\x1a\n" ? "image/png" : declared;
++}
++
+ // Keep opaque files separate from the plan and query cache. Names in MIME
+ // headers are not paths or trusted descriptions. Don't open any content here.
+ export function stageFiles(key: string, attachments: Attachment[], batch: FileBatch) {
+   const available = attachments.flatMap(({ content, mimeType }, index) => {
+-    const ext = extensions.get(mimeType.toLowerCase());
+-    if (!ext || typeof content === "string" || !content.byteLength) return [];
++    if (typeof content === "string" || !content.byteLength) return [];
+     const bytes = new Uint8Array(content);
+-    const file = new File([bytes], "attachment-" + (index + 1) + "." + ext, { type: mimeType });
++    const type = fileType(mimeType.toLowerCase(), bytes);
++    const ext = extensions.get(type);
++    if (!ext) return [];
++    const file = new File([bytes], "attachment-" + (index + 1) + "." + ext, { type });
+     return [{ index: index + 1, file }];
+   });
+   if (available.length) batch.set(key, available);

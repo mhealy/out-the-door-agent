@@ -1,0 +1,56 @@
+diff --git a/backend/app/services/quote_discounts.py b/backend/app/services/quote_discounts.py
+index 048588c..4defadf 100644
+--- a/backend/app/services/quote_discounts.py
++++ b/backend/app/services/quote_discounts.py
+@@ -76,6 +76,42 @@ _END = re.compile(
+ )
+ 
+ 
++_ROW = re.compile(
++    rf"[\t *•-]*(?P<label>[a-z][a-z .'/-]{{1,60}}?)[ \t]*[:=]?[ \t]*[-(−–—]?[ \t]*[-−–—]?{_PRICE_AMOUNT}\)?[.;]?[ \t]*",
++    re.IGNORECASE,
++)
++_ROW_LIST = re.compile(r"(?:total )?(?:msrp|(?:sticker|list|retail|retail list) price)", re.IGNORECASE)
++_ROW_DISCOUNT = re.compile(r".*\b(?:discount|savings|credit|save|off)\b.*", re.IGNORECASE)
++_ROW_SELLING = re.compile(r"(?:sale|selling|vehicle|net|internet|your) price", re.IGNORECASE)
++
++
++def _in_ladder(text: str, at: int) -> bool:
++    """Rows from the list price down to a selling price that they explain."""
++    offset, top, off = 0, None, []
++    for line in text.split("\n"):
++        row = _ROW.fullmatch(line)
++        begin, offset = offset, offset + len(line) + 1
++        if not row:
++            if line.strip():
++                top, off = None, []
++            continue
++        label = row["label"].strip()
++        amount = Decimal(row["amount"].replace(",", ""))
++        if _ROW_LIST.fullmatch(label):
++            top, off = amount, []
++        elif top is not None and _ROW_DISCOUNT.fullmatch(label):
++            off.append((begin, offset, amount))
++        elif top is not None and _ROW_SELLING.fullmatch(label):
++            if top - sum(a for _, _, a in off) == amount and any(
++                b <= at < e for b, e, _ in off
++            ):
++                return True
++            top, off = None, []
++        else:
++            top, off = None, []
++    return False
++
++
+ def read_discount(
+     text: str, token: re.Match[str], amount: Decimal
+ ) -> WrittenDiscount | None:
+@@ -123,6 +159,8 @@ def read_discount(
+             return None
+         first = left + previous.original_at(sticker.start())
+         last += rest.original_at(selling.end() - 1) + 1
++    elif _in_ladder(text, start):
++        treatment = "included"
+     elif _IN_SALE.search(head) or included:
+         if included:
+             last += rest.original_at(included.end() - 1) + 1

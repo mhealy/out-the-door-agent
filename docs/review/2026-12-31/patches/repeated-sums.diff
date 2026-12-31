@@ -1,0 +1,156 @@
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index c05b3b8..f6f9087 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -153,11 +153,92 @@ def _omissions(
+     return summary, excerpts[:3]
+ 
+ 
++_SUM_LABEL = re.compile(
++    r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total(?: before (?:tax|taxes|fees))?|"
++    r"(?:total )?taxable(?: (?:amount|total|price))?|"
++    r"total (?:(?:dealer |government |taxes and |tax and |taxes & )?(?:fees|taxes)|taxable|before tax(?:es)?|amount due|due)|"
++    r"(?:net |remaining |cash |total |unpaid )?(?:balance|amount)(?: due)?(?: (?:at|on|upon) (?:pick ?up|delivery|signing))?|"
++    r"(?:total|cash) due(?: (?:at|on|upon) (?:pick ?up|delivery|signing))?|"
++    r"(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
++    r"(?:grand )?total|total (?:cash )?(?:sale |delivered |purchase )?price)"
++)
++# A balance equal to the total is no repeat when cash is named beside it.
++_SEPARATE_CASH = re.compile(
++    r"[\d,]{3,}(?:\.\d\d)?\s+(?:[\w-]+ ){0,2}(?:deposit|down)\b|"
++    r"\b(?:deposit|down payment|cash down)\b[^.\n]{0,24}\$?\s?[\d,]{3,}",
++    re.IGNORECASE,
++)
++
++
++def _known_sums(quote: Quote, evidence: dict[str, Occurrence]) -> set[Decimal]:
++    """The price, the total, each running sum and the sum of the fees, once the worksheet adds up."""
++    price, total = quote.selling_price, quote.claimed_otd
++    rows = sorted(
++        (evidence[f"charges.{i}"].start, -c.amount if c.kind == "credit" else c.amount)
++        for i, c in enumerate(quote.charges)
++        if c.kind != "optional" and c.amount is not None and f"charges.{i}" in evidence
++    )
++    if (
++        price is None
++        or total is None
++        or any(c.kind == "unknown" or c.amount is None for c in quote.charges)
++        or amount_fields(quote).keys() - evidence.keys()
++        or price + sum(value for _, value in rows) != total
++    ):
++        return set()
++    sums, running = {price, total}, price
++    for _, value in rows:
++        running += value
++        sums.add(running)
++    return sums | {total - price}
++
++
++def _line(text: str, start: int) -> int:
++    return text.count("\n", 0, start)
++
++
++_PARTS = re.compile(r"(\d[\d,]*(?:\.\d{1,2})?)\s*\(([^()]{1,200})\)")
++
++
++def _printed_with_parts(
++    quote: Quote, evidence: dict[str, Occurrence]
++) -> set[tuple[int, Decimal]]:
++    """Sums like "Fees 568.00 (499 doc, 69 tires)", when the brackets hold lines of the worksheet."""
++    sums = set()
++    for found in _PARTS.finditer(quote.source):
++        parts = [
++            charge.amount
++            for i, charge in enumerate(quote.charges)
++            if (hit := evidence.get(f"charges.{i}"))
++            and charge.amount
++            and found.start(2) <= hit.start < found.end(2)
++        ]
++        value = Decimal(found[1].replace(",", ""))
++        if len(parts) > 1 and sum(parts) == value:
++            sums.add((_line(quote.source, found.start()), value))
++    return sums
++
++
++def _repeats_sum(text: str, hit: Occurrence) -> bool:
++    """The amount stands alone behind the label of a sum, like "Subtotal 28,545.00"."""
++    before = text[text.rfind("\n", 0, hit.start) + 1 : hit.start]
++    after = text[hit.start + len(hit.text) :].split("\n", 1)[0].rstrip("\r")
++    label = re.sub(r"^\s*(?:[1-9]\d?[.)]\s+|[-*•]\s*)?", "", before)
++    label = " ".join(re.sub(r"[-–—:=.·…$]+", " ", label).casefold().split())
++    return (
++        bool(_SUM_LABEL.fullmatch(label))
++        and bool(re.match(r"[ \t]*(?:[.;)*](?:\s|$)|$)", after))
++        and not (re.search(r"\b(?:balance|due)\b", label) and _SEPARATE_CASH.search(text))
++    )
++
++
+ def _unassigned(
+     quote: Quote, source: SourceFacts, evidence: dict[str, Occurrence]
+ ) -> Issue | None:
+     """Keep unmatched dollar amounts visible when suggestions become a saved quote."""
+     used = {hit.start for hit in evidence.values()}
++    sums = _known_sums(quote, evidence)
++    with_parts = _printed_with_parts(quote, evidence)
+     items = sorted(
+         (
+             (hit.start, hit.text, value)
+@@ -165,6 +246,8 @@ def _unassigned(
+             if value > 0 and group in {"unlabeled", "addon", "unresolved"}
+             for hit in hits
+             if hit.start not in used
++            and not (value in sums and _repeats_sum(quote.source, hit))
++            and (_line(quote.source, hit.start), value) not in with_parts
+             and (
+                 (
+                     group == "unlabeled"
+@@ -530,10 +613,14 @@ def _check(
+         # Evidence also has to work in the other direction. An omitted line
+         # can leave a plausible but incomplete total. A repeated mention of
+         # the same labeled fee should not require paying it twice.
++        with_parts = _printed_with_parts(quote, evidence)
+         fee_lines = {
+             (line.kind, line.name.casefold(), line.amount)
+-            for line, _ in source.charges
+-            if line.kind in ("dealer", "government") and line.amount
++            for line, fragment in source.charges
++            if line.kind in ("dealer", "government")
++            and line.amount
++            and (_line(quote.source, quote.source.find(fragment)), line.amount)
++            not in with_parts
+         }
+         expected_fees = Counter((kind, amount) for kind, _, amount in fee_lines)
+         entered_fees = Counter((line.kind, line.amount) for line in quote.charges)
+diff --git a/backend/app/services/quote_coverage.py b/backend/app/services/quote_coverage.py
+index 0d8fc89..76c3ee5 100644
+--- a/backend/app/services/quote_coverage.py
++++ b/backend/app/services/quote_coverage.py
+@@ -133,6 +133,17 @@ _ESTIMATE = re.compile(
+     rf"ballpark (?:figure for )?(?:{_PRICE}|{_CHARGE}))\b",
+     re.IGNORECASE,
+ )
++# A delivery date is not an estimate of the price.
++_DAY = (
++    r"(?:(?:mon|tues?|wednes|thurs?|fri|satur|sun)(?:day)?\b|"
++    r"(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}\b|"
++    r"\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b)"
++)
++_ESTIMATED_DAY = re.compile(
++    rf"(?:estimated delivery(?: date)? *(?:is|:|on|for|by)? *(?:on |by )?{_DAY}|"
++    rf"delivery is estimated (?:for|on|by) {_DAY})(?![^.;!?]*\$)",
++    re.IGNORECASE,
++)
+ _PERCENT_CHARGE = re.compile(
+     rf"\b(?:(?:before |plus |add |we charge |subject to (?:an? )?(?:additional )?){_PERCENT}"
+     r" (?:[\w-]+ ){0,5}(?:fees?|charges?|surcharges?|costs?|cash deals?)|"
+@@ -200,6 +211,10 @@ def coverage_questions(
+                 continue
+             if _DENIAL.search(prefix):
+                 continue
++            if pattern is _ESTIMATE and _ESTIMATED_DAY.match(
++                source.normal, match.start()
++            ):
++                continue
+             if pattern is _MISSING and _COMPONENT.search(prefix):
+                 continue
+             detail = "The fine print may exclude taxes, fees or other required costs."

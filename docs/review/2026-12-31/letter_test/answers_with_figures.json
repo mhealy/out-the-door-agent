@@ -1,0 +1,4969 @@
+[
+ {
+  "id": "A01",
+  "stock": "C4823",
+  "zip": "85004",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock C4823 still available? Please send a written cash out-the-door quote for registration in 85004.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "yes still here\n\ncar 29,296.46\ndoc fee 398\nhandling 45\ntitle 96\nreg + plates 135.25\n29,970.71 otd\n\ntheres no sales tax in that, we dont collect it on yours. youll pay it when you go register the car\n\ngood til end of day monday 1/4\n\nvin K6ANBEY567P604920\n\ntaylor",
+  "inline": "",
+  "kind": "taxlater",
+  "lines": [
+   [
+    "Selling price",
+    29296.46
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Dealer handling fee",
+    45.0
+   ],
+   [
+    "Sales tax",
+    0.0
+   ],
+   [
+    "Title fee",
+    96
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 29970.71,
+  "printed": 29970.71,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "29296.46",
+   "claimed_otd": "29970.71",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Dealer handling fee",
+     "amount": "45.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "0.00"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "96.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "135.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A02",
+  "stock": "63046",
+  "zip": "43215",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 63046 still available? Please send a written cash out-the-door quote for registration in 43215.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hello,\n\nyes, the Sportage stock 63046 is still here. This is the price for registration in Columbus 43215:\n\nCar 28,825.94$\nDoc fee 85.00$\nSales tax 2,168.32$\nTitle and registration 100.00$\nAll together out the door 31,179.26$\n\nOne thing is important. In the car price is already 1,000$ loyalty rebate. It is only for people who own a Kia now, so not everybody can get it. Please tell me if you have one, then I check it for you.\n\nVIN is K4HTDWDV4KD254122. Price is good until January 5, 2027.\n\nFriday we are closed for New Year. Other days you can come and drive it.\n\nBest regards\nTaylor Finch\nWestfield Kia",
+  "inline": "",
+  "kind": "rebate",
+  "lines": [
+   [
+    "Selling price",
+    28825.94
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    2168.32
+   ],
+   [
+    "Title and registration",
+    100
+   ]
+  ],
+  "total": 31179.26,
+  "printed": 31179.26,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "28825.94",
+   "claimed_otd": "31179.26",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2168.32"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "100.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "A03",
+  "stock": "PY237",
+  "zip": "78704",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock PY237 still available? Please send a written cash out-the-door quote for registration in 78704.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hey there,\n\nYes PY237 is still here. With everything for 78704 you'd be at $36,917.92 out the door.\n\n$33,978.81 RAV4 XLE\n$599.00 doc fee\n$2,161.11 sales tax\n$75.00 title\n$104.00 registration and plates\n\nDo you own a Toyota right now? Asking because that price already has the $1,000 loyalty taken off and they only give that to people who have one. If thats not you let me know and I'll rework it.\n\nGood til January 11. If you want to come by this weekend I'll have it pulled up front for you.\n\nRobin Hayes\nNorthgate Toyota\n(512) 555-0137",
+  "inline": "",
+  "kind": "rebate",
+  "lines": [
+   [
+    "Selling price",
+    33978.81
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    2161.11
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    104
+   ]
+  ],
+  "total": 36917.92,
+  "printed": 36917.92,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "33978.81",
+   "claimed_otd": "36917.92",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2161.11"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "104.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "A04",
+  "stock": "F27119",
+  "zip": "28202",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock F27119 still available? Please send a written cash out-the-door quote for registration in 28202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Casey here at Lakeshore, answers are below in your email",
+  "inline": "> Hello,\n> \n> Is stock F27119 still available? Please send a written cash out-the-door quote for registration in 28202.\n\nYes its still here. Cash out the door for 28202 is 33587.57\n\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nSelling price 32212.72\nDoc fee 299.00\nAdd ons none\nSales tax 975.35\nTitle 28.50\nRegistration and plate 72.00\nTotal 33587.57\n\nVIN 5HVL8CAD5AF070563\nPrice is good until end of day January 4\nYou dont need to finance with us or trade anything, its the same price for anybody\n\n> \n> Email is best for me. Thank you!\n\nEmail is fine. I had a couple people ask about this one already so if you want to drive it first let me know what day and I will set it aside.\n\nCasey Drew\nLakeshore Subaru",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    32212.72
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    975.35
+   ],
+   [
+    "Title fee",
+    28.5
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 33587.57,
+  "printed": 33587.57,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "32212.72",
+   "claimed_otd": "33587.57",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "975.35"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "28.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A05",
+  "stock": "2695C",
+  "zip": "80202",
+  "car": "2027 Volkswagen Taos SE",
+  "letter": "Hello,\n\nIs stock 2695C still available? Please send a written cash out-the-door quote for registration in 80202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hey there, thanks for writing!\n\nYep 2695C is still here, I walked past it maybe ten minutes ago. It's a 2027 Taos SE, VIN J7W9DBWDA1T517011. Such a fun little SUV, super easy to park downtown and the back seat is way bigger than you'd guess from the outside.\n\nHere's where we are with 80202 registration:\n\nSelling price $27,325\nDoc fee $799\nSales tax $2,477.72\nTitle $96.50\nRegistration & plates $287.75\nOut the door $30,985.97\n\nNow I know you asked for cash so I want to be straight with you. That price is for when you do the loan with us, if you're paying cash it would be $1,000 more. Let me know which way you're leaning and I'll get it written up for you.\n\nAnd if you want to take it around the block first just say when! I'm here every day but Sunday.\n\nLee Morgan\nGranite Bay Volkswagen\n303-555-0166\n\nPS almost forgot, price is good through January 15th",
+  "inline": "",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    27325
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    2477.72
+   ],
+   [
+    "Title fee",
+    96.5
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 30985.97,
+  "printed": 30985.97,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "27325.00",
+   "claimed_otd": "30985.97",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2477.72"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "96.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A06",
+  "stock": "JWH9660",
+  "zip": "33602",
+  "car": "2026 Honda CR-V EX AWD",
+  "letter": "Hello,\n\nIs stock JWH9660 still available? Please send a written cash out-the-door quote for registration in 33602.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good morning,\n\nThank you for considering Lakeshore Honda! The CR-V is still available as of this morning. We only have a couple of the AWD ones left so I would really like to get you in this week to drive it before somebody else does. Would Saturday morning work for you, or is after work better?\n\nI did get your numbers approved by my manager, registered in 33602:\n\nSelling price $33,602.00\nDealer fee $599.00\nSales tax $2,394.07\nTitle $96.50\nRegistration/tag $168.00\nTotal out the door $36,859.57\n\nNothing is added on top of that and you do not need to finance with us, have a trade or qualify for anything special. The VIN is 562CWTGAPX5662540. He gave me until January 5th on this price.\n\nI know you said email is best but a quick call really is easier for both of us. My direct line is (813) 555-0142. Or just tell me what time you can be here and I will have it pulled up front and ready.\n\nPat Rivera\nLakeshore Honda\nTampa, FL",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    33602
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    2394.07
+   ],
+   [
+    "Title fee",
+    96.5
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 36859.57,
+  "printed": 36859.57,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "33602.00",
+   "claimed_otd": "36859.57",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2394.07"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "96.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "A07",
+  "stock": "Y4200",
+  "zip": "95814",
+  "car": "2026 Ford Maverick XLT",
+  "letter": "Hello,\n\nIs stock Y4200 still available? Please send a written cash out-the-door quote for registration in 95814.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi, $31,118.90 out the door registered in 95814. Yes its still here.\n\nTruck 27,846.16\nFees 568.00 (499 doc, 69 tire and battery)\nTax 2,486.24\nTitle and reg 218.50\n\nNo add ons on it. You don't have to finance with us or trade anything in to get that price. Good thru 1/15/27.\nVIN LCKZDU2LB48800554\n\nWant me to hold it for you? Just reply back.\n\nChris Nolan\nOak Terrace Ford\n916-555-0148",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    27846.16
+   ],
+   [
+    "Dealer documentation fee",
+    499.0
+   ],
+   [
+    "Tire and battery fee",
+    69.0
+   ],
+   [
+    "Sales tax",
+    2486.24
+   ],
+   [
+    "Title and registration",
+    218.5
+   ]
+  ],
+  "total": 31118.9,
+  "printed": 31118.9,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "27846.16",
+   "claimed_otd": "31118.90",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "499.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Tire and battery fee",
+     "amount": "69.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2486.24"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "218.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A08",
+  "stock": "64396",
+  "zip": "37203",
+  "car": "2026 Mazda3 Preferred",
+  "letter": "Hello,\n\nIs stock 64396 still available? Please send a written cash out-the-door quote for registration in 37203.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi there, and thank you for reaching out to Westfield Mazda3! I put my answers right into your email below.",
+  "inline": "> Hello,\n> \n> Is stock 64396 still available?\n\nYes it is! That's the 2026 Mazda3 Preferred and it's here on our lot.\n\n> Please send a written cash out-the-door quote for registration in 37203.\n\nTotal out the door with a 37203 registration is $27,514.62.\n\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration.\n\nSelling price: $25,199.48\nDoc fee: $199.00\nAdd-ons: none required\nSales tax: $1,777.89\nTitle: $50.50\nRegistration/plates: $287.75\n\n> Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nVIN is 3GXUYJJ3M0L491874. We can honor this price through Friday, January 8, 2027. It's the same with or without financing or a trade, and there's no special program you have to qualify for.\n\n> \n> Email is best for me. Thank you!\n\nEmail works great. If you're ready to move forward just reply with the name and address you'd like on the title and I'll get the paperwork started.\n\nJamie Cole\nInternet Sales Manager\nWestfield Mazda3\n2417 Corbin Hollow Rd, Nashville, TN 37211\nDesk: (615) 555-0148\nCell: (615) 555-0163",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    25199.48
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    1777.89
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 27514.62,
+  "printed": 27514.62,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "25199.48",
+   "claimed_otd": "27514.62",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1777.89"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A09",
+  "stock": "SA298",
+  "zip": "53202",
+  "car": "2026 Hyundai Tucson SEL",
+  "letter": "Hello,\n\nIs stock SA298 still available? Please send a written cash out-the-door quote for registration in 53202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hello,\n\nYes, SA298 is still available. Here is the cash price with registration in 53202.\n\n2026 Hyundai Tucson SEL\nVIN: JLHFCUP94BJ142880\n\nSelling price: $29,117.00\nDoc fee: $225.00\nElectronic filing fee: $12.50\nAdd-ons: none\nSales tax: $1,731.92\nTitle: $28.00\nRegistration and plates: $72.00\nOut the door: $31,186.42\n\nThe price is good until end of day January 4, 2027. You don't need to finance with us, have a trade-in or be part of any special program to get it.\n\nLet me know if you would like to come see it and I will have it ready.\n\nTaylor Finch\nStonebrook Hyundai",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    29117
+   ],
+   [
+    "Dealer documentation fee",
+    225.0
+   ],
+   [
+    "Electronic filing fee",
+    12.5
+   ],
+   [
+    "Sales tax",
+    1731.92
+   ],
+   [
+    "Title fee",
+    28
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 31186.42,
+  "printed": 31186.42,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "29117.00",
+   "claimed_otd": "31186.42",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "225.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "12.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1731.92"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "28.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A10",
+  "stock": "P27331",
+  "zip": "23219",
+  "car": "2026 Chevrolet Trax LT",
+  "letter": "Hello,\n\nIs stock P27331 still available? Please send a written cash out-the-door quote for registration in 23219.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi,\n\nYep, the Trax is still here, I walked out back to make sure before writing you. Paying cash and registering it in 23219 you'd be looking at:\n\nSelling price $22,500.54 (the car itself, just as it sits)\nProcessing fee $299.00 (that's our doc fee, every customer pays it)\nSales tax $946.18 (Virginia's 4.15% on vehicles, we just pass it on)\nTitle and registration $200.00 (goes to DMV for your title and tags)\nOut the door $23,945.72 (what you'd make the check out for)\n\nThere are no add-ons you have to take. You don't have to finance with us or trade something in either, and there's no program you need to qualify for, its the same number for anybody.\n\nThat's good through end of day January 4, 2027. That's a Monday, so you have the weekend to think it over. VIN is 4ECJW6W9PYF855424.\n\nIf you want to come see it just give me a heads up so I can get it washed and pulled around front.\n\nTaylor Finch\nWestfield Chevrolet, Richmond\ntaylor.finch@westfieldchevrolet.example",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    22500.54
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    946.18
+   ],
+   [
+    "Title and registration",
+    200
+   ]
+  ],
+  "total": 23945.72,
+  "printed": 23945.72,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "22500.54",
+   "claimed_otd": "23945.72",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "946.18"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "200.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A11",
+  "stock": "2312T",
+  "zip": "64106",
+  "car": "2027 Toyota Corolla LE",
+  "letter": "Hello,\n\nIs stock 2312T still available? Please send a written cash out-the-door quote for registration in 64106.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hello and thank you for contacting Stonebrook Toyota. Yes, the 2027 Corolla LE with stock number 2312T is still available, the VIN is 4VBU7AT1UZV177309. We are selling it for $22,046.67, then there is a documentation fee of $499.00, sales tax of $2,008.82 and title and registration at $163.25 for your zip code, and that gets you to $24,717.74 out the door. There is nothing on the car that you are required to add, and you do not need to finance with us, trade in a vehicle or be part of any program to get this price.\n\nThe quote is good through January 8, 2027 as long as nobody else buys the car first. If you would like to move forward just reply to this email with the name that goes on the title and a time that works for you, and I will have the paperwork ready so that you are not here all afternoon.\n\nSincerely,\nSam Ortiz\nStonebrook Toyota\n816-555-0119\nsam.ortiz@stonebrooktoyota.example",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    22046.67
+   ],
+   [
+    "Dealer documentation fee",
+    499.0
+   ],
+   [
+    "Sales tax",
+    2008.82
+   ],
+   [
+    "Title and registration",
+    163.25
+   ]
+  ],
+  "total": 24717.74,
+  "printed": 24717.74,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "22046.67",
+   "claimed_otd": "24717.74",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "499.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2008.82"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "163.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A12",
+  "stock": "YUL9424",
+  "zip": "12207",
+  "car": "2026 Nissan Rogue SV AWD",
+  "letter": "Hello,\n\nIs stock YUL9424 still available? Please send a written cash out-the-door quote for registration in 12207.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Thank you for choosing Northgate Nissan! Please see our answers below.",
+  "inline": "> Hello,\n> \n> Is stock YUL9424 still available? Please send a written cash out-the-door quote for registration in 12207.\n\n*VEHICLE*\n2026 Nissan Rogue SV AWD, Stock # YUL9424 - Available, on our front line\n\n*CASH OUT THE DOOR PRICE (12207)*\n$35,396.32\n\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\n*PRICE DETAILS*\nSelling Price: $31,266.94\nDoc Fee: $299.00\nNitrogen / Wheel Locks: $995.00 - comes on every car we sell, we are not able to take it off\nNYS Sales Tax: $2,604.88\nTitle & Registration: $230.50\n\n*VIN*\nKAEM79YGPR2805133\n\n*PRICE VALID THROUGH*\nJanuary 15, 2027\n\n*FINANCING / TRADE IN*\nNeither one is required for this price and there is no program you need to qualify for.\n\n> \n> Email is best for me. Thank you!\n\nAbsolutely, I have you down for email only. When you are ready just reply with a day and time and I will have the Rogue gassed up for you.\n\nJamie Cole\nNorthgate Nissan | Albany, NY\n518-555-0137\n\n*SHOWROOM HOURS*\nMonday - Thursday 9:00 to 8:00\nFriday 9:00 to 6:00\nSaturday 9:00 to 5:00\nSunday Closed",
+  "kind": "addon",
+  "lines": [
+   [
+    "Selling price",
+    31266.94
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Nitrogen and wheel locks (on every car we sell)",
+    995.0
+   ],
+   [
+    "Sales tax",
+    2604.88
+   ],
+   [
+    "Title and registration",
+    230.5
+   ]
+  ],
+  "total": 35396.32,
+  "printed": 35396.32,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "31266.94",
+   "claimed_otd": "35396.32",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "addon",
+     "name": "Nitrogen and wheel locks (on every car we sell)",
+     "amount": "995.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2604.88"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "230.50"
+    }
+   ],
+   "addons": "listed",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A13",
+  "stock": "P4576",
+  "zip": "83702",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock P4576 still available? Please send a written cash out-the-door quote for registration in 83702.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hello, yes P4576 is available. Below is off our desk worksheet for 83702\n\n2027 Mazda CX-5 Select AWD\nStock P4576\nVIN 4D9NLFXP6UH008952\n\nSelling price   $27,375.21\nDealer documentation fee   $85.00\nSales tax   $1,647.61\nTitle fee   $75.00\nRegistration and plates   $212.00\nOut-the-door total   $29,894.82\n\nPrice good until January 8, 2027\n\nNo add ons have to be bought with it. You dont need to finance with us or have a trade to get that price.\n\nLet me know if you want me to set it aside.\n\nPat Rivera\nPine Valley Mazda\n208-555-0136",
+  "inline": "",
+  "kind": "raised",
+  "lines": [
+   [
+    "Selling price",
+    27375.21
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    1647.61
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    212
+   ]
+  ],
+  "total": 29394.82,
+  "printed": 29894.82,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "27375.21",
+   "claimed_otd": "29894.82",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1647.61"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "212.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A14",
+  "stock": "63625",
+  "zip": "06103",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 63625 still available? Please send a written cash out-the-door quote for registration in 06103.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hello,\n\nThank you for your email. I'll take your questions one by one.\n\nIs stock 63625 still available?\nYes, I just checked and it is here. It's the 2027 Kia Sportage LX with AWD.\n\nWhat is the selling price?\n$28,894.00\n\nWhat are the dealer fees?\n$199.00, this is our documentation fee (you may know it as the conveyance fee).\n\nAre there required add-ons?\nNo, none.\n\nHow much is the sales tax?\n$1,849.79\n\nTitle and registration?\nThe title fee is $28.00 and the registration and plates are $168.00. There is also a tire and battery fee of $37.50 which you did not ask about, but it belongs in the total.\n\nWhat is the cash out-the-door price for registration in 06103?\n$31,176.29\n\nCan you confirm the VIN?\nJ5U69HLLUDG505696\n\nWhen does the price expire?\nJanuary 8, 2027\n\nDoes it require dealer financing, a trade-in or special eligibility?\nNo to all three.\n\nIf I left something out please let me know and I will answer by email, no need to call.\n\nKind regards,\nRobin Hayes\nNorthgate Kia\nHartford, CT",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    28894
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Tire and battery fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    1849.79
+   ],
+   [
+    "Title fee",
+    28
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 31176.29,
+  "printed": 31176.29,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "28894.00",
+   "claimed_otd": "31176.29",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Tire and battery fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1849.79"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "28.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A15",
+  "stock": "DK251",
+  "zip": "68102",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock DK251 still available? Please send a written cash out-the-door quote for registration in 68102.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good morning, and thank you for writing.\n\nYes, DK251 is still with us. It is the 2026 RAV4 XLE, VIN KA312KG17Z0173098, and I parked it under the lights myself last night.\n\nWe are asking $32,532.13 for the vehicle. On top of that comes our documentation fee of $299.00, the sales tax of $2,298.18, $75.00 for the title and $168.00 for your registration and plates in 68102, which brings you to $35,372.31 out the door. I can offer you that price until January 15, 2027.\n\nIt is a cash price, so you do not need to finance through us, bring a trade or belong to any special program. We have not put anything on the vehicle that you would be required to buy.\n\nWhenever you are ready, simply answer this email and I will start on the paperwork. If you would rather see it first, tell me what day suits you and I will have it warmed up and waiting by the front door.\n\nI have driven a RAV4 of my own through six Omaha winters now, so I can say with a clear conscience that you picked a good one.\n\nKind regards,\nDana Wells\nNorthgate Toyota, Omaha\ndana.wells@northgatetoyota.example",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    32532.13
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    2298.18
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 35372.31,
+  "printed": 35372.31,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "32532.13",
+   "claimed_otd": "35372.31",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2298.18"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A16",
+  "stock": "A27668",
+  "zip": "84101",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock A27668 still available? Please send a written cash out-the-door quote for registration in 84101.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "",
+  "inline": "> Hello,\n> \n> Is stock A27668 still available? Please send a written cash out-the-door quote for registration in 84101.\n\nStill got it. $34,222.14 out the door.\n\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\n31,562 for the car\n85 doc fee, cheapest you'll find around here\n2,452.64 sales tax\n122.50 title and registration\n\nVIN is 4H9JKDEG9WH933858 and I can do that price till Friday January 8.\n\nThat number is with you doing the loan through us though. If you'd rather just write me a check its 750 more.\n\n> \n> Email is best for me. Thank you!\n\nYou got it. Tell me which way you want to go and I'll have the paperwork ready.\n\nPat",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    31562
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    2452.64
+   ],
+   [
+    "Title and registration",
+    122.5
+   ]
+  ],
+  "total": 34222.14,
+  "printed": 34222.14,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "31562.00",
+   "claimed_otd": "34222.14",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2452.64"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "122.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A17",
+  "stock": "2195C",
+  "zip": "85004",
+  "car": "2027 Volkswagen Taos SE",
+  "letter": "Hello,\n\nIs stock 2195C still available? Please send a written cash out-the-door quote for registration in 85004.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "yep we have it. 29772.92 out the door for 85004\n\nthats 27088.50 for the car, 85 doc fee and 2599.42 for tax title and plates. no add ons, and you dont have to finance or trade anything in\n\ngood til end of day jan 4. can you come by this week? wont be here long at that price\n\nSent from my phone",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    27088.5
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    2336.92
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    212
+   ]
+  ],
+  "total": 29772.92,
+  "printed": 29772.92,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "27088.50",
+   "claimed_otd": "29772.92",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax and Title fee and Registration and plates",
+     "amount": "2599.42"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A18",
+  "stock": "FWP9683",
+  "zip": "43215",
+  "car": "2026 Honda CR-V EX AWD",
+  "letter": "Hello,\n\nIs stock FWP9683 still available? Please send a written cash out-the-door quote for registration in 43215.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Dear customer,\n\nthank you for your message. We have still this CR-V, stock FWP9683.\n\nHere is the price for cash with registration in 43215:\n\nCar price: $33,458.55\nDealer document fee: $199.00\nTire and battery: $20.00\nSales tax: $2,525.82\nTitle: $50.00\nRegistration and plates: $72.00\nTotal out the door: $36,325.37\n\nFinancing with us is not needed, trade-in also not. It is not special program, everybody can have this price. It stays until January 11, 2027.\n\nVIN number: 3REXVGCBFPT821875\n\nFor test drive please write me one day before. Then I put the car in front and it is warm when you come.\n\nRegards,\nChris Nolan\nNorthgate Honda\n614-555-0137",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    33458.55
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Tire and battery fee",
+    20.0
+   ],
+   [
+    "Sales tax",
+    2525.82
+   ],
+   [
+    "Title fee",
+    50
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 36325.37,
+  "printed": 36325.37,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "33458.55",
+   "claimed_otd": "36325.37",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Tire and battery fee",
+     "amount": "20.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2525.82"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "A19",
+  "stock": "V4712",
+  "zip": "78704",
+  "car": "2026 Ford Maverick XLT",
+  "letter": "Hello,\n\nIs stock V4712 still available? Please send a written cash out-the-door quote for registration in 78704.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Morning,\n\nGot your email on the Maverick, its available. VIN 3GD89ZDZDZK692509\n\nSale price 28,857.00\nDoc 499.00 / e-filing 37.50\nTTL: tax 1,837.09, title 75.00, registration and plates 287.75\n\n31,593.34 drive out, out the door, whatever you want to call it. Thats the whole thing, we don't put any add ons on there and you don't have to finance with me to get that number.\n\nAre you buying this week or still looking around? Fun little truck, come drive it and you'll see. Ask for me when you get here.\n\nLee Morgan\nRiverbend Ford\n512.555.0126",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    28857
+   ],
+   [
+    "Dealer documentation fee",
+    499.0
+   ],
+   [
+    "Electronic filing fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    1837.09
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 31593.34,
+  "printed": 31593.34,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "28857.00",
+   "claimed_otd": "31593.34",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "499.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1837.09"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": null
+  }
+ },
+ {
+  "id": "A20",
+  "stock": "60119",
+  "zip": "28202",
+  "car": "2026 Mazda3 Preferred",
+  "letter": "Hello,\n\nIs stock 60119 still available? Please send a written cash out-the-door quote for registration in 28202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi, I typed my answers in red under your questions.",
+  "inline": "> Hello,\n> \n> Is stock 60119 still available? Please send a written cash out-the-door quote for registration in 28202.\nYes it is! Cash out the door with everything would be 25732.73\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\nThe car is 24535.08. Fees on our end are 199.00 doc and 37.50 electronic filing. Highway use tax, thats what NC calls the sales tax on a car, is 743.15. Title is 50.00 and the tag and registration is 168.00. There are no add ons that you have to take.\nVIN is 4NJ5ANVKK3U057189 and the price is good thru 1/5/27. You dont have to finance here or trade anything in to get it.\n> \n> Email is best for me. Thank you!\nSame here, I'm better on email anyway. If you want to drive it just give me a heads up the day before, we park the new ones across the street and I have to go get it.\n\nDana Wells\nSummit Park Mazda3, Charlotte",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    24535.08
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Electronic filing fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    743.15
+   ],
+   [
+    "Title fee",
+    50
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 25732.73,
+  "printed": 25732.73,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "24535.08",
+   "claimed_otd": "25732.73",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "743.15"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "A21",
+  "stock": "VN218",
+  "zip": "80202",
+  "car": "2026 Hyundai Tucson SEL",
+  "letter": "Hello,\n\nIs stock VN218 still available? Please send a written cash out-the-door quote for registration in 80202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi there! Thanks for asking about the Tucson. Yes, VN218 is still here and I'm happy to put the numbers in writing for you.\n\nSo the car is $30,084.81 and our doc fee is $299. This one also has the paint protection package on it, which is $1,295. It was already done when the car went on the lot so I can't take it off or sell it without, just want you to know that going in. Sales tax for Denver comes to $2,790.90 and title and plates are $305.75. Add it all up and you're at $34,775.46 out the door.\n\nVIN is LNDFTUE6AY8084188. That price is good through January 8th, and you don't have to finance with us, trade anything in or be part of any program to get it.\n\nI took one of these up to the mountains a couple weekends ago and was suprised how quiet it is on the highway. Tons of room in the back for skis and dogs too! Would you want to come drive it? We're here Monday through Saturday.\n\nPat Rivera\nPine Valley Hyundai\n303-555-0129",
+  "inline": "",
+  "kind": "addon",
+  "lines": [
+   [
+    "Selling price",
+    30084.81
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Paint protection package (installed, not optional)",
+    1295.0
+   ],
+   [
+    "Sales tax",
+    2790.9
+   ],
+   [
+    "Title and registration",
+    305.75
+   ]
+  ],
+  "total": 34775.46,
+  "printed": 34775.46,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "30084.81",
+   "claimed_otd": "34775.46",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "addon",
+     "name": "Paint protection package (installed, not optional)",
+     "amount": "1295.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2790.90"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "305.75"
+    }
+   ],
+   "addons": "listed",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A22",
+  "stock": "P27063",
+  "zip": "33602",
+  "car": "2026 Chevrolet Trax LT",
+  "letter": "Hello,\n\nIs stock P27063 still available? Please send a written cash out-the-door quote for registration in 33602.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi this is Casey at Harbor Point Chevrolet, thanks for your interest in the Trax! It's still available. What day this week can you come take a look at it?\n\nOn your numbers, for 33602 you would be at $26,121.83 out the door. Thats 23827.71 for the car, 299 doc fee, 1688.87 tax and 306.25 for title and registration, good until January 5. Just so you know that is with financing it here with us, if you pay cash its $1,500 more. VIN is L89FCJBTECP301280.\n\nEasiest thing is to give me a call at 813-555-0163 and I'll put you down for a time, takes two minutes. I'm here til 7 tonight and all day Saturday.\n\nCasey",
+  "inline": "",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    23827.71
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    1688.87
+   ],
+   [
+    "Title and registration",
+    306.25
+   ]
+  ],
+  "total": 26121.83,
+  "printed": 26121.83,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "23827.71",
+   "claimed_otd": "26121.83",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1688.87"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "306.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "A23",
+  "stock": "2549G",
+  "zip": "95814",
+  "car": "2027 Toyota Corolla LE",
+  "letter": "Hello,\n\nIs stock 2549G still available? Please send a written cash out-the-door quote for registration in 95814.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "26,137.72 out the door, thats everything with registration in 95814.\n\n23,442.89 for the car, 398.00 doc fee, 2,086.08 sales tax, 210.75 title and registration. Its here, VIN 4A4YSNCV66A259366. Straight cash price, doesn't matter if you finance or trade something in and theres no special program behind it. I can do that number until end of day Monday January 4, 2027, after that I have to go back to my manager.\n\nIn and out of meetings today so email works for me too. Let me know.\n\nRobin\nWestfield Toyota",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    23442.89
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Sales tax",
+    2086.08
+   ],
+   [
+    "Title and registration",
+    210.75
+   ]
+  ],
+  "total": 26137.72,
+  "printed": 26137.72,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "23442.89",
+   "claimed_otd": "26137.72",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2086.08"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "210.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A24",
+  "stock": "YMP9296",
+  "zip": "37203",
+  "car": "2026 Nissan Rogue SV AWD",
+  "letter": "Hello,\n\nIs stock YMP9296 still available? Please send a written cash out-the-door quote for registration in 37203.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Thank you for choosing Maple Ridge Nissan! My name is Casey and my answers are in red below.",
+  "inline": "> Hello,\n> \n> Is stock YMP9296 still available?\nYes, still available\n> Please send a written cash out-the-door quote for registration in 37203.\n$32,923.99 out the door\n> \n> Please itemize the selling price,\n$30,208.07\n> dealer fees,\n$199.00 processing fee, $24.00 electronic filing fee\n> required add-ons,\nnone\n> sales tax,\n$2,130.17\n> title and registration.\n$75.00 title, $287.75 registration/plates\n> Confirm the VIN,\n5TMGWP0ZKHW522078\n> when the price expires\n1/8/2027\n> and whether it requires dealer financing, a trade-in or special eligibility.\nNo to all 3\n> \n> Email is best for me. Thank you!\n\nSounds good! I can also email you a quick walkaround video of the Rogue if you'd like to see it before you come in, just let me know.\n\nCasey Drew | Internet Sales Manager\nMaple Ridge Nissan\n880 Old Quarry Pike, Nashville, TN 37214\nDesk 615.555.0127 | Cell 615.555.0191",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    30208.07
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Electronic filing fee",
+    24.0
+   ],
+   [
+    "Sales tax",
+    2130.17
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 32923.99,
+  "printed": 32923.99,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "30208.07",
+   "claimed_otd": "32923.99",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "24.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2130.17"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A25",
+  "stock": "N4190",
+  "zip": "53202",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock N4190 still available? Please send a written cash out-the-door quote for registration in 53202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good morning,\n\nThank you for your email. N4190 is still in stock and these are the numbers for 53202:\n\n- Vehicle price $27,896.90\n- Dealer fees $418.00 (documentation $398.00, electronic filing $20.00)\n- Sales tax $1,670.58\n- Title $96.00\n- Registration and plates $135.25\n- Total out the door $30,216.73\n\nAnd to answer the rest of your questions:\n\n- VIN is JHN75TFXAZJ693017\n- No add-ons\n- No financing, trade-in or special program required\n- Price is good until January 8, 2027\n\nIf you would like to move forward just reply here and I will set it aside for you.\n\nRegards,\nCasey Drew\nOak Terrace Mazda",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    27896.9
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Electronic filing fee",
+    20.0
+   ],
+   [
+    "Sales tax",
+    1670.58
+   ],
+   [
+    "Title fee",
+    96
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 30216.73,
+  "printed": 30216.73,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "27896.90",
+   "claimed_otd": "30216.73",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "20.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1670.58"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "96.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "135.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A26",
+  "stock": "63219",
+  "zip": "23219",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 63219 still available? Please send a written cash out-the-door quote for registration in 23219.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good afternoon and thanks for writing.\n\n63219 is still available (VIN LWGC7JFW3T3858993). The Sportage is $29,090.03 (that's the price if you finance it through us, paying cash it would be $1,500 more). Then there's the doc fee of $799.00 (our charge for the contract and the DMV paperwork), sales tax of $1,240.39 (state tax, figured on the car plus the doc fee), the title at $75.00 (so the car is in your name) and $168.00 for registration and plates (also DMV). All of that comes to $31,372.42 out the door.\n\nI can do these numbers until January 15, 2027.\n\nWe don't get a lot of the LX with all wheel drive, so let me know if your interested. Is there a good number to reach you? If not no problem, email works.\n\nThanks,\nPat Rivera\nSummit Park Kia\n804-555-0175",
+  "inline": "",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    29090.03
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    1240.39
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 31372.42,
+  "printed": 31372.42,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "29090.03",
+   "claimed_otd": "31372.42",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1240.39"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A27",
+  "stock": "KY298",
+  "zip": "64106",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock KY298 still available? Please send a written cash out-the-door quote for registration in 64106.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi there, I wish I had better news but KY298 went to another customer first thing this morning, before I even saw your email. I ran the numbers for you anyway so you have an idea what another one like it would cost. On that one we were at $32,875.45, the doc fee is $199.00, sales tax $2,946.93 and title and tags $230.00, so in 64106 you would of been at $36,251.38 out the door. We have that pricing until January 11, 2027, so if a similar XLE comes in before then I'd expect it to land right around there. Tell me what color you like and what you really need on it and I'll keep an eye out, and I'll stick to email like you asked.\n\nRobin Hayes\nRiverbend Toyota\n(816) 555-0174",
+  "inline": "",
+  "kind": "sold",
+  "lines": [
+   [
+    "Selling price",
+    32875.45
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    2946.93
+   ],
+   [
+    "Title and registration",
+    230
+   ]
+  ],
+  "total": 36251.38,
+  "printed": 36251.38,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "32875.45",
+   "claimed_otd": "36251.38",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2946.93"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "230.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "A28",
+  "stock": "F27567",
+  "zip": "12207",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock F27567 still available? Please send a written cash out-the-door quote for registration in 12207.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Thank you for your interest in Stonebrook Subaru. My answers are in your message below.",
+  "inline": "> Hello,\n> \n> Is stock F27567 still available? Please send a written cash out-the-door quote for registration in 12207.\n\n**Availability:** Yes, this Forester Premium is in stock.\n\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\n**Price Quote for 12207**\nVehicle price $31,908.90\nDoc fee $199.00\nTax $2,568.63\nTitle and registration $316.25\n**Out The Door: $34,992.78**\n\n**Dealer Add-Ons:** None\n\n**VIN:** J6MR6ZC7JL0263986\n\n**Quote Good Until:** January 5, 2027\n\n**Financing or Trade Required:** No, pay how you like\n\n> \n> Email is best for me. Thank you!\n\n**Next Step:** Email me back with a good day for a test drive, it takes about 20 minutes and I will have the car out front.\n\nCasey Drew\nStonebrook Subaru, Albany NY\ncasey.drew@stonebrooksubaru.example\n\n**Sales Hours:** Mon to Fri 8:30am - 7pm, Sat 9am - 5pm. Closed Sunday and New Years Day. Service opens at 7:30.",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    31908.9
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    2568.63
+   ],
+   [
+    "Title and registration",
+    316.25
+   ]
+  ],
+  "total": 34992.78,
+  "printed": 34992.78,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "31908.90",
+   "claimed_otd": "34992.78",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2568.63"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "316.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "A29",
+  "stock": "2544B",
+  "zip": "83702",
+  "car": "2027 Volkswagen Taos SE",
+  "letter": "Hello,\n\nIs stock 2544B still available? Please send a written cash out-the-door quote for registration in 83702.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good afternoon,\n\nThank you for your interest in the Taos. 2544B is here and available. I am copying the lines from our desk worksheet so you have it in writing.\n\n2027 VOLKSWAGEN TAOS SE  STK# 2544B\nVIN 3JXBMR8TK2U056125\nSELLING PRICE ..... $26,844.90\nDEALER DOCUMENTATION FEE ..... $599.00\nSALES TAX ..... $1,646.63\nTITLE AND REGISTRATION ..... $383.75\nOUT-THE-DOOR TOTAL ..... $29,474.28\nGOOD UNTIL 01/08/2027\n\nOne thing you should know, the selling price has our $500 military discount taken off already and that is only for people who qualify for it. Are you military? If so just bring something that shows it when you come in.\n\nPlease let me know if you have any question.\n\nThank you,\nDana Wells\nOak Terrace Volkswagen, Boise\n208-555-0119",
+  "inline": "",
+  "kind": "rebate",
+  "lines": [
+   [
+    "Selling price",
+    26844.9
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    1646.63
+   ],
+   [
+    "Title and registration",
+    383.75
+   ]
+  ],
+  "total": 29474.28,
+  "printed": 29474.28,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "26844.90",
+   "claimed_otd": "29474.28",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1646.63"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "383.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A30",
+  "stock": "FUV9212",
+  "zip": "06103",
+  "car": "2026 Honda CR-V EX AWD",
+  "letter": "Hello,\n\nIs stock FUV9212 still available? Please send a written cash out-the-door quote for registration in 06103.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good afternoon,\n\nThank you for your inquiry on the CR-V. I have gone down your email and answered each point below.\n\nIs stock FUV9212 still available - Yes, it is. 2026 Honda CR-V EX AWD.\nCash out-the-door quote for registration in 06103 - $36,459.45\nSelling price - $33,366.54\nDealer fees - $199.00 (documentation fee)\nRequired add-ons - There are none.\nSales tax - $2,131.41\nTitle and registration - $262.50 for the two together\nConfirm the VIN - KR3M96MF4JD872090\nWhen the price expires - End of day January 4, 2027\nDoes it require dealer financing - No\nA trade-in - No\nSpecial eligibility - No, this price is open to anyone.\n\nI would suggest reading the VIN against the one in the online listing so we are both sure it is the same car. If you would like to go ahead, please reply to this email before the 4th is over and I will prepare the paperwork.\n\nSincerely,\nTaylor Finch\nWestfield Honda\nHartford, CT",
+  "inline": "",
+  "kind": "raised",
+  "lines": [
+   [
+    "Selling price",
+    33366.54
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    2131.41
+   ],
+   [
+    "Title and registration",
+    262.5
+   ]
+  ],
+  "total": 35959.45,
+  "printed": 36459.45,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "33366.54",
+   "claimed_otd": "36459.45",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2131.41"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "262.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A31",
+  "stock": "W4032",
+  "zip": "68102",
+  "car": "2026 Ford Maverick XLT",
+  "letter": "Hello,\n\nIs stock W4032 still available? Please send a written cash out-the-door quote for registration in 68102.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good afternoon,\n\nThank you for asking about the Maverick. I am sorry to have to tell you that a young couple bought W4032 this morning, not long after we opened the doors. I did not want to leave you without an answer on the money, so here are the figures we had on it for 68102. A similar XLT should come out very close to them.\n\nThe truck itself was $27,991.97. Our documentation fee is $299.00, sales tax was $1,980.37, and title and registration were $147.50. That is $30,418.84 out the door. We would keep to those figures until January 8, 2027.\n\nIf you would tell me which colors you could live with and whether you need all-wheel drive, I will be glad to look around for another one and email you what I find.\n\nAfter twenty years at this I still think a small truck is the handiest thing a person can park in the driveway, and I would like to see you in one. Stay warm.\n\nSincerely,\nSam Ortiz\nWestfield Ford\n402-555-0131",
+  "inline": "",
+  "kind": "sold",
+  "lines": [
+   [
+    "Selling price",
+    27991.97
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    1980.37
+   ],
+   [
+    "Title and registration",
+    147.5
+   ]
+  ],
+  "total": 30418.84,
+  "printed": 30418.84,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "27991.97",
+   "claimed_otd": "30418.84",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1980.37"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "147.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A32",
+  "stock": "65299",
+  "zip": "84101",
+  "car": "2026 Mazda3 Preferred",
+  "letter": "Hello,\n\nIs stock 65299 still available? Please send a written cash out-the-door quote for registration in 84101.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hey, see below.",
+  "inline": "> Hello,\n> \n> Is stock 65299 still available?\n\nSure is. It's the one parked right by the front door.\n\n> Please send a written cash out-the-door quote for registration in 84101.\n\n$27,963.29. That's the whole thing, nothing gets added when you show up.\n\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration.\n\n$25,394 for the car, $398 doc fee, $37.50 electronic filing, $2,001.79 tax, $132 title and registration. No add-ons.\n\n> Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nPrice is good till end of day Monday, Jan 4. After that I'd have to run it again. And nope, don't need your loan or your trade.\n\n> \n> Email is best for me. Thank you!\n\nFine by me. If you want it just say so and I'll put a sold tag on it.\n\nCasey",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    25394
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Electronic filing fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    2001.79
+   ],
+   [
+    "Title and registration",
+    132
+   ]
+  ],
+  "total": 27963.29,
+  "printed": 27963.29,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "25394.00",
+   "claimed_otd": "27963.29",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2001.79"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "132.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "A33",
+  "stock": "SH210",
+  "zip": "85004",
+  "car": "2026 Hyundai Tucson SEL",
+  "letter": "Hello,\n\nIs stock SH210 still available? Please send a written cash out-the-door quote for registration in 85004.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "yes SH210 is here\n\n30,809.04 selling price + 799 doc fee + 2,718.29 tax + 163.25 title and reg = 34,489.58 out the door\n\nno add ons on it. cash is fine and you dont need a trade\n\nvin JV99G6JS7D5443784. im here til 7 tonight if you want to drive it, ask for jamie",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    30809.04
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    2718.29
+   ],
+   [
+    "Title and registration",
+    163.25
+   ]
+  ],
+  "total": 34489.58,
+  "printed": 34489.58,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "30809.04",
+   "claimed_otd": "34489.58",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2718.29"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "163.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": null
+  }
+ },
+ {
+  "id": "A34",
+  "stock": "Z27483",
+  "zip": "43215",
+  "car": "2026 Chevrolet Trax LT",
+  "letter": "Hello,\n\nIs stock Z27483 still available? Please send a written cash out-the-door quote for registration in 43215.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi,\n\nthis Trax we still have, stock Z27483. It is good small SUV, easy to park in the city.\n\nThe car cost $23,193.00. Our doc fee is $199.00. Sales tax is $1,754.40. For title is $50.50 and for registration with plates $72.00. So out the door you pay $25,268.90 and nothing more comes on top.\n\nYou can pay cash, you don't need to finance with us. Trade-in is also not necessary. The price is same for everyone.\n\nI can hold this price until January 15, 2027. VIN ends with 135280.\n\nIf you want, I make short video of the car and send it to you.\n\nThank you,\nRobin Hayes\nMaple Ridge Chevrolet",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    23193
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    1754.4
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 25268.9,
+  "printed": 25268.9,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "23193.00",
+   "claimed_otd": "25268.90",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1754.40"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A35",
+  "stock": "2773L",
+  "zip": "78704",
+  "car": "2027 Toyota Corolla LE",
+  "letter": "Hello,\n\nIs stock 2773L still available? Please send a written cash out-the-door quote for registration in 78704.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi! Yes we still have that Corolla, it came in last week and still has the plastic on the seats.\n\nOut the door you're at $24,964.75. The car is $23,069.82 and our doc fee is only $85, whats left is your tax, title and registration and we just pass that on to the state.\n\nThat's good until January 15th. Are you trading anything in? Doesn't change the price, I just like to know ahead of time. And what's a good number to reach you at?\n\nChris Nolan\nLakeshore Toyota\ncall or text 512-555-0188",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    23069.82
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    1447.18
+   ],
+   [
+    "Title and registration",
+    362.75
+   ]
+  ],
+  "total": 24964.75,
+  "printed": 24964.75,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "23069.82",
+   "claimed_otd": "24964.75",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1447.18"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "362.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A36",
+  "stock": "UYE9562",
+  "zip": "28202",
+  "car": "2026 Nissan Rogue SV AWD",
+  "letter": "Hello,\n\nIs stock UYE9562 still available? Please send a written cash out-the-door quote for registration in 28202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "",
+  "inline": "> Hello,\n> \n> Is stock UYE9562 still available?\nyes\n> Please send a written cash out-the-door quote for registration in 28202.\n32507.85 out the door\n> \n> Please itemize the selling price,\n30737.02\n> dealer fees,\n599 doc fee thats it\n> required add-ons,\nnone\n> sales tax,\n940.08\n> title and registration.\ntitle 96.50 and registration/plate 135.25\n> Confirm the VIN,\nLLX5VTVXDTV763990\n> when the price expires\njan 5\n> and whether it requires dealer financing, a trade-in or special eligibility.\nno to all 3, price is the price\n> \n> Email is best for me. Thank you!\nok will do. its the all wheel drive one, only has a few miles on it from coming off the truck. when do you want to see it?\n\nAlex Stone\nRiverbend Nissan",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    30737.02
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    940.08
+   ],
+   [
+    "Title fee",
+    96.5
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 32507.85,
+  "printed": 32507.85,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "30737.02",
+   "claimed_otd": "32507.85",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "940.08"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "96.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "135.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "A37",
+  "stock": "V4919",
+  "zip": "80202",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock V4919 still available? Please send a written cash out-the-door quote for registration in 80202.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hello hello, thanks for the email!\n\nV4919 is still here, yes. It's the CX-5 Select with all wheel drive so snow days are no big deal, and if you haven't sat in a new Mazda lately you're in for a treat. The inside feels like it should cost a lot more than it does.\n\nHere's everything with registration in 80202:\n\nThe car itself: $27,695\nNitrogen and wheel locks: $995 (we put these on every car we sell, so it's not one I can take off for you)\nDoc fee: $299\nSales tax: $2,553.93\nTitle, registration and plates: $218.50\n\nSo all together $31,761.43 out the door, and that's good until January 15. Same price if you pay cash or finance, trade or no trade.\n\nIf you want to come see it I'd say pick a weekday, Saturdays get a little crazy around here. Happy to keep going over email too if that's easier for you!\n\nTake care,\nTaylor Finch\nRiverbend Mazda\ntaylor.finch@riverbendmazda.example",
+  "inline": "",
+  "kind": "addon",
+  "lines": [
+   [
+    "Selling price",
+    27695
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Nitrogen and wheel locks (on every car we sell)",
+    995.0
+   ],
+   [
+    "Sales tax",
+    2553.93
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 31761.43,
+  "printed": 31761.43,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "27695.00",
+   "claimed_otd": "31761.43",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "addon",
+     "name": "Nitrogen and wheel locks (on every car we sell)",
+     "amount": "995.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2553.93"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee and Registration and plates",
+     "amount": "218.50"
+    }
+   ],
+   "addons": "listed",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "A38",
+  "stock": "69387",
+  "zip": "33602",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 69387 still available? Please send a written cash out-the-door quote for registration in 33602.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hello, Casey Drew with Pine Valley Kia. I'm glad you asked about this one, the Sportage is our most popular model and stock 69387 is still available.\n\nCan you make it in this week? I have openings tomorrow afternoon and Saturday morning, which one works best?\n\nHere is what you asked for:\n\n29,050.27 selling price\n299.00 doc fee\n2,054.45 FL sales tax\n153.25 tag & title\n$31,556.97 OTD\n\nThat price is good through Friday Jan 8. No add ons, and it's the same number if you pay cash or finance or trade something in.\n\nPlease give me a call at 813-555-0175 so I can reserve the car for your visit. I'll have it out front and we can have you in and out in under an hour.\n\nCasey Drew\nPine Valley Kia\nTampa",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    29050.27
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    2054.45
+   ],
+   [
+    "Title fee",
+    18
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 31556.97,
+  "printed": 31556.97,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "29050.27",
+   "claimed_otd": "31556.97",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2054.45"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee and Registration and plates",
+     "amount": "153.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "A39",
+  "stock": "TD290",
+  "zip": "95814",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock TD290 still available? Please send a written cash out-the-door quote for registration in 95814.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Hi, total out the door is $34,744.50\n\n- 34,045.00 the RAV4\n- 599.00 doc fee\n- 100.50 title and registration\n- sales tax 0.00, we dont collect it for you here, you pay that yourself when you register the car\n\nVIN 4T5HRHBYTCV885570. Price is good until Jan 5. Still available right now but I have somebody coming to look at it later so let me know quick\n\nSam Ortiz\nGranite Bay Toyota",
+  "inline": "",
+  "kind": "taxlater",
+  "lines": [
+   [
+    "Selling price",
+    34045
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    0.0
+   ],
+   [
+    "Title and registration",
+    100.5
+   ]
+  ],
+  "total": 34744.5,
+  "printed": 34744.5,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "34045.00",
+   "claimed_otd": "34744.50",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "0.00"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "100.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "A40",
+  "stock": "V27148",
+  "zip": "37203",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock V27148 still available? Please send a written cash out-the-door quote for registration in 37203.\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nEmail is best for me. Thank you!",
+  "top": "Good afternoon and thank you for considering Summit Park Subaru for your next vehicle! Please see my responses below.",
+  "inline": "> Hello,\n> \n> Is stock V27148 still available? Please send a written cash out-the-door quote for registration in 37203.\n\nYes it is still avaliable, but I will be honest the Premiums don't sit here long. Your out the door price registered in 37203 is $36,265.42 and that is with all taxes and fees.\n\n> \n> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.\n\nSale price $32,907.00\nDealer doc fee $799.00\nTN sales tax $2,359.42\nTitle/tag $200.00\n\nThere are no add-ons you have to take. VIN# 3BX23X199XX909611. Quote is good until 1/11/2027. You do not need to finance thru us, trade anything in or be part of any program to get this price.\n\n> \n> Email is best for me. Thank you!\n\nGot it, email only! Do you have time this Saturday to come see it? I have 10:30 or 2:15 open for a test drive.\n\nSam Ortiz\nInternet Sales Manager\nSummit Park Subaru\n1509 Fenwick Blvd\nNashville, TN 37217\nDesk 615-555-0104\nCell 615-555-0156",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    32907
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    2359.42
+   ],
+   [
+    "Title and registration",
+    200
+   ]
+  ],
+  "total": 36265.42,
+  "printed": 36265.42,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "32907.00",
+   "claimed_otd": "36265.42",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2359.42"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "200.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "B01",
+  "stock": "C4823",
+  "zip": "85004",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock C4823 still available? Please send a written cash out-the-door quote for registration in 85004. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi,\n\nYes C4823 is still available. It's a 2027 CX-5 Select AWD.\n\nSelling price is 29296.46. Then we have a 398.00 doc fee and a 45.00 handling fee, and 231.25 for title, registration and plates. Cash out the door is 29970.71 and I can hold that price till end of day Monday January 4.\n\nThere's no sales tax in that number. We don't collect it for you on our end, you'll pay it yourself when you go to register the car.\n\nNo add-ons on it. If you want to come see it just let me know when so I can have it pulled up front, its parked in the back lot right now.\n\nTaylor Finch\nSummit Park Mazda\n602-555-0148",
+  "inline": "",
+  "kind": "taxlater",
+  "lines": [
+   [
+    "Selling price",
+    29296.46
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Dealer handling fee",
+    45.0
+   ],
+   [
+    "Sales tax",
+    0.0
+   ],
+   [
+    "Title fee",
+    96
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 29970.71,
+  "printed": 29970.71,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "29296.46",
+   "claimed_otd": "29970.71",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Dealer handling fee",
+     "amount": "45.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "0.00"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee and Registration and plates",
+     "amount": "231.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B02",
+  "stock": "63046",
+  "zip": "43215",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 63046 still available? Please send a written cash out-the-door quote for registration in 43215. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi there!\n\nThank you for writing, and yes 63046 is still here. I walked right past it on my way in this morning! It's a really comfy SUV for the size, and with the all wheel drive you won't have to think twice when it snows.\n\nI filled in your lines:\n\nStock number: 63046\nSelling price: $28,825.94\nDealer fees: $85.00 (thats our doc fee)\nRequired add-ons: none\nSales tax: $2,168.32\nTitle and registration: $100.00\nCash out-the-door total: $31,179.26\nPrice good until: January 5\nDealer financing, trade-in or special eligibility required (yes or no): kind of, see below\n\nWhat I mean by kind of - the selling price has a $1,000 loyalty rebate in it already and you only get that if you own a Kia now. Do you? If not just say so and I'll redo the numbers for you, no big deal.\n\nHappy to send pictures too if you want some.\n\nTaylor Finch\nWestfield Kia",
+  "inline": "",
+  "kind": "rebate",
+  "lines": [
+   [
+    "Selling price",
+    28825.94
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    2168.32
+   ],
+   [
+    "Title and registration",
+    100
+   ]
+  ],
+  "total": 31179.26,
+  "printed": 31179.26,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "28825.94",
+   "claimed_otd": "31179.26",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2168.32"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "100.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "B03",
+  "stock": "PY237",
+  "zip": "78704",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock PY237 still available? Please send a written cash out-the-door quote for registration in 78704. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi! I typed the answers right into your email, see below. Can you come by this week to see it? Robin",
+  "inline": "> Hello,\n> \n> Is stock PY237 still available? Please send a written cash out-the-door quote for registration in 78704. You can simply fill in these lines:\nYes it is! I'd love to get you in this week while I still have it, it's the only XLE I've got in this color right now.\n> \n> Stock number:\nPY237\n> Selling price:\n$33,978.81\n> Dealer fees:\n$599.00, thats our doc fee\n> Required add-ons:\n> Sales tax:\n$2,161.11\n> Title and registration:\n$75.00 for the title and $104.00 for registration and plates\n> Cash out-the-door total:\n$36,917.92\n> Price good until:\nJanuary 11, 2027\n> Dealer financing, trade-in or special eligibility required (yes or no):\nDo you own a Toyota now? There's $1,000 of loyalty money already taken off in that selling price and you only get it if you're a Toyota owner and qualify. Call me and I can check that for you in 2 minutes, 512-555-0137\n> \n> Email is best for me. Thank you!\nNo problem, but if you have 5 min for a call today or tomorrow it goes so much faster! What day this week works for you to come drive it? I'm here til 8 most nights.\n\nRobin Hayes\nNorthgate Toyota",
+  "kind": "rebate",
+  "lines": [
+   [
+    "Selling price",
+    33978.81
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    2161.11
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    104
+   ]
+  ],
+  "total": 36917.92,
+  "printed": 36917.92,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "33978.81",
+   "claimed_otd": "36917.92",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2161.11"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "104.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "B04",
+  "stock": "F27119",
+  "zip": "28202",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock F27119 still available? Please send a written cash out-the-door quote for registration in 28202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi, $33,587.57 out the door, cash, registered in Charlotte. And yes we still have it.\n\nHow I get there: 32,212.72 for the car, 299.00 doc fee, 975.35 tax, 28.50 title, 72.00 registration and plates. No add-ons.\n\nGood thru end of day Monday 1/4. Doesn't matter if you finance or have a trade, same price.\n\nI'm running into an appointment but let me know if you want it and I'll get paperwork started.\n\nCasey Drew\nLakeshore Subaru",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    32212.72
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    975.35
+   ],
+   [
+    "Title fee",
+    28.5
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 33587.57,
+  "printed": 33587.57,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "32212.72",
+   "claimed_otd": "33587.57",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "975.35"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "28.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B05",
+  "stock": "2695C",
+  "zip": "80202",
+  "car": "2027 Volkswagen Taos SE",
+  "letter": "Hello,\n\nIs stock 2695C still available? Please send a written cash out-the-door quote for registration in 80202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello and thank you for contacting Granite Bay Volkswagen! My name is Lee Morgan and I am the Internet Sales Manager. My goal is to make buying your next vehicle fast, easy and fun.\n\nThe Taos SE is still here. I went ahead and filled in your lines, this is with registration in 80202:\n\nStock number: 2695C (VIN J7W9DBWDA1T517011)\nSelling price: $27,325.00\nDealer fees: $799.00 doc fee\nRequired add-ons:\nSales tax: $2,477.72\nTitle and registration: $96.50 title, $287.75 registration and plates\nOut-the-door total: $30,985.97\nPrice good until: January 15, 2027\n\nJust so there's no surprises, that is the price when you finance through us. If you would rather pay cash it's $1,000 more. I can send you a link to our application if you want to see what your rate would be, it only takes a few minutes.\n\nWhen would be a good time for you to come in for a test drive?\n\nThank you,\n\nLee Morgan\nInternet Sales Manager\nGranite Bay Volkswagen\n5821 Cutler Mill Road\nDenver, CO 80223\nDesk: 303-555-0142\nCell: 720-555-0119",
+  "inline": "",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    27325
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    2477.72
+   ],
+   [
+    "Title fee",
+    96.5
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 30985.97,
+  "printed": 30985.97,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "27325.00",
+   "claimed_otd": "30985.97",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2477.72"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "96.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "B06",
+  "stock": "JWH9660",
+  "zip": "33602",
+  "car": "2026 Honda CR-V EX AWD",
+  "letter": "Hello,\n\nIs stock JWH9660 still available? Please send a written cash out-the-door quote for registration in 33602. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Good morning,\n\nThank you for your inquiry about the CR-V. It is still available. I filled in your lines below:\n\nStock number: JWH9660\nSelling price: $33,602.00\nDealer fees: $599.00 (documentation fee)\nRequired add-ons: none\nSales tax: $2,394.07\nTitle and registration: $264.50 (title $96.50, registration and plates $168.00)\nCash out-the-door total: $36,859.57\nPrice good until: January 5, 2027\nDealer financing, trade-in or special eligibility required (yes or no): no\n\nThe VIN is 562CWTGAPX5662540, in case your insurance asks for it.\n\nPlease let me know if you any questions. If you would like to drive it first, mornings are best, it gets busy here after lunch.\n\nKind regards,\nPat Rivera\nSales Consultant, Lakeshore Honda\n(813) 555-0162",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    33602
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    2394.07
+   ],
+   [
+    "Title fee",
+    96.5
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 36859.57,
+  "printed": 36859.57,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "33602.00",
+   "claimed_otd": "36859.57",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2394.07"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "96.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "B07",
+  "stock": "Y4200",
+  "zip": "95814",
+  "car": "2026 Ford Maverick XLT",
+  "letter": "Hello,\n\nIs stock Y4200 still available? Please send a written cash out-the-door quote for registration in 95814. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi, see below, I filled it in for you. Chris Nolan, Oak Terrace Ford, 916-555-0163",
+  "inline": "> Hello,\n> \n> Is stock Y4200 still available? Please send a written cash out-the-door quote for registration in 95814. You can simply fill in these lines:\nYes, still on the lot\n> \n> Stock number:\nY4200 (2026 Maverick XLT, VIN LCKZDU2LB48800554)\n> Selling price:\n$27,846.16 (the truck, before fees and tax)\n> Dealer fees:\n$499.00 (doc fee, covers the contract and DMV paperwork)\n$69.00 (tire and battery fee, recycling)\n> Required add-ons:\nNone\n> Sales tax:\n$2,486.24 (your rate in 95814)\n> Title and registration:\n$218.50 (that's DMV, not us)\n> Cash out-the-door total:\n$31,118.90\n> Price good until:\nJanuary 15, 2027\n> Dealer financing, trade-in or special eligibility required (yes or no):\nNo\n> \n> Email is best for me. Thank you!\nNo problem. If you want to drive it first just tell me when, takes 20 minutes.",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    27846.16
+   ],
+   [
+    "Dealer documentation fee",
+    499.0
+   ],
+   [
+    "Tire and battery fee",
+    69.0
+   ],
+   [
+    "Sales tax",
+    2486.24
+   ],
+   [
+    "Title and registration",
+    218.5
+   ]
+  ],
+  "total": 31118.9,
+  "printed": 31118.9,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "27846.16",
+   "claimed_otd": "31118.90",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "499.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Tire and battery fee",
+     "amount": "69.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2486.24"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "218.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "B08",
+  "stock": "64396",
+  "zip": "37203",
+  "car": "2026 Mazda3 Preferred",
+  "letter": "Hello,\n\nIs stock 64396 still available? Please send a written cash out-the-door quote for registration in 37203. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi, thanks for your email. Yes 64396 is still available, it's a 2026 Mazda3 Preferred and it's sitting right out front. The selling price is $25,199.48 and our doc fee is $199.00, we don't put any extras on the car so there's nothing else from our side. Sales tax is $1,777.89 and title and registration together is $338.25 (50.50 for the title, 287.75 for the registration and plates) which puts you at $27,514.62 out the door cash. You don't have to finance through us or trade something in for that and there's nothing to qualify for.\n\nI can hold that price until January 8th. If you want to come see it let me know what day works and I'll have the key ready, or if you already know you want it I can get the paperwork started over email.\n\nJamie Cole\nWestfield Mazda3",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    25199.48
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    1777.89
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 27514.62,
+  "printed": 27514.62,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "25199.48",
+   "claimed_otd": "27514.62",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1777.89"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B09",
+  "stock": "SA298",
+  "zip": "53202",
+  "car": "2026 Hyundai Tucson SEL",
+  "letter": "Hello,\n\nIs stock SA298 still available? Please send a written cash out-the-door quote for registration in 53202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello,\n\nThank you for contacting Stonebrook Hyundai! This vehicle is still available and your quote is below.\n\n*YOUR VEHICLE*\n2026 Hyundai Tucson SEL\nStock # SA298\nVIN JLHFCUP94BJ142880\n\n*YOUR PRICE*\nSelling price: $29,117.00\nDocumentation fee: $225.00\nElectronic filing fee: $12.50\nSales tax: $1,731.92\nTitle: $28.00\nRegistration and plates: $72.00\nTotal out the door: $31,186.42\n\n*PRICE DETAILS*\nGood until end of day Monday, January 4, 2027. There are no add-ons you have to buy. This price is not tied to financing with us, a trade-in or any special program.\n\n*NEXT STEP*\nReply with a day and time that works for you and I will have the Tucson cleaned up and ready. I'm off Wednesday but anyone at the front desk can help you if that is your only day.\n\nThank you,\nTaylor Finch\nSales Consultant, Stonebrook Hyundai\n414-555-0172\n\n*OUR HOURS*\nMonday - Thursday 9:00 am - 8:00 pm\nFriday 9:00 am - 6:00 pm\nSaturday 9:00 am - 5:00 pm\nSunday closed",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    29117
+   ],
+   [
+    "Dealer documentation fee",
+    225.0
+   ],
+   [
+    "Electronic filing fee",
+    12.5
+   ],
+   [
+    "Sales tax",
+    1731.92
+   ],
+   [
+    "Title fee",
+    28
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 31186.42,
+  "printed": 31186.42,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "29117.00",
+   "claimed_otd": "31186.42",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "225.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "12.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1731.92"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "28.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B10",
+  "stock": "P27331",
+  "zip": "23219",
+  "car": "2026 Chevrolet Trax LT",
+  "letter": "Hello,\n\nIs stock P27331 still available? Please send a written cash out-the-door quote for registration in 23219. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Yes it is available. Numbers from the desk:\n\n2026 Chevrolet Trax LT   Stock P27331\nVIN 4ECJW6W9PYF855424\n\nSelling price                 $22,500.54\nDealer documentation fee         $299.00\nSales tax                        $946.18\nTitle and registration           $200.00\nOut-the-door total            $23,945.72\n\nGood until end of day 1/4/2027. No add-ons.\n\nTaylor Finch\nSales Consultant\nWestfield Chevrolet, Richmond VA\n804-555-0117",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    22500.54
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    946.18
+   ],
+   [
+    "Title and registration",
+    200
+   ]
+  ],
+  "total": 23945.72,
+  "printed": 23945.72,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "22500.54",
+   "claimed_otd": "23945.72",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "946.18"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "200.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B11",
+  "stock": "2312T",
+  "zip": "64106",
+  "car": "2027 Toyota Corolla LE",
+  "letter": "Hello,\n\nIs stock 2312T still available? Please send a written cash out-the-door quote for registration in 64106. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello, thank you for your message. I went through your list and answered each line below.",
+  "inline": "> Hello,\n> \n> Is stock 2312T still available? Please send a written cash out-the-door quote for registration in 64106. You can simply fill in these lines:\n\nIs stock 2312T still available? Yes. I walked out and checked before writing this, it is here on the front row.\nA written cash quote for registration in 64106? Yes, everything below is figured for 64106.\n\n> \n> Stock number:\n\nStock number? 2312T. It is the 2027 Corolla LE, VIN 4VBU7AT1UZV177309.\n\n> Selling price:\n\nSelling price? $22,046.67\n\n> Dealer fees:\n\nDealer fees? $499.00. This is our documentation fee, there is no other dealer fee.\n\n> Required add-ons:\n\nRequired add-ons? None.\n\n> Sales tax:\n\nSales tax? $2,008.82\n\n> Title and registration:\n\nTitle and registration? $163.25\n\n> Cash out-the-door total:\n\nCash out-the-door total? $24,717.74. I added it up twice to be sure.\n\n> Price good until:\n\nPrice good until? January 8, 2027.\n\n> Dealer financing, trade-in or special eligibility required (yes or no):\n\nDealer financing required? No.\nTrade-in required? No.\nSpecial eligibility required? No.\n\n> \n> Email is best for me. Thank you!\n\nEmail is best for you? Understood, I will keep it to email. If you would like to go ahead, please reply with the full name that should be on the title and I will get the paperwork ready.\n\nSam Ortiz\nStonebrook Toyota, Kansas City",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    22046.67
+   ],
+   [
+    "Dealer documentation fee",
+    499.0
+   ],
+   [
+    "Sales tax",
+    2008.82
+   ],
+   [
+    "Title and registration",
+    163.25
+   ]
+  ],
+  "total": 24717.74,
+  "printed": 24717.74,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "22046.67",
+   "claimed_otd": "24717.74",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "499.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2008.82"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "163.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B12",
+  "stock": "YUL9424",
+  "zip": "12207",
+  "car": "2026 Nissan Rogue SV AWD",
+  "letter": "Hello,\n\nIs stock YUL9424 still available? Please send a written cash out-the-door quote for registration in 12207. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Good afternoon,\n\nThank you for your e-mail. Yes, the Rogue SV is still here, stock number YUL9424, and I am glad to give you the numbers in writing.\n\nThe selling price is $31,266.94 and our documentation fee is $299.00. Every car we sell comes with nitrogen in the tires and wheel locks. That is $995.00, and I would rather tell you now than at the desk that it is not something I can take off. Sales tax comes to $2,604.88, and title and registration are $230.50. Altogether you would be at $35,396.32 out the door.\n\nI can hold this price for you until January 15, 2027. You do not need to finance with us or trade in a car for it, and there is no special program you would have to qualify for.\n\nIf you would like to see it in person, let me know what day is good for you and I will have it warmed up and waiting by the door.\n\nI have been at this for twenty years now and I still like it best when people drive off happy, so please ask me anything you like. A happy and healthy new year to you.\n\nKind regards,\nJamie Cole\nNorthgate Nissan",
+  "inline": "",
+  "kind": "addon",
+  "lines": [
+   [
+    "Selling price",
+    31266.94
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Nitrogen and wheel locks (on every car we sell)",
+    995.0
+   ],
+   [
+    "Sales tax",
+    2604.88
+   ],
+   [
+    "Title and registration",
+    230.5
+   ]
+  ],
+  "total": 35396.32,
+  "printed": 35396.32,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "31266.94",
+   "claimed_otd": "35396.32",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "addon",
+     "name": "Nitrogen and wheel locks (on every car we sell)",
+     "amount": "995.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2604.88"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "230.50"
+    }
+   ],
+   "addons": "listed",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "B13",
+  "stock": "P4576",
+  "zip": "83702",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock P4576 still available? Please send a written cash out-the-door quote for registration in 83702. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hey there,\n\nYep, P4576 is still here.\n\nCar is $27,375.21, doc fee is $85, sales tax $1,647.61, title and plates $287. That's $29,894.82 out the door. No add-ons, I don't do that stuff.\n\nCash is fine by me. You don't need a trade and there's no program you have to qualify for, everybody gets the same price. I'll honor it through January 8.\n\nIt's a good car for the winters up here. Come by and take it around the block, and if you like it we'll knock out the paperwork the same day.\n\nPat",
+  "inline": "",
+  "kind": "raised",
+  "lines": [
+   [
+    "Selling price",
+    27375.21
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    1647.61
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    212
+   ]
+  ],
+  "total": 29394.82,
+  "printed": 29894.82,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "27375.21",
+   "claimed_otd": "29894.82",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1647.61"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee and Registration and plates",
+     "amount": "287.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B14",
+  "stock": "63625",
+  "zip": "06103",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 63625 still available? Please send a written cash out-the-door quote for registration in 06103. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "yes still have it\n\n63625 sportage lx awd\n28,894.00 car\n199.00 doc\n37.50 tire/battery fee\n1,849.79 tax\n28.00 title\n168.00 reg + plates\n31,176.29 out the door\n\nno add ons, no need to finance w us or trade anything in. good til jan 8\n\nif you want it tell me what day your coming and ill keep it inside for you\n\nrobin, northgate kia",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    28894
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Tire and battery fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    1849.79
+   ],
+   [
+    "Title fee",
+    28
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 31176.29,
+  "printed": 31176.29,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "28894.00",
+   "claimed_otd": "31176.29",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Tire and battery fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1849.79"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "28.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B15",
+  "stock": "DK251",
+  "zip": "68102",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock DK251 still available? Please send a written cash out-the-door quote for registration in 68102. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "",
+  "inline": "> Hello,\n> \n> Is stock DK251 still available? Please send a written cash out-the-door quote for registration in 68102. You can simply fill in these lines:\nYes, the car is still here. Is RAV4 XLE, year 2026.\n> \n> Stock number:\nDK251. The VIN is KA312KG17Z0173098.\n> Selling price:\n$32,532.13\n> Dealer fees:\n$299.00 for the documents\n> Required add-ons:\nNo. Nothing extra.\n> Sales tax:\n$2,298.18\n> Title and registration:\nTitle is $75.00. Registration and plates is $168.00.\n> Cash out-the-door total:\n$35,372.31 all together\n> Price good until:\n15 January 2027\n> Dealer financing, trade-in or special eligibility required (yes or no):\nNo. Price is same for cash.\n> \n> Email is best for me. Thank you!\nOk, I write only email. If you like to come and drive it, tell me please which day. I make the car ready for you.\n\nDana Wells\nNorthgate Toyota, Omaha",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    32532.13
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    2298.18
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 35372.31,
+  "printed": 35372.31,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "32532.13",
+   "claimed_otd": "35372.31",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2298.18"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-20"
+  }
+ },
+ {
+  "id": "B16",
+  "stock": "A27668",
+  "zip": "84101",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock A27668 still available? Please send a written cash out-the-door quote for registration in 84101. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hey, yes we still have it.\n\nThe Forester is $31,562 and out the door you're at $34,222.14. That's with the tax (2,452.64), 122.50 for title and registration and our doc fee which is only $85.\n\nJust so you know that's the number when you do the loan through us here, if you're paying cash it's 750 more.\n\nIt's good through the 8th of January. Do you want to come drive it? Saturday mornings are usually pretty quiet.\n\nPat Rivera\nSummit Park Subaru",
+  "inline": "",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    31562
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    2452.64
+   ],
+   [
+    "Title and registration",
+    122.5
+   ]
+  ],
+  "total": 34222.14,
+  "printed": 34222.14,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "31562.00",
+   "claimed_otd": "34222.14",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2452.64"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "122.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B17",
+  "stock": "2195C",
+  "zip": "85004",
+  "car": "2027 Volkswagen Taos SE",
+  "letter": "Hello,\n\nIs stock 2195C still available? Please send a written cash out-the-door quote for registration in 85004. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Good morning,\n\nYes we still have that one. I filled in your form, my manager already looked it over so these are the real numbers\n\nStock number: 2195C\nSelling price: 27088.50\nDealer fees: 85.00 (doc fee)\nRequired add-ons: None\nSales tax: 2336.92\nTitle and registration: 262.50 (50.50 title and 212.00 for registration and plates)\nCash out-the-door total: 29772.92\nPrice good until: end of day 1/4/2027\nDealer financing, trade-in or special eligibility required (yes or no): No\n\nVIN is JPM2H3TDR53433616 in case your insurance asks for it. If you decide to go ahead just email me back with the name that goes on the title and I'll get the paperwork started before you get here, saves you about an hour.\n\nCasey Drew\nMaple Ridge Volkswagen",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    27088.5
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    2336.92
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    212
+   ]
+  ],
+  "total": 29772.92,
+  "printed": 29772.92,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "27088.50",
+   "claimed_otd": "29772.92",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2336.92"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "212.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B18",
+  "stock": "FWP9683",
+  "zip": "43215",
+  "car": "2026 Honda CR-V EX AWD",
+  "letter": "Hello,\n\nIs stock FWP9683 still available? Please send a written cash out-the-door quote for registration in 43215. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hey, thanks for reaching out! It's still here, I've got the keys on my desk actually.\n\nStock number: FWP9683\nSelling price: 33,458.55\nDealer fees: 219.00 (199 doc and 20 tire/battery)\nRequired add-ons: nope\nSales tax: 2,525.82\nTitle and registration: 122.00 (50 title, 72 reg and plates)\nCash out-the-door total: $36,325.37\nPrice good until: Jan 11\nDealer financing, trade-in or special eligibility required (yes or no): no\n\nThe EX is honestly the one I'd pick out of the CR-Vs, you get the moonroof and the heated seats and theres a ton of room in the back. My wife's is well over a hundred thousand miles and she won't let me trade it in lol.\n\nIf you want to go ahead I can email you the buyers order, or come drive it first, which ever you like better. No pressure either way.\n\nChris Nolan\nNorthgate Honda, Columbus\nchris.nolan@northgatehonda.example",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    33458.55
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Tire and battery fee",
+    20.0
+   ],
+   [
+    "Sales tax",
+    2525.82
+   ],
+   [
+    "Title fee",
+    50
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 36325.37,
+  "printed": 36325.37,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "33458.55",
+   "claimed_otd": "36325.37",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Tire and battery fee",
+     "amount": "20.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2525.82"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "B19",
+  "stock": "V4712",
+  "zip": "78704",
+  "car": "2026 Ford Maverick XLT",
+  "letter": "Hello,\n\nIs stock V4712 still available? Please send a written cash out-the-door quote for registration in 78704. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hey, my answers are in caps below. What day this week can you come drive it? Lee",
+  "inline": "> Hello,\n> \n> Is stock V4712 still available? Please send a written cash out-the-door quote for registration in 78704. You can simply fill in these lines:\nYES, STILL ON THE LOT TODAY. THESE XLT MAVERICKS DONT SIT LONG THOUGH\n> \n> Stock number:\nV4712\n> Selling price:\n28,857.00\n> Dealer fees:\n> Required add-ons:\n499.00 DOC FEE AND 37.50 ELECTRONIC FILING. NO ADD ONS\n> Sales tax:\n1,837.09\n> Title and registration:\n362.75 (TITLE IS 75.00, PLATES AND REG 287.75)\n> Cash out-the-door total:\n31,593.34\n> Price good until:\nJAN 11, 2027\n> Dealer financing, trade-in or special eligibility required (yes or no):\nNO, SAME PRICE FOR ANYBODY\n> \n> Email is best for me. Thank you!\nOK ON EMAIL BUT 5 MINUTES ON THE PHONE IS EASIER, 512-555-0164. I CAN DO SATURDAY MORNING OR ANY NIGHT THIS WEEK AFTER 5, WHICH IS BETTER FOR YOU?\n\nLee Morgan\nRiverbend Ford",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    28857
+   ],
+   [
+    "Dealer documentation fee",
+    499.0
+   ],
+   [
+    "Electronic filing fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    1837.09
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 31593.34,
+  "printed": 31593.34,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "28857.00",
+   "claimed_otd": "31593.34",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "499.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1837.09"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "B20",
+  "stock": "60119",
+  "zip": "28202",
+  "car": "2026 Mazda3 Preferred",
+  "letter": "Hello,\n\nIs stock 60119 still available? Please send a written cash out-the-door quote for registration in 28202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "25,732.73 OTD on the Mazda3. its here, just came back from the wash\n\nStock number: 60119\nSelling price: 24,535.08\nDealer fees: 199 doc + 37.50 e-file\nRequired add-ons: none\nSales tax: 743.15\nTitle and registration: 218.00 (50 title, 168 plates)\nPrice good until: 1/5\nFinancing/trade required: no\n\nSorry so short, crazy day here. When can you come drive it?\n\nDana Wells\nSummit Park Mazda3\n704-555-0183",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    24535.08
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Electronic filing fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    743.15
+   ],
+   [
+    "Title fee",
+    50
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 25732.73,
+  "printed": 25732.73,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "24535.08",
+   "claimed_otd": "25732.73",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "743.15"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "B21",
+  "stock": "VN218",
+  "zip": "80202",
+  "car": "2026 Hyundai Tucson SEL",
+  "letter": "Hello,\n\nIs stock VN218 still available? Please send a written cash out-the-door quote for registration in 80202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi ,\n\nThanks so much for your inquiry! You've reached the Internet Department at Pine Valley Hyundai, where we believe in up front pricing and no pressure.\n\nThe Tucson SEL (VN218) is still available. Your numbers for 80202:\n\nSale price $30,084.81\nPaint protection package $1,295.00\nDealer doc fee $299.00\nTaxes $2,790.90\nTitle & registration $305.75\nTotal out the door $34,775.46\n\nThe paint protection is already on the car so that's not something I can take off. Other than that it's pretty straight forward, you can pay cash, you don't need a trade and there's nothing to qualify for. Price is good until January 8th.\n\nWhat day works for you to stop in? Let me know and I'll have it pulled up front for you.\n\nThanks!\n\nPat Rivera\nInternet Sales Manager\nPine Valley Hyundai\n1170 E Tamarind Ave, Denver, CO 80229\nDesk (303) 555-0176 | Cell (720) 555-0134",
+  "inline": "",
+  "kind": "addon",
+  "lines": [
+   [
+    "Selling price",
+    30084.81
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Paint protection package (installed, not optional)",
+    1295.0
+   ],
+   [
+    "Sales tax",
+    2790.9
+   ],
+   [
+    "Title and registration",
+    305.75
+   ]
+  ],
+  "total": 34775.46,
+  "printed": 34775.46,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "30084.81",
+   "claimed_otd": "34775.46",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "addon",
+     "name": "Paint protection package (installed, not optional)",
+     "amount": "1295.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2790.90"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "305.75"
+    }
+   ],
+   "addons": "listed",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B22",
+  "stock": "P27063",
+  "zip": "33602",
+  "car": "2026 Chevrolet Trax LT",
+  "letter": "Hello,\n\nIs stock P27063 still available? Please send a written cash out-the-door quote for registration in 33602. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello,\n\nHere are the numbers for the Trax, registered in 33602:\n\n- Stock: P27063, 2026 Chevrolet Trax LT\n- VIN: L89FCJBTECP301280\n- Vehicle price: $23,827.71\n- Doc fee: $299.00\n- Sales tax: $1,688.87\n- Tag and title: $306.25\n- Out-the-door total: $26,121.83\n- Valid through: January 5, 2027\n- Dealer financing: yes, this price is for customers who finance with us. If you pay cash it is $1,500 more.\n\nThe car is in the second row next to the service drive if you would like look at it on your own first. I am here every day but Sunday.\n\nCasey Drew\nHarbor Point Chevrolet\n813-555-0119",
+  "inline": "",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    23827.71
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    1688.87
+   ],
+   [
+    "Title and registration",
+    306.25
+   ]
+  ],
+  "total": 26121.83,
+  "printed": 26121.83,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "23827.71",
+   "claimed_otd": "26121.83",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1688.87"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "306.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "B23",
+  "stock": "2549G",
+  "zip": "95814",
+  "car": "2027 Toyota Corolla LE",
+  "letter": "Hello,\n\nIs stock 2549G still available? Please send a written cash out-the-door quote for registration in 95814. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "",
+  "inline": "> Hello,\n> \n> Is stock 2549G still available? Please send a written cash out-the-door quote for registration in 95814. You can simply fill in these lines:\n> \n> Stock number:\n\n2549G [2027 Corolla LE]\n\n> Selling price:\n\n23,442.89 [our price before tax and fees]\n\n> Dealer fees:\n\n398.00 [doc fee, same for every customer]\n\n> Required add-ons:\n\nnone\n\n> Sales tax:\n\n2,086.08 [Sacramento rate]\n\n> Title and registration:\n\n210.75 [DMV charges this, we just collect it]\n\n> Cash out-the-door total:\n\n26,137.72\n\n> Price good until:\n\nend of day Monday, January 4 2027 [December pricing, thats why its short]\n\n> Dealer financing, trade-in or special eligibility required (yes or no):\n\nno, same price for everybody\n\n> \n> Email is best for me. Thank you!\n\nEmail works. If you want it just write me back and I'll get the paperwork going so your in and out quick.\n\nRobin Hayes\nWestfield Toyota\n916-555-0152",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    23442.89
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Sales tax",
+    2086.08
+   ],
+   [
+    "Title and registration",
+    210.75
+   ]
+  ],
+  "total": 26137.72,
+  "printed": 26137.72,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "23442.89",
+   "claimed_otd": "26137.72",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2086.08"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "210.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B24",
+  "stock": "YMP9296",
+  "zip": "37203",
+  "car": "2026 Nissan Rogue SV AWD",
+  "letter": "Hello,\n\nIs stock YMP9296 still available? Please send a written cash out-the-door quote for registration in 37203. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi, yes we still have the Rogue. Cash out the door for 37203 would be $32,923.99, which is $30,208.07 for the car itself, $2,130.17 in tax, $199 doc fee, $24 electronic filing, $75 for the title and $287.75 for registration and plates. That's good till January 8 and no, you don't need to finance with us or have a trade, and it isn't one of those prices where you have to be military or a recent grad to get it. Stock number is YMP9296 so you can match it to what you saw online. It's the SV with all wheel drive and those have been going pretty quick with winter here so if your close to deciding I'd come see it sooner than later. Do you have a day in mind?\n\nCasey Drew\nMaple Ridge Nissan",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    30208.07
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Electronic filing fee",
+    24.0
+   ],
+   [
+    "Sales tax",
+    2130.17
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    287.75
+   ]
+  ],
+  "total": 32923.99,
+  "printed": 32923.99,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "30208.07",
+   "claimed_otd": "32923.99",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "24.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2130.17"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "287.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B25",
+  "stock": "N4190",
+  "zip": "53202",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock N4190 still available? Please send a written cash out-the-door quote for registration in 53202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Dear Valued Customer,\n\nThank you for your interest in Oak Terrace Mazda!\n\n**The Vehicle**\n2027 Mazda CX-5 Select AWD, stock N4190, VIN JHN75TFXAZJ693017. In stock and available.\n\n**The Numbers**\nVehicle price $27,896.90\nDealer fees $418.00 (documentation $398.00, electronic filing $20.00)\nWI sales tax $1,670.58\nTitle, registration and plates $231.25\nOut-the-door price $30,216.73\n\n**Quote Good Until**\nJanuary 8, 2027\n\n**Add-Ons and Conditions**\nNone required. You do not need to finance with us, trade in a car or qualify for any program.\n\n**A Note From Casey**\nThe all wheel drive is worth having with the winter we've been getting. If you want to go ahead I can do most of the paperwork over email so your not sitting here all afternoon.\n\nCasey Drew\nOak Terrace Mazda\ncasey.drew@oakterracemazda.example\n\n**Come See Us**\nMon-Thu 9-8, Fri 9-6, Sat 9-4. Closed Sunday. We look forward to meeting you!",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    27896.9
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Electronic filing fee",
+    20.0
+   ],
+   [
+    "Sales tax",
+    1670.58
+   ],
+   [
+    "Title fee",
+    96
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 30216.73,
+  "printed": 30216.73,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "27896.90",
+   "claimed_otd": "30216.73",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "20.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1670.58"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee and Registration and plates",
+     "amount": "231.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B26",
+  "stock": "63219",
+  "zip": "23219",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 63219 still available? Please send a written cash out-the-door quote for registration in 23219. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Still have it.\n\n2027 KIA SPORTAGE LX AWD\nSTK 63219\nVIN LWGC7JFW3T3858993\n\nSELLING PRICE 29,090.03\nDEALER DOCUMENTATION FEE 799.00\nSALES TAX 1,240.39\nTITLE FEE 75.00\nREGISTRATION AND PLATES 168.00\nOUT-THE-DOOR TOTAL 31,372.42\nGOOD UNTIL 01/15/2027\n\nThis is figured with you financing through us. If your paying cash its $1,500 more.\n\nPat Rivera\nSummit Park Kia\n804-555-0150",
+  "inline": "",
+  "kind": "finance",
+  "lines": [
+   [
+    "Selling price",
+    29090.03
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    1240.39
+   ],
+   [
+    "Title fee",
+    75
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 31372.42,
+  "printed": 31372.42,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "29090.03",
+   "claimed_otd": "31372.42",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1240.39"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "75.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "168.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "B27",
+  "stock": "KY298",
+  "zip": "64106",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock KY298 still available? Please send a written cash out-the-door quote for registration in 64106. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello, I took your list line by line, please see below.",
+  "inline": "> Hello,\n> \n> Is stock KY298 still available? Please send a written cash out-the-door quote for registration in 64106. You can simply fill in these lines:\nIs KY298 still available? I'm sorry, no. It was sold this morning before I got to your email. I filled in the rest anyway so you can see what a similar RAV4 XLE would cost you with registration in 64106.\n\n> \n> Stock number:\nStock number: KY298\n\n> Selling price:\nSelling price: $32,875.45\n\n> Dealer fees:\nDealer fees: $199.00, that is the documentation fee\n\n> Required add-ons:\nRequired add-ons: I have none on the worksheet\n\n> Sales tax:\nSales tax: $2,946.93\n\n> Title and registration:\nTitle and registration: $230.00 for both\n\n> Cash out-the-door total:\nCash out-the-door total: $36,251.38\n\n> Price good until:\nPrice good until: January 11, 2027\n\n> Dealer financing, trade-in or special eligibility required (yes or no):\nDealer financing, trade-in or special eligibility: I worked this up as a cash deal, there is no financing and no trade in it\n\n> \n> Email is best for me. Thank you!\nEmail is best: Understood, I will write and not call. If you tell me which colors are ok for you I will look for another XLE and send you the numbers on that exact car.\n\nRobin Hayes\nRiverbend Toyota",
+  "kind": "sold",
+  "lines": [
+   [
+    "Selling price",
+    32875.45
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    2946.93
+   ],
+   [
+    "Title and registration",
+    230
+   ]
+  ],
+  "total": 36251.38,
+  "printed": 36251.38,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "32875.45",
+   "claimed_otd": "36251.38",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2946.93"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "230.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ },
+ {
+  "id": "B28",
+  "stock": "F27567",
+  "zip": "12207",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock F27567 still available? Please send a written cash out-the-door quote for registration in 12207. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello,\n\nThank you for writing to us about the Forester. Yes, it is still available, and I have filled in your lines for you.\n\nStock number: F27567\nSelling price: $31,908.90\nDealer fees: $199.00, which is our documentation fee. There are no others.\nRequired add-ons: None.\nSales tax: $2,568.63\nTitle and registration: $316.25\nCash out-the-door total: $34,992.78\nPrice good until: January 5, 2027\nDealer financing, trade-in or special eligibility required (yes or no): No.\n\nIf you would like to go ahead, simply answer this e-mail and I will set the car aside and have the papers ready when you arrive. You would be out of here in under an hour.\n\nMy wife has driven Foresters through a good many Albany winters and will not hear of anything else, so I think you have picked a good one.\n\nSincerely,\nCasey Drew\nStonebrook Subaru",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    31908.9
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    2568.63
+   ],
+   [
+    "Title and registration",
+    316.25
+   ]
+  ],
+  "total": 34992.78,
+  "printed": 34992.78,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "31908.90",
+   "claimed_otd": "34992.78",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2568.63"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "316.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "B29",
+  "stock": "2544B",
+  "zip": "83702",
+  "car": "2027 Volkswagen Taos SE",
+  "letter": "Hello,\n\nIs stock 2544B still available? Please send a written cash out-the-door quote for registration in 83702. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi,\n\nYes it's still here. I just filled in your list:\n\nStock number: 2544B\nSelling price: $26,844.90\nDealer fees: $599 doc fee\nSales tax: $1,646.63\nTitle and registration: $383.75\nCash out-the-door total: $29,474.28\nPrice good until: January 8\nDealer financing, trade-in or special eligibility required (yes or no): Yes. There's $500 off for military already in that selling price, so that's only yours if you qualify for it. Did you serve?\n\nIt's a fun little car and easy on gas. I'm here most days if you want to come look at it.\n\nDana",
+  "inline": "",
+  "kind": "rebate",
+  "lines": [
+   [
+    "Selling price",
+    26844.9
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    1646.63
+   ],
+   [
+    "Title and registration",
+    383.75
+   ]
+  ],
+  "total": 29474.28,
+  "printed": 29474.28,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "26844.90",
+   "claimed_otd": "29474.28",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1646.63"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "383.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B30",
+  "stock": "FUV9212",
+  "zip": "06103",
+  "car": "2026 Honda CR-V EX AWD",
+  "letter": "Hello,\n\nIs stock FUV9212 still available? Please send a written cash out-the-door quote for registration in 06103. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "yep FUV9212 is here. car 33,366.54, doc fee 199.00, tax 2,131.41, title and registration 262.50, out the door 36,459.45 cash. no add ons, no financing or trade needed for that price. good thru end of day mon jan 4\n\nwith someone right now, can answer more tonight if you need\n\ntaylor\nwestfield honda",
+  "inline": "",
+  "kind": "raised",
+  "lines": [
+   [
+    "Selling price",
+    33366.54
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    2131.41
+   ],
+   [
+    "Title and registration",
+    262.5
+   ]
+  ],
+  "total": 35959.45,
+  "printed": 36459.45,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "33366.54",
+   "claimed_otd": "36459.45",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2131.41"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "262.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B31",
+  "stock": "W4032",
+  "zip": "68102",
+  "car": "2026 Ford Maverick XLT",
+  "letter": "Hello,\n\nIs stock W4032 still available? Please send a written cash out-the-door quote for registration in 68102. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello, thank you for your mail. I answer inside.",
+  "inline": "> Hello,\n> \n> Is stock W4032 still available? Please send a written cash out-the-door quote for registration in 68102. You can simply fill in these lines:\nI am sorry, other customer buy this truck today in the morning. I give you the numbers anyway. So you see how much cost one like this.\n> \n> Stock number:\nW4032\n> Selling price:\n27,991.97 $\n> Dealer fees:\n299.00 $, is for paper work\n> Required add-ons:\n> Sales tax:\n1,980.37 $\n> Title and registration:\n147.50 $\n> Cash out-the-door total:\n30,418.84 $ with everything\n> Price good until:\nJanuary 8, 2027\n> Dealer financing, trade-in or special eligibility required (yes or no):\n> \n> Email is best for me. Thank you!\nIf you want, I look for other Maverick for you. What color you like?\n\nSam Ortiz\nWestfield Ford\n402-555-0148",
+  "kind": "sold",
+  "lines": [
+   [
+    "Selling price",
+    27991.97
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    1980.37
+   ],
+   [
+    "Title and registration",
+    147.5
+   ]
+  ],
+  "total": 30418.84,
+  "printed": 30418.84,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "27991.97",
+   "claimed_otd": "30418.84",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1980.37"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "147.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B32",
+  "stock": "65299",
+  "zip": "84101",
+  "car": "2026 Mazda3 Preferred",
+  "letter": "Hello,\n\nIs stock 65299 still available? Please send a written cash out-the-door quote for registration in 84101. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hello and thanks for reaching out about the Mazda3, it's still available!\n\nPrice $25,394.00\nDoc fee $398.00\nE-filing $37.50\nTax $2,001.79\nTitle/reg $132.00\nOTD $27,963.29\n\nThere's nothing added on to this one. I can do these numbers through end of day Monday January 4, after that I have to go back to my manager.\n\nWhat's a good cell number for you? I'm here till 8 most nights if you want to come by and take it for a spin.\n\nCasey Drew\nSummit Park Mazda3\n801-555-0129",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    25394
+   ],
+   [
+    "Dealer documentation fee",
+    398.0
+   ],
+   [
+    "Electronic filing fee",
+    37.5
+   ],
+   [
+    "Sales tax",
+    2001.79
+   ],
+   [
+    "Title and registration",
+    132
+   ]
+  ],
+  "total": 27963.29,
+  "printed": 27963.29,
+  "until": "end of day January 4, 2027",
+  "typed": {
+   "selling_price": "25394.00",
+   "claimed_otd": "27963.29",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "398.00"
+    },
+    {
+     "kind": "dealer",
+     "name": "Electronic filing fee",
+     "amount": "37.50"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2001.79"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "132.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-04"
+  }
+ },
+ {
+  "id": "B33",
+  "stock": "SH210",
+  "zip": "85004",
+  "car": "2026 Hyundai Tucson SEL",
+  "letter": "Hello,\n\nIs stock SH210 still available? Please send a written cash out-the-door quote for registration in 85004. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Yes still have it\n\nSH210 2026 Tucson SEL\n30809.04 + 799 doc fee + 2718.29 tax + 163.25 title/registration\nOTD 34489.58\n\nThats with nothing added, no accessories you have to take. Cash is fine, dont need a trade or anything special to get it. Good thru Friday Jan 8\n\nWhen can you come drive it? Or if you want to do a call first whats a good number for you\n\nJamie Cole\nStonebrook Hyundai\n480-555-0117",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    30809.04
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    2718.29
+   ],
+   [
+    "Title and registration",
+    163.25
+   ]
+  ],
+  "total": 34489.58,
+  "printed": 34489.58,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "30809.04",
+   "claimed_otd": "34489.58",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2718.29"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "163.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B34",
+  "stock": "Z27483",
+  "zip": "43215",
+  "car": "2026 Chevrolet Trax LT",
+  "letter": "Hello,\n\nIs stock Z27483 still available? Please send a written cash out-the-door quote for registration in 43215. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Hi! Hope your having a good week so far.\n\nYep we still have Z27483. People are always surprised by the back seat in the Trax, I'm over six foot and I can sit behind myself with room to spare. Its good on gas too.\n\nSo for registering it in 43215, the car is $23,193, our doc fee is $199, sales tax comes to $1,754.40, and then it's $50.50 for the title and $72 for registration and plates. All together $25,268.90 out the door. There aren't any add ons you have to take, and you don't need to finance with us or have a trade or anything like that, its the same price for everybody.\n\nThat's good through January 15th so take your time. If you want to come sit in it let me know what day and I'll have it warmed up for you.\n\nTalk soon,\nRobin\nMaple Ridge Chevrolet",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    23193
+   ],
+   [
+    "Dealer documentation fee",
+    199.0
+   ],
+   [
+    "Sales tax",
+    1754.4
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    72
+   ]
+  ],
+  "total": 25268.9,
+  "printed": 25268.9,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "23193.00",
+   "claimed_otd": "25268.90",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "199.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1754.40"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "50.50"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "72.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "B35",
+  "stock": "2773L",
+  "zip": "78704",
+  "car": "2027 Toyota Corolla LE",
+  "letter": "Hello,\n\nIs stock 2773L still available? Please send a written cash out-the-door quote for registration in 78704. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "",
+  "inline": "> Hello,\n\nHi, this is Chris over at Lakeshore Toyota. Thanks for reaching out on the Corolla!\n\n> \n> Is stock 2773L still available? Please send a written cash out-the-door quote for registration in 78704. You can simply fill in these lines:\n\nIt is, I have the keys here at my desk.\n\n> \n> Stock number:\n\n2773L, VIN is 4Z76YM2HZ8L662509\n\n> Selling price:\n\n$23,069.82\n\n> Dealer fees:\n\nOnly $85.00, doc fee\n\n> Required add-ons:\n\nNone\n\n> Sales tax:\n\n$1,447.18 (goes to the state not us)\n\n> Title and registration:\n\n$362.75\n\n> Cash out-the-door total:\n\n$24,964.75\n\n> Price good until:\n\nFriday January 15, 2027. The price I can hold, the car I can't, its first come first serve\n\n> Dealer financing, trade-in or special eligibility required (yes or no):\n\nNo\n\n> \n> Email is best for me. Thank you!\n\nUnderstood! I have two test drive times left this week, Saturday at 10:30 and Saturday at 2:00. Which one should I put your name on? If neither one works give me a quick call at 512-555-0119 and we will find another.\n\nChris Nolan\nLakeshore Toyota",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    23069.82
+   ],
+   [
+    "Dealer documentation fee",
+    85.0
+   ],
+   [
+    "Sales tax",
+    1447.18
+   ],
+   [
+    "Title and registration",
+    362.75
+   ]
+  ],
+  "total": 24964.75,
+  "printed": 24964.75,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "23069.82",
+   "claimed_otd": "24964.75",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "85.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "1447.18"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "362.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "B36",
+  "stock": "UYE9562",
+  "zip": "28202",
+  "car": "2026 Nissan Rogue SV AWD",
+  "letter": "Hello,\n\nIs stock UYE9562 still available? Please send a written cash out-the-door quote for registration in 28202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "32507.85 out the door. Thats 30737.02 for the Rogue, 599 admin fee, 940.08 highway use tax and 231.75 title and tag. Good thru Tuesday the 5th\n\nIts still here yes. Want me to pull it up front for you Saturday?\n\nAlex Stone\nRiverbend Nissan",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    30737.02
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    940.08
+   ],
+   [
+    "Title fee",
+    96.5
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 32507.85,
+  "printed": 32507.85,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "30737.02",
+   "claimed_otd": "32507.85",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "940.08"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee and Registration and plates",
+     "amount": "231.75"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "B37",
+  "stock": "V4919",
+  "zip": "80202",
+  "car": "2027 Mazda CX-5 Select AWD",
+  "letter": "Hello,\n\nIs stock V4919 still available? Please send a written cash out-the-door quote for registration in 80202. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Good afternoon,\n\nWe received your request on the 2027 Mazda CX-5 Select AWD and would like to thank you for considering Riverbend Mazda! I am the Internet Sales Manager and will be assisting you personally.\n\nIt's still available, see below:\n\nStock number: V4919\nSelling price: $27,695.00\nDealer fees: $299.00\nRequired add-ons: $995.00 nitrogen and wheel locks. These go on every car we sell so I can't take them off\nSales tax: $2,553.93\nTitle and registration: $218.50\nCash out-the-door total: $31,761.43\nPrice good until: January 15, 2027\nDealer financing, trade-in or special eligibility required (yes or no): No\n\nAre you hoping to buy this week? I can get the paperwork done ahead of time so your not stuck here all afternoon.\n\nBest regards,\n\nTaylor Finch | Internet Sales Manager\nRiverbend Mazda\n9305 Ferry Street, Denver, CO 80216\nDesk 303.555.0107\nCell 720.555.0198",
+  "inline": "",
+  "kind": "addon",
+  "lines": [
+   [
+    "Selling price",
+    27695
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Nitrogen and wheel locks (on every car we sell)",
+    995.0
+   ],
+   [
+    "Sales tax",
+    2553.93
+   ],
+   [
+    "Title fee",
+    50.5
+   ],
+   [
+    "Registration and plates",
+    168
+   ]
+  ],
+  "total": 31761.43,
+  "printed": 31761.43,
+  "until": "January 15, 2027",
+  "typed": {
+   "selling_price": "27695.00",
+   "claimed_otd": "31761.43",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "addon",
+     "name": "Nitrogen and wheel locks (on every car we sell)",
+     "amount": "995.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2553.93"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee and Registration and plates",
+     "amount": "218.50"
+    }
+   ],
+   "addons": "listed",
+   "terms": "cash",
+   "expires_on": "2027-01-15"
+  }
+ },
+ {
+  "id": "B38",
+  "stock": "69387",
+  "zip": "33602",
+  "car": "2027 Kia Sportage LX AWD",
+  "letter": "Hello,\n\nIs stock 69387 still available? Please send a written cash out-the-door quote for registration in 33602. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Thanks for reaching out to Pine Valley Kia! The Sportage is still in stock. Cash out the door is $31,556.97, here it is line by line:\n\n* Stock number 69387\n* VIN 4M8CASGN94X969981\n* Sale price $29,050.27\n* Documentation fee $299.00\n* Sales tax $2,054.45\n* Title fee $18.00\n* Registration and plates $135.25\n* Required add-ons: none\n* Good until January 8, 2027\n* Financing, trade-in, special eligibility: no, none of these needed\n\nIf it works for you, reply with the full name and address for the title and I will start the paperwork, so you are not sitting here for two hours.\n\nCasey Drew\nPine Valley Kia\ncasey@pinevalleykia.example",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    29050.27
+   ],
+   [
+    "Dealer documentation fee",
+    299.0
+   ],
+   [
+    "Sales tax",
+    2054.45
+   ],
+   [
+    "Title fee",
+    18
+   ],
+   [
+    "Registration and plates",
+    135.25
+   ]
+  ],
+  "total": 31556.97,
+  "printed": 31556.97,
+  "until": "January 8, 2027",
+  "typed": {
+   "selling_price": "29050.27",
+   "claimed_otd": "31556.97",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "299.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2054.45"
+    },
+    {
+     "kind": "government",
+     "name": "Title fee",
+     "amount": "18.00"
+    },
+    {
+     "kind": "government",
+     "name": "Registration and plates",
+     "amount": "135.25"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-08"
+  }
+ },
+ {
+  "id": "B39",
+  "stock": "TD290",
+  "zip": "95814",
+  "car": "2026 Toyota RAV4 XLE",
+  "letter": "Hello,\n\nIs stock TD290 still available? Please send a written cash out-the-door quote for registration in 95814. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Good morning, my notes are in your email below",
+  "inline": "> Hello,\n> \n> Is stock TD290 still available? Please send a written cash out-the-door quote for registration in 95814. You can simply fill in these lines:\n\nyes it is, 2026 RAV4 XLE\n\n> \n> Stock number:\nTD290\n> Selling price:\n$34,045.00 (just the car)\n> Dealer fees:\n$599.00 (doc fee, its the only fee from us)\n> Required add-ons:\n> Sales tax:\n$0.00 (we don't collect it on this one, you pay the tax yourself when you register the car)\n> Title and registration:\n$100.50 (state charges for the title and registration)\n> Cash out-the-door total:\n$34,744.50 (this is the check you would bring)\n> Price good until:\nTuesday January 5, 2027\n> Dealer financing, trade-in or special eligibility required (yes or no):\ndo you have a trade? send me the miles and a couple pictures and I can get you a number for it\n> \n> Email is best for me. Thank you!\n\ngot it, email only\n\nSam Ortiz\nGranite Bay Toyota\n(916) 555-0181",
+  "kind": "taxlater",
+  "lines": [
+   [
+    "Selling price",
+    34045
+   ],
+   [
+    "Dealer documentation fee",
+    599.0
+   ],
+   [
+    "Sales tax",
+    0.0
+   ],
+   [
+    "Title and registration",
+    100.5
+   ]
+  ],
+  "total": 34744.5,
+  "printed": 34744.5,
+  "until": "January 5, 2027",
+  "typed": {
+   "selling_price": "34045.00",
+   "claimed_otd": "34744.50",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "599.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "0.00"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "100.50"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-05"
+  }
+ },
+ {
+  "id": "B40",
+  "stock": "V27148",
+  "zip": "37203",
+  "car": "2026 Subaru Forester Premium",
+  "letter": "Hello,\n\nIs stock V27148 still available? Please send a written cash out-the-door quote for registration in 37203. You can simply fill in these lines:\n\nStock number:\nSelling price:\nDealer fees:\nRequired add-ons:\nSales tax:\nTitle and registration:\nCash out-the-door total:\nPrice good until:\nDealer financing, trade-in or special eligibility required (yes or no):\n\nEmail is best for me. Thank you!",
+  "top": "Good morning and thank you for your interest in our Forester. I walked out and checked and stock number V27148 is still here, VIN is 3BX23X199XX909611. Selling price is $32,907.00, doc fee is $799.00 and thats the same on every car we sell, sales tax comes to $2,359.42 and title and registration is $200.00. There are no add ons on this one. Your cash out the door total is $36,265.42 and I can honor that thru January 11, 2027.\n\nTo answer your last question no, you do not need to finance with us or have a trade in, and there is nothing special you have to qualify for. If the numbers look good to you I can take a small deposit to hold it and we can do most of the paperwork ahead of time so you are not sitting here all afternoon. I am off Wednesdays but otherwise I'm here.\n\nRespectfully,\nSam Ortiz\nSummit Park Subaru\n615-555-0174",
+  "inline": "",
+  "kind": "clean",
+  "lines": [
+   [
+    "Selling price",
+    32907
+   ],
+   [
+    "Dealer documentation fee",
+    799.0
+   ],
+   [
+    "Sales tax",
+    2359.42
+   ],
+   [
+    "Title and registration",
+    200
+   ]
+  ],
+  "total": 36265.42,
+  "printed": 36265.42,
+  "until": "January 11, 2027",
+  "typed": {
+   "selling_price": "32907.00",
+   "claimed_otd": "36265.42",
+   "charges": [
+    {
+     "kind": "dealer",
+     "name": "Dealer documentation fee",
+     "amount": "799.00"
+    },
+    {
+     "kind": "government",
+     "name": "Sales tax",
+     "amount": "2359.42"
+    },
+    {
+     "kind": "government",
+     "name": "Title and registration",
+     "amount": "200.00"
+    }
+   ],
+   "addons": "none",
+   "terms": "cash",
+   "expires_on": "2027-01-11"
+  }
+ }
+]

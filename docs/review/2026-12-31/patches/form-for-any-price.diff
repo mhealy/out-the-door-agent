@@ -1,0 +1,17 @@
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 9d326ed..57026ae 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -283,8 +283,11 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
+   const body = replyBody(mail, reading.section, thread);
+   if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
+   const { kind } = decide(plan, thread, reading);
++  // A price the reader couldn't label still belongs in the editor. Checking
++  // the typed figures against this text is the server's job, not this button's.
+   return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||
+-    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length);
++    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length ||
++    /(?<![\d.,/-])(?:\$ ?\d{4,}|\d{1,3}(?:,\d{3})+|\d{4,6}\.\d\d)(?!\d)/.test(body));
+ }
+ 
+ // Only propose an amount that starts on a different source line from

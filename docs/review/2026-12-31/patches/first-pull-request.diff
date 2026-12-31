@@ -1,0 +1,46 @@
+diff --git a/frontend/src/garage/DisclosureForm.tsx b/frontend/src/garage/DisclosureForm.tsx
+index f0f9143..1fae16f 100644
+--- a/frontend/src/garage/DisclosureForm.tsx
++++ b/frontend/src/garage/DisclosureForm.tsx
+@@ -49,7 +49,7 @@ function ScheduleFields({ fields: { payments }, update }: Editor) {
+   }
+   function add() {
+     update({ payments: [...payments, { count: "", amount: "" }] });
+-    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>("div:last-child input[type=number]")?.focus());
++    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>(":scope > div:last-child input[type=number]")?.focus());
+   }
+   return <>
+     <div className="contract-label">
+diff --git a/frontend/src/garage/library.ts b/frontend/src/garage/library.ts
+index b0ef557..b57190e 100644
+--- a/frontend/src/garage/library.ts
++++ b/frontend/src/garage/library.ts
+@@ -21,7 +21,7 @@ let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
+ function openGarage() {
+   // Prior clients cannot preserve all messages, pending reminders and price matches on save.
+   // Keep the records and close writers using an older schema.
+-  connection ??= openDB<GarageDB>("out-the-door", 9, {
++  connection ??= openDB<GarageDB>("out-the-door", 10, {
+     upgrade(db, old) {
+       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
+     },
+diff --git a/frontend/src/shopping/email.ts b/frontend/src/shopping/email.ts
+index 95e89c1..d1d0ac3 100644
+--- a/frontend/src/shopping/email.ts
++++ b/frontend/src/shopping/email.ts
+@@ -6,7 +6,14 @@ import {
+   addressSchema, controlText, draftSchema, incomingSchema, messageIdSchema, type Draft, type IncomingMail,
+ } from "./schema";
+ 
+-function safeText(value: string) {
++// Characters with nothing to see carry no terms. An iPhone puts U+FEFF in front of the letter
++// that it quotes, and an emoji can hold joiners. Old line-break characters become line breaks.
++// Marks that turn text around can change how a price reads. They stay refused.
++const visible = (value: string) => value.replace(/[\u200b-\u200e\u2060\ufeff\u00ad]/g, "")
++  .replace(/[\u000b\u000c\u0085\u2028\u2029]/g, "\n");
++
++function safeText(input: string) {
++  const value = visible(input);
+   if (controlText.test(value) || /[\uFFFD\uD800-\uDFFF]/u.test(value)) {
+     throw new Error("Check the original email. It contains unreadable or hidden characters.");
+   }

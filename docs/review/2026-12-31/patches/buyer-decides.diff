@@ -1,0 +1,481 @@
+diff --git a/backend/app/domain/buyer.py b/backend/app/domain/buyer.py
+index 6aa0157..dcdedf0 100644
+--- a/backend/app/domain/buyer.py
++++ b/backend/app/domain/buyer.py
+@@ -44,6 +44,20 @@ Terms = Literal["cash", "finance", "trade", "other", "unknown"]
+ Addons = Literal["none", "listed", "unknown"]
+ 
+ 
++WordingCode = Literal[
++    "partial_total",
++    "conditional",
++    "finance_terms",
++    "tax",
++    "products",
++    "identity",
++    "currency",
++    "history",
++    "unconfirmed",
++    "written_dates",
++]
++
++
+ class Charge(BuyerModel):
+     kind: ChargeKind
+     name: str = Field(min_length=1, max_length=120)
+@@ -61,6 +75,10 @@ class Quote(BuyerModel):
+     expires_on: date | None = None
+     source: str = Field(default="", max_length=20_000)
+     reviewed: StrictBool = False
++    # Questions a wording rule raised and the buyer answered after reading the
++    # dealer's sentence. Amounts, missing figures, entered terms and dates and
++    # the review itself can never be answered away.
++    answered: list[WordingCode] = Field(default_factory=list, max_length=20)
+ 
+ 
+ class Offer(BuyerModel):
+@@ -123,6 +141,7 @@ CostTopic = Literal[
+ 
+ class Issue(BuyerModel):
+     code: str
++    wording: str | None = None
+     input: Literal["expires_on"] | None = None
+     detail: str
+     request: str | None = None
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index 3f83c73..b734e94 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -391,7 +391,15 @@ def _check(
+     issues: list[Issue] = []
+     assert source is not None
+     findings = source.fine_print
+-    issues.extend(findings.scope)
++    answered = set(quote.answered)
++    scope = [
++        alert
++        if alert.code in {"split_amount", "tax_calculation"}
++        else alert.model_copy(update={"wording": alert.code})
++        for alert in findings.scope
++        if alert.code not in answered
++    ]
++    issues.extend(scope)
+ 
+     def issue(
+         code: str,
+@@ -400,7 +408,10 @@ def _check(
+         support: list[str] | None = None,
+         topic: CostTopic | None = None,
+         field: Literal["expires_on"] | None = None,
++        wording: str | None = None,
+     ) -> None:
++        if wording in answered:
++            return
+         excerpts = support or findings.excerpts.get(code, [])
+         if code == "expired" and findings.expires_on != valid_through:
+             excerpts = []
+@@ -412,13 +423,17 @@ def _check(
+                 excerpts=excerpts,
+                 topic=topic,
+                 input=field,
++                wording=wording,
+             )
+         )
+ 
+     valid_through = min(
+         (
+             value
+-            for value in (quote.expires_on, findings.expires_on)
++            for value in (
++                quote.expires_on,
++                None if "written_dates" in answered else findings.expires_on,
++            )
+             if value is not None
+         ),
+         default=None,
+@@ -444,18 +459,23 @@ def _check(
+             f"{basis} end date {valid_through} is before the comparison date "
+             f"{today} (UTC). Check the dealer’s local cutoff before ruling this offer out.",
+             "Is the same total still available? Please confirm the end date, cutoff time and time zone.",
++            wording=None
++            if quote.expires_on is not None and quote.expires_on < today
++            else "written_dates",
+         )
+     elif findings.starts_on and today < findings.starts_on:
+         issue(
+             "not_started",
+             f"The written price starts on {findings.starts_on.isoformat()}.",
+             "Does this price apply today, or only during the stated offer period?",
++            wording="written_dates",
+         )
+     elif findings.unclear_start:
+         issue(
+             "deadline",
+             "The written start date is unclear. Ask for a dated offer before comparing.",
+             "What are the exact start and end dates for this price?",
++            wording="written_dates",
+         )
+     elif findings.timed_start and findings.starts_on == today:
+         issue(
+@@ -464,6 +484,7 @@ def _check(
+             "We check by UTC date. Ask if the price is available yet.",
+             "Is this offer already available? Please confirm the start time and time zone.",
+             findings.excerpts.get("not_started"),
++            wording="written_dates",
+         )
+     elif findings.timed_end and findings.expires_on == today:
+         issue(
+@@ -472,6 +493,7 @@ def _check(
+             "We check by UTC date. Ask if the price still stands.",
+             "Is this quote still available? Please confirm the end date, cutoff time and time zone.",
+             findings.excerpts.get("expired"),
++            wording="written_dates",
+         )
+     elif findings.unclear_deadline and quote.expires_on is None:
+         issue(
+@@ -488,8 +510,9 @@ def _check(
+             if findings.cost_topic
+             else "Please confirm the price with all taxes and required fees before any deposit or down payment, trade allowance or payoff.",
+             topic=findings.cost_topic,
++            wording="partial_total",
+         )
+-    restrictions = list(findings.restrictions)
++    restrictions = [] if "conditional" in answered else list(findings.restrictions)
+     if quote.terms in ("trade", "finance", "other") and quote.terms not in restrictions:
+         restrictions.append(quote.terms)
+     terms = restrictions[0] if restrictions else quote.terms
+@@ -519,6 +542,9 @@ def _check(
+             if findings.surcharge and restrictions == ["finance"]
+             else f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
+             topic=findings.eligibility_topic,
++            wording="conditional"
++            if quote.terms not in ("trade", "finance", "other")
++            else None,
+         )
+ 
+     if "finance" in restrictions and findings.loan_condition:
+@@ -527,6 +553,7 @@ def _check(
+             "The financing offer has specific borrowing or payoff terms. A standard loan comparison could miss them.",
+             "Please confirm the required amount financed, down payment, APR, term, minimum payments and any early payoff costs.",
+             [findings.loan_condition],
++            wording="finance_terms",
+         )
+ 
+     total = quote.claimed_otd
+@@ -570,7 +597,7 @@ def _check(
+         )
+     elif (
+         not findings.partial_total
+-        and not any(item.code == "tax_calculation" for item in findings.scope)
++        and not any(item.code == "tax_calculation" for item in scope)
+         and (
+             uncovered := missing_tax(
+                 quote.source,
+@@ -595,6 +622,7 @@ def _check(
+             "Does this total include all sales and use tax for my address? Please show the amount or confirm why none is due.",
+             [uncovered] if uncovered in quote.source else [],
+             topic="tax",
++            wording="tax",
+         )
+     evidence = amount_evidence(quote, source)
+     required = Counter(
+@@ -624,6 +652,12 @@ def _check(
+             detail,
+             "Which products are mandatory? Please list their prices or confirm there are none.",
+             support,
++            # The buyer chose "None required", and only words say otherwise.
++            wording="products"
++            if quote.addons == "none"
++            and not missing_products
++            and not any(c.kind in ("addon", "unknown") for c in quote.charges)
++            else None,
+         )
+     credit = credit_issue(source.discounts, quote.charges)
+     if "credit" in findings.excerpts and (
+@@ -695,7 +729,7 @@ def _check(
+                 "Please reconfirm all figures together in a single written quote.",
+                 support,
+             )
+-    if source.identity.conflicts(offer.reference):
++    if "identity" not in answered and source.identity.conflicts(offer.reference):
+         detail = (
+             "The VIN in the quote looks damaged. Check all 17 characters against the original."
+             if source.identity.damaged
+@@ -707,14 +741,15 @@ def _check(
+                 detail=detail,
+                 request="Please confirm the price for just the requested vehicle with its full VIN or stock number.",
+                 excerpts=source.identity.excerpts,
++                wording="identity",
+             )
+         )
+ 
+     # No hybrid figures or list of hypothetical omissions when the source
+     # cannot be interpreted as a single USD quote in the first place.
+-    separate = any(alert.code in {"currency", "history"} for alert in findings.scope)
++    separate = any(alert.code in {"currency", "history"} for alert in scope)
+     if separate:
+-        issues = list(findings.scope)
++        issues = list(scope)
+     calculated = difference = None
+     # "All mandatory items included" doesn't tell us if there are extras.
+     # A gap between otherwise well-sourced lines and the written price is
+diff --git a/backend/app/services/quote_scope.py b/backend/app/services/quote_scope.py
+index 0dbc057..7d26fb3 100644
+--- a/backend/app/services/quote_scope.py
++++ b/backend/app/services/quote_scope.py
+@@ -115,7 +115,11 @@ def scope_issues(source: DealerText) -> list[Issue]:
+                 code="unconfirmed",
+                 detail="This may be a request, a declined price or an offer awaiting approval. Get a current written offer on its own.",
+                 request="Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?",
+-                excerpts=[source.excerpt(disputed)],
++                excerpts=list(dict.fromkeys(
++                    source.excerpt(found)
++                    for pattern in (_UNAVAILABLE, _REFUSAL)
++                    for found in pattern.finditer(source.normal)
++                )) or [source.excerpt(disputed)],
+             )
+         )
+     history = _HISTORY.search(source.original)
+diff --git a/frontend/src/garage/OfferEditor.tsx b/frontend/src/garage/OfferEditor.tsx
+index 285e48e..9a2c438 100644
+--- a/frontend/src/garage/OfferEditor.tsx
++++ b/frontend/src/garage/OfferEditor.tsx
+@@ -209,7 +209,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
+         </fieldset>
+         {!withQuote ? <p className="hint">Track the listing now. You can request an itemized price and add the reply later.</p> :
+           <>
+-            <QuoteSource listing={worksheet} shopping={!!original.shopping} sourceFirst={panel.sourceFirst} onText={(source) => changeQuote({ source })} onApply={(next) => replace(next)}
++            <QuoteSource listing={worksheet} shopping={!!original.shopping} sourceFirst={panel.sourceFirst} onText={(source) => changeQuote({ source, answered: undefined })} onApply={(next) => replace(next)}
+               busy={disabled} setBusy={setBusy} />
+             {untouchedRevision && !!quote.source.trim() && <p className="example-note">
+               No new price on the worksheet. Find or enter a selling price or total before saving.
+diff --git a/frontend/src/garage/model.ts b/frontend/src/garage/model.ts
+index c414709..a42b1eb 100644
+--- a/frontend/src/garage/model.ts
++++ b/frontend/src/garage/model.ts
+@@ -46,6 +46,7 @@ export const quoteSchema = z.object({
+   expires_on: z.iso.date().nullable(),
+   source: z.string().max(20_000),
+   reviewed: z.boolean(),
++  answered: z.array(z.string().max(40)).max(20).optional(),
+ });
+ const offerSchema = z.object({
+   id,
+diff --git a/frontend/src/garage/privacy.ts b/frontend/src/garage/privacy.ts
+index 1cf6812..e71a745 100644
+--- a/frontend/src/garage/privacy.ts
++++ b/frontend/src/garage/privacy.ts
+@@ -84,7 +84,7 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
+     const source = edits.text.get(offer.id);
+     if (next !== item || (source != null && source !== offer.quote?.source)) removed.add(offer.id);
+     if (source == null || !offer.quote || source === offer.quote.source) return next;
+-    const edited = { ...offer, quote: { ...offer.quote, source, reviewed: false } };
++    const edited = { ...offer, quote: { ...offer.quote, source, reviewed: false, answered: undefined } };
+     const updated = updateListing(item, { ...next, offer: edited });
+     return { ...updated, history: item.history };
+   });
+diff --git a/frontend/src/garage/review.ts b/frontend/src/garage/review.ts
+index 68cbc02..7947ca3 100644
+--- a/frontend/src/garage/review.ts
++++ b/frontend/src/garage/review.ts
+@@ -9,6 +9,7 @@ const signed = z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/).nullable();
+ const issue = z.object({
+   input: z.literal("expires_on").nullish(),
+   code: z.string(), detail: z.string(), request: z.string().nullable(), excerpts: z.array(z.string()).optional(),
++  wording: z.string().nullish(),
+   topic: z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
+     "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film"]).nullish(),
+ });
+diff --git a/frontend/src/shopping/PriceReview.tsx b/frontend/src/shopping/PriceReview.tsx
+index 354d4c1..cf92b8e 100644
+--- a/frontend/src/shopping/PriceReview.tsx
++++ b/frontend/src/shopping/PriceReview.tsx
+@@ -9,7 +9,7 @@ import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
+ import { Alert, Modal, money } from "../garage/ui";
+ import { useCalendarDay } from "../garage/useCalendarDay";
+ import type { Save } from "./connector";
+-import { checkEdits, correctable, decide, keepPrice, omissionNotice, unfiledCharges, type Reading } from "./review";
++import { checkEdits, correctable, decide, keepPrice, omissionNotice, unfiledCharges, wordQuestions, type Reading, type WordQuestion } from "./review";
+ import { EarlierTerms } from "./ReplyEvidence";
+ import type { Thread } from "./schema";
+ import { useMailTask } from "./tasks";
+@@ -48,6 +48,8 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
+   const [checked, confirm] = useState(false);
+   const [editing, edit] = useState(correct);
+   const [draft, setDraft] = useState(original.quote);
++  const [questions, ask] = useState<WordQuestion[]>([]);
++  const [answered, answer] = useState<string[]>([]);
+   const [reading, setReading] = useState(original);
+   const [revision] = useState(plan.revision);
+   const { busy, error, run, setError } = useMailTask();
+@@ -93,7 +95,8 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
+       event.preventDefault();
+       if (busy || stale) return;
+       void run(async () => {
+-        const next = await checkEdits(plan, thread, original, draft);
++        const next = await checkEdits(plan, thread, original, draft, answered);
++        ask((list) => [...list, ...wordQuestions(plan, thread, next).filter((q) => !list.some((old) => old.code === q.code))]);
+         setReading(next);
+         confirm(false);
+         if (decide(plan, thread, next).kind === "review") edit(false);
+@@ -113,9 +116,17 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
+       <div tabIndex={-1} ref={feedback} className="stack">
+         {warning}
+         {error && <Alert>{error}</Alert>}
+-        {issues && !stale && <>
++        {!!questions.length && !stale && <section className="stack" aria-label="Questions about the reply">
++          <strong>Read these lines before you use the price</strong>
++          {questions.map((q) => <label className="check-field" key={q.code}>
++            <input type="checkbox" checked={answered.includes(q.code)} onChange={(e) =>
++              answer(e.target.checked ? [...answered, q.code] : answered.filter((code) => code !== q.code))}/>
++            <span>{q.ask}{q.text && <blockquote className="quote-text">{q.text}</blockquote>} I read this. The price still holds for a cash purchase.</span>
++          </label>)}
++        </section>}
++        {issues && !stale && reading.check.issues.some((issue) => !issue.wording && issue.code !== "review") && <>
+           <strong>Last check · {result.title}</strong>
+-          <ReviewIssues check={reading.check}/>
++          <ReviewIssues check={{ ...reading.check, issues: reading.check.issues.filter((issue) => !issue.wording) }}/>
+         </>}
+       </div>
+     </form>
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 2446e41..7182214 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -24,6 +24,8 @@ export type Reading = {
+   id: string; quote: Quote; check: Check; reference: string; day: string;
+   section?: boolean; ai?: boolean; omitted?: OmittedField[];
+   confirmation?: Confirmation;
++  // The buyer typed these figures. Wording rules may ask, but not refuse.
++  typed?: boolean; answered?: string[];
+ };
+ export type Decision = {
+   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
+@@ -104,13 +106,13 @@ async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal)
+ // specific statement of withdrawal, not every use of the word "sold".
+ // "The car is sold with two keys" describes the offer. "… sold with two keys yesterday" or "… to another buyer" says that it is gone.
+ const sold = String.raw`sold\b(?! as[ -]is| separately\b|(?:(?<=\bis sold)(?: with| new| at (?:the|this|that) price| subject to prior)|(?<=\bwas sold) new)\b(?![^.!?\n]*\b(?:to (?:another|someone|somebody|a (?:customer|buyer|family|couple|gentleman|lady|local))|yesterday|today|tonight|this (?:morning|afternoon|evening|week)|last (?:night|week)|earlier|just now|ago|deposit)\b))`;
+-const withdrawal = new RegExp(String.raw`\b(?:${sold}|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b`, "i");
+-const soldCar = new RegExp(String.raw`\b(?<!\bother )(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}${sold}`, "i");
+-const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
+-const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
++export const withdrawal = new RegExp(String.raw`\b(?:${sold}|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b`, "i");
++export const soldCar = new RegExp(String.raw`\b(?<!\bother )(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}${sold}`, "i");
++export const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
++export const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
+ // Everyday phrases that ask the buyer for nothing. Blank them first, so a real request in the same mail still counts.
+ const harmless = /\b(?:my|our) (?:\w+ ){0,2}(?:cell|phone|address|card)\b|(?<!\b(?:your|copy of|photo of|the) )\btitle(?:,| and| &) (?:and )?licen[cs]e\b|(?<!\byour )\blicen[cs]e (?:plates?|fees?)\b|\b(?:do(?:es)? not|don't|doesn't|won't|will not|no need to) (?:need|require) (?:you to |a |an |any |your ){0,3}(?:credit (?:check|application|pull)|deposit)\b|\bclick here to (?:unsubscribe|opt out|stop)|\b(?:you need|(?:we|i)(?:'ll| will| can)? (?:send|text|give) you|want me to (?:send|text|give) you) the address\b/gi;
+-const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;
++export const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;
+ 
+ // Every figure was read and adds up. Ask only what is still open.
+ const open: Record<string, string> = {
+@@ -183,6 +185,46 @@ export function omissionNotice(reading: Reading) {
+     ". Check the original reply and confirm the purchase conditions again.";
+ }
+ 
++export type WordQuestion = { code: string; ask: string; text?: string };
++
++// Everything a word or number pattern noticed in the reply, as a question
++// beside the dealer's own sentence. The buyer reads and answers.
++export function wordQuestions(plan: Plan, thread: Thread, reading: Reading): WordQuestion[] {
++  const { quote, check } = reading;
++  const source = quote.source, words = source.replaceAll("’", "'");
++  const key = referenceKey(thread.reference);
++  // Every sentence of the kind, not only the first one: one tick answers for all of them.
++  const lines = (pattern: RegExp, text: string) => [...text.matchAll(new RegExp(pattern.source, "gi"))]
++    .map((m) => around(source, m.index, m[0].length));
++  const joined = (items: string[]) => [...new Set(items)].join(" / ") || undefined;
++  const list: WordQuestion[] = [];
++  const add = (code: string, ask: string, text?: string) => { list.push({ code, ask, text }); };
++  if (!namesStock(source, key)) add("not_named", "The reply doesn’t name stock " + key + ". Is it about this car?");
++  const car = matchingCar(plan, thread);
++  const other = car && differentCar(plan, car, source, reading.reference) ? mentionedReferences(source).filter((id) => id !== key) : [];
++  if (other.length) add("other_id", "The reply also names " + other.join(" and ") + ". Is that the same car?");
++  const gone = lines(soldCar, source);
++  if (gone.length) add("sold", "Is this car still for sale?", joined(gone));
++  const ask = joined([...lines(personal, words), ...lines(commitment, words)]);
++  if (ask || check.deposit_request) add("commitment", "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
++    ask ?? check.deposit_request!);
++  const places = [...source.matchAll(registration)].filter((m) => m[1] !== mailbox(plan).zip);
++  if (places.length) add("zip", "This names another ZIP code. Is the tax for " + mailbox(plan).zip + "?",
++    joined(places.map((m) => around(source, m.index, m[0].length))));
++  const named = otherVehicle(source, thread.vehicle);
++  if (named) add("model", "The dealer’s text names a " + named + ". Is the price for your " + thread.vehicle + "?");
++  const mail = pending(thread), letter = mail?.fileReview?.text && quote.claimed_otd && otherTotal(coverText(mail), quote.claimed_otd, mail.fileReview!.text);
++  if (letter) add("cover", "The email names " + letter + " and the file " + money(quote.claimed_otd!) + ". Is the total you entered the current one?");
++  for (const issue of check.issues) if (issue.wording) add(issue.wording, issue.detail, issue.excerpts?.join(" / "));
++  return list.filter((item) => !reading.answered?.includes(item.code));
++}
++
++function around(source: string, start: number, length: number) {
++  const from = Math.max(source.lastIndexOf("\n", start - 1), source.lastIndexOf(". ", start - 1) + 1) + 1;
++  const ends = ["\n", ". ", "! ", "? "].map((s) => source.indexOf(s, start + length)).filter((n) => n >= 0);
++  return source.slice(Math.max(0, from), Math.min(source.length, ...ends) + 1).trim();
++}
++
+ // "We're at 31,400 out the door now, sheet attached." The letter around a file names another figure of the size of the price.
+ export function otherTotal(cover: string, total: string, sheet = "") {
+   const own = Number(total);
+@@ -232,6 +274,17 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   const other = otherConversation(box, thread);
+   if (other) return hold("Check the stock number",
+     "A reply from " + other.dealer + " mentions this car. Check both conversations before continuing.");
++  if (reading.typed) {
++    if (uncheckedMail(box)) return hold("Check the remaining mail", "Later replies can change this price. Finish checking your inbox first.");
++    if (concerns(box, thread).length) return hold("Review held mail", "Check the address and the newest terms first.");
++    if (versionsPending(mail) || filesPending(mail)) return hold("Check the original email", "Check both versions and all attachments first.");
++    if (needsEarlierCheck(thread)) return hold("Check earlier replies", "Another message may change the terms.");
++    const open = wordQuestions(plan, thread, reading);
++    if (open.length) return { kind: "correction", title: "Answer the questions about the reply", reason: open.map((q) => q.ask).join(" ") };
++    if (needsOnlyReview({ ...car.offer, quote }, check)) return { kind: "review", title: "Ready for your review",
++      reason: "The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing." };
++    return { kind: "correction", title: "Check your figures", reason: check.issues[0]?.detail ?? "Check the figures again." };
++  }
+   if (differentCar(plan, car, quote.source, reading.reference)) {
+     return hold("Check the car", "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.");
+   }
+@@ -355,17 +408,15 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   };
+ }
+ 
++// The buyer can always enter the figures. Only the state of the mailbox and
++// the conversation closes the form, never a word in the reply.
+ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
+-  if (reading.confirmation) return false;
+   const mail = pending(thread);
+-  if (!mail || reading.check.issues.some((issue) =>
+-    ["expired", "not_started", "history", "identity", "unconfirmed", "currency", "split_amount"].includes(issue.code))) return false;
+-  const body = replyBody(mail, reading.section, thread);
+-  const car = matchingCar(plan, thread);
+-  if (!body || !car || !mail.carCheckedAt && !knownReferences(car).some((id) => namesStock(body, id))) return false;
+-  const { kind } = decide(plan, thread, reading);
+-  return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||
+-    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length);
++  const box = mailbox(plan);
++  return !reading.confirmation && !!mail && mail.id === reading.id && !!matchingCar(plan, thread) && !thread.withdrawn &&
++    reading.day === new Date().toISOString().slice(0, 10) && !separatePrices(mail) && !versionsPending(mail) && !filesPending(mail) &&
++    reading.quote.source === evidence(mail, reading.section, thread) && reading.check.id === thread.listingId &&
++    !otherConversation(box, thread) && !uncheckedMail(box) && !concerns(box, thread).length && !needsEarlierCheck(thread);
+ }
+ 
+ // Only propose an amount that starts on a different source line from
+@@ -403,12 +454,15 @@ export function unfiledCharges({ check, quote }: Reading, current = quote.charge
+   });
+ }
+ 
+-export async function checkEdits(plan: Plan, thread: Thread, original: Reading, draft: Quote) {
++// Only the kinds that depend on the meaning of a sentence. An amount is never answered away.
++const serverCodes = new Set(["partial_total", "conditional", "finance_terms", "tax", "products", "identity", "currency", "history", "unconfirmed", "written_dates"]);
++export async function checkEdits(plan: Plan, thread: Thread, original: Reading, draft: Quote, answered: string[] = []) {
+   if (!correctable(plan, thread, original)) throw new Error("Reopen the latest reply to check your edits.");
+   // No source, identity or approval fields can be supplied by the editor.
+-  const quote = quoteSchema.safeParse({ ...draft, reviewed: false, source: original.quote.source });
++  const quote = quoteSchema.safeParse({ ...draft, reviewed: false, source: original.quote.source,
++    answered: answered.filter((code) => serverCodes.has(code)) });
+   if (!quote.success) throw new Error("Check each item name, date and dollar amount.");
+-  return { ...original, omitted: undefined, ...await checkFigures(thread, quote.data) };
++  return { ...original, omitted: undefined, typed: true, answered, ...await checkFigures(thread, quote.data) };
+ }
+ 
+ 

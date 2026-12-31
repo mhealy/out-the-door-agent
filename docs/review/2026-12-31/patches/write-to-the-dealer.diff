@@ -1,0 +1,165 @@
+diff --git a/frontend/src/shopping/Composer.tsx b/frontend/src/shopping/Composer.tsx
+index ee1f6f1..a139223 100644
+--- a/frontend/src/shopping/Composer.tsx
++++ b/frontend/src/shopping/Composer.tsx
+@@ -14,7 +14,7 @@ import { alreadyAsked, draftFor, garageQuote, logOutgoing, mailbox, now, recordD
+ 
+ type Props = {
+   plan: Plan; thread: Thread; question?: string; save: Save;
+-  api?: PrivateMailbox; canSend: boolean; close: () => void; notice: (text: string) => void;
++  blank?: boolean; api?: PrivateMailbox; canSend: boolean; close: () => void; notice: (text: string) => void;
+   series?: { label: string; day: string; revision: number; complete: (saved: Plan, submitted: boolean) => void };
+ };
+ 
+@@ -42,7 +42,7 @@ function Envelope({ plan, thread, draft }: { plan: Plan; thread: Thread; draft:
+   </div>;
+ }
+ 
+-export function Composer({ plan, thread, question, save, api, canSend, close, notice, series }: Props) {
++export function Composer({ plan, thread, question, blank, save, api, canSend, close, notice, series }: Props) {
+   const box = mailbox(plan);
+   const id = thread.listingId;
+   const day = useCalendarDay("utc");
+@@ -51,7 +51,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+     const prior = alreadyAsked(thread, draft.body);
+     return {
+       day: series?.day ?? day, revision: series?.revision ?? plan.revision, prior,
+-      draft: prior && !thread.draft ? { ...draft, body: "" } : draft,
++      draft: (prior || blank) && !thread.draft ? { ...draft, body: "" } : draft,
+     };
+   });
+   const [draft, edit] = useState(initial.draft);
+diff --git a/frontend/src/shopping/Conversation.tsx b/frontend/src/shopping/Conversation.tsx
+index b44f509..30a9c68 100644
+--- a/frontend/src/shopping/Conversation.tsx
++++ b/frontend/src/shopping/Conversation.tsx
+@@ -239,7 +239,7 @@ export function Conversation(props: Props) {
+     {affected.map((other) => <b key={other.listingId}>{other.dealer} · {other.reference}</b>)}
+     <p>A reply here mentions another car. Verify which car it’s about and save changes to the right offer first.</p>
+   </div> : null;
+-  const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
++  const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify" || !!result?.write);
+   const current = matchingCar(plan, thread);
+   const wait = props.busy || busy;
+   const [proof, setProof] = useState<Reading>();
+@@ -253,6 +253,7 @@ export function Conversation(props: Props) {
+   const asked = !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
+     alreadyAsked(thread, draftFor(plan, id, question).body);
+   function composeLabel() {
++    if (result?.write && !result.question || !mail && awaiting(thread)) return "Write to this dealer";
+     if (asked) return "Write a new question";
+     if (timing) return "Review deadline question";
+     if (saved?.tax) return "Review tax question";
+@@ -376,6 +377,7 @@ export function Conversation(props: Props) {
+         <h3>Waiting for the dealer</h3>
+         <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
+           {box.mode === "connected" ? "Check mail for a reply." : "Paste the reply or add a saved email when it arrives."}</p>
++        {compose}
+       </section> : <section className="mail-focus stack">
+         <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
+         <h3>Get a written cash price</h3>
+@@ -404,7 +406,7 @@ export function Conversation(props: Props) {
+     {documents && <FileReview {...props} original={documents} close={close}
+       exit={{ dialog: true, label: "Back to email", back: close }}/>}
+     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
+-      question={question} api={api} canSend={props.canSend}/>}
++      question={question} blank={!!result?.write && !result.question} api={api} canSend={props.canSend}/>}
+     {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
+     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
+       <div className="modal-body stack">
+diff --git a/frontend/src/shopping/attention.ts b/frontend/src/shopping/attention.ts
+index 83975df..6e6e4a5 100644
+--- a/frontend/src/shopping/attention.ts
++++ b/frontend/src/shopping/attention.ts
+@@ -132,7 +132,7 @@ export function draftQueue(plan: Plan, readings: (Reading | undefined)[]): Draft
+   if (uncheckedMail(box) || box.threads.some(unresolved)) return [];
+   return box.threads.flatMap((thread): DraftItem[] => {
+     const { listingId } = thread;
+-    if (sendBlock(plan, thread)) return [];
++    if (sendBlock(plan, thread) || awaiting(thread)) return [];
+     const message = latest(thread);
+     if (!message) return garageQuote(plan, thread) ? [] : [{ listingId, source: null }];
+     if (message.decision !== "pending") return [];
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 9d326ed..9ad4dab 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -24,7 +24,7 @@ export type Reading = {
+ };
+ export type Decision = {
+   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
+-  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string;
++  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string; write?: boolean;
+ };
+ 
+ export { newestSection } from "./versions";
+@@ -198,14 +198,15 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   };
+   const words = quote.source.replaceAll("’", "'");
+   if (personal.test(words) || commitment.test(words) || check.deposit_request) {
+-    return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
++    return { ...hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared."), write: true };
+   }
+   if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
+     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
+   }
+   if ([...quote.source.matchAll(registration)]
+     .some((m) => m[1] !== box.zip)) {
+-    return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.");
++    return { ...hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing."), write: true,
++      question: "Please send the itemized cash out-the-door price for stock " + key + " for registration in ZIP " + box.zip + "." };
+   }
+   if (codes.includes("split_amount")) return hold("Check the original amount", mail.fileReview
+     ? "Some digits are separated. Recheck attachments and correct the full amount against the original file."
+diff --git a/frontend/src/shopping/workflow.ts b/frontend/src/shopping/workflow.ts
+index 8015ca7..09a5ed4 100644
+--- a/frontend/src/shopping/workflow.ts
++++ b/frontend/src/shopping/workflow.ts
+@@ -27,6 +27,13 @@ export const submitted = (thread: Thread) => thread.outgoing.filter((item) =>
+ const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
+ export const declined = (thread: Thread) => thread.skipped === (sourceId(thread) ?? "initial");
+ export const awaiting = (thread: Thread) => submitted(thread).some((item) => item.source === sourceId(thread));
++// A reply the buyer set aside is still an answer. One more letter may answer it.
++// A mail that was there before the last letter is no answer to it.
++const nextSource = (thread: Thread) => {
++  const newest = thread.messages[0], last = submitted(thread)[0];
++  return awaiting(thread) && newest && last && newest.receivedAt > last.at ? newest.id : sourceId(thread);
++};
++const waiting = (thread: Thread) => submitted(thread).some((item) => item.source === nextSource(thread));
+ export const actionableHolds = (box: Shopping) => box.held.filter((item) => !item.dismissed);
+ export const concerns = (box: Shopping, thread: Thread) => actionableHolds(box).filter((item) =>
+   relatedMail(item.message, thread) || ["bounce", "unreadable"].includes(item.reason));
+@@ -406,7 +413,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
+   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
+   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
+   if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";
+-  if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
++  if (waiting(thread)) return "Waiting for a new reply from this dealer.";
+   if (declined(thread)) return "You set this draft aside.";
+   return "";
+ }
+@@ -421,13 +428,13 @@ export function alreadyAsked(thread: Thread, body: string) {
+ 
+ export function draftFor(plan: Plan, id: string, question?: string): Draft {
+   const thread = getThread(plan, id);
+-  const source = sourceId(thread);
++  const source = nextSource(thread);
+   if (thread.draft && thread.draft.source === source) return thread.draft;
+   return suggestedDraft(thread, mailbox(plan).zip, question, !!garageQuote(plan, thread));
+ }
+ 
+ export function suggestedDraft(thread: Thread, zip: string, question?: string, fromGarage = false): Draft {
+-  const source = sourceId(thread);
++  const source = nextSource(thread);
+   const reference = thread.reference;
+   const initial = "Is stock " + reference + " still available? Please send a written cash out-the-door quote for registration in " + zip +
+     ".\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. " +
+@@ -446,7 +453,7 @@ function assertCurrent(plan: Plan, id: string, draft: Draft) {
+   const thread = getThread(plan, id);
+   const reason = sendBlock(plan, thread);
+   if (reason) throw new Error(reason);
+-  if (draft.source !== sourceId(thread)) throw new Error("A newer reply arrived. Review it before continuing.");
++  if (draft.source !== nextSource(thread)) throw new Error("A newer reply arrived. Review it before continuing.");
+   if (!draftSchema.safeParse(draft).success) throw new Error("Use a short subject and plain text without hidden characters.");
+   return thread;
+ }

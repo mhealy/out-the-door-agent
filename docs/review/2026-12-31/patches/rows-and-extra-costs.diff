@@ -1,0 +1,458 @@
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index c05b3b8..facef37 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -179,6 +179,13 @@ def _unassigned(
+             )
+         )
+     )
++    if quote.claimed_otd is not None:
++        items += sorted(
++            (hit.start, hit.text, value)
++            for (group, value), hits in source.amounts.items()
++            if group == "due" and value > quote.claimed_otd
++            for hit in hits
++        )
+     if not items:
+         return None
+     excerpts = []
+@@ -461,6 +468,11 @@ def _check(
+                     (c.name, fragment)
+                     for c, fragment in source.charges
+                     if c.kind == "government"
++                ]
++                or [
++                    (c.name, c.name)
++                    for c in quote.charges
++                    if c.kind == "government" and c.amount
+                 ],
+             )
+         )
+@@ -469,7 +481,7 @@ def _check(
+             "government",
+             "Government charges are listed, but sales tax isn’t accounted for.",
+             "Does this total include all sales and use tax for my address? Please show the amount or confirm why none is due.",
+-            [uncovered],
++            [uncovered] if uncovered in quote.source else [],
+             topic="tax",
+         )
+     evidence = amount_evidence(quote, source)
+diff --git a/backend/app/services/quote_arithmetic.py b/backend/app/services/quote_arithmetic.py
+index e7eb6dd..60434bd 100644
+--- a/backend/app/services/quote_arithmetic.py
++++ b/backend/app/services/quote_arithmetic.py
+@@ -34,9 +34,14 @@ _PRICE = re.compile(
+     r"(?:(?:net |agreed |cash )?(?:sale|sales|selling|vehicle|purchase|unit|car) price|"
+     r"(?:cash )?price of (?:the )?(?:unit|(?:motor )?vehicle|car)|price|your price|agreed value|cash price)"
+ )
++_COVERS = (
++    r"(?:(?:sales |all )?tax(?:es)?|ttl|title|tags?|plates?|registration|license|"
++    r"(?:all |dealer |government |doc )?fees)"
++)
++_WITH_COSTS = rf"(?: (?:with|including|incl\.?|w/) {_COVERS}(?:(?:,|,? and| ?&) ?{_COVERS}){{0,5}})?"
+ _TOTAL = re.compile(
+     r"(?:(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
+-    r"grand total|total (?:cash )?(?:delivered )?price|total)"
++    r"grand total|total (?:cash )?(?:delivered )?price|total)" + _WITH_COSTS
+ )
+ _PARTIAL = re.compile(
+     r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total|"
+@@ -212,6 +217,24 @@ def _cell_label(text: str, start: int) -> str:
+     return match["label"].casefold()
+ 
+ 
++_STATE = (
++    r"(?:a[klrz]|c[aot]|d[ce]|fl|ga|hi|i[adln]|k[sy]|la|m[adeinost]|n[cdehjmvy]|o[hkr]|"
++    r"pa|ri|s[cd]|t[nx]|ut|v[at]|w[aivy])"
++)
++_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z.]*"
++# A postal code, a year or a day after a charge word is not an amount.
++_PLACE_OR_DATE = re.compile(
++    rf"(?:\bzip(?: code)?:?|, ?{_STATE}|\b(?:registration|registered|tax(?:es)?|title)\b[a-z ,&]{{0,30}} (?:in|for)) \d{{5}}$|"
++    rf"\b(?:through|until|since|for|in|by)(?: {_MONTH})? (?:19|20)\d{{2}}$|\b(?:by|on|after|before) {_MONTH} \d{{1,2}}$"
++)
++
++# "Phoenix AZ 85004" without a comma. The capital letters matter: "price or 28500" is no place.
++_CITY = re.compile(
++    r"\b[A-Z][A-Za-z.' -]{2,30} (?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|"
++    r"N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]) $"
++)
++
++
+ def printed_role(text: str, start: int) -> str | None:
+     """Restrict misassignment without inferring that a total is all-inclusive."""
+     raw = _cell_label(text, start)
+@@ -222,6 +245,12 @@ def printed_role(text: str, start: int) -> str | None:
+         return "claimed_otd"
+     if _PARTIAL.fullmatch(label):
+         return "partial"
++    number = re.match(r"\d+", text[start : start + 12])
++    if number and (
++        _PLACE_OR_DATE.search(raw.rstrip() + " " + number[0])
++        or len(number[0]) == 5 and _CITY.search(text[max(0, start - 40) : start])
++    ):
++        return None
+     if _possible_fee(raw):
+         return "charge"
+     return None
+@@ -319,19 +348,41 @@ _CHARGE_LABEL = re.compile(
+ )
+ 
+ 
++# "Dealer fees:" above "Doc fee $225" is a heading, not an empty cell.
++_HEADINGS = (
++    (r"fees", _CHARGE),
++    (r"dealer fees", re.compile(r"\b(?:doc|documentation|document|dealer|processing|admin)\b")),
++    (
++        r"(?:(?:government|state|local|county|dmv) )+fees",
++        re.compile(r"\b(?:tax|taxes|tavt|title|registration|reg|license|plates?|tags?|dmv|permit)\b"),
++    ),
++)
++
++
++def _heading(words: str, following: str) -> bool:
++    row = _RIGHT.fullmatch(following) or _LEFT.fullmatch(following)
++    return bool(row) and any(
++        re.fullmatch(name, words) and rows.search(row["label"].casefold())
++        for name, rows in _HEADINGS
++    )
++
++
+ def unpriced_rows(source: str) -> list[str]:
+     """An isolated fee label can be the only trace of a lost invoice cell."""
+     missing = []
+-    for _, text in _physical_rows(source):
++    lines = [text for _, text in _physical_rows(source)]
++    for index, text in enumerate(lines):
+         if len(text) > 90 or "\n" in text:
+             continue
+-        label = _NUMBERED.sub("", text).rstrip(" .·…:=-–—").casefold()
++        label = _NUMBERED.sub("", text).rstrip(" .·…:=|-–—").casefold()
+         words = " ".join(label.split())
+         if (
+             _CHARGE_LABEL.fullmatch(words)
+             or _ITEM.fullmatch(words)
+             or _TIMED_TAG.fullmatch(label)
+         ):
++            if _heading(words, "".join(lines[index + 1 : index + 2])):
++                continue
+             missing.append(text)
+             if len(missing) == 3:
+                 break
+@@ -412,9 +463,29 @@ def non_price_positions(text: str) -> set[int]:
+     return positions
+ 
+ 
++# A whole row that says only where the car will be registered.
++_LOCATION = re.compile(
++    r"(?:(?:stock|stk)(?: no\.?)?[ #:]+(?=[a-z-]*\d)[a-z0-9-]{1,24}[.,;]? )?(?:for )?"
++    r"(?:(?:registration|registered|registering)(?: (?:in|for)| (?:location|address))?|"
++    r"(?:sales |title and )?tax(?:es)?(?: (?:based on|for|in))?|title(?: and registration)?(?: (?:in|for))?):?"
++    rf"(?:(?<=in)|(?<=for)|(?<=in:)|(?<=for:)| [a-z][a-z .'-]{{1,30}}, ?{_STATE}| zip(?: code)?:?) \d{{5}}(?:-\d{{4}})?\.?",
++    re.IGNORECASE,
++)
++
++
++# The subject of the letter the buyer sent. A reply repeats it.
++_OWN_SUBJECT = re.compile(
++    r"(?:(?:re|fwd?): ?)*written cash price · [\w-]{1,40}", re.IGNORECASE
++)
++
++
+ def _metadata(text: str) -> bool:
++    if len(text) <= 120 and _LOCATION.fullmatch(" ".join(text.split())):
++        return True
+     if len(text) <= 220:
+         header = " ".join(text.split())
++        if _OWN_SUBJECT.fullmatch(header):
++            return True
+         if _DATED_RECORD.fullmatch(header) or _ODOMETER.fullmatch(header):
+             return True
+         if _STREET_ADDRESS.fullmatch(header):
+diff --git a/backend/app/services/quote_coverage.py b/backend/app/services/quote_coverage.py
+index 0d8fc89..7c3ac66 100644
+--- a/backend/app/services/quote_coverage.py
++++ b/backend/app/services/quote_coverage.py
+@@ -25,7 +25,7 @@ TAX_CHARGE = (
+ GOVERNMENT_RATE = (
+     r"(?: \((?:hut|tavt)\))?"
+     rf"(?: \( *\d{{1,2}}(?:\.\d{{1,5}})? *%,? {_PLACE} *\)"
+-    r"|,? *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
++    r"|,? *(?:@ *|at |\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
+ )
+ # Keep an amount and any local exclusion together, even when a percentage,
+ # punctuation or explicit jurisdiction separates the tax label and amount.
+@@ -142,6 +142,12 @@ _PERCENT_CHARGE = re.compile(
+     rf"{_CHARGE} (?:is |at ){_PERCENT} of (?:the )?(?:price|total))(?!\w)",
+     re.IGNORECASE,
+ )
++# "Out the door $30,315, but registration is extra" is one clause.
++_JOINED = re.compile(r"\d,? (?:and|but|with|though|-)(?: the)? $", re.IGNORECASE)
++_CAR_ONLY = re.compile(
++    r"\b(?:(?:selling|sales?|vehicle|car|internet|purchase) price|msrp)[ :=-]*(?:is |of )?\$? ?[\d,.]+,? [a-z-]+(?: the)? $",
++    re.IGNORECASE,
++)
+ _DENIAL = re.compile(
+     r"\b(?:no|not|without|no additional|no extra|optional) $", re.IGNORECASE
+ )
+@@ -196,6 +202,7 @@ def coverage_questions(
+                 pattern is _EXCLUDED
+                 and not source.at_clause_start(match.start())
+                 and not _NOTICE.search(prefix)
++                and not (_JOINED.search(prefix) and not _CAR_ONLY.search(prefix))
+             ):
+                 continue
+             if _DENIAL.search(prefix):
+diff --git a/backend/app/services/quote_fragments.py b/backend/app/services/quote_fragments.py
+index 12ca428..5f433c5 100644
+--- a/backend/app/services/quote_fragments.py
++++ b/backend/app/services/quote_fragments.py
+@@ -10,7 +10,11 @@ from app.services.quote_excerpts import excerpt_at
+ # for a dealer's price, even after manual edits or a model suggestion.
+ _WHOLE = r"(?:[0-9]{1,3}(?:,[0-9]{3}){1,2}|[0-9]{1,8})"
+ _GROUP_BREAK = r"(?:\s{0,8},\s{1,8}|\s{1,8},\s{0,8}|[^\S\r\n]{1,8})"
+-_CENTS_BREAK = r"(?:\s{0,8}\.\s{1,8}|\s{1,8}\.\s{0,8})"
++# "$30,500. 2 keys included" and "ZIP 85004.\n1. Selling price" are a full
++# stop and a new sentence or list item, not separated cents.
++_CENTS_BREAK = (
++    r"(?:\s{0,8}\.\s{1,8}(?![0-9][^\S\r\n]+[A-Za-z]|[0-9]{1,2}[.)]\s)|\s{1,8}\.\s{0,8})"
++)
+ _SPLIT = re.compile(
+     r"(?<![\w$])(?<!\d[.,])(?P<usd>\$\s{0,8})?"
+     rf"(?:[0-9]{{1,3}}{_GROUP_BREAK}[0-9]{{3}}(?:,[0-9]{{3}})?"
+diff --git a/backend/app/services/quote_labels.py b/backend/app/services/quote_labels.py
+index 5d36162..67d13fe 100644
+--- a/backend/app/services/quote_labels.py
++++ b/backend/app/services/quote_labels.py
+@@ -23,7 +23,7 @@ from app.services.quote_products import (
+ 
+ _EXCLUSIONS = re.compile(
+     r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+-    r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
++    r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl|title|registration|tags?|plates?)\b|less\s+(?:title|registration|tags?|plates?)\b|"
+     r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
+     r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"
+     r"(?:less|net of|including|with) (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|cash down)\b|"
+@@ -127,7 +127,14 @@ _DETACHED_NEXT = re.compile(
+     r"^[^\S\r\n]*[\r\n]\s*[$(+-]?\s*\$?\s*[\d,]{1,12}(?:\.\d{1,2})?"
+     r"[\s)*†‡]*?(?=$|[\r\n])"
+ )
++# A row of headings above a row of amounts.
++_MORE_ON_LINE = re.compile(
++    r"[^\S\r\n]*(?:\|[^\S\r\n]*)?[(+-]?(?:\$ ?\d|\d{1,3},\d{3}\b|\d+\.\d{2}\b)"
++)
+ _WRAPPED = re.compile(r"[\r\n]\s*$")
++# "OTD price for 2027 Civic", or a subject line above "2027 Civic".
++_MODEL_YEAR = re.compile(r"(?:19|20)\d{2}")
++_YEAR_NEXT = re.compile(r" (?!plus\b|before\b|with\b|and\b|dollars\b)[A-Za-z]{2,}")
+ _CALENDAR = re.compile(
+     r"(?:\d[-/]|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z.]* \d{1,2},? )$",
+     re.IGNORECASE,
+@@ -146,6 +153,13 @@ _PAYMENT_TIMING = re.compile(
+     re.IGNORECASE,
+ )
+ _TOTAL_QUALIFIER = re.compile(r"\b(?:total|combined|full) $", re.IGNORECASE)
++_MAYBE_TOTAL = {"cash price", "purchase price", "vehicle price", "sale price", "sales price"}
++# "Total with tax, title and registration $30,500" is no registration fee.
++_TOTAL_WITH = re.compile(
++    r"\b(?:total|otd|out[ -]the[ -]door|drive[ -]away|all[ -]in)(?: price| total| amount)?"
++    r" (?:with|including|incl\.?|w/)(?: [a-z,&/]{1,16}){0,8} ?$",
++    re.IGNORECASE,
++)
+ _FEES = ("government", "dealer", "addon")
+ _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
+ 
+@@ -168,7 +182,7 @@ _PREFIX = [
+             + (
+                 r" *(?:[:=•|]| -|[.·]{2,}|…+)? *\(?$"
+                 if kind in _FEES
+-                else r"\s*(?:[:=]|[.·]{2,}|…+)?\s*$"
++                else r"\s*(?:[:=|]| -|[.·]{2,}|…+)?\s*$"
+             ),
+             re.IGNORECASE,
+         ),
+@@ -195,7 +209,9 @@ _SUFFIX = [
+     )
+     for kind, pattern in _MARKERS
+ ]
+-_END_OF_FEE = re.compile(r"^\s*(?:$|[.,;!?|•+]|(?:and|plus|with)\b)", re.IGNORECASE)
++_END_OF_FEE = re.compile(
++    r"^\s*(?:$|[.,;!?|•+=]|(?:and|plus|with|equals)\b|(?:is|comes to) \$?\d)", re.IGNORECASE
++)
+ 
+ # Require a price context. "My trade-in car $4,000" and a bare amount
+ # beside a model name cannot supply the agreed selling price.
+@@ -258,7 +274,16 @@ _SEPARATE_LINE = re.compile(
+     r"you may have\b|\+ free |down payment (?:is )?not (?:needed|required))",
+     re.IGNORECASE,
+ )
+-_ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:[:–—-]|[.·]{2,}|…+)[ \t]*)?")
++_ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:->|[:=|–—-]|[.·]{2,}|…+)[ \t]*)?")
++
++
++# "Less deposit" on the next row is a payment. It leaves no cost out of the total above.
++_PAYMENT_ROW = re.compile(r"[^\S\r\n]*\r?\n\s*\(?(?:less|minus)\b", re.IGNORECASE)
++
++
++def leaves_costs_out(after: str) -> bool:
++    """"$30,315 plus registration" can't be the full price, whatever its label."""
++    return not _PAYMENT_ROW.match(after) and _excluded_total(after)
+ 
+ 
+ def _excluded_total(after: str) -> bool:
+@@ -294,12 +319,25 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+         prefix = before.normal[: match.start()]
+         if match["name"].casefold() == "delivery" and _PAYMENT_TIMING.search(prefix):
+             return excluded
+-        if match["name"].casefold() == "cash price" and _TOTAL_QUALIFIER.search(prefix):
++        if kind in _FEES and _TOTAL_WITH.search(prefix):
++            return Label("unlabeled", "", start, end)
++        if (
++            match["name"].casefold() in _MAYBE_TOTAL
++            and _TOTAL_QUALIFIER.search(prefix)
++        ):
+             # This is a possible total. It must not replace the selling
+             # price, and only the buyer can confirm it covers all costs.
+             return Label("unlabeled", "", start, end)
++        if (
++            kind not in _FEES
++            and _MODEL_YEAR.fullmatch(token[0])
++            and _YEAR_NEXT.match(after)
++        ):
++            return excluded
+         edge = left + before.original_at(match.start())
+-        if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
++        if _WRAPPED.search(text[edge:start]) and (
++            _DETACHED_NEXT.match(after) or _MORE_ON_LINE.match(after)
++        ):
+             return Label("unlabeled", "", start, end)
+         if kind in _FEES:
+             lead = (
+@@ -322,6 +360,12 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+                 match["term"],
+                 lead[0].strip() if lead else None,
+             )
++        # "OTD - $42,500" is a label. "OTD -$42,500" may be a negative amount.
++        # The number in "OTD - $500 rebate" is taken off the price.
++        if before.normal.endswith("-") and (
++            not text[start - 1].isspace() or _NON_PRICE.match(after)
++        ):
++            return Label("unresolved", "", start, end)
+         return Label(kind, match["name"], edge, end)
+ 
+     if token[0].startswith("$") and not _NON_PRICE.match(after):
+diff --git a/backend/app/services/quote_text.py b/backend/app/services/quote_text.py
+index 6991a78..6a717e7 100644
+--- a/backend/app/services/quote_text.py
++++ b/backend/app/services/quote_text.py
+@@ -18,7 +18,7 @@ from app.services.quote_arithmetic import (
+ from app.services.quote_discounts import WrittenDiscount, read_discount
+ from app.services.quote_excerpts import excerpt_at
+ from app.services.quote_fragments import split_amounts
+-from app.services.quote_labels import label_amount
++from app.services.quote_labels import label_amount, leaves_costs_out
+ from app.services.quote_tax import rate_without_charge, tax_calculations
+ from app.services.quote_terms import FinePrint, fine_print
+ from app.services.vehicle_reference import VehicleReferences, find_references
+@@ -55,6 +55,10 @@ def as_decimal(match: re.Match[str]) -> Decimal:
+     return Decimal(match["number"].replace(",", ""))
+ 
+ 
++# "Total due at signing" is not the price. Remember it, so that a higher one is questioned.
++_DUE = re.compile(r"\b(?:due|payable|owed?|on delivery)\b[^\n$]{0,30}$", re.IGNORECASE)
++
++
+ @dataclass(frozen=True, slots=True)
+ class Occurrence:
+     text: str
+@@ -63,8 +67,11 @@ class Occurrence:
+     name: str
+     kind: ChargeKind | None
+     role: str | None = None
++    partial: bool = False
+ 
+     def supports(self, group: str) -> bool:
++        if self.partial and group == "claimed_otd":
++            return False
+         if self.role == "charge":
+             return group in {"government", "dealer", "addon"}
+         return not self.role or self.role == group
+@@ -95,7 +102,10 @@ class SourceFacts:
+     ) -> None:
+         labeled = group != "unlabeled"
+         role = None if labeled else printed_role(token.string, token.start())
+-        hit = Occurrence(token[0], token.start(), labeled, name, kind, role)
++        partial = not labeled and leaves_costs_out(
++            token.string[token.end() : token.end() + 160]
++        )
++        hit = Occurrence(token[0], token.start(), labeled, name, kind, role, partial)
+         self.amounts.setdefault((group, amount), []).append(hit)
+ 
+ 
+@@ -128,6 +138,18 @@ def scan_source(text: str) -> SourceFacts:
+         AMOUNT.finditer(text), _NO_DEALER_FEES.finditer(text), key=lambda t: t.start()
+     )
+     consumed = 0
++    # A tax or fee can't be the largest amount next to the price of the car.
++    sizes = [
++        as_decimal(t)
++        for t in AMOUNT.finditer(text)
++        if t.start() not in facts.identity.positions
++        and t.start() not in excluded
++        and re.search(r"[$,.]", t[0])
++    ]
++    largest = max(sizes, default=Decimal(0))
++    beside_price = largest >= 5000 and any(
++        largest / 2 <= size < largest for size in sizes
++    )
+     for index, token in enumerate(tokens):
+         if (
+             token.start() < consumed
+@@ -169,6 +191,13 @@ def scan_source(text: str) -> SourceFacts:
+         consumed = label.end
+         group = label.group
+         excerpt = text[label.start : label.end]
++        if (
++            label.charge in {"dealer", "government"}
++            and beside_price
++            and amount == largest
++        ):
++            facts.record("unlabeled", amount, token, "", None)
++            continue
+         if label.charge == "addon" or label.conflicting:
+             facts.fine_print.product(
+                 label.name, excerpt_at(text, label.start, label.end)
+@@ -186,6 +215,8 @@ def scan_source(text: str) -> SourceFacts:
+         if group == "excluded":
+             if printed_role(text, token.start()) == "charge":
+                 facts.record("unresolved", amount, token, "", None)
++            elif _DUE.search(text[max(0, token.start() - 60) : token.start()]):
++                facts.record("due", amount, token, "", None)
+             continue
+         # A dash can be a column separator, minus sign or bullet. An
+         # unexplained signed amount is neither a supported credit nor
+@@ -201,7 +232,14 @@ def scan_source(text: str) -> SourceFacts:
+                 r"[-−–—]\s*$", text[max(0, token.start() - 12) : token.start()]
+             )
+         ):
+-            facts.record("unresolved", amount, token, "", None)
++            # A spaced dash after a whole label is a column, as in "Total - $30,500".
++            column = re.search(
++                r"[^\S\r\n][-−–—][^\S\r\n]+$",
++                text[max(0, token.start() - 12) : token.start()],
++            ) and printed_role(text, token.start()) in {"selling_price", "claimed_otd"}
++            facts.record(
++                "unlabeled" if column else "unresolved", amount, token, "", None
++            )
+             continue
+         facts.record(group, amount, token, label.name, label.charge)
+         if group in ("unlabeled", "credit"):
+@@ -260,7 +298,7 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
+         )
+     for alert in facts.fine_print.scope:
+         draft.notes.insert(0, alert.detail)
+-        if alert.code == "split_amount":
++        if alert.code in {"split_amount", "tax_calculation"}:
+             # Other complete figures in the message are still useful.
+             continue
+         quote.claimed_otd = None

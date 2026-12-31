@@ -1,0 +1,1962 @@
+[
+ {
+  "id": "A01",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "29970.71",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A01",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A01",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A01",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A02",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "31179.26",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A02",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A02",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A02",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A03",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36917.92",
+  "price": null,
+  "after": "clarify · This price has conditions · This price depends on special eligibility.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A03",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A03",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A03",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A04",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A05",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "30985.97",
+  "price": "27325",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A05",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A05",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A05",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A06",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A06",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A06",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A06",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A07",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "31118.90",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A07",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A07",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A07",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A08",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A09",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "31186.42",
+  "price": "29117.00",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A09",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A09",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A09",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A10",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A10",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A10",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A10",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A11",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "24717.74",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A11",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A11",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A11",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A12",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A13",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "29894.82",
+  "price": "27375.21",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A13",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A13",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A13",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A14",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A14",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A14",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A14",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A15",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "35372.31",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A15",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A15",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A15",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A16",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A17",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "85004",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A17",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A17",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A17",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A18",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "36325.37",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A18",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A18",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A18",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A19",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": "28857.00",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A19",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A19",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A19",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A20",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A21",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "34775.46",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A21",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A21",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A21",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A22",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "26121.83",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A22",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A22",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A22",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A23",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A23",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A23",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A23",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A24",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A25",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "30216.73",
+  "price": "27896.90",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A25",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A25",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A25",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A26",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "31372.42",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A26",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A26",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A26",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A27",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36251.38",
+  "price": null,
+  "after": "review · Ready for your review · The line items match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A27",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A27",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A27",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A28",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A29",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A29",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A29",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A29",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A30",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A30",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A30",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A30",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A31",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "30418.84",
+  "price": null,
+  "after": "review · Ready for your review · The line items match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A31",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A31",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A31",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A32",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A33",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A33",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A33",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A33",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A34",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The line items match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A34",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A34",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A34",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A35",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A35",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A35",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A35",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A36",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A37",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31761.43",
+  "price": null,
+  "after": "review · Ready for your review · The line items match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A37",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A37",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A37",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A38",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": "29050.27",
+  "after": "clarify · A few details are missing · Check the dealer and government charges. Your worksheet is missing a match for $31,556.97.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A38",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A38",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A38",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A39",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "34744.50",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A39",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A39",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "A39",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "A40",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B01",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "29970.71",
+  "price": "29296.46",
+  "after": "clarify · A few details are missing · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B01",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B01",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B01",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B02",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": "28825.94",
+  "after": "clarify · This price has conditions · This price depends on special eligibility.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B02",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B02",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B02",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B03",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B04",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "33587.57",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B04",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B04",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B04",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B05",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "30985.97",
+  "price": "27325.00",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B05",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B05",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B05",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B06",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B06",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B06",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B06",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B07",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B08",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "27514.62",
+  "price": "25199.48",
+  "after": "clarify · A few details are missing · The worksheet leaves out $338.25. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B08",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B08",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B08",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B09",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "31186.42",
+  "price": "29117.00",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B09",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B09",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B09",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B10",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B10",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B10",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B10",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B11",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B12",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35396.32",
+  "price": "31266.94",
+  "after": "review · Ready for your review · The line items match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B12",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B12",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B12",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B13",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29894.82",
+  "price": null,
+  "after": "clarify · The amounts differ · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B13",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B13",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B13",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B14",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "clarify · A few details are missing · Check the dealer and government charges. Your worksheet is missing a match for $31,176.29.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B14",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B14",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B14",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B15",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B16",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B16",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B16",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B16",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B17",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "29772.92",
+  "price": "27088.50",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B17",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B17",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B17",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B18",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36325.37",
+  "price": "33458.55",
+  "after": "clarify · This price has conditions · This price depends on special eligibility.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B18",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B18",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B18",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B19",
+  "form": "typed between the lines",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B20",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on a trade-in.",
+  "total": null,
+  "price": "24535.08",
+  "after": "clarify · This price has conditions · This price depends on a trade-in.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B20",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B20",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B20",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B21",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": "30084.81",
+  "after": "review · Ready for your review · The line items match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B21",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B21",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B21",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B22",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "26121.83",
+  "price": "23827.71",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B22",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B22",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B22",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B23",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B24",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "37203",
+  "price": null,
+  "after": "clarify · This price has conditions · This price depends on special eligibility.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B24",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B24",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B24",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B25",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "30216.73",
+  "price": "27896.90",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B25",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B25",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B25",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B26",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "31372.42",
+  "price": "29090.03",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B26",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B26",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B26",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B27",
+  "form": "typed between the lines",
+  "end": "withdrawn · This offer may be gone",
+  "reason": "Check the dealer’s words. If this car sold or the price was withdrawn, end contact and retire the price.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B28",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "34992.78",
+  "price": "31908.90",
+  "after": "clarify · This price has conditions · This price depends on special eligibility.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B28",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B28",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B28",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B29",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "clarify · This price has conditions · This price depends on special eligibility.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B29",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B29",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B29",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B30",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "36459.45",
+  "price": null,
+  "after": "clarify · The amounts differ · Line items add up to $35,959.45, a $500.00 difference.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B30",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B30",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B30",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B31",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B32",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "27963.29",
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B32",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B32",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B32",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B33",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34489.58",
+  "price": null,
+  "after": "clarify · A few details are missing · The worksheet leaves out $8.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B33",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B33",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B33",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B34",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "25268.90",
+  "price": null,
+  "after": "review · Ready for your review · The line items match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B34",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B34",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B34",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B35",
+  "form": "typed between the lines",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B36",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B36",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B36",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B36",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B37",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31761.43",
+  "price": "27695.00",
+  "after": "clarify · This price has conditions · This price depends on special eligibility.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B37",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B37",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B37",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B38",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B38",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B38",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B38",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ },
+ {
+  "id": "B39",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B40",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Check the car",
+  "reason": "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.",
+  "total": "36265.42",
+  "price": "32907.00",
+  "after": "no place to type",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B40",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B40",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B40",
+  "form": "iPhone",
+  "end": "not readable · Check the original email. It contains unreadable or hidden characters.",
+  "clicks": []
+ }
+]

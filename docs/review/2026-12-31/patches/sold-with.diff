@@ -1,0 +1,42 @@
+diff --git a/backend/app/services/quote_scope.py b/backend/app/services/quote_scope.py
+index 4a1d973..51a270c 100644
+--- a/backend/app/services/quote_scope.py
++++ b/backend/app/services/quote_scope.py
+@@ -33,10 +33,18 @@ _IDENTIFIER = (
+     r"(?=[a-z0-9_-]{0,39}\d)(?=[a-z0-9_-]{0,39}[a-z])[a-z0-9][a-z0-9_-]{1,39})"
+ )
+ _VEHICLE = r"(?:vehicle|car|truck|unit|suv|van|this one|that one)"
++# "The car is sold with two keys" describes the offer. "It was sold with two keys
++# yesterday" and "It is sold at this price to another buyer" say that it is gone.
++_OFFERED = (
++    r"(?:(?<=\bis sold)(?: with| new| at (?:the|this|that) price| subject to prior)|"
++    r"(?<=\bwas sold) new)\b(?![^.!?\n]*\b(?:to (?:another|someone|somebody|"
++    r"a (?:customer|buyer|family|couple|gentleman|lady|local))|yesterday|today|tonight|"
++    r"this (?:morning|afternoon|evening|week)|last (?:night|week)|earlier|just now|ago|deposit)\b)"
++)
+ _UNAVAILABLE = re.compile(
+-    rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
++    rf"\b(?<!\bother )(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
+     r"(?:(?:is|was|has|just|already|been|now) ){0,4}"
+-    r"(?:sold(?! as[ -]is)|gone|no longer available|out of stock|no longer in stock|"
++    rf"(?:sold(?! as[ -]is| separately\b|{_OFFERED})|gone|no longer available|out of stock|no longer in stock|"
+     r"(?:isn't|not) available(?! (?:if|with|without|unless)))|"
+     r"(?:we|i|they)(?:'ve| have)? (?:just |already )?sold "
+     rf"(?:it|this one|that one|(?:the|this|that|your) {_VEHICLE}|{_IDENTIFIER}))\b",
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 9d326ed..81f3e1f 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -99,8 +99,10 @@ async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal)
+ 
+ // The service owns eligibility. Offer the retirement action only on a
+ // specific statement of withdrawal, not every use of the word "sold".
+-const withdrawal = /\b(?:sold(?! as[ -]is| separately)|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b/i;
+-const soldCar = /\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}sold\b(?! as[ -]is| separately)/i;
++// "The car is sold with two keys" describes the offer. "… sold with two keys yesterday" or "… to another buyer" says that it is gone.
++const sold = String.raw`sold\b(?! as[ -]is| separately\b|(?:(?<=\bis sold)(?: with| new| at (?:the|this|that) price| subject to prior)|(?<=\bwas sold) new)\b(?![^.!?\n]*\b(?:to (?:another|someone|somebody|a (?:customer|buyer|family|couple|gentleman|lady|local))|yesterday|today|tonight|this (?:morning|afternoon|evening|week)|last (?:night|week)|earlier|just now|ago|deposit)\b))`;
++const withdrawal = new RegExp(String.raw`\b(?:${sold}|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b`, "i");
++const soldCar = new RegExp(String.raw`\b(?<!\bother )(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}${sold}`, "i");
+ const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
+ const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
+ const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;

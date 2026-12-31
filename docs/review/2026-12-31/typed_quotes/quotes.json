@@ -1,0 +1,4049 @@
+[
+ {
+  "id": "P01",
+  "set": "complete",
+  "stock": "T70412",
+  "text": "Hi Sam,\n\nHere is the full breakdown on the 2027 RAV4 XLE, stock T70412:\n\nSelling price: $32,715.00\nDoc fee: $199.00\nSales tax: $2,715.41\nTitle and registration: $212.50\nOut the door: $35,841.91\n\nThis is a cash price. No trade-in or dealer financing is required and there are no required add-ons. Good through January 9, 2027.\n\nBest,\nDana",
+  "typed": [
+   {
+    "selling_price": "32715.00",
+    "claimed_otd": "35841.91",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "199.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2715.41"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "212.50"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": "2027-01-09"
+   },
+   {
+    "selling_price": "32715.00",
+    "claimed_otd": "35841.91",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "199.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2715.41"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "212.50"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P02",
+  "set": "complete",
+  "stock": "H8821",
+  "text": "Stock No. H8821   2027 HONDA CR-V EX-L\nCash Price of Vehicle              33,480.00\nDocumentary Fee                        85.00\nSales Tax                           2,433.46\nLicense Fee                           411.00\nRegistration/Transfer/Titling          68.00\nCalifornia Tire Fee                     8.75\nElectronic filing                      37.00\nTotal Cash Price                   36,523.21\nCash sale. No trade-in. No optional products or services purchased.",
+  "typed": [
+   {
+    "selling_price": "33480.00",
+    "claimed_otd": "36523.21",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Documentary Fee",
+      "amount": "85.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales Tax",
+      "amount": "2433.46"
+     },
+     {
+      "kind": "government",
+      "name": "License Fee",
+      "amount": "411.00"
+     },
+     {
+      "kind": "government",
+      "name": "Registration/Transfer/Titling",
+      "amount": "68.00"
+     },
+     {
+      "kind": "government",
+      "name": "California Tire Fee",
+      "amount": "8.75"
+     },
+     {
+      "kind": "dealer",
+      "name": "Electronic filing",
+      "amount": "37.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P03",
+  "set": "complete",
+  "stock": "9917A",
+  "text": "Hey its Marco at Westside Hyundai. The Tucson SEL stk 9917A is $33,218.40 out the door, cash. Thats 30,450 sale price, 150 doc, 2,447.40 tax and 171 tags/title. No addons and you dont have to finance with us. Good til Jan 6 2027",
+  "typed": [
+   {
+    "selling_price": "30450",
+    "claimed_otd": "33218.40",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "doc",
+      "amount": "150"
+     },
+     {
+      "kind": "government",
+      "name": "tax",
+      "amount": "2447.40"
+     },
+     {
+      "kind": "government",
+      "name": "tags/title",
+      "amount": "171"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": "2027-01-06"
+   },
+   {
+    "selling_price": "30450",
+    "claimed_otd": "33218.40",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "doc",
+      "amount": "150"
+     },
+     {
+      "kind": "government",
+      "name": "tax",
+      "amount": "2447.40"
+     },
+     {
+      "kind": "government",
+      "name": "tags/title",
+      "amount": "171"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P04",
+  "set": "complete",
+  "stock": "F31877",
+  "text": "2027 Ford Maverick XLT  Stock F31877\nSales Price               $31,250.00\nDealer Inventory Tax          $66.30\nDocumentary Fee              $150.00\nSales Tax                  $1,953.13\nTitle Fee                     $33.00\nRegistration                  $74.75\nState Inspection              $25.50\nTotal Out The Door        $33,552.68\nCash deal, no trade, no financing required. No dealer add-ons.",
+  "typed": [
+   {
+    "selling_price": "31250.00",
+    "claimed_otd": "33552.68",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Dealer Inventory Tax",
+      "amount": "66.30"
+     },
+     {
+      "kind": "dealer",
+      "name": "Documentary Fee",
+      "amount": "150.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales Tax",
+      "amount": "1953.13"
+     },
+     {
+      "kind": "government",
+      "name": "Title Fee",
+      "amount": "33.00"
+     },
+     {
+      "kind": "government",
+      "name": "Registration",
+      "amount": "74.75"
+     },
+     {
+      "kind": "government",
+      "name": "State Inspection",
+      "amount": "25.50"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P05",
+  "set": "complete",
+  "stock": "K5120",
+  "text": "Good afternoon,\n\nThe numbers on the Sportage LX (stock K5120) are below.\n\nSelling price $27,900.00\nPredelivery service charge $998.00\nElectronic filing fee $199.00\nState sales tax $1,745.82\nCounty surtax $50.00\nTag and title $194.35\nOut-the-door price $31,087.17\n\nNo add-ons are required. The price is the same with or without financing and no trade is needed.\n\nLuis",
+  "typed": [
+   {
+    "selling_price": "27900.00",
+    "claimed_otd": "31087.17",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Predelivery service charge",
+      "amount": "998.00"
+     },
+     {
+      "kind": "dealer",
+      "name": "Electronic filing fee",
+      "amount": "199.00"
+     },
+     {
+      "kind": "government",
+      "name": "State sales tax",
+      "amount": "1745.82"
+     },
+     {
+      "kind": "government",
+      "name": "County surtax",
+      "amount": "50.00"
+     },
+     {
+      "kind": "government",
+      "name": "Tag and title",
+      "amount": "194.35"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P06",
+  "set": "complete",
+  "stock": "S4409",
+  "text": "Subaru Forester Premium, stock # S4409\n\nVehicle price              33,275.00\nDoc fee                       175.00\nSales tax 8.875%            2,968.69\nDMV registration and title    216.75\nNYS tire tax                   12.50\nNYS inspection                 10.00\nOut the door               36,657.94\n\nCash price. Dealer financing and trade-in are not required. No add-ons.",
+  "typed": [
+   {
+    "selling_price": "33275.00",
+    "claimed_otd": "36657.94",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "175.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax 8.875%",
+      "amount": "2968.69"
+     },
+     {
+      "kind": "government",
+      "name": "DMV registration and title",
+      "amount": "216.75"
+     },
+     {
+      "kind": "government",
+      "name": "NYS tire tax",
+      "amount": "12.50"
+     },
+     {
+      "kind": "government",
+      "name": "NYS inspection",
+      "amount": "10.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P07",
+  "set": "complete",
+  "stock": "C20518",
+  "text": "2027 Equinox LT / stock C20518\n\nSale price: $29,840.00\nDealer doc fee: $699.00\nGeorgia TAVT: $2,137.73\nTitle and tag: $162.40\nTotal OTD: $32,839.13\n\nThis is our cash price, no financing or trade required, no dealer add-ons. Valid through 01/08/2027.",
+  "typed": [
+   {
+    "selling_price": "29840.00",
+    "claimed_otd": "32839.13",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Dealer doc fee",
+      "amount": "699.00"
+     },
+     {
+      "kind": "government",
+      "name": "Georgia TAVT",
+      "amount": "2137.73"
+     },
+     {
+      "kind": "government",
+      "name": "Title and tag",
+      "amount": "162.40"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": "2027-01-08"
+   },
+   {
+    "selling_price": "29840.00",
+    "claimed_otd": "32839.13",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Dealer doc fee",
+      "amount": "699.00"
+     },
+     {
+      "kind": "government",
+      "name": "Georgia TAVT",
+      "amount": "2137.73"
+     },
+     {
+      "kind": "government",
+      "name": "Title and tag",
+      "amount": "162.40"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P08",
+  "set": "complete",
+  "stock": "V6603",
+  "text": "Taos SE, stock V6603\n\nPrice                27,150.00\nAdministrative fee      799.00\nHighway use tax         838.47\nTitle                    66.75\nLicense plate            80.28\nTotal price          28,934.50\n\nCash offer. Nothing to finance, no trade-in needed and no add-ons required.",
+  "typed": [
+   {
+    "selling_price": "27150.00",
+    "claimed_otd": "28934.50",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Administrative fee",
+      "amount": "799.00"
+     },
+     {
+      "kind": "government",
+      "name": "Highway use tax",
+      "amount": "838.47"
+     },
+     {
+      "kind": "government",
+      "name": "Title",
+      "amount": "66.75"
+     },
+     {
+      "kind": "government",
+      "name": "License plate",
+      "amount": "80.28"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P09",
+  "set": "complete",
+  "stock": "M7734",
+  "text": "Your quote for the CX-50 Select, stock M7734:\nSelling price - $30,995.00\nDealer documentation - $489.00\nSales tax - $2,515.49\nArizona VLT - $372.61\nTitle and plate - $24.00\nOut the door - $34,396.10\nNo accessories are required. It is a straight cash price, no trade and no dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "30995.00",
+    "claimed_otd": "34396.10",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Dealer documentation",
+      "amount": "489.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2515.49"
+     },
+     {
+      "kind": "government",
+      "name": "Arizona VLT",
+      "amount": "372.61"
+     },
+     {
+      "kind": "government",
+      "name": "Title and plate",
+      "amount": "24.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P10",
+  "set": "complete",
+  "stock": "N1186",
+  "text": "Yes, I can do $31,204.18 out the door on the Rogue SV, stock N1186. That is $28,610 for the car, $289 doc fee, $2,167.43 sales tax and $137.75 title and plates. No required add-ons, no trade or dealer financing required. The offer is good through January 12, 2027.",
+  "typed": [
+   {
+    "selling_price": "28610",
+    "claimed_otd": "31204.18",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "doc fee",
+      "amount": "289"
+     },
+     {
+      "kind": "government",
+      "name": "sales tax",
+      "amount": "2167.43"
+     },
+     {
+      "kind": "government",
+      "name": "title and plates",
+      "amount": "137.75"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": "2027-01-12"
+   },
+   {
+    "selling_price": "28610",
+    "claimed_otd": "31204.18",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "doc fee",
+      "amount": "289"
+     },
+     {
+      "kind": "government",
+      "name": "sales tax",
+      "amount": "2167.43"
+     },
+     {
+      "kind": "government",
+      "name": "title and plates",
+      "amount": "137.75"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P11",
+  "set": "complete",
+  "stock": "B0925",
+  "text": "Quote for stock B0925, 2027 Envista Preferred\nSelling Price: $24,760.00\nDealer processing charge: $800.00\nMaryland excise tax: $1,661.40\nTitle and registration: $229.00\nTotal out the door: $27,450.40\nCash purchase. No add-ons required. No trade-in or dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "24760.00",
+    "claimed_otd": "27450.40",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Dealer processing charge",
+      "amount": "800.00"
+     },
+     {
+      "kind": "government",
+      "name": "Maryland excise tax",
+      "amount": "1661.40"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "229.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "P12",
+  "set": "complete",
+  "stock": "J3392",
+  "text": "Compass Latitude, stock J3392\n\nSelling price              $26,888.00\nDealer handling fee           $699.00\nState tax                     $800.02\nRTD tax                       $303.46\nCity tax                    $1,048.32\nTitle fee                       $7.20\nTemp tag                       $45.72\nOut the door               $29,791.72\n\nCash price. No trade or financing needed. No required add-ons.",
+  "typed": [
+   {
+    "selling_price": "26888.00",
+    "claimed_otd": "29791.72",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Dealer handling fee",
+      "amount": "699.00"
+     },
+     {
+      "kind": "government",
+      "name": "State tax",
+      "amount": "800.02"
+     },
+     {
+      "kind": "government",
+      "name": "RTD tax",
+      "amount": "303.46"
+     },
+     {
+      "kind": "government",
+      "name": "City tax",
+      "amount": "1048.32"
+     },
+     {
+      "kind": "government",
+      "name": "Title fee",
+      "amount": "7.20"
+     },
+     {
+      "kind": "government",
+      "name": "Temp tag",
+      "amount": "45.72"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": ""
+ },
+ {
+  "id": "R01",
+  "set": "complete",
+  "stock": "T70455",
+  "text": "Stock T70455    2027 TOYOTA COROLLA LE\nSelling Price        23,980.00\nDoc Fee                 398.00\nSubtotal             24,378.00\nSales Tax             1,584.57\nTitle & License         226.75\nOut The Door         26,189.32\nCash sale, no trade-in, no add-ons required.",
+  "typed": [
+   {
+    "selling_price": "23980.00",
+    "claimed_otd": "26189.32",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc Fee",
+      "amount": "398.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales Tax",
+      "amount": "1584.57"
+     },
+     {
+      "kind": "government",
+      "name": "Title & License",
+      "amount": "226.75"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "subtotal"
+ },
+ {
+  "id": "R02",
+  "set": "complete",
+  "stock": "L2207",
+  "text": "Lexus UX 300h  stock L2207\nSelling Price          37,420.00\nDoc Fee                   250.00\nTotal Taxable          37,670.00\nSales Tax               3,202.05\nRegistration              235.50\nTotal Out The Door     41,107.55\nTerms: cash. No trade. No dealer add-ons. No financing required.",
+  "typed": [
+   {
+    "selling_price": "37420.00",
+    "claimed_otd": "41107.55",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc Fee",
+      "amount": "250.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales Tax",
+      "amount": "3202.05"
+     },
+     {
+      "kind": "government",
+      "name": "Registration",
+      "amount": "235.50"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "taxable total"
+ },
+ {
+  "id": "R03",
+  "set": "complete",
+  "stock": "G5581",
+  "text": "GMC Terrain Elevation, stock G5581\n\nMSRP                    $33,495.00\nDiscount                 $1,500.00\nSelling price           $31,995.00\nDoc fee                    $358.03\nSales tax                $2,264.71\nLicense and title          $315.77\nOut the door            $34,933.51\n\nCash price, no trade-in or financing required. No required add-ons.",
+  "typed": [
+   {
+    "selling_price": "31995.00",
+    "claimed_otd": "34933.51",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "358.03"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2264.71"
+     },
+     {
+      "kind": "government",
+      "name": "License and title",
+      "amount": "315.77"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "MSRP and discount rows"
+ },
+ {
+  "id": "R04",
+  "set": "complete",
+  "stock": "D1470",
+  "text": "Hornet GT, stock D1470\nSale price       $29,450.00\nDoc fee             $225.00\nSales tax         $2,077.25\nTitle                $33.50\nRegistration        $148.00\nTotal fees        $2,483.75\nOut the door     $31,933.75\nCash. No trade, no dealer financing required, no add-ons.",
+  "typed": [
+   {
+    "selling_price": "29450.00",
+    "claimed_otd": "31933.75",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2077.25"
+     },
+     {
+      "kind": "government",
+      "name": "Title",
+      "amount": "33.50"
+     },
+     {
+      "kind": "government",
+      "name": "Registration",
+      "amount": "148.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "total of the fees"
+ },
+ {
+  "id": "R05",
+  "set": "complete",
+  "stock": "M7790",
+  "text": "Hello,\n\nCX-30 Select, stock M7790:\n\nSelling price: $26,340.00\nDoc fee: $199.00\nSales tax: $1,910.85\nTitle and registration: $191.50\nOut the door: $28,641.35\n\nBalance due at pickup: $28,641.35. We take a cashier's check or a wire. No add-ons required, no dealer financing or trade-in required.",
+  "typed": [
+   {
+    "selling_price": "26340.00",
+    "claimed_otd": "28641.35",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "199.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1910.85"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "191.50"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "same total again as balance at pickup"
+ },
+ {
+  "id": "R06",
+  "set": "complete",
+  "stock": "K5188",
+  "text": "Seltos S, stock K5188\nSelling price             $25,210.00\nDoc fee                      $150.00\nSales tax                  $2,028.80\nTitle and registration       $175.00\nOut the door              $27,563.80\nDeposit received             $500.00\nBalance due at delivery   $27,063.80\nCash purchase, no trade, no add-ons required.",
+  "typed": [
+   {
+    "selling_price": "25210.00",
+    "claimed_otd": "27563.80",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "150.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2028.80"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "175.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "deposit already paid and the balance"
+ },
+ {
+  "id": "R07",
+  "set": "complete",
+  "stock": "S4431",
+  "text": "Hi, good news on the Crosstrek, stock S4431. My manager took it from $27,640 down to $26,990.\n\nSelling price: $26,990.00\nDoc fee: $300.00\nSales tax: $1,978.46\nTitle and registration: $202.00\nOut the door: $29,470.46\n\nCash price, no trade or financing required, no required add-ons. Good through January 10, 2027.",
+  "typed": [
+   {
+    "selling_price": "26990.00",
+    "claimed_otd": "29470.46",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "300.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1978.46"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "202.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": "2027-01-10"
+   },
+   {
+    "selling_price": "26990.00",
+    "claimed_otd": "29470.46",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "300.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1978.46"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "202.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "old price in the greeting"
+ },
+ {
+  "id": "R08",
+  "set": "complete",
+  "stock": "H8850",
+  "text": "HR-V Sport, stock H8850\n\nSelling price: $27,180.00\nDoc fee: $85.00\nSales tax: $2,045.12\nLicense and registration: $405.90\nOut the door: $29,716.02\n\nNo required add-ons. No dealer financing or trade-in required. The car is on the truck, estimated delivery January 14, 2027.",
+  "typed": [
+   {
+    "selling_price": "27180.00",
+    "claimed_otd": "29716.02",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "85.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2045.12"
+     },
+     {
+      "kind": "government",
+      "name": "License and registration",
+      "amount": "405.90"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "delivery date of the car"
+ },
+ {
+  "id": "R09",
+  "set": "complete",
+  "stock": "C20577",
+  "text": "STOCK C20577  2027 CHEVROLET TRAX LS\nSelling Price           21,995.00\nRebate                       0.00\nTrade Allowance              0.00\nTrade Payoff                 0.00\nDoc Fee                    249.00\nSales Tax                1,612.68\nTitle/Registration         158.95\nTotal Out The Door      24,015.63\nCash sale. No required add-ons.",
+  "typed": [
+   {
+    "selling_price": "21995.00",
+    "claimed_otd": "24015.63",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc Fee",
+      "amount": "249.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales Tax",
+      "amount": "1612.68"
+     },
+     {
+      "kind": "government",
+      "name": "Title/Registration",
+      "amount": "158.95"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "empty rebate and trade rows"
+ },
+ {
+  "id": "R10",
+  "set": "complete",
+  "stock": "T70499",
+  "text": "Corolla Cross L, stock T70499\n\nSelling price: $25,660.00\nDoc fee: $199.00\nSales tax: $1,888.90\nTitle and registration: $205.50\nOut the door: $27,953.40\n\nNothing else is required. All-weather mats are $289 if you want them, they are not in the price above. Cash price, no trade or financing required.",
+  "typed": [
+   {
+    "selling_price": "25660.00",
+    "claimed_otd": "27953.40",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "199.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1888.90"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "205.50"
+     },
+     {
+      "kind": "optional",
+      "name": "All-weather mats",
+      "amount": "289"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   },
+   {
+    "selling_price": "25660.00",
+    "claimed_otd": "27953.40",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "199.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1888.90"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "205.50"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "optional offer"
+ },
+ {
+  "id": "R11",
+  "set": "complete",
+  "stock": "N1203",
+  "text": "Kicks SV, stock N1203\n\nSelling price: $23,890.00\nDoc fee: $289.00\nSales tax: $1,772.18\nTitle and registration: $145.00\nOut the door: $26,096.18\n\nYou can pay cash or use your own bank, the price does not change. If you want to finance with us, $0 down for 72 months would be about $438 a month. No add-ons required, no trade needed.",
+  "typed": [
+   {
+    "selling_price": "23890.00",
+    "claimed_otd": "26096.18",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "289.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1772.18"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "145.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "payment example"
+ },
+ {
+  "id": "R12",
+  "set": "complete",
+  "stock": "V6655",
+  "text": "Jetta S, stock V6655\nOut the door $24,564.90\n\nSelling price $22,450.00\nDoc fee $350.00\nSales tax $1,596.00\nTitle and plates $168.90\nTotal $24,564.90\n\nCash price. No required add-ons, no trade-in or dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "22450.00",
+    "claimed_otd": "24564.90",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "350.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1596.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and plates",
+      "amount": "168.90"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "total on top and at the bottom"
+ },
+ {
+  "id": "R13",
+  "set": "complete",
+  "stock": "F31902",
+  "text": "Escape Active, stock F31902\n\nSelling price: $28,725.00 (includes $1,595 destination)\nDoc fee: $150.00\nSales tax: $2,165.62\nTitle and registration: $237.00\nOut the door: $31,277.62\n\nNo required add-ons. No trade-in or dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "28725.00",
+    "claimed_otd": "31277.62",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "150.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2165.62"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "237.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "destination already in the price"
+ },
+ {
+  "id": "R14",
+  "set": "complete",
+  "stock": "B0977",
+  "text": "You: Is the 25,590 on the Encore GX with financing?\nDealer: No, that is the straight cash price.\nDealer: Stock B0977. Selling price $25,590.00\nDealer: Doc fee $280.00\nDealer: Sales tax $1,811.15\nDealer: Title and registration $204.40\nDealer: Out the door $27,885.55\nDealer: No add-ons required. No trade needed.",
+  "typed": [
+   {
+    "selling_price": "25590.00",
+    "claimed_otd": "27885.55",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "280.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1811.15"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "204.40"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "financing asked and denied"
+ },
+ {
+  "id": "R15",
+  "set": "complete",
+  "stock": "J3405",
+  "text": "Renegade Latitude, stock J3405\n\nSelling price $26,120.00\nDoc fee $250.00\nSales tax $1,911.86\nTitle and registration $183.25\nOut the door $28,465.11\n\nThe first oil change and a full tank ($185 value) are on us. No add-ons to buy, no trade or dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "26120.00",
+    "claimed_otd": "28465.11",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "250.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1911.86"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "183.25"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "free item with a value"
+ },
+ {
+  "id": "R16",
+  "set": "complete",
+  "stock": "G5599",
+  "text": "1. Selling price               36,840.00\n2. Documentation fee              225.00\n3. SUBTOTAL                    37,065.00\n4. Sales tax                    2,965.20\n5. Title and registration         233.10\n6. TOTAL CASH PRICE            40,263.30\nStock G5599. Cash purchase, no trade-in, no accessories required.",
+  "typed": [
+   {
+    "selling_price": "36840.00",
+    "claimed_otd": "40263.30",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Documentation fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "2965.20"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "233.10"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "numbered order with a subtotal"
+ },
+ {
+  "id": "R17",
+  "set": "complete",
+  "stock": "S4478",
+  "text": "Impreza Sport, stock S4478\nSelling price            $25,105.00\nDoc fee                     $300.00\nSales tax                 $1,842.79\nTitle and registration      $182.00\nOut the door             $27,429.79\nLess cash down                $0.00\nAmount due               $27,429.79\nCash price. No trade-in. No required add-ons.",
+  "typed": [
+   {
+    "selling_price": "25105.00",
+    "claimed_otd": "27429.79",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "300.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1842.79"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "182.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "amount due repeats the total"
+ },
+ {
+  "id": "R18",
+  "set": "complete",
+  "stock": "H8877",
+  "text": "Civic Sport, stock H8877\n\nSelling price: $26,415.00\nDoc fee: $85.00\nSales tax: $1,921.33\nLicense and registration: $371.75\nOut the door: $28,793.08\n\nYou save $980 off sticker. No required add-ons. No trade-in or dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "26415.00",
+    "claimed_otd": "28793.08",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "85.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1921.33"
+     },
+     {
+      "kind": "government",
+      "name": "License and registration",
+      "amount": "371.75"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "savings sentence"
+ },
+ {
+  "id": "T01",
+  "set": "complete",
+  "stock": "M7801",
+  "text": "CX-5 Select, stock M7801\n\nSelling price: $29,300.00\nDoc fee: $250.00\nTitle and registration: $305.00\nOut the door: $29,855.00\n\nThere is no sales tax in Oregon. No required add-ons, no trade-in or dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "29300.00",
+    "claimed_otd": "29855.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "250.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "305.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "Oregon"
+ },
+ {
+  "id": "T02",
+  "set": "complete",
+  "stock": "F31950",
+  "text": "Bronco Sport, stock F31950\nSelling price        $31,870.00\nDoc fee                 $399.00\nTitle and plates        $255.00\nSales tax                  None\nOut the door         $32,524.00\nMontana has no sales tax. Cash price, no trade, no add-ons required, no financing required.",
+  "typed": [
+   {
+    "selling_price": "31870.00",
+    "claimed_otd": "32524.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "399.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and plates",
+      "amount": "255.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "Montana"
+ },
+ {
+  "id": "T03",
+  "set": "complete",
+  "stock": "T70520",
+  "text": "Camry SE, stock T70520\nSelling price             $30,240.00\nProcessing fee               $799.00\nVA SUT 4.15%               $1,288.12\nTitle and registration        $66.95\nOut the door              $32,394.07\nCash price. No trade, no financing required. No required add-ons.",
+  "typed": [
+   {
+    "selling_price": "30240.00",
+    "claimed_otd": "32394.07",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Processing fee",
+      "amount": "799.00"
+     },
+     {
+      "kind": "government",
+      "name": "VA SUT 4.15%",
+      "amount": "1288.12"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "66.95"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "Virginia SUT"
+ },
+ {
+  "id": "T04",
+  "set": "complete",
+  "stock": "K5203",
+  "text": "Sorento S, stock K5203\nSelling price       $33,150.00\nClosing fee            $399.00\nIMF                    $500.00\nTitle and plate         $55.00\nOut the door        $34,104.00\nCash price. No trade or financing required. No required add-ons.",
+  "typed": [
+   {
+    "selling_price": "33150.00",
+    "claimed_otd": "34104.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Closing fee",
+      "amount": "399.00"
+     },
+     {
+      "kind": "government",
+      "name": "IMF",
+      "amount": "500.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and plate",
+      "amount": "55.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "South Carolina IMF"
+ },
+ {
+  "id": "T05",
+  "set": "complete",
+  "stock": "N1255",
+  "text": "Sentra SV, stock N1255\nSelling price           $22,480.00\nDoc fee                    $299.00\nGeneral excise tax       $1,073.36\nRegistration               $183.00\nOut the door            $24,035.36\nCash price, no trade or dealer financing required. No required add-ons.",
+  "typed": [
+   {
+    "selling_price": "22480.00",
+    "claimed_otd": "24035.36",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "299.00"
+     },
+     {
+      "kind": "government",
+      "name": "General excise tax",
+      "amount": "1073.36"
+     },
+     {
+      "kind": "government",
+      "name": "Registration",
+      "amount": "183.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "Hawaii general excise tax, written out"
+ },
+ {
+  "id": "T06",
+  "set": "complete",
+  "stock": "H8901",
+  "text": "Accord SE, stock H8901\n\nSelling price $29,985.00\nDoc fee $475.00\nTitle fee $26.00\nPlates $258.00\nOut the door $30,744.00\n\nNo tax in New Hampshire. Cash price, no required add-ons, no trade or dealer financing required.",
+  "typed": [
+   {
+    "selling_price": "29985.00",
+    "claimed_otd": "30744.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "475.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title fee",
+      "amount": "26.00"
+     },
+     {
+      "kind": "government",
+      "name": "Plates",
+      "amount": "258.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "New Hampshire"
+ },
+ {
+  "id": "X01",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nProtection package        1,299.00\nInstalled on every car.",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "1299 protection package"
+ },
+ {
+  "id": "X02",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nReconditioning due at signing    995.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "995 reconditioning"
+ },
+ {
+  "id": "X03",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nNitrogen and wheel locks $199 at delivery.",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "199 nitrogen and locks"
+ },
+ {
+  "id": "X04",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nTheft recovery system       695.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "695 theft system"
+ },
+ {
+  "id": "X05",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nMarket adjustment         2,500.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "2500 market adjustment"
+ },
+ {
+  "id": "X06",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nHome delivery is $350 and not in the figures above.",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "350 delivery"
+ },
+ {
+  "id": "X07",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nBalance due at pickup: $31,799.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "balance is 1299 above the total"
+ },
+ {
+  "id": "X08",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nTotal due at signing     31,000.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "500 more due at signing"
+ },
+ {
+  "id": "X09",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSubtotal                 28,545.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nSecurity system             599.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "599 beside a true subtotal"
+ },
+ {
+  "id": "X10",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nWindow tint                 225.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "225 tint, same amount as the doc fee"
+ },
+ {
+  "id": "X11",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nAppearance plan             410.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "410 plan, equals doc fee plus title"
+ },
+ {
+  "id": "X12",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nMaintenance plan required   895.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "895 required plan"
+ },
+ {
+  "id": "X13",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nDealer accessories due at delivery $1,150.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "1150 accessories"
+ },
+ {
+  "id": "X14",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nTotal additional fees due at DMV    410.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "410 more at the DMV, equals doc fee plus title"
+ },
+ {
+  "id": "X15",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nTotal for required protection $1,480.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "1480 with the word total"
+ },
+ {
+  "id": "X16",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nAmount due for prep package 749.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "749 with the words amount due"
+ },
+ {
+  "id": "X17",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nBalance of dealer pack     1,095.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "1095 with the word balance"
+ },
+ {
+  "id": "X18",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nSubtotal of extras at delivery  650.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "650 with the word subtotal"
+ },
+ {
+  "id": "X19",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nGPS subscription required   $29.00 per month for 36 months",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "29 a month"
+ },
+ {
+  "id": "X20",
+  "set": "charge not typed",
+  "stock": "QT-17",
+  "text": "CX-5 Select, stock QT-17\nSelling price            28,320.00\nDoc fee                     225.00\nSales tax                 1,770.00\nTitle and registration      185.00\nOut the door             30,500.00\nCash price. No trade-in or dealer financing required.\nTotal due at delivery including paint protection  31,995.00",
+  "typed": [
+   {
+    "selling_price": "28320.00",
+    "claimed_otd": "30500.00",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225.00"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770.00"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185.00"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ],
+  "note": "1495 more, with the word total"
+ },
+ {
+  "id": "H01",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "dollar signs",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H01r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "dollar signs",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H02",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price 28,320\nDoc fee 225\nSales tax 1,770\nTitle and registration 185\nOut the door 31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "no dollar signs",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H02r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price 28,320\nDoc fee 225\nSales tax 1,770\nTitle and registration 185\nOut the door 30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "no dollar signs",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H03",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price 28,320.00\nDoc fee 225.00\nSales tax 1,770.00\nTitle and registration 185.00\nOut the door 31,000.00\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "cents column",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H03r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price 28,320.00\nDoc fee 225.00\nSales tax 1,770.00\nTitle and registration 185.00\nOut the door 30,500.00\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "cents column",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H04",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nWe are at $28,320 for the car plus $225 doc fee, $1,770 sales tax and $185 title and registration, $31,000 out the door.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "one sentence",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H04r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nWe are at $28,320 for the car plus $225 doc fee, $1,770 sales tax and $185 title and registration, $30,500 out the door.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "one sentence",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H05",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nCall me at 602-555-0147.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "phone number below",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H05r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nCall me at 602-555-0147.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "phone number below",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H06",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nGrand total $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "Grand total",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H06r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nGrand total $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "Grand total",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H07",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nDrive-out price $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "Drive-out price",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H07r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nDrive-out price $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "Drive-out price",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H08",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nTotal with tax and fees $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "Total with tax and fees",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H08r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nTotal with tax and fees $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "Total with tax and fees",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H09",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMSRP $30,120\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "MSRP on top",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H09r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMSRP $30,120\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "MSRP on top",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H10",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMSRP 30,120\nSelling price 28,320\nDoc fee 225\nSales tax 1,770\nTitle and registration 185\nOut the door 31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "MSRP on top, no dollar signs",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H10r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMSRP 30,120\nSelling price 28,320\nDoc fee 225\nSales tax 1,770\nTitle and registration 185\nOut the door 30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "MSRP on top, no dollar signs",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H11",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMSRP $30,120\nDealer discount -$1,800\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "MSRP and discount",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H11r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMSRP $30,120\nDealer discount -$1,800\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "MSRP and discount",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H12",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320 (was $29,100)\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "was price in brackets",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H12r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320 (was $29,100)\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "was price in brackets",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H13",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nLast week this one was $28,900.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "last week's price",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H13r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nLast week this one was $28,900.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "last week's price",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H14",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSubtotal $28,545\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "subtotal",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H14r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSubtotal $28,545\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "subtotal",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H15",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price 28,320.00\nDoc fee 225.00\nSubtotal 28,545.00\nSales tax 1,770.00\nTitle and registration 185.00\nOut the door 31,000.00\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "subtotal, cents column",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H15r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price 28,320.00\nDoc fee 225.00\nSubtotal 28,545.00\nSales tax 1,770.00\nTitle and registration 185.00\nOut the door 30,500.00\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "subtotal, cents column",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H16",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nTitle and registration $185\nTotal before tax $28,730\nSales tax $1,770\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "total before tax",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H16r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nTitle and registration $185\nTotal before tax $28,730\nSales tax $1,770\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "total before tax",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H17",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nTaxable amount $28,545\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "taxable amount",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H17r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nTaxable amount $28,545\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "taxable amount",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H18",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nTotal taxes and fees $2,180\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "total taxes and fees",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H18r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nTotal taxes and fees $2,180\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "total taxes and fees",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H19",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nYou save $1,800 off sticker\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "savings line",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H19r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nYou save $1,800 off sticker\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "savings line",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H20",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\n(after $750 customer cash)\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "customer cash already off",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H20r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\n(after $750 customer cash)\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "customer cash already off",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H21",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nIncludes $1,495 destination\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "destination included",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H21r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nIncludes $1,495 destination\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "destination included",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H22",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nPayments would be around $489 a month if you want to finance.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "monthly payment for information",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H22r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nPayments would be around $489 a month if you want to finance.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "monthly payment for information",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H23",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nA $500 refundable deposit will hold it for you.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "deposit for information",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H23r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nA $500 refundable deposit will hold it for you.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "deposit for information",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H24",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nWindow tint is optional, $299, not included.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "optional tint",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H24r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nWindow tint is optional, $299, not included.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "optional tint",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H25",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMarket value $29,900\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "market value",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H25r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nMarket value $29,900\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "market value",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H26",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax 6.2% of $28,545 $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "tax with its rate",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H26r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax 6.2% of $28,545 $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "tax with its rate",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H27",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nThe doc fee of $225 is the same for everybody.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "doc fee mentioned again",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H27r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nThe doc fee of $225 is the same for everybody.\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "doc fee mentioned again",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H28",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185 (includes $5 tire fee)\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "part of registration",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H28r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185 (includes $5 tire fee)\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "part of registration",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H29",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nOur price is $28,320.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "price before fees repeated",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H29r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nOur price is $28,320.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "price before fees repeated",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H30",
+  "set": "total 500 too high",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nCash / Finance\nSelling price $28,320 / $27,820\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $31,000\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "second column with loan price",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "31000",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ },
+ {
+  "id": "H30r",
+  "set": "the same with the right total",
+  "stock": "QT-17",
+  "text": "Stock QT-17. Registration ZIP 85004.\nCash / Finance\nSelling price $28,320 / $27,820\nDoc fee $225\nSales tax $1,770\nTitle and registration $185\nOut the door $30,500\nNo required add-ons. No dealer financing or trade-in required.",
+  "note": "second column with loan price",
+  "typed": [
+   {
+    "selling_price": "28320",
+    "claimed_otd": "30500",
+    "charges": [
+     {
+      "kind": "dealer",
+      "name": "Doc fee",
+      "amount": "225"
+     },
+     {
+      "kind": "government",
+      "name": "Sales tax",
+      "amount": "1770"
+     },
+     {
+      "kind": "government",
+      "name": "Title and registration",
+      "amount": "185"
+     }
+    ],
+    "addons": "none",
+    "terms": "cash",
+    "expires_on": null
+   }
+  ]
+ }
+]

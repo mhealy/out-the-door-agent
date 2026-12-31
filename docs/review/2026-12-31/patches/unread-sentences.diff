@@ -1,0 +1,210 @@
+diff --git a/backend/app/api/buyer.py b/backend/app/api/buyer.py
+index 6c1ab4e..8942b1c 100644
+--- a/backend/app/api/buyer.py
++++ b/backend/app/api/buyer.py
+@@ -53,6 +53,7 @@ from app.services.financing import (
+ )
+ from app.services.quote_reader import from_extraction
+ from app.services.quote_text import read_local
++from app.services.quote_unused import compare_with_unused
+ from app.services.trade import compare_trade
+ 
+ 
+@@ -89,7 +90,7 @@ router = APIRouter(prefix="/buyer", tags=["buyer"], route_class=BuyerRoute)
+ 
+ @router.post("/compare")
+ def compare_quotes(request: CompareRequest) -> Comparison:
+-    return compare(request, today=datetime.now(UTC).date())
++    return compare_with_unused(request, today=datetime.now(UTC).date())
+ 
+ 
+ @router.post("/finance")
+diff --git a/backend/app/domain/buyer.py b/backend/app/domain/buyer.py
+index 6aa0157..3ac3782 100644
+--- a/backend/app/domain/buyer.py
++++ b/backend/app/domain/buyer.py
+@@ -216,6 +216,7 @@ class CheckedOffer(BuyerModel):
+     issues: list[Issue] = Field(default_factory=list)
+     evidence: dict[str, str] = Field(default_factory=dict)
+     evidence_locations: dict[str, AmountLocation] = Field(default_factory=dict)
++    unused: list[str] = Field(default_factory=list)
+ 
+ 
+ class Comparison(BuyerModel):
+diff --git a/backend/app/portable.py b/backend/app/portable.py
+index eaacb50..047ee91 100644
+--- a/backend/app/portable.py
++++ b/backend/app/portable.py
+@@ -13,7 +13,6 @@ from app.domain.buyer import CompareRequest, ReadRequest
+ from app.domain.contract import ContractRequest
+ from app.domain.financing import DiscountRequest, Loan, LoanComparison, MonthlyLimit
+ from app.domain.trade import TradeRequest
+-from app.services.buyer import compare
+ from app.services.contract import check_contract
+ from app.services.financing import (
+     check_discount,
+@@ -22,6 +21,7 @@ from app.services.financing import (
+     price_limits,
+ )
+ from app.services.quote_text import read_local
++from app.services.quote_unused import compare_with_unused
+ from app.services.trade import compare_trade
+ 
+ 
+@@ -36,7 +36,7 @@ def dispatch(path: str, payload: str) -> str:
+             result = read_local(message.text)
+         elif path == "/buyer/compare":
+             request = CompareRequest.model_validate(body)
+-            result = compare(request, today=datetime.now(UTC).date())
++            result = compare_with_unused(request, today=datetime.now(UTC).date())
+         elif path == "/buyer/finance":
+             result = plan_payments(Loan.model_validate(body))
+         elif path == "/buyer/finance/limit":
+diff --git a/backend/app/services/quote_unused.py b/backend/app/services/quote_unused.py
+new file mode 100644
+index 0000000..94784a0
+--- /dev/null
++++ b/backend/app/services/quote_unused.py
+@@ -0,0 +1,93 @@
++"""List the dealer's sentences that changed nothing in the check.
++
++Leave one sentence out, read and check the rest again, and compare the two
++answers. No phrase list decides what is risky. A listed sentence may be a
++greeting or a withdrawal. Only the buyer can tell.
++"""
++
++import re
++import time
++from datetime import date
++
++from app.domain.buyer import CheckedOffer, Comparison, CompareRequest, Offer
++from app.services.buyer import compare
++from app.services.quote_text import read_local
++
++_SENTENCE = re.compile(r"[^\n]+?(?:[.!?]+(?=\s+[\"'(“]?[A-Z0-9]|[ \t]*(?:\n|$))|(?=\n)|$)")
++_WORDS = re.compile(r"[^\W\d_]{2,}")
++# The browser compares the ZIP itself, so the server cannot see its use.
++_ZIP = re.compile(r"\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*\d{5}\b", re.IGNORECASE)
++# Whole lines that say hello, thank you or goodbye and nothing else.
++_COURTESY = re.compile(
++    r"(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))(?-i:(?: (?:[A-Z][\w'.-]*|there|all|again|team)){0,3})[,.!]*|"
++    r"(?:thanks|thank you)(?: (?:so much|again|very much))?[,.!]*|"
++    r"(?:best|kind|warm)? ?regards[,.!]*|sincerely[,.!]*|talk soon[,.!]*|cheers[,.!]*",
++    re.IGNORECASE,
++)
++
++
++def _location(sentence: str) -> bool:
++    """"Registration ZIP 85004" is used in the browser. A longer sentence says something more."""
++    return bool(_ZIP.search(sentence)) and len(_WORDS.findall(_ZIP.sub(" ", sentence))) < 4
++
++
++def _answer(offer: Offer, text: str, today: date) -> tuple:
++    reading = read_local(text)
++    quote = offer.quote.model_copy(update={"source": text})
++    row: CheckedOffer = compare(
++        CompareRequest(offers=[Offer(id=offer.id, reference=offer.reference, quote=quote)]), today=today
++    ).results[0]
++    data = row.model_dump(exclude={"evidence_locations", "written_lines", "unused"})
++    rows = row.written_lines and (
++        row.written_lines.sum, row.written_lines.printed, [(line.kind, line.token) for line in row.written_lines.lines]
++    )
++    # The inbox shows the suggested figures only. It drops the reader's
++    # notes, so a sentence that merely produced a note has not been used.
++    draft = reading.quote.model_dump(exclude={"source"}), reading.reference
++    return data, rows, draft
++
++
++def unused_sentences(offer: Offer, today: date, *, courtesy: bool = False) -> list[str]:
++    text = offer.quote.source if offer.quote else ""
++    if not text:
++        return []
++    whole = _answer(offer, text, today)
++    parts = [m for m in _SENTENCE.finditer(text) if m[0].strip()]
++    idle: set[int] = set()
++
++    end = time.monotonic() + 2
++
++    def unchanged(first: int, last: int) -> bool:
++        if time.monotonic() > end:
++            return True  # Out of time. Show these lines rather than hold back the whole check.
++        rest = text[: parts[first].start()] + "\n" * text.count("\n", parts[first].start(), parts[last].end())
++        return _answer(offer, rest + text[parts[last].end() :], today) == whole
++
++    def search(first: int, last: int) -> None:
++        # Leave out a whole block first. Most of a long mail falls at once.
++        if unchanged(first, last):
++            idle.update(range(first, last + 1))
++        elif first < last:
++            middle = (first + last) // 2
++            search(first, middle)
++            search(middle + 1, last)
++
++    if parts:
++        search(0, len(parts) - 1)
++    found: list[str] = []
++    for index in sorted(idle):
++        sentence = parts[index][0].strip(" \t•*-–|_=.")
++        if not _WORDS.search(sentence) or _location(sentence) or not courtesy and _COURTESY.fullmatch(sentence):
++            continue
++        if (shown := parts[index][0].strip()) not in found:
++            found.append(shown)
++    return found
++
++
++def compare_with_unused(request: CompareRequest, *, today: date) -> Comparison:
++    """The usual comparison. One quote alone is a reply under review, so list
++    what the check did not use. Never slow down a whole garage."""
++    result = compare(request, today=today)
++    if len(request.offers) == 1:
++        result.results[0].unused = unused_sentences(request.offers[0], today)
++    return result
+diff --git a/frontend/portable/runtime_assets.py b/frontend/portable/runtime_assets.py
+index 6d1ad8a..dcabde5 100644
+--- a/frontend/portable/runtime_assets.py
++++ b/frontend/portable/runtime_assets.py
+@@ -50,6 +50,7 @@ SOURCES = (
+     "app/services/quote_tax.py",
+     "app/services/quote_products.py",
+     "app/services/quote_text.py",
++    "app/services/quote_unused.py",
+     "app/services/vehicle_reference.py",
+ )
+ 
+diff --git a/frontend/src/garage/review.ts b/frontend/src/garage/review.ts
+index 68cbc02..c0fb026 100644
+--- a/frontend/src/garage/review.ts
++++ b/frontend/src/garage/review.ts
+@@ -46,6 +46,7 @@ const check = z.object({
+   evidence_locations: z.record(z.string(), z.object({
+     start: z.number().int().min(0).max(19999), labeled: z.boolean(),
+   })).optional(),
++  unused: z.array(z.string()).optional(),
+ });
+ const report = z.object({
+   results: z.array(check).max(25), best_ids: z.array(z.string()).max(25),
+diff --git a/frontend/src/shopping/PriceReview.tsx b/frontend/src/shopping/PriceReview.tsx
+index 354d4c1..79d391d 100644
+--- a/frontend/src/shopping/PriceReview.tsx
++++ b/frontend/src/shopping/PriceReview.tsx
+@@ -5,7 +5,7 @@ import type { Plan, Quote } from "../garage/model";
+ import { ConfirmPrinted } from "../garage/ConfirmPrinted";
+ import { printedChoice } from "../garage/printedChoice";
+ import { QuoteFields } from "../garage/QuoteFields";
+-import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
++import { Excerpts, QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
+ import { Alert, Modal, money } from "../garage/ui";
+ import { useCalendarDay } from "../garage/useCalendarDay";
+ import type { Save } from "./connector";
+@@ -132,6 +132,11 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
+       {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
+       {dirty && <p className="hint">Edited by you · These figures were checked against the original reply.</p>}
+       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
++      {!!original.check.unused?.length && <section className="issues">
++        <h3>The price check did not use these lines</h3>
++        <p>Does one of them change the price, the car, the dates or who can buy?</p>
++        <Excerpts excerpts={original.check.unused}/>
++      </section>}
+       <label className="check-field">
+         <input type="checkbox" checked={checked} disabled={busy || stale} onChange={(e) => confirm(e.target.checked)}/>
+         {reading.confirmation ? <span>I checked that the dealer confirmed this same worksheet for this car and ZIP.

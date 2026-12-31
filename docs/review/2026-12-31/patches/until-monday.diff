@@ -1,0 +1,25 @@
+diff --git a/frontend/src/shopping/workflow.ts b/frontend/src/shopping/workflow.ts
+index 8015ca7..111193e 100644
+--- a/frontend/src/shopping/workflow.ts
++++ b/frontend/src/shopping/workflow.ts
+@@ -142,6 +142,11 @@ const stopContact = /^(?:do not|don't|never) (?:e-?mail|contact|message|reach ou
+ const stopSending = /^stop (?:e-?mailing|contacting|messaging|sending (?:me |us )?(?:e-?mails?|messages?)(?: to)?) (?:me|us|this address)\b/i;
+ const removeContact = /^(?:unsubscribe (?:me|us)|(?:remove|take) (?:me|us) (?:from|off) (?:your|the|this) (?:(?:mailing|e-?mail|contact) )?list)\b/i;
+ const directStop = /^(?:stop|no more (?:e-?mails?|messages?)|stop sending (?:me |us )?(?:e-?mails?|messages?))(?:,? please)?$/i;
++// "… until Monday" and "… your card number" are limits, not a stop. "… again" and "… about this car" are one.
++const forNow = /\b(?:until|till|before|after(?! (?:this|that|today)\b)|while|during|(?<!after )today|tonight|tomorrow|(?:this|next) (?:week|weekend|month|morning|afternoon|evening)|on (?:weekends|holidays|(?:mon|tues|wednes|thurs|fri|satur|sun)days?))\b/i;
++const oneTopic = /\b(?:if|unless|about|regarding|at this address\b.*(?:\buse|\btry|\binstead|@)|payment|card|bank|account|social security|licen[cs]e|passwords?|documents?)\b/i;
++const forGood = /\b(?:again|ever|any ?more|any longer|any further|further|under any circumstances|for any reason|list|(?:about|regarding) (?:it|this|(?:(?:this|the|a|any) )?(?:cars?|vehicles?|trucks?|deal|purchase|quote|offer|request)))\b/i;
++const limited = (words: string) => forNow.test(words.split(/ unless /i)[0]) || oneTopic.test(words) && !forGood.test(words);
+ 
+ function requestsStop(mail: IncomingMail) {
+   for (const part of [mail.subject, mail.body, mail.alternative ?? "", mail.fileReview?.text ?? ""]) {
+@@ -151,7 +156,7 @@ function requestsStop(mail: IncomingMail) {
+       if (line.startsWith(">")) continue;
+       for (const sentence of line.split(/[.!?;]+(?:\s+|$)/)) {
+         const words = sentence.replace(/^(?:re:\s*)?(?:please,? )?/i, "").trim();
+-        if (stopContact.test(words) || stopSending.test(words) || removeContact.test(words) || directStop.test(words)) return true;
++        if (removeContact.test(words) || directStop.test(words) || (stopContact.test(words) || stopSending.test(words)) && !limited(words)) return true;
+       }
+     }
+   }

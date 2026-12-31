@@ -1,0 +1,30 @@
+From: Sam West <west@dealer.example>
+To: driver@shopping.example
+Subject: =?UTF-8?B?UmU6IFdyaXR0ZW4gY2FzaCBwcmljZSDCtyBRVC0xNw==?=
+Message-ID: <r199@mail.dealer.example>
+Date: Tue, 29 Dec 2026 10:20:00 -0700
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+Stock QT-17. Registration ZIP 85004.
+Selling price $28,320
+Doc fee $225
+Sales tax $1,770
+Title and registration $185
+Out the door $30,500
+No required add-ons. No dealer financing or trade-in required. Valid throug=
+h January 8, 2027.
+--b1
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<div>Stock QT-17. Registration ZIP 85004.</div><div>Selling price $28,320</=
+div><div>Doc fee $225</div><div>Sales tax $1,770</div><div>Title and regist=
+ration $185</div><div>Out the door $30,500</div><div>No required add-ons. N=
+o dealer financing or trade-in required. Valid through January 8, 2027.</di=
+v><div>[image: price needs our dealer financing]</div>
+--b1--

@@ -1,0 +1,131 @@
+diff --git a/frontend/src/garage/OfferEditor.tsx b/frontend/src/garage/OfferEditor.tsx
+index cfc6b6c..285e48e 100644
+--- a/frontend/src/garage/OfferEditor.tsx
++++ b/frontend/src/garage/OfferEditor.tsx
+@@ -17,6 +17,7 @@ import { Alert, Modal, MoneyField } from "./ui";
+ import type { Panel } from "./workspace";
+ import { changed } from "./worksheet";
+ import { useCalendarDay } from "./useCalendarDay";
++import { followListing } from "../shopping/addresses";
+ import { vinWarning } from "./vehicleReference";
+ import { clearHistoryText } from "./privacy";
+ 
+@@ -172,7 +173,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
+     const next = answering ? closeRequest(updated, "reply", updated.updated) : updated;
+     const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
+       : [...original.listings, next];
+-    await run(() => save({ ...original, listings },
++    await run(() => save(followListing({ ...original, listings }),
+       answering ? "Dealer reply saved. Follow-up completed." : listing ? "Offer updated." : "Offer saved."));
+   }
+ 
+diff --git a/frontend/src/garage/RestoreCopy.tsx b/frontend/src/garage/RestoreCopy.tsx
+index ae44482..346b9e6 100644
+--- a/frontend/src/garage/RestoreCopy.tsx
++++ b/frontend/src/garage/RestoreCopy.tsx
+@@ -7,6 +7,7 @@ import { activeOption } from "./paymentOptions";
+ import { PersonalDetails } from "./PersonalDetails";
+ import { findDetails, restoreSelection, type ImportEdits } from "./privacy";
+ import { money } from "./ui";
++import { holdPrice } from "../shopping/schema";
+ 
+ type Props = {
+   source: Plan;
+@@ -83,6 +84,9 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
+     return count + findDetails(edits.text.get(offer.id) ?? offer.quote?.source ?? "").length +
+       findDetails(edits.text.get(offer.id + ":dealer") ?? activeOption(item)?.quote.source ?? "").length;
+   }, 0), [source, edits]);
++  // Name what the copy forgets when the mail is left out. Both facts live only in the inbox part of the file.
++  const waiting = edits.omitMail ? source.listings.filter(({ offer }) => offer.quote && !edits.excluded.includes(offer.id) && holdPrice(source, offer.id)) : [];
++  const refused = edits.omitMail ? source.shopping?.threads.filter((thread) => thread.optedOut || thread.closed) ?? [] : [];
+   const count = source.listings.length - edits.excluded.length;
+   const archived = source.archive?.length ?? 0;
+   return <section className="restore-copy stack" aria-label={cancel ? "Review backup" : "Review recovery"}>
+@@ -91,16 +95,18 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
+       {portable ? <p>This copy stays in this tab. The portable edition sends nothing to a server or OpenAI.</p> :
+         <p>Opening the copy sends active quote text for both payment methods, vehicle IDs, prices, fee labels, terms and any included budget to the app server for checks. This does not call OpenAI.</p>}
+       <p>Notes, earlier quotes and archived offers stay on this device.</p>
+-      {source.shopping?.mode === "copy" && <p>A connected backup opens as history only. It can’t reconnect or send email.</p>}
++      {source.shopping?.mode === "copy" && <p>A connected backup opens as history only. It can’t reconnect or send email. Saved drafts are left out and stay in the file.</p>}
+       {source.shopping && <label className="check-field">
+         <input type="checkbox" disabled={pending} checked={!edits.omitMail} onChange={(event) =>
+           setEdits({ ...edits, omitMail: !event.target.checked })}/>
+-        <span>Include shopping inbox addresses, drafts and messages. {portable ?
++        <span>Include shopping inbox addresses{source.shopping?.mode === "copy" ? "" : ", drafts"} and messages. {portable ?
+           "Connected mail stays offline." : "Opening the inbox sends pending replies to the app server for price checks."}
+           {" "}Editing active quote text or excluding an offer leaves its conversation out.
+           Quote text and history can still contain personal details.
+           {edits.omitMail && " Prices without dealer text will need a new review."}</span>
+       </label>}
++      {!!waiting.length && <p className="mail-warning">Messages about {waiting.map((item) => item.dealer).join(", ")} were still unchecked in this backup. They can change the saved price. Check them in the original before you review these prices again.</p>}
++      {!!refused.length && <p className="mail-warning">Contact has ended with {refused.map((thread) => thread.dealer).join(", ")}. This copy won’t remember that.</p>}
+     </div>
+     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.
+       Check names, addresses and other details yourself.</p>}
+diff --git a/frontend/src/shopping/addresses.ts b/frontend/src/shopping/addresses.ts
+index e6960aa..18a1f09 100644
+--- a/frontend/src/shopping/addresses.ts
++++ b/frontend/src/shopping/addresses.ts
+@@ -1,6 +1,7 @@
+ import type { Plan } from "../garage/model";
+ import type { MailStatus } from "./connector";
+-import { addressSchema, relatedMail, type Thread } from "./schema";
++import { referenceKey } from "../garage/vehicleReference";
++import { addressSchema, referenceSchema, relatedMail, type Thread } from "./schema";
+ import { changeBox, changeThread, getThread, mailbox, matchingCar, sameAddress } from "./workflow";
+ 
+ function unused(thread: Thread) {
+@@ -49,3 +50,17 @@ export async function correctEmail(plan: Plan, input: string, id?: string, statu
+   }
+   return changeThread(plan, id, { recipient: next });
+ }
++
++// Before the first message there is no evidence to protect. An unused contact follows a corrected listing,
++// the same rule that already lets the buyer correct its address. A used one still stays with the original car.
++export function followListing(plan: Plan): Plan {
++  const box = plan.shopping;
++  if (!box) return plan;
++  return { ...plan, shopping: { ...box, threads: box.threads.map((thread) => {
++    const car = plan.listings.find((item) => item.offer.id === thread.listingId);
++    if (!car || car.dealer !== thread.dealer || !unused(thread) || matchingCar(plan, thread)) return thread;
++    const reference = referenceKey(car.offer.reference);
++    if (!referenceSchema.safeParse(reference).success || box.threads.some((other) => other !== thread && other.reference === reference)) return thread;
++    return { ...thread, draft: undefined, previousDraft: undefined, skipped: undefined, vehicle: car.vehicle, reference };
++  }) } };
++}
+diff --git a/frontend/src/shopping/brief.ts b/frontend/src/shopping/brief.ts
+index 619ff2d..d792eb2 100644
+--- a/frontend/src/shopping/brief.ts
++++ b/frontend/src/shopping/brief.ts
+@@ -138,6 +138,14 @@ export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading
+     return { ...decisionLine(plan, thread, reading, cash), id, dealer: label(thread.dealer),
+       vehicle: label(thread.vehicle), reference: thread.reference };
+   });
++  // A ranked quote may have no usable conversation here (saved in My garage, or its listing was corrected).
++  // Name its car, stock number, total and expiry, so that the headline never points at an offer the list leaves out.
++  for (const { dealer, vehicle, offer, check } of ranked) {
++    if (rows.some((row) => row.id === offer.id && row.focus === "current")) continue;
++    rows.push({ id: offer.id, focus: "current", dealer: label(dealer), vehicle: label(vehicle), reference: label(offer.reference || "No stock number"),
++      action: "Reviewed cash quote", detail: "Saved in My garage. Reconfirm availability and the written total.",
++      amount: check.calculated_total ?? undefined, through: check.valid_through });
++  }
+   rows.sort((a, b) => {
+     const order = (row: Row) => row.action === "Verify submission" ? 0 : priority[row.focus];
+     return order(a) - order(b);
+diff --git a/frontend/src/shopping/workflow.ts b/frontend/src/shopping/workflow.ts
+index 8015ca7..d86e836 100644
+--- a/frontend/src/shopping/workflow.ts
++++ b/frontend/src/shopping/workflow.ts
+@@ -196,7 +196,11 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
+     delete mail.fileReview;
+     const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
+     const reason = route(box, thread, mail);
+-    if (known.some((m) => m.id === mail.id || sameMail(m, mail))) {
++    // Pasted text has no message ID or date. The same words after another
++    // reply can be a dealer going back to an earlier price.
++    const typed = !!thread && !mail.messageId && !mail.date && !mail.position;
++    if ((typed ? [...thread.messages.slice(0, 1), ...box.held.map((h) => h.message)] : known)
++      .some((m) => m.id === mail.id || sameMail(m, mail))) {
+       duplicates++;
+       continue;
+     }

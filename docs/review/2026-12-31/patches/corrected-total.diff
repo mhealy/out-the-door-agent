@@ -1,0 +1,58 @@
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index c05b3b8..4b8b383 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -153,6 +153,32 @@ def _omissions(
+     return summary, excerpts[:3]
+ 
+ 
++_NOT_MONEY = re.compile(
++    r"\s*-?\s*(?:(?:mi|miles?|km)\b|(?:[NSEW]\.?\s+)?(?:[A-Z][\w.]*\s+){1,4}(?:St|Ave|Rd|Blvd|Dr|Hwy|Way|Pkwy)\b)"
++)
++_COUNTED = re.compile(r"(?:over|than|nearly|sold)\s+$|(?:#|\bno\.?|number|ref|deal)\s*:?\s*$", re.IGNORECASE)
++# "Registration in 28202", "ZIP 28202" and "NC 28202" name a place, even when the price is close to it.
++_PLACE = re.compile(
++    r"(?i:\bzip(?: code)?|\bpostal code|\bin|\bregistration for|\bdoor for|\botd for)\s*:?\s*$|\b[A-Z]{2},?\s+$"
++)
++
++
++def _rivals_total(quote: Quote, start: int, token: str, value: Decimal) -> bool:
++    """A plain number as large as the total can be a corrected price.
++
++    Dealers often leave out the dollar sign. Ask about it, never use it.
++    """
++    total = quote.claimed_otd
++    if not total or value == total or not total * 4 / 5 <= value <= total * 5 / 4:
++        return False
++    before = quote.source[max(0, start - 24) : start]
++    return not (
++        _NOT_MONEY.match(quote.source, start + len(token))
++        or _COUNTED.search(before)
++        or (re.fullmatch(r"\d{5}", token) and _PLACE.search(before))
++    )
++
++
+ def _unassigned(
+     quote: Quote, source: SourceFacts, evidence: dict[str, Occurrence]
+ ) -> Issue | None:
+@@ -172,6 +198,7 @@ def _unassigned(
+                         hit.text.startswith("$")
+                         or hit.role == "charge"
+                         or unassigned_cell(quote.source, hit.start, hit.text)
++                        or _rivals_total(quote, hit.start, hit.text, value)
+                     )
+                 )
+                 or group == "unresolved"
+diff --git a/backend/app/services/quote_labels.py b/backend/app/services/quote_labels.py
+index 5d36162..b874c6e 100644
+--- a/backend/app/services/quote_labels.py
++++ b/backend/app/services/quote_labels.py
+@@ -50,7 +50,7 @@ _CREDIT = re.compile(
+ )
+ _ESTIMATE = re.compile(
+     r"\b(?:approx(?:\.|imate|imately)?|est(?:\.|imate|imated)?|not (?:a|an)|"
+-    r"projected|possible|target|monthly|hypothetical|starting at|proposed|around|waived|waiving|up to|save)"
++    r"projected|possible|target|monthly|hypothetical|starting at|proposed|around|waived|waiving|(?<!went )(?<!gone )(?<!goes )(?<!go )up to|save)"
+     r"(?: (?:cash|the|your|final))?\s*$",
+     re.IGNORECASE,
+ )

@@ -1,0 +1,21 @@
+diff --git a/frontend/src/shopping/workflow.ts b/frontend/src/shopping/workflow.ts
+index 8015ca7..02c4926 100644
+--- a/frontend/src/shopping/workflow.ts
++++ b/frontend/src/shopping/workflow.ts
+@@ -210,8 +210,14 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
+     }
+     known.push(mail);
+   }
+-  if (!shoppingSchema.safeParse(box).success) {
+-    throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
++  // Mail the buyer already set aside changes no price and no draft. Let the
++  // oldest of it go before refusing new mail, which would hold every dealer.
++  while (!shoppingSchema.safeParse(box).success) {
++    const aside = box.held.findIndex((entry) => entry.dismissed);
++    const full = box.threads.find((t) => t.messages.length > 60 && t.messages.some((m) => m.decision === "ignored"));
++    if (full) full.messages.splice(full.messages.map((m) => m.decision).lastIndexOf("ignored"), 1);
++    else if (aside >= 0) box.held.splice(aside, 1);
++    else throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
+   }
+   return { plan: { ...plan, shopping: box }, added, duplicates, held };
+ }

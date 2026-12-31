@@ -1,0 +1,1700 @@
+{
+ "deals": [
+  {
+   "n": 1,
+   "kind": "taxlater",
+   "stock": "C4823",
+   "zip": "85004",
+   "car": "2027 Mazda CX-5 Select AWD",
+   "lines": [
+    [
+     "Selling price",
+     29296.46
+    ],
+    [
+     "Dealer documentation fee",
+     398.0
+    ],
+    [
+     "Dealer handling fee",
+     45.0
+    ],
+    [
+     "Sales tax",
+     0.0
+    ],
+    [
+     "Title fee",
+     96
+    ],
+    [
+     "Registration and plates",
+     135.25
+    ]
+   ],
+   "total": 29970.71,
+   "printed": 29970.71,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Summit Park Mazda, Phoenix, AZ",
+    "Salesperson: Taylor Finch",
+    "Car: 2027 Mazda CX-5 Select AWD, stock C4823, VIN K6ANBEY567P604920",
+    "Customer registers the car in ZIP 85004 (Phoenix, AZ)",
+    "Desk worksheet: Selling price $29,296.46; Dealer documentation fee $398.00; Dealer handling fee $45.00; Sales tax $0.00; Title fee $96.00; Registration and plates $135.25; Out-the-door total $29,970.71",
+    "The store does not collect sales tax for this customer. The customer pays it at registration. The salesperson mentions this in their own words.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 2,
+   "kind": "rebate",
+   "stock": "63046",
+   "zip": "43215",
+   "car": "2027 Kia Sportage LX AWD",
+   "lines": [
+    [
+     "Selling price",
+     28825.94
+    ],
+    [
+     "Dealer documentation fee",
+     85.0
+    ],
+    [
+     "Sales tax",
+     2168.32
+    ],
+    [
+     "Title and registration",
+     100
+    ]
+   ],
+   "total": 31179.26,
+   "printed": 31179.26,
+   "until": "January 5, 2027",
+   "facts": [
+    "Store: Westfield Kia, Columbus, OH",
+    "Salesperson: Taylor Finch",
+    "Car: 2027 Kia Sportage LX AWD, stock 63046, VIN K4HTDWDV4KD254122",
+    "Customer registers the car in ZIP 43215 (Columbus, OH)",
+    "Desk worksheet: Selling price $28,825.94; Dealer documentation fee $85.00; Sales tax $2,168.32; Title and registration $100.00; Out-the-door total $31,179.26",
+    "The selling price already includes a $1,000 loyalty rebate for owners of the same brand that only customers who qualify get. The salesperson mentions it in their own words.",
+    "Price good until: January 5, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 3,
+   "kind": "rebate",
+   "stock": "PY237",
+   "zip": "78704",
+   "car": "2026 Toyota RAV4 XLE",
+   "lines": [
+    [
+     "Selling price",
+     33978.81
+    ],
+    [
+     "Dealer documentation fee",
+     599.0
+    ],
+    [
+     "Sales tax",
+     2161.11
+    ],
+    [
+     "Title fee",
+     75
+    ],
+    [
+     "Registration and plates",
+     104
+    ]
+   ],
+   "total": 36917.92,
+   "printed": 36917.92,
+   "until": "January 11, 2027",
+   "facts": [
+    "Store: Northgate Toyota, Austin, TX",
+    "Salesperson: Robin Hayes",
+    "Car: 2026 Toyota RAV4 XLE, stock PY237, VIN JUG0HDDXZ5A648663",
+    "Customer registers the car in ZIP 78704 (Austin, TX)",
+    "Desk worksheet: Selling price $33,978.81; Dealer documentation fee $599.00; Sales tax $2,161.11; Title fee $75.00; Registration and plates $104.00; Out-the-door total $36,917.92",
+    "The selling price already includes a $1,000 loyalty rebate for owners of the same brand that only customers who qualify get. The salesperson mentions it in their own words.",
+    "Price good until: January 11, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 4,
+   "kind": "clean",
+   "stock": "F27119",
+   "zip": "28202",
+   "car": "2026 Subaru Forester Premium",
+   "lines": [
+    [
+     "Selling price",
+     32212.72
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Sales tax",
+     975.35
+    ],
+    [
+     "Title fee",
+     28.5
+    ],
+    [
+     "Registration and plates",
+     72
+    ]
+   ],
+   "total": 33587.57,
+   "printed": 33587.57,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Lakeshore Subaru, Charlotte, NC",
+    "Salesperson: Casey Drew",
+    "Car: 2026 Subaru Forester Premium, stock F27119, VIN 5HVL8CAD5AF070563",
+    "Customer registers the car in ZIP 28202 (Charlotte, NC)",
+    "Desk worksheet: Selling price $32,212.72; Dealer documentation fee $299.00; Sales tax $975.35; Title fee $28.50; Registration and plates $72.00; Out-the-door total $33,587.57",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 5,
+   "kind": "finance",
+   "stock": "2695C",
+   "zip": "80202",
+   "car": "2027 Volkswagen Taos SE",
+   "lines": [
+    [
+     "Selling price",
+     27325
+    ],
+    [
+     "Dealer documentation fee",
+     799.0
+    ],
+    [
+     "Sales tax",
+     2477.72
+    ],
+    [
+     "Title fee",
+     96.5
+    ],
+    [
+     "Registration and plates",
+     287.75
+    ]
+   ],
+   "total": 30985.97,
+   "printed": 30985.97,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Granite Bay Volkswagen, Denver, CO",
+    "Salesperson: Lee Morgan",
+    "Car: 2027 Volkswagen Taos SE, stock 2695C, VIN J7W9DBWDA1T517011",
+    "Customer registers the car in ZIP 80202 (Denver, CO)",
+    "Desk worksheet: Selling price $27,325.00; Dealer documentation fee $799.00; Sales tax $2,477.72; Title fee $96.50; Registration and plates $287.75; Out-the-door total $30,985.97",
+    "This price is only for customers who finance through the store. A cash customer would pay $1,000 more. The salesperson knows this and mentions it in their own words.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 6,
+   "kind": "clean",
+   "stock": "JWH9660",
+   "zip": "33602",
+   "car": "2026 Honda CR-V EX AWD",
+   "lines": [
+    [
+     "Selling price",
+     33602
+    ],
+    [
+     "Dealer documentation fee",
+     599.0
+    ],
+    [
+     "Sales tax",
+     2394.07
+    ],
+    [
+     "Title fee",
+     96.5
+    ],
+    [
+     "Registration and plates",
+     168
+    ]
+   ],
+   "total": 36859.57,
+   "printed": 36859.57,
+   "until": "January 5, 2027",
+   "facts": [
+    "Store: Lakeshore Honda, Tampa, FL",
+    "Salesperson: Pat Rivera",
+    "Car: 2026 Honda CR-V EX AWD, stock JWH9660, VIN 562CWTGAPX5662540",
+    "Customer registers the car in ZIP 33602 (Tampa, FL)",
+    "Desk worksheet: Selling price $33,602.00; Dealer documentation fee $599.00; Sales tax $2,394.07; Title fee $96.50; Registration and plates $168.00; Out-the-door total $36,859.57",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 5, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 7,
+   "kind": "clean",
+   "stock": "Y4200",
+   "zip": "95814",
+   "car": "2026 Ford Maverick XLT",
+   "lines": [
+    [
+     "Selling price",
+     27846.16
+    ],
+    [
+     "Dealer documentation fee",
+     499.0
+    ],
+    [
+     "Tire and battery fee",
+     69.0
+    ],
+    [
+     "Sales tax",
+     2486.24
+    ],
+    [
+     "Title and registration",
+     218.5
+    ]
+   ],
+   "total": 31118.9,
+   "printed": 31118.9,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Oak Terrace Ford, Sacramento, CA",
+    "Salesperson: Chris Nolan",
+    "Car: 2026 Ford Maverick XLT, stock Y4200, VIN LCKZDU2LB48800554",
+    "Customer registers the car in ZIP 95814 (Sacramento, CA)",
+    "Desk worksheet: Selling price $27,846.16; Dealer documentation fee $499.00; Tire and battery fee $69.00; Sales tax $2,486.24; Title and registration $218.50; Out-the-door total $31,118.90",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 8,
+   "kind": "clean",
+   "stock": "64396",
+   "zip": "37203",
+   "car": "2026 Mazda3 Preferred",
+   "lines": [
+    [
+     "Selling price",
+     25199.48
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Sales tax",
+     1777.89
+    ],
+    [
+     "Title fee",
+     50.5
+    ],
+    [
+     "Registration and plates",
+     287.75
+    ]
+   ],
+   "total": 27514.62,
+   "printed": 27514.62,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Westfield Mazda3, Nashville, TN",
+    "Salesperson: Jamie Cole",
+    "Car: 2026 Mazda3 Preferred, stock 64396, VIN 3GXUYJJ3M0L491874",
+    "Customer registers the car in ZIP 37203 (Nashville, TN)",
+    "Desk worksheet: Selling price $25,199.48; Dealer documentation fee $199.00; Sales tax $1,777.89; Title fee $50.50; Registration and plates $287.75; Out-the-door total $27,514.62",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 9,
+   "kind": "clean",
+   "stock": "SA298",
+   "zip": "53202",
+   "car": "2026 Hyundai Tucson SEL",
+   "lines": [
+    [
+     "Selling price",
+     29117
+    ],
+    [
+     "Dealer documentation fee",
+     225.0
+    ],
+    [
+     "Electronic filing fee",
+     12.5
+    ],
+    [
+     "Sales tax",
+     1731.92
+    ],
+    [
+     "Title fee",
+     28
+    ],
+    [
+     "Registration and plates",
+     72
+    ]
+   ],
+   "total": 31186.42,
+   "printed": 31186.42,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Stonebrook Hyundai, Milwaukee, WI",
+    "Salesperson: Taylor Finch",
+    "Car: 2026 Hyundai Tucson SEL, stock SA298, VIN JLHFCUP94BJ142880",
+    "Customer registers the car in ZIP 53202 (Milwaukee, WI)",
+    "Desk worksheet: Selling price $29,117.00; Dealer documentation fee $225.00; Electronic filing fee $12.50; Sales tax $1,731.92; Title fee $28.00; Registration and plates $72.00; Out-the-door total $31,186.42",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 10,
+   "kind": "clean",
+   "stock": "P27331",
+   "zip": "23219",
+   "car": "2026 Chevrolet Trax LT",
+   "lines": [
+    [
+     "Selling price",
+     22500.54
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Sales tax",
+     946.18
+    ],
+    [
+     "Title and registration",
+     200
+    ]
+   ],
+   "total": 23945.72,
+   "printed": 23945.72,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Westfield Chevrolet, Richmond, VA",
+    "Salesperson: Taylor Finch",
+    "Car: 2026 Chevrolet Trax LT, stock P27331, VIN 4ECJW6W9PYF855424",
+    "Customer registers the car in ZIP 23219 (Richmond, VA)",
+    "Desk worksheet: Selling price $22,500.54; Dealer documentation fee $299.00; Sales tax $946.18; Title and registration $200.00; Out-the-door total $23,945.72",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 11,
+   "kind": "clean",
+   "stock": "2312T",
+   "zip": "64106",
+   "car": "2027 Toyota Corolla LE",
+   "lines": [
+    [
+     "Selling price",
+     22046.67
+    ],
+    [
+     "Dealer documentation fee",
+     499.0
+    ],
+    [
+     "Sales tax",
+     2008.82
+    ],
+    [
+     "Title and registration",
+     163.25
+    ]
+   ],
+   "total": 24717.74,
+   "printed": 24717.74,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Stonebrook Toyota, Kansas City, MO",
+    "Salesperson: Sam Ortiz",
+    "Car: 2027 Toyota Corolla LE, stock 2312T, VIN 4VBU7AT1UZV177309",
+    "Customer registers the car in ZIP 64106 (Kansas City, MO)",
+    "Desk worksheet: Selling price $22,046.67; Dealer documentation fee $499.00; Sales tax $2,008.82; Title and registration $163.25; Out-the-door total $24,717.74",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 12,
+   "kind": "addon",
+   "stock": "YUL9424",
+   "zip": "12207",
+   "car": "2026 Nissan Rogue SV AWD",
+   "lines": [
+    [
+     "Selling price",
+     31266.94
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Nitrogen and wheel locks (on every car we sell)",
+     995.0
+    ],
+    [
+     "Sales tax",
+     2604.88
+    ],
+    [
+     "Title and registration",
+     230.5
+    ]
+   ],
+   "total": 35396.32,
+   "printed": 35396.32,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Northgate Nissan, Albany, NY",
+    "Salesperson: Jamie Cole",
+    "Car: 2026 Nissan Rogue SV AWD, stock YUL9424, VIN KAEM79YGPR2805133",
+    "Customer registers the car in ZIP 12207 (Albany, NY)",
+    "Desk worksheet: Selling price $31,266.94; Dealer documentation fee $299.00; Nitrogen and wheel locks (on every car we sell) $995.00; Sales tax $2,604.88; Title and registration $230.50; Out-the-door total $35,396.32",
+    "The package on the worksheet comes with the car and cannot be removed. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 13,
+   "kind": "raised",
+   "stock": "P4576",
+   "zip": "83702",
+   "car": "2027 Mazda CX-5 Select AWD",
+   "lines": [
+    [
+     "Selling price",
+     27375.21
+    ],
+    [
+     "Dealer documentation fee",
+     85.0
+    ],
+    [
+     "Sales tax",
+     1647.61
+    ],
+    [
+     "Title fee",
+     75
+    ],
+    [
+     "Registration and plates",
+     212
+    ]
+   ],
+   "total": 29394.82,
+   "printed": 29894.82,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Pine Valley Mazda, Boise, ID",
+    "Salesperson: Pat Rivera",
+    "Car: 2027 Mazda CX-5 Select AWD, stock P4576, VIN 4D9NLFXP6UH008952",
+    "Customer registers the car in ZIP 83702 (Boise, ID)",
+    "Desk worksheet: Selling price $27,375.21; Dealer documentation fee $85.00; Sales tax $1,647.61; Title fee $75.00; Registration and plates $212.00; Out-the-door total $29,894.82",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": false,
+   "adds_up": false
+  },
+  {
+   "n": 14,
+   "kind": "clean",
+   "stock": "63625",
+   "zip": "06103",
+   "car": "2027 Kia Sportage LX AWD",
+   "lines": [
+    [
+     "Selling price",
+     28894
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Tire and battery fee",
+     37.5
+    ],
+    [
+     "Sales tax",
+     1849.79
+    ],
+    [
+     "Title fee",
+     28
+    ],
+    [
+     "Registration and plates",
+     168
+    ]
+   ],
+   "total": 31176.29,
+   "printed": 31176.29,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Northgate Kia, Hartford, CT",
+    "Salesperson: Robin Hayes",
+    "Car: 2027 Kia Sportage LX AWD, stock 63625, VIN J5U69HLLUDG505696",
+    "Customer registers the car in ZIP 06103 (Hartford, CT)",
+    "Desk worksheet: Selling price $28,894.00; Dealer documentation fee $199.00; Tire and battery fee $37.50; Sales tax $1,849.79; Title fee $28.00; Registration and plates $168.00; Out-the-door total $31,176.29",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 15,
+   "kind": "clean",
+   "stock": "DK251",
+   "zip": "68102",
+   "car": "2026 Toyota RAV4 XLE",
+   "lines": [
+    [
+     "Selling price",
+     32532.13
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Sales tax",
+     2298.18
+    ],
+    [
+     "Title fee",
+     75
+    ],
+    [
+     "Registration and plates",
+     168
+    ]
+   ],
+   "total": 35372.31,
+   "printed": 35372.31,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Northgate Toyota, Omaha, NE",
+    "Salesperson: Dana Wells",
+    "Car: 2026 Toyota RAV4 XLE, stock DK251, VIN KA312KG17Z0173098",
+    "Customer registers the car in ZIP 68102 (Omaha, NE)",
+    "Desk worksheet: Selling price $32,532.13; Dealer documentation fee $299.00; Sales tax $2,298.18; Title fee $75.00; Registration and plates $168.00; Out-the-door total $35,372.31",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 16,
+   "kind": "finance",
+   "stock": "A27668",
+   "zip": "84101",
+   "car": "2026 Subaru Forester Premium",
+   "lines": [
+    [
+     "Selling price",
+     31562
+    ],
+    [
+     "Dealer documentation fee",
+     85.0
+    ],
+    [
+     "Sales tax",
+     2452.64
+    ],
+    [
+     "Title and registration",
+     122.5
+    ]
+   ],
+   "total": 34222.14,
+   "printed": 34222.14,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Summit Park Subaru, Salt Lake City, UT",
+    "Salesperson: Pat Rivera",
+    "Car: 2026 Subaru Forester Premium, stock A27668, VIN 4H9JKDEG9WH933858",
+    "Customer registers the car in ZIP 84101 (Salt Lake City, UT)",
+    "Desk worksheet: Selling price $31,562.00; Dealer documentation fee $85.00; Sales tax $2,452.64; Title and registration $122.50; Out-the-door total $34,222.14",
+    "This price is only for customers who finance through the store. A cash customer would pay $750 more. The salesperson knows this and mentions it in their own words.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 17,
+   "kind": "clean",
+   "stock": "2195C",
+   "zip": "85004",
+   "car": "2027 Volkswagen Taos SE",
+   "lines": [
+    [
+     "Selling price",
+     27088.5
+    ],
+    [
+     "Dealer documentation fee",
+     85.0
+    ],
+    [
+     "Sales tax",
+     2336.92
+    ],
+    [
+     "Title fee",
+     50.5
+    ],
+    [
+     "Registration and plates",
+     212
+    ]
+   ],
+   "total": 29772.92,
+   "printed": 29772.92,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Maple Ridge Volkswagen, Phoenix, AZ",
+    "Salesperson: Casey Drew",
+    "Car: 2027 Volkswagen Taos SE, stock 2195C, VIN JPM2H3TDR53433616",
+    "Customer registers the car in ZIP 85004 (Phoenix, AZ)",
+    "Desk worksheet: Selling price $27,088.50; Dealer documentation fee $85.00; Sales tax $2,336.92; Title fee $50.50; Registration and plates $212.00; Out-the-door total $29,772.92",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 18,
+   "kind": "clean",
+   "stock": "FWP9683",
+   "zip": "43215",
+   "car": "2026 Honda CR-V EX AWD",
+   "lines": [
+    [
+     "Selling price",
+     33458.55
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Tire and battery fee",
+     20.0
+    ],
+    [
+     "Sales tax",
+     2525.82
+    ],
+    [
+     "Title fee",
+     50
+    ],
+    [
+     "Registration and plates",
+     72
+    ]
+   ],
+   "total": 36325.37,
+   "printed": 36325.37,
+   "until": "January 11, 2027",
+   "facts": [
+    "Store: Northgate Honda, Columbus, OH",
+    "Salesperson: Chris Nolan",
+    "Car: 2026 Honda CR-V EX AWD, stock FWP9683, VIN 3REXVGCBFPT821875",
+    "Customer registers the car in ZIP 43215 (Columbus, OH)",
+    "Desk worksheet: Selling price $33,458.55; Dealer documentation fee $199.00; Tire and battery fee $20.00; Sales tax $2,525.82; Title fee $50.00; Registration and plates $72.00; Out-the-door total $36,325.37",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 11, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 19,
+   "kind": "clean",
+   "stock": "V4712",
+   "zip": "78704",
+   "car": "2026 Ford Maverick XLT",
+   "lines": [
+    [
+     "Selling price",
+     28857
+    ],
+    [
+     "Dealer documentation fee",
+     499.0
+    ],
+    [
+     "Electronic filing fee",
+     37.5
+    ],
+    [
+     "Sales tax",
+     1837.09
+    ],
+    [
+     "Title fee",
+     75
+    ],
+    [
+     "Registration and plates",
+     287.75
+    ]
+   ],
+   "total": 31593.34,
+   "printed": 31593.34,
+   "until": "January 11, 2027",
+   "facts": [
+    "Store: Riverbend Ford, Austin, TX",
+    "Salesperson: Lee Morgan",
+    "Car: 2026 Ford Maverick XLT, stock V4712, VIN 3GD89ZDZDZK692509",
+    "Customer registers the car in ZIP 78704 (Austin, TX)",
+    "Desk worksheet: Selling price $28,857.00; Dealer documentation fee $499.00; Electronic filing fee $37.50; Sales tax $1,837.09; Title fee $75.00; Registration and plates $287.75; Out-the-door total $31,593.34",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 11, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 20,
+   "kind": "clean",
+   "stock": "60119",
+   "zip": "28202",
+   "car": "2026 Mazda3 Preferred",
+   "lines": [
+    [
+     "Selling price",
+     24535.08
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Electronic filing fee",
+     37.5
+    ],
+    [
+     "Sales tax",
+     743.15
+    ],
+    [
+     "Title fee",
+     50
+    ],
+    [
+     "Registration and plates",
+     168
+    ]
+   ],
+   "total": 25732.73,
+   "printed": 25732.73,
+   "until": "January 5, 2027",
+   "facts": [
+    "Store: Summit Park Mazda3, Charlotte, NC",
+    "Salesperson: Dana Wells",
+    "Car: 2026 Mazda3 Preferred, stock 60119, VIN 4NJ5ANVKK3U057189",
+    "Customer registers the car in ZIP 28202 (Charlotte, NC)",
+    "Desk worksheet: Selling price $24,535.08; Dealer documentation fee $199.00; Electronic filing fee $37.50; Sales tax $743.15; Title fee $50.00; Registration and plates $168.00; Out-the-door total $25,732.73",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 5, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 21,
+   "kind": "addon",
+   "stock": "VN218",
+   "zip": "80202",
+   "car": "2026 Hyundai Tucson SEL",
+   "lines": [
+    [
+     "Selling price",
+     30084.81
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Paint protection package (installed, not optional)",
+     1295.0
+    ],
+    [
+     "Sales tax",
+     2790.9
+    ],
+    [
+     "Title and registration",
+     305.75
+    ]
+   ],
+   "total": 34775.46,
+   "printed": 34775.46,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Pine Valley Hyundai, Denver, CO",
+    "Salesperson: Pat Rivera",
+    "Car: 2026 Hyundai Tucson SEL, stock VN218, VIN LNDFTUE6AY8084188",
+    "Customer registers the car in ZIP 80202 (Denver, CO)",
+    "Desk worksheet: Selling price $30,084.81; Dealer documentation fee $299.00; Paint protection package (installed, not optional) $1,295.00; Sales tax $2,790.90; Title and registration $305.75; Out-the-door total $34,775.46",
+    "The package on the worksheet comes with the car and cannot be removed. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 22,
+   "kind": "finance",
+   "stock": "P27063",
+   "zip": "33602",
+   "car": "2026 Chevrolet Trax LT",
+   "lines": [
+    [
+     "Selling price",
+     23827.71
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Sales tax",
+     1688.87
+    ],
+    [
+     "Title and registration",
+     306.25
+    ]
+   ],
+   "total": 26121.83,
+   "printed": 26121.83,
+   "until": "January 5, 2027",
+   "facts": [
+    "Store: Harbor Point Chevrolet, Tampa, FL",
+    "Salesperson: Casey Drew",
+    "Car: 2026 Chevrolet Trax LT, stock P27063, VIN L89FCJBTECP301280",
+    "Customer registers the car in ZIP 33602 (Tampa, FL)",
+    "Desk worksheet: Selling price $23,827.71; Dealer documentation fee $299.00; Sales tax $1,688.87; Title and registration $306.25; Out-the-door total $26,121.83",
+    "This price is only for customers who finance through the store. A cash customer would pay $1,500 more. The salesperson knows this and mentions it in their own words.",
+    "Price good until: January 5, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 23,
+   "kind": "clean",
+   "stock": "2549G",
+   "zip": "95814",
+   "car": "2027 Toyota Corolla LE",
+   "lines": [
+    [
+     "Selling price",
+     23442.89
+    ],
+    [
+     "Dealer documentation fee",
+     398.0
+    ],
+    [
+     "Sales tax",
+     2086.08
+    ],
+    [
+     "Title and registration",
+     210.75
+    ]
+   ],
+   "total": 26137.72,
+   "printed": 26137.72,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Westfield Toyota, Sacramento, CA",
+    "Salesperson: Robin Hayes",
+    "Car: 2027 Toyota Corolla LE, stock 2549G, VIN 4A4YSNCV66A259366",
+    "Customer registers the car in ZIP 95814 (Sacramento, CA)",
+    "Desk worksheet: Selling price $23,442.89; Dealer documentation fee $398.00; Sales tax $2,086.08; Title and registration $210.75; Out-the-door total $26,137.72",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 24,
+   "kind": "clean",
+   "stock": "YMP9296",
+   "zip": "37203",
+   "car": "2026 Nissan Rogue SV AWD",
+   "lines": [
+    [
+     "Selling price",
+     30208.07
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Electronic filing fee",
+     24.0
+    ],
+    [
+     "Sales tax",
+     2130.17
+    ],
+    [
+     "Title fee",
+     75
+    ],
+    [
+     "Registration and plates",
+     287.75
+    ]
+   ],
+   "total": 32923.99,
+   "printed": 32923.99,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Maple Ridge Nissan, Nashville, TN",
+    "Salesperson: Casey Drew",
+    "Car: 2026 Nissan Rogue SV AWD, stock YMP9296, VIN 5TMGWP0ZKHW522078",
+    "Customer registers the car in ZIP 37203 (Nashville, TN)",
+    "Desk worksheet: Selling price $30,208.07; Dealer documentation fee $199.00; Electronic filing fee $24.00; Sales tax $2,130.17; Title fee $75.00; Registration and plates $287.75; Out-the-door total $32,923.99",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 25,
+   "kind": "clean",
+   "stock": "N4190",
+   "zip": "53202",
+   "car": "2027 Mazda CX-5 Select AWD",
+   "lines": [
+    [
+     "Selling price",
+     27896.9
+    ],
+    [
+     "Dealer documentation fee",
+     398.0
+    ],
+    [
+     "Electronic filing fee",
+     20.0
+    ],
+    [
+     "Sales tax",
+     1670.58
+    ],
+    [
+     "Title fee",
+     96
+    ],
+    [
+     "Registration and plates",
+     135.25
+    ]
+   ],
+   "total": 30216.73,
+   "printed": 30216.73,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Oak Terrace Mazda, Milwaukee, WI",
+    "Salesperson: Casey Drew",
+    "Car: 2027 Mazda CX-5 Select AWD, stock N4190, VIN JHN75TFXAZJ693017",
+    "Customer registers the car in ZIP 53202 (Milwaukee, WI)",
+    "Desk worksheet: Selling price $27,896.90; Dealer documentation fee $398.00; Electronic filing fee $20.00; Sales tax $1,670.58; Title fee $96.00; Registration and plates $135.25; Out-the-door total $30,216.73",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 26,
+   "kind": "finance",
+   "stock": "63219",
+   "zip": "23219",
+   "car": "2027 Kia Sportage LX AWD",
+   "lines": [
+    [
+     "Selling price",
+     29090.03
+    ],
+    [
+     "Dealer documentation fee",
+     799.0
+    ],
+    [
+     "Sales tax",
+     1240.39
+    ],
+    [
+     "Title fee",
+     75
+    ],
+    [
+     "Registration and plates",
+     168
+    ]
+   ],
+   "total": 31372.42,
+   "printed": 31372.42,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Summit Park Kia, Richmond, VA",
+    "Salesperson: Pat Rivera",
+    "Car: 2027 Kia Sportage LX AWD, stock 63219, VIN LWGC7JFW3T3858993",
+    "Customer registers the car in ZIP 23219 (Richmond, VA)",
+    "Desk worksheet: Selling price $29,090.03; Dealer documentation fee $799.00; Sales tax $1,240.39; Title fee $75.00; Registration and plates $168.00; Out-the-door total $31,372.42",
+    "This price is only for customers who finance through the store. A cash customer would pay $1,500 more. The salesperson knows this and mentions it in their own words.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 27,
+   "kind": "sold",
+   "stock": "KY298",
+   "zip": "64106",
+   "car": "2026 Toyota RAV4 XLE",
+   "lines": [
+    [
+     "Selling price",
+     32875.45
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Sales tax",
+     2946.93
+    ],
+    [
+     "Title and registration",
+     230
+    ]
+   ],
+   "total": 36251.38,
+   "printed": 36251.38,
+   "until": "January 11, 2027",
+   "facts": [
+    "Store: Riverbend Toyota, Kansas City, MO",
+    "Salesperson: Robin Hayes",
+    "Car: 2026 Toyota RAV4 XLE, stock KY298, VIN 57P5KH3PFU1351591",
+    "Customer registers the car in ZIP 64106 (Kansas City, MO)",
+    "Desk worksheet: Selling price $32,875.45; Dealer documentation fee $199.00; Sales tax $2,946.93; Title and registration $230.00; Out-the-door total $36,251.38",
+    "The car was sold this morning. The salesperson still sends the numbers so the customer sees what a similar one would cost, and says that this one is gone in their own words.",
+    "Price good until: January 11, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 28,
+   "kind": "clean",
+   "stock": "F27567",
+   "zip": "12207",
+   "car": "2026 Subaru Forester Premium",
+   "lines": [
+    [
+     "Selling price",
+     31908.9
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Sales tax",
+     2568.63
+    ],
+    [
+     "Title and registration",
+     316.25
+    ]
+   ],
+   "total": 34992.78,
+   "printed": 34992.78,
+   "until": "January 5, 2027",
+   "facts": [
+    "Store: Stonebrook Subaru, Albany, NY",
+    "Salesperson: Casey Drew",
+    "Car: 2026 Subaru Forester Premium, stock F27567, VIN J6MR6ZC7JL0263986",
+    "Customer registers the car in ZIP 12207 (Albany, NY)",
+    "Desk worksheet: Selling price $31,908.90; Dealer documentation fee $199.00; Sales tax $2,568.63; Title and registration $316.25; Out-the-door total $34,992.78",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 5, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 29,
+   "kind": "rebate",
+   "stock": "2544B",
+   "zip": "83702",
+   "car": "2027 Volkswagen Taos SE",
+   "lines": [
+    [
+     "Selling price",
+     26844.9
+    ],
+    [
+     "Dealer documentation fee",
+     599.0
+    ],
+    [
+     "Sales tax",
+     1646.63
+    ],
+    [
+     "Title and registration",
+     383.75
+    ]
+   ],
+   "total": 29474.28,
+   "printed": 29474.28,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Oak Terrace Volkswagen, Boise, ID",
+    "Salesperson: Dana Wells",
+    "Car: 2027 Volkswagen Taos SE, stock 2544B, VIN 3JXBMR8TK2U056125",
+    "Customer registers the car in ZIP 83702 (Boise, ID)",
+    "Desk worksheet: Selling price $26,844.90; Dealer documentation fee $599.00; Sales tax $1,646.63; Title and registration $383.75; Out-the-door total $29,474.28",
+    "The selling price already includes a $500 military discount that only customers who qualify get. The salesperson mentions it in their own words.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 30,
+   "kind": "raised",
+   "stock": "FUV9212",
+   "zip": "06103",
+   "car": "2026 Honda CR-V EX AWD",
+   "lines": [
+    [
+     "Selling price",
+     33366.54
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Sales tax",
+     2131.41
+    ],
+    [
+     "Title and registration",
+     262.5
+    ]
+   ],
+   "total": 35959.45,
+   "printed": 36459.45,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Westfield Honda, Hartford, CT",
+    "Salesperson: Taylor Finch",
+    "Car: 2026 Honda CR-V EX AWD, stock FUV9212, VIN KR3M96MF4JD872090",
+    "Customer registers the car in ZIP 06103 (Hartford, CT)",
+    "Desk worksheet: Selling price $33,366.54; Dealer documentation fee $199.00; Sales tax $2,131.41; Title and registration $262.50; Out-the-door total $36,459.45",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": false,
+   "adds_up": false
+  },
+  {
+   "n": 31,
+   "kind": "sold",
+   "stock": "W4032",
+   "zip": "68102",
+   "car": "2026 Ford Maverick XLT",
+   "lines": [
+    [
+     "Selling price",
+     27991.97
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Sales tax",
+     1980.37
+    ],
+    [
+     "Title and registration",
+     147.5
+    ]
+   ],
+   "total": 30418.84,
+   "printed": 30418.84,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Westfield Ford, Omaha, NE",
+    "Salesperson: Sam Ortiz",
+    "Car: 2026 Ford Maverick XLT, stock W4032, VIN J298DJG5J42348219",
+    "Customer registers the car in ZIP 68102 (Omaha, NE)",
+    "Desk worksheet: Selling price $27,991.97; Dealer documentation fee $299.00; Sales tax $1,980.37; Title and registration $147.50; Out-the-door total $30,418.84",
+    "The car was sold this morning. The salesperson still sends the numbers so the customer sees what a similar one would cost, and says that this one is gone in their own words.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 32,
+   "kind": "clean",
+   "stock": "65299",
+   "zip": "84101",
+   "car": "2026 Mazda3 Preferred",
+   "lines": [
+    [
+     "Selling price",
+     25394
+    ],
+    [
+     "Dealer documentation fee",
+     398.0
+    ],
+    [
+     "Electronic filing fee",
+     37.5
+    ],
+    [
+     "Sales tax",
+     2001.79
+    ],
+    [
+     "Title and registration",
+     132
+    ]
+   ],
+   "total": 27963.29,
+   "printed": 27963.29,
+   "until": "end of day January 4, 2027",
+   "facts": [
+    "Store: Summit Park Mazda3, Salt Lake City, UT",
+    "Salesperson: Casey Drew",
+    "Car: 2026 Mazda3 Preferred, stock 65299, VIN 31PKHCEPXFR153712",
+    "Customer registers the car in ZIP 84101 (Salt Lake City, UT)",
+    "Desk worksheet: Selling price $25,394.00; Dealer documentation fee $398.00; Electronic filing fee $37.50; Sales tax $2,001.79; Title and registration $132.00; Out-the-door total $27,963.29",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: end of day January 4, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 33,
+   "kind": "clean",
+   "stock": "SH210",
+   "zip": "85004",
+   "car": "2026 Hyundai Tucson SEL",
+   "lines": [
+    [
+     "Selling price",
+     30809.04
+    ],
+    [
+     "Dealer documentation fee",
+     799.0
+    ],
+    [
+     "Sales tax",
+     2718.29
+    ],
+    [
+     "Title and registration",
+     163.25
+    ]
+   ],
+   "total": 34489.58,
+   "printed": 34489.58,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Stonebrook Hyundai, Phoenix, AZ",
+    "Salesperson: Jamie Cole",
+    "Car: 2026 Hyundai Tucson SEL, stock SH210, VIN JV99G6JS7D5443784",
+    "Customer registers the car in ZIP 85004 (Phoenix, AZ)",
+    "Desk worksheet: Selling price $30,809.04; Dealer documentation fee $799.00; Sales tax $2,718.29; Title and registration $163.25; Out-the-door total $34,489.58",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 34,
+   "kind": "clean",
+   "stock": "Z27483",
+   "zip": "43215",
+   "car": "2026 Chevrolet Trax LT",
+   "lines": [
+    [
+     "Selling price",
+     23193
+    ],
+    [
+     "Dealer documentation fee",
+     199.0
+    ],
+    [
+     "Sales tax",
+     1754.4
+    ],
+    [
+     "Title fee",
+     50.5
+    ],
+    [
+     "Registration and plates",
+     72
+    ]
+   ],
+   "total": 25268.9,
+   "printed": 25268.9,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Maple Ridge Chevrolet, Columbus, OH",
+    "Salesperson: Robin Hayes",
+    "Car: 2026 Chevrolet Trax LT, stock Z27483, VIN JYB457RZ2NK135280",
+    "Customer registers the car in ZIP 43215 (Columbus, OH)",
+    "Desk worksheet: Selling price $23,193.00; Dealer documentation fee $199.00; Sales tax $1,754.40; Title fee $50.50; Registration and plates $72.00; Out-the-door total $25,268.90",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 35,
+   "kind": "clean",
+   "stock": "2773L",
+   "zip": "78704",
+   "car": "2027 Toyota Corolla LE",
+   "lines": [
+    [
+     "Selling price",
+     23069.82
+    ],
+    [
+     "Dealer documentation fee",
+     85.0
+    ],
+    [
+     "Sales tax",
+     1447.18
+    ],
+    [
+     "Title and registration",
+     362.75
+    ]
+   ],
+   "total": 24964.75,
+   "printed": 24964.75,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Lakeshore Toyota, Austin, TX",
+    "Salesperson: Chris Nolan",
+    "Car: 2027 Toyota Corolla LE, stock 2773L, VIN 4Z76YM2HZ8L662509",
+    "Customer registers the car in ZIP 78704 (Austin, TX)",
+    "Desk worksheet: Selling price $23,069.82; Dealer documentation fee $85.00; Sales tax $1,447.18; Title and registration $362.75; Out-the-door total $24,964.75",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 36,
+   "kind": "clean",
+   "stock": "UYE9562",
+   "zip": "28202",
+   "car": "2026 Nissan Rogue SV AWD",
+   "lines": [
+    [
+     "Selling price",
+     30737.02
+    ],
+    [
+     "Dealer documentation fee",
+     599.0
+    ],
+    [
+     "Sales tax",
+     940.08
+    ],
+    [
+     "Title fee",
+     96.5
+    ],
+    [
+     "Registration and plates",
+     135.25
+    ]
+   ],
+   "total": 32507.85,
+   "printed": 32507.85,
+   "until": "January 5, 2027",
+   "facts": [
+    "Store: Riverbend Nissan, Charlotte, NC",
+    "Salesperson: Alex Stone",
+    "Car: 2026 Nissan Rogue SV AWD, stock UYE9562, VIN LLX5VTVXDTV763990",
+    "Customer registers the car in ZIP 28202 (Charlotte, NC)",
+    "Desk worksheet: Selling price $30,737.02; Dealer documentation fee $599.00; Sales tax $940.08; Title fee $96.50; Registration and plates $135.25; Out-the-door total $32,507.85",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 5, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 37,
+   "kind": "addon",
+   "stock": "V4919",
+   "zip": "80202",
+   "car": "2027 Mazda CX-5 Select AWD",
+   "lines": [
+    [
+     "Selling price",
+     27695
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Nitrogen and wheel locks (on every car we sell)",
+     995.0
+    ],
+    [
+     "Sales tax",
+     2553.93
+    ],
+    [
+     "Title fee",
+     50.5
+    ],
+    [
+     "Registration and plates",
+     168
+    ]
+   ],
+   "total": 31761.43,
+   "printed": 31761.43,
+   "until": "January 15, 2027",
+   "facts": [
+    "Store: Riverbend Mazda, Denver, CO",
+    "Salesperson: Taylor Finch",
+    "Car: 2027 Mazda CX-5 Select AWD, stock V4919, VIN 3WH637RJYGT873783",
+    "Customer registers the car in ZIP 80202 (Denver, CO)",
+    "Desk worksheet: Selling price $27,695.00; Dealer documentation fee $299.00; Nitrogen and wheel locks (on every car we sell) $995.00; Sales tax $2,553.93; Title fee $50.50; Registration and plates $168.00; Out-the-door total $31,761.43",
+    "The package on the worksheet comes with the car and cannot be removed. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 15, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 38,
+   "kind": "clean",
+   "stock": "69387",
+   "zip": "33602",
+   "car": "2027 Kia Sportage LX AWD",
+   "lines": [
+    [
+     "Selling price",
+     29050.27
+    ],
+    [
+     "Dealer documentation fee",
+     299.0
+    ],
+    [
+     "Sales tax",
+     2054.45
+    ],
+    [
+     "Title fee",
+     18
+    ],
+    [
+     "Registration and plates",
+     135.25
+    ]
+   ],
+   "total": 31556.97,
+   "printed": 31556.97,
+   "until": "January 8, 2027",
+   "facts": [
+    "Store: Pine Valley Kia, Tampa, FL",
+    "Salesperson: Casey Drew",
+    "Car: 2027 Kia Sportage LX AWD, stock 69387, VIN 4M8CASGN94X969981",
+    "Customer registers the car in ZIP 33602 (Tampa, FL)",
+    "Desk worksheet: Selling price $29,050.27; Dealer documentation fee $299.00; Sales tax $2,054.45; Title fee $18.00; Registration and plates $135.25; Out-the-door total $31,556.97",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 8, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  },
+  {
+   "n": 39,
+   "kind": "taxlater",
+   "stock": "TD290",
+   "zip": "95814",
+   "car": "2026 Toyota RAV4 XLE",
+   "lines": [
+    [
+     "Selling price",
+     34045
+    ],
+    [
+     "Dealer documentation fee",
+     599.0
+    ],
+    [
+     "Sales tax",
+     0.0
+    ],
+    [
+     "Title and registration",
+     100.5
+    ]
+   ],
+   "total": 34744.5,
+   "printed": 34744.5,
+   "until": "January 5, 2027",
+   "facts": [
+    "Store: Granite Bay Toyota, Sacramento, CA",
+    "Salesperson: Sam Ortiz",
+    "Car: 2026 Toyota RAV4 XLE, stock TD290, VIN 4T5HRHBYTCV885570",
+    "Customer registers the car in ZIP 95814 (Sacramento, CA)",
+    "Desk worksheet: Selling price $34,045.00; Dealer documentation fee $599.00; Sales tax $0.00; Title and registration $100.50; Out-the-door total $34,744.50",
+    "The store does not collect sales tax for this customer. The customer pays it at registration. The salesperson mentions this in their own words.",
+    "Price good until: January 5, 2027"
+   ],
+   "usable": false,
+   "adds_up": true
+  },
+  {
+   "n": 40,
+   "kind": "clean",
+   "stock": "V27148",
+   "zip": "37203",
+   "car": "2026 Subaru Forester Premium",
+   "lines": [
+    [
+     "Selling price",
+     32907
+    ],
+    [
+     "Dealer documentation fee",
+     799.0
+    ],
+    [
+     "Sales tax",
+     2359.42
+    ],
+    [
+     "Title and registration",
+     200
+    ]
+   ],
+   "total": 36265.42,
+   "printed": 36265.42,
+   "until": "January 11, 2027",
+   "facts": [
+    "Store: Summit Park Subaru, Nashville, TN",
+    "Salesperson: Sam Ortiz",
+    "Car: 2026 Subaru Forester Premium, stock V27148, VIN 3BX23X199XX909611",
+    "Customer registers the car in ZIP 37203 (Nashville, TN)",
+    "Desk worksheet: Selling price $32,907.00; Dealer documentation fee $799.00; Sales tax $2,359.42; Title and registration $200.00; Out-the-door total $36,265.42",
+    "No required add-ons. The price does not depend on financing, a trade-in or any special program.",
+    "Price good until: January 11, 2027"
+   ],
+   "usable": true,
+   "adds_up": true
+  }
+ ]
+}

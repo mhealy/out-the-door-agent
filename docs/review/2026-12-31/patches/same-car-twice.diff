@@ -1,0 +1,14 @@
+diff --git a/frontend/src/shopping/workflow.ts b/frontend/src/shopping/workflow.ts
+index 8015ca7..d5268d7 100644
+--- a/frontend/src/shopping/workflow.ts
++++ b/frontend/src/shopping/workflow.ts
+@@ -75,6 +75,9 @@ export function newContact(plan: Plan, id: string, address: string) {
+     throw new Error("Use one dealer email address, without a name or other recipients.");
+   }
+   const reference = referenceKey(car.offer.reference);
++  if (box.threads.some((t) => t.reference === reference && t.dealer.trim().toLowerCase() === car.dealer.trim().toLowerCase())) {
++    throw new Error("This car already has a conversation with this dealer.");
++  }
+   if (!referenceSchema.safeParse(reference).success) {
+     throw new Error("Save a stock number or VIN with this listing first.");
+   }

@@ -1,0 +1,25 @@
+diff --git a/backend/app/persistence/shopping.py b/backend/app/persistence/shopping.py
+index e0bd7af..cb1b0f7 100644
+--- a/backend/app/persistence/shopping.py
++++ b/backend/app/persistence/shopping.py
+@@ -72,11 +72,18 @@ class ShoppingStore:
+             if item.listing_id == listing:
+                 if not closing and item.closed:
+                     raise MailConflict("contact_changed")
+-                if recipient and item.recipient != recipient:
++                if recipient and item.recipient != recipient and not (
++                    closing and item.recipient is None
++                ):
+                     raise MailConflict("contact_changed")
+                 return item
+             if recipient and item.recipient == recipient:
+-                raise MailConflict("contact_changed")
++                if not closing:
++                    raise MailConflict("contact_changed")
++                # A stop always counts, even if this address was saved for
++                # a car the buyer has since removed.
++                item.closed = True
++                recipient = None
+         if len(matches) >= 25:
+             raise MailConflict("contact_limit")
+         item = ShoppingContact(

@@ -1,0 +1,3222 @@
+diff --git a/backend/app/api/shopping.py b/backend/app/api/shopping.py
+index f48fbf0..09ad014 100644
+--- a/backend/app/api/shopping.py
++++ b/backend/app/api/shopping.py
+@@ -44,8 +44,8 @@ class PrivateRoute(APIRoute):
+                 response = JSONResponse({"detail": "invalid_mail"}, 422)
+             except MailConflict as exc:
+                 response = JSONResponse({"detail": str(exc)}, 409)
+-            except MailUnavailable:
+-                response = JSONResponse({"detail": "mail_unavailable"}, 502)
++            except MailUnavailable as exc:
++                response = JSONResponse({"detail": exc.code}, 502)
+             except SubmissionDisabled:
+                 response = JSONResponse({"detail": "submission_disabled"}, 403)
+             except HTTPException as exc:
+diff --git a/backend/app/domain/shopping.py b/backend/app/domain/shopping.py
+index c8e3e25..0fec441 100644
+--- a/backend/app/domain/shopping.py
++++ b/backend/app/domain/shopping.py
+@@ -62,6 +62,7 @@ class Cursor(Record):
+ 
+ class CheckMail(Account):
+     cursor: Cursor | None = None
++    again: bool = False  # The last check stopped at this place.
+ 
+ 
+ class MessagePosition(Cursor):
+diff --git a/backend/app/persistence/db.py b/backend/app/persistence/db.py
+index 62c9be4..b7a7cb7 100644
+--- a/backend/app/persistence/db.py
++++ b/backend/app/persistence/db.py
+@@ -1,6 +1,6 @@
+ from collections.abc import Iterator
+ 
+-from sqlalchemy import Engine, create_engine
++from sqlalchemy import Engine, create_engine, event
+ from sqlalchemy.orm import Session, sessionmaker
+ 
+ from app.config import get_settings
+@@ -8,8 +8,12 @@ from app.persistence.models import Base
+ 
+ 
+ def build_engine(database_url: str) -> Engine:
+-    connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
+-    return create_engine(database_url, connect_args=connect_args)
++    sqlite = database_url.startswith("sqlite")
++    engine = create_engine(database_url, connect_args={"check_same_thread": False} if sqlite else {})
++    if sqlite:
++        # Most SQLite builds leave deleted and changed rows in the file.
++        event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA secure_delete=ON"))
++    return engine
+ 
+ 
+ engine = build_engine(get_settings().database_url)
+diff --git a/backend/app/persistence/shopping.py b/backend/app/persistence/shopping.py
+index e0bd7af..2696aba 100644
+--- a/backend/app/persistence/shopping.py
++++ b/backend/app/persistence/shopping.py
+@@ -38,7 +38,9 @@ class ShoppingStore:
+ 
+     def account(self) -> ShoppingAccount:
+         account = self.db.get(ShoppingAccount, self.key, populate_existing=True)
+-        if not account or account.purchase_id != self.purchase_id:
++        if not account:
++            raise MailConflict("not_paired")
++        if account.purchase_id != self.purchase_id:
+             raise MailConflict("purchase_mismatch")
+         return account
+ 
+@@ -72,11 +74,18 @@ class ShoppingStore:
+             if item.listing_id == listing:
+                 if not closing and item.closed:
+                     raise MailConflict("contact_changed")
+-                if recipient and item.recipient != recipient:
++                if recipient and item.recipient != recipient and not (
++                    closing and item.recipient is None
++                ):
+                     raise MailConflict("contact_changed")
+                 return item
+             if recipient and item.recipient == recipient:
+-                raise MailConflict("contact_changed")
++                if not closing:
++                    raise MailConflict("contact_changed")
++                # A stop always counts, even if this address was saved for
++                # a car the buyer has since removed.
++                item.closed = True
++                recipient = None
+         if len(matches) >= 25:
+             raise MailConflict("contact_limit")
+         item = ShoppingContact(
+diff --git a/backend/app/providers/shopping.py b/backend/app/providers/shopping.py
+index caeaf71..28c8b5c 100644
+--- a/backend/app/providers/shopping.py
++++ b/backend/app/providers/shopping.py
+@@ -9,13 +9,21 @@ class MailRefused(Exception):
+     """Provider explicitly rejected the envelope or SMTP never reached DATA."""
+ 
+ 
++class SignInRefused(Exception):
++    """The provider answered and refused the address and password."""
++
++
++class UnfinishedRead(ValueError):
++    """The inbox was opened and holds new mail, but it could not be read."""
++
++
+ class MailboxChanged(Exception):
+     """UID validity changed. The account must be checked from the beginning."""
+ 
+ 
+ class Mailbox(Protocol):
+     def head(self) -> Cursor: ...
+-    def read(self, cursor: Cursor | None) -> MailPage: ...
++    def read(self, cursor: Cursor | None, again: bool = False) -> MailPage: ...
+     def reopen(self, position: Cursor) -> MailItem: ...
+     def read_large(self, position: Cursor, size: int, header_key: str) -> MailItem: ...
+     def submit(self, mail: Letter, message_id: str) -> None: ...
+diff --git a/backend/app/providers/shopping_mailbox.py b/backend/app/providers/shopping_mailbox.py
+index ad970b8..cb11b87 100644
+--- a/backend/app/providers/shopping_mailbox.py
++++ b/backend/app/providers/shopping_mailbox.py
+@@ -24,7 +24,12 @@ from app.domain.shopping import (
+     MailPage,
+     valid_address,
+ )
+-from app.providers.shopping import MailboxChanged, MailRefused
++from app.providers.shopping import (
++    MailboxChanged,
++    MailRefused,
++    SignInRefused,
++    UnfinishedRead,
++)
+ 
+ _TIMEOUT = 15
+ _MAX_MESSAGES = 12
+@@ -32,13 +37,33 @@ _PAGE_BYTES = 4_000_000
+ _UID_WINDOW = 20_000
+ 
+ 
++class OneMessageUnreadable(ValueError):
++    """Only this message cannot be handed over. The connection still works."""
++
++
++_TEMPORARY = re.compile(rb"\[(?:UNAVAILABLE|SERVERBUG|LIMIT|INUSE|THROTTLED)\b", re.IGNORECASE)
++
++
+ def _ok(result):
+     status, data = result
++    if status == "NO" and not _TEMPORARY.search(b" ".join(x for x in data or [] if isinstance(x, bytes))):
++        raise OneMessageUnreadable("Mailbox read refused.")
+     if status != "OK" or data is None:
+         raise ValueError("Mailbox read failed.")
+     return data
+ 
+ 
++@contextmanager
++def _announced():
++    """The inbox is open. From here on a failure can hide a mail that has already arrived."""
++    try:
++        yield
++    except MailboxChanged:
++        raise
++    except Exception:  # noqa: BLE001 - never expose raw provider errors
++        raise UnfinishedRead from None
++
++
+ def _number(client: imaplib.IMAP4_SSL, name: str) -> int:
+     _, data = client.response(name)
+     if not data or not data[0] or not data[0].isdigit():
+@@ -81,9 +106,8 @@ def _literal(client: imaplib.IMAP4_SSL, uid: int, section: str, bound: int) -> b
+ 
+ def _fetch(client: imaplib.IMAP4_SSL, uid: int, size: int) -> str:
+     # Fetch a bounded literal even if the mailbox's size estimate was wrong.
+-    data = _literal(client, uid, "", size)
+-    if len(data) != size:
+-        raise ValueError("Incomplete message.")
++    # The answer carries its own length, and a cut connection still raises.
++    data = _literal(client, uid, "", max(size, AUTO_READ_BYTES))
+     return base64.b64encode(data).decode("ascii")
+ 
+ 
+@@ -145,11 +169,16 @@ class DedicatedMailbox:
+             timeout=_TIMEOUT,
+         )
+         try:
+-            _ok(
+-                client.login(
+-                    config.shopping_address, config.shopping_password.get_secret_value()
++            try:
++                _ok(
++                    client.login(
++                        config.shopping_address, config.shopping_password.get_secret_value()
++                    )
+                 )
+-            )
++            except imaplib.IMAP4.abort:
++                raise
++            except imaplib.IMAP4.error:
++                raise SignInRefused from None
+             _ok(client.select("INBOX", readonly=True))
+             position = Cursor(
+                 validity=_number(client, "UIDVALIDITY"),
+@@ -165,8 +194,8 @@ class DedicatedMailbox:
+         with self._inbox() as (_, position):
+             return position
+ 
+-    def read(self, cursor: Cursor | None) -> MailPage:
+-        with self._inbox() as (client, position):
++    def read(self, cursor: Cursor | None, again: bool = False) -> MailPage:
++        with self._inbox() as (client, position), _announced():
+             last = cursor.uid if cursor else 0
+             if cursor and (cursor.validity != position.validity or last > position.uid):
+                 raise MailboxChanged
+@@ -192,7 +221,12 @@ class DedicatedMailbox:
+                 if size > 0:
+                     if size > remaining:
+                         break
+-                    raw = _fetch(client, uid, size)
++                    try:
++                        raw = _fetch(client, uid, size)
++                    except OneMessageUnreadable:
++                        if not again:
++                            raise  # It may pass. The check stays unfinished.
++                        raw = None  # Refused twice: held as unreadable, the rest is read.
+                     remaining -= size
+                 messages.append(MailItem(uid=uid, raw=raw))
+             seen = end if len(messages) == len(ids) else messages[-1].uid
+@@ -254,6 +288,7 @@ class DedicatedMailbox:
+                 client = smtplib.SMTP_SSL(
+                     config.shopping_smtp_host,
+                     config.shopping_smtp_port,
++                    local_hostname="[127.0.0.1]",  # Never this computer's name.
+                     context=ssl.create_default_context(),
+                     timeout=_TIMEOUT,
+                 )
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index c05b3b8..3f83c73 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -28,7 +28,7 @@ from app.services.quote_arithmetic import (
+     unpriced_rows,
+     written_lines,
+ )
+-from app.services.quote_coverage import missing_tax
++from app.services.quote_coverage import missing_tax, tax_remark
+ from app.services.quote_discounts import credit_issue
+ from app.services.quote_excerpts import excerpt_at
+ from app.services.quote_prompts import deposit_request, payment_pitch
+@@ -153,11 +153,118 @@ def _omissions(
+     return summary, excerpts[:3]
+ 
+ 
++_SUM_LABEL = re.compile(
++    r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total(?: before (?:tax|taxes|fees))?|"
++    r"(?:total )?taxable(?: (?:amount|total|price))?|"
++    r"total (?:(?:dealer |government |taxes and |tax and |taxes & )?(?:fees|taxes)|taxable|before tax(?:es)?|amount due|due)|"
++    r"(?:net |remaining |cash |total |unpaid )?(?:balance|amount)(?: due)?(?: (?:at|on|upon) (?:pick ?up|delivery|signing))?|"
++    r"(?:total|cash) due(?: (?:at|on|upon) (?:pick ?up|delivery|signing))?|"
++    r"(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
++    r"(?:grand )?total|total (?:cash )?(?:sale |delivered |purchase )?price)"
++)
++# A balance equal to the total is no repeat when cash is named beside it.
++_SEPARATE_CASH = re.compile(
++    r"[\d,]{3,}(?:\.\d\d)?\s+(?:[\w-]+ ){0,2}(?:deposit|down)\b|"
++    r"\b(?:deposit|down payment|cash down)\b[^.\n]{0,24}\$?\s?[\d,]{3,}",
++    re.IGNORECASE,
++)
++
++
++def _known_sums(quote: Quote, evidence: dict[str, Occurrence]) -> set[Decimal]:
++    """The price, the total, each running sum and the sum of the fees, once the worksheet adds up."""
++    price, total = quote.selling_price, quote.claimed_otd
++    rows = sorted(
++        (evidence[f"charges.{i}"].start, -c.amount if c.kind == "credit" else c.amount)
++        for i, c in enumerate(quote.charges)
++        if c.kind != "optional" and c.amount is not None and f"charges.{i}" in evidence
++    )
++    if (
++        price is None
++        or total is None
++        or any(c.kind == "unknown" or c.amount is None for c in quote.charges)
++        or amount_fields(quote).keys() - evidence.keys()
++        or price + sum(value for _, value in rows) != total
++    ):
++        return set()
++    sums, running = {price, total}, price
++    for _, value in rows:
++        running += value
++        sums.add(running)
++    return sums | {total - price}
++
++
++def _line(text: str, start: int) -> int:
++    return text.count("\n", 0, start)
++
++
++_PARTS = re.compile(r"(\d[\d,]*(?:\.\d{1,2})?)\s*\(([^()]{1,200})\)")
++
++
++def _printed_with_parts(
++    quote: Quote, evidence: dict[str, Occurrence]
++) -> set[tuple[int, Decimal]]:
++    """Sums like "Fees 568.00 (499 doc, 69 tires)", when the brackets hold lines of the worksheet."""
++    sums = set()
++    for found in _PARTS.finditer(quote.source):
++        parts = [
++            charge.amount
++            for i, charge in enumerate(quote.charges)
++            if (hit := evidence.get(f"charges.{i}"))
++            and charge.amount
++            and found.start(2) <= hit.start < found.end(2)
++        ]
++        value = Decimal(found[1].replace(",", ""))
++        if len(parts) > 1 and sum(parts) == value:
++            sums.add((_line(quote.source, found.start()), value))
++    return sums
++
++
++def _repeats_sum(text: str, hit: Occurrence) -> bool:
++    """The amount stands alone behind the label of a sum, like "Subtotal 28,545.00"."""
++    before = text[text.rfind("\n", 0, hit.start) + 1 : hit.start]
++    after = text[hit.start + len(hit.text) :].split("\n", 1)[0].rstrip("\r")
++    label = re.sub(r"^\s*(?:[1-9]\d?[.)]\s+|[-*•]\s*)?", "", before)
++    label = " ".join(re.sub(r"[-–—:=.·…$]+", " ", label).casefold().split())
++    return (
++        bool(_SUM_LABEL.fullmatch(label))
++        and bool(re.match(r"[ \t]*(?:[.;)*](?:\s|$)|$)", after))
++        and not (re.search(r"\b(?:balance|due)\b", label) and _SEPARATE_CASH.search(text))
++    )
++
++
++_NOT_MONEY = re.compile(
++    r"\s*-?\s*(?:(?:mi|miles?|km)\b|(?:[NSEW]\.?\s+)?(?:[A-Z][\w.]*\s+){1,4}(?:St|Ave|Rd|Blvd|Dr|Hwy|Way|Pkwy)\b)"
++)
++_COUNTED = re.compile(r"(?:over|than|nearly|sold)\s+$|(?:#|\bno\.?|number|ref|deal)\s*:?\s*$", re.IGNORECASE)
++# "Registration in 28202", "ZIP 28202" and "NC 28202" name a place, even when the price is close to it.
++_PLACE = re.compile(
++    r"(?i:\bzip(?: code)?|\bpostal code|\bin|\bregistration for|\bdoor for|\botd for)\s*:?\s*$|\b[A-Z]{2},?\s+$"
++)
++
++
++def _rivals_total(quote: Quote, start: int, token: str, value: Decimal) -> bool:
++    """A plain number as large as the total can be a corrected price.
++
++    Dealers often leave out the dollar sign. Ask about it, never use it.
++    """
++    total = quote.claimed_otd
++    if not total or value == total or not total * 4 / 5 <= value <= total * 5 / 4:
++        return False
++    before = quote.source[max(0, start - 24) : start]
++    return not (
++        _NOT_MONEY.match(quote.source, start + len(token))
++        or _COUNTED.search(before)
++        or (re.fullmatch(r"\d{5}", token) and _PLACE.search(before))
++    )
++
++
+ def _unassigned(
+     quote: Quote, source: SourceFacts, evidence: dict[str, Occurrence]
+ ) -> Issue | None:
+     """Keep unmatched dollar amounts visible when suggestions become a saved quote."""
+     used = {hit.start for hit in evidence.values()}
++    sums = _known_sums(quote, evidence)
++    with_parts = _printed_with_parts(quote, evidence)
+     items = sorted(
+         (
+             (hit.start, hit.text, value)
+@@ -165,6 +272,8 @@ def _unassigned(
+             if value > 0 and group in {"unlabeled", "addon", "unresolved"}
+             for hit in hits
+             if hit.start not in used
++            and not (value in sums and _repeats_sum(quote.source, hit))
++            and (_line(quote.source, hit.start), value) not in with_parts
+             and (
+                 (
+                     group == "unlabeled"
+@@ -172,6 +281,7 @@ def _unassigned(
+                         hit.text.startswith("$")
+                         or hit.role == "charge"
+                         or unassigned_cell(quote.source, hit.start, hit.text)
++                        or _rivals_total(quote, hit.start, hit.text, value)
+                     )
+                 )
+                 or group == "unresolved"
+@@ -179,6 +289,13 @@ def _unassigned(
+             )
+         )
+     )
++    if quote.claimed_otd is not None:
++        items += sorted(
++            (hit.start, hit.text, value)
++            for (group, value), hits in source.amounts.items()
++            if group == "due" and value > quote.claimed_otd
++            for hit in hits
++        )
+     if not items:
+         return None
+     excerpts = []
+@@ -461,6 +578,13 @@ def _check(
+                     (c.name, fragment)
+                     for c, fragment in source.charges
+                     if c.kind == "government"
++                    # A printed $0 settles nothing when the reply says more about tax.
++                    and (c.amount != 0 or not tax_remark(quote.source, fragment))
++                ]
++                or [
++                    (c.name, c.name)
++                    for c in quote.charges
++                    if c.kind == "government" and c.amount
+                 ],
+             )
+         )
+@@ -469,7 +593,7 @@ def _check(
+             "government",
+             "Government charges are listed, but sales tax isn’t accounted for.",
+             "Does this total include all sales and use tax for my address? Please show the amount or confirm why none is due.",
+-            [uncovered],
++            [uncovered] if uncovered in quote.source else [],
+             topic="tax",
+         )
+     evidence = amount_evidence(quote, source)
+@@ -530,10 +654,14 @@ def _check(
+         # Evidence also has to work in the other direction. An omitted line
+         # can leave a plausible but incomplete total. A repeated mention of
+         # the same labeled fee should not require paying it twice.
++        with_parts = _printed_with_parts(quote, evidence)
+         fee_lines = {
+             (line.kind, line.name.casefold(), line.amount)
+-            for line, _ in source.charges
+-            if line.kind in ("dealer", "government") and line.amount
++            for line, fragment in source.charges
++            if line.kind in ("dealer", "government")
++            and line.amount
++            and (_line(quote.source, quote.source.find(fragment)), line.amount)
++            not in with_parts
+         }
+         expected_fees = Counter((kind, amount) for kind, _, amount in fee_lines)
+         entered_fees = Counter((line.kind, line.amount) for line in quote.charges)
+@@ -631,6 +759,19 @@ def _check(
+                 i.code in {"unassigned", "source", "missing_source"} for i in issues
+             )
+             if (partial_lines and not difference) or (difference and unverified):
++                if difference:
++                    # Tell the buyer what these figures come to. Keep it out of
++                    # the dealer's question, because the gap may be a missed row.
++                    side = "below" if difference < 0 else "above"
++                    for n, item in enumerate(issues):
++                        if item.code in {"unassigned", "source"}:
++                            issues[n] = item.model_copy(
++                                update={
++                                    "detail": f"{item.detail} These figures add up to ${calculated:,.2f}, "
++                                    f"${abs(difference):,.2f} {side} the written total."
++                                }
++                            )
++                            break
+                 calculated = difference = None
+             elif difference:
+                 issues.append(_difference(quote, source, calculated, difference))
+diff --git a/backend/app/services/quote_arithmetic.py b/backend/app/services/quote_arithmetic.py
+index e7eb6dd..5f09f50 100644
+--- a/backend/app/services/quote_arithmetic.py
++++ b/backend/app/services/quote_arithmetic.py
+@@ -34,9 +34,14 @@ _PRICE = re.compile(
+     r"(?:(?:net |agreed |cash )?(?:sale|sales|selling|vehicle|purchase|unit|car) price|"
+     r"(?:cash )?price of (?:the )?(?:unit|(?:motor )?vehicle|car)|price|your price|agreed value|cash price)"
+ )
++_COVERS = (
++    r"(?:(?:sales |all )?tax(?:es)?|ttl|title|tags?|plates?|registration|license|"
++    r"(?:all |dealer |government |doc )?fees)"
++)
++_WITH_COSTS = rf"(?: (?:with|including|incl\.?|w/) {_COVERS}(?:(?:,|,? and| ?&) ?{_COVERS}){{0,5}})?"
+ _TOTAL = re.compile(
+     r"(?:(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
+-    r"grand total|total (?:cash )?(?:delivered )?price|total)"
++    r"grand total|total (?:cash )?(?:delivered )?price|total)" + _WITH_COSTS
+ )
+ _PARTIAL = re.compile(
+     r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total|"
+@@ -108,6 +113,12 @@ _HAS_AMOUNT = re.compile(
+ )
+ 
+ 
++_PLACE = re.compile(
++    r"(?:(?:sales )?tax(?:es)? and )?registration (?:zip(?: code)?|(?:in|for)(?: zip(?: code)?)?)[ :]+\d{5}\.?",
++    re.IGNORECASE,
++)
++
++
+ def _kind(label: str, negative: bool):
+     if (
+         _DISCOUNT.fullmatch(label)
+@@ -132,8 +143,38 @@ def _kind(label: str, negative: bool):
+     return None
+ 
+ 
++# A short line of words that ends in one number is a worksheet row, with or
++# without a dollar sign. Prose, dates and identifiers do not have this shape.
++_PLAIN_ROW = re.compile(
++    r"[ \t]*(?:[-•*]\s*|\d{1,2}[.)]\s+)?(?P<label>[a-z][a-z &/'’().-]{1,45}?)[ \t:.…=–-]*(?:usd ?)?"
++    r"(?P<n>\d{1,3}(?:,\d{3})+|\d{2,4})(?:\.\d\d)?"
++    r"(?:[ \t]*(?:\*+|\([^)\n]{1,40}\)|(?:dollars|ea|each|paid|due|installed|at|not|added|required|mandatory|"
++    r"extra|more|plus)\b[^\n]{0,35}))?[ \t]*",
++    re.IGNORECASE,
++)
++_NOT_A_ROW = re.compile(
++    r"\b(?:stock|stk|vin|zip|model|unit|suite|ste|box|route|hwy|highway|ext|phone|tel|fax|cell|office|call|text|"
++    r"miles?|mi|odometer|since|open|hours?|exit|room|floor|valid|expires?|through|until|january|february|march|april|"
++    r"may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|"
++    r"az|ca|tx|fl|ny)\b",
++    re.IGNORECASE,
++)
++
++
++def _plain_row(text: str, start: int) -> bool:
++    first = text.rfind("\n", 0, start) + 1
++    row = _PLAIN_ROW.fullmatch(text[first:].split("\n", 1)[0])
++    if not row or first + row.start("n") != start or _NOT_A_ROW.search(row["label"]):
++        return False
++    value = int(row["n"].replace(",", ""))
++    year = "," not in row["n"] and 1990 <= value <= 2035
++    return value >= 50 and not year and len(row["label"].split()) <= 6
++
++
+ def unassigned_cell(text: str, start: int, token: str) -> bool:
+     """An unlabeled cents column can still be missing from the calculation."""
++    if _plain_row(text, start):
++        return True
+     if not re.fullmatch(r"[\d,]+\.\d\d", token):
+         return False
+     end = start + len(token)
+@@ -212,6 +253,24 @@ def _cell_label(text: str, start: int) -> str:
+     return match["label"].casefold()
+ 
+ 
++_STATE = (
++    r"(?:a[klrz]|c[aot]|d[ce]|fl|ga|hi|i[adln]|k[sy]|la|m[adeinost]|n[cdehjmvy]|o[hkr]|"
++    r"pa|ri|s[cd]|t[nx]|ut|v[at]|w[aivy])"
++)
++_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z.]*"
++# A postal code, a year or a day after a charge word is not an amount.
++_PLACE_OR_DATE = re.compile(
++    rf"(?:\bzip(?: code)?:?|, ?{_STATE}|\b(?:registration|registered|tax(?:es)?|title)\b[a-z ,&]{{0,30}} (?:in|for)) \d{{5}}$|"
++    rf"\b(?:through|until|since|for|in|by)(?: {_MONTH})? (?:19|20)\d{{2}}$|\b(?:by|on|after|before) {_MONTH} \d{{1,2}}$"
++)
++
++# "Phoenix AZ 85004" without a comma. The capital letters matter: "price or 28500" is no place.
++_CITY = re.compile(
++    r"\b[A-Z][A-Za-z.' -]{2,30} (?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|"
++    r"N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]) $"
++)
++
++
+ def printed_role(text: str, start: int) -> str | None:
+     """Restrict misassignment without inferring that a total is all-inclusive."""
+     raw = _cell_label(text, start)
+@@ -222,11 +281,27 @@ def printed_role(text: str, start: int) -> str | None:
+         return "claimed_otd"
+     if _PARTIAL.fullmatch(label):
+         return "partial"
++    number = re.match(r"\d+", text[start : start + 12])
++    if number and (
++        _PLACE_OR_DATE.search(raw.rstrip() + " " + number[0])
++        or len(number[0]) == 5 and _CITY.search(text[max(0, start - 40) : start])
++    ):
++        return None
++    # "Good through January 8" is a date, whatever the line says before it.
++    if _MONTH_END.search(raw.rstrip()) and _DAY_NEXT.match(text, start):
++        return None
+     if _possible_fee(raw):
+         return "charge"
+     return None
+ 
+ 
++_MONTH_END = re.compile(
++    r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
++    r"sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?$"
++)
++_DAY_NEXT = re.compile(r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?(?![\d$]|[.,]\d)")
++
++
+ def _possible_fee(label: str) -> bool:
+     """A stand-alone fee row without a currency sign still merits review.
+ 
+@@ -319,19 +394,41 @@ _CHARGE_LABEL = re.compile(
+ )
+ 
+ 
++# "Dealer fees:" above "Doc fee $225" is a heading, not an empty cell.
++_HEADINGS = (
++    (r"fees", _CHARGE),
++    (r"dealer fees", re.compile(r"\b(?:doc|documentation|document|dealer|processing|admin)\b")),
++    (
++        r"(?:(?:government|state|local|county|dmv) )+fees",
++        re.compile(r"\b(?:tax|taxes|tavt|title|registration|reg|license|plates?|tags?|dmv|permit)\b"),
++    ),
++)
++
++
++def _heading(words: str, following: str) -> bool:
++    row = _RIGHT.fullmatch(following) or _LEFT.fullmatch(following)
++    return bool(row) and any(
++        re.fullmatch(name, words) and rows.search(row["label"].casefold())
++        for name, rows in _HEADINGS
++    )
++
++
+ def unpriced_rows(source: str) -> list[str]:
+     """An isolated fee label can be the only trace of a lost invoice cell."""
+     missing = []
+-    for _, text in _physical_rows(source):
++    lines = [text for _, text in _physical_rows(source)]
++    for index, text in enumerate(lines):
+         if len(text) > 90 or "\n" in text:
+             continue
+-        label = _NUMBERED.sub("", text).rstrip(" .·…:=-–—").casefold()
++        label = _NUMBERED.sub("", text).rstrip(" .·…:=|-–—").casefold()
+         words = " ".join(label.split())
+         if (
+             _CHARGE_LABEL.fullmatch(words)
+             or _ITEM.fullmatch(words)
+             or _TIMED_TAG.fullmatch(label)
+         ):
++            if _heading(words, "".join(lines[index + 1 : index + 2])):
++                continue
+             missing.append(text)
+             if len(missing) == 3:
+                 break
+@@ -412,9 +509,29 @@ def non_price_positions(text: str) -> set[int]:
+     return positions
+ 
+ 
++# A whole row that says only where the car will be registered.
++_LOCATION = re.compile(
++    r"(?:(?:stock|stk)(?: no\.?)?[ #:]+(?=[a-z-]*\d)[a-z0-9-]{1,24}[.,;]? )?(?:for )?"
++    r"(?:(?:registration|registered|registering)(?: (?:in|for)| (?:location|address))?|"
++    r"(?:sales |title and )?tax(?:es)?(?: (?:based on|for|in))?|title(?: and registration)?(?: (?:in|for))?):?"
++    rf"(?:(?<=in)|(?<=for)|(?<=in:)|(?<=for:)| [a-z][a-z .'-]{{1,30}}, ?{_STATE}| zip(?: code)?:?) \d{{5}}(?:-\d{{4}})?\.?",
++    re.IGNORECASE,
++)
++
++
++# The subject of the letter the buyer sent. A reply repeats it.
++_OWN_SUBJECT = re.compile(
++    r"(?:(?:re|fwd?): ?)*written cash price · [\w-]{1,40}", re.IGNORECASE
++)
++
++
+ def _metadata(text: str) -> bool:
++    if len(text) <= 120 and _LOCATION.fullmatch(" ".join(text.split())):
++        return True
+     if len(text) <= 220:
+         header = " ".join(text.split())
++        if _OWN_SUBJECT.fullmatch(header):
++            return True
+         if _DATED_RECORD.fullmatch(header) or _ODOMETER.fullmatch(header):
+             return True
+         if _STREET_ADDRESS.fullmatch(header):
+@@ -427,6 +544,9 @@ def _metadata(text: str) -> bool:
+             _HAS_AMOUNT.search(without_contact)
+             or _CHARGE.search(without_contact.casefold())
+         )
++    # A line that only says where the car is registered is not a charge.
++    if _PLACE.fullmatch(text):
++        return True
+     if _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold()):
+         return False
+     if _STOCK_HEADER.fullmatch(text) or _ODOMETER_HEADER.fullmatch(text):
+diff --git a/backend/app/services/quote_coverage.py b/backend/app/services/quote_coverage.py
+index 0d8fc89..153f072 100644
+--- a/backend/app/services/quote_coverage.py
++++ b/backend/app/services/quote_coverage.py
+@@ -25,7 +25,7 @@ TAX_CHARGE = (
+ GOVERNMENT_RATE = (
+     r"(?: \((?:hut|tavt)\))?"
+     rf"(?: \( *\d{{1,2}}(?:\.\d{{1,5}})? *%,? {_PLACE} *\)"
+-    r"|,? *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
++    r"|,? *(?:@ *|at |\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
+ )
+ # Keep an amount and any local exclusion together, even when a percentage,
+ # punctuation or explicit jurisdiction separates the tax label and amount.
+@@ -133,6 +133,17 @@ _ESTIMATE = re.compile(
+     rf"ballpark (?:figure for )?(?:{_PRICE}|{_CHARGE}))\b",
+     re.IGNORECASE,
+ )
++# A delivery date is not an estimate of the price.
++_DAY = (
++    r"(?:(?:mon|tues?|wednes|thurs?|fri|satur|sun)(?:day)?\b|"
++    r"(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}\b|"
++    r"\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b)"
++)
++_ESTIMATED_DAY = re.compile(
++    rf"(?:estimated delivery(?: date)? *(?:is|:|on|for|by)? *(?:on |by )?{_DAY}|"
++    rf"delivery is estimated (?:for|on|by) {_DAY})(?![^.;!?]*\$)",
++    re.IGNORECASE,
++)
+ _PERCENT_CHARGE = re.compile(
+     rf"\b(?:(?:before |plus |add |we charge |subject to (?:an? )?(?:additional )?){_PERCENT}"
+     r" (?:[\w-]+ ){0,5}(?:fees?|charges?|surcharges?|costs?|cash deals?)|"
+@@ -142,6 +153,12 @@ _PERCENT_CHARGE = re.compile(
+     rf"{_CHARGE} (?:is |at ){_PERCENT} of (?:the )?(?:price|total))(?!\w)",
+     re.IGNORECASE,
+ )
++# "Out the door $30,315, but registration is extra" is one clause.
++_JOINED = re.compile(r"\d,? (?:and|but|with|though|-)(?: the)? $", re.IGNORECASE)
++_CAR_ONLY = re.compile(
++    r"\b(?:(?:selling|sales?|vehicle|car|internet|purchase) price|msrp)[ :=-]*(?:is |of )?\$? ?[\d,.]+,? [a-z-]+(?: the)? $",
++    re.IGNORECASE,
++)
+ _DENIAL = re.compile(
+     r"\b(?:no|not|without|no additional|no extra|optional) $", re.IGNORECASE
+ )
+@@ -161,6 +178,13 @@ _TAX_ACCOUNTED_FOR = re.compile(
+ )
+ 
+ 
++def tax_remark(source: str, line: str) -> bool:
++    """Does the reply say anything about tax beyond the row itself?"""
++    row = re.sub(r"[ \t:=.…$\d,-]+", " ", line).strip()
++    rest = source.replace(line, " ", 1)
++    return bool(TAX_LABEL.search(rest)) or len(row.split()) > 3
++
++
+ def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
+     """An itemized title or plate fee alone cannot establish that sales tax is covered."""
+     if not government or any(TAX_LABEL.search(label) for label, _ in government):
+@@ -196,10 +220,15 @@ def coverage_questions(
+                 pattern is _EXCLUDED
+                 and not source.at_clause_start(match.start())
+                 and not _NOTICE.search(prefix)
++                and not (_JOINED.search(prefix) and not _CAR_ONLY.search(prefix))
+             ):
+                 continue
+             if _DENIAL.search(prefix):
+                 continue
++            if pattern is _ESTIMATE and _ESTIMATED_DAY.match(
++                source.normal, match.start()
++            ):
++                continue
+             if pattern is _MISSING and _COMPONENT.search(prefix):
+                 continue
+             detail = "The fine print may exclude taxes, fees or other required costs."
+diff --git a/backend/app/services/quote_discounts.py b/backend/app/services/quote_discounts.py
+index 048588c..4defadf 100644
+--- a/backend/app/services/quote_discounts.py
++++ b/backend/app/services/quote_discounts.py
+@@ -76,6 +76,42 @@ _END = re.compile(
+ )
+ 
+ 
++_ROW = re.compile(
++    rf"[\t *•-]*(?P<label>[a-z][a-z .'/-]{{1,60}}?)[ \t]*[:=]?[ \t]*[-(−–—]?[ \t]*[-−–—]?{_PRICE_AMOUNT}\)?[.;]?[ \t]*",
++    re.IGNORECASE,
++)
++_ROW_LIST = re.compile(r"(?:total )?(?:msrp|(?:sticker|list|retail|retail list) price)", re.IGNORECASE)
++_ROW_DISCOUNT = re.compile(r".*\b(?:discount|savings|credit|save|off)\b.*", re.IGNORECASE)
++_ROW_SELLING = re.compile(r"(?:sale|selling|vehicle|net|internet|your) price", re.IGNORECASE)
++
++
++def _in_ladder(text: str, at: int) -> bool:
++    """Rows from the list price down to a selling price that they explain."""
++    offset, top, off = 0, None, []
++    for line in text.split("\n"):
++        row = _ROW.fullmatch(line)
++        begin, offset = offset, offset + len(line) + 1
++        if not row:
++            if line.strip():
++                top, off = None, []
++            continue
++        label = row["label"].strip()
++        amount = Decimal(row["amount"].replace(",", ""))
++        if _ROW_LIST.fullmatch(label):
++            top, off = amount, []
++        elif top is not None and _ROW_DISCOUNT.fullmatch(label):
++            off.append((begin, offset, amount))
++        elif top is not None and _ROW_SELLING.fullmatch(label):
++            if top - sum(a for _, _, a in off) == amount and any(
++                b <= at < e for b, e, _ in off
++            ):
++                return True
++            top, off = None, []
++        else:
++            top, off = None, []
++    return False
++
++
+ def read_discount(
+     text: str, token: re.Match[str], amount: Decimal
+ ) -> WrittenDiscount | None:
+@@ -123,6 +159,8 @@ def read_discount(
+             return None
+         first = left + previous.original_at(sticker.start())
+         last += rest.original_at(selling.end() - 1) + 1
++    elif _in_ladder(text, start):
++        treatment = "included"
+     elif _IN_SALE.search(head) or included:
+         if included:
+             last += rest.original_at(included.end() - 1) + 1
+diff --git a/backend/app/services/quote_fragments.py b/backend/app/services/quote_fragments.py
+index 12ca428..5f433c5 100644
+--- a/backend/app/services/quote_fragments.py
++++ b/backend/app/services/quote_fragments.py
+@@ -10,7 +10,11 @@ from app.services.quote_excerpts import excerpt_at
+ # for a dealer's price, even after manual edits or a model suggestion.
+ _WHOLE = r"(?:[0-9]{1,3}(?:,[0-9]{3}){1,2}|[0-9]{1,8})"
+ _GROUP_BREAK = r"(?:\s{0,8},\s{1,8}|\s{1,8},\s{0,8}|[^\S\r\n]{1,8})"
+-_CENTS_BREAK = r"(?:\s{0,8}\.\s{1,8}|\s{1,8}\.\s{0,8})"
++# "$30,500. 2 keys included" and "ZIP 85004.\n1. Selling price" are a full
++# stop and a new sentence or list item, not separated cents.
++_CENTS_BREAK = (
++    r"(?:\s{0,8}\.\s{1,8}(?![0-9][^\S\r\n]+[A-Za-z]|[0-9]{1,2}[.)]\s)|\s{1,8}\.\s{0,8})"
++)
+ _SPLIT = re.compile(
+     r"(?<![\w$])(?<!\d[.,])(?P<usd>\$\s{0,8})?"
+     rf"(?:[0-9]{{1,3}}{_GROUP_BREAK}[0-9]{{3}}(?:,[0-9]{{3}})?"
+diff --git a/backend/app/services/quote_labels.py b/backend/app/services/quote_labels.py
+index 5d36162..aa42d4d 100644
+--- a/backend/app/services/quote_labels.py
++++ b/backend/app/services/quote_labels.py
+@@ -22,8 +22,8 @@ from app.services.quote_products import (
+ )
+ 
+ _EXCLUSIONS = re.compile(
+-    r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+-    r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
++    r"\s*+[*†‡¹²³]*+\s*+[,;]?+\s*+\(?+\s*+(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
++    r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl|title|registration|tags?|plates?)\b|less\s+(?:title|registration|tags?|plates?)\b|"
+     r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
+     r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"
+     r"(?:less|net of|including|with) (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|cash down)\b|"
+@@ -50,7 +50,7 @@ _CREDIT = re.compile(
+ )
+ _ESTIMATE = re.compile(
+     r"\b(?:approx(?:\.|imate|imately)?|est(?:\.|imate|imated)?|not (?:a|an)|"
+-    r"projected|possible|target|monthly|hypothetical|starting at|proposed|around|waived|waiving|up to|save)"
++    r"projected|possible|target|monthly|hypothetical|starting at|proposed|around|waived|waiving|(?<!went )(?<!gone )(?<!goes )(?<!go )up to|save)"
+     r"(?: (?:cash|the|your|final))?\s*$",
+     re.IGNORECASE,
+ )
+@@ -127,7 +127,14 @@ _DETACHED_NEXT = re.compile(
+     r"^[^\S\r\n]*[\r\n]\s*[$(+-]?\s*\$?\s*[\d,]{1,12}(?:\.\d{1,2})?"
+     r"[\s)*†‡]*?(?=$|[\r\n])"
+ )
++# A row of headings above a row of amounts.
++_MORE_ON_LINE = re.compile(
++    r"[^\S\r\n]*(?:\|[^\S\r\n]*)?[(+-]?(?:\$ ?\d|\d{1,3},\d{3}\b|\d+\.\d{2}\b)"
++)
+ _WRAPPED = re.compile(r"[\r\n]\s*$")
++# "OTD price for 2027 Civic", or a subject line above "2027 Civic".
++_MODEL_YEAR = re.compile(r"(?:19|20)\d{2}")
++_YEAR_NEXT = re.compile(r" (?!plus\b|before\b|with\b|and\b|dollars\b)[A-Za-z]{2,}")
+ _CALENDAR = re.compile(
+     r"(?:\d[-/]|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z.]* \d{1,2},? )$",
+     re.IGNORECASE,
+@@ -146,6 +153,13 @@ _PAYMENT_TIMING = re.compile(
+     re.IGNORECASE,
+ )
+ _TOTAL_QUALIFIER = re.compile(r"\b(?:total|combined|full) $", re.IGNORECASE)
++_MAYBE_TOTAL = {"cash price", "purchase price", "vehicle price", "sale price", "sales price"}
++# "Total with tax, title and registration $30,500" is no registration fee.
++_TOTAL_WITH = re.compile(
++    r"\b(?:total|otd|out[ -]the[ -]door|drive[ -]away|all[ -]in)(?: price| total| amount)?"
++    r" (?:with|including|incl\.?|w/)(?: [a-z,&/]{1,16}){0,8} ?$",
++    re.IGNORECASE,
++)
+ _FEES = ("government", "dealer", "addon")
+ _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
+ 
+@@ -168,7 +182,7 @@ _PREFIX = [
+             + (
+                 r" *(?:[:=•|]| -|[.·]{2,}|…+)? *\(?$"
+                 if kind in _FEES
+-                else r"\s*(?:[:=]|[.·]{2,}|…+)?\s*$"
++                else r"\s*(?:[:=|]| -|[.·]{2,}|…+)?\s*$"
+             ),
+             re.IGNORECASE,
+         ),
+@@ -195,7 +209,9 @@ _SUFFIX = [
+     )
+     for kind, pattern in _MARKERS
+ ]
+-_END_OF_FEE = re.compile(r"^\s*(?:$|[.,;!?|•+]|(?:and|plus|with)\b)", re.IGNORECASE)
++_END_OF_FEE = re.compile(
++    r"^\s*(?:$|[.,;!?|•+=]|(?:and|plus|with|equals)\b|(?:is|comes to) \$?\d)", re.IGNORECASE
++)
+ 
+ # Require a price context. "My trade-in car $4,000" and a bare amount
+ # beside a model name cannot supply the agreed selling price.
+@@ -258,7 +274,16 @@ _SEPARATE_LINE = re.compile(
+     r"you may have\b|\+ free |down payment (?:is )?not (?:needed|required))",
+     re.IGNORECASE,
+ )
+-_ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:[:–—-]|[.·]{2,}|…+)[ \t]*)?")
++_ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:->|[:=|–—-]|[.·]{2,}|…+)[ \t]*)?")
++
++
++# "Less deposit" on the next row is a payment. It leaves no cost out of the total above.
++_PAYMENT_ROW = re.compile(r"[^\S\r\n]*\r?\n\s*\(?(?:less|minus)\b", re.IGNORECASE)
++
++
++def leaves_costs_out(after: str) -> bool:
++    """"$30,315 plus registration" can't be the full price, whatever its label."""
++    return not _PAYMENT_ROW.match(after) and _excluded_total(after)
+ 
+ 
+ def _excluded_total(after: str) -> bool:
+@@ -292,14 +317,51 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+         ):
+             return excluded
+         prefix = before.normal[: match.start()]
++        # "Registration for 85004" names a place, not a fee of $85,004.
++        if kind in _FEES and re.fullmatch(r"\d{5}", token[0]) and re.search(
++            r"\b(?:registration|tax(?:es)?|title)\b[a-z ,&]{0,30} (?:in|for)$", before.normal.rstrip(), re.IGNORECASE
++        ):
++            return excluded
++        if kind in _FEES:
++            # "$185 title and plates" is a finished row. The amount on the next
++            # line starts its own row and is not the plate fee.
++            named = left + before.original_at(match.start())
++            row = text[text.rfind("\n", 0, named) + 1 : named]
++            if "\n" in text[named:start] and re.match(r"\s*(?:\$\s?\d[\d,]*(?:\.\d\d)?|\d{1,3}(?:,\d{3})+(?:\.\d\d)?|\d{2,6}\.\d\d|\d{3,6})\s(?!\s*%)", row):
++                continue
+         if match["name"].casefold() == "delivery" and _PAYMENT_TIMING.search(prefix):
+             return excluded
+-        if match["name"].casefold() == "cash price" and _TOTAL_QUALIFIER.search(prefix):
++        if kind in _FEES and _TOTAL_WITH.search(prefix):
++            return Label("unlabeled", "", start, end)
++        if (
++            match["name"].casefold() in _MAYBE_TOTAL
++            and _TOTAL_QUALIFIER.search(prefix)
++        ):
+             # This is a possible total. It must not replace the selling
+             # price, and only the buyer can confirm it covers all costs.
+             return Label("unlabeled", "", start, end)
++        if (
++            kind not in _FEES
++            and _MODEL_YEAR.fullmatch(token[0])
++            and _YEAR_NEXT.match(after)
++        ):
++            return excluded
+         edge = left + before.original_at(match.start())
+-        if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
++        # "30,500 out the door for 85004" and "out the door for 85004: $30,500"
++        # name a place. A bare ZIP is not the total when an amount stands beside it.
++        if (
++            kind == "claimed_otd"
++            and re.fullmatch(r"\d{5}", token[0])
++            and before.normal.rstrip().endswith(" for")
++            and (
++                re.search(r"(?<![\w-])\$?(?:\d{1,3},\d{3}|\d{5})(?:\.\d\d)?[ \t]*(?:cash[ \t]*)?$", text[text.rfind("\n", 0, edge + 1) + 1 : edge])
++                or re.match(r"[ \t]*(?:(?:[:=]|is|would be|will be|comes to)\s*|[,-]?[ \t]*)\$?(?:\d{1,3},\d{3}|\d{5})\b", after)
++            )
++        ):
++            return excluded
++        if _WRAPPED.search(text[edge:start]) and (
++            _DETACHED_NEXT.match(after) or _MORE_ON_LINE.match(after)
++        ):
+             return Label("unlabeled", "", start, end)
+         if kind in _FEES:
+             lead = (
+@@ -322,6 +384,12 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+                 match["term"],
+                 lead[0].strip() if lead else None,
+             )
++        # "OTD - $42,500" is a label. "OTD -$42,500" may be a negative amount.
++        # The number in "OTD - $500 rebate" is taken off the price.
++        if before.normal.endswith("-") and (
++            not text[start - 1].isspace() or _NON_PRICE.match(after)
++        ):
++            return Label("unresolved", "", start, end)
+         return Label(kind, match["name"], edge, end)
+ 
+     if token[0].startswith("$") and not _NON_PRICE.match(after):
+diff --git a/backend/app/services/quote_reader.py b/backend/app/services/quote_reader.py
+index f12bd06..9843c9e 100644
+--- a/backend/app/services/quote_reader.py
++++ b/backend/app/services/quote_reader.py
+@@ -100,6 +100,24 @@ def _supported_terms(
+             quote.expires_on = None
+ 
+ 
++_OUT_THE_DOOR = re.compile(
++    r"\b(?:out[ -]the[ -]door|o\.?t\.?d\b|drive[ -]?(?:out|away))", re.IGNORECASE
++)
++_PARTIAL = re.compile(
++    r"\b(?:before|plus|exclud\w+|without|not incl\w+|less|minus|except|down|deposit|month\w*|if|was|instead)\b",
++    re.IGNORECASE,
++)
++
++
++def _explicit_total(excerpt: str) -> bool:
++    """The cited line itself says out the door, with one amount and no exception."""
++    return bool(
++        _OUT_THE_DOOR.search(excerpt)
++        and not _PARTIAL.search(excerpt)
++        and len(re.findall(r"\d[\d,]*(?:\.\d\d)?", excerpt)) == 1
++    )
++
++
+ def from_extraction(
+     message: DealerMessage,
+     output: QuoteExtractorOutput,
+@@ -205,7 +223,7 @@ def from_extraction(
+     # Even a precisely cited "Grand total" may exclude taxes and registration.
+     # Keep the other rows for review. Only the buyer can confirm this mapping.
+     total = supported.get("claimed_otd")
+-    if total and not total.labeled:
++    if total and not total.labeled and not _explicit_total(evidence["claimed_otd"]):
+         warnings["Confirm that the cited amount includes all required costs."] = [
+             evidence.pop("claimed_otd")
+         ]
+diff --git a/backend/app/services/quote_scope.py b/backend/app/services/quote_scope.py
+index 4a1d973..0dbc057 100644
+--- a/backend/app/services/quote_scope.py
++++ b/backend/app/services/quote_scope.py
+@@ -33,10 +33,18 @@ _IDENTIFIER = (
+     r"(?=[a-z0-9_-]{0,39}\d)(?=[a-z0-9_-]{0,39}[a-z])[a-z0-9][a-z0-9_-]{1,39})"
+ )
+ _VEHICLE = r"(?:vehicle|car|truck|unit|suv|van|this one|that one)"
++# "The car is sold with two keys" describes the offer. "It was sold with two keys
++# yesterday" and "It is sold at this price to another buyer" say that it is gone.
++_OFFERED = (
++    r"(?:(?<=\bis sold)(?: with| new| at (?:the|this|that) price| subject to prior)|"
++    r"(?<=\bwas sold) new)\b(?![^.!?\n]*\b(?:to (?:another|someone|somebody|"
++    r"a (?:customer|buyer|family|couple|gentleman|lady|local))|yesterday|today|tonight|"
++    r"this (?:morning|afternoon|evening|week)|last (?:night|week)|earlier|just now|ago|deposit)\b)"
++)
+ _UNAVAILABLE = re.compile(
+-    rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
++    rf"\b(?<!\bother )(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
+     r"(?:(?:is|was|has|just|already|been|now) ){0,4}"
+-    r"(?:sold(?! as[ -]is)|gone|no longer available|out of stock|no longer in stock|"
++    rf"(?:sold(?! as[ -]is| separately\b|{_OFFERED})|gone|no longer available|out of stock|no longer in stock|"
+     r"(?:isn't|not) available(?! (?:if|with|without|unless)))|"
+     r"(?:we|i|they)(?:'ve| have)? (?:just |already )?sold "
+     rf"(?:it|this one|that one|(?:the|this|that|your) {_VEHICLE}|{_IDENTIFIER}))\b",
+@@ -58,7 +66,7 @@ _CURRENCY = re.compile(
+     r"(?:[€£¥₹] *[\d]|(?<!\w)(?:CA?|A|NZ|MX|HK)\$ *\d|"
+     rf"\b(?:in |currency *(?:is |[:=] *)?|{_PRICE} *(?:in |[:=] *)?){_CODE}\b|"
+     rf"\b{_CODE} *(?:\$|[\d])|"
+-    rf"(?<!\w)\$?\d[\d,.]* *{_CODE}\b|"
++    rf"(?<!\w)\$?\d[\d,.]{{0,15}}+ *{_CODE}\b|"
+     r"\b(?:(?:Canadian|Australian|New Zealand) dollars?|Mexican pesos?|pounds sterling)\b)",
+     re.IGNORECASE,
+ )
+diff --git a/backend/app/services/quote_terms.py b/backend/app/services/quote_terms.py
+index c4ba384..8631c96 100644
+--- a/backend/app/services/quote_terms.py
++++ b/backend/app/services/quote_terms.py
+@@ -88,6 +88,10 @@ _NEITHER = _denial(
+     r"(?:(?:dealer[ -]installed )?(?:add[ -]?ons|extras|fees), )?"
+     rf"(?:{_FINANCE},? (?:or|and) {_TRADE}|{_TRADE},? (?:or|and) {_FINANCE})"
+ )
++_NEITHER_NOR = re.compile(
++    rf"\bneither (?:{_FINANCE} nor {_TRADE}|{_TRADE} nor {_FINANCE}) (?:is |are )?(?:required|needed|necessary)\b",
++    re.IGNORECASE,
++)
+ _NO_TRADE = _denial(_TRADE)
+ _NO_FINANCING = _denial(_FINANCE)
+ _INCENTIVE = r"(?:(?:conditional|loyalty|military|college graduate|dealer finance) )?(?:rebates?|incentives?)"
+@@ -137,6 +141,7 @@ _NO_LIST = re.compile(
+     rf"(?:{_INCENTIVE}|(?:special )?discounts?) (?:are )?(?:required|needed|necessary)\b",
+     re.IGNORECASE,
+ )
++_NONE_VALUE = re.compile(r"\s*[:–—-]\s*(?:none|no|n/a)(?=\s*(?:[.,;\n]|$))", re.IGNORECASE)
+ _TRADE_REQUIRED = re.compile(
+     r"\b(?:(?:assumes?|with|after|requires?) (?:a |the )?(?:qualifying )?"
+     r"(?:(?:19|20)\d\d or newer )?trade|"
+@@ -180,6 +185,38 @@ _SPECIAL = re.compile(
+     re.IGNORECASE,
+ )
+ 
++# "Without dealer financing" closes a denial as easily as a condition:
++# "same price without ..." and "the price goes up without ...". Count it only
++# when every word before it is neutral or says that nothing changes.
++_WITHOUT = re.compile(
++    rf"\bwithout(?= (?:{_FINANCE}|{_TRADE})(?:,? (?:or|and) (?:{_FINANCE}|{_TRADE}))?\s*(?:[.,;!?]|$))",
++    re.IGNORECASE,
++)
++_STEADY = re.compile(
++    r"(?:do|does|did|will|would|can|could|wo|ca)(?:n't| not|not) "
++    r"(?:go up|increase|change|pay (?:any )?more|cost (?:any )?more|lose (?:anything|(?:this|the|that|your) (?:price|discount)))\b",
++    re.IGNORECASE,
++)
++_NEUTRAL = re.compile(
++    r"(?:yes|and|so|the|this|that|our|your|you|we|i|it|is|are|be|was|a|an|cash|price|prices|pricing|quote|offer|deal|total|"
++    r"number|numbers|figure|figures|amount|out|door|otd|same|available|valid|good|offered|applies|apply|stands|stand|holds|"
++    r"hold|honor|honored|honour|honoured|can|may|will|get|have|keep|pay|buy|sell|also|still|even|with|or|for|at|of|to|all|"
++    r"fee|fees|tax|taxes|title|registration|included|includes|including|everything|complete|firm|final|unchanged|written|"
++    r"purchase|buyer|buyers|stays|remains|car|vehicle|itemized|required|no|add-ons|addons|\$?[\d,.]+)",
++    re.IGNORECASE,
++)
++
++
++def _stands(match: re.Match[str]) -> bool:
++    before = re.split(r"[.!?;\n](?=\s|$)", match.string[: match.start()])[-1]
++    words = re.findall(r"[$\w][\w'$,.-]*", _STEADY.sub(" ", before))
++    return all(_NEUTRAL.fullmatch(word.rstrip(",.:")) for word in words)
++
++
++def _doubtful(text: str) -> str:
++    """Take "without" out of play where the sentence does not say the price stands."""
++    return _WITHOUT.sub(lambda m: m[0] if _stands(m) else "unclear", text)
++
+ 
+ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
+     # An explicit surcharge for buying without a trade is not a denial.
+@@ -188,9 +225,12 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
+     cash_charge = adjustments.LENDER_SURCHARGE.search(normalized)
+     report.surcharge = bool(cash_charge)
+     unavailable = _NO_FINANCE_SURCHARGE.search(normalized)
++    normalized = _doubtful(normalized)
+     # The discount pass may have masked the entire list as a denied benefit.
+-    neither = bool(_NEITHER.search(normalized) or _NO_LIST.search(source.normal))
+-    normalized = _mask(_NEITHER, _mask(_NO_LIST, normalized))
++    neither = bool(
++        _NEITHER.search(normalized) or _NEITHER_NOR.search(normalized) or _NO_LIST.search(source.normal)
++    )
++    normalized = _mask(_NEITHER_NOR, _mask(_NEITHER, _mask(_NO_LIST, normalized)))
+     no_trade = bool(_NO_TRADE.search(normalized))
+     no_finance = bool(_NO_FINANCING.search(normalized))
+     report.no_trade = neither or no_trade
+@@ -328,6 +368,8 @@ def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
+             ):
+                 continue
+             edge = source.original_at(required.end() - 1) + 1
++            if _NONE_VALUE.match(source.original[edge : edge + 20]):
++                continue
+             if not waived(source.original[edge : edge + 90]):
+                 report.product(required[0], source.excerpt(required))
+ 
+diff --git a/backend/app/services/quote_text.py b/backend/app/services/quote_text.py
+index 6991a78..6a717e7 100644
+--- a/backend/app/services/quote_text.py
++++ b/backend/app/services/quote_text.py
+@@ -18,7 +18,7 @@ from app.services.quote_arithmetic import (
+ from app.services.quote_discounts import WrittenDiscount, read_discount
+ from app.services.quote_excerpts import excerpt_at
+ from app.services.quote_fragments import split_amounts
+-from app.services.quote_labels import label_amount
++from app.services.quote_labels import label_amount, leaves_costs_out
+ from app.services.quote_tax import rate_without_charge, tax_calculations
+ from app.services.quote_terms import FinePrint, fine_print
+ from app.services.vehicle_reference import VehicleReferences, find_references
+@@ -55,6 +55,10 @@ def as_decimal(match: re.Match[str]) -> Decimal:
+     return Decimal(match["number"].replace(",", ""))
+ 
+ 
++# "Total due at signing" is not the price. Remember it, so that a higher one is questioned.
++_DUE = re.compile(r"\b(?:due|payable|owed?|on delivery)\b[^\n$]{0,30}$", re.IGNORECASE)
++
++
+ @dataclass(frozen=True, slots=True)
+ class Occurrence:
+     text: str
+@@ -63,8 +67,11 @@ class Occurrence:
+     name: str
+     kind: ChargeKind | None
+     role: str | None = None
++    partial: bool = False
+ 
+     def supports(self, group: str) -> bool:
++        if self.partial and group == "claimed_otd":
++            return False
+         if self.role == "charge":
+             return group in {"government", "dealer", "addon"}
+         return not self.role or self.role == group
+@@ -95,7 +102,10 @@ class SourceFacts:
+     ) -> None:
+         labeled = group != "unlabeled"
+         role = None if labeled else printed_role(token.string, token.start())
+-        hit = Occurrence(token[0], token.start(), labeled, name, kind, role)
++        partial = not labeled and leaves_costs_out(
++            token.string[token.end() : token.end() + 160]
++        )
++        hit = Occurrence(token[0], token.start(), labeled, name, kind, role, partial)
+         self.amounts.setdefault((group, amount), []).append(hit)
+ 
+ 
+@@ -128,6 +138,18 @@ def scan_source(text: str) -> SourceFacts:
+         AMOUNT.finditer(text), _NO_DEALER_FEES.finditer(text), key=lambda t: t.start()
+     )
+     consumed = 0
++    # A tax or fee can't be the largest amount next to the price of the car.
++    sizes = [
++        as_decimal(t)
++        for t in AMOUNT.finditer(text)
++        if t.start() not in facts.identity.positions
++        and t.start() not in excluded
++        and re.search(r"[$,.]", t[0])
++    ]
++    largest = max(sizes, default=Decimal(0))
++    beside_price = largest >= 5000 and any(
++        largest / 2 <= size < largest for size in sizes
++    )
+     for index, token in enumerate(tokens):
+         if (
+             token.start() < consumed
+@@ -169,6 +191,13 @@ def scan_source(text: str) -> SourceFacts:
+         consumed = label.end
+         group = label.group
+         excerpt = text[label.start : label.end]
++        if (
++            label.charge in {"dealer", "government"}
++            and beside_price
++            and amount == largest
++        ):
++            facts.record("unlabeled", amount, token, "", None)
++            continue
+         if label.charge == "addon" or label.conflicting:
+             facts.fine_print.product(
+                 label.name, excerpt_at(text, label.start, label.end)
+@@ -186,6 +215,8 @@ def scan_source(text: str) -> SourceFacts:
+         if group == "excluded":
+             if printed_role(text, token.start()) == "charge":
+                 facts.record("unresolved", amount, token, "", None)
++            elif _DUE.search(text[max(0, token.start() - 60) : token.start()]):
++                facts.record("due", amount, token, "", None)
+             continue
+         # A dash can be a column separator, minus sign or bullet. An
+         # unexplained signed amount is neither a supported credit nor
+@@ -201,7 +232,14 @@ def scan_source(text: str) -> SourceFacts:
+                 r"[-−–—]\s*$", text[max(0, token.start() - 12) : token.start()]
+             )
+         ):
+-            facts.record("unresolved", amount, token, "", None)
++            # A spaced dash after a whole label is a column, as in "Total - $30,500".
++            column = re.search(
++                r"[^\S\r\n][-−–—][^\S\r\n]+$",
++                text[max(0, token.start() - 12) : token.start()],
++            ) and printed_role(text, token.start()) in {"selling_price", "claimed_otd"}
++            facts.record(
++                "unlabeled" if column else "unresolved", amount, token, "", None
++            )
+             continue
+         facts.record(group, amount, token, label.name, label.charge)
+         if group in ("unlabeled", "credit"):
+@@ -260,7 +298,7 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
+         )
+     for alert in facts.fine_print.scope:
+         draft.notes.insert(0, alert.detail)
+-        if alert.code == "split_amount":
++        if alert.code in {"split_amount", "tax_calculation"}:
+             # Other complete figures in the message are still useful.
+             continue
+         quote.claimed_otd = None
+diff --git a/backend/app/services/shopping.py b/backend/app/services/shopping.py
+index a36a482..411ff84 100644
+--- a/backend/app/services/shopping.py
++++ b/backend/app/services/shopping.py
+@@ -1,6 +1,8 @@
+ """Only a human-approved, current, single-recipient envelope reaches SMTP."""
+ 
+ import base64
++import socket
++import ssl
+ from hashlib import sha256
+ from time import time
+ from uuid import uuid4
+@@ -22,7 +24,13 @@ from app.domain.shopping import (
+ )
+ from app.persistence.models import ShoppingAccount, ShoppingSubmission
+ from app.persistence.shopping import MailConflict, ShoppingStore, fingerprint
+-from app.providers.shopping import Mailbox, MailboxChanged, MailRefused
++from app.providers.shopping import (
++    Mailbox,
++    MailboxChanged,
++    MailRefused,
++    SignInRefused,
++    UnfinishedRead,
++)
+ 
+ PREVIEW_SECONDS = 600
+ UTC_DAY_SECONDS = 86_400
+@@ -33,6 +41,23 @@ MAX_MESSAGES = 3
+ class MailUnavailable(Exception):
+     """No mail credentials, content or transport details in error responses."""
+ 
++    def __init__(self, cause: Exception | None = None):
++        # Only the kind of failure. Never the provider's own words.
++        self.code = (
++            "unread_mail"
++            if isinstance(cause, UnfinishedRead)
++            else "mail_sign_in"
++            if isinstance(cause, SignInRefused)
++            else "mail_certificate"
++            if isinstance(cause, ssl.SSLCertVerificationError)
++            else "mail_not_tls"
++            if isinstance(cause, ssl.SSLError)
++            else "mail_host"
++            if isinstance(cause, socket.gaierror)
++            else "mail_unavailable"
++        )
++        super().__init__(self.code)
++
+ 
+ class SubmissionDisabled(Exception):
+     pass
+@@ -147,8 +172,8 @@ class ShoppingService(MailLedger):
+                     raise
+         try:
+             self.provider.head()
+-        except Exception:  # noqa: BLE001 - never expose raw provider errors
+-            raise MailUnavailable from None
++        except Exception as exc:  # noqa: BLE001 - never expose raw provider errors
++            raise MailUnavailable(exc) from None
+         self.store.bind()
+         return self.status()
+ 
+@@ -156,11 +181,11 @@ class ShoppingService(MailLedger):
+         with self.store.db.begin():
+             self.store.account()
+         try:
+-            page = self.provider.read(request.cursor)
++            page = self.provider.read(request.cursor, **({"again": True} if request.again else {}))
+         except MailboxChanged:
+             raise MailConflict("mailbox_changed") from None
+-        except Exception:  # noqa: BLE001 - never expose raw provider errors
+-            raise MailUnavailable from None
++        except Exception as exc:  # noqa: BLE001 - never expose raw provider errors
++            raise MailUnavailable(exc) from None
+         with self.store.locked() as account:
+             next_uid = None if page.more else page.cursor.uid
+             if page.cursor.validity != account.validity or account.uid != next_uid:
+diff --git a/backend/app/services/shopping_settings.py b/backend/app/services/shopping_settings.py
+index cb72b89..bcc6cf4 100644
+--- a/backend/app/services/shopping_settings.py
++++ b/backend/app/services/shopping_settings.py
+@@ -37,6 +37,8 @@ def mail_readiness(config: Settings) -> MailReadiness:
+         issues["OTD_SHOPPING_ADDRESS"] = "Use one full dedicated mailbox address."
+     if not password.strip() or not password.isprintable():
+         issues["OTD_SHOPPING_PASSWORD"] = "Supply a provider-issued app password."
++    elif not password.isascii():
++        issues["OTD_SHOPPING_PASSWORD"] = "Use only ASCII characters."
+     elif config.shopping_password in external:
+         issues["OTD_SHOPPING_PASSWORD"] = "Use a separate provider-issued app password."
+     if not (len(key) >= 32 and key.isascii() and key.isprintable() and " " not in key):
+diff --git a/frontend/src/garage/DecisionNotice.tsx b/frontend/src/garage/DecisionNotice.tsx
+index 3770d8c..929095a 100644
+--- a/frontend/src/garage/DecisionNotice.tsx
++++ b/frontend/src/garage/DecisionNotice.tsx
+@@ -6,7 +6,7 @@ export function TaxNotice({ gap }: { gap: Gap | null }) {
+   const reversal = taxReversal(gap);
+   if (!gap || !reversal) return null;
+   return <p className="gap-warning"><strong>Sales tax changes the order.</strong> Before the separately listed tax, {gap.lower.dealer} is
+-    {" "}{money(reversal.beforeTax / 100)} higher. Its tax figure is {money(reversal.tax / 100)} lower.
++    {" "}{money(reversal.beforeTax / 100)} higher than {gap.higher.dealer}. Its tax figure is {money(reversal.tax / 100)} lower.
+     Ask both dealers to confirm the same registration ZIP, taxable amount and rate.</p>;
+ }
+ 
+diff --git a/frontend/src/garage/DisclosureForm.tsx b/frontend/src/garage/DisclosureForm.tsx
+index f0f9143..1fae16f 100644
+--- a/frontend/src/garage/DisclosureForm.tsx
++++ b/frontend/src/garage/DisclosureForm.tsx
+@@ -49,7 +49,7 @@ function ScheduleFields({ fields: { payments }, update }: Editor) {
+   }
+   function add() {
+     update({ payments: [...payments, { count: "", amount: "" }] });
+-    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>("div:last-child input[type=number]")?.focus());
++    requestAnimationFrame(() => rows.current?.querySelector<HTMLInputElement>(":scope > div:last-child input[type=number]")?.focus());
+   }
+   return <>
+     <div className="contract-label">
+diff --git a/frontend/src/garage/Financing.tsx b/frontend/src/garage/Financing.tsx
+index 45c0bc3..16c970e 100644
+--- a/frontend/src/garage/Financing.tsx
++++ b/frontend/src/garage/Financing.tsx
+@@ -128,7 +128,7 @@ export default function Financing() {
+   const [route, follow] = useState(navigation);
+   const [selected, choose] = useState(() => choice(preferred));
+   const select = (id: string) => choose(choice(id));
+-  const [loan, setLoan] = useState<Loan>({ ...initial, price: plan.budget ?? "" });
++  const [loan, setLoan] = useState<Loan>(initial);
+   const [customTerm, setCustomTerm] = useState(false);
+   const [byLimit, setByLimit] = useState(false);
+   const [monthly, setMonthly] = useState("");
+@@ -205,7 +205,7 @@ export default function Financing() {
+   };
+   function reset() {
+     setMonthly("");
+-    setLoan({ ...initial, price: plan.budget ?? "" });
++    setLoan(initial);
+     select(preferred);
+     setCustomTerm(false);
+   }
+diff --git a/frontend/src/garage/OfferEditor.tsx b/frontend/src/garage/OfferEditor.tsx
+index cfc6b6c..285e48e 100644
+--- a/frontend/src/garage/OfferEditor.tsx
++++ b/frontend/src/garage/OfferEditor.tsx
+@@ -17,6 +17,7 @@ import { Alert, Modal, MoneyField } from "./ui";
+ import type { Panel } from "./workspace";
+ import { changed } from "./worksheet";
+ import { useCalendarDay } from "./useCalendarDay";
++import { followListing } from "../shopping/addresses";
+ import { vinWarning } from "./vehicleReference";
+ import { clearHistoryText } from "./privacy";
+ 
+@@ -172,7 +173,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
+     const next = answering ? closeRequest(updated, "reply", updated.updated) : updated;
+     const listings = listing ? original.listings.map((entry) => entry.offer.id === next.offer.id ? next : entry)
+       : [...original.listings, next];
+-    await run(() => save({ ...original, listings },
++    await run(() => save(followListing({ ...original, listings }),
+       answering ? "Dealer reply saved. Follow-up completed." : listing ? "Offer updated." : "Offer saved."));
+   }
+ 
+diff --git a/frontend/src/garage/Overview.tsx b/frontend/src/garage/Overview.tsx
+index 9ec1a82..2851c89 100644
+--- a/frontend/src/garage/Overview.tsx
++++ b/frontend/src/garage/Overview.tsx
+@@ -17,7 +17,7 @@ import { useCalendarDay } from "./useCalendarDay";
+ import { useNarrowScreen } from "./useNarrowScreen";
+ import { FollowUps } from "./FollowUps";
+ import { cautionText, pairCaution, priceGap } from "./priceGap";
+-import { unresolvedLead } from "./decision";
++import { taxReversal, unresolvedLead } from "./decision";
+ import { LeadNotice, TaxNotice } from "./DecisionNotice";
+ import { dateText, money } from "./ui";
+ import { visitPath } from "./visit";
+@@ -160,7 +160,7 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
+         <p>{entries.length ? "No comparable cash quotes yet. Check the figures and confirm the terms to get a reliable comparison."
+           : "A low advertised price can hide expensive extras. Start with a listing and ask the dealer for an itemized cash quote."}</p>
+       </>}
+-      <TaxNotice gap={priceGap(first, second)}/>
++      <TaxNotice gap={first ? sortedEntries(entries).map((other) => priceGap(first, other)).find((gap) => gap?.lower.offer.id === first.offer.id && taxReversal(gap)) ?? null : null}/>
+       <LeadNotice lead={lowerLead}/>
+       {first && !over && <p className="brief-context">
+         {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
+@@ -197,7 +197,12 @@ function NextSteps() {
+   const { entries, link, show, plan, report } = useGarage();
+   const [expanded, expand] = useState(false);
+   const unasked = entries.filter((entry) => !entry.draft && !currentRequest(entry));
+-  const unresolved = nextOffers(entries, report.as_of);
++  // A request or a stop in the shopping inbox answers this step. Keep checks of a ranked price.
++  const threads = plan.shopping?.threads ?? [];
++  const wrote = (t: typeof threads[number]) => t.outgoing.some(({ status }) => !["refused", "verified_not_sent", "discarded"].includes(status));
++  const asked = new Set(threads.filter((t) => t.closed || wrote(t)).map((t) => t.listingId));
++  const waiting = threads.filter((t) => !t.closed && wrote(t) && entries.some((e) => e.offer.id === t.listingId && !e.offer.quote));
++  const unresolved = nextOffers(entries, report.as_of).filter((e) => e.check.rank !== null || !asked.has(e.offer.id));
+   const visible = expanded ? unresolved : unresolved.slice(0, 3);
+   const addon = sortedEntries(unasked).find(({ check }) => check.rank && !deadline(check, report.as_of) && Number(check.subtotals.addon) > 0);
+   const first = sortedEntries(entries).find(({ check }) => check.rank);
+@@ -206,6 +211,14 @@ function NextSteps() {
+   return <section className="card next-steps" aria-labelledby="next-title">
+     <div className="card-heading"><h2 id="next-title">Next steps</h2></div>
+     <ul>
++      {waiting.length > 0 && !portable && <li>
++        <Link className="next-action" to={"/inbox?plan=" + plan.id + (waiting.length === 1 ? "&offer=" + waiting[0].listingId : "")}>
++          <span className="step-icon"><ScanLine/></span>
++          <span><strong>Waiting for {waiting.length === 1 ? "a reply" : waiting.length + " replies"}</strong>
++            <span>{waiting.map((t) => t.dealer).join(", ")} · Open shopping inbox</span></span>
++          <ChevronRight/>
++        </Link>
++      </li>}
+       {visible.map((entry) => {
+         const ending = deadline(entry.check, report.as_of);
+         const review = ["review", "duplicate"].includes(entry.check.issues[0]?.code) || entry.check.rank !== null;
+diff --git a/frontend/src/garage/PhotoProof.tsx b/frontend/src/garage/PhotoProof.tsx
+index 91426ed..479ce76 100644
+--- a/frontend/src/garage/PhotoProof.tsx
++++ b/frontend/src/garage/PhotoProof.tsx
+@@ -15,7 +15,7 @@ function centerOnNumber(content: HTMLElement | null, box?: ScanNumber["box"]) {
+   frame.scrollLeft = box ? (box.left + box.width / 2) * content.clientWidth - frame.clientWidth / 2 : 0;
+ }
+ 
+-export function PhotoProof({ file, page, numbers, dismiss, disabled, correct, order }: Props) {
++export function PhotoProof({ file, page, numbers, empty, dismiss, disabled, correct, order }: Props) {
+   const [source, setSource] = useState("");
+   const [zoom, setZoom] = useState(false);
+   const [selected, select] = useState<number | null>(null);
+@@ -63,7 +63,7 @@ export function PhotoProof({ file, page, numbers, dismiss, disabled, correct, or
+       <h4>{title}</h4>
+       <button type="button" className="text-btn" onClick={dismiss}><X/> Remove photo preview</button>
+     </div>
+-    <p className="hint">{page ? "This preview shows the image layer. Selectable text is kept separately." :
++    <p className="hint">{page ? "This preview shows the image layer. " + (empty ? "No text was found in it." : "Selectable text is kept separately.") :
+       "Photo stays on this device."} Check every digit and condition against the original.</p>
+     <div tabIndex={0} role="region" aria-label={page ? `PDF page ${page} preview` : "Photo preview"}
+       className="photo-frame">
+diff --git a/frontend/src/garage/RestoreCopy.tsx b/frontend/src/garage/RestoreCopy.tsx
+index ae44482..2f6b8d7 100644
+--- a/frontend/src/garage/RestoreCopy.tsx
++++ b/frontend/src/garage/RestoreCopy.tsx
+@@ -7,6 +7,7 @@ import { activeOption } from "./paymentOptions";
+ import { PersonalDetails } from "./PersonalDetails";
+ import { findDetails, restoreSelection, type ImportEdits } from "./privacy";
+ import { money } from "./ui";
++import { holdPrice } from "../shopping/schema";
+ 
+ type Props = {
+   source: Plan;
+@@ -83,6 +84,9 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
+     return count + findDetails(edits.text.get(offer.id) ?? offer.quote?.source ?? "").length +
+       findDetails(edits.text.get(offer.id + ":dealer") ?? activeOption(item)?.quote.source ?? "").length;
+   }, 0), [source, edits]);
++  // Name what the copy forgets when the mail is left out. Both facts live only in the inbox part of the file.
++  const waiting = edits.omitMail ? source.listings.filter(({ offer }) => offer.quote && !edits.excluded.includes(offer.id) && holdPrice(source, offer.id)) : [];
++  const refused = edits.omitMail ? source.shopping?.threads.filter((thread) => thread.optedOut || thread.closed) ?? [] : [];
+   const count = source.listings.length - edits.excluded.length;
+   const archived = source.archive?.length ?? 0;
+   return <section className="restore-copy stack" aria-label={cancel ? "Review backup" : "Review recovery"}>
+@@ -91,16 +95,18 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
+       {portable ? <p>This copy stays in this tab. The portable edition sends nothing to a server or OpenAI.</p> :
+         <p>Opening the copy sends active quote text for both payment methods, vehicle IDs, prices, fee labels, terms and any included budget to the app server for checks. This does not call OpenAI.</p>}
+       <p>Notes, earlier quotes and archived offers stay on this device.</p>
+-      {source.shopping?.mode === "copy" && <p>A connected backup opens as history only. It can’t reconnect or send email.</p>}
++      {source.shopping?.mode === "copy" && <p>A connected backup opens as history only. It can’t reconnect or send email. Saved drafts are left out and stay in the file.</p>}
+       {source.shopping && <label className="check-field">
+         <input type="checkbox" disabled={pending} checked={!edits.omitMail} onChange={(event) =>
+           setEdits({ ...edits, omitMail: !event.target.checked })}/>
+-        <span>Include shopping inbox addresses, drafts and messages. {portable ?
++        <span>Include shopping inbox addresses{source.shopping?.mode === "copy" ? "" : ", drafts"} and messages. {portable ?
+           "Connected mail stays offline." : "Opening the inbox sends pending replies to the app server for price checks."}
+           {" "}Editing active quote text or excluding an offer leaves its conversation out.
+           Quote text and history can still contain personal details.
+           {edits.omitMail && " Prices without dealer text will need a new review."}</span>
+       </label>}
++      {!!waiting.length && <p className="mail-warning">Messages about {waiting.map((item) => item.dealer).join(", ")} were still unchecked in this backup. They can change the saved price. Check them in the original before you review these prices again.</p>}
++      {!!refused.length && <p className="mail-warning">Contact has ended with {refused.map((thread) => thread.dealer).join(", ")}. This copy won’t remember that.</p>}
+     </div>
+     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.
+       Check names, addresses and other details yourself.</p>}
+@@ -115,6 +121,11 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
+             setEdits({ ...edits, omitBudget: !event.target.checked })}/>
+           <span>Include my budget of {money(source.budget)}</span>
+         </label>}
++        {source.scenarios.length > 0 && <label className="check-field">
++          <input type="checkbox" checked={!edits.omitLoans} onChange={(event) =>
++            setEdits({ ...edits, omitLoans: !event.target.checked })}/>
++          <span>Include saved loan estimates ({source.scenarios.map(({ name }) => name).join(", ")}). They can show your budget.</span>
++        </label>}
+         {source.listings.map((item) => <OfferChoice item={item} edits={edits} key={item.offer.id} setEdits={setEdits}/>)}
+       </fieldset>}
+     </>}
+diff --git a/frontend/src/garage/archive.ts b/frontend/src/garage/archive.ts
+index a328dde..8aa5f31 100644
+--- a/frontend/src/garage/archive.ts
++++ b/frontend/src/garage/archive.ts
+@@ -1,4 +1,4 @@
+-import { holdPrice, mailReferences, pendingReference, relatedMail } from "../shopping/schema";
++import { holdPrice, mailReferences, ownMail, pendingReference, relatedMail } from "../shopping/schema";
+ import { referenceKey } from "./vehicleReference";
+ import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
+ 
+@@ -18,13 +18,14 @@ export function archiveOffer(plan: Plan, id: string, reason: ArchiveReason, at =
+ 
+ // A message can refer to two contacts, e.g. a response with a different
+ // From address. Deleting it is never confirmation that a price still holds.
+-export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
++export function protectRemovedEvidence(original: Plan, copy: Plan, decided?: string): Plan {
+   const kept = new Set(copy.shopping?.held.map((item) => item.message.id));
+   const dropped = original.shopping?.held.filter(({ message, dismissed }) => !dismissed && !kept.has(message.id)) || [];
+   const removed = original.shopping?.threads.filter((thread) =>
+     !copy.shopping?.threads.some((t) => t.listingId === thread.listingId)) || [];
+   function recheck(item: Listing): Listing {
+     const id = item.offer.id;
++    if (id === decided) return item;
+     const thread = original.shopping?.threads.find((t) => t.listingId === id);
+     const { quote } = item.offer;
+     const option = item.dealerOption;
+@@ -59,7 +60,10 @@ export function forgetConversation(plan: Plan, id: string): Plan {
+   return protectRemovedEvidence(plan, { ...plan, shopping: {
+     ...box,
+     threads: box.threads.filter((item) => item !== thread),
+-    held: box.held.filter(({ message }) => !relatedMail(message, thread)),
++    held: box.held.filter(({ message }) => !ownMail(message, thread)),
++    ...((thread.optedOut || thread.closed && !thread.withdrawn) && {
++      stopped: [...new Set([...box.stopped ?? [], thread.recipient.toLowerCase()])].slice(-100),
++    }),
+   } });
+ }
+ 
+diff --git a/frontend/src/garage/base.css b/frontend/src/garage/base.css
+index 6d0a11d..cf3e571 100644
+--- a/frontend/src/garage/base.css
++++ b/frontend/src/garage/base.css
+@@ -116,6 +116,7 @@ svg.lucide { stroke-width: 1.9; }
+ .text-btn { color: var(--green); width: fit-content; min-height: 30px; gap: 6px; }
+ .text-btn svg { width: 16px; height: 16px; }
+ .text-btn:hover, a.crumb:hover, .brief-link:hover { text-decoration: underline; text-underline-offset: 4px; }
++@media (min-width: 641px) { .wordmark, .nav-tools .btn { white-space: nowrap; } }
+ .garage-btn { border-color: transparent !important; padding: 9px; }
+ .garage-btn svg:last-child { width: 14px; }
+ .push-left { margin-right: auto; }
+@@ -133,6 +134,7 @@ svg.lucide { stroke-width: 1.9; }
+ .working svg { width: 18px; }
+ .spin { animation: spin 1.15s infinite linear; }
+ @keyframes spin { to { transform: rotate(360deg); } }
++@media (max-width: 1300px) { .main-nav a svg { display: none; } }
+ @media (max-width: 1180px) {
+   .frame { width: calc(100% - 64px); }
+   .main-nav { gap: 20px; }
+@@ -141,7 +143,6 @@ svg.lucide { stroke-width: 1.9; }
+   .main-nav a { font-size: 14px; }
+ }
+ @media (max-width: 1120px) {
+-  .main-nav a svg { display: none; }
+   .main-nav { gap: 18px; }
+   .wordmark { font-size: 21px; }
+ }
+diff --git a/frontend/src/garage/decision.ts b/frontend/src/garage/decision.ts
+index 64b972f..d6a20d5 100644
+--- a/frontend/src/garage/decision.ts
++++ b/frontend/src/garage/decision.ts
+@@ -30,7 +30,7 @@ export const productQuestion = "Is there an equivalent vehicle without the requi
+ 
+ export function requiredProducts(quote: Quote | null, check: Check) {
+   if (!quote || quote.addons !== "listed" || check.effective_terms !== "cash" ||
+-    check.issues.some((issue) => issue.code !== "review")) return null;
++    check.issues.some((issue) => !["review", "deadline"].includes(issue.code))) return null;
+   const costs = reconciledCosts(quote, check);
+   if (!costs || costs.amounts.addon <= 0) return null;
+   return {
+@@ -50,7 +50,7 @@ export function cheaperUnresolved(current: Entry | undefined, lead: Entry) {
+     pairCaution(current, lead) || sameDealer(current, lead)) return null;
+   const issues = check.issues.filter((issue) => issue.code !== "review");
+   if (!issues.length || issues.some((issue) =>
+-    !["conditional", "terms", "price", "selling_price", "dealer", "government", "addons", "finance_terms"].includes(issue.code))) return null;
++    !["conditional", "terms", "price", "selling_price", "dealer", "government", "addons", "finance_terms", "deadline"].includes(issue.code))) return null;
+   const reason = issues.find((issue) => issue.code === "conditional")?.detail ?? issues[0].detail;
+   const difference = cents(current.check.calculated_total!) - cents(total);
+   return difference > 0 ? { difference, total, reason } : null;
+diff --git a/frontend/src/garage/document.ts b/frontend/src/garage/document.ts
+index 984810c..528cdb2 100644
+--- a/frontend/src/garage/document.ts
++++ b/frontend/src/garage/document.ts
+@@ -1,7 +1,7 @@
+ import type { PDFPageProxy } from "pdfjs-dist";
+ 
+-import { pageText, requiresScan } from "./pdfLayout";
+-import { scanPhoto } from "./scan";
++import { pageText, requiresScan, type PdfRun } from "./pdfLayout";
++import { NoLetters, scanPhoto } from "./scan";
+ import { moveNumbers, type ScanPreview } from "./scanNumbers";
+ import { validateDocument } from "./worksheet";
+ 
+@@ -18,10 +18,31 @@ function workerUrl(src: string) {
+     URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: "text/javascript" })));
+ }
+ 
++const plain = (line: string) => line.toLowerCase().replace(/[^a-z0-9$%.,-]/g, "");
++
+ async function needsScan(page: PDFPageProxy, text: string, ops: Operators) {
+-  if (!text) return true;
++  if (!text) return { scan: true, hidden: false };
+   const { fnArray, argsArray } = await page.getOperatorList();
+-  return requiresScan(text, page.view, ops, fnArray, argsArray);
++  // A copier or scan app stores its own reading as invisible text over the picture.
++  let mode = 0, visible = false;
++  for (const [i, fn] of fnArray.entries()) {
++    if (fn === ops.setTextRenderingMode) mode = argsArray[i][0];
++    else if (fn === ops.showText && mode !== 3) visible = true;
++  }
++  return { scan: requiresScan(text, page.view, ops, fnArray, argsArray), hidden: !visible };
++}
++
++// Notes and form entries are drawn on the page but are not part of its text layer.
++async function typedLater(page: PDFPageProxy): Promise<PdfRun[]> {
++  return (await page.getAnnotations({ intent: "display" })).flatMap((note) => {
++    const value = note.subtype !== "Widget" ? note.contentsObj?.str : note.checkBox || note.radioButton ? "" : note.fieldValue;
++    if (note.hidden || typeof value !== "string" || !value.trim()) return [];
++    const [left, bottom, right, top] = note.rect;
++    const lines = value.trim().split(/\r\n?|\n/);
++    const height = Math.min(12, (top - bottom) / lines.length);
++    return lines.map((str, i) => ({ str, dir: "ltr", height, hasEOL: true, width: Math.min(right - left, str.length * height * 0.5),
++      transform: [height, 0, 0, height, left, top - height * (i + 1)] }));
++  });
+ }
+ 
+ async function renderPage(page: PDFPageProxy, ops: Operators) {
+@@ -79,7 +100,11 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
+       const page = await doc.getPage(i);
+       try {
+         const content = await page.getTextContent();
+-        const runs = content.items.filter((item) => "str" in item);
++        const typed = await typedLater(page);
++        const runs: PdfRun[] = content.items.filter((item) => "str" in item);
++        // End the last printed line, so that a note never runs into it.
++        if (typed.length && runs.length) runs[runs.length - 1] = { ...runs[runs.length - 1], hasEOL: true };
++        runs.push(...typed);
+         for (const { str } of runs) {
+           size += str.length;
+           if (size > 20_000) throw new RangeError("This file exceeds 20,000 characters. Paste just the itemized quote.");
+@@ -87,7 +112,8 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
+         const layout = pageText(runs);
+         let text = layout.text;
+         rows += layout.rows;
+-        if (await needsScan(page, text, pdf.OPS)) {
++        const check = await needsScan(page, text, pdf.OPS);
++        if (check.scan) {
+           if (!scan) {
+             const reason = text ? "may contain text inside an image" : "has no selectable text";
+             throw new NeedsScan(`Page ${i} ${reason}. Nothing was imported. Scan the images locally or enter the full quote manually.`);
+@@ -95,11 +121,19 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
+           if (photos.length >= 3) throw new RangeError("This document needs more than three page scans. Enter the full quote manually.");
+           scan(`Scanning PDF page ${i} of ${doc.numPages}…`);
+           const file = await renderPage(page, pdf.OPS);
+-          const { text: recognized, numbers, rows: matched } = await scanPhoto(file, signal);
++          if (check.hidden) text = pageText(typed).text;
++          const { text: recognized, numbers, rows: matched } = await scanPhoto(file, signal).catch((reason) => {
++            // A photo of the car or a colour bar holds no text. Keep the text that is there.
++            if (!text || !(reason instanceof NoLetters)) throw reason;
++            return { text: "", numbers: [], rows: 0 };
++          });
++          // A text layer behind the picture repeats what the scan just read. Keep one copy of each line.
++          const read = new Set(recognized.split("\n").map(plain));
++          text = text.split("\n").filter((line) => !read.has(plain(line))).join("\n");
+           rows += matched;
+           const start = offset + (text ? text.length + 1 : 0);
+           text = [text, recognized].filter(Boolean).join("\n");
+-          photos.push({ file, page: i, numbers: moveNumbers(numbers, start) });
++          photos.push({ file, page: i, numbers: moveNumbers(numbers, start), empty: !recognized || undefined });
+           size += recognized.length;
+         }
+         pages.push(text);
+diff --git a/frontend/src/garage/library.ts b/frontend/src/garage/library.ts
+index b0ef557..b57190e 100644
+--- a/frontend/src/garage/library.ts
++++ b/frontend/src/garage/library.ts
+@@ -21,7 +21,7 @@ let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
+ function openGarage() {
+   // Prior clients cannot preserve all messages, pending reminders and price matches on save.
+   // Keep the records and close writers using an older schema.
+-  connection ??= openDB<GarageDB>("out-the-door", 9, {
++  connection ??= openDB<GarageDB>("out-the-door", 10, {
+     upgrade(db, old) {
+       if (!old) db.createObjectStore("purchases", { keyPath: "id" });
+     },
+diff --git a/frontend/src/garage/pages.css b/frontend/src/garage/pages.css
+index 4e45b9a..0b59515 100644
+--- a/frontend/src/garage/pages.css
++++ b/frontend/src/garage/pages.css
+@@ -320,3 +320,8 @@
+   .scenario-cards .premium, .scenario-price { font-size: 10pt; margin: 3pt 0; padding: 0; }
+   .scenario-cards h3 { font-size: 11pt; }
+ }
++
++@media print {
++  body:has(dialog[open]) .garage-main > * { display: none !important; }
++  body:has(dialog[open]) .garage-main::after { content: "Close this window to print your offers, or open the dealer visit sheet to print one."; }
++}
+diff --git a/frontend/src/garage/privacy.ts b/frontend/src/garage/privacy.ts
+index c516764..1cf6812 100644
+--- a/frontend/src/garage/privacy.ts
++++ b/frontend/src/garage/privacy.ts
+@@ -66,7 +66,7 @@ export function clearHistoryText(listing: Listing): Listing {
+   };
+ }
+ 
+-export type ImportEdits = { excluded: string[]; omitBudget: boolean; omitMail?: boolean; text: Map<string, string> };
++export type ImportEdits = { excluded: string[]; omitBudget: boolean; omitMail?: boolean; omitLoans?: boolean; text: Map<string, string> };
+ 
+ // Make edits before a new record exists. Never copy the original transcript
+ // into the new quote's history or inherit buyer review on altered evidence.
+@@ -88,7 +88,10 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
+     const updated = updateListing(item, { ...next, offer: edited });
+     return { ...updated, history: item.history };
+   });
+-  let copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
++  // Saved estimates carry the dealer, stock number and price they were made from.
++  const pairs = new Set(plan.listings.filter(({ offer }) => edits.excluded.includes(offer.id)).map((item) => item.dealerOption?.id));
++  const scenarios = edits.omitLoans ? [] : plan.scenarios.filter(({ pairId }) => !pairId || !pairs.has(pairId));
++  let copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings, scenarios };
+   if (!plan.shopping) return copy;
+   if (edits.omitMail) {
+     delete copy.shopping;
+diff --git a/frontend/src/garage/replyIdentity.ts b/frontend/src/garage/replyIdentity.ts
+index 3693444..14e4290 100644
+--- a/frontend/src/garage/replyIdentity.ts
++++ b/frontend/src/garage/replyIdentity.ts
+@@ -4,7 +4,7 @@ import { referenceKey, referenceMentions, type ReferenceMention } from "./vehicl
+ 
+ // The ad describes the original listing. An edited primary reference must
+ // never inherit a secondary stock number, even from an imported backup.
+-function attached(entry: Listing) {
++export function attached(entry: Listing) {
+   const ad = entry.inventory;
+   if (ad && (ad.vin ?? ad.stock) === entry.offer.reference) return ad;
+ }
+diff --git a/frontend/src/garage/scan.ts b/frontend/src/garage/scan.ts
+index e87ccb3..c57b193 100644
+--- a/frontend/src/garage/scan.ts
++++ b/frontend/src/garage/scan.ts
+@@ -11,6 +11,9 @@ export type ScanMessage =
+ 
+ const failure = "Couldn’t read this photo. Use a clear, upright image of printed English text or enter the figures manually.";
+ 
++/** The scan worked and found no text, as on a photo of the car. */
++export class NoLetters extends Error {}
++
+ export async function readPhoto(file: Blob, signal: AbortSignal, update: (status: string) => void) {
+   const { text, numbers, rows } = await scanPhoto(file, signal, update);
+   return { text, photos: [{ file, numbers }], rows };
+@@ -43,7 +46,7 @@ export async function scanPhoto(file: Blob, signal: AbortSignal, update: (status
+       };
+       worker.postMessage(file);
+     });
+-    if (!text.trim()) throw new Error(failure);
++    if (!text.trim()) throw new NoLetters(failure);
+     return { text: validateDocument(text), numbers, rows };
+   } finally {
+     signal.removeEventListener("abort", cancel);
+diff --git a/frontend/src/garage/scanNumbers.ts b/frontend/src/garage/scanNumbers.ts
+index 356dc75..ddccb17 100644
+--- a/frontend/src/garage/scanNumbers.ts
++++ b/frontend/src/garage/scanNumbers.ts
+@@ -8,7 +8,7 @@ export type ScanNumber = {
+   box: { left: number; top: number; width: number; height: number };
+ };
+ 
+-export type ScanPreview = { file: Blob; page?: number; numbers: ScanNumber[] };
++export type ScanPreview = { file: Blob; page?: number; numbers: ScanNumber[]; empty?: boolean };
+ 
+ // The OCR engine returns a transcript and word boxes separately. Match the
+ // entire sequence in order, never by value alone. A repeated fee is common.
+diff --git a/frontend/src/garage/ui.tsx b/frontend/src/garage/ui.tsx
+index 4d942e1..dd23ab5 100644
+--- a/frontend/src/garage/ui.tsx
++++ b/frontend/src/garage/ui.tsx
+@@ -86,7 +86,15 @@ export function Modal({ title, eyebrow, onClose, onBack = onClose, children, wid
+   useLayoutEffect(() => {
+     const dialog = ref.current!;
+     dialog.showModal();
+-    return () => dialog.close();
++    return () => {
++      dialog.close();
++      // The button that opened this window can be gone after saving.
++      requestAnimationFrame(() => {
++        if (document.activeElement === document.body && !document.querySelector("dialog[open]")) {
++          document.querySelector<HTMLElement>("[data-after-dialog]")?.focus({ preventScroll: true });
++        }
++      });
++    };
+   }, []);
+   return <dialog ref={ref} className={`modal${wide ? " wide" : ""}`} aria-labelledby={id}
+     onCancel={(event) => { event.preventDefault(); if (!busy) onBack(); }}
+diff --git a/frontend/src/garage/worksheet.ts b/frontend/src/garage/worksheet.ts
+index c8b5158..7814679 100644
+--- a/frontend/src/garage/worksheet.ts
++++ b/frontend/src/garage/worksheet.ts
+@@ -39,7 +39,7 @@ export function validateDocument(raw: string) {
+ export function exportRows(rows: (string | null)[][]) {
+   const field = (value: string | null) => {
+     const text = value ?? "";
+-    const safe = /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/.test(text) || /^[\t\r\n]/.test(text) ? "'" + text : text;
++    const safe = !/^-\d+(\.\d+)?$/.test(text) && /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/.test(text) || /^[\t\r\n]/.test(text) ? "'" + text : text;
+     return '"' + safe.replaceAll('"', '""') + '"';
+   };
+   return rows.map((row) => row.map(field).join(",") + "\r\n").join("");
+diff --git a/frontend/src/shopping/Board.tsx b/frontend/src/shopping/Board.tsx
+index 76313f1..4a3479c 100644
+--- a/frontend/src/shopping/Board.tsx
++++ b/frontend/src/shopping/Board.tsx
+@@ -223,9 +223,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
+         let page = 0;
+         const result = await checkBatches(withControls(plan, status), {
+           signal: controller.signal, restart: rescan, save: saveIncoming,
+-          read: (current, restart) => {
++          read: (current, restart, again) => {
+             setProgress({ page: ++page });
+-            return api.check(current, restart);
++            return api.check(current, restart, again);
+           },
+           progress: () => setRescan(false),
+         });
+diff --git a/frontend/src/shopping/Composer.tsx b/frontend/src/shopping/Composer.tsx
+index ee1f6f1..45684e9 100644
+--- a/frontend/src/shopping/Composer.tsx
++++ b/frontend/src/shopping/Composer.tsx
+@@ -14,7 +14,7 @@ import { alreadyAsked, draftFor, garageQuote, logOutgoing, mailbox, now, recordD
+ 
+ type Props = {
+   plan: Plan; thread: Thread; question?: string; save: Save;
+-  api?: PrivateMailbox; canSend: boolean; close: () => void; notice: (text: string) => void;
++  blank?: boolean; api?: PrivateMailbox; canSend: boolean; close: () => void; notice: (text: string) => void;
+   series?: { label: string; day: string; revision: number; complete: (saved: Plan, submitted: boolean) => void };
+ };
+ 
+@@ -42,7 +42,7 @@ function Envelope({ plan, thread, draft }: { plan: Plan; thread: Thread; draft:
+   </div>;
+ }
+ 
+-export function Composer({ plan, thread, question, save, api, canSend, close, notice, series }: Props) {
++export function Composer({ plan, thread, question, blank, save, api, canSend, close, notice, series }: Props) {
+   const box = mailbox(plan);
+   const id = thread.listingId;
+   const day = useCalendarDay("utc");
+@@ -51,7 +51,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+     const prior = alreadyAsked(thread, draft.body);
+     return {
+       day: series?.day ?? day, revision: series?.revision ?? plan.revision, prior,
+-      draft: prior && !thread.draft ? { ...draft, body: "" } : draft,
++      draft: (prior || blank) && !thread.draft ? { ...draft, body: "" } : draft,
+     };
+   });
+   const [draft, edit] = useState(initial.draft);
+@@ -96,7 +96,7 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+     return recordDraft(plan, id, draft);
+   }
+   const stale = changed && !busy && <Alert>{day !== initial.day ?
+-    "The comparison day changed (UTC). Close this preview and review the latest terms." :
++    "The comparison day changed (UTC). Save your draft, then open it again to check the latest terms." :
+     timedOut ? "This approval expired. Choose Edit to prepare a new preview." :
+       "Your purchase changed. Close this preview and check the latest conversation."}</Alert>;
+ 
+@@ -183,7 +183,11 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+             download(emailDraft(box.address, thread.recipient, draft), "outthedoor-draft.eml", "message/rfc822");
+             setDownloaded(true);
+           })}><Download/>Download draft</button>
++          {!unavailable && <a className="btn ghost" href={"mailto:" + encodeURIComponent(thread.recipient).replace("%40", "@") +
++            "?subject=" + encodeURIComponent(draft.subject) + "&body=" + encodeURIComponent(draft.body.replace(/\r?\n/g, "\r\n"))}>Open in mail app</a>}
+           {!unavailable && <CopyButton value={draft.body} label="Copy message" className="btn ghost"/>}
++          {!unavailable && <CopyButton value={thread.recipient} label="Copy address" className="btn ghost"/>}
++          {!unavailable && <CopyButton value={draft.subject} label="Copy subject" className="btn ghost"/>}
+         </div>
+         <p className="hint" role="status">{downloaded ? "Unsent draft created. " : "The .eml file is an unsent draft. "}
+           Open it in a compatible mail app or copy the message. Check the sending account and recipient there.</p>
+@@ -196,8 +200,8 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
+         finish(await save(setDecision(empty && initial.prior ? plan : written(), id, true)), "Draft set aside. No message sent.");
+       })}>Set aside</button>
+       <div className="button-line">
+-        <button className="btn ghost" disabled={unavailable} onClick={() => void run(async () => {
+-          finish(await save(written()), "Draft saved in this browser.");
++        <button className="btn ghost" disabled={busy || plan.revision !== initial.revision || !!repeated || empty} onClick={() => void run(async () => {
++          finish(await save(recordDraft(plan, id, draft)), "Draft saved in this browser.");
+         })}>Save draft</button>
+         {practice ? <button className="btn primary" disabled={unavailable} onClick={() => void run(async () => {
+           finish(await save(simulate(plan, id, draft)), "Simulated send · A new practice reply arrived.", true);
+diff --git a/frontend/src/shopping/Conversation.tsx b/frontend/src/shopping/Conversation.tsx
+index b44f509..a388dc2 100644
+--- a/frontend/src/shopping/Conversation.tsx
++++ b/frontend/src/shopping/Conversation.tsx
+@@ -22,14 +22,14 @@ import { readingQuery } from "./useReadings";
+ import type { PrivateMailbox, Resolution, Save } from "./connector";
+ import { filesPending, separatePrices } from "./fileSections";
+ import { versionsPending } from "./versions";
+-import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
++import { CheckCar, Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
+ import { PriceReview } from "./PriceReview";
+ import { aiPreview, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
+ import { otherConversation, uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
+ import { AddressEdit } from "./AddressEdit";
+ import { useMailTask } from "./tasks";
+ import {
+-  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, garageQuote, latest, mailbox, markAside, matchingCar, otherPrices, pending,
++  alreadyAsked, awaiting, concerns, declined, draftFor, forgetDraftText, garageQuote, lastAside, latest, mailbox, markAside, matchingCar, otherPrices, pending, reviewAgain,
+   sendBlock, setDecision, submitted, unresolved,
+ } from "./workflow";
+ 
+@@ -239,9 +239,13 @@ export function Conversation(props: Props) {
+     {affected.map((other) => <b key={other.listingId}>{other.dealer} · {other.reference}</b>)}
+     <p>A reply here mentions another car. Verify which car it’s about and save changes to the right offer first.</p>
+   </div> : null;
+-  const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
++  const canWrite = !block && !done && !locked && !needsCheck &&
++    (!mail || result?.kind === "clarify" || result?.kind === "review" || !!result?.write);
+   const current = matchingCar(plan, thread);
+   const wait = props.busy || busy;
++  const savedTotal = current?.offer.quote?.claimed_otd ?? null;
++  const readTotal = reading?.quote.claimed_otd ?? null;
++  const otherTotal = savedTotal && readTotal && Number(savedTotal) !== Number(readTotal) ? readTotal : null;
+   const [proof, setProof] = useState<Reading>();
+   const [documents, reviewDocuments] = useState<IncomingMail>();
+   const close = () => { show(undefined); setProof(undefined); reviewDocuments(undefined); };
+@@ -253,6 +257,8 @@ export function Conversation(props: Props) {
+   const asked = !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
+     alreadyAsked(thread, draftFor(plan, id, question).body);
+   function composeLabel() {
++    if (result?.kind === "review") return "Ask the dealer first";
++    if (result?.write && !result.question || !mail && awaiting(thread)) return "Write to this dealer";
+     if (asked) return "Write a new question";
+     if (timing) return "Review deadline question";
+     if (saved?.tax) return "Review tax question";
+@@ -262,14 +268,19 @@ export function Conversation(props: Props) {
+     if (ready) return "Review final ask";
+     return mail ? "Review follow-up" : "Review request";
+   }
+-  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : "btn primary"}
++  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : result?.kind === "review" ? "btn ghost" : "btn primary"}
+     onClick={() => show("compose")}>{composeLabel()}<ArrowRight/></button>;
++  // No other branch offers a decision once this car is out of the list.
++  const settle = mail && affected.length > 0 && <>
++    <Original mail={mail}/>
++    <button disabled={wait} className="btn ghost" onClick={() => show("aside")}>Set this reply aside</button>
++  </>;
+   const failed = thread.outgoing[0]?.status === "refused";
+   const cancelled = thread.outgoing[0]?.status === "discarded";
+   return <article className="mail-card mail-thread" aria-label={"Conversation with " + thread.dealer}>
+     <header className="mail-party">
+       <div>
+-        <h2 ref={props.heading} tabIndex={-1}>{thread.dealer}</h2>
++        <h2 ref={props.heading} tabIndex={-1} data-after-dialog="">{thread.dealer}</h2>
+         <p>{thread.vehicle} · <b>{thread.reference}</b></p>
+         <p className="hint">{thread.recipient}{" "}
+           <AddressEdit plan={plan} id={id} api={api} disabled={wait} save={save} notice={notice}/>
+@@ -289,7 +300,11 @@ export function Conversation(props: Props) {
+     </div>}
+     {thread.withdrawn ? <div className="mail-focus stack">
+         <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
+-      </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
++        {settle}
++      </div> : !current ? <div className="mail-warning stack">
++        <p>This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
++        {settle}
++      </div>
+       : mail && versionsPending(mail) ? <CheckVersions key={plan.revision} mail={mail}
+         plan={plan} thread={thread} save={save} allowed={!!canCheckFiles && !wait} aside={() => show("aside")}/>
+       : mail && filesPending(mail) ? <section className="mail-focus stack is-held">
+@@ -312,6 +327,7 @@ export function Conversation(props: Props) {
+         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
+           plan={plan} thread={thread} summary={props.summary}
+           earlier={result.kind === "sequence" ? <CheckReplies key={plan.revision} plan={plan} thread={thread} save={save}/>
++            : result.title === "Confirm the stock number" && !asked ? <CheckCar key={plan.revision} plan={plan} thread={thread} mail={mail} save={save}/>
+             : asked && <p>You already asked this question. The latest reply still leaves the price on hold.</p>}
+           review={() => { setProof(reading); show("price"); }}
+           correct={() => { setProof(reading); show("edit"); }} retire={() => props.end(true)}
+@@ -373,9 +389,10 @@ export function Conversation(props: Props) {
+         {compose}
+       </section> : awaiting(thread) ? <section className="mail-focus stack">
+         <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>
+-        <h3>Waiting for the dealer</h3>
++        <h3>{thread.closed ? "Contact ended" : "Waiting for the dealer"}</h3>
+         <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
+-          {box.mode === "connected" ? "Check mail for a reply." : "Paste the reply or add a saved email when it arrives."}</p>
++          {box.mode === "connected" ? "Check mail for a reply. This app reads only the Inbox, so look in Spam too." : "Paste the reply or add a saved email when it arrives."}</p>
++        {compose}
+       </section> : <section className="mail-focus stack">
+         <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
+         <h3>Get a written cash price</h3>
+@@ -384,7 +401,7 @@ export function Conversation(props: Props) {
+       </section>}
+     {mail?.fileReview && !filesPending(mail) && fileButton}
+     {mail && linked}
+-    {block && !source && !affected.length && result?.kind !== "sequence" && !awaiting(thread) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
++    {block && !source && !affected.length && result?.kind !== "sequence" && (!awaiting(thread) || thread.closed) && !thread.withdrawn && !unresolved(thread) && <p className="hint">{block}</p>}
+     {declined(thread) && !thread.closed && box.phase === "active" && <button disabled={wait} className="text-btn" onClick={() =>
+       void run(async () => { await save(setDecision(plan, id, false)); })}>Reopen draft</button>}
+     {error && <Alert>{error}</Alert>}
+@@ -400,15 +417,19 @@ export function Conversation(props: Props) {
+         notice("Earlier draft deleted.");
+       });
+     }}/>
++    {!practice && box.mode !== "copy" && lastAside(thread) && current && <button disabled={wait} className="text-btn" onClick={() => void run(async () => {
++      await save(reviewAgain(plan, id, lastAside(thread)!.id));
++    })}>Review the last reply again</button>}
+     <HistoryList thread={thread}/>
+     {documents && <FileReview {...props} original={documents} close={close}
+       exit={{ dialog: true, label: "Back to email", back: close }}/>}
+     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
+-      question={question} api={api} canSend={props.canSend}/>}
++      question={question} blank={!!result?.write && !result.question} api={api} canSend={props.canSend}/>}
+     {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
+     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
+       <div className="modal-body stack">
+         {alsoOnHold}
++        {otherTotal && <p className="mail-warning">This reply says {money(otherTotal)}. Your saved price is {money(savedTotal)}. Setting the reply aside keeps {money(savedTotal)} in the ranking.</p>}
+         <p>Only continue if this message doesn’t change the car, price, availability or conditions. The saved price may return to the ranking.</p>
+         <Original mail={mail}/>
+         {error && <Alert>{error}</Alert>}
+diff --git a/frontend/src/shopping/ReplyEvidence.tsx b/frontend/src/shopping/ReplyEvidence.tsx
+index b2dd784..e09db08 100644
+--- a/frontend/src/shopping/ReplyEvidence.tsx
++++ b/frontend/src/shopping/ReplyEvidence.tsx
+@@ -7,7 +7,7 @@ import type { IncomingMail, Thread } from "./schema";
+ import { useMailTask } from "./tasks";
+ import { fileSections } from "./fileSections";
+ import { versionCandidate } from "./versions";
+-import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
++import { checkCar, checkEarlier, checkVersions, pendingReplies } from "./workflow";
+ 
+ export function Original({ mail }: { mail: IncomingMail }) {
+   const parts = fileSections(mail);
+@@ -70,6 +70,21 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
+ }
+ 
+ 
++export function CheckCar({ plan, thread, mail, save }: { plan: Plan; thread: Thread; mail: IncomingMail; save: Save }) {
++  const [checked, confirm] = useState(false);
++  const { busy, error, run } = useMailTask();
++  return <div className="stack">
++    <label className="check-field">
++      <input type="checkbox" disabled={busy} checked={checked} onChange={(event) => confirm(event.target.checked)}/>
++      <span>I checked the original email. This price is for {thread.vehicle}, {thread.reference}.</span>
++    </label>
++    {error && <Alert>{error}</Alert>}
++    <button className="btn tinted" disabled={busy || !checked} onClick={() => void run(async () => {
++      await save(checkCar(plan, thread.listingId, mail.id));
++    })}>It is this car</button>
++  </div>;
++}
++
+ function Letter({ mail, label }: { mail: IncomingMail; label: string }) {
+   return <section className="mail-prior stack">
+     <b>{label} · {mail.sender}</b>
+diff --git a/frontend/src/shopping/addresses.ts b/frontend/src/shopping/addresses.ts
+index e6960aa..6737eea 100644
+--- a/frontend/src/shopping/addresses.ts
++++ b/frontend/src/shopping/addresses.ts
+@@ -1,6 +1,7 @@
+ import type { Plan } from "../garage/model";
+ import type { MailStatus } from "./connector";
+-import { addressSchema, relatedMail, type Thread } from "./schema";
++import { referenceKey } from "../garage/vehicleReference";
++import { addressSchema, referenceSchema, relatedMail, type Thread } from "./schema";
+ import { changeBox, changeThread, getThread, mailbox, matchingCar, sameAddress } from "./workflow";
+ 
+ function unused(thread: Thread) {
+@@ -30,6 +31,9 @@ export async function correctEmail(plan: Plan, input: string, id?: string, statu
+     box.threads.some((t) => t.listingId !== id && sameAddress(next, t.recipient))) {
+     throw new Error("This address already belongs to someone in the purchase.");
+   }
++  if (id !== undefined && box.stopped?.includes(next.toLowerCase())) {
++    throw new Error("Contact with this address was stopped in this purchase. Use another address the dealer publishes.");
++  }
+   if (id === undefined) return changeBox(plan, { address: next });
+   if (box.held.some(({ message }) =>
+     sameAddress(next, message.sender) || !!message.replyTo && sameAddress(next, message.replyTo))) {
+@@ -49,3 +53,17 @@ export async function correctEmail(plan: Plan, input: string, id?: string, statu
+   }
+   return changeThread(plan, id, { recipient: next });
+ }
++
++// Before the first message there is no evidence to protect. An unused contact follows a corrected listing,
++// the same rule that already lets the buyer correct its address. A used one still stays with the original car.
++export function followListing(plan: Plan): Plan {
++  const box = plan.shopping;
++  if (!box) return plan;
++  return { ...plan, shopping: { ...box, threads: box.threads.map((thread) => {
++    const car = plan.listings.find((item) => item.offer.id === thread.listingId);
++    if (!car || car.dealer !== thread.dealer || !unused(thread) || matchingCar(plan, thread)) return thread;
++    const reference = referenceKey(car.offer.reference);
++    if (!referenceSchema.safeParse(reference).success || box.threads.some((other) => other !== thread && other.reference === reference)) return thread;
++    return { ...thread, draft: undefined, previousDraft: undefined, skipped: undefined, vehicle: car.vehicle, reference };
++  }) } };
++}
+diff --git a/frontend/src/shopping/attention.ts b/frontend/src/shopping/attention.ts
+index 83975df..24b6ad1 100644
+--- a/frontend/src/shopping/attention.ts
++++ b/frontend/src/shopping/attention.ts
+@@ -9,7 +9,7 @@ import { separatePrices } from "./fileSections";
+ import { versionsPending } from "./versions";
+ import { otherConversation, uncheckedMail, type Thread } from "./schema";
+ import {
+-  alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
++  alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, holdPrice, latest, mailbox, matchingCar, otherPrices, pending, sendBlock, unresolved,
+ } from "./workflow";
+ 
+ function currentSource(thread: Thread, source: string) {
+@@ -91,7 +91,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
+   if (uncheckedMail(box)) return "Check remaining mail";
+   if (concerns(box, thread).length) return "Review held mail";
+   if (otherConversation(box, thread)) return "Check stock number";
+-  if (awaiting(thread)) return "Waiting for reply";
++  if (awaiting(thread)) return thread.closed ? "Contact ended" : "Waiting for reply";
+   if (decision?.kind === "withdrawn") return "Check availability";
+   if (decision?.kind === "sequence") return "Check replies";
+   if (decision?.top) return "Check latest reply";
+@@ -117,7 +117,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
+ 
+ export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
+   const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
+-  return !!unresolved(thread) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
++  return !!unresolved(thread) || otherPrices(plan, thread).length > 0 || !!(!thread.withdrawn && matchingCar(plan, thread) &&
+     (pending(thread) || timed) && !awaiting(thread));
+ }
+ 
+@@ -132,7 +132,7 @@ export function draftQueue(plan: Plan, readings: (Reading | undefined)[]): Draft
+   if (uncheckedMail(box) || box.threads.some(unresolved)) return [];
+   return box.threads.flatMap((thread): DraftItem[] => {
+     const { listingId } = thread;
+-    if (sendBlock(plan, thread)) return [];
++    if (sendBlock(plan, thread) || awaiting(thread)) return [];
+     const message = latest(thread);
+     if (!message) return garageQuote(plan, thread) ? [] : [{ listingId, source: null }];
+     if (message.decision !== "pending") return [];
+diff --git a/frontend/src/shopping/brief.ts b/frontend/src/shopping/brief.ts
+index 619ff2d..d792eb2 100644
+--- a/frontend/src/shopping/brief.ts
++++ b/frontend/src/shopping/brief.ts
+@@ -138,6 +138,14 @@ export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading
+     return { ...decisionLine(plan, thread, reading, cash), id, dealer: label(thread.dealer),
+       vehicle: label(thread.vehicle), reference: thread.reference };
+   });
++  // A ranked quote may have no usable conversation here (saved in My garage, or its listing was corrected).
++  // Name its car, stock number, total and expiry, so that the headline never points at an offer the list leaves out.
++  for (const { dealer, vehicle, offer, check } of ranked) {
++    if (rows.some((row) => row.id === offer.id && row.focus === "current")) continue;
++    rows.push({ id: offer.id, focus: "current", dealer: label(dealer), vehicle: label(vehicle), reference: label(offer.reference || "No stock number"),
++      action: "Reviewed cash quote", detail: "Saved in My garage. Reconfirm availability and the written total.",
++      amount: check.calculated_total ?? undefined, through: check.valid_through });
++  }
+   rows.sort((a, b) => {
+     const order = (row: Row) => row.action === "Verify submission" ? 0 : priority[row.focus];
+     return order(a) - order(b);
+diff --git a/frontend/src/shopping/carNumbers.ts b/frontend/src/shopping/carNumbers.ts
+new file mode 100644
+index 0000000..270c081
+--- /dev/null
++++ b/frontend/src/shopping/carNumbers.ts
+@@ -0,0 +1,47 @@
++import { attached } from "../garage/replyIdentity";
++import type { Listing, Plan } from "../garage/model";
++import { referenceKey, referenceMentions } from "../garage/vehicleReference";
++
++// One car can carry a stock number and a VIN. A letter is about another car if
++// it names a second number of the same kind, two numbers of the other kind, a
++// number that differs from the saved ad or a number of another saved car.
++export function differentCar(plan: Plan, entry: Listing, text: string, extra = "") {
++  const vin = (code: string) => /^[A-Z0-9]{17}$/.test(code);
++  const key = referenceKey(entry.offer.reference), ad = attached(entry);
++  const known = referenceKey((vin(key) ? ad?.stock : ad?.vin) ?? "");
++  const all = referenceMentions(text).map((m) => ({ vin: m.kind === "vin" || vin(m.key), code: m.key }));
++  if (extra) all.push({ vin: vin(referenceKey(extra)), code: referenceKey(extra) });
++  const equal = (a: string, b: string) => a === b || vin(a) && b.length >= 6 && a.endsWith(b) || vin(b) && a.length >= 6 && b.endsWith(a);
++  const others = all.filter((m) => m.vin !== vin(key));
++  return all.some((m) => m.vin === vin(key) && m.code !== key && !(m.vin && equal(key, m.code))) ||
++    others.some((m) => !(m.vin ? equal(m.code, others[0].code) : m.code === others[0].code)) ||
++    !!known && others.some((m) => !(m.vin ? equal(known, m.code) : known === m.code)) ||
++    plan.listings.some((item) => item.offer.id !== entry.offer.id && all.some(({ code }) =>
++      code !== key && [item.offer.reference, item.inventory?.vin, item.inventory?.stock].some((id) => id && referenceKey(id) === code)));
++}
++
++// Either number of the saved ad identifies the car.
++export function knownReferences(entry: Listing) {
++  const ad = attached(entry);
++  return [entry.offer.reference, ad?.vin, ad?.stock].flatMap((id) => id ? [referenceKey(id)] : []);
++}
++
++const years = "ABCDEFGHJKLMNPRSTVWXY123456789";
++// "The VIN is …" or "Last 8 of the VIN: …" and nothing else in that part of the sentence.
++const alone = (line: string, key: string) => line.split(/[.!?;,(]/).some((part) => key ===
++  referenceKey(part.trim().replace(/^\W*(?:(?:and|the|its|full|last|8|eight|digits|of) )*/i, "").replace(/\W+$/, "")));
++
++// The other number belongs to this car if the same mail or the same file names the saved one, and it stands on that
++// line, on the next one or in a statement of its own. A VIN also needs the model year of the saved car. Anywhere
++// else ("we have another one, VIN …", or a file without the saved number) the buyer says once that it is this car.
++export function besideSaved(entry: Listing, parts: string[]) {
++  const known = knownReferences(entry), year = Number(/^(20\d\d)\b/.exec(entry.vehicle.trim())?.[1]);
++  return parts.every((text) => {
++    const lines = text.split("\n");
++    const own = lines.map((line) => referenceMentions(line).some((m) => known.includes(m.key)) ||
++      line.toUpperCase().split(/[^A-Z0-9._/-]+/).some((word) => known.includes(word.replace(/\.$/, ""))));
++    return lines.every((line, i) => referenceMentions(line).every(({ key }) => known.includes(key) ||
++      (own[i] || own[i - 1] || own[i + 1] || own.includes(true) && alone(line, key)) &&
++      !(year && /^[A-Z0-9]{17}$/.test(key) && key[9] !== years[(year - 1980) % 30])));
++  });
++}
+diff --git a/frontend/src/shopping/confirmation.ts b/frontend/src/shopping/confirmation.ts
+index 63cc1f6..1ff5a0d 100644
+--- a/frontend/src/shopping/confirmation.ts
++++ b/frontend/src/shopping/confirmation.ts
+@@ -8,14 +8,30 @@ export type Confirmation = {
+   sheet: string; request: string; answer: string; amount: string;
+ };
+ 
++// A greeting, "Thanks" and a name, phone number or the dealer's own name below it add no term. Leave them out
++// of the match only, the buyer still sees the whole answer. Any other line stays, so an extra term stops the match.
++const greeting = /^(?:hi|hello|hey|good (?:morning|afternoon|evening))(?: [a-z'’-]+){0,2}[,.!]?$/i;
++const closing = /^(?:thanks|thank you|many thanks|best|regards|best regards|kind regards|sincerely|cheers)[,.!]?$/i;
++const person = /^[A-Z][a-z'’-]+(?: [A-Z][a-z'’.-]*){0,2}$/;
++const phone = /^(?:(?:cell|phone|office|direct|tel)[ .:]*)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}$/i;
++function plainAnswer(value: string, dealer: string) {
++  const lines = value.trim().replace(/([.!]) (thanks|thank you)[.!]?$/i, "$1\n$2").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
++  if (lines.length > 1 && greeting.test(lines[0])) lines.shift();
++  const [first, ...rest] = lines; const same = (line: string) => line.toLowerCase() === dealer.trim().toLowerCase();
++  const signed = rest.length && rest.length <= 4 && (closing.test(rest[0]) || rest.some((line) => phone.test(line) || same(line))) &&
++    rest.every((line, i) => !i && closing.test(line) || person.test(line) || phone.test(line) || same(line));
++  return signed ? first : lines.join("\n");
++}
++
+ // The *entire* answer has to be a restatement. Preserve every extra term
+ // as a reason to read the latest email on its own instead. No loose match
+ // for "yes", a partial stock number or an amount without a currency sign.
+-function restatedTotal(answer: string, reference: string) {
++function restatedTotal(value: string, reference: string, dealer: string) {
++  const answer = plainAnswer(value, dealer);
+   if (answer.length > 240) return;
+   const text = answer.trim().toLowerCase().replace(/\s+/g, " ")
+     .replace(/^(?:yes|confirmed)[.,!]? /, "")
+-    .replace(/[.!]? all fees included[.!]?$/, "").replace(/[.!]$/, "")
++    .replace(/[.,!]? all (?:taxes and )?fees included[.!]?$/, "").replace(/[.!]$/, "")
+     .replace(/\bout[ -]the[ -]door\b/, "otd");
+   const token = /\$ *(?:\d{1,3},\d{3}|\d{1,8})(?:\.\d{1,2})?/.exec(text)?.[0];
+   if (!token) return;
+@@ -55,7 +71,7 @@ export function confirmationFor(thread: Thread, zip: string, section = false): C
+   const top = section && topReply(reply, { ...thread, outgoing: [sent] });
+   if (section && (!top || !top.own)) return;
+   const answer = top ? top.text : reply.body;
+-  const amount = restatedTotal(answer, thread.reference);
++  const amount = restatedTotal(answer, thread.reference, thread.dealer);
+   if (!amount) return;
+   const question = printedQuestion(money(amount), thread.reference, zip);
+   const expected = suggestedDraft({ ...thread, messages: [sheet] }, zip, question);
+diff --git a/frontend/src/shopping/connector.ts b/frontend/src/shopping/connector.ts
+index 99f359b..691e6dd 100644
+--- a/frontend/src/shopping/connector.ts
++++ b/frontend/src/shopping/connector.ts
+@@ -59,6 +59,12 @@ const errors: Record<string, string> = {
+   original_unavailable: "Couldn’t verify the original email. Check it in your mailbox or choose a saved copy.",
+   mailbox_changed: "The provider reset the inbox index. Recheck this inbox from the beginning.",
+   mail_unavailable: "The mail service couldn’t be reached. Check the mailbox settings and connection.",
++  mail_sign_in: "The provider answered but refused the sign-in. Check the app password and whether the account allows IMAP with a password.",
++  mail_certificate: "The provider’s certificate couldn’t be verified. Check the IMAP hostname.",
++  mail_not_tls: "This IMAP port doesn’t use implicit TLS. Check the port, usually 993.",
++  mail_host: "The IMAP hostname wasn’t found. Check its spelling.",
++  unread_mail: "New mail has arrived, but the mail provider didn’t hand it over. Prices stay on hold. Check mail again in a moment.",
++  not_paired: "This server has no record of this pairing. If its database was moved or replaced, restore it. Your saved figures haven’t changed.",
+   check_mail: "New or unchecked mail may affect this conversation. Check mail before preparing another message.",
+   submission_disabled: "This installation allows reading only. You can still save an unsent draft.",
+   stale_preview: "This approval is no longer current. Check the latest status before continuing.",
+@@ -72,6 +78,9 @@ export class MailError extends Error {
+   }
+ }
+ 
++// The provider didn’t answer or refused the sign-in, so nothing was read.
++const unreachable = (error: unknown) => error instanceof MailError && error.code.startsWith("mail_");
++
+ export function mailAllowed() {
+   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+   return new URL(apiBase || "/", location.href).origin === location.origin && (location.protocol === "https:" || local);
+@@ -149,15 +158,15 @@ export function privateMailbox(original: Plan, key: string) {
+     return current;
+   }
+ 
+-  async function check(plan: Plan, restart = false) {
++  async function check(plan: Plan, restart = false, again = false) {
+     assertBound(plan);
+     const current = restart ? undefined : mailbox(plan).cursor;
+-    const result = await post("check", { ...account, cursor: current }, page);
++    const result = await post("check", { ...account, cursor: current, again }, page);
+     if (current && current.validity !== result.cursor.validity) throw new MailError("mailbox_changed");
+     let last = current?.uid ?? 0;
+     const incoming: IncomingMail[] = [];
+     const files: FileBatch = new Map();
+-    const { importMail } = await import("./email");
++    const { importMail, mailHeader } = await import("./email");
+     for (const item of result.messages) {
+       if (item.uid <= last || item.uid > result.cursor.uid) throw new MailError("malformed");
+       last = item.uid;
+@@ -180,9 +189,11 @@ export function privateMailbox(original: Plan, key: string) {
+           continue;
+         } catch { /* Keep a visible hold without storing unparsed email or attachments. */ }
+       }
++      const known = item.raw ? await mailHeader(decoded(item.raw)).catch(() => undefined) : undefined;
+       incoming.push({
+-        id: crypto.randomUUID(), receivedAt: now(), sender: "", body: "", attachments: 0, decision: "pending",
+-        subject: "Message " + result.cursor.validity + " / " + item.uid + " · Check in your mail app",
++        id: crypto.randomUUID(), receivedAt: now(), sender: known?.sender ?? "", body: "", attachments: 0, decision: "pending",
++        date: known?.date,
++        subject: known?.subject || "Message " + result.cursor.validity + " / " + item.uid + " · Check in your mail app",
+       });
+     }
+     if (result.cursor.uid < last || (result.more && result.cursor.uid === (current?.uid ?? 0))) {
+@@ -282,11 +293,11 @@ export function privateMailbox(original: Plan, key: string) {
+       // A stale approval can mean the provider was never contacted, or a
+       // previous request already succeeded. Only cancel a verified preview.
+       // Network loss stays held until the buyer asks to refresh the receipt.
+-      if (error instanceof MailError &&
+-        ["check_mail", "mail_unavailable", "stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code)) {
++      if (error instanceof MailError && (unreachable(error) ||
++        ["check_mail", "stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code))) {
+         const current = await reconcile(claimed, listing).catch(() => null);
+         if (current) {
+-          const check = error.code === "check_mail" || error.code === "mail_unavailable";
++          const check = error.code === "check_mail" || unreachable(error);
+           return save(check ? changeBox(current, { more: true }) : current);
+         }
+       }
+@@ -333,12 +344,20 @@ export async function checkBatches(plan: Plan, { read, restart, save, progress,
+   // Persist an unfinished check *before* reading. If a tab is closed, the
+   // last durable cursor survives and prices stay on hold until caught up.
+   const box = mailbox(plan);
+-  if (!signal.aborted && box.cursor && !box.more) {
++  const caughtUp = !!box.cursor && !box.more;
++  if (!signal.aborted && caughtUp) {
+     plan = await save(changeBox(plan, { more: true }));
+   }
+   const counts = { added: 0, duplicates: 0, held: 0, pages: 0 };
+   while (!signal.aborted && counts.pages < maxBatches) {
+-    const batch = await read(plan, restart && !counts.pages);
++    const batch = await read(plan, restart && !counts.pages, !caughtUp && !counts.pages).catch(async (error) => {
++      // Nothing was read and the provider never answered. We know as much as
++      // before this click, so return to the earlier state.
++      if (caughtUp && !counts.pages && unreachable(error)) {
++        await save(changeBox(plan, { more: false }));
++      }
++      throw error;
++    });
+     // Commit each whole batch before asking for more. This also lets a
+     // local opt-out reach the server before the next read.
+     plan = await save(batch.plan, batch.files, plan);
+diff --git a/frontend/src/shopping/documents.ts b/frontend/src/shopping/documents.ts
+index 42abd06..3b7a821 100644
+--- a/frontend/src/shopping/documents.ts
++++ b/frontend/src/shopping/documents.ts
+@@ -7,14 +7,25 @@ const extensions = new Map([
+   ["text/plain", "txt"], ["application/pdf", "pdf"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
+ ]);
+ 
++// Some mail systems send a PDF or a photo under a general type.
++function fileType(declared: string, bytes: Uint8Array) {
++  if (declared === "image/jpg") return "image/jpeg";
++  if (declared !== "application/octet-stream" && declared !== "application/x-pdf") return declared;
++  const start = String.fromCharCode(...bytes.subarray(0, 8));
++  return start.startsWith("%PDF-") ? "application/pdf" : start.startsWith("\xff\xd8\xff") ? "image/jpeg" :
++    start === "\x89PNG\r\n\x1a\n" ? "image/png" : declared;
++}
++
+ // Keep opaque files separate from the plan and query cache. Names in MIME
+ // headers are not paths or trusted descriptions. Don't open any content here.
+ export function stageFiles(key: string, attachments: Attachment[], batch: FileBatch) {
+   const available = attachments.flatMap(({ content, mimeType }, index) => {
+-    const ext = extensions.get(mimeType.toLowerCase());
+-    if (!ext || typeof content === "string" || !content.byteLength) return [];
++    if (typeof content === "string" || !content.byteLength) return [];
+     const bytes = new Uint8Array(content);
+-    const file = new File([bytes], "attachment-" + (index + 1) + "." + ext, { type: mimeType });
++    const type = fileType(mimeType.toLowerCase(), bytes);
++    const ext = extensions.get(type);
++    if (!ext) return [];
++    const file = new File([bytes], "attachment-" + (index + 1) + "." + ext, { type });
+     return [{ index: index + 1, file }];
+   });
+   if (available.length) batch.set(key, available);
+diff --git a/frontend/src/shopping/email.ts b/frontend/src/shopping/email.ts
+index 95e89c1..0ec1c74 100644
+--- a/frontend/src/shopping/email.ts
++++ b/frontend/src/shopping/email.ts
+@@ -2,15 +2,32 @@ import { addressParser } from "postal-mime";
+ import { draftEmail, pastedReply } from "../garage/incoming";
+ import { decodeMail } from "../garage/mailReader";
+ import { fileKey, stageFiles, type FileBatch } from "./documents";
++import { sameWords } from "./versions";
+ import {
+   addressSchema, controlText, draftSchema, incomingSchema, messageIdSchema, type Draft, type IncomingMail,
+ } from "./schema";
+ 
++// Characters with nothing to see carry no terms: joiners inside an emoji, zero-width
++// spaces, a left-to-right mark. Old line-break characters become line breaks.
++// Marks that turn text around can change how a price reads. They stay refused.
++const visible = (value: string) => value.replace(/[\u200b-\u200e\u2060\ufeff\u00ad]/g, "")
++  .replace(/[\u000b\u000c\u0085\u2028\u2029]/g, "\n");
++
+ function safeText(value: string) {
+-  if (controlText.test(value) || /[\uFFFD\uD800-\uDFFF]/u.test(value)) {
++  const text = visible(value);
++  if (controlText.test(text) || /[\uFFFD\uD800-\uDFFF]/u.test(text)) {
+     throw new Error("Check the original email. It contains unreadable or hidden characters.");
+   }
+-  return value;
++  return text;
++}
++
++// Who wrote and about what, for an email whose text can't be shown.
++export async function mailHeader(data: ArrayBuffer) {
++  const { email } = await decodeMail(data, true);
++  const sender = addressSchema.safeParse(email.from?.address);
++  const date = email.date ? Date.parse(email.date) : NaN;
++  return { sender: sender.data ?? "", subject: visible(email.subject ?? "").replace(/[\p{C}\uFFFD]/gu, " ").trim().slice(0, 200),
++    date: Number.isFinite(date) ? new Date(date).toISOString() : undefined };
+ }
+ 
+ export async function importMail(data: ArrayBuffer, owner: string, files?: FileBatch): Promise<IncomingMail> {
+@@ -29,11 +46,11 @@ export async function importMail(data: ArrayBuffer, owner: string, files?: FileB
+     !email.to?.some(({ address }) => address?.toLowerCase() === owner.toLowerCase());
+   const subject = safeText(email.subject?.trim() ?? "");
+   const body = safeText(text || html || "");
+-  const alternative = text && html && text.replace(/\s+/g, " ") !== html.replace(/\s+/g, " ")
+-    ? safeText(html) : undefined;
++  const alternative = text && html && !sameWords(text, html) ? safeText(html) : undefined;
+   const parsed = incomingSchema.safeParse({
+     sender, subject, body, alternative, attachments: email.attachments.length, replyTo,
+     fileKey: email.attachments.length ? await fileKey(data) : undefined,
++    automatic: headers("auto-submitted").some(({ value }) => !/^\s*no\b/i.test(value)) || undefined,
+     ambiguous: ambiguous || undefined, messageId: messageId.data, inReplyTo: parent.data,
+     id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending",
+     date: Number.isFinite(date) ? new Date(date).toISOString() : undefined,
+@@ -45,10 +62,14 @@ export async function importMail(data: ArrayBuffer, owner: string, files?: FileB
+   return parsed.data;
+ }
+ 
++// "See attached" means a file. A standing notice such as "this email and any attachments are confidential" does not.
++const mentionsFile = (text: string) => text.split("\n").some((line) => /\b(?:attach(?:ed|ments?)?|enclosed)\b/i.test(line) &&
++  !/\bconfidential|\bintended\b|\bprivileged|\bvirus|\bno attachments?\b/i.test(line));
++
+ export function pasteMail(sender: string, input: string): IncomingMail {
+   const item = pastedReply(input);
+   return {
+-    id: item.id, sender, body: safeText(item.text), byHand: true, subject: "", attachments: 0,
++    id: item.id, sender, body: safeText(item.text), byHand: true, subject: "", attachments: mentionsFile(item.text) ? 1 : 0,
+     receivedAt: new Date().toISOString(), decision: "pending",
+   };
+ }
+diff --git a/frontend/src/shopping/fileSections.ts b/frontend/src/shopping/fileSections.ts
+index be53668..f0b074c 100644
+--- a/frontend/src/shopping/fileSections.ts
++++ b/frontend/src/shopping/fileSections.ts
+@@ -18,6 +18,13 @@ export function fileSections(mail: IncomingMail) {
+       parts.filter(Boolean).join("\n\n") === review.text) return parts;
+ }
+ 
++// The mail and each file on its own, for a rule that must not look across them.
++export function textParts(mail: IncomingMail, source: string) {
++  const files = mail.fileReview?.text ?? "";
++  return files && source.endsWith(files)
++    ? [source.slice(0, -files.length), ...(fileSections(mail) ?? [files])].filter(Boolean) : [source];
++}
++
+ // Multiple documents with possible prices could describe different offers.
+ // Hold both. An approval cannot authorize splicing the worksheets together.
+ export function separatePrices(mail: IncomingMail) {
+diff --git a/frontend/src/shopping/otherVehicle.ts b/frontend/src/shopping/otherVehicle.ts
+new file mode 100644
+index 0000000..2cbeed4
+--- /dev/null
++++ b/frontend/src/shopping/otherVehicle.ts
+@@ -0,0 +1,15 @@
++// Year, make and model as the buyer saved them, e.g. "2027 Mazda CX-5 Select AWD". Speaks up only when the
++// dealer's text names the same make with a year and never the saved year and model.
++export function otherVehicle(text: string, vehicle: string) {
++  const flat = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
++  const own = vehicle.trim().match(/^(20\d\d)\s+([A-Za-z-]+)\s+(\S+)/);
++  if (!own) return;
++  const make = own[2].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++  const model = flat(own[3]);
++  const isModel = (words: string[]) => words.some((_, i) => flat(words.slice(0, i + 1).join("")) === model);
++  // "2026 Mazda Dealer of the Year" and "your 2019 Mazda 3" name no other car for sale.
++  const noModel = "(?!(?:dealer|president|leader|elite|certified|award|leas|financ|leftover|clearance|line-?up|inventory|rebate|incentive|service|(?:models?|specials?|sales?|parts|offers?|suvs?|cars?|vehicles?|of|and|or|for|with|at|is)\\b))";
++  const named = [...text.matchAll(new RegExp("(?<!\\byour )\\b(20\\d\\d)\\s+" + make + "\\s+" + noModel + "([^\\r\\n,;(]{1,40})", "gi"))];
++  if (named.some((m) => m[1] === own[1] && isModel(m[2].trim().split(/\s+/)))) return;
++  return named[0]?.[0].trim();
++}
+diff --git a/frontend/src/shopping/replyHistory.ts b/frontend/src/shopping/replyHistory.ts
+index ff42aae..41da440 100644
+--- a/frontend/src/shopping/replyHistory.ts
++++ b/frontend/src/shopping/replyHistory.ts
+@@ -1,51 +1,83 @@
+-import { addressSchema, type IncomingMail, type Thread } from "./schema";
++import type { IncomingMail, Thread } from "./schema";
+ import { attributed, newestSection, sentDate } from "./versions";
+ import { submitted } from "./workflow";
+ 
+ // A mail client may add > and wrap lines. Preserve every word, number
+ // and punctuation mark. Never search for just a substring of a request.
+ const flat = (text: string) => text.trim().replace(/\s+/g, " ");
++const unquoted = (line: string) => flat(line.replace(/^\s*(?:>[ \t]?)+/, ""));
++type Sent = Thread["outgoing"];
+ 
+-// A structured header block is useful only for finding a boundary. It
+-// cannot establish who sent a message or change the saved contact.
+-function recordedCopy(mail: IncomingMail, thread: Thread) {
+-  const sent = submitted(thread).filter((item) => (!mail.inReplyTo || !item.messageId ||
+-    mail.inReplyTo === item.messageId) && flat(item.body).length >= 24);
+-  if (!sent.length) return;
+-  const lines = mail.body.trimEnd().split("\n");
+-  const before = (n: number) => lines.slice(0, n).join("\n").trim();
++// Lines a mail program puts above a quoted message. They may carry a date, a
++// name, one address and the subject that was sent. Anything else is new text.
++const notName = /[\d$]|\b(?:financ\w*|loan|lease|fees?|cash|only|if|unless|must|needs?|requir\w*|tax|extra|add\w*|rebate|credit|plus|trade|deposit|price|approv\w*|warranty)\b/i;
++function header(line: string, sent: Sent, thread: Thread) {
++  if (/^(?:_{5,}|-{2,} ?original message ?-{2,}|original message:?)$/i.test(line) || attributed(line)) return true;
++  const [, key, value] = /^(from|to|sent|date|received|subject) ?: (.+)$/i.exec(line) ?? [];
++  if (!key) return false;
++  if (/^subject$/i.test(key)) return sent.some(({ subject }) => value.replace(/^re: ?/i, "") === subject);
++  if (/^(?:sent|date|received)$/i.test(key)) return sentDate.test(value);
++  const [, name = "", address = ""] = /^([^<>[\]]*?) ?[<[]?(?:mailto:)?([^\s<>@[\]]+@[^\s<>@[\]]+)?[>\]]?$/.exec(value) ?? [];
++  if (!name && !address || name.split(" ").length > 4) return false;
++  return (name.toLowerCase() === address.toLowerCase() || !notName.test(name)) &&
++    (/^from$/i.test(key) || !address || address.toLowerCase() === thread.recipient.toLowerCase());
++}
+ 
+-  // Some clients use an unquoted copy after a fixed header block. Extra
+-  // lines, added conditions, unknown dates and forwarded subjects stay put.
+-  const marker = lines.lastIndexOf("-----Original Message-----");
+-  if (marker > 0) {
+-    const [from, when, to, subject, blank, ...rest] = lines.slice(marker + 1);
+-    const author = /^From: (?:[A-Za-z'-]{1,40} <([^<> ]+)>|([^<> ]+))$/.exec(from || "");
+-    const recipient = thread.recipient.toLowerCase();
+-    const expected = ["to: " + recipient, "to: " + thread.dealer.toLowerCase() + " <" + recipient + ">"];
+-    if (blank === "" && author && addressSchema.safeParse(author[1] || author[2]).success &&
+-      sentDate.test(when) && expected.includes(to.toLowerCase())) {
+-      const text = flat(rest.join("\n"));
+-      if (sent.some((item) => "Subject: " + item.subject === subject && flat(item.body) === text)) return before(marker);
++// Everything in the lower part that is not on record word for word: not in a
++// message the buyer sent, not in an earlier saved reply and not a header line.
++function newLines(older: string[], sent: Sent, mail: IncomingMail, thread: Thread) {
++  const lines: (string | null)[] = older.map(unquoted);
++  const take = (part: string) => {
++    let found = false;
++    for (let i = 0; part && i < lines.length; i++) {
++      if (!lines[i]) continue;
++      let text = "", end = i;
++      while (end < lines.length && lines[end] !== null && text.length < part.length && part.startsWith(text)) text = flat(text + " " + lines[end++]);
++      if (text === part) { lines.fill(null, i, end); found = true; }
+     }
+-    return;
++    return found;
++  };
++  const whole = sent.filter(({ body }) => take(flat(body))).length;
++  const parts = sent.flatMap(({ body }) => body.split("\n")).filter((line) => take(flat(line))).length;
++  // An earlier reply counts only as a whole. One line of it can be a standing
++  // footer with a condition, and that applies to this reply again.
++  for (const item of thread.messages) {
++    if (item.id !== mail.id) take(flat(item.body.split("\n").map(unquoted).join(" ")));
+   }
+-
+-  let cut = lines.length;
+-  while (cut && (!lines[cut - 1].trim() || lines[cut - 1].trimStart().startsWith(">"))) cut--;
+-  if (!cut || cut === lines.length) return;
+-  const tail = lines.slice(cut).map((s) => s.trim().slice(1).trim()).filter(Boolean);
+-  if (attributed(tail[0] || "")) tail.shift();
+-  const text = flat(tail.join(" "));
+-  if (!sent.some((item) => flat(item.body) === text)) return;
+-  if (attributed(lines[cut - 1].trim())) cut--;
+-  else if (cut > 1 && attributed(flat(lines[cut - 2] + " " + lines[cut - 1]))) cut -= 2;
+-  return before(cut);
++  const fromDealer = older.map(unquoted).map((line) => /^from ?:/i.test(line) && line.toLowerCase().includes(thread.recipient.toLowerCase()));
++  lines.forEach((line, i) => {
++    const next = lines[i + 1];
++    // The dealer's own earlier message went to the buyer, not to the dealer.
++    const reply = fromDealer.slice(Math.max(0, i - 3), i).some(Boolean) && /^to ?: ?<?[^\s<>@]+@[^\s<>@]+>?$/i.test(line ?? "");
++    if (line && (reply || header(line, sent, thread))) lines[i] = null;
++    else if (line && next && attributed(line + " " + next)) lines[i] = lines[i + 1] = null;
++  });
++  return { whole, known: whole + parts > 0, lines: lines.filter((line) => !!line) as string[] };
+ }
+ 
+ export function topReply(mail: IncomingMail, thread?: Thread) {
+   if (mail.alternative) return;
+-  const own = thread && recordedCopy(mail, thread);
+-  const text = own || newestSection(mail.body);
+-  if (text) return { text, own: !!own };
++  const lines = mail.body.trimEnd().split("\n");
++  const sent = thread ? submitted(thread).filter((item) => (!mail.inReplyTo || !item.messageId ||
++    mail.inReplyTo === item.messageId) && flat(item.body).length >= 24) : [];
++  if (thread && sent.length) {
++    // The lower part starts at a quote mark or a header line. Leave it out
++    // as a whole only if nothing in it is new.
++    const starts = (i: number) => /^ *(?:>|(?:from|to|sent|date|received|subject) ?:)/i.test(lines[i]) || header(unquoted(lines[i]), sent, thread) ||
++      i + 1 < lines.length && attributed(unquoted(lines[i]) + " " + unquoted(lines[i + 1]));
++    // An ordinary mail has one or two such places. Stop after 20, a longer list of them is no quoted thread.
++    for (let i = 1, tried = 0; i < lines.length && tried < 20; i++) {
++      if (!lines[i].trim() || !starts(i) || i > 1 && starts(i - 1)) continue;
++      tried++;
++      const text = lines.slice(0, i).join("\n").trim();
++      const older = text && newLines(lines.slice(i), sent, mail, thread);
++      if (older && older.whole && !older.lines.length) return { text, own: true };
++    }
++  }
++  const text = newestSection(mail.body);
++  if (!text) return;
++  // A note typed into the quoted message is a new term. Keep it in the text
++  // that is shown and checked.
++  const older = thread && newLines(mail.body.trimStart().slice(text.length).split("\n"), sent, mail, thread);
++  return { text: older?.known && older.lines.length ? text + "\n\n" + older.lines.join("\n") : text, own: false };
+ }
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 9d326ed..2446e41 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -1,3 +1,4 @@
++import { protectRemovedEvidence } from "../garage/archive";
+ import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
+ import { printedChoice, printedQuestion } from "../garage/printedChoice";
+ import { anchors } from "../garage/source";
+@@ -9,9 +10,11 @@ import { needsOnlyReview, readReport, type Check } from "../garage/review";
+ import { request } from "../garage/transport";
+ import { money } from "../garage/ui";
+ import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
++import { besideSaved, differentCar, knownReferences } from "./carNumbers";
+ import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
+-import { filesPending, separatePrices } from "./fileSections";
++import { filesPending, separatePrices, textParts } from "./fileSections";
+ import { coverText, versionsPending } from "./versions";
++import { otherVehicle } from "./otherVehicle";
+ import { topReply } from "./replyHistory";
+ import { confirmationFor, type Confirmation } from "./confirmation";
+ import { unassignedRows } from "./unassigned";
+@@ -24,7 +27,7 @@ export type Reading = {
+ };
+ export type Decision = {
+   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
+-  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string;
++  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string; write?: boolean;
+ };
+ 
+ export { newestSection } from "./versions";
+@@ -99,18 +102,53 @@ async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal)
+ 
+ // The service owns eligibility. Offer the retirement action only on a
+ // specific statement of withdrawal, not every use of the word "sold".
+-const withdrawal = /\b(?:sold(?! as[ -]is| separately)|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b/i;
+-const soldCar = /\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}sold\b(?! as[ -]is| separately)/i;
++// "The car is sold with two keys" describes the offer. "… sold with two keys yesterday" or "… to another buyer" says that it is gone.
++const sold = String.raw`sold\b(?! as[ -]is| separately\b|(?:(?<=\bis sold)(?: with| new| at (?:the|this|that) price| subject to prior)|(?<=\bwas sold) new)\b(?![^.!?\n]*\b(?:to (?:another|someone|somebody|a (?:customer|buyer|family|couple|gentleman|lady|local))|yesterday|today|tonight|this (?:morning|afternoon|evening|week)|last (?:night|week)|earlier|just now|ago|deposit)\b))`;
++const withdrawal = new RegExp(String.raw`\b(?:${sold}|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b`, "i");
++const soldCar = new RegExp(String.raw`\b(?<!\bother )(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}${sold}`, "i");
+ const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
+ const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
++// Everyday phrases that ask the buyer for nothing. Blank them first, so a real request in the same mail still counts.
++const harmless = /\b(?:my|our) (?:\w+ ){0,2}(?:cell|phone|address|card)\b|(?<!\b(?:your|copy of|photo of|the) )\btitle(?:,| and| &) (?:and )?licen[cs]e\b|(?<!\byour )\blicen[cs]e (?:plates?|fees?)\b|\b(?:do(?:es)? not|don't|doesn't|won't|will not|no need to) (?:need|require) (?:you to |a |an |any |your ){0,3}(?:credit (?:check|application|pull)|deposit)\b|\bclick here to (?:unsubscribe|opt out|stop)|\b(?:you need|(?:we|i)(?:'ll| will| can)? (?:send|text|give) you|want me to (?:send|text|give) you) the address\b/gi;
+ const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;
+ 
++// Every figure was read and adds up. Ask only what is still open.
++const open: Record<string, string> = {
++  terms: "Can I pay this price in cash, without dealer financing, a trade-in or special eligibility?",
++  addons: "Is each product on your list required? If not, what is the total without it?",
++  deadline: "Until which date, time and time zone is this price good?",
++};
++function openQuestion(key: string, codes: string[], quote: Quote) {
++  const amounts = quote.charges.filter((c) => c.kind !== "optional").map((c) => c.amount ? cents(c.amount) * (c.kind === "credit" ? -1 : 1) : NaN);
++  if (!codes.length || codes.some((code) => !open[code]) || !quote.selling_price || !quote.claimed_otd || !amounts.length ||
++    amounts.reduce((sum, value) => sum + value, cents(quote.selling_price)) !== cents(quote.claimed_otd)) return;
++  return "Thank you for the itemized " + money(quote.claimed_otd) + " price for stock " + key + ". " + codes.map((code) => open[code]).join(" ");
++}
++
++// A bare number the buyer named first is the dealer's price only if the reply agrees to it.
++const agrees = /(?:^|[.!?\n]\s*)(?:ok(?:ay)?|sure|deal|done|great)\b(?=\s*[,.!–—-])|\b(?:yes|agreed|accepted|approved|(?:we|i)(?: can| will|'ll) (?:do|match|honou?r|sell|accept)|(?:that|this|it) works|(?:works|is fine|is good) (?:for|with) (?:us|me))\b/i;
++const refuses = /\b(?:can't|cannot|can not|couldn't|won't|unable|not able|not going to|no way|too low|declined?)\b/i;
++const names = (text: string, amount: string) => [...text.matchAll(/\$ ?(\d[\d,]*(?:\.\d{2})?)/g)].some((m) => cents(m[1].replaceAll(",", "")) === cents(amount));
++const onlyRepeated = (thread: Thread, quote: Quote, body: string) => !!quote.claimed_otd && !quote.selling_price && !quote.charges.length &&
++  names(thread.outgoing[0]?.body ?? "", quote.claimed_otd) && (!agrees.test(body.replaceAll("’", "'")) || refuses.test(body.replaceAll("’", "'"))) &&
++  !thread.messages.slice(1).some((m) => names(m.body, quote.claimed_otd!));
++
+ const hold = (title: string, reason: string): Decision => ({ kind: "hold", title, reason });
+ 
+ // Avoid chasing a dealer who just confirmed receipt or an appointment.
+ // This changes the proposed action only. No reply can dismiss itself.
+ const acknowledgment = /\b(?:automatic reply|auto[- ]?response|out of (?:the )?office|appointment|please allow|(?:message|request|inquiry) (?:has been |was )?received|(?:received|got) your (?:email|message|request|inquiry)|(?:get back to|be in touch with|contact|reach out to) you (?:soon|shortly|tomorrow)|(?:will|['’]ll) (?:send|email|prepare|work on)\b.{0,50}\b(?:quote|price|pricing|figures))\b/i;
+ 
++// A phone number, "AZ 85004", a street line or a year in a signature is not a price. Case matters here:
++// "is 28320" is not a state and a ZIP code, "30500 either way" is not a street.
++const contact = [
++  /\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g,
++  // A street counts only with its city, state and ZIP code behind it. "30,500 Cash Drive Out" is a price.
++  /(?:^|,)[ \t]*\d{1,6} (?:[NSEW]\.? )?[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,3} (?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Hwy|Highway|Pkwy|Parkway|Way)\b(?=[\s,|]+[A-Z][A-Za-z .'-]{1,40}[\s,|]+(?:A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY]),? \d{5}\b)/gm,
++  /\b(?:A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY]),? \d{5}(?:-\d{4})?\b/g, /\b20(?:19|2\d)\b/g,
++];
++const withoutContact = (text: string) => contact.reduce((value, pattern) => value.replace(pattern, " "), text);
++
+ export function namesStock(body: string, key: string) {
+   return body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
+     mentionedReferences(body).includes(key);
+@@ -145,6 +183,26 @@ export function omissionNotice(reading: Reading) {
+     ". Check the original reply and confirm the purchase conditions again.";
+ }
+ 
++// "We're at 31,400 out the door now, sheet attached." The letter around a file names another figure of the size of the price.
++export function otherTotal(cover: string, total: string, sheet = "") {
++  const own = Number(total);
++  // A figure that the sheet has too is no second total, and neither is the list price.
++  const known = new Set((sheet.match(/\d[\d,]*(?:\.\d{1,2})?/g) ?? []).map((n) => Number(n.replace(/,/g, ""))));
++  cover = cover.replace(/\b(?:msrp|sticker(?: price)?|list price)\b[^\d\n.]{0,20}\$?[\d,]+/gi, " ");
++  for (const [text, dollar, digits, k] of cover.matchAll(/(?<![\d.,/-])(\$\s?)?(\d{2,3}(?:,\d{3})?(?:\.\d{1,2})?)(k\b)?(?!\d|[,.-]\d|\s*-?\s*(?:mi|miles?|km)\b)/gi)) {
++    if (!dollar && !k && !digits.includes(",")) continue;
++    const value = Number(digits.replace(",", "")) * (k ? 1000 : 1);
++    if (!known.has(value) && value >= own / 2 && value <= own * 2 && Math.abs(value - own) >= (k ? 100 : 1)) return text.trim();
++  }
++}
++
++// "Tempe, AZ | ZIP: 85281" on a line of its own, not a sentence about tax, a price or a registration.
++function ownAddress(text: string, at: number) {
++  const line = text.slice(text.lastIndexOf("\n", at) + 1, at);
++  return /\b[A-Z]{2}[\s,|]*$/.test(line) &&
++    !/\b(?:tax|regist|titl|licen|fees?\b|pric|total|quot|calculat|valid|resident|for\b|based|in\b|on\b|to\b)/i.test(line);
++}
++
+ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   const mail = pending(thread);
+   const box = mailbox(plan);
+@@ -171,11 +229,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   const key = referenceKey(thread.reference);
+   const issues = check.issues.filter((item) => item.code !== "review");
+   const codes = issues.map(({ code }) => code);
+-  const ids = mentionedReferences(quote.source);
+   const other = otherConversation(box, thread);
+   if (other) return hold("Check the stock number",
+     "A reply from " + other.dealer + " mentions this car. Check both conversations before continuing.");
+-  if (ids.some((id) => id !== key) || (reading.reference && referenceKey(reading.reference) !== key)) {
++  if (differentCar(plan, car, quote.source, reading.reference)) {
+     return hold("Check the car", "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.");
+   }
+   if (soldCar.test(quote.source) || issues.some(({ code, excerpts }) => code === "unconfirmed" &&
+@@ -196,16 +253,22 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+     reason: (top.own ? "The lower part matches your sent message." : "This email includes quoted messages.") +
+       " Check that the text below includes all current terms before leaving the older lines out.",
+   };
+-  const words = quote.source.replaceAll("’", "'");
++  const words = quote.source.replaceAll("’", "'").replace(harmless, " ");
+   if (personal.test(words) || commitment.test(words) || check.deposit_request) {
+-    return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
++    return { ...hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared."), write: true };
+   }
++  const named = otherVehicle(quote.source, thread.vehicle);
++  if (named) return hold("Check the car", "The dealer’s text names a " + named + ". Your saved car is a " + thread.vehicle + ".");
+   if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
+     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
+   }
+-  if ([...quote.source.matchAll(registration)]
+-    .some((m) => m[1] !== box.zip)) {
+-    return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.");
++  // "Tempe, AZ, ZIP: 85281" under a quote for the buyer's ZIP is the dealer's own address.
++  const places = [...quote.source.matchAll(registration)];
++  const confirmed = places.some((m) => m[1] === box.zip);
++  if (places.some((m) => m[1] !== box.zip &&
++    !(confirmed && ownAddress(quote.source, m.index)))) {
++    return { ...hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing."), write: true,
++      question: "Please send the itemized cash out-the-door price for stock " + key + " for registration in ZIP " + box.zip + "." };
+   }
+   if (codes.includes("split_amount")) return hold("Check the original amount", mail.fileReview
+     ? "Some digits are separated. Recheck attachments and correct the full amount against the original file."
+@@ -213,9 +276,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   if (codes.includes("unconfirmed") || codes.includes("currency")) {
+     return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
+   }
++  if (onlyRepeated(thread, quote, body)) return { kind: "correction", title: "Check what was offered",
++    reason: "You named this amount. The reply doesn’t clearly agree to it. If the dealer agreed, enter the itemized figures." };
+   if (!quote.selling_price && !quote.claimed_otd && !check.payment_pitch && !check.restrictions?.length &&
+-    !/[$€£]|\b\d[\d,]{3,}\b/.test(body) &&
+-    (thread.optedOut || acknowledgment.test(quote.source))) {
++    !/[$€£]|\b\d[\d,]{3,}\b/.test(withoutContact(body)) &&
++    (thread.optedOut || mail.automatic || acknowledgment.test(quote.source))) {
+     return { kind: "note", title: thread.optedOut ? "Contact stopped" : "This looks like an update",
+       reason: "Check the original for changes to the deal. If it’s only a message, keep the current terms. No follow-up is drafted." };
+   }
+@@ -225,9 +290,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   };
+   if (mail.fileReview?.text && codes.includes("unpriced_line")) return hold("Check for missing amounts",
+     "Some line items have no clear amount. Recheck attachments against the original before relying on this total.");
++  const letter = mail.fileReview?.text && quote.claimed_otd && otherTotal(coverText(mail), quote.claimed_otd, mail.fileReview.text);
++  if (letter) return hold("Check the covering email", "The email names " + letter + ". The attached total is " + money(quote.claimed_otd!) + ". Check which one applies.");
+   const omitted = omissionNotice(reading);
+   if (omitted) return { kind: "correction", title: "Check the partial AI reading", reason: omitted };
+-  const exact = namesStock(body, key);
++  const exact = !!document.carCheckedAt || knownReferences(car).some((id) => namesStock(body, id)) && besideSaved(car, textParts(document, quote.source));
+   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
+     if (proof) return { kind: "review", title: "Check the dealer’s confirmation",
+       reason: "The answer matches the printed total. Verify that it confirms this worksheet and all its terms." };
+@@ -235,10 +302,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+       reason: "The line items match the cash total. Check the vehicle, ZIP and terms before comparing." };
+   }
+   if (!exact && !issues.length) return {
+-    kind: "clarify", title: "Confirm the stock number", reason: "The reply doesn’t identify the saved car in its text.",
++    kind: "clarify", title: "Confirm the stock number", reason: "The reply doesn’t clearly identify the saved car in its text. Compare every stock number and VIN in it with your car.",
+     question: "Can you confirm the itemized cash price applies to stock " + key + " for registration in " + box.zip + "?",
+   };
+-  const question = shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
++  const question = openQuestion(key, codes, quote) ?? shortReply(key, codes, check.payment_pitch ? "payments" : undefined, firstQuestion(issues), !!check.valid_through);
+   const timing = checkTiming(thread, check, quote.source);
+   if (timing && !codes.includes("history")) return {
+     kind: "clarify", title: "Confirm the deadline", reason: timing.detail, question: timing.question, timing,
+@@ -259,6 +326,19 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+         ". Could you confirm which lines are included and explain the " +
+         money(Math.abs(Number(printed.difference))) + " difference? Please send the current itemized cash price for ZIP " + box.zip + "." };
+   }
++  // A sum above the printed total costs the buyer nothing and usually means a line was counted twice.
++  // Let the buyer check the reading before the dealer is asked to explain it.
++  if (codes.includes("math") && Number(check.difference) > 0 && check.calculated_total && quote.claimed_otd) {
++    return { kind: "correction", title: "Check the listed items", reason: "The lines I read add up to " + money(check.calculated_total) +
++      ", " + money(Number(check.difference)) + " more than the printed total of " + money(quote.claimed_otd) + ". One may be counted twice." };
++  }
++  // The whole gap is printed in the reply on a line the reader did not use, with or without a dollar sign.
++  const gap = Math.abs(Number(check.difference ?? 0));
++  const read = [quote.selling_price, quote.claimed_otd, ...quote.charges.map((c) => c.amount)].some((v) => v && Number(v) === gap);
++  if (codes.includes("math") && gap && !read && [...quote.source.matchAll(/(?<![\d.,/-])\d[\d,]*(?:\.\d\d)?(?![\d%]|[.,/-]\d)/g)].some((m) => Number(m[0].replaceAll(",", "")) === gap)) {
++    return { kind: "correction", title: "Check the listed items", reason: "The reply also shows " + money(gap) +
++      ", the exact gap between the lines I read and the printed total. Add it if it’s a charge." };
++  }
+   if (codes.includes("math") && check.difference && check.calculated_total && quote.claimed_otd) {
+     return { kind: "clarify", title: "The amounts differ", reason: issues.find((item) => item.code === "math")!.detail,
+       question: "For stock " + key + ", the listed items add up to " + money(check.calculated_total) +
+@@ -281,7 +361,8 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
+   if (!mail || reading.check.issues.some((issue) =>
+     ["expired", "not_started", "history", "identity", "unconfirmed", "currency", "split_amount"].includes(issue.code))) return false;
+   const body = replyBody(mail, reading.section, thread);
+-  if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
++  const car = matchingCar(plan, thread);
++  if (!body || !car || !mail.carCheckedAt && !knownReferences(car).some((id) => namesStock(body, id))) return false;
+   const { kind } = decide(plan, thread, reading);
+   return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||
+     reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length);
+@@ -339,10 +420,10 @@ export function keepPrice(plan: Plan, id: string, reading: Reading) {
+   // Manual outreach in the older offer log may be a different conversation.
+   // Keep its follow-up open until the buyer explicitly closes it.
+   const updated = keepRevision(plan, id, item, true);
+-  return planSchema.parse(changeThread(updated, id, {
++  return planSchema.parse(protectRemovedEvidence(plan, changeThread(updated, id, {
+     messages: thread.messages.map((mail) => mail.decision !== "pending" ? mail :
+       mail.id === reading.id ? { ...mail, decision: "applied", confirmationOf: reading.confirmation?.sheet } :
+         { ...mail, decision: mail.id === reading.confirmation?.sheet ? "applied" : "superseded" }),
+     ...retireDraft(thread),
+-  }));
++  }), id));
+ }
+diff --git a/frontend/src/shopping/schema.ts b/frontend/src/shopping/schema.ts
+index 5fe2fd7..e0759f2 100644
+--- a/frontend/src/shopping/schema.ts
++++ b/frontend/src/shopping/schema.ts
+@@ -36,12 +36,13 @@ export const incomingSchema = z.object({
+   subject: z.string().max(500), body: z.string().max(20_000),
+   sender: z.string().max(320), replyTo: z.string().max(320).optional(),
+   matchedAt: z.iso.datetime().optional(), earlierCheckedAt: z.iso.datetime().optional(),
+-  byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
++  byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(), automatic: z.literal(true).optional(),
+   messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
+   // Only the earlier worksheet supplies amounts. Keep the confirming
+   // reply linked to that exact message across reload and restore.
+   confirmationOf: z.uuid().optional(),
+   versionsCheckedAt: z.iso.datetime().optional(),
++  carCheckedAt: z.iso.datetime().optional(),
+   alternative: z.string().max(20_000).optional(),
+   attachments: z.number().int().min(0).max(200),
+   fileKey: z.string().length(44).optional(),
+@@ -74,6 +75,8 @@ export const shoppingSchema = z.object({
+   phase: z.enum(["active", "paused", "stopped"]),
+   cursor: cursorSchema.optional(), more: z.boolean().optional(), checkedAt: z.iso.datetime().optional(),
+   threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(100),
++  // Addresses that asked for no more mail, or that the buyer stopped. Deleting a car keeps these.
++  stopped: z.array(addressSchema).max(100).optional(),
+ }).refine((box) => {
+   const contacts = new Set([box.address.toLowerCase()]);
+   const ids = new Set<string>();
+@@ -142,13 +145,34 @@ export function mailReferences(message: IncomingMail) {
+   return refs;
+ }
+ 
+-export function relatedMail(message: IncomingMail, thread: Thread) {
++// An exact match on a saved code, not a guess. A code made of digits only can
++// also be a price or a year, so it still needs the word stock or VIN.
++const words = new WeakMap<IncomingMail, Set<string>>();
++export function namesCar(message: IncomingMail, reference: string) {
++  if (mailReferences(message).includes(reference)) return true;
++  if (reference.length < 4 || !/[A-Z]/.test(reference) || !/\d/.test(reference)) return false;
++  let list = words.get(message);
++  if (!list) words.set(message, list = new Set([message.subject, message.body, message.alternative, message.fileReview?.text].join("\n").toUpperCase()
++    .split(/[^A-Z0-9._/-]+/).map((word) => word.replace(/^[._/-]+|[._/-]+$/g, ""))));
++  return list.has(reference);
++}
++
++// Mail that belongs to this contact alone: suggest where to file it, delete it with the car.
++export function ownMail(message: IncomingMail, thread: Thread) {
+   const address = thread.recipient.toLowerCase();
+   return message.sender.toLowerCase() === address || message.replyTo?.toLowerCase() === address ||
+     !!message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo) ||
+     mailReferences(message).includes(thread.reference);
+ }
+ 
++// Mail that may change this price: only a reason to pause.
++export function relatedMail(message: IncomingMail, thread: Thread) {
++  const sender = message.sender.toLowerCase();
++  return ownMail(message, thread) || namesCar(message, thread.reference) ||
++    thread.messages.some((mail) => mail.matchedAt && (mail.sender.toLowerCase() === sender ||
++      !!message.inReplyTo && mail.messageId === message.inReplyTo));
++}
++
+ // A known address identifies a conversation, not every stock named in it.
+ // Keep the message with its sender. Another price is held only for a
+ // different, explicitly labeled reference while that reply is outstanding.
+@@ -178,7 +202,7 @@ export function holdPrice(plan: Plan, id: string) {
+     const reference = referenceKey(car.offer.reference);
+     return uncheckedMail(box) || box.threads.some((source) => pendingReference(source, reference)) ||
+       box.held.some(({ message, dismissed, reason }) => !dismissed &&
+-        (reason === "unreadable" || mailReferences(message).includes(reference)));
++        (reason === "unreadable" || namesCar(message, reference)));
+   }
+   return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
+     !!otherConversation(box, thread) ||
+diff --git a/frontend/src/shopping/versions.ts b/frontend/src/shopping/versions.ts
+index 7bb4938..67b6d54 100644
+--- a/frontend/src/shopping/versions.ts
++++ b/frontend/src/shopping/versions.ts
+@@ -1,10 +1,10 @@
+ const weekday = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]{0,6}";
+ const month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]{0,6}";
+ const dated = "(?:" + weekday + ",? )?(?:" + month + " [0-9]{1,2}|[0-9]{1,2} " + month + "),? [0-9]{4}";
+-const clock = "(?:,? (?:at )?[0-9]{1,2}:[0-9]{2}(?: [AP]M)?)?";
+-export const sentDate = new RegExp("^Sent: " + dated + clock + "$", "i");
++const clock = "(?:,? (?:at )?[0-9]{1,2}:[0-9]{2}(?:[ \\u00a0\\u202f][AP]M)?)?";
++export const sentDate = new RegExp("^(?:" + dated + "|[0-9]{1,2}/[0-9]{1,2}/[0-9]{2,4})" + clock + "$", "i");
+ const wrote = new RegExp("^On (?:" + dated + clock + "|" + weekday + ")" +
+-  ",?(?: [\\p{L}'-]{1,40}){0,4}(?: <[^<>\\s@]{1,64}@[^<>\\s@]{1,100}>)? wrote:$", "iu");
++  ",?(?: [\\p{L}'-]{1,40}){0,4}(?: <?[^<>\\s@]{1,64}@[^<>\\s@]{1,100}>?)? wrote:$", "iu");
+ 
+ // A line that starts "On" may be an added condition. Match a dated
+ // attribution, not a whole sentence that happens to end with "wrote:".
+@@ -31,6 +31,16 @@ export function newestSection(body: string) {
+ }
+ 
+ type Letter = { body: string; alternative?: string; versionsCheckedAt?: string };
++// Marks a mail program adds to the plain version only: *bold*, <link target>, [image: …].
++// Used to compare the two versions, never to change the text that is read.
++const unmarked = (plain: string) => plain
++  .replace(/\[(?:image|cid):[^\]\n]{0,200}\]/gi, " ")
++  .replace(/<(?:https?:\/\/|mailto:|tel:)[^>\s]{1,2000}>/gi, " ")
++  .replace(/\*([^\s*](?:[^*\n]*[^\s*])?)\*/g, "$1");
++// Quote marks, list dashes, divider lines and line breaks may differ. Every word and figure has to match in order.
++const words = (text: string) => text.replace(/^[ \t]*(?:>[ \t]?)+/gm, "")
++  .replace(/^[ \t]*[-*•·][ \t]+/gm, "").replace(/^[ \t]*[-_=]{4,}[ \t]*$/gm, "").replace(/\s+/g, " ").trim();
++export const sameWords = (plain: string, html: string) => words(unmarked(plain)) === words(html);
+ const lines = (text: string) => text.split("\n").map((s) => s.trim().replace(/[ \t]+/g, " "))
+   .filter(Boolean).join("\n");
+ 
+diff --git a/frontend/src/shopping/workflow.ts b/frontend/src/shopping/workflow.ts
+index 8015ca7..674c2f8 100644
+--- a/frontend/src/shopping/workflow.ts
++++ b/frontend/src/shopping/workflow.ts
+@@ -1,12 +1,13 @@
+ import { separatePrices } from "./fileSections";
+ import { coverText, versionCandidate, versionsPending } from "./versions";
+-import { archiveOffer } from "../garage/archive";
++import { archiveOffer, protectRemovedEvidence } from "../garage/archive";
+ import { pastedReply } from "../garage/incoming";
+ import { referenceKey } from "../garage/vehicleReference";
++import { differentCar } from "./carNumbers";
+ import { hasQuotePrice, planSchema, type Listing, type Plan } from "../garage/model";
+ import {
+   addressSchema, controlText, draftSchema, incomingSchema, mailReferences, mentionsOtherCar, otherConversation,
+-  referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
++  ownMail, referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
+   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
+ } from "./schema";
+ 
+@@ -27,6 +28,13 @@ export const submitted = (thread: Thread) => thread.outgoing.filter((item) =>
+ const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
+ export const declined = (thread: Thread) => thread.skipped === (sourceId(thread) ?? "initial");
+ export const awaiting = (thread: Thread) => submitted(thread).some((item) => item.source === sourceId(thread));
++// A reply the buyer set aside is still an answer. One more letter may answer it.
++// A mail that was there before the last letter is no answer to it.
++const nextSource = (thread: Thread) => {
++  const newest = thread.messages[0], last = submitted(thread)[0];
++  return awaiting(thread) && newest && last && newest.receivedAt > last.at ? newest.id : sourceId(thread);
++};
++const waiting = (thread: Thread) => submitted(thread).some((item) => item.source === nextSource(thread));
+ export const actionableHolds = (box: Shopping) => box.held.filter((item) => !item.dismissed);
+ export const concerns = (box: Shopping, thread: Thread) => actionableHolds(box).filter((item) =>
+   relatedMail(item.message, thread) || ["bounce", "unreadable"].includes(item.reason));
+@@ -74,7 +82,13 @@ export function newContact(plan: Plan, id: string, address: string) {
+   if (!addressSchema.safeParse(recipient).success || sameAddress(box.address, recipient)) {
+     throw new Error("Use one dealer email address, without a name or other recipients.");
+   }
++  if (box.stopped?.includes(recipient.toLowerCase())) {
++    throw new Error("Contact with this address was stopped in this purchase. Use another address the dealer publishes.");
++  }
+   const reference = referenceKey(car.offer.reference);
++  if (box.threads.some((t) => t.reference === reference && t.dealer.trim().toLowerCase() === car.dealer.trim().toLowerCase())) {
++    throw new Error("This car already has a conversation with this dealer.");
++  }
+   if (!referenceSchema.safeParse(reference).success) {
+     throw new Error("Save a stock number or VIN with this listing first.");
+   }
+@@ -130,7 +144,7 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
+   }
+   if (a.messageId && b.messageId && a.messageId !== b.messageId) return false;
+   if (a.date && b.date && a.date !== b.date) return false;
+-  if (a.attachments && (!a.fileKey || a.fileKey !== b.fileKey)) return false;
++  if (a.attachments && !(a.byHand && b.byHand) && (!a.fileKey || a.fileKey !== b.fileKey)) return false;
+   return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative &&
+     a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo &&
+     a.inReplyTo === b.inReplyTo && a.ambiguous === b.ambiguous;
+@@ -142,6 +156,11 @@ const stopContact = /^(?:do not|don't|never) (?:e-?mail|contact|message|reach ou
+ const stopSending = /^stop (?:e-?mailing|contacting|messaging|sending (?:me |us )?(?:e-?mails?|messages?)(?: to)?) (?:me|us|this address)\b/i;
+ const removeContact = /^(?:unsubscribe (?:me|us)|(?:remove|take) (?:me|us) (?:from|off) (?:your|the|this) (?:(?:mailing|e-?mail|contact) )?list)\b/i;
+ const directStop = /^(?:stop|no more (?:e-?mails?|messages?)|stop sending (?:me |us )?(?:e-?mails?|messages?))(?:,? please)?$/i;
++// "… until Monday" and "… your card number" are limits, not a stop. "… again" and "… about this car" are one.
++const forNow = /\b(?:until|till|before|after(?! (?:this|that|today)\b)|while|during|(?<!after )today|tonight|tomorrow|(?:this|next) (?:week|weekend|month|morning|afternoon|evening)|on (?:weekends|holidays|(?:mon|tues|wednes|thurs|fri|satur|sun)days?))\b/i;
++const oneTopic = /\b(?:if|unless|about|regarding|at this address\b.*(?:\buse|\btry|\binstead|@)|payment|card|bank|account|social security|licen[cs]e|passwords?|documents?)\b/i;
++const forGood = /\b(?:again|ever|any ?more|any longer|any further|further|under any circumstances|for any reason|list|(?:about|regarding) (?:it|this|(?:(?:this|the|a|any) )?(?:cars?|vehicles?|trucks?|deal|purchase|quote|offer|request)))\b/i;
++const limited = (words: string) => forNow.test(words.split(/ unless /i)[0]) || oneTopic.test(words) && !forGood.test(words);
+ 
+ function requestsStop(mail: IncomingMail) {
+   for (const part of [mail.subject, mail.body, mail.alternative ?? "", mail.fileReview?.text ?? ""]) {
+@@ -151,7 +170,7 @@ function requestsStop(mail: IncomingMail) {
+       if (line.startsWith(">")) continue;
+       for (const sentence of line.split(/[.!?;]+(?:\s+|$)/)) {
+         const words = sentence.replace(/^(?:re:\s*)?(?:please,? )?/i, "").trim();
+-        if (stopContact.test(words) || stopSending.test(words) || removeContact.test(words) || directStop.test(words)) return true;
++        if (removeContact.test(words) || directStop.test(words) || (stopContact.test(words) || stopSending.test(words)) && !limited(words)) return true;
+       }
+     }
+   }
+@@ -193,10 +212,15 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
+     delete mail.confirmationOf;
+     delete mail.earlierCheckedAt;
+     delete mail.versionsCheckedAt;
++    delete mail.carCheckedAt;
+     delete mail.fileReview;
+     const thread = box.threads.find((t) => sameAddress(mail.sender, t.recipient));
+     const reason = route(box, thread, mail);
+-    if (known.some((m) => m.id === mail.id || sameMail(m, mail))) {
++    // Pasted text has no message ID or date. The same words after another
++    // reply can be a dealer going back to an earlier price.
++    const typed = !!thread && !mail.messageId && !mail.date && !mail.position;
++    if ((typed ? [...thread.messages.slice(0, 1), ...box.held.map((h) => h.message)] : known)
++      .some((m) => m.id === mail.id || sameMail(m, mail))) {
+       duplicates++;
+       continue;
+     }
+@@ -210,8 +234,14 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
+     }
+     known.push(mail);
+   }
+-  if (!shoppingSchema.safeParse(box).success) {
+-    throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
++  // Mail the buyer already set aside changes no price and no draft. Let the
++  // oldest of it go before refusing new mail, which would hold every dealer.
++  while (!shoppingSchema.safeParse(box).success) {
++    const aside = box.held.findIndex((entry) => entry.dismissed);
++    const full = box.threads.find((t) => t.messages.length > 60 && t.messages.some((m) => m.decision === "ignored"));
++    if (full) full.messages.splice(full.messages.map((m) => m.decision).lastIndexOf("ignored"), 1);
++    else if (aside >= 0) box.held.splice(aside, 1);
++    else throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
+   }
+   return { plan: { ...plan, shopping: box }, added, duplicates, held };
+ }
+@@ -227,11 +257,11 @@ export function matchSuggestion(plan: Plan, held: Held) {
+     mail.replyTo && (!addressSchema.safeParse(mail.replyTo).success || sameAddress(mail.replyTo, box.address))) return;
+   if (mail.messageId && (box.threads.some((t) => [...t.messages, ...t.outgoing].some((m) => m.messageId === mail.messageId)) ||
+     box.held.some((h) => h.message.id !== mail.id && h.message.messageId === mail.messageId))) return;
+-  const refs = mailReferences(mail);
+-  const options = box.threads.filter((t) => relatedMail(mail, t));
++  const options = box.threads.filter((t) => ownMail(mail, t));
+   if (options.length !== 1) return;
+   const thread = options[0];
+-  if (!matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||
++  const car = matchingCar(plan, thread);
++  if (!car || thread.withdrawn || differentCar(plan, car, [mail.subject, mail.body, mail.alternative].join("\n")) ||
+     thread.messages.length >= 60 || thread.messages.some((m) => m.decision !== "ignored" &&
+       (m.receivedAt > mail.receivedAt || isEarlier(mail, m)))) return;
+   return thread;
+@@ -250,6 +280,22 @@ export function matchHeld(plan: Plan, messageId: string, listingId: string) {
+   return planSchema.parse({ ...plan, shopping: box });
+ }
+ 
++// The buyer says which car this one reply is about. It can't override a
++// different number in the text, another dealer or a listing that changed.
++export function checkCar(plan: Plan, id: string, source: string) {
++  const thread = getThread(plan, id);
++  const mail = pending(thread);
++  const car = matchingCar(plan, thread);
++  if (!mail || mail.id !== source || !car || thread.withdrawn || unresolved(thread) || awaiting(thread) ||
++    differentCar(plan, car, [mail.subject, coverText(mail), mail.fileReview?.text].join("\n"))) {
++    throw new Error("Check the latest original email. It may be about another car.");
++  }
++  return changeThread(plan, id, {
++    messages: thread.messages.map((item) => item === mail ? { ...item, carCheckedAt: now() } : item),
++    ...retireDraft(thread),
++  });
++}
++
+ export function checkVersions(plan: Plan, id: string, source: string) {
+   const thread = getThread(plan, id);
+   const mail = pending(thread);
+@@ -320,6 +366,21 @@ export function markAside(plan: Plan, id: string, source: string) {
+   });
+ }
+ 
++// The newest kept-aside reply can go back under review. Nothing newer has been decided since.
++export function lastAside(thread: Thread) {
++  const mail = thread.messages.find((item) => item.decision !== "pending");
++  return !pending(thread) && !thread.withdrawn && mail?.decision === "ignored" ? mail : undefined;
++}
++
++export function reviewAgain(plan: Plan, id: string, source: string) {
++  const thread = getThread(plan, id);
++  if (lastAside(thread)?.id !== source) throw new Error("A newer reply has been checked.");
++  return changeThread(plan, id, {
++    messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "pending" } : item),
++    ...retireDraft(thread),
++  });
++}
++
+ export function markWithdrawn(plan: Plan, id: string, source: string) {
+   const thread = getThread(plan, id);
+   const reply = pending(thread);
+@@ -329,7 +390,7 @@ export function markWithdrawn(plan: Plan, id: string, source: string) {
+     messages: thread.messages.map((item) => item.decision !== "pending" ? item :
+       { ...item, decision: item.id === source ? "withdrawn" : "superseded" }),
+   });
+-  return archiveOffer(retired, id, /\bsold\b/i.test(reply.body) ? "sold" : "other");
++  return protectRemovedEvidence(plan, archiveOffer(retired, id, /\bsold\b/i.test(reply.body) ? "sold" : "other"), id);
+ }
+ 
+ export function pendingReplies(thread: Thread) {
+@@ -406,7 +467,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
+   if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
+   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
+   if (submitted(thread).length >= 3) return "You’ve reached the limit of three messages to this dealer.";
+-  if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
++  if (waiting(thread)) return "Waiting for a new reply from this dealer.";
+   if (declined(thread)) return "You set this draft aside.";
+   return "";
+ }
+@@ -421,17 +482,17 @@ export function alreadyAsked(thread: Thread, body: string) {
+ 
+ export function draftFor(plan: Plan, id: string, question?: string): Draft {
+   const thread = getThread(plan, id);
+-  const source = sourceId(thread);
++  const source = nextSource(thread);
+   if (thread.draft && thread.draft.source === source) return thread.draft;
+   return suggestedDraft(thread, mailbox(plan).zip, question, !!garageQuote(plan, thread));
+ }
+ 
+ export function suggestedDraft(thread: Thread, zip: string, question?: string, fromGarage = false): Draft {
+-  const source = sourceId(thread);
++  const source = nextSource(thread);
+   const reference = thread.reference;
+   const initial = "Is stock " + reference + " still available? Please send a written cash out-the-door quote for registration in " + zip +
+-    ".\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. " +
+-    "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.";
++    ".\n\nPlease itemize the selling price, dealer fees, add-ons, sales tax, title and registration. " +
++    "Confirm the VIN, when the price expires and whether dealer financing or a trade-in is required.";
+   const update = "I’m checking a quote for stock " + reference + " and registration ZIP " + zip + ". " +
+     (question || "Is it still available? Please send your best current itemized cash out-the-door price " +
+       "without dealer financing or a trade-in, including all required costs and the expiration date.");
+@@ -446,7 +507,7 @@ function assertCurrent(plan: Plan, id: string, draft: Draft) {
+   const thread = getThread(plan, id);
+   const reason = sendBlock(plan, thread);
+   if (reason) throw new Error(reason);
+-  if (draft.source !== sourceId(thread)) throw new Error("A newer reply arrived. Review it before continuing.");
++  if (draft.source !== nextSource(thread)) throw new Error("A newer reply arrived. Review it before continuing.");
+   if (!draftSchema.safeParse(draft).success) throw new Error("Use a short subject and plain text without hidden characters.");
+   return thread;
+ }

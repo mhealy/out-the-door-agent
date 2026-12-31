@@ -1,0 +1,438 @@
+diff --git a/backend/app/api/shopping.py b/backend/app/api/shopping.py
+index f48fbf0..09ad014 100644
+--- a/backend/app/api/shopping.py
++++ b/backend/app/api/shopping.py
+@@ -44,8 +44,8 @@ class PrivateRoute(APIRoute):
+                 response = JSONResponse({"detail": "invalid_mail"}, 422)
+             except MailConflict as exc:
+                 response = JSONResponse({"detail": str(exc)}, 409)
+-            except MailUnavailable:
+-                response = JSONResponse({"detail": "mail_unavailable"}, 502)
++            except MailUnavailable as exc:
++                response = JSONResponse({"detail": exc.code}, 502)
+             except SubmissionDisabled:
+                 response = JSONResponse({"detail": "submission_disabled"}, 403)
+             except HTTPException as exc:
+diff --git a/backend/app/domain/shopping.py b/backend/app/domain/shopping.py
+index c8e3e25..0fec441 100644
+--- a/backend/app/domain/shopping.py
++++ b/backend/app/domain/shopping.py
+@@ -62,6 +62,7 @@ class Cursor(Record):
+ 
+ class CheckMail(Account):
+     cursor: Cursor | None = None
++    again: bool = False  # The last check stopped at this place.
+ 
+ 
+ class MessagePosition(Cursor):
+diff --git a/backend/app/persistence/db.py b/backend/app/persistence/db.py
+index 62c9be4..b7a7cb7 100644
+--- a/backend/app/persistence/db.py
++++ b/backend/app/persistence/db.py
+@@ -1,6 +1,6 @@
+ from collections.abc import Iterator
+ 
+-from sqlalchemy import Engine, create_engine
++from sqlalchemy import Engine, create_engine, event
+ from sqlalchemy.orm import Session, sessionmaker
+ 
+ from app.config import get_settings
+@@ -8,8 +8,12 @@ from app.persistence.models import Base
+ 
+ 
+ def build_engine(database_url: str) -> Engine:
+-    connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
+-    return create_engine(database_url, connect_args=connect_args)
++    sqlite = database_url.startswith("sqlite")
++    engine = create_engine(database_url, connect_args={"check_same_thread": False} if sqlite else {})
++    if sqlite:
++        # Most SQLite builds leave deleted and changed rows in the file.
++        event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA secure_delete=ON"))
++    return engine
+ 
+ 
+ engine = build_engine(get_settings().database_url)
+diff --git a/backend/app/persistence/shopping.py b/backend/app/persistence/shopping.py
+index e0bd7af..56da16b 100644
+--- a/backend/app/persistence/shopping.py
++++ b/backend/app/persistence/shopping.py
+@@ -38,7 +38,9 @@ class ShoppingStore:
+ 
+     def account(self) -> ShoppingAccount:
+         account = self.db.get(ShoppingAccount, self.key, populate_existing=True)
+-        if not account or account.purchase_id != self.purchase_id:
++        if not account:
++            raise MailConflict("not_paired")
++        if account.purchase_id != self.purchase_id:
+             raise MailConflict("purchase_mismatch")
+         return account
+ 
+diff --git a/backend/app/providers/shopping.py b/backend/app/providers/shopping.py
+index caeaf71..28c8b5c 100644
+--- a/backend/app/providers/shopping.py
++++ b/backend/app/providers/shopping.py
+@@ -9,13 +9,21 @@ class MailRefused(Exception):
+     """Provider explicitly rejected the envelope or SMTP never reached DATA."""
+ 
+ 
++class SignInRefused(Exception):
++    """The provider answered and refused the address and password."""
++
++
++class UnfinishedRead(ValueError):
++    """The inbox was opened and holds new mail, but it could not be read."""
++
++
+ class MailboxChanged(Exception):
+     """UID validity changed. The account must be checked from the beginning."""
+ 
+ 
+ class Mailbox(Protocol):
+     def head(self) -> Cursor: ...
+-    def read(self, cursor: Cursor | None) -> MailPage: ...
++    def read(self, cursor: Cursor | None, again: bool = False) -> MailPage: ...
+     def reopen(self, position: Cursor) -> MailItem: ...
+     def read_large(self, position: Cursor, size: int, header_key: str) -> MailItem: ...
+     def submit(self, mail: Letter, message_id: str) -> None: ...
+diff --git a/backend/app/providers/shopping_mailbox.py b/backend/app/providers/shopping_mailbox.py
+index ad970b8..cb11b87 100644
+--- a/backend/app/providers/shopping_mailbox.py
++++ b/backend/app/providers/shopping_mailbox.py
+@@ -24,7 +24,12 @@ from app.domain.shopping import (
+     MailPage,
+     valid_address,
+ )
+-from app.providers.shopping import MailboxChanged, MailRefused
++from app.providers.shopping import (
++    MailboxChanged,
++    MailRefused,
++    SignInRefused,
++    UnfinishedRead,
++)
+ 
+ _TIMEOUT = 15
+ _MAX_MESSAGES = 12
+@@ -32,13 +37,33 @@ _PAGE_BYTES = 4_000_000
+ _UID_WINDOW = 20_000
+ 
+ 
++class OneMessageUnreadable(ValueError):
++    """Only this message cannot be handed over. The connection still works."""
++
++
++_TEMPORARY = re.compile(rb"\[(?:UNAVAILABLE|SERVERBUG|LIMIT|INUSE|THROTTLED)\b", re.IGNORECASE)
++
++
+ def _ok(result):
+     status, data = result
++    if status == "NO" and not _TEMPORARY.search(b" ".join(x for x in data or [] if isinstance(x, bytes))):
++        raise OneMessageUnreadable("Mailbox read refused.")
+     if status != "OK" or data is None:
+         raise ValueError("Mailbox read failed.")
+     return data
+ 
+ 
++@contextmanager
++def _announced():
++    """The inbox is open. From here on a failure can hide a mail that has already arrived."""
++    try:
++        yield
++    except MailboxChanged:
++        raise
++    except Exception:  # noqa: BLE001 - never expose raw provider errors
++        raise UnfinishedRead from None
++
++
+ def _number(client: imaplib.IMAP4_SSL, name: str) -> int:
+     _, data = client.response(name)
+     if not data or not data[0] or not data[0].isdigit():
+@@ -81,9 +106,8 @@ def _literal(client: imaplib.IMAP4_SSL, uid: int, section: str, bound: int) -> b
+ 
+ def _fetch(client: imaplib.IMAP4_SSL, uid: int, size: int) -> str:
+     # Fetch a bounded literal even if the mailbox's size estimate was wrong.
+-    data = _literal(client, uid, "", size)
+-    if len(data) != size:
+-        raise ValueError("Incomplete message.")
++    # The answer carries its own length, and a cut connection still raises.
++    data = _literal(client, uid, "", max(size, AUTO_READ_BYTES))
+     return base64.b64encode(data).decode("ascii")
+ 
+ 
+@@ -145,11 +169,16 @@ class DedicatedMailbox:
+             timeout=_TIMEOUT,
+         )
+         try:
+-            _ok(
+-                client.login(
+-                    config.shopping_address, config.shopping_password.get_secret_value()
++            try:
++                _ok(
++                    client.login(
++                        config.shopping_address, config.shopping_password.get_secret_value()
++                    )
+                 )
+-            )
++            except imaplib.IMAP4.abort:
++                raise
++            except imaplib.IMAP4.error:
++                raise SignInRefused from None
+             _ok(client.select("INBOX", readonly=True))
+             position = Cursor(
+                 validity=_number(client, "UIDVALIDITY"),
+@@ -165,8 +194,8 @@ class DedicatedMailbox:
+         with self._inbox() as (_, position):
+             return position
+ 
+-    def read(self, cursor: Cursor | None) -> MailPage:
+-        with self._inbox() as (client, position):
++    def read(self, cursor: Cursor | None, again: bool = False) -> MailPage:
++        with self._inbox() as (client, position), _announced():
+             last = cursor.uid if cursor else 0
+             if cursor and (cursor.validity != position.validity or last > position.uid):
+                 raise MailboxChanged
+@@ -192,7 +221,12 @@ class DedicatedMailbox:
+                 if size > 0:
+                     if size > remaining:
+                         break
+-                    raw = _fetch(client, uid, size)
++                    try:
++                        raw = _fetch(client, uid, size)
++                    except OneMessageUnreadable:
++                        if not again:
++                            raise  # It may pass. The check stays unfinished.
++                        raw = None  # Refused twice: held as unreadable, the rest is read.
+                     remaining -= size
+                 messages.append(MailItem(uid=uid, raw=raw))
+             seen = end if len(messages) == len(ids) else messages[-1].uid
+@@ -254,6 +288,7 @@ class DedicatedMailbox:
+                 client = smtplib.SMTP_SSL(
+                     config.shopping_smtp_host,
+                     config.shopping_smtp_port,
++                    local_hostname="[127.0.0.1]",  # Never this computer's name.
+                     context=ssl.create_default_context(),
+                     timeout=_TIMEOUT,
+                 )
+diff --git a/backend/app/services/quote_labels.py b/backend/app/services/quote_labels.py
+index 5d36162..206424c 100644
+--- a/backend/app/services/quote_labels.py
++++ b/backend/app/services/quote_labels.py
+@@ -22,7 +22,7 @@ from app.services.quote_products import (
+ )
+ 
+ _EXCLUSIONS = re.compile(
+-    r"\s*[*†‡¹²³]*\s*[,;]?\s*\(?\s*(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
++    r"\s*+[*†‡¹²³]*+\s*+[,;]?+\s*+\(?+\s*+(?:plus\b|\+|excl(?:udes?|uding)?\b|before\b|"
+     r"not includ(?:ed|ing)\b|does(?: not|n't) include\b|without\s+(?:tax|fees?|ttl)\b|"
+     r"after (?:your |a |the )?(?:\$?[\d,.]+ )?(?:down|deposit|trade|cash down)\b|"
+     r"subject to (?:additional |extra )?(?:fees?|taxes|dealer fees?)\b|"
+diff --git a/backend/app/services/quote_scope.py b/backend/app/services/quote_scope.py
+index 4a1d973..f84ac24 100644
+--- a/backend/app/services/quote_scope.py
++++ b/backend/app/services/quote_scope.py
+@@ -58,7 +58,7 @@ _CURRENCY = re.compile(
+     r"(?:[€£¥₹] *[\d]|(?<!\w)(?:CA?|A|NZ|MX|HK)\$ *\d|"
+     rf"\b(?:in |currency *(?:is |[:=] *)?|{_PRICE} *(?:in |[:=] *)?){_CODE}\b|"
+     rf"\b{_CODE} *(?:\$|[\d])|"
+-    rf"(?<!\w)\$?\d[\d,.]* *{_CODE}\b|"
++    rf"(?<!\w)\$?\d[\d,.]{{0,15}}+ *{_CODE}\b|"
+     r"\b(?:(?:Canadian|Australian|New Zealand) dollars?|Mexican pesos?|pounds sterling)\b)",
+     re.IGNORECASE,
+ )
+diff --git a/backend/app/services/shopping.py b/backend/app/services/shopping.py
+index a36a482..411ff84 100644
+--- a/backend/app/services/shopping.py
++++ b/backend/app/services/shopping.py
+@@ -1,6 +1,8 @@
+ """Only a human-approved, current, single-recipient envelope reaches SMTP."""
+ 
+ import base64
++import socket
++import ssl
+ from hashlib import sha256
+ from time import time
+ from uuid import uuid4
+@@ -22,7 +24,13 @@ from app.domain.shopping import (
+ )
+ from app.persistence.models import ShoppingAccount, ShoppingSubmission
+ from app.persistence.shopping import MailConflict, ShoppingStore, fingerprint
+-from app.providers.shopping import Mailbox, MailboxChanged, MailRefused
++from app.providers.shopping import (
++    Mailbox,
++    MailboxChanged,
++    MailRefused,
++    SignInRefused,
++    UnfinishedRead,
++)
+ 
+ PREVIEW_SECONDS = 600
+ UTC_DAY_SECONDS = 86_400
+@@ -33,6 +41,23 @@ MAX_MESSAGES = 3
+ class MailUnavailable(Exception):
+     """No mail credentials, content or transport details in error responses."""
+ 
++    def __init__(self, cause: Exception | None = None):
++        # Only the kind of failure. Never the provider's own words.
++        self.code = (
++            "unread_mail"
++            if isinstance(cause, UnfinishedRead)
++            else "mail_sign_in"
++            if isinstance(cause, SignInRefused)
++            else "mail_certificate"
++            if isinstance(cause, ssl.SSLCertVerificationError)
++            else "mail_not_tls"
++            if isinstance(cause, ssl.SSLError)
++            else "mail_host"
++            if isinstance(cause, socket.gaierror)
++            else "mail_unavailable"
++        )
++        super().__init__(self.code)
++
+ 
+ class SubmissionDisabled(Exception):
+     pass
+@@ -147,8 +172,8 @@ class ShoppingService(MailLedger):
+                     raise
+         try:
+             self.provider.head()
+-        except Exception:  # noqa: BLE001 - never expose raw provider errors
+-            raise MailUnavailable from None
++        except Exception as exc:  # noqa: BLE001 - never expose raw provider errors
++            raise MailUnavailable(exc) from None
+         self.store.bind()
+         return self.status()
+ 
+@@ -156,11 +181,11 @@ class ShoppingService(MailLedger):
+         with self.store.db.begin():
+             self.store.account()
+         try:
+-            page = self.provider.read(request.cursor)
++            page = self.provider.read(request.cursor, **({"again": True} if request.again else {}))
+         except MailboxChanged:
+             raise MailConflict("mailbox_changed") from None
+-        except Exception:  # noqa: BLE001 - never expose raw provider errors
+-            raise MailUnavailable from None
++        except Exception as exc:  # noqa: BLE001 - never expose raw provider errors
++            raise MailUnavailable(exc) from None
+         with self.store.locked() as account:
+             next_uid = None if page.more else page.cursor.uid
+             if page.cursor.validity != account.validity or account.uid != next_uid:
+diff --git a/backend/app/services/shopping_settings.py b/backend/app/services/shopping_settings.py
+index cb72b89..bcc6cf4 100644
+--- a/backend/app/services/shopping_settings.py
++++ b/backend/app/services/shopping_settings.py
+@@ -37,6 +37,8 @@ def mail_readiness(config: Settings) -> MailReadiness:
+         issues["OTD_SHOPPING_ADDRESS"] = "Use one full dedicated mailbox address."
+     if not password.strip() or not password.isprintable():
+         issues["OTD_SHOPPING_PASSWORD"] = "Supply a provider-issued app password."
++    elif not password.isascii():
++        issues["OTD_SHOPPING_PASSWORD"] = "Use only ASCII characters."
+     elif config.shopping_password in external:
+         issues["OTD_SHOPPING_PASSWORD"] = "Use a separate provider-issued app password."
+     if not (len(key) >= 32 and key.isascii() and key.isprintable() and " " not in key):
+diff --git a/frontend/src/shopping/Board.tsx b/frontend/src/shopping/Board.tsx
+index 76313f1..4a3479c 100644
+--- a/frontend/src/shopping/Board.tsx
++++ b/frontend/src/shopping/Board.tsx
+@@ -223,9 +223,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
+         let page = 0;
+         const result = await checkBatches(withControls(plan, status), {
+           signal: controller.signal, restart: rescan, save: saveIncoming,
+-          read: (current, restart) => {
++          read: (current, restart, again) => {
+             setProgress({ page: ++page });
+-            return api.check(current, restart);
++            return api.check(current, restart, again);
+           },
+           progress: () => setRescan(false),
+         });
+diff --git a/frontend/src/shopping/Conversation.tsx b/frontend/src/shopping/Conversation.tsx
+index b44f509..f11b82f 100644
+--- a/frontend/src/shopping/Conversation.tsx
++++ b/frontend/src/shopping/Conversation.tsx
+@@ -375,7 +375,7 @@ export function Conversation(props: Props) {
+         <span className="mail-eyebrow"><MailPlus size={16}/>{statusText[sent[0].status]}</span>
+         <h3>Waiting for the dealer</h3>
+         <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
+-          {box.mode === "connected" ? "Check mail for a reply." : "Paste the reply or add a saved email when it arrives."}</p>
++          {box.mode === "connected" ? "Check mail for a reply. This app reads only the Inbox, so look in Spam too." : "Paste the reply or add a saved email when it arrives."}</p>
+       </section> : <section className="mail-focus stack">
+         <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
+         <h3>Get a written cash price</h3>
+diff --git a/frontend/src/shopping/connector.ts b/frontend/src/shopping/connector.ts
+index 99f359b..ab1cea4 100644
+--- a/frontend/src/shopping/connector.ts
++++ b/frontend/src/shopping/connector.ts
+@@ -59,6 +59,12 @@ const errors: Record<string, string> = {
+   original_unavailable: "Couldn’t verify the original email. Check it in your mailbox or choose a saved copy.",
+   mailbox_changed: "The provider reset the inbox index. Recheck this inbox from the beginning.",
+   mail_unavailable: "The mail service couldn’t be reached. Check the mailbox settings and connection.",
++  mail_sign_in: "The provider answered but refused the sign-in. Check the app password and whether the account allows IMAP with a password.",
++  mail_certificate: "The provider’s certificate couldn’t be verified. Check the IMAP hostname.",
++  mail_not_tls: "This IMAP port doesn’t use implicit TLS. Check the port, usually 993.",
++  mail_host: "The IMAP hostname wasn’t found. Check its spelling.",
++  unread_mail: "New mail has arrived, but the mail provider didn’t hand it over. Prices stay on hold. Check mail again in a moment.",
++  not_paired: "This server has no record of this pairing. If its database was moved or replaced, restore it. Your saved figures haven’t changed.",
+   check_mail: "New or unchecked mail may affect this conversation. Check mail before preparing another message.",
+   submission_disabled: "This installation allows reading only. You can still save an unsent draft.",
+   stale_preview: "This approval is no longer current. Check the latest status before continuing.",
+@@ -72,6 +78,9 @@ export class MailError extends Error {
+   }
+ }
+ 
++// The provider didn’t answer or refused the sign-in, so nothing was read.
++const unreachable = (error: unknown) => error instanceof MailError && error.code.startsWith("mail_");
++
+ export function mailAllowed() {
+   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+   return new URL(apiBase || "/", location.href).origin === location.origin && (location.protocol === "https:" || local);
+@@ -149,10 +158,10 @@ export function privateMailbox(original: Plan, key: string) {
+     return current;
+   }
+ 
+-  async function check(plan: Plan, restart = false) {
++  async function check(plan: Plan, restart = false, again = false) {
+     assertBound(plan);
+     const current = restart ? undefined : mailbox(plan).cursor;
+-    const result = await post("check", { ...account, cursor: current }, page);
++    const result = await post("check", { ...account, cursor: current, again }, page);
+     if (current && current.validity !== result.cursor.validity) throw new MailError("mailbox_changed");
+     let last = current?.uid ?? 0;
+     const incoming: IncomingMail[] = [];
+@@ -282,11 +291,11 @@ export function privateMailbox(original: Plan, key: string) {
+       // A stale approval can mean the provider was never contacted, or a
+       // previous request already succeeded. Only cancel a verified preview.
+       // Network loss stays held until the buyer asks to refresh the receipt.
+-      if (error instanceof MailError &&
+-        ["check_mail", "mail_unavailable", "stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code)) {
++      if (error instanceof MailError && (unreachable(error) ||
++        ["check_mail", "stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code))) {
+         const current = await reconcile(claimed, listing).catch(() => null);
+         if (current) {
+-          const check = error.code === "check_mail" || error.code === "mail_unavailable";
++          const check = error.code === "check_mail" || unreachable(error);
+           return save(check ? changeBox(current, { more: true }) : current);
+         }
+       }
+@@ -333,12 +342,20 @@ export async function checkBatches(plan: Plan, { read, restart, save, progress,
+   // Persist an unfinished check *before* reading. If a tab is closed, the
+   // last durable cursor survives and prices stay on hold until caught up.
+   const box = mailbox(plan);
+-  if (!signal.aborted && box.cursor && !box.more) {
++  const caughtUp = !!box.cursor && !box.more;
++  if (!signal.aborted && caughtUp) {
+     plan = await save(changeBox(plan, { more: true }));
+   }
+   const counts = { added: 0, duplicates: 0, held: 0, pages: 0 };
+   while (!signal.aborted && counts.pages < maxBatches) {
+-    const batch = await read(plan, restart && !counts.pages);
++    const batch = await read(plan, restart && !counts.pages, !caughtUp && !counts.pages).catch(async (error) => {
++      // Nothing was read and the provider never answered. We know as much as
++      // before this click, so return to the earlier state.
++      if (caughtUp && !counts.pages && unreachable(error)) {
++        await save(changeBox(plan, { more: false }));
++      }
++      throw error;
++    });
+     // Commit each whole batch before asking for more. This also lets a
+     // local opt-out reach the server before the next read.
+     plan = await save(batch.plan, batch.files, plan);

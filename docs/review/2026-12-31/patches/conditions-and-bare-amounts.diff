@@ -1,0 +1,164 @@
+diff --git a/backend/app/services/buyer.py b/backend/app/services/buyer.py
+index c05b3b8..1a63b71 100644
+--- a/backend/app/services/buyer.py
++++ b/backend/app/services/buyer.py
+@@ -28,7 +28,7 @@ from app.services.quote_arithmetic import (
+     unpriced_rows,
+     written_lines,
+ )
+-from app.services.quote_coverage import missing_tax
++from app.services.quote_coverage import missing_tax, tax_remark
+ from app.services.quote_discounts import credit_issue
+ from app.services.quote_excerpts import excerpt_at
+ from app.services.quote_prompts import deposit_request, payment_pitch
+@@ -461,6 +461,8 @@ def _check(
+                     (c.name, fragment)
+                     for c, fragment in source.charges
+                     if c.kind == "government"
++                    # A printed $0 settles nothing when the reply says more about tax.
++                    and (c.amount != 0 or not tax_remark(quote.source, fragment))
+                 ],
+             )
+         )
+diff --git a/backend/app/services/quote_arithmetic.py b/backend/app/services/quote_arithmetic.py
+index e7eb6dd..c0aa8ce 100644
+--- a/backend/app/services/quote_arithmetic.py
++++ b/backend/app/services/quote_arithmetic.py
+@@ -132,8 +132,38 @@ def _kind(label: str, negative: bool):
+     return None
+ 
+ 
++# A short line of words that ends in one number is a worksheet row, with or
++# without a dollar sign. Prose, dates and identifiers do not have this shape.
++_PLAIN_ROW = re.compile(
++    r"[ \t]*(?:[-•*]\s*|\d{1,2}[.)]\s+)?(?P<label>[a-z][a-z &/'’().-]{1,45}?)[ \t:.…=–-]*(?:usd ?)?"
++    r"(?P<n>\d{1,3}(?:,\d{3})+|\d{2,4})(?:\.\d\d)?"
++    r"(?:[ \t]*(?:\*+|\([^)\n]{1,40}\)|(?:dollars|ea|each|paid|due|installed|at|not|added|required|mandatory|"
++    r"extra|more|plus)\b[^\n]{0,35}))?[ \t]*",
++    re.IGNORECASE,
++)
++_NOT_A_ROW = re.compile(
++    r"\b(?:stock|stk|vin|zip|model|unit|suite|ste|box|route|hwy|highway|ext|phone|tel|fax|cell|office|call|text|"
++    r"miles?|mi|odometer|since|open|hours?|exit|room|floor|valid|expires?|through|until|january|february|march|april|"
++    r"may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|"
++    r"az|ca|tx|fl|ny)\b",
++    re.IGNORECASE,
++)
++
++
++def _plain_row(text: str, start: int) -> bool:
++    first = text.rfind("\n", 0, start) + 1
++    row = _PLAIN_ROW.fullmatch(text[first:].split("\n", 1)[0])
++    if not row or first + row.start("n") != start or _NOT_A_ROW.search(row["label"]):
++        return False
++    value = int(row["n"].replace(",", ""))
++    year = "," not in row["n"] and 1990 <= value <= 2035
++    return value >= 50 and not year and len(row["label"].split()) <= 6
++
++
+ def unassigned_cell(text: str, start: int, token: str) -> bool:
+     """An unlabeled cents column can still be missing from the calculation."""
++    if _plain_row(text, start):
++        return True
+     if not re.fullmatch(r"[\d,]+\.\d\d", token):
+         return False
+     end = start + len(token)
+diff --git a/backend/app/services/quote_coverage.py b/backend/app/services/quote_coverage.py
+index 0d8fc89..ada549d 100644
+--- a/backend/app/services/quote_coverage.py
++++ b/backend/app/services/quote_coverage.py
+@@ -161,6 +161,13 @@ _TAX_ACCOUNTED_FOR = re.compile(
+ )
+ 
+ 
++def tax_remark(source: str, line: str) -> bool:
++    """Does the reply say anything about tax beyond the row itself?"""
++    row = re.sub(r"[ \t:=.…$\d,-]+", " ", line).strip()
++    rest = source.replace(line, " ", 1)
++    return bool(TAX_LABEL.search(rest)) or len(row.split()) > 3
++
++
+ def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
+     """An itemized title or plate fee alone cannot establish that sales tax is covered."""
+     if not government or any(TAX_LABEL.search(label) for label, _ in government):
+diff --git a/backend/app/services/quote_terms.py b/backend/app/services/quote_terms.py
+index c4ba384..f1bf1a0 100644
+--- a/backend/app/services/quote_terms.py
++++ b/backend/app/services/quote_terms.py
+@@ -180,6 +180,38 @@ _SPECIAL = re.compile(
+     re.IGNORECASE,
+ )
+ 
++# "Without dealer financing" closes a denial as easily as a condition:
++# "same price without ..." and "the price goes up without ...". Count it only
++# when every word before it is neutral or says that nothing changes.
++_WITHOUT = re.compile(
++    rf"\bwithout(?= (?:{_FINANCE}|{_TRADE})(?:,? (?:or|and) (?:{_FINANCE}|{_TRADE}))?\s*(?:[.,;!?]|$))",
++    re.IGNORECASE,
++)
++_STEADY = re.compile(
++    r"(?:do|does|did|will|would|can|could|wo|ca)(?:n't| not|not) "
++    r"(?:go up|increase|change|pay (?:any )?more|cost (?:any )?more|lose (?:anything|(?:this|the|that|your) (?:price|discount)))\b",
++    re.IGNORECASE,
++)
++_NEUTRAL = re.compile(
++    r"(?:yes|and|so|the|this|that|our|your|you|we|i|it|is|are|be|was|a|an|cash|price|prices|pricing|quote|offer|deal|total|"
++    r"number|numbers|figure|figures|amount|out|door|otd|same|available|valid|good|offered|applies|apply|stands|stand|holds|"
++    r"hold|honor|honored|honour|honoured|can|may|will|get|have|keep|pay|buy|sell|also|still|even|with|or|for|at|of|to|all|"
++    r"fee|fees|tax|taxes|title|registration|included|includes|including|everything|complete|firm|final|unchanged|written|"
++    r"purchase|buyer|buyers|stays|remains|car|vehicle|itemized|required|no|add-ons|addons|\$?[\d,.]+)",
++    re.IGNORECASE,
++)
++
++
++def _stands(match: re.Match[str]) -> bool:
++    before = re.split(r"[.!?;\n](?=\s|$)", match.string[: match.start()])[-1]
++    words = re.findall(r"[$\w][\w'$,.-]*", _STEADY.sub(" ", before))
++    return all(_NEUTRAL.fullmatch(word.rstrip(",.:")) for word in words)
++
++
++def _doubtful(text: str) -> str:
++    """Take "without" out of play where the sentence does not say the price stands."""
++    return _WITHOUT.sub(lambda m: m[0] if _stands(m) else "unclear", text)
++
+ 
+ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
+     # An explicit surcharge for buying without a trade is not a denial.
+@@ -188,6 +220,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
+     cash_charge = adjustments.LENDER_SURCHARGE.search(normalized)
+     report.surcharge = bool(cash_charge)
+     unavailable = _NO_FINANCE_SURCHARGE.search(normalized)
++    normalized = _doubtful(normalized)
+     # The discount pass may have masked the entire list as a denied benefit.
+     neither = bool(_NEITHER.search(normalized) or _NO_LIST.search(source.normal))
+     normalized = _mask(_NEITHER, _mask(_NO_LIST, normalized))
+diff --git a/frontend/src/shopping/Conversation.tsx b/frontend/src/shopping/Conversation.tsx
+index b44f509..ad391ed 100644
+--- a/frontend/src/shopping/Conversation.tsx
++++ b/frontend/src/shopping/Conversation.tsx
+@@ -239,7 +239,7 @@ export function Conversation(props: Props) {
+     {affected.map((other) => <b key={other.listingId}>{other.dealer} · {other.reference}</b>)}
+     <p>A reply here mentions another car. Verify which car it’s about and save changes to the right offer first.</p>
+   </div> : null;
+-  const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
++  const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify" || result?.kind === "review");
+   const current = matchingCar(plan, thread);
+   const wait = props.busy || busy;
+   const [proof, setProof] = useState<Reading>();
+@@ -253,6 +253,7 @@ export function Conversation(props: Props) {
+   const asked = !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
+     alreadyAsked(thread, draftFor(plan, id, question).body);
+   function composeLabel() {
++    if (result?.kind === "review") return "Ask the dealer first";
+     if (asked) return "Write a new question";
+     if (timing) return "Review deadline question";
+     if (saved?.tax) return "Review tax question";
+@@ -262,7 +263,7 @@ export function Conversation(props: Props) {
+     if (ready) return "Review final ask";
+     return mail ? "Review follow-up" : "Review request";
+   }
+-  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : "btn primary"}
++  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : result?.kind === "review" ? "btn ghost" : "btn primary"}
+     onClick={() => show("compose")}>{composeLabel()}<ArrowRight/></button>;
+   const failed = thread.outgoing[0]?.status === "refused";
+   const cancelled = thread.outgoing[0]?.status === "discarded";

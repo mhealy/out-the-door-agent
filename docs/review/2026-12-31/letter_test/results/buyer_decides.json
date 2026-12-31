@@ -1,0 +1,4308 @@
+[
+ {
+  "id": "A01",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29970.71",
+  "price": null,
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title 96"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A01",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29970.71",
+  "price": null,
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title 96"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A01",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29970.71",
+  "price": null,
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title 96"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A01",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29970.71",
+  "price": null,
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title 96"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A02",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "In the car price is already 1,000$ loyalty rebate."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A02",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "In the car price is already 1,000$ loyalty"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A02",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "In the car price is already 1,000$ loyalty rebate."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A02",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "In the car price is already 1,000$ loyalty rebate."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A03",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36917.92",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Asking because that price already has the $1,000 loyalty taken off and they only give that to people who have one."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A03",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36917.92",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "$1,000 loyalty taken off and they only give that to people who have one."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A03",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36917.92",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Asking because that price already has the $1,000 loyalty taken off and they only give that to people who have one."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A03",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36917.92",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Asking because that price already has the $1,000 loyalty taken off and they only give that to people who have one."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A04",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $33,587.57. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A05",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "30985.97",
+  "price": "27325",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A05",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "30985.97",
+  "price": "27325",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A05",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "30985.97",
+  "price": "27325",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A05",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "30985.97",
+  "price": "27325",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A06",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A06",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A06",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A06",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A07",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31118.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A07",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31118.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A07",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31118.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A07",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31118.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A08",
+  "form": "typed between the lines",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If you're ready to move forward just reply with the name and address you'd like on the title and I'll get the paperwork started."
+   },
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "> Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A09",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31186.42",
+  "price": "29117.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A09",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31186.42",
+  "price": "29117.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A09",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31186.42",
+  "price": "29117.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A09",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31186.42",
+  "price": "29117.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A10",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A10",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A10",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A10",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A11",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "24717.74",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A11",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "24717.74",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A11",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "24717.74",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A11",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "24717.74",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A12",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A13",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "29894.82",
+  "price": "27375.21",
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "You dont need to finance with us or have a trade to get that price."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A13",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "29894.82",
+  "price": "27375.21",
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "You dont need to finance with us"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A13",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "29894.82",
+  "price": "27375.21",
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "You dont need to finance with us or have a trade to get that price."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A13",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "29894.82",
+  "price": "27375.21",
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "You dont need to finance with us or have a trade to get that price."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A14",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing, a trade-in or special eligibility?"
+   },
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title fee is $28.00"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Are there required add-ons?"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A14",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing, a trade-in or special eligibility?"
+   },
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title fee is $28.00"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Are there required add-ons?"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A14",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing, a trade-in or special eligibility?"
+   },
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title fee is $28.00"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Are there required add-ons?"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A14",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing, a trade-in or special eligibility?"
+   },
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title fee is $28.00"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Are there required add-ons?"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A15",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35372.31",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A15",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35372.31",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A15",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35372.31",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A15",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35372.31",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A16",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A17",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A17",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A17",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A17",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A18",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "36325.37",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Financing with us is not needed, trade-in also not."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A18",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "36325.37",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Financing with us is not needed, trade-in also not."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A18",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "36325.37",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Financing with us is not needed, trade-in also not."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A18",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "36325.37",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Financing with us is not needed, trade-in also not."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A19",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": "28857.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A19",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": "28857.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A19",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": "28857.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A19",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": "28857.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A20",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "Title is 50.00"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A21",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A21",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A21",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A21",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A22",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Just so you know that is with financing it here with us, if you pay cash its $1,500 more."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A22",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "with financing it here with us, if you pay cash its $1,500 more."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A22",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Just so you know that is with financing it here with us, if you pay cash its $1,500 more."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A22",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Just so you know that is with financing it here with us, if you pay cash its $1,500 more."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A23",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Straight cash price, doesn't matter if you finance or trade something in and theres no special program behind it."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A23",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "doesn't matter if you finance or trade something in and theres no"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A23",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Straight cash price, doesn't matter if you finance or trade something in and theres no special program behind it."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A23",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Straight cash price, doesn't matter if you finance or trade something in and theres no special program behind it."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A24",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "> and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "finance_terms",
+    "ask": "The financing offer has specific borrowing or payoff terms. A standard loan comparison could miss them.",
+    "text": "$199.00 processing fee, $24.00 electronic filing fee"
+   },
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "$75.00 title"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> required add-ons,"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A25",
+  "form": "plain text, nothing quoted",
+  "end": "correction · Check the listed items",
+  "reason": "The lines I read add up to $30,634.73, $418 more than the printed total of $30,216.73. One may be counted twice.",
+  "total": "30216.73",
+  "price": "27896.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A25",
+  "form": "Gmail",
+  "end": "correction · Check the listed items",
+  "reason": "The lines I read add up to $30,634.73, $418 more than the printed total of $30,216.73. One may be counted twice.",
+  "total": "30216.73",
+  "price": "27896.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A25",
+  "form": "Outlook",
+  "end": "correction · Check the listed items",
+  "reason": "The lines I read add up to $30,634.73, $418 more than the printed total of $30,216.73. One may be counted twice.",
+  "total": "30216.73",
+  "price": "27896.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A25",
+  "form": "iPhone",
+  "end": "correction · Check the listed items",
+  "reason": "The lines I read add up to $30,634.73, $418 more than the printed total of $30,216.73. One may be counted twice.",
+  "total": "30216.73",
+  "price": "27896.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A26",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "31372.42",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "The Sportage is $29,090.03 (that's the price if you finance it through us, paying cash it would be $1,500 more)."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A26",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "31372.42",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "$29,090.03 (that's the price if you finance it through us, paying cash"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A26",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "31372.42",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "The Sportage is $29,090.03 (that's the price if you finance it through us, paying cash it would be $1,500 more)."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A26",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "31372.42",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "The Sportage is $29,090.03 (that's the price if you finance it through us, paying cash it would be $1,500 more)."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A27",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36251.38",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A27",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36251.38",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A27",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36251.38",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A27",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "36251.38",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A28",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on a trade-in and dealer financing and special eligibility.",
+    "text": "Financing or Trade Required:** No, pay how you like / Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A29",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "One thing you should know, the selling price has our $500 military discount taken off already and that is only for people who qualify for it."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A29",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "correction · Check your figures · The worksheet leaves out $500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "One thing you should know, the selling price has our $500 military"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A29",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "One thing you should know, the selling price has our $500 military discount taken off already and that is only for people who qualify for it."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A29",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "One thing you should know, the selling price has our $500 military discount taken off already and that is only for people who qualify for it."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A30",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": "33366.54",
+  "after": "correction · Check your figures · The worksheet leaves out $36,459.45. Check what each amount covers and whether it’s required. These figures add up to $35,959.45, $500.00 below the written total.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing - No / Special eligibility - No, this price is open to anyone."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons - There are none."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A30",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": "33366.54",
+  "after": "correction · Check your figures · The worksheet leaves out $36,459.45. Check what each amount covers and whether it’s required. These figures add up to $35,959.45, $500.00 below the written total.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing - No / Special eligibility - No, this price is open to anyone."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons - There are none."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A30",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": "33366.54",
+  "after": "correction · Check your figures · The worksheet leaves out $36,459.45. Check what each amount covers and whether it’s required. These figures add up to $35,959.45, $500.00 below the written total.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing - No / Special eligibility - No, this price is open to anyone."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons - There are none."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A30",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing and special eligibility.",
+  "total": null,
+  "price": "33366.54",
+  "after": "correction · Check your figures · The worksheet leaves out $36,459.45. Check what each amount covers and whether it’s required. These figures add up to $35,959.45, $500.00 below the written total.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Does it require dealer financing - No / Special eligibility - No, this price is open to anyone."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons - There are none."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A31",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "30418.84",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A31",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "30418.84",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A31",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "30418.84",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A31",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "30418.84",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A32",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "> Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A33",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A33",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A33",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A33",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A34",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A34",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A34",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A34",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A35",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A35",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A35",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A35",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · Some figures are missing or conflict with the attached text. Check for repeated fees or multiple quotes.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A36",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "> and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "title 96.50"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> required add-ons,"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A37",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31761.43",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A37",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31761.43",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A37",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31761.43",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A37",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31761.43",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A38",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "153.25 tag & title"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "A38",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "153.25 tag & title"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A38",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "153.25 tag & title"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A38",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": "153.25 tag & title"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A39",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34744.50",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $34,045.00, $599.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "A39",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34744.50",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $34,045.00, $599.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A39",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34744.50",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $34,045.00, $599.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A39",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34744.50",
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $34,045.00, $599.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "A40",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing and special eligibility.",
+    "text": "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility. / N, when the price expires and whether it requires dealer financing, a trade-in or special eligibility."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Please itemize the selling price, dealer fees, required add-ons, sales tax, title and registration."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B01",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "29970.71",
+  "price": "29296.46",
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": ""
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B01",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "29970.71",
+  "price": "29296.46",
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": ""
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B01",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "29970.71",
+  "price": "29296.46",
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": ""
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B01",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "29970.71",
+  "price": "29296.46",
+  "after": "correction · Check your figures · Couldn't verify the Sales tax of $0.00 in the original text. Check that it has its own written amount or ask for an itemized quote.",
+  "asked": [
+   {
+    "code": "tax",
+    "ask": "Government charges are listed, but sales tax isn’t accounted for.",
+    "text": ""
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B02",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": "28825.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "What I mean by kind of - the selling price has a $1,000 loyalty rebate in it already and you only get that if you own a Kia now. / Dealer financing, trade-in or special eligibility required (yes or no): kind of, see below"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B02",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": "28825.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "What I mean by kind of - the selling price has a $1,000 loyalty rebate / Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B02",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": "28825.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "What I mean by kind of - the selling price has a $1,000 loyalty rebate in it already and you only get that if you own a Kia now. / Dealer financing, trade-in or special eligibility required (yes or no): kind of, see below"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B02",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31179.26",
+  "price": "28825.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "What I mean by kind of - the selling price has a $1,000 loyalty rebate in it already and you only get that if you own a Kia now. / Dealer financing, trade-in or special eligibility required (yes or no): kind of, see below"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B03",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "There's $1,000 of loyalty money already taken off in that selling price and you only get it if you're a Toyota owner and qualify. / > Dealer financing, trade-in or special eligibility required (yes or no):"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Required add-ons:"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B04",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "33587.57",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Doesn't matter if you finance or have a trade, same price."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B04",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "33587.57",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Doesn't matter if you finance or have a"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B04",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "33587.57",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Doesn't matter if you finance or have a trade, same price."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B04",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "33587.57",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Doesn't matter if you finance or have a trade, same price."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B05",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "30985.97",
+  "price": "27325.00",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Just so there's no surprises, that is the price when you finance through us."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons:"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B05",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "30985.97",
+  "price": "27325.00",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Just so there's no surprises, that is the price when you finance through"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons:"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B05",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "30985.97",
+  "price": "27325.00",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Just so there's no surprises, that is the price when you finance through us."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons:"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B05",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "30985.97",
+  "price": "27325.00",
+  "after": "correction · Check your figures · The worksheet leaves out $1,000.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Just so there's no surprises, that is the price when you finance through us."
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons:"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B06",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): no"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B06",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B06",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): no"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B06",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36859.57",
+  "price": "33602.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): no"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B07",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B08",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "27514.62",
+  "price": "25199.48",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B08",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": "25199.48",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B08",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "27514.62",
+  "price": "25199.48",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B08",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "27514.62",
+  "price": "25199.48",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B09",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "31186.42",
+  "price": "29117.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "This price is not tied to financing with us, a trade-in or any special program."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B09",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B09",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B09",
+  "form": "iPhone",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B10",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B10",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B10",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B10",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "23945.72",
+  "price": "22500.54",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B11",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on a trade-in and dealer financing and special eligibility.",
+    "text": "Trade-in required? / Dealer financing required? / > Dealer financing, trade-in or special eligibility required (yes or no):"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Required add-ons: / Required add-ons?"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B12",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35396.32",
+  "price": "31266.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B12",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": null,
+  "price": "31266.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B12",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35396.32",
+  "price": "31266.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B12",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "35396.32",
+  "price": "31266.94",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B13",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29894.82",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B13",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "29894.82",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B13",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29894.82",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B13",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "29894.82",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $29,394.82, a $500.00 difference.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B14",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31176.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B14",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31176.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B14",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31176.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B14",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31176.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B15",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B16",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B16",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · The worksheet leaves out $750.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B16",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B16",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B17",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29772.92",
+  "price": "27088.50",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B17",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29772.92",
+  "price": "27088.50",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B17",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29772.92",
+  "price": "27088.50",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B17",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29772.92",
+  "price": "27088.50",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B18",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36325.37",
+  "price": "33458.55",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): no"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons: nope"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B18",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36325.37",
+  "price": "33458.55",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no):"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons: nope"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B18",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36325.37",
+  "price": "33458.55",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): no"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons: nope"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B18",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "36325.37",
+  "price": "33458.55",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): no"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "Required add-ons: nope"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B19",
+  "form": "typed between the lines",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": null,
+  "price": null,
+  "after": "correction · Check your figures · Check the required add-ons. Your worksheet is missing $499.00 in this category.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "OK ON EMAIL BUT 5 MINUTES ON THE PHONE IS EASIER, 512-555-0164."
+   },
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B20",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on a trade-in.",
+  "total": null,
+  "price": "24535.08",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on a trade-in.",
+    "text": "Financing/trade required: no"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B20",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on a trade-in.",
+  "total": null,
+  "price": "24535.08",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on a trade-in.",
+    "text": "Financing/trade required: no"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B20",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on a trade-in.",
+  "total": null,
+  "price": "24535.08",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on a trade-in.",
+    "text": "Financing/trade required: no"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B20",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on a trade-in.",
+  "total": null,
+  "price": "24535.08",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on a trade-in.",
+    "text": "Financing/trade required: no"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B21",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": "30084.81",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B21",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": "30084.81",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B21",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": "30084.81",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B21",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34775.46",
+  "price": "30084.81",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B22",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": "23827.71",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Dealer financing: yes, this price is for customers who finance with us."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B22",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": "23827.71",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Dealer financing: yes, this price is for customers who finance with\nus."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B22",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": "23827.71",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Dealer financing: yes, this price is for customers who finance with us."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B22",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on dealer financing.",
+  "total": "26121.83",
+  "price": "23827.71",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on dealer financing.",
+    "text": "Dealer financing: yes, this price is for customers who finance with us."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B23",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B24",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "to finance with us or have a trade, and it isn't one of those prices where you have to be military or a recent grad to get it."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B24",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "prices where you have to be military or a recent grad to get it."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B24",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "to finance with us or have a trade, and it isn't one of those prices where you have to be military or a recent grad to get it."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B24",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "to finance with us or have a trade, and it isn't one of those prices where you have to be military or a recent grad to get it."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B25",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "30216.73",
+  "price": "27896.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B25",
+  "form": "Gmail",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B25",
+  "form": "Outlook",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B25",
+  "form": "iPhone",
+  "end": "hold · Check both versions",
+  "clicks": []
+ },
+ {
+  "id": "B26",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31372.42",
+  "price": "29090.03",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B26",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31372.42",
+  "price": "29090.03",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B26",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31372.42",
+  "price": "29090.03",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B26",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "Cash purchase terms are unclear.",
+  "total": "31372.42",
+  "price": "29090.03",
+  "after": "correction · Check your figures · The worksheet leaves out $1,500.00. Check what each amount covers and whether it’s required.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B27",
+  "form": "typed between the lines",
+  "end": "withdrawn · This offer may be gone",
+  "reason": "Check the dealer’s words. If this car sold or the price was withdrawn, end contact and retire the price.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "unconfirmed",
+    "ask": "This may be a request, a declined price or an offer awaiting approval. Get a current written offer on its own.",
+    "text": "It was sold this morning before I got to your email."
+   },
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Required add-ons: / Required add-ons: I have none on the worksheet"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B28",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "34992.78",
+  "price": "31908.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B28",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "34992.78",
+  "price": "31908.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B28",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "34992.78",
+  "price": "31908.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B28",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "34992.78",
+  "price": "31908.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B29",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): Yes."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B29",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B29",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): Yes."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B29",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "29474.28",
+  "price": "26844.90",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): Yes."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B30",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "36459.45",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $35,959.45, a $500.00 difference.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B30",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "36459.45",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $35,959.45, a $500.00 difference.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B30",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "36459.45",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $35,959.45, a $500.00 difference.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B30",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "36459.45",
+  "price": null,
+  "after": "correction · Check your figures · Line items add up to $35,959.45, a $500.00 difference.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B31",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Required add-ons:"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B32",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "27963.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "What's a good cell number for you?"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B32",
+  "form": "Gmail",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "27963.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "What's a good cell number for you?"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B32",
+  "form": "Outlook",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "27963.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "What's a good cell number for you?"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B32",
+  "form": "iPhone",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "27963.29",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "What's a good cell number for you?"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B33",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34489.58",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B33",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34489.58",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B33",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34489.58",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B33",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "34489.58",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B34",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "25268.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B34",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "25268.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B34",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "25268.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B34",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": "25268.90",
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B35",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B36",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": []
+ },
+ {
+  "id": "B36",
+  "form": "Gmail",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B36",
+  "form": "Outlook",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B36",
+  "form": "iPhone",
+  "end": "clarify · A few details are missing",
+  "reason": "The text mentions a deadline. Confirm the date and enter it under Valid through.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B37",
+  "form": "plain text, nothing quoted",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31761.43",
+  "price": "27695.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B37",
+  "form": "Gmail",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31761.43",
+  "price": "27695.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no):"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B37",
+  "form": "Outlook",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31761.43",
+  "price": "27695.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B37",
+  "form": "iPhone",
+  "end": "clarify · This price has conditions",
+  "reason": "This price depends on special eligibility.",
+  "total": "31761.43",
+  "price": "27695.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Dealer financing, trade-in or special eligibility required (yes or no): No"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B38",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If it works for you, reply with the full name and address for the title and I will start the paperwork, so you are not sitting here for two hours."
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Financing, trade-in, special eligibility: no, none of these needed"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B38",
+  "form": "Gmail",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If it works for you, reply with the full name and address for the title"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Financing, trade-in, special eligibility: no, none of these needed"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B38",
+  "form": "Outlook",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If it works for you, reply with the full name and address for the title and I will start the paperwork, so you are not sitting here for two hours."
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Financing, trade-in, special eligibility: no, none of these needed"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B38",
+  "form": "iPhone",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "31556.97",
+  "price": "29050.27",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If it works for you, reply with the full name and address for the title and I will start the paperwork, so you are not sitting here for two hours."
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "Financing, trade-in, special eligibility: no, none of these needed"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B39",
+  "form": "typed between the lines",
+  "end": "clarify · Separate the latest reply",
+  "reason": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+  "total": null,
+  "price": null,
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "history",
+    "ask": "This looks like an email thread. Check one current reply so old prices and fees stay separate.",
+    "text": "On Tue, Dec 29, 2026 at 10:12 AM Driver <driver@shopping.example> wrote:"
+   },
+   {
+    "code": "partial_total",
+    "ask": "The fine print may exclude taxes, fees or other required costs.",
+    "text": "$0.00 (we don't collect it on this one, you pay the tax yourself when you register the car)"
+   },
+   {
+    "code": "conditional",
+    "ask": "This price depends on special eligibility.",
+    "text": "> Dealer financing, trade-in or special eligibility required (yes or no):"
+   },
+   {
+    "code": "products",
+    "ask": "Required extras need clarification.",
+    "text": "> Required add-ons:"
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B40",
+  "form": "plain text, nothing quoted",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "36265.42",
+  "price": "32907.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If the numbers look good to you I can take a small deposit to hold it and we can do most of the paperwork ahead of time so you are not sitting here all afternoon."
+   }
+  ],
+  "clicks": []
+ },
+ {
+  "id": "B40",
+  "form": "Gmail",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "36265.42",
+  "price": "32907.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If the numbers look good to you I can take a small deposit to hold it"
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B40",
+  "form": "Outlook",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "36265.42",
+  "price": "32907.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If the numbers look good to you I can take a small deposit to hold it and we can do most of the paperwork ahead of time so you are not sitting here all afternoon."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ },
+ {
+  "id": "B40",
+  "form": "iPhone",
+  "end": "hold · Your decision is needed",
+  "reason": "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.",
+  "total": "36265.42",
+  "price": "32907.00",
+  "after": "review · Ready for your review · The figures you entered match the cash total. Check the vehicle, ZIP and terms before comparing.",
+  "asked": [
+   {
+    "code": "commitment",
+    "ask": "The dealer may ask for money, personal details or a commitment. Is the price still valid without it?",
+    "text": "If the numbers look good to you I can take a small deposit to hold it and we can do most of the paperwork ahead of time so you are not sitting here all afternoon."
+   }
+  ],
+  "clicks": [
+   "Check only the top reply"
+  ]
+ }
+]

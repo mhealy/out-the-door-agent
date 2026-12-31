@@ -1,0 +1,32 @@
+diff --git a/frontend/src/shopping/review.ts b/frontend/src/shopping/review.ts
+index 9d326ed..1b2a217 100644
+--- a/frontend/src/shopping/review.ts
++++ b/frontend/src/shopping/review.ts
+@@ -145,6 +145,13 @@ export function omissionNotice(reading: Reading) {
+     ". Check the original reply and confirm the purchase conditions again.";
+ }
+ 
++// "Tempe, AZ | ZIP: 85281" on a line of its own, not a sentence about tax, a price or a registration.
++function ownAddress(text: string, at: number) {
++  const line = text.slice(text.lastIndexOf("\n", at) + 1, at);
++  return /\b[A-Z]{2}[\s,|]*$/.test(line) &&
++    !/\b(?:tax|regist|titl|licen|fees?\b|pric|total|quot|calculat|valid|resident|for\b|based|in\b|on\b|to\b)/i.test(line);
++}
++
+ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   const mail = pending(thread);
+   const box = mailbox(plan);
+@@ -203,8 +210,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
+   if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
+     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
+   }
+-  if ([...quote.source.matchAll(registration)]
+-    .some((m) => m[1] !== box.zip)) {
++  // "Tempe, AZ, ZIP: 85281" under a quote for the buyer's ZIP is the dealer's own address.
++  const places = [...quote.source.matchAll(registration)];
++  const confirmed = places.some((m) => m[1] === box.zip);
++  if (places.some((m) => m[1] !== box.zip &&
++    !(confirmed && ownAddress(quote.source, m.index)))) {
+     return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.");
+   }
+   if (codes.includes("split_amount")) return hold("Check the original amount", mail.fileReview

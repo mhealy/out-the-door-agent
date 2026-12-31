@@ -1,0 +1,91 @@
+diff --git a/backend/app/services/quote_arithmetic.py b/backend/app/services/quote_arithmetic.py
+index e7eb6dd..b222cf4 100644
+--- a/backend/app/services/quote_arithmetic.py
++++ b/backend/app/services/quote_arithmetic.py
+@@ -108,6 +108,12 @@ _HAS_AMOUNT = re.compile(
+ )
+ 
+ 
++_PLACE = re.compile(
++    r"(?:(?:sales )?tax(?:es)? and )?registration (?:zip(?: code)?|(?:in|for)(?: zip(?: code)?)?)[ :]+\d{5}\.?",
++    re.IGNORECASE,
++)
++
++
+ def _kind(label: str, negative: bool):
+     if (
+         _DISCOUNT.fullmatch(label)
+@@ -222,11 +228,21 @@ def printed_role(text: str, start: int) -> str | None:
+         return "claimed_otd"
+     if _PARTIAL.fullmatch(label):
+         return "partial"
++    # "Good through January 8" is a date, whatever the line says before it.
++    if _MONTH_END.search(raw.rstrip()) and _DAY_NEXT.match(text, start):
++        return None
+     if _possible_fee(raw):
+         return "charge"
+     return None
+ 
+ 
++_MONTH_END = re.compile(
++    r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
++    r"sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?$"
++)
++_DAY_NEXT = re.compile(r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?(?![\d$]|[.,]\d)")
++
++
+ def _possible_fee(label: str) -> bool:
+     """A stand-alone fee row without a currency sign still merits review.
+ 
+@@ -427,6 +443,9 @@ def _metadata(text: str) -> bool:
+             _HAS_AMOUNT.search(without_contact)
+             or _CHARGE.search(without_contact.casefold())
+         )
++    # A line that only says where the car is registered is not a charge.
++    if _PLACE.fullmatch(text):
++        return True
+     if _HAS_AMOUNT.search(text) or _CHARGE.search(text.casefold()):
+         return False
+     if _STOCK_HEADER.fullmatch(text) or _ODOMETER_HEADER.fullmatch(text):
+diff --git a/backend/app/services/quote_labels.py b/backend/app/services/quote_labels.py
+index 5d36162..a4bd6e9 100644
+--- a/backend/app/services/quote_labels.py
++++ b/backend/app/services/quote_labels.py
+@@ -292,6 +292,18 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+         ):
+             return excluded
+         prefix = before.normal[: match.start()]
++        # "Registration for 85004" names a place, not a fee of $85,004.
++        if kind in _FEES and re.fullmatch(r"\d{5}", token[0]) and re.search(
++            r"\b(?:registration|tax(?:es)?|title)\b[a-z ,&]{0,30} (?:in|for)$", before.normal.rstrip(), re.IGNORECASE
++        ):
++            return excluded
++        if kind in _FEES:
++            # "$185 title and plates" is a finished row. The amount on the next
++            # line starts its own row and is not the plate fee.
++            named = left + before.original_at(match.start())
++            row = text[text.rfind("\n", 0, named) + 1 : named]
++            if "\n" in text[named:start] and re.match(r"\s*(?:\$\s?\d[\d,]*(?:\.\d\d)?|\d{1,3}(?:,\d{3})+(?:\.\d\d)?|\d{2,6}\.\d\d|\d{3,6})\s(?!\s*%)", row):
++                continue
+         if match["name"].casefold() == "delivery" and _PAYMENT_TIMING.search(prefix):
+             return excluded
+         if match["name"].casefold() == "cash price" and _TOTAL_QUALIFIER.search(prefix):
+@@ -299,6 +311,18 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+             # price, and only the buyer can confirm it covers all costs.
+             return Label("unlabeled", "", start, end)
+         edge = left + before.original_at(match.start())
++        # "30,500 out the door for 85004" and "out the door for 85004: $30,500"
++        # name a place. A bare ZIP is not the total when an amount stands beside it.
++        if (
++            kind == "claimed_otd"
++            and re.fullmatch(r"\d{5}", token[0])
++            and before.normal.rstrip().endswith(" for")
++            and (
++                re.search(r"(?<![\w-])\$?(?:\d{1,3},\d{3}|\d{5})(?:\.\d\d)?[ \t]*(?:cash[ \t]*)?$", text[text.rfind("\n", 0, edge + 1) + 1 : edge])
++                or re.match(r"[ \t]*(?:(?:[:=]|is|would be|will be|comes to)\s*|[,-]?[ \t]*)\$?(?:\d{1,3},\d{3}|\d{5})\b", after)
++            )
++        ):
++            return excluded
+         if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
+             return Label("unlabeled", "", start, end)
+         if kind in _FEES:

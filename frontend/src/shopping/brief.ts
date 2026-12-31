@@ -77,7 +77,7 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     detail: "Check the original car in My garage before using these messages." };
   if (uncheckedMail(box)) return { focus: "check", action: "Check remaining mail",
     detail: "Finish checking the original mailbox before relying on this price." };
-  if (otherConversation(box, thread)) return { focus: "check", action: "Check stock number",
+  if (otherConversation(plan, thread)) return { focus: "check", action: "Check stock number",
     detail: "A different dealer’s message mentions this car. Verify both conversations." };
   if (concerns(box, thread).length) return { focus: "check", action: "Review held mail",
     detail: "Verify the sender and message independently before relying on this offer." };

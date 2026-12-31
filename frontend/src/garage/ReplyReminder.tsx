@@ -1,7 +1,7 @@
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
-import { referenceKey } from "./vehicleReference";
-import { holdPrice, pendingReference, uncheckedMail } from "../shopping/schema";
+import { noticesFor } from "../shopping/priceHolds";
+import { holdPrice, uncheckedMail } from "../shopping/schema";
 import { portable } from "./edition";
 import { useAction } from "./actions";
 import { clearReminder } from "./pendingReplies";
@@ -24,8 +24,7 @@ export default function ReplyReminder() {
   if (holdPrice(plan, id)) {
     const contact = plan.shopping?.threads.find((thread) => thread.listingId === id);
     const withdrawn = contact?.withdrawn;
-    const reference = referenceKey(entry.offer.reference);
-    const source = contact || plan.shopping?.threads.find((thread) => pendingReference(thread, reference));
+    const source = contact || noticesFor(plan, id).find((item) => !item.reviewed)?.source;
     return <section className="reply-reminder" aria-label="Shopping inbox update">
       <Inbox size={24}/>
       <div>

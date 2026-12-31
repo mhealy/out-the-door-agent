@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { retainPriceChecks } from "../shopping/priceHolds";
 import { shoppingSchema } from "../shopping/schema";
 
 export const amountSchema = z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/);
@@ -182,7 +183,7 @@ export const archivedSchema = z.object({
 });
 export type Archived = z.infer<typeof archivedSchema>;
 
-export const planSchema = z.object({
+const storedPlan = z.object({
   shopping: shoppingSchema.optional(),
   id: z.uuid(),
   revision: z.number().int().nonnegative(),
@@ -201,7 +202,8 @@ export const planSchema = z.object({
   return new Set(all.map((v) => v.offer.id)).size === all.length && new Set(options).size === options.length;
 }, "Duplicate offer IDs");
 
-export type Plan = z.infer<typeof planSchema>;
+export type Plan = z.infer<typeof storedPlan>;
+export const planSchema = storedPlan.overwrite(retainPriceChecks);
 export type Listing = z.infer<typeof listingSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
 export type Charge = Quote["charges"][number];

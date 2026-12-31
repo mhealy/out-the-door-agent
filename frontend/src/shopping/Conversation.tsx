@@ -24,6 +24,7 @@ import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { quotedHold } from "./replyHistory";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
+import { PriceNotices, SavedTerms } from "./PriceNotices";
 import { PriceReview } from "./PriceReview";
 import { aiPreview, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
 import { otherConversation, uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
@@ -231,8 +232,9 @@ export function Conversation(props: Props) {
   const timing = ready ? props.summary.timing.get(id) : undefined;
   const needsCheck = uncheckedMail(box);
   const held = concerns(box, thread).length > 0;
-  const source = otherConversation(box, thread);
+  const source = otherConversation(plan, thread);
   const affected = otherPrices(plan, thread);
+  const included = mail ? otherPrices(plan, thread, mail).map((item) => item.listingId) : [];
   const linked = source && <button disabled={props.busy || busy} className="btn ghost" onClick={() => props.visit(source.listingId)}>
     Check reply from {source.dealer}<ArrowRight/>
   </button>;
@@ -283,6 +285,7 @@ export function Conversation(props: Props) {
     </header>
     {locked && <div className="mail-warning">Mail is locked. <button className="text-btn" onClick={props.unlock}>Unlock inbox</button></div>}
     {unresolved(thread) && <VerifySubmission {...props}/>}
+    {current && !thread.withdrawn && <PriceNotices key={plan.revision} plan={plan} car={current} save={save} disabled={wait}/>}
     {alsoOnHold}
     {failed && <div className="mail-warning">The server didn’t submit this message. Check the account and recipient before preparing a new draft.</div>}
     {cancelled && !thread.closed && <div className="mail-warning">
@@ -418,16 +421,20 @@ export function Conversation(props: Props) {
     {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
     {modal === "aside" && mail && <Modal title="Set this reply aside?" eyebrow={thread.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">
-        {alsoOnHold}
+        {plan.listings.filter((car) => included.includes(car.offer.id)).map((car) =>
+          <SavedTerms key={car.offer.id} car={car}/>)}
         <p>Only continue if this message doesn’t change the car, price, availability or conditions. The saved price may return to the ranking.</p>
         <Original mail={mail}/>
         {error && <Alert>{error}</Alert>}
       </div>
       <footer className="modal-actions">
         <button disabled={busy} className="btn ghost" onClick={close}>Back</button>
-        <button disabled={busy} className="btn primary" onClick={() => void run(async () => {
+        {!!included.length && <button disabled={busy} className="btn ghost" onClick={() => void run(async () => {
           await save(markAside(plan, id, mail.id)); close();
-        })}>{alsoOnHold ? "No changes to these offers" : "No change to the offer"}</button>
+        })}>No change to {thread.reference} only</button>}
+        <button disabled={busy} className="btn primary" onClick={() => void run(async () => {
+          await save(markAside(plan, id, mail.id, included)); close();
+        })}>{included.length ? "No changes to these offers" : "No change to the offer"}</button>
       </footer>
     </Modal>}
   </article>;

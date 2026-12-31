@@ -196,7 +196,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const issues = check.issues.filter((item) => item.code !== "review");
   const codes = issues.map(({ code }) => code);
   const ids = mentionedReferences(quote.source);
-  const other = otherConversation(box, thread);
+  const other = otherConversation(plan, thread);
   if (other) return hold("Check the stock number",
     "A reply from " + other.dealer + " mentions this car. Check both conversations before continuing.");
   if (ids.some((id) => id !== key) || (reading.reference && referenceKey(reading.reference) !== key)) {

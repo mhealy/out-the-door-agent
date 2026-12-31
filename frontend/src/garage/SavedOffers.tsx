@@ -1,5 +1,6 @@
 import { ChevronDown, Download, RefreshCw } from "lucide-react";
 
+import { holdPrice } from "../shopping/schema";
 import { backup, download } from "./library";
 import { activeOption } from "./paymentOptions";
 import { PrivateReplies } from "./PrivateReplies";
@@ -90,10 +91,16 @@ export function SavedOffers({ plan, retry, loading }: { plan: Plan; retry: () =>
         <Download/>Download backup
       </button>
     </div>
-    {plan.listings.map((item) => <details key={item.offer.id} className="card disclosure">
-      <summary><span>{item.dealer}</span><ChevronDown size={18} /></summary>
-      <div className="stack"><SavedDetails item={item}/></div>
-    </details>)}
+    {plan.listings.map((item) => {
+      const held = holdPrice(plan, item.offer.id) || item.checkLatest;
+      return <details key={item.offer.id} className="card disclosure">
+        <summary><span>{item.dealer}</span>{held && <b>Price on hold</b>}<ChevronDown size={18}/></summary>
+        <div className="stack">
+          {held && <Alert>Saved terms are for reference only. Check the latest dealer reply before relying on this price.</Alert>}
+          <SavedDetails item={item} paused={held}/>
+        </div>
+      </details>;
+    })}
     {plan.archive?.map(({ listing, reason }) => <details key={listing.offer.id} className="card disclosure screen-only">
       <summary>{listing.dealer} · Archived · {archiveReasons[reason]}<ChevronDown size={18}/></summary>
       <div className="stack"><SavedDetails item={listing} paused/></div>

@@ -635,7 +635,8 @@ it("keeps both prices out of the brief when a known dealer reports the other sto
   const fresh = reading(east, latest(east)!);
   expect(decide(sent, east, fresh).kind).toBe("hold");
   expect(() => keepPrice(sent, east.listingId, fresh)).toThrow();
-  const cleared = markAside(sent, thread.listingId, mail.id);
+  expect(holdPrice(markAside(sent, thread.listingId, mail.id), other.listingId)).toBe(true);
+  const cleared = markAside(sent, thread.listingId, mail.id, [other.listingId]);
   expect(decide(cleared, getThread(cleared, east.listingId), fresh).kind).toBe("review");
 });
 
@@ -860,4 +861,21 @@ it("allows the buyer to inspect only a clearly separated top reply without dropp
   ]) {
     expect(newestSection("Stock HW402\n" + changed + "\n> Please quote")).toBeNull();
   }
+});
+
+it("accepting the latest terms for one car cannot answer a sale notice for another", () => {
+  const { plan, thread, mail } = exercise();
+  const id = thread.listingId;
+  const other = plan.shopping!.threads[1];
+  const first = { ...mail, id: crypto.randomUUID(), body: "Stock " + other.reference + " has sold.",
+    messageId: "<sold@dealer.example>", receivedAt: now() };
+  const second = { ...mail, id: crypto.randomUUID(), messageId: "<next@dealer.example>", receivedAt: now() };
+  const next = capture(plan, [first, second]).plan;
+  expect(holdPrice(next, other.listingId)).toBe(true);
+  const checked = checkEarlier(next, id, [second.id, first.id, mail.id]);
+  const accepted = keepPrice(checked, id, reading(getThread(checked, id), second));
+  expect(holdPrice(accepted, id)).toBe(false);
+  expect(holdPrice(accepted, other.listingId)).toBe(true);
+  expect(holdPrice(readBackup(backup(accepted)), other.listingId)).toBe(true);
+  expect(getThread(accepted, other.listingId)).toEqual(other);
 });

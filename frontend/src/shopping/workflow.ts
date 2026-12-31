@@ -1,3 +1,4 @@
+import { noticesFor, retainPriceChecks } from "./priceHolds";
 import { separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
 import { quotedHold, submitted } from "./replyHistory";
@@ -6,7 +7,7 @@ import { pastedReply } from "../garage/incoming";
 import { referenceKey } from "../garage/vehicleReference";
 import { hasQuotePrice, planSchema, type Listing, type Plan } from "../garage/model";
 import {
-  addressSchema, controlText, draftSchema, incomingSchema, mailReferences, mentionsOtherCar, otherConversation,
+  addressSchema, controlText, draftSchema, incomingSchema, mailReferences, otherConversation,
   referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
 } from "./schema";
@@ -190,6 +191,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
   let added = 0, duplicates = 0, held = 0;
   for (const item of incoming) {
     const mail = incomingSchema.parse({ ...item, decision: "pending" });
+    delete mail.priceChecks;
     delete mail.matchedAt;
     delete mail.confirmationOf;
     delete mail.earlierCheckedAt;
@@ -214,7 +216,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
   if (!shoppingSchema.safeParse(box).success) {
     throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
   }
-  return { plan: { ...plan, shopping: box }, added, duplicates, held };
+  return { plan: retainPriceChecks({ ...plan, shopping: box }), added, duplicates, held };
 }
 
 // A handoff is a manual filing decision only. Never learn an address from
@@ -297,7 +299,8 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
     throw new Error("The combined reply and attachment text exceeds 20,000 characters. Nothing was saved.");
   }
   const fileReview = { at: now(), text, ...(parts && { lengths: parts.map((part) => part.length) }) };
-  const next = { ...mail, fileReview, earlierCheckedAt: undefined };
+  const next = { ...mail, fileReview, earlierCheckedAt: undefined,
+    priceChecks: mail.priceChecks?.map((item) => ({ ...item, reviewed: false })) };
   const optedOut = requestsStop(next);
   // A reviewed file cannot open another route or buy another round of mail.
   return changeThread(plan, id, {
@@ -312,11 +315,31 @@ export function dismissHeld(plan: Plan, id: string) {
     entry.message.id === id ? { ...entry, dismissed: true } : entry) });
 }
 
-export function markAside(plan: Plan, id: string, source: string) {
+// Only the buyer's decision for this exact car and message can clear its
+// notice. This changes neither the filing decision nor either recipient.
+export function checkPriceNotice(plan: Plan, id: string, mailId: string, reviewed: boolean) {
+  const notice = noticesFor(plan, id).find((item) => item.mail.id === mailId);
+  if (!notice || notice.reviewed === reviewed || !plan.listings.some((car) => car.offer.id === id)) {
+    throw new Error("Reopen the car and check its latest updates.");
+  }
+  const { source, mail } = notice;
+  return changeThread(plan, source.listingId, {
+    messages: source.messages.map((item) => item !== mail ? item : { ...item,
+      priceChecks: [...(item.priceChecks ?? []).filter((check) => check.listingId !== id), { listingId: id, reviewed }] }),
+  });
+}
+
+export function markAside(plan: Plan, id: string, source: string, checked: string[] = []) {
   const thread = getThread(plan, id);
-  if (pending(thread)?.id !== source) throw new Error("Check the latest reply first.");
+  const mail = pending(thread);
+  if (!mail || mail.id !== source ||
+    checked.some((other) => !otherPrices(plan, thread, mail).some((item) => item.listingId === other))) {
+    throw new Error("Check the latest reply first.");
+  }
   return changeThread(plan, id, {
-    messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "ignored" } : item),
+    messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "ignored",
+      priceChecks: item.priceChecks?.map((check) => checked.includes(check.listingId)
+        ? { ...check, reviewed: true } : check) } : item),
     ...retireDraft(thread),
   });
 }
@@ -382,11 +405,11 @@ export function unlinkedMentions(plan: Plan, messages: IncomingMail[]): Affected
   });
 }
 
-export function otherPrices(plan: Plan, thread: Thread): AffectedCar[] {
-  return [
-    ...mailbox(plan).threads.filter((item) => mentionsOtherCar(thread, item)),
-    ...unlinkedMentions(plan, pendingReplies(thread)),
-  ];
+export function otherPrices(plan: Plan, thread: Thread, mail?: IncomingMail): AffectedCar[] {
+  const ids = new Set((mail ? [mail] : thread.messages).flatMap((item) =>
+    item.priceChecks?.filter((check) => !check.reviewed).map((check) => check.listingId) ?? []));
+  return plan.listings.filter((car) => ids.has(car.offer.id)).map(({ offer, dealer }) =>
+    ({ listingId: offer.id, dealer, reference: referenceKey(offer.reference) }));
 }
 
 export function sendBlock(plan: Plan, thread: Thread) {
@@ -398,7 +421,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (unresolved(thread)) return "Check whether your previous message went out before writing again.";
   if (concerns(box, thread).length) return "Review the held mail first.";
   if (box.more) return "Check the rest of your mail before replying.";
-  const other = otherConversation(box, thread);
+  const other = otherConversation(plan, thread);
   if (other) return "Check the reference to this car in the reply from " + other.dealer + ".";
   if (otherPrices(plan, thread).length) return "Check the other stock number in this conversation.";
   const incoming = pending(thread);

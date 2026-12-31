@@ -21,7 +21,7 @@ export type Recovery = { candidate: Plan | null; file: string | null };
 let connection: Promise<IDBPDatabase<GarageDB>> | undefined;
 // A client that can't read a newer backup must not rewrite its fields in a
 // shared garage either. Upgrading closes older writers without moving records.
-const backupVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
+const backupVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 const garageVersion = Math.max(...backupVersions);
 
 function openGarage() {
@@ -123,7 +123,8 @@ export async function forget(plan: Plan) {
   try { localStorage.removeItem(backupCheckKey(plan.id)); } catch { /* Storage is disabled. */ }
 }
 
-export function backup(plan: Plan) {
+export function backup(original: Plan) {
+  const plan = planSchema.parse(original);
   // Older releases cannot round-trip the archive or correspondence. Don't let a downgrade
   // appear to restore a complete purchase while silently dropping it.
   const items = [...plan.listings, ...(plan.archive ?? []).map((row) => row.listing)];
@@ -133,12 +134,13 @@ export function backup(plan: Plan) {
     plan.scenarios.some((scenario) => scenario.pairId);
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
-  const version: typeof backupVersions[number] = protectedMail ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
+  const checks = plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length));
+  const version: typeof backupVersions[number] = checks ? 12 : protectedMail ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :
     plan.archive?.length ? 3 : items.some((item) => item.draft || item.messages?.length) ? 2 : 1;
   return JSON.stringify({
-    format: "out-the-door", version, plan: planSchema.parse(plan),
+    format: "out-the-door", version, plan,
   }, null, 2);
 }
 

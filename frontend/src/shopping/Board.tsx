@@ -24,6 +24,7 @@ import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
 import { type Command, type PrivateMailbox, type Save, checkBatches, MailError, maxBatches, withControls } from "./connector";
 import { Shortlist } from "./ContactList";
 import { AddressEdit } from "./AddressEdit";
+import { PriceNotices } from "./PriceNotices";
 import { Conversation } from "./Conversation";
 import type { FileBatch } from "./documents";
 import { useMailTask } from "./tasks";
@@ -294,6 +295,8 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       <span><CircleAlert size={17}/> {held.length === 1 ? "One message needs a closer look." : held.length + " messages need a closer look."}</span>
       <button className="btn ghost" disabled={busy} onClick={() => present("held")}>Review held mail</button>
     </div>}
+    {plan.listings.filter((car) => !threads.some((t) => matchingCar(plan, t) === car)).map((car) =>
+      <PriceNotices key={car.offer.id + plan.revision} plan={plan} car={car} save={save} disabled={busy}/>)}
     {!!error && !panel && <Alert>{error}</Alert>}
     {busy && !panel && (progress ? <div className="button-line">
       <span role="status" className="hint">{progress.stopping ? "Finishing this batch…" :

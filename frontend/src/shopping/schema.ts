@@ -1,9 +1,6 @@
 import { z } from "zod";
-import type { Plan } from "../garage/model";
 import { fileSections, separatePrices } from "./fileSections";
 import { coverText } from "./versions";
-import { unverifiedHistory } from "./replyHistory";
-import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
 
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
 const domain = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
@@ -54,6 +51,10 @@ export const incomingSchema = z.object({
     text: z.string().max(20_000), at: z.iso.datetime(),
     lengths: z.array(z.number().int().min(0).max(20_000)).min(2).max(200).optional(),
   }).optional(),
+  // Reviews of *other* cars are independent of the source conversation.
+  priceChecks: z.array(z.object({
+    listingId: z.string().regex(/^[\w-]{1,64}$/), reviewed: z.boolean(),
+  })).max(50).refine((items) => new Set(items.map((item) => item.listingId)).size === items.length).optional(),
   decision: z.enum(["pending", "applied", "ignored", "superseded", "withdrawn"]),
 });
 const heldSchema = z.object({
@@ -130,63 +131,4 @@ export type Outgoing = z.infer<typeof outgoing>;
 export type Held = z.infer<typeof heldSchema>;
 export type Draft = z.infer<typeof draftSchema>;
 
-export function uncheckedMail(box: Shopping) {
-  return !!box.more || ((box.mode === "connected" || box.mode === "copy") && !box.cursor);
-}
-
-// A stock number is grounds to pause for review, never permission to file
-// or send. Cache one scan per immutable message, not per saved vehicle.
-const references = new WeakMap<IncomingMail, string[]>();
-
-export function mailReferences(message: IncomingMail) {
-  const cached = references.get(message);
-  if (cached) return cached;
-  const refs = mentionedReferences([message.subject, message.body, message.alternative, message.fileReview?.text].join("\n"));
-  references.set(message, refs);
-  return refs;
-}
-
-export function relatedMail(message: IncomingMail, thread: Thread) {
-  const address = thread.recipient.toLowerCase();
-  return message.sender.toLowerCase() === address || message.replyTo?.toLowerCase() === address ||
-    !!message.inReplyTo && thread.outgoing.some((sent) => sent.messageId === message.inReplyTo) ||
-    mailReferences(message).includes(thread.reference);
-}
-
-// A known address identifies a conversation, not every stock named in it.
-// Keep the message with its sender. Another price is held only for a
-// different, explicitly labeled reference while that reply is outstanding.
-export function mentionsOtherCar(source: Thread, other: Thread) {
-  return source.reference !== other.reference && pendingReference(source, other.reference);
-}
-
-export function pendingReference(thread: Thread, reference: string) {
-  return !!reference && thread.messages.some((mail) =>
-    mail.decision === "pending" && mailReferences(mail).includes(reference));
-}
-
-export function otherConversation(box: Shopping, thread: Thread) {
-  return box.threads.find((source) => mentionsOtherCar(source, thread));
-}
-
-export function holdPrice(plan: Plan, id: string) {
-  const box = plan.shopping;
-  if (!box) return false;
-  const thread = box.threads.find((item) => item.listingId === id);
-  // The garage can hold written quotes before any contact is entered.
-  // Never turn a matching stock number into an address or a filed reply.
-  if (!thread) {
-    const car = plan.listings.find((item) => item.offer.id === id) ??
-      plan.archive?.find((item) => item.listing.offer.id === id)?.listing;
-    if (!car?.offer.quote) return false;
-    const reference = referenceKey(car.offer.reference);
-    return uncheckedMail(box) || box.threads.some((source) => pendingReference(source, reference)) ||
-      box.held.some(({ message, dismissed, reason }) => !dismissed &&
-        (reason === "unreadable" || mailReferences(message).includes(reference)));
-  }
-  const active = thread.messages.find((item) => item.decision !== "ignored");
-  return uncheckedMail(box) || !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
-    active?.decision === "applied" && unverifiedHistory(active, thread, box.address) ||
-    !!otherConversation(box, thread) ||
-    box.held.some(({ message, dismissed, reason }) => !dismissed && (reason === "unreadable" || relatedMail(message, thread)));
-}
+export { holdPrice, mailReferences, otherConversation, relatedMail, uncheckedMail } from "./priceHolds";

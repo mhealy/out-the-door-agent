@@ -1,4 +1,5 @@
-import { holdPrice, mailReferences, pendingReference, relatedMail } from "../shopping/schema";
+import { noticesFor } from "../shopping/priceHolds";
+import { holdPrice, mailReferences, relatedMail } from "../shopping/schema";
 import { referenceKey } from "./vehicleReference";
 import { offerLimit, type ArchiveReason, type Listing, type Plan } from "./model";
 
@@ -35,7 +36,7 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     const lost = holdPrice(original, id) && (!holdPrice(copy, id) ||
       dropped.some(({ message, reason }) => reason === "unreadable" ||
         (thread ? relatedMail(message, thread) : mailReferences(message).includes(reference))) ||
-      removed.some((source) => (!thread || source.reference !== reference) && pendingReference(source, reference)));
+      noticesFor(original, id).some(({ source, reviewed }) => !reviewed && removed.includes(source)));
     const recheckQuote = lost || (omitted && quote && !quote.source.trim());
     const recheckLoan = omitted && option && !option.quote.source.trim();
     if (!recheckQuote && !recheckLoan) return item;

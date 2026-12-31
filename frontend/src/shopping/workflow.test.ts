@@ -77,7 +77,8 @@ it("checks unreadable messages and exact stock references for a car with no emai
     } else {
       expect(sendBlock(batch.plan, thread(batch.plan))).toMatch(/stock number/);
       expect(() => send(batch.plan)).toThrow(/stock number/);
-      expect(holdPrice(markAside(batch.plan, "west", mail.id), "east")).toBe(false);
+      expect(holdPrice(markAside(batch.plan, "west", mail.id), "east")).toBe(true);
+      expect(holdPrice(markAside(batch.plan, "west", mail.id, ["east"]), "east")).toBe(false);
       const removed = removeOffer(batch.plan, "west");
       expect(removed.listings[0].offer.quote?.reviewed).toBe(false);
       expect(removed.listings[1].offer.quote?.reviewed).toBe(true);
@@ -353,7 +354,8 @@ it("holds prices until the last mailbox batch and clearance of any unreadable it
       expect(getThread(plan, "east").recipient).toBe("east@dealer.example");
       expect(holdPrice(readBackup(backup(plan)), "east")).toBe(true);
       expect(removeOffer(plan, "west").listings[0].offer.quote?.reviewed).toBe(false);
-      expect(holdPrice(markAside(plan, "west", mail.id), "east")).toBe(false);
+      expect(holdPrice(markAside(plan, "west", mail.id), "east")).toBe(true);
+      expect(holdPrice(markAside(plan, "west", mail.id, ["east"]), "east")).toBe(false);
     }
     // A partial reference, a different unrelated code or the same stock
     // number used by two dealers is not evidence of a mix-up.

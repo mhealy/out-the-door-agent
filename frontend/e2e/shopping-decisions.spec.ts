@@ -1375,3 +1375,83 @@ test("checking multiple replies surfaces the next human decision without opening
   expect(checks).toHaveLength(2);
   expect(checks.join(" ")).not.toMatch(/XX99|openai/i);
 });
+
+test("a retired conversation keeps the other price paused until a separate reversible decision", async ({ page }) => {
+  await twoReviewedOffers(page);
+  await paste(page, "Stock QT-170 sold yesterday. Please call before coming in.");
+  await paste(page, "Sorry, stock QT-17 sold too.");
+  await click(page, "Retire offer");
+  await click(page, "Retire and stop");
+  await expect(open(page, "West")).toContainText("Retired");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await page.reload();
+  await open(page, "East").click();
+  const check = page.getByRole("button", { name: "Review update for QT-170" });
+  await expect(check).toBeVisible();
+  await check.click();
+  await expect(dialog(page)).toContainText("QT-17@dealer.example");
+  await expect(dialog(page)).toContainText("Stock QT-170 sold yesterday.");
+  await expect(dialog(page)).toContainText("East Motors");
+  await expect(dialog(page)).toContainText("$32,400");
+  const accept = dialog(page).getByRole("button", { name: "Confirm for QT-170" });
+  await expect(accept).toBeDisabled();
+  await expectAccessible(page);
+  await click(page, "Decide later");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await check.click();
+  await dialog(page).getByRole("checkbox").check();
+  await accept.click();
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await expect(open(page, "West")).toContainText("Retired");
+  await page.reload();
+  await click(page, "Reopen update for QT-170");
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await expect(page.getByRole("button", { name: "Review final ask" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("region", { name: "Shopping inbox update" })).toContainText("East Motors");
+  await expect(page.getByRole("link", { name: /Dealer visit sheet/ })).toHaveCount(0);
+  await page.route("**/api/buyer/compare", (route) => route.abort("failed"));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Saved offers" })).toBeVisible();
+  const row = page.locator(".saved-offers details").filter({ hasText: "East Motors" }).first();
+  await expect(row.locator("summary").first()).toContainText("Price on hold");
+  await row.locator("summary").first().click();
+  await expect(row).toContainText("$32,400");
+  await expect(row).toContainText("for reference");
+});
+
+test("a car saved in the garage after a sale can be checked without reopening the retired seller", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await paste(page, "Stock QT-17 has sold.");
+  await click(page, "Retire offer");
+  await click(page, "Retire and stop");
+  await expect(open(page, "West")).toContainText("Retired");
+  const fresh = [
+    "Stock QT-22. Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+    "Sales tax $1,770", "Title and registration $185", "Out the door $30,500", noConditions,
+  ].join("\n");
+  await paste(page, fresh);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+  await click(page, "Check a quote");
+  await dialog(page).getByRole("textbox", { name: "Dealer text", exact: true }).fill(fresh);
+  await click(page, "Check quote");
+  await click(page, "Save to garage");
+  await dialog(page).getByRole("textbox", { name: "Dealer name", exact: true }).fill("West Motors");
+  await dialog(page).getByRole("textbox", { name: "Vehicle", exact: true }).fill("2027 Alder Cove");
+  await dialog(page).getByRole("checkbox", { name: /I reviewed/ }).check();
+  await click(page, "Save offer");
+  const warning = page.getByRole("region", { name: "Shopping inbox update" });
+  await expect(warning).toContainText("QT-22");
+  await warning.getByRole("link", { name: "Open shopping inbox" }).click();
+  await click(page, "Review update for QT-22");
+  await expect(dialog(page)).toContainText("QT-17@dealer.example");
+  await expect(dialog(page)).toContainText(fresh.split("\n")[0]);
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Confirm for QT-22");
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+  await expect(open(page, "West")).toContainText("Retired");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+  await expect(open(page, "West")).toHaveCount(1);
+});

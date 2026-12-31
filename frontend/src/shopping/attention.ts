@@ -90,7 +90,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   const box = mailbox(plan);
   if (uncheckedMail(box)) return "Check remaining mail";
   if (concerns(box, thread).length) return "Review held mail";
-  if (otherConversation(box, thread)) return "Check stock number";
+  if (otherConversation(plan, thread)) return "Check stock number";
   if (quotedHold(thread, box.address)) return "Check quoted text";
   if (awaiting(thread)) return "Waiting for reply";
   if (decision?.kind === "withdrawn") return "Check availability";
@@ -120,7 +120,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
 export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
   const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
   return !!unresolved(thread) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
-    (quotedHold(thread, mailbox(plan).address) || (pending(thread) || timed) && !awaiting(thread)));
+    (otherConversation(plan, thread) || quotedHold(thread, mailbox(plan).address) || (pending(thread) || timed) && !awaiting(thread)));
 }
 
 export type DraftItem = {

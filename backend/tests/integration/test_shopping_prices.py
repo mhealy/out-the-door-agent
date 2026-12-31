@@ -95,6 +95,10 @@ def test_a_required_loan_is_not_a_cash_offer_even_when_another_sentence_says_oth
             "This price is available without dealer financing.",
         ),
         (
+            "The price goes up without a trade-in.",
+            "You get the same price without a trade-in.",
+        ),
+        (
             "We can't honor this price without a trade-in.",
             "We can honor this price without a trade-in.",
         ),
@@ -143,6 +147,57 @@ def test_negative_prerequisite(constraint, clear):
             if issue.code == "conditional"
         )
     assert row(base + clear).rank == 1
+
+
+def test_higher_price_without_a_loan_or_trade_is_not_an_unconditional_offer():
+    text = BASE + "The price goes up without dealer financing or a trade-in."
+    for force in (False, True):
+        held = row(text, force_cash=force)
+        assert held.rank is held.finance_price is held.budget_remaining is None
+        assert any(i.code == "conditional" and i.excerpts for i in held.issues)
+
+
+def test_tax_paid_later_overrides_a_balanced_worksheet_with_a_typed_tag_fee():
+    text = (
+        "Stock QT-17. Selling price $28,320. We add $225 admin fee and $15 temp tag. "
+        "Out the door $28,560 cash. Registration ZIP 85004. "
+        "You take the paperwork to the license office and pay your sales tax and plates there. "
+        "No required add-ons. " + CASH
+    )
+    quote = {
+        "selling_price": "28320",
+        "claimed_otd": "28560",
+        "charges": [
+            {"kind": "dealer", "name": "Admin fee", "amount": "225"},
+            {"kind": "government", "name": "Temp tag", "amount": "15"},
+        ],
+        "source": text,
+        "terms": "cash",
+        "addons": "none",
+        "reviewed": True,
+    }
+    request = CompareRequest.model_validate({"offers": [{"id": "car", "quote": quote}]})
+    result = compare(request, today=DAY).results[0]
+    assert result.rank is result.finance_price is None
+    assert any(i.topic == "tax" and i.excerpts for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "You will pay your state’s sales tax when you register the car.",
+        "You'll pay sales tax at the DMV.",
+        "You take the paperwork to the license office and pay your sales tax and plates there.",
+        "(you pay it at the DMV)",
+    ],
+)
+def test_zero_tax_line_cannot_negate_a_written_tax_due_later(extra):
+    clear = BASE.replace("$1,770.00", "$0.00").replace("30,500", "28,730")
+    assert row(clear + CASH + "The vehicle is tax exempt.").rank == 1
+    qualified = clear.replace("$0.00", f"$0.00 {extra}")
+    held = row(qualified + CASH)
+    assert held.rank is held.finance_price is None
+    assert any(i.code == "partial_total" and i.excerpts for i in held.issues)
 
 
 @pytest.mark.parametrize(

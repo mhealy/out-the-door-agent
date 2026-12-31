@@ -147,9 +147,19 @@ _TRADE_REQUIRED = re.compile(
     r"(?:have (?:a )?(?:qualifying )?)?trade)\b",
     re.IGNORECASE,
 )
+# Check both word orders before "without ..." can be interpreted as a
+# denial. An unchanged price and a higher price have opposite effects.
+_RISE = (
+    r"(?:price|total) (?:goes up|increases|is higher|will (?:go up|increase))"
+    rf"(?: (?:by )?{adjustments.TERM_VALUE})?"
+)
 _NO_TRADE_SURCHARGE = re.compile(
-    r"\b(?:without (?:(?:your|a) )?trade(?:[ -]?in)?,? (?:pay|add|(?:the )?(?:price|total) (?:increases|goes up|is \$?\d+))|"
-    rf"{_UNAVAILABLE} {_TRADE})\b",
+    rf"\b(?:without (?:your )?{_TRADE},? (?:pay|add|(?:the )?(?:{_RISE}|(?:price|total) is \$?\d+))|"
+    rf"{_RISE} without {_TRADE}|{_UNAVAILABLE} {_TRADE})\b",
+    re.IGNORECASE,
+)
+_HIGHER_CASH_PRICE = re.compile(
+    rf"\b(?:{_RISE} without {_FINANCE}|without {_FINANCE},? (?:the )?{_RISE})\b",
     re.IGNORECASE,
 )
 _NO_FINANCE_SURCHARGE = re.compile(
@@ -185,7 +195,9 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     # An explicit surcharge for buying without a trade is not a denial.
     normalized = _mask(_NO_INCENTIVE, _mask(_PAYMENT_CHOICES, _mask(_OPTIONAL, prices)))
     surcharge = _NO_TRADE_SURCHARGE.search(normalized)
-    cash_charge = adjustments.LENDER_SURCHARGE.search(normalized)
+    cash_charge = _HIGHER_CASH_PRICE.search(
+        normalized
+    ) or adjustments.LENDER_SURCHARGE.search(normalized)
     report.surcharge = bool(cash_charge)
     unavailable = _NO_FINANCE_SURCHARGE.search(normalized)
     # The discount pass may have masked the entire list as a denied benefit.

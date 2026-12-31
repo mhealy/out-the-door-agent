@@ -90,6 +90,8 @@ def verify(footer, code):
         "All vehicles have a $1,995 dealer protection package added at delivery.",
         "Roof rack will be added at signing.",
         "This total excludes our dealer market adjustment.",
+        "Freight: extra.",
+        "Registration: not included.",
         "An additional dealer markup will be collected at delivery.",
         "The installed accessories must be purchased separately.",
         "Out-of-state buyers pay their own local sales tax and title at the DMV.",
@@ -157,6 +159,10 @@ def test_excluded_deferred_and_estimated_costs(footer):
         "Paying cash costs an additional 3%.",
         "Cash purchase price is $1,000 higher.",
         "Without financing the total increases by $500.",
+        "Without dealer financing the price goes up.",
+        "The price goes up without dealer financing.",
+        "Your total increases by $500 without in-house financing.",
+        "The price is higher without financing or a trade-in.",
         "Outside lender fee applies.",
     ],
 )
@@ -247,6 +253,18 @@ def test_eligibility_stays_out_of_ranked_prices(footer):
         "We offer financing through Honda Financial.",
         "You can use your own bank.",
         "You may pay cash with no surcharge.",
+        "The price does not go up without dealer financing.",
+        "The price isn't higher without dealer financing.",
+        "You pay no additional sales tax at the DMV.",
+        "No sales tax is due at registration.",
+        "We'll file and pay your sales tax and plates there for you.",
+        "There is no need to pay registration separately.",
+        "The vehicle is tax exempt.",
+        "Registration is included in the total.",
+        "Freight: included in the total.",
+        "The selling price is $28,000 before registration.",
+        "Your total is the same with or without financing.",
+        "Your price stays the same without a trade.",
         "No lender discount included.",
         "Cash buyers pay the same price.",
         "Cash price unchanged with or without a trade.",
@@ -299,6 +317,45 @@ def test_eligibility_stays_out_of_ranked_prices(footer):
 def test_firm_cash_prices_stay_usable(footer):
     first = report(footer).results[0]
     assert first.status == "ready" and first.rank == 1
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        "Out the door $30,100, but registration is extra.",
+        "OTD $30,100 and title and plates are not included.",
+        "Out-the-door total $30,100 — registration is additional.",
+        "Total: $30,100 plus registration.",
+        "Cash total $30,100 excluding license fees.",
+        "Total 30,100 without title.",
+        "Total $30,100 + registration.",
+        "OTD $30,100 with dealer fees extra.",
+        "Grand total $30,100 (plus registration).",
+    ],
+)
+def test_exclusion_attached_to_a_total_survives_manual_entry(ending):
+    quote = read_local(BODY).quote
+    quote.reviewed = True
+    quote.source = BODY.split("OTD")[0] + ending
+    checked = compare(
+        CompareRequest(offers=[Offer(id="a", quote=quote)]),
+        today=date(2026, 12, 31),
+    )
+    row = checked.results[0]
+    assert row.rank is row.finance_price is None
+    issue = next(i for i in row.issues if i.code == "partial_total")
+    assert issue.request and ending in issue.excerpts
+
+
+def test_a_component_price_excluding_tax_is_fine_when_the_total_includes_it():
+    text = BODY.replace("28,000", "28,000 plus sales tax")
+    quote = read_local(BODY).quote
+    quote.source, quote.reviewed = text, True
+    checked = compare(
+        CompareRequest(offers=[Offer(id="a", quote=quote)]),
+        today=date(2026, 12, 31),
+    )
+    assert checked.best_ids == ["a"]
 
 
 @pytest.mark.parametrize(

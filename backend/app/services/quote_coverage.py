@@ -35,6 +35,7 @@ _TAX_CAVEAT = re.compile(
     rf"\b{_TAX_LINE}{_TAX_AMOUNT}?"
     r" *[-,:;(]? *(?:is |will be )?(?:extra|on top|excluded|"
     r"not included(?! in (?:the )?(?:selling|sale|vehicle|base|advertised) price)|"
+    r"you(?:'ll| will| must)? pay it (?:at|to) (?:the )?(?:dmv|state|county|registration)|"
     r"due (?:on|at|to) (?:the )?(?:registration|signing|state|dmv|county)|"
     r"(?:(?:paid|charged|collected|payable) )?separately)\b",
     re.IGNORECASE,
@@ -50,10 +51,20 @@ _CHARGE = (
 _CHARGES = rf"{_CHARGE}(?:(?:,? (?:and |& )?){_CHARGE}){{0,5}}"
 # The selling price normally excludes tax. Without explicit all-in context,
 # only treat a standalone disclaimer as a qualification on the total.
-_EXCLUDED = re.compile(
-    rf"\b(?:(?:the |this |your |all )?{_PRICE} (?:listed |shown |advertised )?)?"
+_ALL_IN = (
+    r"(?:otd|out[ -]the[ -]door|drive[ -]away|total)(?: (?:price|total|amount))?"
+    rf" *(?:(?:is|of|[:=-]) *)?{_AMOUNT} *[,(;-]? *(?:(?:and|but|with|though) )?"
+)
+_EXCLUSION = (
     rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)?(?: not|n't) include|before|plus) (?:{_AMOUNT} )?{_CHARGE}|"
-    rf"{_CHARGES} (?:(?:is|are) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))\b",
+    rf"{_CHARGES}(?: *: *| )(?:(?:is|are) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))"
+)
+_EXCLUDED = re.compile(
+    rf"\b(?:(?:the |this |your |all )?{_PRICE} (?:listed |shown |advertised )?)?{_EXCLUSION}\b",
+    re.IGNORECASE,
+)
+_TOTAL_EXCLUSION = re.compile(
+    rf"\b{_ALL_IN}(?:{_EXCLUSION}|(?:without |[+] *){_CHARGE})\b",
     re.IGNORECASE,
 )
 # "Freight isn't in the selling price" is different from "freight isn't
@@ -82,7 +93,8 @@ _DEFERRED = re.compile(
     r"(?:must be )?purchased separately|in addition to|not included in (?:the )?(?:total|otd)|"
     r"handled (?:directly )?(?:by|in)|at (?:your |the )?(?:local )?dmv|"
     r"(?:your|(?:the )?(?:customer|buyer)(?:'s)?) responsibility))|"
-    rf"(?:buyers?|customers?|you)(?:'ll| will| must| (?:still )?(?:have|need) to)? (?:also )?pay(?:s)? (?:for )?{_CHARGE}(?: separately)?|"
+    rf"(?:buyers?|customers?|you)(?:'ll| will| must| (?:still )?(?:have|need) to)? (?:also )?pay(?:s)? (?:for )?(?:your state's )?{_CHARGE}(?: separately)?|"
+    rf"you (?:take (?:the )?paperwork|go) to (?:the )?(?:license office|dmv) and pay {_CHARGE}|"
     rf"(?:you|buyers?|customers?) take(?:s)? care of {_CHARGE}|"
     rf"(?:buyer|customer|you) (?:(?:is |are )?responsible for|must cover) {_CHARGE}|"
     rf"(?:buyer|customer|you) (?:still )?owes? (?:your |the |any )?{_CHARGE}|"
@@ -143,7 +155,8 @@ _PERCENT_CHARGE = re.compile(
     re.IGNORECASE,
 )
 _DENIAL = re.compile(
-    r"\b(?:no|not|without|no additional|no extra|optional) $", re.IGNORECASE
+    r"\b(?:no|not|without|no additional|no extra|optional|no sales|no need to pay) $",
+    re.IGNORECASE,
 )
 
 
@@ -178,6 +191,7 @@ def coverage_questions(
     """Keep evidence as written. Never add an estimated charge to the worksheet."""
     for pattern in (
         _EXCLUDED,
+        _TOTAL_EXCLUSION,
         _MISSING,
         _DEFERRED,
         _TAX_CAVEAT,

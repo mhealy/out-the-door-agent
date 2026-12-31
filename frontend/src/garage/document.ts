@@ -1,5 +1,6 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 
+import { differentRows, pageLayers, repeatedPage } from "./pdfLayers";
 import { pdfNotes, IncompletePage } from "./pdfNotes";
 import { pageText, requiresScan } from "./pdfLayout";
 import { scanPhoto } from "./scan";
@@ -7,6 +8,15 @@ import { moveNumbers, type ScanPreview } from "./scanNumbers";
 import { validateDocument } from "./worksheet";
 
 export class NeedsScan extends Error {}
+
+export class CheckLayers extends IncompletePage {
+  preview: ScanPreview;
+  constructor(preview: ScanPreview) {
+    super("Page " + preview.page + " has two readings that may overlap. Nothing was imported. " +
+      "Check both readings against the original and enter the full terms manually.");
+    this.preview = preview;
+  }
+}
 
 type Operators = typeof import("pdfjs-dist").OPS;
 
@@ -19,10 +29,13 @@ function workerUrl(src: string) {
     URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: "text/javascript" })));
 }
 
-async function needsScan(page: PDFPageProxy, text: string, ops: Operators) {
-  if (!text) return true;
-  const { fnArray, argsArray } = await page.getOperatorList();
-  return requiresScan(text, page.view, ops, fnArray, argsArray);
+async function scanPlan(page: PDFPageProxy, text: string, ops: Operators, annotationMode: number) {
+  if (!text) return { scan: true, hidden: false };
+  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode });
+  // PDF rendering modes 3 and 7 draw no glyphs. A typical searchable
+  // scan uses mode 3 to put a second copy of the image into text search.
+  const hidden = fnArray.some((fn, i) => fn === ops.setTextRenderingMode && [3, 7].includes(argsArray[i]?.[0]));
+  return { scan: hidden || requiresScan(text, page.view, ops, fnArray, argsArray), hidden };
 }
 
 async function renderPage(page: PDFPageProxy, ops: Operators, annotationMode: number) {
@@ -96,8 +109,8 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
         }
         const layout = pageText(runs);
         let text = layout.text;
-        rows += layout.rows;
-        if (await needsScan(page, text || notes.text, pdf.OPS)) {
+        const plan = await scanPlan(page, text || notes.text, pdf.OPS, pdf.AnnotationMode.DISABLE);
+        if (plan.scan) {
           if (!scan) {
             const reason = text ? "may contain text inside an image" : "has no selectable text";
             throw new NeedsScan(`Page ${i} ${reason}. Nothing was imported. Scan the images locally or enter the full quote manually.`);
@@ -106,13 +119,28 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
           scan(`Scanning PDF page ${i} of ${doc.numPages}…`);
           const file = await renderPage(page, pdf.OPS, pdf.AnnotationMode.DISABLE);
           const { text: recognized, numbers, rows: matched } = await scanPhoto(file, signal);
-          rows += matched;
+          const apart = !plan.hidden && !page.rotate && differentRows(runs, recognized, numbers, page.view);
+          const decision = pageLayers(text, recognized, plan.hidden, apart);
+          const layers: ScanPreview["layers"] = text ? { native: text, scan: recognized, decision } : undefined;
+          if (decision === "uncertain") throw new CheckLayers({ file, page: i, numbers: [], layers });
+          // When both versions match, use the scan's line spacing to keep
+          // number corrections attached to the right occurrence and page.
+          if (decision === "same") {
+            size -= text.length;
+            text = "";
+          }
+          rows += matched + (text ? layout.rows : 0);
           const start = offset + (text ? text.length + 1 : 0);
           text = [text, recognized].filter(Boolean).join("\n");
-          photos.push({ file, page: i, numbers: moveNumbers(numbers, start) });
+          photos.push({ file, page: i, numbers: moveNumbers(numbers, start), layers });
           size += recognized.length;
-        }
+        } else rows += layout.rows;
         if (notes.text) text = [text, notes.text].filter(Boolean).join("\n");
+        const repeated = repeatedPage(pages, text);
+        if (repeated) {
+          throw new IncompletePage("Pages " + repeated + " and " + i +
+            " repeat price rows. Nothing was imported. Check for duplicate copies and enter one complete current quote manually.");
+        }
         pages.push(text);
         offset += text.length + 1;
       } finally {

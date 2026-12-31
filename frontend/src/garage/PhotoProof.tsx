@@ -15,7 +15,7 @@ function centerOnNumber(content: HTMLElement | null, box?: ScanNumber["box"]) {
   frame.scrollLeft = box ? (box.left + box.width / 2) * content.clientWidth - frame.clientWidth / 2 : 0;
 }
 
-export function PhotoProof({ file, page, numbers, dismiss, disabled, correct, order }: Props) {
+export function PhotoProof({ file, page, numbers, layers, dismiss, disabled, correct, order }: Props) {
   const [source, setSource] = useState("");
   const [zoom, setZoom] = useState(false);
   const [selected, select] = useState<number | null>(null);
@@ -63,8 +63,20 @@ export function PhotoProof({ file, page, numbers, dismiss, disabled, correct, or
       <h4>{title}</h4>
       <button type="button" className="text-btn" onClick={dismiss}><X/> Remove photo preview</button>
     </div>
-    <p className="hint">{page ? "This preview shows the image layer. Selectable text is kept separately." :
+    <p className="hint">{page ? "This preview shows the image layer." :
       "Photo stays on this device."} Check every digit and condition against the original.</p>
+    {layers && <>
+      {layers.decision === "same" && <p role="status"><strong>Included once.</strong> The selectable text and image scan match.</p>}
+      {layers.decision === "uncertain" && <p><strong>Check for overlap.</strong> Neither reading was added.</p>}
+      <details className="disclosure">
+        <summary>Compare both readings</summary>
+        <p className="hint">Original readings on this device, before your edits.</p>
+        <strong>Selectable text</strong>
+        <blockquote className="quote-text">{layers.native}</blockquote>
+        <strong>Image scan</strong>
+        <blockquote className="quote-text">{layers.scan}</blockquote>
+      </details>
+    </>}
     <div tabIndex={0} role="region" aria-label={page ? `PDF page ${page} preview` : "Photo preview"}
       className="photo-frame">
       <div className="scan-canvas" ref={picture} style={zoom ? {

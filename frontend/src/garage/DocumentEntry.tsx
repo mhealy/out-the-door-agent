@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Camera, FileUp, LoaderCircle, Mail, ScanText } from "lucide-react";
 
 import { portable } from "./edition";
-import { loadDocument, NeedsScan } from "./document";
+import { CheckLayers, loadDocument, NeedsScan } from "./document";
+import { IncompletePage } from "./pdfNotes";
 import { PhotoProof } from "./PhotoProof";
 import { PersonalDetails } from "./PersonalDetails";
 import { readPhoto } from "./scan";
@@ -108,8 +109,16 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
         onText(text);
       }
     } catch (reason) {
-      if (reason instanceof NeedsScan && !current.signal.aborted) {
-        setScanCandidate(selected);
+      if ((reason instanceof NeedsScan || reason instanceof IncompletePage) && !current.signal.aborted) {
+        if (reason instanceof NeedsScan) setScanCandidate(selected);
+        if (reason instanceof CheckLayers) {
+          setMatchedRows(0);
+          setNotices([]);
+          setPhotos([reason.preview]);
+        }
+        // An earlier transcription can still be recovered deliberately.
+        // Never let it stand in for a new page that could not be read.
+        setRejected(true);
         setError(reason.message);
       } else if (current.signal.reason === "timeout") setError("This took too long. Enter the figures manually or try a shorter excerpt.");
       else if (!current.signal.aborted) setError(reason instanceof Error
@@ -223,6 +232,7 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
       </button>
       <button type="button" className="text-btn" onClick={reset}>Dismiss</button>
     </div>}
-    {rejected && <button type="button" className="text-btn" onClick={reset}>Keep previous text</button>}
+    {rejected && !!source && !scanCandidate &&
+      <button type="button" className="text-btn" onClick={reset}>Keep previous text</button>}
   </section>;
 }

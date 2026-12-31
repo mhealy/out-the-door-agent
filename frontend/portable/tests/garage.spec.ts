@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
+import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
 import { mismatchedVehicle, omittedPrice, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
@@ -748,5 +749,40 @@ test("a stopped email leaves a private contact restriction when restoring withou
 test("a different vehicle on a restored worksheet cannot supply a price or visit sheet", async ({ page }) => {
   const verify = await openFile(page);
   await mismatchedVehicle(page, true);
+  await verify();
+});
+
+test("a searchable worksheet counts once offline and a conflicting replacement keeps the previous quote private", async ({ page }) => {
+  const verify = await openFile(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByRole("textbox", { name, exact: true });
+  const sheet = [
+    "Cash purchase worksheet", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+    "Title and registration $175", "Out the door $32,400", "No required add-ons.",
+    "No dealer financing or trade-in required.",
+  ].join("\n");
+  const scan = async (native: string) => {
+    const buffer = await searchableSheet(page, sheet, native);
+    const picker = page.waitForEvent("filechooser");
+    await button("Import PDF or TXT").click();
+    await (await picker).setFiles({ name: "worksheet.pdf", mimeType: "application/pdf", buffer });
+    await button("Scan PDF on this device").click();
+  };
+  await button("Use my quotes").click();
+  await field("Purchase name").fill("Compact");
+  await button("Create purchase").click();
+  await button("Written quote").click();
+  await scan(sheet);
+  const text = field("Dealer text (optional)");
+  await expect(text).toHaveValue(/32,400/, { timeout: 35_000 });
+  expect((await text.inputValue()).replace(/\n+/g, "\n")).toBe(sheet);
+  page.once("dialog", (dialog) => dialog.accept());
+  await scan(sheet.replace("32,400", "32,450"));
+  await expect(page.getByRole("alert")).toContainText("may overlap", { timeout: 35_000 });
+  await expect(button("Find figures")).toBeDisabled();
+  await expect(text).not.toHaveValue(/32,450/);
+  await button("Keep previous text").click();
+  await button("Find figures").click();
+  await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("$32,400");
   await verify();
 });

@@ -1,3 +1,5 @@
+import type { Page as BrowserPage } from "@playwright/test";
+
 // Small fictional PDFs. The assertions exercise the real PDF.js worker
 // and the same local file input used for a dealer's message.
 type Page = {
@@ -55,4 +57,16 @@ export function worksheetPdf(...pages: Page[]) {
   buffers.push(Buffer.from([...xref, "trailer", "<< /Size " + (objects.length + 1) + " /Root 1 0 R >>",
     "startxref", String(offset), "%%EOF", ""].join("\n")));
   return Buffer.concat(buffers);
+}
+
+export async function searchableSheet(page: BrowserPage, imageText: string, searchable: string) {
+  const source = await page.context().newPage();
+  try {
+    await source.setViewportSize({ width: 1224, height: 1584 });
+    await source.setContent('<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<pre style="padding:58px;font:40px/1.65 Arial,sans-serif"></pre>');
+    await source.locator("pre").evaluate((node, text) => { node.textContent = text; }, imageText);
+    const scan = await source.screenshot({ type: "jpeg", quality: 97, scale: "css" });
+    return worksheetPdf({ text: searchable, scan });
+  } finally { await source.close(); }
 }

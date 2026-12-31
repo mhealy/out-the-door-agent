@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { worksheetPdf } from "./documentProof";
+import { searchableSheet, worksheetPdf } from "./documentProof";
 import { expectAccessible, photographedQuote } from "./inspection";
 
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -563,4 +563,96 @@ test("a plain PDF link is ignored without fetching it or losing the quote", asyn
   await click(page, "Save checked text");
   await expect(page.getByRole("button", { name: "Review price", exact: true })).toBeVisible();
   expect(outside).toEqual([]);
+});
+
+const sheet = cash.replace("Stock AJ543. ZIP 85004.", "Cash purchase worksheet");
+for (const same of [true, false]) {
+  test("searchable scan and printed prices " + (same ? "match exactly" : "disagree"), async ({ page }) => {
+    const pdf = await searchableSheet(page, sheet, same ? sheet : sheet.replace("32,400", "33,400"));
+    await start(page);
+    await receive(page, "Price for AJ543", pdf, "application/pdf");
+    await click(page, "Review attachments");
+    const panel = dialog(page);
+    const posts: string[] = [];
+    page.on("request", (req) => { if (req.method() === "POST") posts.push(req.url()); });
+    await click(page, "Read attachment 1 · PDF");
+    await click(page, "Scan PDF on this device");
+    const field = panel.getByRole("textbox", { name: "Attachment text" });
+    const proof = panel.getByRole("group", { name: "Check PDF page 1" });
+    await expect(proof).toBeVisible({ timeout: 25_000 });
+    await proof.getByText("Compare both readings", { exact: true }).click();
+    await expect(proof.getByText("Selectable text", { exact: true })).toBeVisible();
+    await expect(proof.getByText("Image scan", { exact: true })).toBeVisible();
+    await expect(proof).toContainText("$32,400");
+    expect(posts).toEqual([]);
+    const check = panel.getByRole("checkbox", { name: /I checked every/ });
+    if (!same) {
+      await expect(proof).toContainText("$33,400");
+      await expect(panel.getByRole("alert")).toContainText("Nothing was imported");
+      await expect(field).toHaveValue("");
+      await expect(check).toBeDisabled();
+      await expect(panel.getByRole("button", { name: "Save checked text" })).toBeDisabled();
+      await expect(proof.getByLabel("Detected numbers")).toHaveCount(0);
+      await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+      await field.fill(sheet);
+    } else {
+      await expect(proof).toContainText("Included once");
+      expect((await field.inputValue()).replace(/\n+/g, "\n")).toEqual(sheet);
+      await proof.getByRole("button", { name: /Inspect \$350/ }).click();
+      await proof.getByLabel("Selected scan text").fill("$355");
+      await expect(field).toHaveValue(/Doc fee \$355/);
+      await proof.getByLabel("Selected scan text").fill("$350");
+    }
+    await check.check();
+    await click(page, "Save checked text");
+    await expect(page.locator(".mail-focus")).toContainText("Ready for your review");
+    await expect(page.locator(".mail-focus")).not.toContainText("The amounts differ");
+    await click(page, "Review price");
+    await panel.getByRole("checkbox").check();
+    await click(page, "Add to Compare");
+    await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+    await page.reload();
+    await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+    await expect(page.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  });
+}
+
+for (const revision of [true, false]) {
+  test("distinct PDF entries retain " + (revision ? "the later total" : "two real fees"), async ({ page }) => {
+    const pdf = revision ? worksheetPdf({ text: cash }, { text: "Updated price. New total $33,300.00" })
+      : worksheetPdf({ text: cash.replace("Doc fee $350", "Doc fee $350\nProcessing fee $350").replace("32,400", "32,750") });
+    await start(page);
+    await receive(page, "Price for AJ543", pdf, "application/pdf");
+    await click(page, "Review attachments");
+    await click(page, "Read attachment 1 · PDF");
+    const panel = dialog(page);
+    const field = panel.getByRole("textbox", { name: "Attachment text" });
+    await expect(field).toHaveValue(/Doc fee/);
+    if (revision) await expect(field).toHaveValue(/32,400[\s\S]*33,300/);
+    else expect((await field.inputValue()).match(/\$350/g)).toHaveLength(2);
+    await panel.getByRole("checkbox", { name: /I checked every/ }).check();
+    await click(page, "Save checked text");
+    const focus = page.locator(".mail-focus");
+    if (revision) {
+      await expect(focus).toContainText("Confirm which total applies");
+      await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+      await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+    } else {
+      await expect(focus).toContainText("Ready for your review");
+      await expect(focus).toContainText("$32,750");
+    }
+  });
+}
+
+test("a second copy of the same worksheet on a later page needs a check before arithmetic", async ({ page }) => {
+  const pdf = worksheetPdf({ text: cash + "\nCustomer copy" }, { text: cash + "\nDealer copy" });
+  await start(page);
+  await receive(page, "Price for AJ543", pdf, "application/pdf");
+  await click(page, "Review attachments");
+  await click(page, "Read attachment 1 · PDF");
+  const panel = dialog(page);
+  await expect(panel.getByRole("alert")).toContainText("Pages 1 and 2");
+  await expect(panel.getByRole("textbox", { name: "Attachment text" })).toHaveValue("");
+  await expect(panel.getByRole("button", { name: "Save checked text" })).toBeDisabled();
+  await expect(panel.getByRole("checkbox", { name: /I checked every/ })).toBeDisabled();
 });

@@ -8,7 +8,10 @@ export type ScanNumber = {
   box: { left: number; top: number; width: number; height: number };
 };
 
-export type ScanPreview = { file: Blob; page?: number; numbers: ScanNumber[] };
+export type ScanPreview = {
+  file: Blob; page?: number; numbers: ScanNumber[];
+  layers?: { native: string; scan: string; decision: "same" | "separate" | "uncertain" };
+};
 
 // The OCR engine returns a transcript and word boxes separately. Match the
 // entire sequence in order, never by value alone. A repeated fee is common.

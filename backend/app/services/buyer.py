@@ -73,6 +73,8 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
             priority = -1 if hit.start in additions else 0 if exact else 1
             candidates.append((priority, name, hit))
         for hit in source.amounts.get(("unlabeled", amount), []):
+            if hit.role == "required" and line and line.kind == "optional":
+                continue
             if hit.supports(group):
                 candidates.append((2 if hit.role else 3, name, hit))
     # Reserve exact label matches across the entire quote first. An earlier
@@ -170,7 +172,7 @@ def _unassigned(
                     group == "unlabeled"
                     and (
                         hit.text.startswith("$")
-                        or hit.role == "charge"
+                        or hit.charge_row
                         or unassigned_cell(quote.source, hit.start, hit.text)
                     )
                 )

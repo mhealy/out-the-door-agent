@@ -61,6 +61,16 @@ def _reason(
     fine = source.fine_print
     if fine.partial_total and not fine.estimate_only:
         return "costs"
+    if "unassigned" in codes:
+        # An unplaced reference to the other loan is common. A separate
+        # charge left out of this price can change both payment estimates.
+        used = {location.start for location in row.evidence_locations.values()}
+        if any(
+            hit.charge_row and hit.start not in used
+            for hits in source.amounts.values()
+            for hit in hits
+        ):
+            return "costs"
     if "trade" in row.restrictions:
         return "costs"
     if (

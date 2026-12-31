@@ -397,3 +397,91 @@ def test_amount_due_at_start_of_row_survives_a_heading_without_punctuation():
     held = row(text)
     assert held.rank is None and held.issues[0].code == "price_conflict"
     assert held.issues[0].excerpts == ["Due at delivery: $31,000"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Theft recovery 795 (required)",
+        "Theft recovery $795 (required)",
+        "Theft recovery 10,995 (required).",
+        "Theft recovery 10995 (required)",
+        "Required road kit 795",
+        "Road kit 795 mandatory",
+        "Road kit 795 (required)",
+        "Road kit 225 (required)",
+        "Cargo tray 299",
+        "E-file 35",
+        "Emissions 25",
+    ],
+)
+def test_a_bare_charge_is_unassigned_even_when_another_fee_has_the_same_value(line):
+    held = row(BASE + CASH + "\n" + line, force_cash=True)
+    assert held.rank is held.finance_price is held.budget_remaining is None
+    warning = next(i for i in held.issues if i.code == "unassigned")
+    assert warning.excerpts == [line] and warning.request
+    assert all(i.code != "math" for i in held.issues)
+
+
+def test_a_row_that_explains_the_difference_does_not_trigger_a_math_complaint():
+    text = (
+        BASE.replace("$", "")
+        .replace("Sales tax:", "Cargo tray 299\nSales tax:")
+        .replace("30,500", "30,799")
+        + CASH
+    )
+    held = row(text)
+    assert held.difference is held.rank is None
+    assert not held.written_lines or not held.written_lines.difference
+    assert [i.code for i in held.issues] == ["unassigned"]
+    assert "$299.00" in held.issues[0].detail
+    quote = read_local(text).quote
+    draft = quote.model_dump()
+    draft["charges"].append({"name": "Cargo tray", "amount": "299", "kind": "addon"})
+    draft.update(reviewed=True, addons="listed")
+    checked = compare(CompareRequest(offers=[Offer(id="a", quote=draft)]), today=DAY)
+    assert checked.best_ids == ["a"]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "Road kit 795 (required)",
+        "Road kit 795 mandatory",
+        "Road kit 795(required).",
+        "Required road kit 795",
+    ],
+)
+@pytest.mark.parametrize("separator", ["\n", "\r\n"])
+def test_explicitly_required_row_cannot_be_waived_by_calling_it_optional(
+    item, separator
+):
+    text = BASE + CASH + separator + item + separator + "Thank you."
+    draft = read_local(text).quote.model_dump()
+    draft["charges"].append({"name": "Road kit", "amount": "795", "kind": "optional"})
+    draft.update(reviewed=True)
+    checked = compare(CompareRequest(offers=[Offer(id="a", quote=draft)]), today=DAY)
+    assert not checked.best_ids
+    assert "charges.3" not in checked.results[0].evidence
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Quote 8841",
+        "First service in 45 days",
+        "Vehicle mileage 30,995",
+        "Over 2,000 five-star reviews",
+        "Registration ZIP 85004",
+        "Model year 2027",
+        "Hours 9 to 5",
+        "Phone 602 555 1123",
+    ],
+)
+def test_keep_metadata_out_of_the_prices(line):
+    assert row(BASE + CASH + "\n" + line).rank == 1
+
+
+def test_a_duration_can_still_require_a_deadline_without_becoming_a_cost():
+    checked = row(BASE + CASH + "\nValid for 45 days")
+    assert [issue.code for issue in checked.issues] == ["deadline"]

@@ -155,9 +155,12 @@ def unassigned_cell(text: str, start: int, token: str) -> bool:
 _SPEAKER = re.compile(r"[^\W\d_][\w .’'()&/-]{0,55}:[ \t]+")
 _DURATION = re.compile(r"\([1-9]\d?[ -]?(?:yrs?|years?)\)", re.IGNORECASE)
 _COST_SUFFIX = re.compile(
-    r"[ \t]+(?:\((?:required|mandatory|optional|not included|estimated)\)|"
-    r"(?:not included|required|optional|estimated))$",
+    r"(?:[ \t]*\(|[ \t]+)(?P<term>required|mandatory|optional|not included|estimated)\)?[.;]?$",
     re.IGNORECASE,
+)
+_REQUIRED_LABEL = re.compile(r"^(?:mandatory|required) [a-z][a-z /&-]{1,62}$")
+_BARE_COST = re.compile(
+    r"(?:cargo (?:tray|net|liner|mat)|theft recovery(?: system)?|emissions(?: test)?|e[ -]?file)"
 )
 _DASH_RIGHT = re.compile(rf"(?P<label>.+?)[ \t]*[-−–—][ \t]*(?P<token>{_VALUE})")
 
@@ -173,14 +176,14 @@ def _speaker(line: str) -> re.Match[str] | None:
     return None
 
 
-def _cell_label(text: str, start: int) -> str:
-    """Get the label only for this amount in a single, isolated row."""
+def _cell_label(text: str, start: int) -> tuple[str, bool]:
+    """Keep the label and explicit obligation local to one printed amount."""
     left = text.rfind("\n", max(0, start - 202), start) + 1
     right = text.find("\n", start, start + 202)
     if right == -1:
         right = len(text)
     if right - left > 200:
-        return ""
+        return "", False
     line = text[left:right]
     if left and _ISOLATED.fullmatch(line.strip()):
         # Include just the preceding label with at most one blank line.
@@ -190,7 +193,7 @@ def _cell_label(text: str, start: int) -> str:
         if not text[left:prior].strip() and left:
             left = text.rfind("\n", max(0, right - 201), left - 1) + 1
         if right - left > 200:
-            return ""
+            return "", False
         line = text[left:right]
     # A copied chat clock can look like the amount on the left or put
     # digits into a fee label. Match only the row after the prefix. Keep
@@ -201,20 +204,25 @@ def _cell_label(text: str, start: int) -> str:
         body = body[speaker.end() :]
     body = _NUMBERED.sub("", body).rstrip()
     body = re.sub(r"(?<=\d)[.!;?]$", "", body)
-    match = _LEFT.fullmatch(body) or _RIGHT.fullmatch(body)
-    if not match and _CHARGE.search(body.casefold()):
+    suffix = _COST_SUFFIX.search(body)
+    cell = body[: suffix.start()] if suffix else body
+    match = _LEFT.fullmatch(cell) or _RIGHT.fullmatch(cell)
+    if not match and (suffix or _CHARGE.search(cell.casefold())):
         # A qualification or dash can signal a cost which still needs
         # review. Never use this fallback to classify a price or add it.
-        cell = _COST_SUFFIX.sub("", body)
-        match = _RIGHT.fullmatch(cell) or _DASH_RIGHT.fullmatch(cell)
+        match = _DASH_RIGHT.fullmatch(cell)
     if not match or left + line.rindex(body) + match.start("token") != start:
-        return ""
-    return match["label"].casefold()
+        return "", False
+    required = suffix is not None and suffix["term"].casefold() in {
+        "required",
+        "mandatory",
+    }
+    return match["label"].casefold(), required
 
 
 def printed_role(text: str, start: int) -> str | None:
     """Restrict misassignment without inferring that a total is all-inclusive."""
-    raw = _cell_label(text, start)
+    raw, required = _cell_label(text, start)
     label = " ".join(raw.replace("-", " ").split())
     if _PRICE.fullmatch(label):
         return "selling_price"
@@ -222,7 +230,11 @@ def printed_role(text: str, start: int) -> str | None:
         return "claimed_otd"
     if _PARTIAL.fullmatch(label):
         return "partial"
-    if _possible_fee(raw):
+    # An explicit obligation constrains use of the amount even when the
+    # product is unfamiliar. Keep its category for the buyer to review.
+    if required or _REQUIRED_LABEL.fullmatch(label):
+        return "required"
+    if _possible_fee(raw) or _BARE_COST.fullmatch(label):
         return "charge"
     return None
 

@@ -64,8 +64,12 @@ class Occurrence:
     kind: ChargeKind | None
     role: str | None = None
 
+    @property
+    def charge_row(self) -> bool:
+        return self.role in {"charge", "required"}
+
     def supports(self, group: str) -> bool:
-        if self.role == "charge":
+        if self.charge_row:
             return group in {"government", "dealer", "addon"}
         return not self.role or self.role == group
 
@@ -202,7 +206,7 @@ def scan_source(text: str) -> SourceFacts:
             facts.record(bucket, amount, token, "Dealer discount", "credit")
             continue
         if group == "excluded":
-            if printed_role(text, token.start()) == "charge":
+            if printed_role(text, token.start()) in {"charge", "required"}:
                 facts.record("unresolved", amount, token, "", None)
             continue
         # A dash can be a column separator, minus sign or bullet. An
@@ -213,7 +217,7 @@ def scan_source(text: str) -> SourceFacts:
             and (
                 token[0].startswith("$")
                 or re.fullmatch(r"[\d,]+\.\d{2}", token[0])
-                or printed_role(text, token.start()) == "charge"
+                or printed_role(text, token.start()) in {"charge", "required"}
             )
             and re.search(
                 r"[-−–—]\s*$", text[max(0, token.start() - 12) : token.start()]
@@ -384,6 +388,7 @@ def read_local(text: str) -> SuggestedQuote:
         for token in tokens
         if token.text.startswith("$")
         or group == "unresolved"
+        or token.charge_row
         or unassigned_cell(text, token.start, token.text)
     ]
     if unassigned:

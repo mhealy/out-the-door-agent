@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
+import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
 import { omittedPrice } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
@@ -691,6 +692,18 @@ for (const version of [10, 11]) test("a connected v" + version + " backup keeps 
 for (const version of [10, 11]) test("omitted v" + version + " revision cannot win offline", async ({ page }) => {
   const verify = await openFile(page);
   await omittedPrice(page, version, true);
+  await verify();
+});
+
+test("offline budget privacy preserves an explicit estimate with the same digits", async ({ page }) => {
+  const verify = await openFile(page);
+  await budgetIsPrivate(page, true);
+  await verify();
+});
+
+test("offline financing cannot carry a revised or excluded price into the next copy", async ({ page }) => {
+  const verify = await openFile(page);
+  await quotedEstimate(page, true);
   await verify();
 });
 

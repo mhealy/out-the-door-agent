@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowLeft, FilePenLine, Printer, RotateCcw } from "lucide-react";
 
+import { currentEstimate } from "./estimateSource";
 import { quoteBasis } from "./continuity";
 import { checkContract } from "./financeApi";
 import { contractInput, emptyContract, exampleContract, readContract, type ContractFields, type ContractInput } from "./contract";
@@ -22,7 +23,7 @@ type Source = {
 };
 
 function useSources(visitId?: string) {
-  const { entries, plan, sample } = useGarage();
+  const { entries, plan, sample, replies } = useGarage();
   const sources: Source[] = [{
     id: "custom", label: "Enter my figures", kind: "custom", description: "Entered by hand", fields: emptyContract,
   }];
@@ -44,8 +45,9 @@ function useSources(visitId?: string) {
   }
   // Paired options are what-if snapshots. Start a contract check from a
   // reviewed quote or explicit figures instead of a provisional lender price.
-  if (!visitId) for (const { id, name, saved, loan, pairId } of plan.scenarios) {
-    if (pairId) continue;
+  if (!visitId) for (const estimate of plan.scenarios) {
+    const { id, name, saved, loan, pairId } = estimate;
+    if (pairId || !currentEstimate(estimate, entries, replies.affected)) continue;
     sources.push({
       id: "option:" + id, basis: JSON.stringify([name, saved, loan]),
       label: `${name} · ${loan.months} months at ${loan.apr}%`, kind: "option",

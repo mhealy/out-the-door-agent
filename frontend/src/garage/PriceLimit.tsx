@@ -66,10 +66,10 @@ export function LimitResult({ limits, input, usePrice }: {
 export function LimitTerms({ limits, input, select }: {
   limits: PriceLimits; input: MonthlyLimit; select: (months: number) => void;
 }) {
-  const { entries, plan, show } = useGarage();
+  const { entries, plan, show, replies } = useGarage();
   const { selected, alternatives } = limits;
   const highest = Math.max(...alternatives.map((row) => Number(row.interest)));
-  const ready = sortedEntries(entries).filter((item) => item.check.rank && item.check.calculated_total);
+  const ready = sortedEntries(entries).filter((item) => item.check.rank && item.check.calculated_total && !replies.affected.includes(item.offer.id));
   const ceiling = selected.price ? cents(selected.price) : null;
   return <>
     <section className="card terms-comparison">

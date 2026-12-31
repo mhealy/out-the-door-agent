@@ -72,7 +72,7 @@ export default function FinanceDiscount() {
 }
 
 function CompareFunding({ linked }: { linked?: Entry }) {
-  const { entries, link, sample, report: review } = useGarage();
+  const { entries, link, sample, replies, report: review } = useGarage();
   const [params, setParams] = useSearchParams();
   const lender = !!linked || params.get("against") === "lender";
   const prices = linked?.check.lender_comparison;
@@ -88,7 +88,7 @@ function CompareFunding({ linked }: { linked?: Entry }) {
   const prompts = lender ? lenderQuestions : questions;
   const offerPath = link("/financing/discount") + (lender ? "&against=lender" : "");
   const id = linked ? null : params.get("offer");
-  const choices = entries.filter((entry) => entry.check.finance_price);
+  const choices = entries.filter((entry) => entry.check.finance_price && !replies.affected.includes(entry.offer.id));
   const offer = choices.find((entry) => entry.offer.id === id);
   const basis = quoteBasis(offer);
   const [original, acceptQuote] = useState(basis);
@@ -267,7 +267,7 @@ function CompareFunding({ linked }: { linked?: Entry }) {
         </div>
         <div className="loan-output">
           {result && result.kind === "lender" ?
-            <LenderResults loans={result.loans} plans={result.plans} key={key} pairId={linked?.dealerOption?.id}/> :
+            <LenderResults loans={result.loans} plans={result.plans} key={key} pairId={linked?.dealerOption?.id} financeId={offer?.offer.id}/> :
             result ? <DiscountResults result={result.comparison} input={input} key={key}/> :
             <div className="card pause" role="status">
               {message ? <><BadgeDollarSign size={35}/><p>{message}</p></> :

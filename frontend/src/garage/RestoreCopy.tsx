@@ -6,7 +6,7 @@ import { savedCars } from "../shopping/priceHolds";
 import type { Listing, Plan } from "./model";
 import { activeOption } from "./paymentOptions";
 import { PersonalDetails } from "./PersonalDetails";
-import { findDetails, restoreSelection, type ImportEdits } from "./privacy";
+import { estimateChoice, findDetails, restoreSelection, type ImportEdits } from "./privacy";
 import { money } from "./ui";
 
 type Props = {
@@ -43,7 +43,7 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
   return <div className="restore-item stack">
     <label className="check-field">
       <input type="checkbox" checked={included} onChange={() => setEdits({
-        ...edits, excluded: included ? [...edits.excluded, id] : edits.excluded.filter((other) => other !== id),
+        ...edits, keepOlder: [], excluded: included ? [...edits.excluded, id] : edits.excluded.filter((other) => other !== id),
       })}/>
       <span><strong>Include {item.dealer}</strong>
         {[item.vehicle, reference, money(quote ? quote.claimed_otd : advertised_price)].filter(Boolean).join(" · ")}
@@ -75,6 +75,30 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
   </div>;
 }
 
+function EstimateChoices({ source, edits, setEdits }: Edits & { source: Plan }) {
+  if (!source.scenarios.length) return null;
+  return <details className="disclosure">
+    <summary>Review saved estimates ({source.scenarios.length})<ChevronDown size={16}/></summary>
+    <div className="stack">
+      <p className="hint">Check the names and figures for personal details. Changing a choice here only affects this copy.</p>
+      {source.scenarios.map((option) => {
+        const { id, name, loan } = option;
+        const { locked, older, include } = estimateChoice(source, edits, option);
+        if (locked) return <p key={id} className="hint">Left out with the excluded offer or budget.</p>;
+        const key = older ? "keepOlder" : "skipEstimates";
+        const current = edits[key] ?? [];
+        return <label key={id} className="check-field">
+          <input type="checkbox" checked={include} onChange={() => setEdits({ ...edits,
+            [key]: current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+          })}/>
+          <span><strong>Include {name} · {money(loan.price)}</strong>
+            {older && "I checked that this older estimate can be kept separately."}</span>
+        </label>;
+      })}
+    </div>
+  </details>;
+}
+
 function OmittedMail({ source, copy }: { source: Plan; copy: Plan }) {
   const removed = source.shopping?.threads.filter((t) =>
     !copy.shopping?.threads.some(({ listingId }) => t.listingId === listingId)) ?? [];
@@ -103,6 +127,8 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
       findDetails(edits.text.get(offer.id + ":dealer") ?? activeOption(item)?.quote.source ?? "").length;
   }, 0), [source, edits]);
   const copy = useMemo(() => restoreSelection(source, edits), [source, edits]);
+  const omitted = source.scenarios.length - copy.scenarios.length;
+  const older = source.scenarios.some((option) => estimateChoice(source, edits, option).older);
   const count = source.listings.length - edits.excluded.length;
   const archived = source.archive?.length ?? 0;
   return <section className="restore-copy stack" aria-label={cancel ? "Review backup" : "Review recovery"}>
@@ -123,10 +149,16 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
           {edits.omitMail && " Prices without dealer text will need a new review."}</span>
       </label>}
       <OmittedMail source={source} copy={copy}/>
+      {(omitted > 0 || older) && <div role="status">
+        {omitted > 0 && <p><strong>{omitted} saved {omitted === 1 ? "estimate" : "estimates"} left out.</strong>
+          {" "}Excluded offers and private price limits leave their estimates behind.</p>}
+        {older && <p>Some older estimates have no recorded price source. They start unchecked.
+          Review saved estimates under Review active offers to choose which to keep.</p>}
+      </div>}
     </div>
     {alerts > 0 && <p className="example-note">{alerts} possible personal {alerts === 1 ? "detail" : "details"} in active text.
       Check names, addresses and other details yourself.</p>}
-    {(source.budget || !!source.listings.length) && <>
+    {(source.budget || !!source.listings.length || !!source.scenarios.length) && <>
       <button type="button" aria-expanded={expanded} className="btn ghost" disabled={pending}
         onClick={() => toggle(!expanded)}>Review active offers <ChevronDown size={17}/></button>
       {expanded && <fieldset className="restore-options stack" disabled={pending}>
@@ -134,9 +166,10 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
         <p className="hint">Unchecked offers and their history are left out of the new copy. Edits apply only to active text. Your original stays unchanged.</p>
         {source.budget && <label className="check-field">
           <input type="checkbox" checked={!edits.omitBudget} onChange={(event) =>
-            setEdits({ ...edits, omitBudget: !event.target.checked })}/>
+            setEdits({ ...edits, keepOlder: [], omitBudget: !event.target.checked })}/>
           <span>Include my budget of {money(source.budget)}</span>
         </label>}
+        <EstimateChoices source={source} edits={edits} setEdits={setEdits}/>
         {source.listings.map((item) => <OfferChoice item={item} edits={edits} key={item.offer.id} setEdits={setEdits}/>)}
       </fieldset>}
     </>}

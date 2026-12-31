@@ -161,12 +161,17 @@ const loanSchema = z.object({
 
 const scenario = z.object({
   pairId: z.uuid().optional(),
+  // Old files have no record of how the price field was populated.
+  priceFrom: z.union([z.enum(["entered", "limit"]), z.object({
+    listingId: id, quoteAt: z.iso.datetime(), method: z.enum(["cash", "finance"]),
+  })]).optional(),
   id: z.uuid(), name: z.string().trim().min(1).max(48), saved: z.iso.datetime(), loan: loanSchema,
 });
 
 export const maxScenarios = 4;
 export type Scenario = z.infer<typeof scenario>;
 export type Loan = z.infer<typeof loanSchema>;
+export type PriceFrom = Scenario["priceFrom"];
 
 export const offerLimit = 25;
 export const archiveReasons = {

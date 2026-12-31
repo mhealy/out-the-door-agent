@@ -122,9 +122,24 @@ next action too, particularly opening the quote reader.
   price matches or earlier filings v5, pending reply checks v6, private replies
   v7, linked financing prices, filings or estimates v8, inventory snapshots v9,
   shopping inboxes v10 and inboxes with quoted history, HTML warnings or
-  an automatic reply indicator v11.
+  an automatic reply indicator v11. Per-car message decisions, missing-update
+  holds and saved loan sources require v12. The browser database version is
+  the highest supported backup version, including for a simple purchase.
   This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.
+- `shopping/priceHolds.ts` records which other listings need review on the
+  validated mail record. Identifiers and prior checked conversations can
+  add holds only. Each affected listing has a separate, reversible decision.
+  The comparison inputs, offline engine, follow-ups and visit sheets read
+  the same hold. If selective restore or deletion discards the evidence,
+  `archive.ts` records only the requirement for new terms. A reviewer must
+  submit a new source with matching car and total through `currentQuote.ts`.
+  Normal quote validation and cash eligibility still apply.
+- `estimateSource.ts` checks a saved price against the original offer ID,
+  quote time, payment method, amount and current eligibility. A lender pair
+  must also match the active pair. Only loan figures go to the calculator.
+  An independent price and a transferred monthly limit have separate source
+  labels. A matching amount alone cannot establish how a price was entered.
 - `archive.ts` moves an intact listing between the active set and the private
   archive. Each set holds at most 25 listings, with unique offer IDs across
   both. Only the active set feeds comparisons, reminders and dealer visits.

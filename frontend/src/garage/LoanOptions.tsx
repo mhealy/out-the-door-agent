@@ -5,9 +5,10 @@ import { BookmarkPlus, Landmark, Trash2 } from "lucide-react";
 
 import { useAction } from "./actions";
 import { compareLoans, type LoanSummary } from "./financeApi";
-import { maxScenarios, type Loan, type Scenario } from "./model";
+import { maxScenarios, type Loan, type PriceFrom, type Scenario } from "./model";
 import { Alert, dateText, money, Pending } from "./ui";
-import { availablePair, pairLink } from "./pairedLoans";
+import { currentEstimate } from "./estimateSource";
+import { pairLink } from "./pairedLoans";
 import { useGarage } from "./workspace";
 
 function Figures({ row, loan, compare }: { row: LoanSummary; loan: Loan; compare: boolean }) {
@@ -38,11 +39,10 @@ function Figures({ row, loan, compare }: { row: LoanSummary; loan: Loan; compare
   </>;
 }
 
-export function LoanOptions({ input, valid, load }: {
-  input: Loan; valid: boolean; load: (loan: Loan) => void;
+export function LoanOptions({ input, priceFrom, valid, load }: {
+  input: Loan; priceFrom: PriceFrom; valid: boolean; load: (loan: Loan, source: PriceFrom) => void;
 }) {
   const { sample, plan, entries, replies, commit, link } = useGarage();
-  const current = new Set(entries.map((entry) => availablePair(entry, replies.affected)?.id).filter(Boolean));
   const [params] = useSearchParams();
   const section = useRef<HTMLElement>(null);
   const showing = params.get("show") === "options";
@@ -61,7 +61,7 @@ export function LoanOptions({ input, valid, load }: {
   const { run, pending, error, setError } = useAction();
   // Earlier prices remain readable but no longer set the lowest cost or
   // change another option's premium, including on the printed comparison.
-  const comparable = options.filter(({ pairId }) => !pairId || current.has(pairId));
+  const comparable = options.filter((s) => (s.pairId || s.priceFrom) && currentEstimate(s, entries, replies.affected));
   const loans = comparable.map((s) => s.loan);
   const rows = new Map(comparable.map(({ id }, i) => [id, i]));
   const figures = useQuery({
@@ -84,13 +84,13 @@ export function LoanOptions({ input, valid, load }: {
       return;
     }
     void run(async () => {
-      const next = { id: crypto.randomUUID(), saved: new Date().toISOString(), name: label, loan: input };
+      const next = { id: crypto.randomUUID(), saved: new Date().toISOString(), name: label, loan: input, priceFrom };
       await change([...options, next], "Financing option saved.");
       setName("");
     });
   }
 
-  return <section ref={section} tabIndex={-1} aria-label="Saved financing options" className={`card scenarios${options.length ? "" : " screen-only"}`}>
+  return <section ref={section} tabIndex={-1} aria-label="Saved financing options" className={`card scenarios${comparable.length ? "" : " screen-only"}`}>
     <div className="scenario-header">
       <div>
         <h2>Compare financing options</h2>
@@ -99,7 +99,7 @@ export function LoanOptions({ input, valid, load }: {
         </Link>
         <p className="hint screen-only">{sample
           ? "Sample options clear when you leave this page."
-          : "Save up to four estimates with this purchase. Prices stay as entered."}</p>
+          : "Save up to four estimates. Estimates from revised quotes stay in your history."}</p>
       </div>
       {options.length < maxScenarios ? <form className="screen-only" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <label className="field">Option name
@@ -125,14 +125,16 @@ export function LoanOptions({ input, valid, load }: {
           <Link className="text-btn screen-only" to={link("/financing/trade")}>Compare a trade with selling separately</Link>
         </div>}
       <div className="scenario-cards">
-        {options.map(({ id, name, loan, saved, pairId }) => {
+        {options.map(({ id, name, loan, saved, pairId, priceFrom: source }) => {
           const index = rows.get(id);
           const row = index === undefined ? undefined : figures.data?.[index];
-          return <article key={id} aria-label={name}>
+          const legacy = !pairId && !source;
+          return <article key={id} aria-label={name} className={index === undefined ? "screen-only" : undefined}>
             <h3>{name}</h3>
-            {pairId && <p className="hint">{current.has(pairId)
-              ? "Estimate only · Check both prices and terms."
-              : "Earlier estimate · The linked prices need a fresh check."}</p>}
+            {legacy ? <p className="hint">Earlier estimate · Price source unknown. Check the original before using it.</p> :
+              index === undefined ? <p className="hint">Earlier estimate · The linked price needs a fresh check.</p> :
+                pairId ? <p className="hint">Estimate only · Check both prices and terms.</p> :
+                  source === "limit" && <p className="hint">Estimate from your monthly limit</p>}
             <p className="hint">{loan.apr}% APR · {loan.months} mo · {dateText(saved)}</p>
             {index === undefined ? <dl className="figure-list">
               <div><dt>Earlier price</dt><dd>{money(loan.price, true)}</dd></div>
@@ -146,8 +148,9 @@ export function LoanOptions({ input, valid, load }: {
                   Remove option
                 </button>
               </> : <>
-                {pairId ? current.has(pairId) && <Link className="text-btn" to={pairLink(plan.id, pairId)}>Check prices</Link> :
-                  <button className="text-btn" aria-label={`Use ${name}`} onClick={() => load(loan)}>Use</button>}
+                {pairId ? index !== undefined && <Link className="text-btn" to={pairLink(plan.id, pairId)}>Check prices</Link> :
+                  (index !== undefined || legacy && !replies.affected.length) &&
+                  <button className="text-btn" aria-label={`Use ${name}`} onClick={() => load(loan, source)}>Use</button>}
                 <button className="icon-btn" aria-label={`Remove ${name}`} disabled={pending} onClick={() => remove(id)}><Trash2/></button>
               </>}
             </div>

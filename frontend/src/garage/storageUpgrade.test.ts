@@ -80,7 +80,8 @@ it("pins the stored field sets to their writer version", () => {
     "dealerId listingId note observed price source stock terms updated vin",
     "dismissed message reason",
     "headerKey size",
-    "id loan name pairId saved",
+    "id loan name pairId priceFrom saved",
+    "listingId method quoteAt",
     "listingId reviewed",
     "uid validity",
   ]);

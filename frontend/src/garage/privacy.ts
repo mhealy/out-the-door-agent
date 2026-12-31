@@ -1,6 +1,6 @@
 import { forgetConversations, protectRemovedEvidence } from "./archive";
 import { activeOption } from "./paymentOptions";
-import { updateListing, type Listing, type Plan } from "./model";
+import { updateListing, type Listing, type Plan, type Scenario } from "./model";
 
 export type Detail = {
   type: "Email" | "Phone" | "Social Security number";
@@ -66,7 +66,27 @@ export function clearHistoryText(listing: Listing): Listing {
   };
 }
 
-export type ImportEdits = { excluded: string[]; omitBudget: boolean; omitMail?: boolean; text: Map<string, string> };
+export type ImportEdits = {
+  excluded: string[]; omitBudget: boolean; omitMail?: boolean; text: Map<string, string>;
+  keepOlder?: string[]; skipEstimates?: string[];
+};
+
+// Never guess provenance by comparing digits. For older files only the
+// existing pair can reliably identify a car. A deliberately excluded car or
+// ceiling takes precedence over any earlier checkbox choice.
+export function estimateChoice(plan: Plan, edits: ImportEdits, option: Scenario) {
+  const { priceFrom, pairId, id } = option;
+  const quote = typeof priceFrom === "object" && priceFrom;
+  const paired = pairId && [...plan.listings, ...plan.archive?.map((row) => row.listing) ?? []]
+    .find((row) => row.dealerOption?.id === pairId);
+  if ((quote && edits.excluded.includes(quote.listingId)) || (paired && edits.excluded.includes(paired.offer.id)) ||
+    (pairId && !paired && !quote && edits.excluded.length) || (priceFrom === "limit" && edits.omitBudget)) {
+    return { locked: true, older: false, include: false };
+  }
+  const older = !priceFrom && !pairId && (edits.omitBudget || edits.excluded.length > 0);
+  const include = older ? !!edits.keepOlder?.includes(id) : !edits.skipEstimates?.includes(id);
+  return { locked: false, older, include };
+}
 
 // Make edits before a new record exists. Never copy the original transcript
 // into the new quote's history or inherit buyer review on altered evidence.
@@ -88,7 +108,8 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
     const updated = updateListing(item, { ...next, offer: edited });
     return { ...updated, history: item.history };
   });
-  const copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings };
+  const scenarios = plan.scenarios.filter((item) => estimateChoice(plan, edits, item).include);
+  const copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings, scenarios };
   if (!plan.shopping) return copy;
   if (edits.omitMail) {
     delete copy.shopping;

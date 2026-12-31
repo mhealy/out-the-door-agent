@@ -11,7 +11,7 @@ import { useGarage } from "./workspace";
 import "./lenders.css";
 
 type Results = [PaymentPlan, PaymentPlan];
-type Props = { loans: Pair; plans: Results; pairId?: string };
+type Props = { loans: Pair; plans: Results; pairId?: string; financeId?: string };
 
 function amount(value: number) {
   return money(Math.abs(value) / 100, true);
@@ -93,18 +93,19 @@ function Balances({ plans }: { plans: Results }) {
   </section>;
 }
 
-function SaveOptions({ loans, pairId }: Pick<Props, "loans" | "pairId">) {
+function SaveOptions({ loans, pairId, financeId }: Pick<Props, "loans" | "pairId" | "financeId">) {
   const { plan, commit, link } = useGarage();
   const { pending, error, run } = useAction();
-  const saved = savedPair(plan, loans, pairId);
+  const saved = savedPair(plan, loans, pairId, financeId);
   const full = plan.scenarios.length + 2 > maxScenarios;
   return <div className="lender-save screen-only">
     {saved ? <strong><Check size={16}/> Both options saved</strong> :
       full ? <p className="hint">Free two spaces in your saved options to keep this comparison.</p> : <>
         <button className="btn tinted" disabled={pending} onClick={() => void run(() =>
-          commit(savePair(plan, loans, pairId), "Saved both loan estimates."))}><BookmarkPlus/>Save both options</button>
+          commit(savePair(plan, loans, pairId, financeId), "Saved both loan estimates."))}><BookmarkPlus/>Save both options</button>
         <p className="hint">{pairId ? "Keeps both estimates with the car’s name and ID. A later price change will flag them for review." :
-          "Keeps these prices and terms with this purchase even if the dealer revises the quote."}</p>
+          financeId ? "The dealer estimate follows this quote. A changed price will need a new estimate." :
+          "Keeps the prices and terms you entered with this purchase."}</p>
       </>}
     {(saved || full) && <Link className="text-btn" to={link("/financing") + "&show=options"}>
       View saved options <ArrowRight/>
@@ -113,11 +114,11 @@ function SaveOptions({ loans, pairId }: Pick<Props, "loans" | "pairId">) {
   </div>;
 }
 
-export function LenderResults({ loans, plans, pairId }: Props) {
+export function LenderResults({ loans, plans, pairId, financeId }: Props) {
   const { sample } = useGarage();
   return <div className="card lender-results">
     <Savings loans={loans} plans={plans} pairId={pairId}/>
     <Balances plans={plans}/>
-    {!sample && <SaveOptions loans={loans} pairId={pairId}/>}
+    {!sample && <SaveOptions loans={loans} pairId={pairId} financeId={financeId}/>}
   </div>;
 }

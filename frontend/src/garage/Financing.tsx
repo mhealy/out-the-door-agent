@@ -4,10 +4,11 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, ArrowRightLeft, CalendarDays, ChevronDown, Download, FileCheck2, Printer, RotateCcw, Tag } from "lucide-react";
 
 import { estimate, priceLimits, type MonthlyLimit, type PaymentPlan } from "./financeApi";
+import { currentPrice, quoteSource } from "./estimateSource";
 import { quoteBasis } from "./continuity";
 import { LimitResult, LimitTerms } from "./PriceLimit";
 import { download } from "./library";
-import { amountSchema, type Loan } from "./model";
+import { amountSchema, type Loan, type PriceFrom } from "./model";
 import { PriceLinks } from "./LinkedPrices";
 import { LoanOptions } from "./LoanOptions";
 import { Alert, money, MoneyField, Pending } from "./ui";
@@ -120,15 +121,16 @@ function Alternatives({ result, input, select }: { result: PaymentPlan; input: L
 export default function Financing() {
   const { plan, entries, link, sample, replies } = useGarage();
   const [params] = useSearchParams();
-  const ready = sortedEntries(entries).filter((entry) => entry.check.rank);
+  const ready = sortedEntries(entries).filter((entry) => entry.check.rank && !replies.affected.includes(entry.offer.id));
   const requested = params.get("offer");
   const navigation = useLocation().key;
-  const preferred = requested || (!replies.affected.length && ready[0]?.offer.id) || "";
+  const preferred = requested || ready[0]?.offer.id || "";
   const choice = (id: string) => ({ id, basis: quoteBasis(ready.find((item) => item.offer.id === id)) });
   const [route, follow] = useState(navigation);
   const [selected, choose] = useState(() => choice(preferred));
   const select = (id: string) => choose(choice(id));
-  const [loan, setLoan] = useState<Loan>({ ...initial, price: plan.budget ?? "" });
+  const [loan, setLoan] = useState<Loan>(initial);
+  const [custom, setCustom] = useState<PriceFrom>("entered");
   const [customTerm, setCustomTerm] = useState(false);
   const [byLimit, setByLimit] = useState(false);
   const [monthly, setMonthly] = useState("");
@@ -142,7 +144,8 @@ export default function Financing() {
 
   const offer = ready.find((e) => e.offer.id === selected.id);
   const changed = !!offer && selected.basis !== quoteBasis(offer);
-  const unavailable = !!selected.id && !offer;
+  const unavailable = selected.id ? !offer : !currentPrice(custom, loan.price, entries, replies.affected);
+  const priceFrom = offer ? quoteSource(offer, "cash") : custom;
   const [visits] = useVisits();
   const hasOrder = !!sessionFor(visits, plan.id, selected.id);
   const carryOffer = !byLimit && offer && !changed && (!sample || requested || hasOrder);
@@ -191,9 +194,10 @@ export default function Financing() {
     changeTerm(months);
     document.querySelector(".finance-grid")?.scrollIntoView({ block: "start" });
   }
-  function load(loan: Loan) {
+  function load(loan: Loan, source: PriceFrom) {
     setByLimit(false);
-    select("");
+    setCustom(source);
+    select(typeof source === "object" && source.method === "cash" ? source.listingId : "");
     setLoan(loan);
     setCustomTerm(!terms.includes(loan.months));
     document.querySelector(".finance-grid")?.scrollIntoView({ block: "start" });
@@ -205,7 +209,8 @@ export default function Financing() {
   };
   function reset() {
     setMonthly("");
-    setLoan({ ...initial, price: plan.budget ?? "" });
+    setLoan(initial);
+    setCustom("entered");
     select(preferred);
     setCustomTerm(false);
   }
@@ -236,18 +241,21 @@ export default function Financing() {
           placeholder="Maximum loan payment" onChange={setMonthly}/>}
         {!byLimit && ready.length > 0 && <label className="field">Start with a price
           <select value={changed ? "_changed:" : offer?.offer.id ?? ""} onChange={(event) => {
-            if (!event.target.value) update({ price: changed ? "" : price });
+            if (!event.target.value) {
+              update({ price: "" });
+              setCustom("entered");
+            }
             select(event.target.value);
           }}>
             {changed && <option value="_changed:" disabled>Review updated quote</option>}
             {ready.map((e) => <option key={e.offer.id} value={e.offer.id}>
-              {e.dealer} · {e.offer.reference || e.vehicle} · {money(e.check.calculated_total)}{replies.affected.includes(e.offer.id) ? " · Check reply" : ""}
+              {e.dealer} · {e.offer.reference || e.vehicle} · {money(e.check.calculated_total)}
             </option>)}
             <option value="">Enter a different price</option>
           </select>
         </label>}
         {!byLimit && !offer && <MoneyField label="Out-the-door price" value={price} positive required
-          placeholder="Including taxes and fees" onChange={(price) => { select(""); update({ price }); }}/>}
+          placeholder="Including taxes and fees" onChange={(price) => { select(""); setCustom("entered"); update({ price }); }}/>}
         <div className="fields two">
           <MoneyField label="Cash down" placeholder="0" value={loan.down} onChange={(down) => update({ down })}/>
           <label className="field">APR (%)
@@ -279,6 +287,9 @@ export default function Financing() {
           : "Use a full vehicle price before cash down or equity adjustments."}</p>
       </section>
       <div aria-live="polite" className="loan-output">
+        {result && !offer && <p className="hint">{custom === "limit" ? "Estimate from your monthly limit" :
+          typeof custom === "object" ? "Estimate using a dealer financing price" : custom ? "Estimate using your entered price" :
+            "Older estimate · Verify the price source before relying on it."}</p>}
         {message ? <div className="card pause">
           <p>{message}</p>
           {!byLimit && changed && <>
@@ -290,14 +301,14 @@ export default function Financing() {
             <Alert>{active.error.message}</Alert>
             <button className="btn ghost" onClick={() => void active.refetch()}>Recalculate</button>
           </div> : result ? <LoanResult result={result} input={input}/> :
-          limits ? <LimitResult limits={limits} input={target} usePrice={load}/> :
+          limits ? <LimitResult limits={limits} input={target} usePrice={(loan) => load(loan, "limit")}/> :
           <div className="card pause"><Pending>Calculating…</Pending></div>}
       </div>
     </div>
     {limits && <LimitTerms limits={limits} input={target} select={chooseTerm}/>}
     <div hidden={byLimit}>
       <PriceLinks/>
-      <LoanOptions input={input} valid={!!result} load={load}/>
+      <LoanOptions input={input} priceFrom={priceFrom} valid={!!result} load={load}/>
     </div>
     {result && <>
       <Alternatives input={input} result={result} select={chooseTerm}/>

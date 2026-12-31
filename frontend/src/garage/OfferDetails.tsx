@@ -5,7 +5,8 @@ import { Archive, Calculator, ChevronDown, ClipboardCheck, ExternalLink, FileTex
 import { useAction, type Commit } from "./actions";
 import { archiveOffer, removeOffer } from "./archive";
 import { archiveReasons, exampleId, firstPrice, offerLimit, updateListing, type ArchiveReason, type Plan } from "./model";
-import { DealerRequests, QuoteBreakdown, QuoteFigures, ReviewIssues, WrittenSource } from "./QuoteReview";
+import { DealerRequests, QuoteBreakdown, ReviewIssues } from "./QuoteReview";
+import { QuoteFigures, WrittenSource } from "./QuoteFigures";
 import { ConfirmQuote } from "./ConfirmQuote";
 import { needsOnlyReview } from "./review";
 import { RevisionReview } from "./RevisionReview";

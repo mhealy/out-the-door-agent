@@ -26,14 +26,15 @@ export default defineConfig(({ mode }) => {
     } },
     build: {
       license: { fileName: "third-party-licenses.md" },
-      // Cache the stable runtime across releases. Keep the static garage
-      // dependencies together, including read-only offers and backup access.
+      // Cache React and the router. Let the bundler follow query imports
+      // so the agent and inbox observers load with their screens. Keep
+      // read-only evidence and backup access in the initial garage.
       // The standalone edition uses its own single-file build.
       rolldownOptions: {
         output: {
           codeSplitting: {
             groups: [
-              { name: "framework", test: /[\\/]node_modules[\\/](?:react(?:-dom)?|scheduler|react-router|@tanstack)[\\/]/ },
+              { name: "framework", test: /[\\/]node_modules[\\/](?:react(?:-dom)?|scheduler|react-router)[\\/]/ },
               { name: "garage", test: /[\\/]src[\\/]App\.tsx$/ },
             ],
           },

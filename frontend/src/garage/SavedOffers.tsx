@@ -5,7 +5,7 @@ import { activeOption } from "./paymentOptions";
 import { PrivateReplies } from "./PrivateReplies";
 import { currentRequest } from "./contact";
 import { archiveReasons, type Listing, type Plan } from "./model";
-import { QuoteFigures, WrittenSource } from "./QuoteReview";
+import { QuoteFigures, WrittenSource } from "./QuoteFigures";
 import { Alert, dateText, dateTimeText, money } from "./ui";
 
 export function SavedFinancingPrice({ item }: { item: Listing }) {

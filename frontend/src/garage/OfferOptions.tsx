@@ -7,7 +7,7 @@ import { ConfirmPrices } from "./PaymentChoice";
 import { activeOption, mayRecheck } from "./paymentOptions";
 import { fileDealerOption, recheckOption } from "./paymentEdits";
 import { blockingReason, optionCaution, pairLink } from "./pairedLoans";
-import { QuoteFigures } from "./QuoteReview";
+import { QuoteFigures } from "./QuoteFigures";
 import { SavedFinancingPrice } from "./SavedOffers";
 import { Alert, dateText, dateTimeText, Modal, money } from "./ui";
 import type { Entry } from "./workspace";

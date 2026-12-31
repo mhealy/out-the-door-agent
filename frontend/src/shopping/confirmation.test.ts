@@ -116,6 +116,13 @@ it("a linked saved answer must point to the immediately preceding applied sheet,
   expect(restored.shopping?.mode).toBe("copy");
   expect(restored.shopping?.threads[0].messages[0].confirmationOf).toBe(sheet.id);
   expect(restored.shopping?.threads[0].messages[1].body).toBe(sheet.body);
+  for (const part of [sheet, latest]) {
+    part.attachments = 1;
+    part.fileReview = { at: part.receivedAt, text: "Theft package 900" };
+    expect(shoppingSchema.safeParse(box).success).toBe(false);
+    part.attachments = 0;
+    delete part.fileReview;
+  }
   latest.confirmationOf = crypto.randomUUID();
   expect(shoppingSchema.safeParse(box).success).toBe(false);
 });

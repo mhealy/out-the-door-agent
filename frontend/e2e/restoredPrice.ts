@@ -39,6 +39,18 @@ export function revisedPrice(version: number) {
   } });
 }
 
+export function legacyAttachment() {
+  const backup = JSON.parse(revisedPrice(10));
+  const thread = backup.plan.shopping.threads[0];
+  const mail = thread.messages[1];
+  thread.messages = [mail];
+  mail.subject = "Price for QT-17";
+  mail.attachments = 1;
+  mail.fileReview = { text: mail.body, at: mail.receivedAt };
+  mail.body = "Worksheet attached.";
+  return { backup, mail };
+}
+
 export async function omittedPrice(page: Page, version: number, offline: boolean) {
   const modal = page.getByRole("dialog").last();
   const button = (name: string) => page.getByRole("button", { name, exact: true }).first();

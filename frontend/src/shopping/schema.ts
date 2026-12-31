@@ -49,6 +49,8 @@ export const incomingSchema = z.object({
   position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),
   large: z.object({ size: z.number().int().gt(2_000_000), headerKey: z.string().length(44).optional() }).optional(),
   fileReview: z.object({
+    // Earlier readers could miss annotations or add the search layer twice.
+    checkedPages: z.literal(true).optional(), recheckingPrice: z.literal(true).optional(),
     text: z.string().max(20_000), at: z.iso.datetime(),
     lengths: z.array(z.number().int().min(0).max(20_000)).min(2).max(200).optional(),
   }).optional(),
@@ -94,7 +96,8 @@ export const shoppingSchema = z.object({
       thread.withdrawn || box.phase === "stopped" || !thread.messages.length)) return false;
     if (box.mode === "practice" && !thread.recipient.endsWith(".example")) return false;
     if (thread.messages.some((mail, i, list) => mail.confirmationOf &&
-      (mail.decision !== "applied" || list[i + 1]?.decision !== "applied" ||
+      (mail.attachments || list[i + 1]?.attachments ||
+       mail.decision !== "applied" || list[i + 1]?.decision !== "applied" ||
         list[i + 1].id !== mail.confirmationOf || list[i + 1].confirmationOf))) return false;
     if (thread.messages.some((mail) => mail.large || mail.ambiguous || (mail.matchedAt
       ? !!mail.byHand || !addressSchema.safeParse(mail.sender).success || box.mode === "practice"
@@ -116,8 +119,9 @@ export const shoppingSchema = z.object({
       if (record.htmlWarning && (record.decision === "applied" || record.versionsCheckedAt || record.fileReview)) return false;
       if (record.versionsCheckedAt && !cover || record.alternative && !record.versionsCheckedAt &&
         (record.fileReview || record.decision === "applied")) return false;
+      if (record.fileReview?.checkedPages && record.attachments > 1 && !record.fileReview.lengths) return false;
       if (record.fileReview?.lengths && (!fileSections(record) ||
-        record.decision === "applied" && separatePrices(record))) return false;
+        record.decision === "applied" && record.fileReview.checkedPages && separatePrices(record))) return false;
       if (record.decision === "applied" && (record.attachments && !record.fileReview || !cover.trim() && !text.trim())) return false;
       if (record.fileReview && (!record.attachments || !text && !cover.trim() || controlText.test(text))) return false;
       if ([record.subject, cover, text].filter(Boolean).join("\n\n").length > 20_000) return false;
@@ -125,7 +129,27 @@ export const shoppingSchema = z.object({
   }
   return characters <= 2_000_000 && (box.mode !== "copy" || box.phase === "stopped") &&
     (box.mode !== "practice" || box.address.endsWith(".example"));
-}, "Check the mailbox, unique contacts and size of this purchase.");
+}, "Check the mailbox, unique contacts and size of this purchase.").overwrite((box) => {
+  // Only the current reply can back a live price. Preserve every transcript
+  // and historical decision. A stale approval must never become a fallback
+  // winner, even if a more recent message is later set aside.
+  for (const thread of box.threads) {
+    const mail = thread.messages.find((item) => item.decision !== "ignored");
+    if (!mail?.fileReview || mail.fileReview.checkedPages || thread.withdrawn ||
+        mail.decision !== "pending" && mail.decision !== "applied") continue;
+    if (mail.decision === "applied") {
+      mail.decision = "pending";
+      mail.fileReview.recheckingPrice = true;
+    }
+    if (thread.draft && !thread.closed && box.phase !== "stopped") {
+      const { subject, body } = thread.draft;
+      thread.previousDraft = { subject, body };
+    }
+    delete thread.draft;
+    delete thread.skipped;
+  }
+  return box;
+});
 
 export type Shopping = z.infer<typeof shoppingSchema>;
 export type Thread = z.infer<typeof threadSchema>;

@@ -184,7 +184,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
       {action}
       {!ready && correctable(plan, thread, reading) &&
         <button disabled={busy} className={result.kind === "correction" ? "btn primary" : "btn ghost"} onClick={correct}>Correct figures</button>}
-      <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
+      {!mail.fileReview?.recheckingPrice && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
     </div>
     <details className="mail-proof">
       <summary>Read the original reply</summary>
@@ -321,12 +321,17 @@ export function Conversation(props: Props) {
         <p>Check the complete email in your mailbox. Add a new reply with the full current offer before comparing.</p>
         {quoted.subject && <b>{quoted.subject}</b>}
         <Original mail={quoted}/>
-        {mail && <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
+        {mail && !mail.fileReview?.recheckingPrice && <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
       </section> : mail && versionsPending(mail) ? <CheckVersions key={plan.revision} mail={mail}
         plan={plan} thread={thread} save={save} allowed={!!canCheckFiles && !wait} aside={() => show("aside")}/>
       : mail && filesPending(mail) ? <section className="mail-focus stack is-held">
         <span className="mail-eyebrow"><FileText size={16}/>Dealer reply</span>
-        {separatePrices(mail) ? <>
+        {mail.fileReview && !mail.fileReview.checkedPages ? <>
+          <h3>Recheck the original</h3>
+          <p>An earlier reading may have missed a fee or counted a page twice. Your figures are saved.
+            {box.mode === "copy" ? "Use the original browser to check the files and review the price again." :
+              "Check the files and review the price again before comparing."}</p>
+        </> : separatePrices(mail) ? <>
           <h3>Check separate prices</h3>
           <p>More than one file appears to quote a price. These figures stay separate and the offer is on hold.
             Check the original or ask the dealer for a single, current worksheet.</p>
@@ -338,7 +343,8 @@ export function Conversation(props: Props) {
         <Original mail={mail}/>
         <div className="button-line">
           {fileButton}
-          <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>
+          {!mail.fileReview?.recheckingPrice &&
+            <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
         </div>
       </section> : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
@@ -355,7 +361,8 @@ export function Conversation(props: Props) {
         : local.error ? <div className="stack">
           <Alert>Couldn’t verify this reading. The original is saved. This price stays out of Compare.</Alert>
           <button className="text-btn" onClick={() => void local.refetch()}>Check again</button>
-          <button className="text-btn" onClick={() => show("aside")}>Keep current terms</button>
+          {!mail.fileReview?.recheckingPrice &&
+            <button className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
         </div> : <Pending>Checking this reply…</Pending>
       : needsCheck || held ? <section className="mail-focus stack is-held">
         <h3>{needsCheck ? "Check remaining mail" : "Price on hold"}</h3>

@@ -21,8 +21,8 @@ export function FileLabel({ item, reviewed }: { item?: StagedFile; reviewed?: bo
 
 export function startChecklist(mail: IncomingMail) {
   const saved = fileSections(mail);
-  // Preserve older, jointly checked transcriptions with no file boundaries.
-  if (mail.attachments < 2 || mail.fileReview && !saved) return;
+  // Earlier combined reviews are displayed separately. Don't infer their boundaries.
+  if (mail.attachments < 2) return;
   const parts: (string | null)[] = saved ?? Array(mail.attachments).fill(null);
   return { parts, index: parts.indexOf(null), text: "", dirty: false };
 }

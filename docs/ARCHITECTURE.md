@@ -133,10 +133,17 @@ next action too, particularly opening the quote reader.
   v7, linked financing prices, filings or estimates v8, inventory snapshots v9,
   shopping inboxes v10 and inboxes with quoted history, HTML warnings or
   an automatic reply indicator v11. Per-car message decisions, missing-update
-  holds, contact restrictions and saved loan sources require v12. The browser database version is
-  the highest supported backup version, including for a simple purchase.
+  holds, contact restrictions, attachment reviews and saved loan sources require
+  v12. The browser database version is the highest supported backup version,
+  including for a simple purchase.
   This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.
+- On load, an active price approved with the earlier attachment reader returns
+  to pending. Its figures and transcript remain available. The buyer must check
+  every file, then approve the resulting price again. An older applied price
+  cannot be restored by setting aside a later reply or omitting the inbox.
+  Each new review records the lengths of individual transcripts for multi-file
+  mail. Possible prices in separate files stay on hold.
 - `shopping/priceHolds.ts` records which other listings need review on the
   validated mail record. Identifiers and prior checked conversations can
   add holds only. Each affected listing has a separate, reversible decision.

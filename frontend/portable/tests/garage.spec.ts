@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { mismatchedVehicle, omittedPrice, restoreStopped } from "../../e2e/restoredPrice";
+import { legacyAttachment, mismatchedVehicle, omittedPrice, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -784,5 +784,33 @@ test("a searchable worksheet counts once offline and a conflicting replacement k
   await button("Keep previous text").click();
   await button("Find figures").click();
   await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("$32,400");
+  await verify();
+});
+
+test("an older attachment price stays readable but cannot win or print offline", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, dialog } = controls(page);
+  const { backup, mail } = legacyAttachment();
+  await button("My garage").click();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "purchase.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await button("Restore a copy").click();
+  const west = page.getByRole("button", { name: /^Review West/ });
+  await west.click();
+  await expect(dialog).not.toContainText(/Review and confirm|Draft message|Dealer visit sheet/);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await button("Save copy").click();
+  const saved = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(saved.version).toBe(12);
+  expect(saved.plan.shopping.threads[0].messages[0]).toMatchObject({
+    decision: "pending", fileReview: { text: mail.fileReview.text, recheckingPrice: true },
+  });
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /East · \$31,000/ })).toBeVisible();
+  const notice = page.getByRole("region", { name: "Shopping inbox update" });
+  await expect(notice).toContainText(/West/);
+  await expect(notice).toContainText(/original.*attachments/i);
   await verify();
 });

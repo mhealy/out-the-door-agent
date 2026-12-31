@@ -6,7 +6,7 @@ import { dateText, dateTimeText, money } from "../garage/ui";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
-import { separatePrices } from "./fileSections";
+import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { quotedHold } from "./replyHistory";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
@@ -100,7 +100,7 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     detail: "The plain text and HTML versions differ. Check the complete terms." };
   if (mail && separatePrices(mail)) return { focus: "check", action: "Check separate prices",
     detail: "Multiple attachments may quote prices. Ask for one current itemized offer." };
-  if (mail?.attachments && !mail.fileReview) return { focus: "check", action: "Check attachments",
+  if (mail && filesPending(mail)) return { focus: "check", action: "Check attachments",
     detail: "Review every file and the cover message for changes to the offer." };
   if (mail) {
     if (awaiting(thread)) return { focus: "waiting", action: "Waiting for clarification",

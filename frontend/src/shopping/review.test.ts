@@ -897,7 +897,8 @@ function attachmentFor(description: string) {
   const text = mail.body.replace(/^New .*?, stock HW402\./, description);
   mail.body = "See attached for HW402.";
   mail.attachments = 1;
-  mail.fileReview = { text, at: now() };
+  // This exercise checks vehicle evidence after the buyer verified every page.
+  mail.fileReview = { text, at: now(), checkedPages: true };
   const reviewed = reading(thread, mail);
   reviewed.quote.source = evidence(mail);
   return { plan, thread, mail, reviewed };

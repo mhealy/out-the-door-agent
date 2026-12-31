@@ -2,7 +2,7 @@ import { vehicleConflict } from "../garage/vehicleConflict";
 import { contactRequest, pendingRestriction } from "./restrictions";
 import { contactLimit, openSubmission } from "./contactLimits";
 import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
-import { separatePrices } from "./fileSections";
+import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
 import { quotedHold, submitted } from "./replyHistory";
 import { usedMessages, waitingInGarage } from "../garage/outreach";
@@ -278,7 +278,7 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
   }
   const multi = Array.isArray(input);
   if (multi ? input.length < 2 || input.length !== mail.attachments :
-      mail.attachments > 1 && (!mail.fileReview || mail.fileReview.lengths)) {
+      mail.attachments > 1) {
     throw new Error("Check each attachment before saving.");
   }
   const parts = multi ? Array.from(input, (part) => {
@@ -293,7 +293,10 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
   if ([mail.subject, coverText(mail), text].filter(Boolean).join("\n\n").length > 20_000) {
     throw new Error("The combined reply and attachment text exceeds 20,000 characters. Nothing was saved.");
   }
-  const fileReview = { at: now(), text, ...(parts && { lengths: parts.map((part) => part.length) }) };
+  const fileReview = {
+    at: now(), text, checkedPages: true as const, recheckingPrice: mail.fileReview?.recheckingPrice,
+    ...(parts && { lengths: parts.map((part) => part.length) }),
+  };
   const next = { ...mail, fileReview, earlierCheckedAt: undefined,
     priceChecks: mail.priceChecks?.map((item) => ({ ...item, reviewed: false })) };
   const request = contactRequest(next);
@@ -350,7 +353,7 @@ export function checkPriceNotice(plan: Plan, id: string, mailId: string, reviewe
 export function markAside(plan: Plan, id: string, source: string, checked: string[] = []) {
   const thread = getThread(plan, id);
   const mail = pending(thread);
-  if (!mail || mail.id !== source ||
+  if (!mail || mail.id !== source || mail.fileReview?.recheckingPrice ||
     checked.some((other) => !otherPrices(plan, thread, mail).some((item) => item.listingId === other))) {
     throw new Error("Check the latest reply first.");
   }
@@ -441,7 +444,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (incoming?.htmlWarning) return "Check the original email for formatting or pictures before replying.";
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";
-  if (incoming?.attachments && !incoming.fileReview) return "Review the attachments before replying.";
+  if (incoming && filesPending(incoming)) return "Review the attachments before replying.";
   const written = incoming ? [coverText(incoming), incoming.fileReview?.text].join("\n") : car.offer.quote?.source;
   if (vehicleConflict(car, written)) return "Check the car in the dealer’s message before writing.";
   if (quotedHold(thread, box.address)) return "Check the quoted text before replying.";

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { searchableSheet, worksheetPdf } from "./documentProof";
+import { legacyAttachment } from "./restoredPrice";
 import { expectAccessible, photographedQuote } from "./inspection";
 
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -817,4 +818,76 @@ test("an interrupted attachment price save keeps both the old and proposed price
   await expect(page.locator(".mail-comparison")).toContainText("$32,400");
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+});
+
+for (const extra of [true, false]) test("a price saved by an older PDF reader needs one original recheck — " +
+  (extra ? "missed addendum" : "clean control"), async ({ page }) => {
+  const { backup, mail } = legacyAttachment();
+  await page.goto("/inbox");
+  await click(page, "Restore a backup");
+  const panel = dialog(page);
+  await panel.locator("input[type=file]").setInputFiles({
+    name: "legacy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await click(page, "Restore a copy");
+  const focus = page.locator(".mail-focus");
+  const summary = page.locator(".mail-comparison");
+  await expect(summary).toContainText("$31,000");
+  await expect(summary).not.toContainText("$30,500");
+  await expect(focus).toContainText("Recheck the original");
+  await expect(focus.getByRole("button", { name: /Review price|Keep current terms|Review follow-up/ })).toHaveCount(0);
+  await page.reload();
+  await click(page, "Recheck attachments");
+  await expect(panel).toContainText("earlier reader");
+  const field = panel.getByRole("textbox", { name: "Attachment text" });
+  await expect(field).toHaveValue(mail.fileReview.text);
+  if (extra) await field.fill(mail.fileReview.text + "\n+ $900 theft package, already on the car");
+  await panel.getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  await expect(focus.getByRole("button", { name: "Keep current terms" })).toHaveCount(0);
+  if (extra) {
+    await expect(focus).toContainText("theft package");
+    await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+    await page.reload();
+    await expect(summary).toContainText("$31,000");
+    await expect(focus.getByRole("button", { name: "Keep current terms" })).toHaveCount(0);
+  } else {
+    await click(page, "Review price");
+    await panel.getByRole("checkbox").check();
+    await click(page, "Add to Compare");
+    await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+    await expect(summary).toContainText("$30,500");
+    await page.reload();
+    await expect(summary).toContainText("$30,500");
+    await expect(focus).not.toContainText("Recheck the original");
+  }
+});
+
+for (const charge of [false, true]) test("a separate " + (charge ? "bare package price" : "weight on a flyer") +
+    " is checked before arithmetic", async ({ page }) => {
+  await start(page);
+  const text = charge ? "Dealer addendum\nTheft package 900" : "2027 Alder Cove\nTowing capacity 2,000 lb";
+  await receive(page, "Worksheet for AJ543.", Buffer.from(cash), "text/plain", [text]);
+  await click(page, "Review attachments");
+  for (const n of [1, 2]) {
+    await click(page, "Read attachment " + n + " · TXT");
+    await click(page, "Keep text for file " + n);
+  }
+  const panel = dialog(page);
+  if (charge) await expect(panel).toContainText("Multiple files may contain prices");
+  else await expect(panel).not.toContainText("Multiple files may contain prices");
+  await panel.getByRole("checkbox", { name: /I checked every/ }).check();
+  await click(page, "Save checked text");
+  const focus = page.locator(".mail-focus");
+  if (charge) {
+    await expect(focus).toContainText("Check separate prices");
+    await page.reload();
+    await expect(focus).toContainText("Theft package 900");
+    await expect(focus.getByRole("button", { name: /Review price|Correct figures|Review follow-up/ })).toHaveCount(0);
+    await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  } else {
+    await click(page, "Review price");
+    await expect(panel).toContainText("$32,400");
+    await expect(panel).toContainText("Towing capacity");
+  }
 });

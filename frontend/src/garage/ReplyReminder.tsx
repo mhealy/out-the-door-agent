@@ -46,6 +46,8 @@ export default function ReplyReminder() {
           ? "Check remaining mail" : "Check the latest dealer reply"}</h2>
         <p><strong>{entry.dealer}</strong> · {replyReference(entry)} is out of the ranking.
           {withdrawn ? " The prior price is kept for reference." : " Your saved figures haven’t changed."}</p>
+        {portable && contact?.messages.some((mail) => mail.decision === "pending" && mail.fileReview?.recheckingPrice) &&
+          <p>Use the original app to check the attachments and review this price again. The offline copy keeps your transcript.</p>}
         {!portable && <Link className="text-btn screen-only" to={"/inbox?plan=" + plan.id + (source ? "&offer=" + source.listingId : "")}>
           Open shopping inbox
         </Link>}

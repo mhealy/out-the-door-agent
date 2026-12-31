@@ -7,7 +7,7 @@ import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
 import { checkTiming, decide, evidence, namesStock, replyBody, type Decision, type Reading, type Timing } from "./review";
 import { quotedHold, topReply } from "./replyHistory";
-import { separatePrices } from "./fileSections";
+import { filesPending, separatePrices } from "./fileSections";
 import { pendingRestriction } from "./restrictions";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
@@ -112,7 +112,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (mail?.htmlWarning) return "Check original email";
   if (mail && versionsPending(mail)) return "Check versions";
   if (mail && separatePrices(mail)) return "Check separate prices";
-  if (mail?.attachments && !mail.fileReview) return "Check attachments";
+  if (mail && filesPending(mail)) return "Check attachments";
   if (mail) return "Review reply";
   if (usedMessages(thread) >= 3) return "Message limit reached";
   if (car.draft) return "Draft in garage";

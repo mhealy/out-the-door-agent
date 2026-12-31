@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
-import { blankListing, blankPlan } from "../garage/model";
+import { blankListing, blankPlan, blankQuote } from "../garage/model";
+import { restoreSelection } from "../garage/privacy";
 import { backup, readBackup } from "../garage/library";
 import { readEmail } from "../garage/mailReader";
 import { importMail } from "./email";
-import { addContact, beginShopping, capture, checkVersions, getThread, holdPrice, pending, reviewFiles, sendBlock } from "./workflow";
+import { addContact, beginShopping, capture, checkVersions, getThread, holdPrice, markAside, pending, reviewFiles, sendBlock } from "./workflow";
 import { aiPreview, evidence, newestSection } from "./review";
 import { fileSections, separatePrices } from "./fileSections";
 import { readingQuery } from "./useReadings";
@@ -335,4 +336,119 @@ it("never treats an attachment-only email as an empty price or silently loses th
   for (const input of ["x".repeat(20_000), "hello\u202e", '{"format":"out-the-door"}']) {
     expect(() => reviewFiles(batch.plan, "car", mail.id, input)).toThrow();
   }
+});
+
+it.each([10, 11])("keeps the approved numbers but reopens a v%i attachment review once", async (version) => {
+  const mail = await importMail(message(transcript, "See attached."), owner);
+  const { plan } = capture(base, [mail]);
+  const older = JSON.parse(backup(plan));
+  older.version = version;
+  const thread = older.plan.shopping.threads[0];
+  const saved = thread.messages[0];
+  saved.fileReview = { text: transcript, at: mail.receivedAt };
+  saved.decision = "applied";
+  thread.draft = { source: saved.id, subject: "Check", body: "Old arithmetic." };
+  older.plan.listings[0].offer.quote = { ...blankQuote(), reviewed: true, source: transcript, claimed_otd: "32300" };
+  const restored = readBackup(JSON.stringify(older));
+  const current = getThread(restored, "car");
+  expect(holdPrice(restored, "car")).toBe(true);
+  expect(current.draft).toBeUndefined();
+  expect(current.previousDraft?.body).toBe("Old arithmetic.");
+  expect(pending(current)?.fileReview?.text).toBe(transcript);
+  expect(readingQuery(restored, current, "2026-12-30").enabled).toBe(false);
+  expect(sendBlock(restored, current)).toMatch(/attachment/i);
+  expect(() => markAside(restored, "car", saved.id)).toThrow();
+  const omitted = restoreSelection(restored, { excluded: [], text: new Map(), omitBudget: false, omitMail: true });
+  expect(omitted.listings[0].needsNewQuote).toBe(true);
+  const next = readBackup(backup(restored));
+  expect(holdPrice(next, "car")).toBe(true);
+  expect(pending(getThread(next, "car"))?.id).toEqual(saved.id);
+  const checked = reviewFiles(next, "car", mail.id, transcript);
+  const checkedThread = getThread(checked, "car");
+  expect(readingQuery(checked, checkedThread, "2026-12-30").enabled).toBe(true);
+  expect(holdPrice(checked, "car")).toBe(true);
+  expect(() => markAside(checked, "car", saved.id)).toThrow();
+  const approved = JSON.parse(backup(checked));
+  expect(approved.version).toBe(12);
+  approved.plan.shopping.threads[0].messages[0].decision = "applied";
+  expect(holdPrice(readBackup(JSON.stringify(approved)), "car")).toBe(false);
+});
+
+it("rechecks every file in a historical shared transcript without discarding the buyer's text", async () => {
+  const incoming = await importMail(message(transcript, "Offer"), owner);
+  const old = JSON.parse(backup(capture(base, [incoming]).plan));
+  const mail = old.plan.shopping.threads[0].messages[0];
+  mail.attachments = 2;
+  mail.fileReview = { text: transcript, at: mail.receivedAt };
+  const plan = readBackup(JSON.stringify(old));
+  const thread = getThread(plan, "car");
+  expect(pending(thread)?.fileReview?.text).toBe(transcript);
+  expect(readingQuery(plan, thread, "2026-12-30").enabled).toBe(false);
+  expect(() => reviewFiles(plan, "car", mail.id, transcript)).toThrow();
+  const next = reviewFiles(plan, "car", mail.id, [transcript, ""]);
+  expect(readingQuery(next, getThread(next, "car"), "2026-12-30").enabled).toBe(true);
+});
+
+it("a second apparent price stays separate even when the addendum omits currency marks", async () => {
+  const incoming = { ...await importMail(message(transcript, "Offer"), owner), attachments: 2 };
+  const { plan } = capture(base, [incoming]);
+  for (const other of ["DEALER ADDENDUM\nInstalled on this vehicle\nTheft package   900",
+    "Window tint 395", "Wheel locks 99", "895.00", "Option fee: 10", "900 protection package",
+    "Accessories – 1495", "Trade credit 500", "Plus tax 1800", "Ceramic coat 949", "GPS 99",
+    "Anti-theft: 899.00", "Added window film 385. Installed by dealer", "Wheel and Tire 72/mo",
+    "2027 Protection Package", "Dealer fuel 65 each", "Total 2027"]) {
+    const next = readBackup(backup(reviewFiles(plan, "car", incoming.id, [transcript, other])));
+    const thread = getThread(next, "car");
+    expect(separatePrices(pending(thread)!), other).toBe(true);
+    expect(readingQuery(next, thread, "2026-12-30").enabled).toBe(false);
+    expect(sendBlock(next, thread)).toMatch(/separate|multiple/i);
+    expect(() => evidence(pending(thread)!)).toThrow();
+  }
+});
+
+it("does not mistake labeled weights for a second offer or remove the terms surrounding them", async () => {
+  const incoming = { ...await importMail(message(transcript, "Offer"), owner), attachments: 2 };
+  const { plan } = capture(base, [incoming]);
+  for (const other of ["2027 Mazda CX-5\nTowing capacity 2,000 lb\nHeated front seats", "Towing capacity 2,000 lbs. Requires dealer financing.",
+    "No options required. Expires December 31, 2027.", "APR 3.99% for 72 months", "Page 2 of 2. ZIP 85004",
+    "Vehicle: 2027 Mazda CX-5\nStock QT-17\nTowing capacity 2000 lb", "Sales department closes at 6:30 PM.",
+    "Stock QT-17\nCredit approval required", "Tax based on ZIP 85004\n2027 Mazda CX-5"]) {
+    const next = reviewFiles(plan, "car", incoming.id, [transcript, other]);
+    const current = pending(getThread(next, "car"))!;
+    expect(separatePrices(current), other).toBe(false);
+    expect(evidence(current)).toContain(other);
+  }
+  for (const other of ["Towing capacity 2,000 lb\nTow package 900", "Towing $2,000 lb", "Price 2,000 lbs"]) {
+    const next = reviewFiles(plan, "car", incoming.id, [transcript, other]);
+    expect(separatePrices(pending(getThread(next, "car"))!)).toBe(true);
+  }
+});
+
+it("does not let setting a later reply aside reinstate a price from the earlier reader", async () => {
+  const incoming = await importMail(message(transcript, "Offer"), owner);
+  const current = reviewFiles(capture(base, [incoming]).plan, "car", incoming.id, transcript);
+  const old = JSON.parse(backup(current));
+  const messages = old.plan.shopping.threads[0].messages;
+  const first = messages[0];
+  first.decision = "applied";
+  delete first.fileReview.checkedPages;
+  const id = crypto.randomUUID();
+  messages.unshift({ ...first, id, attachments: 0, fileReview: undefined, body: "Thanks.", decision: "pending" });
+  const reopened = markAside(readBackup(JSON.stringify(old)), "car", id);
+  const thread = getThread(reopened, "car");
+  const mail = pending(thread)!;
+  expect(mail.id).toBe(first.id);
+  expect(holdPrice(reopened, "car")).toBe(true);
+  expect(() => markAside(reopened, "car", first.id)).toThrow();
+  expect(() => evidence(mail)).toThrow(/attachment/i);
+});
+
+it("requires separate reviews when a saved record claims the current multi-file check", async () => {
+  const incoming = { ...await importMail(message(transcript, "Offer"), owner), attachments: 2 };
+  const plan = reviewFiles(capture(base, [incoming]).plan, "car", incoming.id, [transcript, "Theft package 900"]);
+  const edited = JSON.parse(backup(plan));
+  const mail = edited.plan.shopping.threads[0].messages[0];
+  delete mail.fileReview.lengths;
+  mail.decision = "applied";
+  expect(() => readBackup(JSON.stringify(edited))).toThrow();
 });

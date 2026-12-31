@@ -43,7 +43,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
     <input type="checkbox" disabled={blocked || busy || stale} checked={checked} onChange={(e) => confirm(e.target.checked)}/>
     <span>{original.byHand ? "I checked the original reply and any files." : "I checked every attachment against the original email."}
       {skip ? " No attachment changes the offer, conditions or vehicle." :
-        " This text includes all the prices and terms for this car."}</span>
+        " This text includes the prices and terms on every page, including notes and form fields."}</span>
   </label>;
 
   return <Modal title="Review attachments" eyebrow={thread.dealer + " · " + thread.reference}
@@ -63,6 +63,12 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
         {original.subject && <div><span>Subject</span><b>{original.subject}</b></div>}
       </div>
       {cover && <MailText label="Cover email">{cover}</MailText>}
+      {original.fileReview && !original.fileReview.checkedPages && <div className="mail-warning stack">
+        <p>An earlier reader may have missed a note or counted a scanned page twice.
+          Check every page, added fee and condition against the original before relying on this price.</p>
+        {list && !original.fileReview.lengths && original.fileReview.text &&
+          <MailText label="Earlier combined transcript">{original.fileReview.text}</MailText>}
+      </div>}
       {original.byHand ? <p><strong>No file came with the pasted text.</strong> Choose a saved copy,
         scan a photo or enter the complete terms. If you need to find a file first, go back and check it later.</p> :
         <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.

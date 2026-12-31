@@ -8,7 +8,7 @@ Every dealer, person, price, letter and address in it is invented. If the name o
 
 | Folder | What it is |
 | --- | --- |
-| [report](report) | The review in seven parts, the same text as in the issue |
+| [report](report) | The review in seven parts, the same text as in [#88](https://github.com/mhealy/out-the-door-agent/issues/88) |
 | [examples](examples) | 83 examples that click through the real app and say whether each still ends as described |
 | [letter_test](letter_test) | 40 made-up deals, 80 answers to the first letter, what the app does with each, and the papers for a test with ten people |
 | [quoted_replies](quoted_replies) | 100 made-up replies with your letter quoted in them, 49 ordinary ones and 51 traps |

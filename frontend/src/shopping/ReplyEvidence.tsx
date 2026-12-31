@@ -12,6 +12,7 @@ import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
 export function Original({ mail }: { mail: IncomingMail }) {
   const parts = fileSections(mail);
   return <>
+    {mail.autoReply && <p className="hint">The sender marked this as an automatic reply.</p>}
     {mail.htmlWarning && <div className="mail-warning">
       {mail.htmlWarning !== "image" && <p>Some text is crossed out in the original. The text below has lost those markings.</p>}
       {mail.htmlWarning !== "struck" && <p>This email refers to a picture. Images are not loaded and may contain prices or conditions.</p>}

@@ -45,6 +45,7 @@ export const incomingSchema = z.object({
   versionsCheckedAt: z.iso.datetime().optional(),
   alternative: z.string().max(20_000).optional(),
   htmlWarning: z.enum(["struck", "image", "both"]).optional(),
+  autoReply: z.literal(true).optional(),
   attachments: z.number().int().min(0).max(200),
   fileKey: z.string().length(44).optional(),
   position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),

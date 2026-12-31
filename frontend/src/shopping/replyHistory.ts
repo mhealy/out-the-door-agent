@@ -98,7 +98,7 @@ function hasHistory(mail: IncomingMail) {
   return quoteStart.test(mail.body) || quoteStart.test(mail.alternative ?? "");
 }
 
-export const needsCurrentReader = (mail: IncomingMail) => !!mail.htmlWarning || hasHistory(mail);
+export const needsCurrentReader = (mail: IncomingMail) => !!mail.htmlWarning || !!mail.autoReply || hasHistory(mail);
 
 // Version selection and a buyer's old approval cannot establish that the
 // omitted words were ours. Recheck both originals, including on restore.

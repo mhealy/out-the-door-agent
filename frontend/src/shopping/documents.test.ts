@@ -83,6 +83,28 @@ it("keeps a warning on an unmatched reply even when there are no matched message
   expect(() => readBackup(JSON.stringify(changed))).toThrow();
 });
 
+it("stores only a single automatic reply hint, including when the original sender is unknown", async () => {
+  const email = (value: string) => importMail(new TextEncoder().encode([
+    "From: " + seller, "To: " + owner, "Subject: Thank you", ...value.split("\n"), "",
+    "Your message was received. We will get back to you soon.", "602-555-0143",
+  ].join("\r\n")).buffer, owner);
+  const automatic = await email("Auto-Submitted: Auto-Replied; detail=private");
+  expect(automatic.autoReply).toBe(true);
+  expect(JSON.stringify(automatic)).not.toContain("private");
+  for (const value of ["Auto-Submitted: no", "Auto-Submitted: auto-replied-tomorrow",
+    "Auto-Submitted: auto-generated", "Auto-Submitted: auto-replied\nAuto-Submitted: no"]) {
+    expect((await email(value)).autoReply).toBeUndefined();
+  }
+  const human = await email("Auto-Submitted: no");
+  const { plan, duplicates } = capture(base, [human, automatic]);
+  expect(duplicates).toBe(0);
+  expect(JSON.parse(backup(plan)).version).toBe(11);
+  expect(getThread(readBackup(backup(plan)), "car").messages.some((m) => m.autoReply)).toBe(true);
+  const held = capture(base, [{ ...automatic, sender: "other@shop.example" }]).plan;
+  expect(JSON.parse(backup(held)).version).toBe(11);
+  expect(readBackup(backup(held)).shopping?.held[0].message.autoReply).toBe(true);
+});
+
 it("a plain text mention cannot hide a term and a tiny blank tracking image cannot erase a price", async () => {
   const text = "Stock AJ543. Image shown at delivery. Dealer financing required.";
   const mail = await fromHTML(text + '<img src="https://dealer.example/track" width="1" height="1" alt="">');

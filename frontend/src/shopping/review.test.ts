@@ -780,6 +780,50 @@ it("describes a price revision in cents only for a reviewed prior price on this 
   expect(priceChange(revised, next, { ...result, reference: "wrong" })).toBeNull();
 });
 
+it("counts a signed receipt as an update while preserving prices, changes and stops", () => {
+  const { plan, thread, mail } = exercise();
+  const receipt = "Your inquiry has been received. Our internet team is open 9 AM to 8 PM and will be in touch with you shortly.";
+  const signature = "\n\nWest Motors, 1200 W Example Ave, Tempe, AZ 85281\n602-555-0143";
+  function read(body: string, autoReply?: true, subject = "Re: Written cash price · HW402") {
+    const message = { ...mail, subject, body, autoReply };
+    const seller = { ...thread, messages: [message] };
+    const current = { ...plan, shopping: { ...plan.shopping!, threads: [seller] } };
+    const result = reading(seller, message, { calculated_total: null, difference: null,
+      issues: [{ code: "price", detail: "Check this offer", request: null }] });
+    result.quote = { ...blankQuote(), source: evidence(message) };
+    const decision = decide(current, seller, result);
+    expect(holdPrice(current, seller.listingId)).toBe(true);
+    expect(result.quote.source).toContain(body);
+    if (decision.kind === "note") {
+      expect(draftQueue(current, [result])).toHaveLength(0);
+      expect(decision.question).toBeUndefined();
+      expect(() => keepPrice(current, seller.listingId, result)).toThrow();
+    }
+    return decision;
+  }
+  expect(read(receipt + signature).kind).toBe("note");
+  expect(read(receipt + signature, undefined, "Re: Written cash price · " + thread.reference).kind).toBe("note");
+  expect(read(receipt + "\nSales desk\n1200 W Example Ave, Suite 250\nTempe, AZ 85281\nTel: (602) 555-0143").kind).toBe("note");
+  for (const reply of ["Thank you for your interest. A product specialist will contact you.",
+    "Our sales team is away today.", "Thanks for getting in touch.", "Your message is with our team."]) {
+    expect(read(reply + signature, true).kind, reply).toBe("note");
+  }
+  for (const text of [
+    "HW402 is 28320 plus fees.", "HW402 would be 489 a month.", "Add $50.", "Tax extra.",
+    "We can offer 25 per month.", "Only with dealership financing.", "A trade is required.",
+    "That price has changed.", "HW402 is no longer available.", "ZIP 85281.", "Dealer fee 299.",
+    "The car is gone.", "Our price went up.", "Not valid anymore.", "Tempe, IS 28320", "Your total is 99.",
+    "The original price is subject to approval.", "The offer ended.", "We increased the amount.",
+    "You must use our bank.", "Email me your SSN.", "Put down a deposit to secure it.",
+  ]) {
+    expect(read(receipt + "\n" + text + signature, true).kind, text).not.toBe("note");
+    expect(read(receipt + signature, true, text).kind, text).not.toBe("note");
+  }
+  const full = { ...mail, autoReply: true as const };
+  const seller = { ...thread, messages: [full] };
+  expect(decide(plan, seller, reading(seller, full)).kind).toBe("review");
+});
+
 it("does not pester an acknowledgment, appointment or automatic responder for another price", () => {
   const { plan, thread, mail } = exercise();
   for (const body of [

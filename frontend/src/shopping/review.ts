@@ -114,6 +114,25 @@ const hold = (title: string, reason: string): Decision => ({ kind: "hold", title
 // This changes the proposed action only. No reply can dismiss itself.
 const acknowledgment = /\b(?:automatic reply|auto[- ]?response|out of (?:the )?office|appointment|please allow|(?:message|request|inquiry) (?:has been |was )?received|(?:received|got) your (?:email|message|request|inquiry)|(?:get back to|be in touch with|contact|reach out to) you (?:soon|shortly|tomorrow)|(?:will|['’]ll) (?:send|email|prepare|work on)\b.{0,50}\b(?:quote|price|pricing|figures))\b/i;
 
+// Classify only the proposed action, never remove anything from the price
+// evidence. Match complete contact lines so "is 28320" cannot become a ZIP.
+const telephone = /^(?:(?:phone|tel|cell|direct|office)[:. ]+)?(?:\+?1[ .-]?)?(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}$/i;
+const street = /^(?:[\p{L} .&'-]{1,50}, )?\d{1,6} [\p{L} .'-]{1,48} (?:ave|avenue|rd|road|st|street|dr|drive|blvd|boulevard|way|lane|ln)\.?(?:,? (?:suite|ste\.?) \d{1,5})?(?:, [\p{L} .'-]{1,50})?$/iu;
+const locationLine = /, (?:AK|AL|AR|AZ|CA|CO|CT|DC|DE|FL|GA|HI|IA|ID|IL|IN|KS|KY|LA|MA|MD|ME|MI|MN|MO|MS|MT|NC|ND|NE|NH|NJ|NM|NV|NY|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VA|VT|WA|WI|WV|WY) \d{5}(?:-\d{4})?$/;
+const dealTerms = /[$€£%]|\b(?:fees?|tax\w*|per month|a month|monthly|payments?|total|deposit|financ\w*|bank|loan|trade|rebate|discount|qualif\w*|extra|plus|costs?|require\w*|subject to)\b/i;
+const changes = /\b(?:unavailable|no longer|not valid|changed?|revis\w*|withdraw\w*|correct\w*|expires?|ended|went up|increas\w*|raised|reduced)\b/i;
+
+function receipt(source: string, automatic?: boolean) {
+  if (!acknowledgment.test(source) && !(automatic && /\b(?:thank|thanks|team|office|contact|message)\b/i.test(source))) return false;
+  if (dealTerms.test(source) || changes.test(source) || withdrawal.test(source)) return false;
+  return source.split("\n").every((raw) => {
+    const line = raw.trim().replace(/[ \t]+/g, " ");
+    const address = line.replace(locationLine, "");
+    return !/\b\d[\d,]{2,}\b/.test(line) || telephone.test(line) || street.test(address) ||
+      address !== line && /^[\p{L} .'-]{1,50}$/u.test(address);
+  });
+}
+
 export function namesStock(body: string, key: string) {
   return body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
     mentionedReferences(body).includes(key);
@@ -218,11 +237,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (codes.includes("unconfirmed") || codes.includes("currency")) {
     return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
   }
+  const ownSubject = mail.subject.replace(/^(?:re:\s*)+/i, "") === "Written cash price · " + thread.reference;
   if (!quote.selling_price && !quote.claimed_otd && !check.payment_pitch && !check.restrictions?.length &&
-    !/[$€£]|\b\d[\d,]{3,}\b/.test(body) &&
-    (thread.optedOut || acknowledgment.test(quote.source))) {
+    (thread.optedOut ? !/[$€£]|\b\d[\d,]{3,}\b/.test(body) : receipt(ownSubject ? body : quote.source, mail.autoReply))) {
     return { kind: "note", title: thread.optedOut ? "Contact stopped" : "This looks like an update",
-      reason: "Check the original for changes to the deal. If it’s only a message, keep the current terms. No follow-up is drafted." };
+      reason: thread.optedOut ? "This seller asked for no more emails. Check the original for changes to the offer." :
+        "Check the original for changes to the deal. If it’s only a receipt, wait for the dealer’s reply. No follow-up is drafted." };
   }
   if (needsEarlierCheck(thread)) return {
     kind: "sequence", title: "Check earlier replies",

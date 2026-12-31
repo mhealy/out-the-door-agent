@@ -35,12 +35,15 @@ export async function importMail(data: ArrayBuffer, owner: string, files?: FileB
     !!(headers("reply-to").length && (email.replyTo?.length !== 1 || !addressSchema.safeParse(replyTo).success)) ||
     !email.to?.some(({ address }) => address?.toLowerCase() === owner.toLowerCase());
   const subject = safeText(email.subject?.trim() ?? "");
+  const auto = headers("auto-submitted");
+  const autoReply = auto.length === 1 && /^\s*auto-replied\s*(?:;|$)/i.test(auto[0].value);
   const body = safeText(text || html || "");
   const other = text && html ? safeText(html) : undefined;
   const alternative = other && body.replace(/\s+/g, " ") !== other.replace(/\s+/g, " ")
     ? other : undefined;
   const parsed = incomingSchema.safeParse({
-    sender, subject, body, alternative, htmlWarning, attachments: email.attachments.length, replyTo,
+    sender, subject, body, alternative, htmlWarning, autoReply: autoReply || undefined,
+    attachments: email.attachments.length, replyTo,
     fileKey: email.attachments.length ? await fileKey(data) : undefined,
     ambiguous: ambiguous || undefined, messageId: messageId.data, inReplyTo: parent.data,
     id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending",

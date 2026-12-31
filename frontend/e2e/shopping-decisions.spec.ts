@@ -1056,6 +1056,44 @@ test("correct a missing fee on the original reply, recheck the evidence, then ex
   await expect(page.locator(".mail-event .mail-letter")).toHaveText(unfamiliarFee + "\n" + noConditions);
 });
 
+test("a signed receipt waits without drafting, but an automatic reply cannot hide a quote or a stop", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  const receive = async (stock: string, body: string) => {
+    await click(page, "Add reply");
+    await dialog(page).locator("input[type=file]").setInputFiles({
+      name: "response.eml", mimeType: "message/rfc822", buffer: Buffer.from([
+        "From: " + stock + "@dealer.example", "To: buyer@inbox.example", "Subject: Re: Written cash price " + stock,
+        "Auto-Submitted: auto-replied", "Content-Type: text/plain; charset=utf-8", "", body,
+      ].join("\r\n")),
+    });
+    await expect(dialog(page)).toHaveCount(0);
+  };
+  const focus = page.locator(".mail-focus");
+  await receive("QT-17", "Thank you for your interest. A product specialist will contact you.\n\nWest Motors\n602-555-0143");
+  await expect(focus).toContainText("This looks like an update");
+  await page.reload();
+  await expect(focus).toContainText("wait for the dealer");
+  await focus.getByText("Read the original reply").click();
+  await expect(focus).toContainText("sender marked this as an automatic reply");
+  await expect(focus).toContainText("602-555-0143");
+  await expect(page.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+
+  await add(page, "South Motors", "2027 Alder Cove", "QT-19");
+  await paste(page, "Your inquiry has been received. We will be in touch with you shortly.\n\n" +
+    "South Motors, 1200 W Example Ave, Tempe, AZ 85281\n602-555-0143");
+  await expect(focus).toContainText("This looks like an update");
+  await add(page, "East Motors", "2027 Alder Cove", "QT-18");
+  await receive("QT-18", ["Stock QT-18. ZIP 85004.", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+    "Title and registration $175", "Out the door $32,400", "No required add-ons. No dealer financing or trade-in required."].join("\n"));
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+  await receive("QT-18", "Your message was received. Please stop emailing us.\n602-555-0143");
+  await expect(open(page, "East")).toContainText("Contact stopped");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await expect(page.getByRole("button", { name: "Review final ask" })).toHaveCount(0);
+});
+
 test("a crossed-out sheet and a picture pause a price without loading the picture", async ({ page }) => {
   await start(page);
   await add(page, "West Motors", "2027 Alder Cove", "QT-17");

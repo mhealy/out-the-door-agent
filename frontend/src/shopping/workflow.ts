@@ -132,6 +132,7 @@ function sameMail(a: IncomingMail, b: IncomingMail) {
   if (a.date && b.date && a.date !== b.date) return false;
   if (a.attachments && (!a.fileKey || a.fileKey !== b.fileKey)) return false;
   return a.body === b.body && a.subject === b.subject && a.alternative === b.alternative && a.htmlWarning === b.htmlWarning &&
+    a.autoReply === b.autoReply &&
     a.attachments === b.attachments && sameAddress(a.sender, b.sender) && a.replyTo === b.replyTo &&
     a.inReplyTo === b.inReplyTo && a.ambiguous === b.ambiguous;
 }

@@ -15,6 +15,8 @@
     "src/garage/financeReport.ts", "src/garage/loanProof.ts", "src/garage/model.ts",
     "src/garage/identity.ts", "src/garage/vehicleReference.ts", "src/garage/vehicleConflict.ts",
     "src/shopping/schema.ts", "src/shopping/priceHolds.ts", "src/shopping/versions.ts",
+    "src/garage/money.ts", "src/shopping/confirmation.ts", "src/shopping/contactLimits.ts",
+    "src/shopping/requests.ts", "src/shopping/evidence.ts",
     "src/shopping/fileHint.ts", "src/shopping/fileSections.ts", "src/shopping/replyHistory.ts"
   ]
 }

@@ -22,6 +22,7 @@ import { Composer, EarlierDraft } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
+import { changedApproval } from "./evidence";
 import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
@@ -50,7 +51,7 @@ const statusText: Record<Outgoing["status"], string> = {
   discarded: "Approval cancelled",
 };
 const decisionText: Record<IncomingMail["decision"], string> = {
-  pending: "Needs review", ignored: "Kept aside", applied: "Used for comparison",
+  pending: "Needs review", ignored: "Kept aside", applied: "Previously reviewed",
   superseded: "Earlier reply", withdrawn: "Offer retired",
 };
 
@@ -265,6 +266,7 @@ export function Conversation(props: Props) {
   const pause = !restricted && pendingRestriction(plan, thread);
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
+  const incomplete = changedApproval(box, thread, current);
   const mismatch = current && vehicleConflict(current);
   const logged = waitingInGarage(current, thread);
   const wait = props.busy || busy;
@@ -337,6 +339,20 @@ export function Conversation(props: Props) {
         {quoted.subject && <b>{quoted.subject}</b>}
         <Original mail={quoted}/>
         {mail && !missingFile(mail) && !mail.fileReview?.recheckingPrice && <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
+      </section> : incomplete ? <section className="mail-focus stack is-held">
+        <h3>Check saved price</h3>
+        <p>{current.offer.quote?.claimed_otd ? <>The saved price of <b>{money(current.offer.quote.claimed_otd)}</b></>
+          : "The saved price"} is on hold. We couldn’t match it to the dealer’s written terms.</p>
+        <p>{box.mode === "copy" ? "Check the original inbox and restore an updated backup." :
+          practice ? "Start a new practice purchase to try again." :
+          <>Check the original email. Use <b>Add reply</b> with the complete current offer.</>}</p>
+        <strong>{incomplete.confirmationOf ? "Dealer confirmation" : "Dealer reply"}</strong>
+        {incomplete.subject && <b>{incomplete.subject}</b>}
+        <Original mail={incomplete}/>
+        {current.offer.quote?.source && <details className="mail-proof">
+          <summary>Text used for the saved price</summary>
+          <MailText label="Saved price evidence">{current.offer.quote.source}</MailText>
+        </details>}
       </section> : mail && versionsPending(mail) ? <CheckVersions key={plan.revision} mail={mail}
         plan={plan} thread={thread} save={save} allowed={!!canCheckFiles && !wait} aside={() => show("aside")}/>
       : mail && filesPending(mail) ? <section className="mail-focus stack is-held">

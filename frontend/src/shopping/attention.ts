@@ -1,3 +1,4 @@
+import { currentSource, changedApproval } from "./evidence";
 import { cheaperUnresolved, productQuestion, registrationQuestion, requiredProducts, taxReversal } from "../garage/decision";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { usedMessages, waitingInGarage } from "../garage/outreach";
@@ -5,8 +6,8 @@ import { cents, type Plan } from "../garage/model";
 import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
-import { checkTiming, decide, evidence, namesStock, replyBody, type Decision, type Reading, type Timing } from "./review";
-import { pendingRestriction, quotedHold, topReply } from "./replyHistory";
+import { checkTiming, decide, namesStock, replyBody, type Decision, type Reading, type Timing } from "./review";
+import { pendingRestriction, quotedHold } from "./replyHistory";
 import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
@@ -14,19 +15,6 @@ import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
   alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, holdPrice, latest, mailbox, matchingCar, pending, sendBlock, unresolved,
 } from "./workflow";
-
-function currentSource(thread: Thread, source: string) {
-  const mail = latest(thread);
-  // With no active inbox message the independently checked garage
-  // worksheet is the source. An applied email must still match exactly.
-  if (!mail) return !!source.trim();
-  if (mail?.confirmationOf) {
-    const sheet = thread.messages.find((m) => m.id === mail.confirmationOf);
-    return mail.decision === "applied" && sheet?.decision === "applied" && source === evidence(sheet);
-  }
-  return mail?.decision === "applied" && (source === evidence(mail) ||
-    !!topReply(mail, thread) && source === evidence(mail, true, thread));
-}
 
 export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: string[]) {
   const timing = new Map<string, Timing>();
@@ -99,6 +87,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (otherConversation(plan, thread)) return "Check stock number";
   if (missingApprovedFile(thread)) return "Missing attachment";
   if (quotedHold(thread, box.address)) return "Check quoted text";
+  if (changedApproval(box, thread, car)) return "Check saved price";
   if (!pending(thread) && car.needsNewQuote) return "New quote needed";
   if (!pending(thread) && vehicleConflict(car)) return "Check car";
   if (waitingInGarage(car, thread) || awaiting(thread)) return "Waiting for reply";
@@ -131,7 +120,8 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
 export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
   const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
   return !!unresolved(thread) || !!(!thread.closed && !thread.readOnly && pendingRestriction(plan, thread)) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
-    (otherConversation(plan, thread) || missingApprovedFile(thread) || quotedHold(thread, mailbox(plan).address) || (pending(thread) || timed) && !awaiting(thread)));
+    (otherConversation(plan, thread) || missingApprovedFile(thread) || quotedHold(thread, mailbox(plan).address) ||
+      changedApproval(mailbox(plan), thread, matchingCar(plan, thread)) || (pending(thread) || timed) && !awaiting(thread)));
 }
 
 export type DraftItem = {

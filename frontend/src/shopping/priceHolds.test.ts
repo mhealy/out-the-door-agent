@@ -291,3 +291,29 @@ it("withholds a mismatched worksheet from earlier backups even when the covering
   restored.listings[0].offer.quote!.source = wrong.replace("Hill", "Cove");
   expect(current(reload(restored))).toEqual(["West", "East", "North"]);
 });
+
+it("accepts a fresh manual copy of a mismatched dealer answer once for review, never as an automatic update", () => {
+  const body = "Stock QT-17. New total $31,500.";
+  const prior = pasteMail(west, body);
+  prior.decision = "applied";
+  const before = purchase();
+  const thread = getThread(before, "West");
+  thread.messages = [prior];
+  const saved = reload(before);
+  expect(holdPrice(saved, "West")).toBe(true);
+  const fresh = pasteMail(west, body);
+  for (const duplicate of [prior, { ...fresh, byHand: undefined },
+    { ...fresh, position: { uid: 4, validity: 1 }, byHand: undefined }, { ...fresh, messageId: "<r@site.example>" }]) {
+    const { plan, added, duplicates } = capture(saved, [duplicate]);
+    expect({ added, duplicates }).toEqual({ added: 0, duplicates: 1 });
+    expect(holdPrice(plan, "West")).toBe(true);
+  }
+  const { plan, added, duplicates } = capture(saved, [fresh, pasteMail(west, body)]);
+  expect({ added, duplicates }).toEqual({ added: 1, duplicates: 1 });
+  expect(getThread(plan, "West").messages.map((mail) => mail.decision)).toEqual(["pending", "applied"]);
+  expect(holdPrice(plan, "West")).toBe(true);
+  expect(holdPrice(markAside(plan, "West", fresh.id), "West")).toBe(true);
+  const consistent = structuredClone(saved);
+  consistent.listings[0].offer.quote!.source = body;
+  expect(capture(consistent, [fresh])).toMatchObject({ added: 0, duplicates: 1 });
+});

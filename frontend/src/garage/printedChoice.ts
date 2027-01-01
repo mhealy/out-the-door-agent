@@ -21,10 +21,4 @@ export function printedChoice(original: Quote, check: Check, draft: Quote = orig
   }
 }
 
-export function printedQuestion(amount: string, stock: string, zip?: string) {
-  const car = stock ? " for stock " + stock : "";
-  const location = zip ? " for ZIP " + zip : "";
-  return "Does the printed " + amount + " include all required fees, products, taxes and registration" + location +
-    ", before any deposit, trade or down payment? Can I pay that cash price" + car +
-    " without dealer financing or special eligibility?";
-}
+export { printedQuestion } from "../shopping/requests";

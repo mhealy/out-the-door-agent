@@ -22,8 +22,9 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     // Dropping the entire inbox also drops its requirement for written terms.
     // Never turn that into approval of a typed price, even on an unlinked car.
     const noOutreach = removed.some((t) => t.listingId === id && removedLimit(original, t));
+    const previous = savedCars(original).find((car) => car.offer.id === id);
     const lost = holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
-      removed.some((t) => t.listingId === id && ownPriceHold(original.shopping!, t)) ||
+      removed.some((t) => t.listingId === id && ownPriceHold(original.shopping!, t, previous)) ||
       dropped.some(({ message, reason }) => reason === "unreadable" || affectsCar(original, message, item)) ||
       noticesFor(original, id).some(({ source, reviewed }) => !reviewed && removed.includes(source)));
     const recheckQuote = lost || (omitted && quote && !quote.source.trim());

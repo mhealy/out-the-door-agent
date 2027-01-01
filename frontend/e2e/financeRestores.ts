@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { printedText } from "./inspection";
-import { revisedPrice } from "./restoredPrice";
+import { approvedText, revisedPrice } from "./restoredPrice";
 
 function helper(page: Page, offline: boolean) {
   const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
@@ -76,6 +76,7 @@ export async function quotedEstimate(page: Page, offline: boolean) {
   const { button, field, modal, finance, open, download } = helper(page, offline);
   const backup = JSON.parse(revisedPrice(11));
   const later = backup.plan.shopping.threads[0].messages.shift();
+  backup.plan.listings[0].offer.quote.source = approvedText(backup.plan.shopping.threads[0].messages[0]);
   backup.plan.budget = "33017";
   await open(JSON.stringify(backup));
   await button("Restore a copy").click();

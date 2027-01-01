@@ -5,6 +5,7 @@ import { dateText, dateTimeText, money } from "../garage/ui";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
+import { changedApproval } from "./evidence";
 import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
@@ -98,6 +99,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     focus: "check", action: "Check missing attachment", detail: "This price is on hold. Get the complete written terms." };
   if (quotedHold(thread, box.address)) return { focus: "check", action: "Check quoted text",
     detail: "Terms inside earlier messages could affect this price. Verify the complete offer." };
+  if (changedApproval(box, thread, current)) return { focus: "check", action: "Check saved price",
+    detail: "The saved price is on hold. Verify the full current offer in the original inbox." };
   if (mail && versionsPending(mail)) return { focus: "check", action: "Check email versions",
     detail: "The plain text and HTML versions differ. Check the complete terms." };
   if (mail && separatePrices(mail)) return { focus: "check", action: "Check separate prices",

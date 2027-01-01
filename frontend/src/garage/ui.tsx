@@ -5,16 +5,8 @@ import { BadgeCheck, Building2, Check, CircleAlert, Copy, LoaderCircle, X } from
 import type { Check as OfferCheck } from "./api";
 import type { Listing } from "./model";
 
-const usd = new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2,
-});
-const exact = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+export { money } from "./money";
 
-export function money(value: string | number | null | undefined, cents = false) {
-  if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
-  const number = Number(value);
-  return (cents || !Number.isInteger(number) ? exact : usd).format(number);
-}
 export function dateText(value: string) {
   const date = new Date(value.length === 10 ? value + "T12:00:00" : value);
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });

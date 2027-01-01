@@ -393,6 +393,12 @@ it.each([10, 11])("keeps the approved numbers but reopens a v%i attachment revie
   const approved = JSON.parse(backup(checked));
   expect(approved.version).toBe(12);
   approved.plan.shopping.threads[0].messages[0].decision = "applied";
+  // The decision flag alone still points at an older transcript. A real
+  // reapproval saves the reviewed cover, subject and file together.
+  expect(holdPrice(readBackup(JSON.stringify(approved)), "car")).toBe(true);
+  const source = evidence(pending(checkedThread)!);
+  expect(source).toBe("Stock AJ543\n\nSee attached.\n\n" + transcript);
+  approved.plan.listings[0].offer.quote.source = source;
   expect(holdPrice(readBackup(JSON.stringify(approved)), "car")).toBe(false);
 });
 

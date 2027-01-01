@@ -1,3 +1,5 @@
+import { changedApproval, sameListing } from "./evidence";
+import { latest, sameAddress, sourceId, suggestedDraft } from "./requests";
 import { capacityError, clearedMatch } from "./mailSpace";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { contactRequest } from "./restrictions";
@@ -25,12 +27,10 @@ export function needsDealerText({ offer: { quote } }: Listing) {
 }
 
 export const now = () => new Date().toISOString();
-export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-export const latest = (thread: Thread) => thread.messages.find((item) => item.decision !== "ignored");
+export { sameAddress, latest, suggestedDraft };
 export const pending = (thread: Thread) => thread.messages.find((item) => item.decision === "pending");
 export const unresolved = openSubmission;
 export { submitted };
-const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
 export const declined = (thread: Thread) => thread.skipped === (sourceId(thread) ?? "initial");
 export const awaiting = (thread: Thread) => submitted(thread).some((item) => item.source === sourceId(thread));
 export const actionableHolds = (box: Shopping) => box.held.filter((item) => !item.dismissed);
@@ -96,8 +96,7 @@ export function newContact(plan: Plan, id: string, address: string) {
 }
 
 export function matchingCar(plan: Plan, thread: Thread) {
-  return plan.listings.find((item) => thread.listingId === item.offer.id &&
-    item.dealer === thread.dealer && item.vehicle === thread.vehicle && referenceKey(item.offer.reference) === thread.reference);
+  return plan.listings.find((item) => sameListing(thread, item));
 }
 
 // A paper or imported quote can precede this conversation. It has no
@@ -209,8 +208,14 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     // A paste has no transport identity. Consecutive identical pastes
     // are copies, but a dealer can return to earlier terms after a change.
     const paste = mail.byHand && !mail.position && !mail.messageId && !mail.date;
+    // A buyer can supply the exact text again to repair an inconsistent
+    // saved price. Only a new manual entry can start that review. Keep
+    // deduplicating mailbox deliveries, repeated IDs and pending copies.
+    const recheck = paste && !reason && !mail.attachments && thread?.messages[0]?.decision === "applied" &&
+      (box.mode === "manual" || box.mode === "connected") && changedApproval(box, thread, matchingCar(plan, thread));
     const prior = clearedMatch(box.cleared, mail);
-    if (prior === "duplicate" || known.some((m) => m.id === mail.id || (!paste || m === thread?.messages[0]) && sameMail(m, mail))) {
+    if (prior === "duplicate" || known.some((m) => m.id === mail.id ||
+      (!paste || !recheck && m === thread?.messages[0]) && sameMail(m, mail))) {
       duplicates++;
       continue;
     }
@@ -472,6 +477,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   const written = incoming ? [coverText(incoming), incoming.fileReview?.text].join("\n") : car.offer.quote?.source;
   if (vehicleConflict(car, written)) return "Check the car in the dealer’s message before writing.";
   if (quotedHold(thread, box.address)) return "Check the quoted text before replying.";
+  if (changedApproval(box, thread, car)) return "Check the saved price against the dealer’s reply before writing.";
   if (needsEarlierCheck(thread)) return "Check the earlier replies before writing.";
   if (car.draft && !pending(thread)) return "Check the saved draft in My garage first.";
   if (waitingInGarage(car, thread)) return "A request is already recorded in My garage.";
@@ -497,22 +503,6 @@ export function draftFor(plan: Plan, id: string, question?: string): Draft {
   const source = sourceId(thread);
   if (thread.draft && thread.draft.source === source) return thread.draft;
   return suggestedDraft(thread, mailbox(plan).zip, question, !!garageQuote(plan, thread));
-}
-
-export function suggestedDraft(thread: Thread, zip: string, question?: string, fromGarage = false): Draft {
-  const source = sourceId(thread);
-  const reference = thread.reference;
-  const initial = "Is stock " + reference + " still available? Please send a written cash out-the-door quote for registration in " + zip +
-    ".\n\nPlease itemize the selling price, dealer fees, required add-ons, sales tax, title and registration. " +
-    "Confirm the VIN, when the price expires and whether it requires dealer financing, a trade-in or special eligibility.";
-  const update = "I’m checking a quote for stock " + reference + " and registration ZIP " + zip + ". " +
-    (question || "Is it still available? Please send your best current itemized cash out-the-door price " +
-      "without dealer financing or a trade-in, including all required costs and the expiration date.");
-  const text = source ? (question || "Could you confirm your best itemized cash out-the-door price for stock " +
-    reference + " and ZIP " + zip + ", with no dealer financing or trade-in? Please include the expiration date.")
-    : fromGarage ? update : initial;
-  return { source, subject: (source ? "Re: " : "") + "Written cash price · " + reference,
-    body: "Hello,\n\n" + text + "\n\nEmail is best for me. Thank you!" };
 }
 
 function assertCurrent(plan: Plan, id: string, draft: Draft) {

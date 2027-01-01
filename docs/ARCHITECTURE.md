@@ -147,6 +147,13 @@ next action too, particularly opening the quote reader.
   including for a simple purchase.
   This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.
+- The garage rechecks an applied answer against the subject, selected body
+  and complete checked file text. A short confirmation must still match the
+  immediately preceding sheet, original outgoing question and approved total.
+  A later independent garage revision can move that approval into history.
+  An older filing cannot establish the link. A disagreement pauses the
+  price and requires v13 on export. This checks internal consistency only.
+  It cannot authenticate an email or detect coordinated changes to a file.
 - On load, an active price approved with the earlier attachment reader returns
   to pending. Its figures and transcript remain available. The buyer must check
   every file, then approve the resulting price again. An older applied price

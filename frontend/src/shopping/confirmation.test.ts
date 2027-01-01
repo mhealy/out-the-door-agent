@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { backup, readBackup } from "../garage/library";
-import { blankListing, blankPlan } from "../garage/model";
+import { blankListing, blankPlan, blankQuote } from "../garage/model";
 import { printedQuestion } from "../garage/printedChoice";
 import { pasteMail } from "./email";
 import { holdPrice, shoppingSchema, type Thread } from "./schema";
@@ -77,6 +77,10 @@ it("rejects a different reply address, an intervening message, an edited request
     (t: Thread) => { t.messages.push(pasteMail(dealer, "That's for the other car.")); },
     (t: Thread) => { t.outgoing[0].body += " Please include my trade."; },
     (t: Thread) => { t.outgoing[0].status = "unknown"; },
+    (t: Thread) => t.outgoing.push({ ...t.outgoing[0], id: crypto.randomUUID(),
+      body: "Does this include my trade?", at: "2027-03-22T12:50:00.000Z" }),
+    (t: Thread) => t.outgoing.push({ ...t.outgoing[0], id: crypto.randomUUID(),
+      body: "Does this include my trade?" }),
     (t: Thread) => { t.outgoing[0].source = null; },
     (t: Thread) => { t.messages[0].receivedAt = "2020-10-11T09:00:00.000Z"; },
     (t: Thread) => { t.messages[0].date = "2020-10-11T09:00:00.000Z"; },
@@ -136,4 +140,49 @@ it("a linked saved answer must point to the immediately preceding applied sheet,
   }
   latest.confirmationOf = crypto.randomUUID();
   expect(shoppingSchema.safeParse(box).success).toBe(false);
+});
+
+it.each([false, true])("restores only a still-linked cash confirmation (connected %s)", (connected) => {
+  const thread = letters(answer, connected);
+  const [reply, sheet] = thread.messages;
+  reply.confirmationOf = sheet.id;
+  reply.decision = "applied";
+  sheet.decision = "applied";
+  const listing = { ...blankListing(), dealer: thread.dealer, vehicle: thread.vehicle };
+  listing.offer = { id: thread.listingId, reference: stock, advertised_price: null,
+    quote: { ...blankQuote(), source: sheet.body, claimed_otd: "32400.00", reviewed: true } };
+  const box = shoppingSchema.parse({ mode: "manual", address: "buyer@inbox.example", zip,
+    phase: "active", threads: [thread], held: [] });
+  const original = backup({ ...blankPlan(), name: "Car", shopping: box, listings: [listing] });
+  expect(holdPrice(readBackup(original), thread.listingId)).toBe(false);
+  for (const change of ["terms", "question", "missing", "sheet", "amount", "sender", "price", "unknown", "intervening", "reordered", "tie"]) {
+    const plan = readBackup(original);
+    const current = plan.shopping!.threads[0];
+    const [later, before] = current.messages;
+    if (change === "terms") later.body += "\nPlus $795.";
+    if (change === "question") current.outgoing[0].body = "Can I visit tomorrow?";
+    if (change === "missing") current.outgoing = [];
+    if (change === "sheet") before.body += "\nDealer financing only.";
+    if (change === "amount") later.body = answer.replace("32,400", "35,400");
+    if (change === "sender") {
+      later.matchedAt = now();
+      later.byHand = undefined;
+    }
+    if (change === "price") plan.listings[0].offer.quote!.claimed_otd = "32000";
+    if (change === "unknown") current.outgoing[0].status = "refused";
+    if (["intervening", "reordered", "tie"].includes(change)) {
+      const other = { ...current.outgoing[0], id: crypto.randomUUID(), source: null, messageId: undefined,
+        body: "What about including my trade?", status: "recorded" as const,
+        at: change === "tie" ? current.outgoing[0].at : "2027-03-22T12:51:00.000Z" };
+      if (change === "intervening") current.outgoing.unshift(other);
+      else current.outgoing.push(other);
+    }
+    expect(holdPrice(readBackup(backup(plan)), thread.listingId), change).toBe(true);
+  }
+  const later = readBackup(original);
+  const current = later.shopping!.threads[0];
+  current.outgoing.unshift({ ...current.outgoing[0], source: reply.id, id: crypto.randomUUID(), messageId: undefined,
+    body: "Thanks, are you open tomorrow?", at: "2027-03-22T14:02:00.000Z", status: "recorded" });
+  current.messages.unshift({ ...pasteMail(dealer, "Yes."), receivedAt: "2027-03-22T15:06:00.000Z", decision: "ignored" });
+  expect(holdPrice(readBackup(backup(later)), thread.listingId)).toBe(false);
 });

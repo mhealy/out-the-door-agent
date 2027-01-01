@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
+import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -899,3 +899,11 @@ test("an older approval cannot revive a price from a missing worksheet offline",
   await missingWorksheet(page, true);
   await verify();
 });
+
+for (const changed of [true, false]) {
+  test("the saved price and the dealer answer offline " + (changed ? "disagree" : "still agree"), async ({ page }) => {
+    const verify = await openFile(page);
+    await changedAnswer(page, true, changed);
+    await verify();
+  });
+}

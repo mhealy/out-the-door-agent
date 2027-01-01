@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { blankQuote } from "../garage/model";
 import { backup, readBackup } from "../garage/library";
 import { restoreSelection } from "../garage/privacy";
+import { keepRevision } from "../garage/quick";
+import { reviewOffers } from "../garage/paymentOptions";
 import type { Check } from "../garage/review";
 import { practicePurchase, simulate } from "./practice";
 import { cashSummary, draftQueue, leadFor, needsAttention, nextDecision, priceChange, savedPrice, sellerStatus } from "./attention";
@@ -1065,4 +1067,112 @@ it("keeps a dealer's filled answer to a long form label in the complete reading"
     expect(topReply(response, conversation)).toBeUndefined();
     expect(evidence(response, false, conversation)).toContain(label + terms);
   }
+});
+
+it.each(["body", "subject", "marked", "unmarked", "bottom", "file", "two versions"])(
+  "a changed %s in an approved reply holds the old price even when its copied request is intact", (kind) => {
+    const { plan, thread, mail } = exercise();
+    const id = thread.listingId;
+    const price = reading(thread, mail);
+    const sent = thread.outgoing[0];
+    const header = "On Thu, Driver <" + plan.shopping!.address + "> wrote:\n";
+    const copy = header + sent.body.replace(/^/gm, "> ");
+    const condition = "This offer has been withdrawn. A new price is $31,400.";
+    if (kind === "marked") {
+      mail.body += "\n\n" + copy;
+      price.section = true;
+    }
+    if (kind === "unmarked" || kind === "bottom") {
+      mail.body = kind === "bottom" ? copy + "\n\n" + mail.body : mail.body + "\n\n" + sent.body;
+      price.section = true;
+      price.copiedRequest = sent.id;
+    }
+    if (kind === "file") {
+      mail.attachments = 1;
+      mail.fileReview = { text: mail.body, at: now(), checkedPages: true };
+      mail.body = "Here is the worksheet.";
+    }
+    if (kind === "two versions") {
+      mail.alternative = mail.body + "\nThank you.";
+      mail.versionsCheckedAt = now();
+    }
+    price.quote.source = evidence(mail, price.section, thread);
+    const good = keepPrice(plan, id, price);
+    expect(holdPrice(readBackup(backup(good)), id)).toBe(false);
+    const changed = structuredClone(good);
+    const edited = latest(getThread(changed, id))!;
+    if (kind === "subject") edited.subject = condition;
+    else if (kind === "file") edited.fileReview!.text += "\n" + condition;
+    else if (kind === "two versions") edited.alternative += "\n" + condition;
+    else edited.body = edited.body.replace("Out the door $30,500", "Out the door $31,400");
+    const bad = readBackup(backup(changed));
+    const current = getThread(bad, id);
+    expect(holdPrice(bad, id)).toBe(true);
+    expect(sellerStatus(bad, current)).toBe("Check saved price");
+    expect(needsAttention(bad, current)).toBe(true);
+    expect(sendBlock(bad, current)).toMatch(/saved price/i);
+    expect(reviewOffers(bad).find((item) => item.id === id)?.quote?.reviewed).toBeFalsy();
+    const checked = { ...base, id, status: "ready" as const, issues: [], rank: 1 };
+    const summary = cashSummary(bad, [checked], []);
+    expect(summary.best).toBeUndefined();
+    const brief = buildBrief(bad, summary, [], "2027-01-05");
+    expect(brief.rows[0]).toMatchObject({ focus: "check", action: "Check saved price" });
+    expect(JSON.stringify(brief)).not.toMatch(/30,500|30500|31,400|31400|withdrawn|Reissued/);
+    expect(holdPrice(readBackup(backup(bad)), id)).toBe(true);
+    const omit = restoreSelection(bad, { excluded: [], text: new Map(), omitMail: true, omitBudget: false });
+    expect(omit.listings[0].needsNewQuote).toBe(true);
+    expect(holdPrice(readBackup(backup(omit)), id)).toBe(true);
+    expect(holdPrice(good, id)).toBe(false);
+    const fresh = { ...mail, id: crypto.randomUUID(), body: price.quote.source + "\nReissued today.",
+      receivedAt: now(), messageId: "<fresh@dealer.example>", attachments: 0, fileReview: undefined,
+      alternative: undefined, versionsCheckedAt: undefined };
+    const received = capture(bad, [fresh]).plan;
+    const replacement = keepPrice(received, id, reading(getThread(received, id), fresh));
+    expect(holdPrice(readBackup(backup(replacement)), id)).toBe(false);
+  },
+);
+
+it("permits an independently checked newer Garage revision without treating a filed older sheet as proof", () => {
+  const { plan, thread, mail } = exercise();
+  const id = thread.listingId;
+  const good = keepPrice(plan, id, reading(thread, mail));
+  const change = structuredClone(good.listings[0]);
+  change.offer.quote!.source += "\nNew offer for this week.";
+  const newer = keepRevision(good, id, change, true);
+  expect(holdPrice(readBackup(backup(newer)), id)).toBe(false);
+  expect(newer.listings[0].history[0].quote.source).toBe(good.listings[0].offer.quote!.source);
+  const older = structuredClone(newer);
+  const record = older.listings[0].history[0];
+  // A filed sheet can be added after the valid revision. Its place in the
+  // array is unrelated to when the dealer wrote it.
+  older.listings[0].history.unshift({ ...record, filedEarlier: true,
+    quote: { ...change.offer.quote!, reviewed: false } });
+  expect(holdPrice(readBackup(backup(older)), id)).toBe(true);
+  // Reformatting a prior filing or finding the same text in another
+  // car's history doesn't link the dealer email to this price.
+  older.listings[0].history[0].quote.source = change.offer.quote!.source.toUpperCase().replaceAll(" ", "  ");
+  expect(holdPrice(readBackup(backup(older)), id)).toBe(true);
+  older.listings[0].history.reverse();
+  expect(holdPrice(readBackup(backup(older)), id)).toBe(true);
+  for (const change of [{ reference: "QT-99" }, { dealer: "Different seller" }, { vehicle: "Other car" }]) {
+    const detached = structuredClone(newer);
+    Object.assign(detached.listings[0].history[0], change);
+    expect(holdPrice(readBackup(backup(detached)), id)).toBe(true);
+  }
+  newer.listings[0].history[0].filedEarlier = true;
+  expect(holdPrice(readBackup(backup(newer)), id)).toBe(true);
+});
+
+it.each(["reference", "dealer", "vehicle"])("keeps a saved reply with its own %s", (key) => {
+  const { plan, thread, mail } = exercise();
+  const id = thread.listingId;
+  const good = keepPrice(plan, id, reading(thread, mail));
+  const other = structuredClone(good);
+  const car = other.listings[0];
+  if (key === "reference") car.offer.reference = "QT-99";
+  else if (key === "dealer") car.dealer = "Other store";
+  else car.vehicle = "Other vehicle";
+  expect(holdPrice(readBackup(backup(other)), id)).toBe(true);
+  good.listings[0].offer.reference = "Stock #" + thread.reference.toLowerCase();
+  expect(holdPrice(readBackup(backup(good)), id)).toBe(false);
 });

@@ -1,9 +1,9 @@
 import { fileEvidence } from "./fileHint";
-import { printedQuestion } from "../garage/printedChoice";
-import { money } from "../garage/ui";
+import { money } from "../garage/money";
+import { openSubmission } from "./contactLimits";
 import { topReply } from "./replyHistory";
-import type { Thread } from "./schema";
-import { sameAddress, suggestedDraft, unresolved } from "./workflow";
+import type { IncomingMail, Outgoing, Thread } from "./schema";
+import { printedQuestion, sameAddress, suggestedDraft } from "./requests";
 
 export type Confirmation = {
   sheet: string; request: string; answer: string; amount: string;
@@ -40,8 +40,31 @@ export function confirmationFor(thread: Thread, zip: string, section = false): C
   const [reply, sheet, ...older] = thread.messages;
   const sent = thread.outgoing[0];
   if (!reply || !sheet || !sent || reply.decision !== "pending" || sheet.decision !== "pending" ||
-    older.some((m) => m.decision === "pending") || unresolved(thread) || sent.source !== sheet.id ||
-    reply.receivedAt < sent.at || sent.at < sheet.receivedAt ||
+    older.some((m) => m.decision === "pending") || openSubmission(thread)) return;
+  return confirm(thread, zip, reply, sheet, sent, section);
+}
+
+// A later question or an ignored message must not replace the specific
+// question the buyer asked about this sheet. Revalidate all three records.
+export function savedConfirmation(thread: Thread, zip: string, reply: IncomingMail) {
+  if (reply.decision !== "applied" || !reply.confirmationOf) return;
+  const index = thread.messages.indexOf(reply);
+  if (index < 0) return;
+  const sheet = thread.messages[index + 1];
+  if (sheet?.id !== reply.confirmationOf || sheet.decision !== "applied") return;
+  const sent = thread.outgoing.find((item) => Date.parse(item.at) <= Date.parse(reply.receivedAt));
+  if (!sent) return;
+  return confirm(thread, zip, reply, sheet, sent, false) ?? confirm(thread, zip, reply, sheet, sent, true);
+}
+
+function confirm(thread: Thread, zip: string, reply: IncomingMail, sheet: IncomingMail, sent: Outgoing,
+  section: boolean): Confirmation | undefined {
+  const asked = Date.parse(sent.at);
+  const received = Date.parse(reply.receivedAt);
+  if (sent.source !== sheet.id || received < asked || asked < Date.parse(sheet.receivedAt) ||
+    // A later request or a tie within the same exchange makes it unsafe
+    // to attach this reply, even if a backup lists those messages last.
+    thread.outgoing.some((item) => item !== sent && Date.parse(item.at) >= asked && Date.parse(item.at) <= received) ||
     // Mail dates are often only accurate to the second. An earlier
     // timestamp rules out the link, a later date never proves it.
     reply.date && reply.date.slice(0, 19) < sent.at.slice(0, 19) ||

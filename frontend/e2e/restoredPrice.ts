@@ -39,6 +39,12 @@ export function revisedPrice(version: number) {
   } });
 }
 
+// For controls exercising a different policy, save the complete source
+// used by the app. In the v11 fixture the alternative adds a full final line.
+export function approvedText(mail: { subject: string; body: string; alternative?: string }) {
+  return [mail.subject, mail.alternative ?? mail.body].filter(Boolean).join("\n\n");
+}
+
 export function legacyAttachment() {
   const backup = JSON.parse(revisedPrice(10));
   const thread = backup.plan.shopping.threads[0];
@@ -216,6 +222,7 @@ export async function restoredTax(page: Page, offline: boolean, kind: "same" | "
     .replace("Sales tax $1,770\n", "").replace("30,500", "28,730") + "\n" + claim;
   const thread = plan.shopping.threads[0];
   thread.messages = [{ ...thread.messages[1], body: quote.source }];
+  quote.source = approvedText(thread.messages[0]);
   plan.shopping.zip = kind === "different" ? "85004" : "97205";
   // A free-form location and a previous approval do not establish a match.
   plan.location = "Portland, OR 97205";
@@ -266,6 +273,7 @@ export async function restoredExpiration(page: Page, offline: boolean, crossMidn
   west.expires_on = "2099-01-08";
   const thread = backup.plan.shopping.threads[0];
   thread.messages = [{ ...thread.messages[1], body: west.source }];
+  west.source = approvedText(thread.messages[0]);
   async function restore(copy: Buffer) {
     await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
     await modal.locator("input[type=file]").setInputFiles({
@@ -326,6 +334,7 @@ export async function restoredPayment(page: Page, offline: boolean, kind: Paymen
     ? west.source.replace(/\.$/, "") + "\n• " + text
     : west.source + "\n" + text;
   thread.messages = [{ ...thread.messages[1], body: west.source }];
+  west.source = approvedText(thread.messages[0]);
   const modal = page.getByRole("dialog").last();
   const clear = kind === "gross";
   await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
@@ -391,5 +400,92 @@ export async function missingWorksheet(page: Page, offline: boolean) {
     expect(saved.plan.shopping.threads[0].messages[0]).toMatchObject({
       decision: "applied", attachments: 0, body: approved.body,
     });
+  }
+}
+
+export async function changedAnswer(page: Page, offline: boolean, changed: boolean) {
+  const saved = JSON.parse(revisedPrice(10));
+  const contact = saved.plan.shopping.threads[0];
+  const [newer, prior] = contact.messages;
+  contact.messages = [{ ...prior, subject: "", body: changed ? newer.body : prior.body }];
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).first().click();
+  const panel = page.getByRole("dialog").last();
+  await click(offline ? "My garage" : "Restore a backup");
+  await panel.locator("input[type=file]").setInputFiles({
+    name: "offers.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(saved)),
+  });
+  await click("Restore a copy");
+  await expect(panel).toHaveCount(0);
+  if (!offline) {
+    await page.reload();
+    const board = page.locator(".mail-comparison");
+    if (changed) {
+      await expect(board).toContainText("$31,000");
+      await expect(board).not.toContainText(/30,500|31,500/);
+      const focus = page.locator(".mail-focus");
+      await expect(focus).toContainText("Check saved price");
+      await expect(focus).toContainText("$30,500");
+      await expect(focus).toContainText("$31,500");
+      await expect(page.locator(".mail-history")).toContainText("Previously reviewed");
+      await expect(page.locator(".mail-history")).not.toContainText("Used for comparison");
+      await expect(focus.getByRole("button", { name: /Review price|Keep current terms|Review follow-up/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Add reply", exact: true })).toBeVisible();
+    } else {
+      await expect(board).toContainText("$30,500");
+      await expect(page.locator(".mail-focus")).not.toContainText("Check saved price");
+    }
+  }
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("heading", { name: changed ? /East · \$31,000/ : /\$500 less at West/ })).toBeVisible();
+  if (!changed) {
+    await expect(page.getByRole("row", { name: "Written total $30,500 $31,000" })).toBeVisible();
+    await expect(page.getByRole("row", { name: "Cash comparison Lowest price Ranked #2" })).toBeVisible();
+  }
+  if (changed) {
+    const notice = page.getByRole("region", { name: "Shopping inbox update" });
+    await expect(notice).toContainText("West");
+    await expect(notice).toContainText("saved price");
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+    await page.getByRole("button", { name: /^Review West/ }).click();
+    await expect(panel.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: /^Review East/ }).click();
+    await panel.getByRole("link", { name: "Dealer visit sheet" }).click();
+    const sheet = await printedCashVisit(page, "QT-22");
+    expect(sheet).toContain("31,000");
+    expect(sheet).not.toMatch(/West|QT-17|30,500|31,500/);
+  }
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Financing", exact: true }).click();
+  const selector = page.getByRole("combobox", { name: "Start with a price" });
+  await expect(selector).toHaveValue(changed ? "East" : "West");
+  if (changed) await expect(selector).not.toContainText("West");
+  if (changed && !offline) {
+    await nav.getByRole("link", { name: "Compare", exact: true }).click();
+    await page.getByRole("link", { name: "Open shopping inbox" }).first().click();
+    const focus = page.locator(".mail-focus");
+    await expect(focus).toContainText("Check saved price");
+    await click("Add reply");
+    await panel.getByRole("textbox", { name: "Dealer reply", exact: true }).fill(newer.body);
+    await click("Save reply");
+    await expect(panel).toHaveCount(0);
+    await expect(focus).toContainText("Ready for your review");
+    await expect(page.locator(".mail-comparison")).not.toContainText(/30,500|31,500/);
+    await click("Review price");
+    await expect(panel).toContainText("$31,500");
+    await panel.getByRole("checkbox").check();
+    await click("Add to Compare");
+    await expect(page.locator(".mail-comparison")).toContainText("Lowest of 2 · East");
+    await page.reload();
+    await expect(page.locator(".mail-comparison")).toContainText("$500 below West");
+    await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  }
+  if (offline) {
+    const download = page.waitForEvent("download");
+    await click("Save copy");
+    const restored = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    expect(restored.version).toBe(changed ? 13 : 10);
+    expect(restored.plan.shopping.threads[0].messages[0].body).toEqual(changed ? newer.body : prior.body);
+    expect(restored.plan.listings[0].offer.quote.source).toEqual(prior.body);
   }
 }

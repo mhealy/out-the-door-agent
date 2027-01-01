@@ -1,3 +1,4 @@
+import { evidence, replyBody } from "./evidence";
 import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
 import { printedChoice, printedQuestion } from "../garage/printedChoice";
 import { anchors } from "../garage/source";
@@ -13,7 +14,7 @@ import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from
 import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
 import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
-import { coverText, versionsPending } from "./versions";
+import { versionsPending } from "./versions";
 import { replyPosition, topReply, unverifiedHistory } from "./replyHistory";
 import { confirmationFor, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
@@ -31,19 +32,7 @@ export type Decision = {
 
 export { newestSection } from "./versions";
 
-export function replyBody(mail: IncomingMail, section = false, thread?: Thread) {
-  const body = section ? topReply(mail, thread)?.text : coverText(mail);
-  if (section && !body) return "";
-  return [body, mail.fileReview?.text].filter(Boolean).join("\n\n");
-}
-
-export function evidence(mail: IncomingMail, section = false, thread?: Thread) {
-  if (filesPending(mail)) throw new Error(separatePrices(mail)
-    ? "Check separate prices before using this offer." : "Check the original attachments before using this offer.");
-  const body = replyBody(mail, section, thread);
-  if (!body) throw new Error("Review the complete dealer reply.");
-  return (mail.subject ? mail.subject + "\n\n" : "") + body;
-}
+export { evidence, replyBody };
 
 export function aiPreview(source: string) {
   const details = findDetails(source);

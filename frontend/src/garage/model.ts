@@ -1,3 +1,4 @@
+import { cents } from "./money";
 import { z } from "zod/mini";
 import { retainPriceChecks } from "../shopping/priceHolds";
 import { shoppingSchema } from "../shopping/schema";
@@ -151,10 +152,7 @@ export const listingSchema = z.extend(listingFields, {
 
 // Validated amounts have at most 8 whole and 2 fractional digits, well within
 // Number's safe integer range. Do not subtract decimal strings as floats.
-export function cents(amount: string) {
-  const [whole, fraction = ""] = amount.split(".");
-  return Number(whole + fraction.padEnd(2, "0"));
-}
+export { cents };
 
 const loanSchema = z.object({
   price, down: amountSchema, extra: amountSchema, trade_value: amountSchema, trade_payoff: amountSchema,

@@ -2,6 +2,7 @@ import type { Listing, Plan } from "../garage/model";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { sameDealer } from "../garage/identity";
 import { mentionedReferences, referenceKey, referenceMentions } from "../garage/vehicleReference";
+import { changedApproval } from "./evidence";
 import { missingApprovedFile } from "./fileHint";
 import { unverifiedHistory } from "./replyHistory";
 import type { IncomingMail, Shopping, Thread } from "./schema";
@@ -175,10 +176,11 @@ export function otherConversation(plan: Plan, thread: Thread) {
   return noticesFor(plan, thread.listingId).find((item) => !item.reviewed)?.source;
 }
 
-export function ownPriceHold(box: Shopping, thread: Thread) {
+export function ownPriceHold(box: Shopping, thread: Thread, car: Listing | undefined) {
   const active = thread.messages.find((item) => item.decision !== "ignored");
   return !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
-    !!(active?.decision === "applied" && (unverifiedHistory(active, thread, box.address) || missingApprovedFile(thread)));
+    !!(active?.decision === "applied" && (unverifiedHistory(active, thread, box.address) ||
+      missingApprovedFile(thread) || changedApproval(box, thread, car)));
 }
 
 export function holdPrice(plan: Plan, id: string) {
@@ -193,7 +195,7 @@ export function holdPrice(plan: Plan, id: string) {
       box.held.some(({ message, dismissed, reason }) => !dismissed &&
         (reason === "unreadable" || affectsCar(plan, message, car)));
   }
-  return uncheckedMail(box) || ownPriceHold(box, thread) ||
+  return uncheckedMail(box) || ownPriceHold(box, thread, car) ||
     !!otherConversation(plan, thread) ||
     box.held.some(({ message, dismissed, reason }) => !dismissed && (reason === "unreadable" || affectsThread(message, thread)));
 }

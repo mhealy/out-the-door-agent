@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { z } from "zod/mini";
 import { holdPrice } from "../shopping/schema";
+import { changedApproval } from "../shopping/evidence";
 import { missingFile } from "../shopping/fileHint";
 import { needsCurrentReader, needsLayoutCheck } from "../shopping/replyHistory";
 
@@ -148,14 +149,16 @@ export function backup(original: Plan) {
     plan.scenarios.some((scenario) => scenario.pairId);
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
-  const linkedRequest = plan.shopping?.held.some(({ message }) => message.copiedRequest) ||
-    plan.shopping?.threads.some((thread) => thread.messages.some((mail) => needsLayoutCheck(mail, thread)));
+  const box = plan.shopping;
+  const requireEvidence = box && (box.held.some(({ message }) => message.copiedRequest) ||
+    box.threads.some((thread) => thread.messages.some((mail) => needsLayoutCheck(mail, thread)) ||
+      changedApproval(box, thread, items.find((item) => item.offer.id === thread.listingId))));
   const checks = plan.shopping?.checkIssue || plan.shopping?.cleared || plan.contactLimits || plan.outreach || items.some((item) => item.noOutreach) ||
     plan.shopping?.threads.some((t) => t.readOnly || t.garageCount) || plan.scenarios.some((s) => s.priceFrom) ||
     items.some((row) => row.needsNewQuote || row.dealerOption?.needsNewQuote) ||
     plan.shopping?.held.some(({ message }) => message.incomplete || message.priceChecks?.length || message.contactPause || missingFile(message)) ||
     plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length || m.contactPause || m.fileReview || missingFile(m)));
-  const version: typeof backupVersions[number] = linkedRequest ? 13 : checks ? 12 : protectedMail ? 11 :
+  const version: typeof backupVersions[number] = requireEvidence ? 13 : checks ? 12 : protectedMail ? 11 :
     plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :

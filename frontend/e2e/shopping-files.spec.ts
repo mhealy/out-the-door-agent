@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { searchableSheet, worksheetPdf } from "./documentProof";
-import { legacyAttachment, missingWorksheet } from "./restoredPrice";
+import { changedAnswer, legacyAttachment, missingWorksheet } from "./restoredPrice";
 import { expectAccessible, photographedQuote } from "./inspection";
 
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -936,3 +936,11 @@ test("an older approval cannot revive a price from a missing worksheet", async (
   await page.goto("/inbox");
   await missingWorksheet(page, false);
 });
+
+for (const changed of [true, false]) {
+  test("the saved price and the dealer answer " + (changed ? "disagree" : "still agree"), async ({ page }) => {
+    await page.goto("/inbox");
+    await changedAnswer(page, false, changed);
+    await expectAccessible(page);
+  });
+}

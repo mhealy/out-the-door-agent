@@ -9,6 +9,7 @@ import re
 from decimal import Decimal
 
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
+from app.services.quote_context import address_line, context_positions, without_address
 from app.services.quote_tax import verified_tax_row
 
 _VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
@@ -176,16 +177,32 @@ def _speaker(line: str) -> re.Match[str] | None:
     return None
 
 
+# Keep dotted leaders ("Price .... 26,700.00") in the same cell.
+_CLAUSE = re.compile(r"(?:[,!?;]|(?<!\.)\.)[ \t]+")
+_COST_DETAIL = re.compile(r"[ \t]+(?:in|for)\b", re.IGNORECASE)
+
+
 def _cell_label(text: str, start: int) -> tuple[str, bool]:
     """Keep the label and explicit obligation local to one printed amount."""
     left = text.rfind("\n", max(0, start - 202), start) + 1
     right = text.find("\n", start, start + 202)
     if right == -1:
         right = len(text)
+    # Bound the scan even inside long email paragraphs. Keep the true
+    # edges if no sentence break was found, so a truncated description
+    # cannot accidentally become a whole cell.
+    for boundary in _CLAUSE.finditer(
+        text, max(left, start - 202), min(right, start + 202)
+    ):
+        if boundary.end() <= start:
+            left = boundary.end()
+        elif boundary.start() > start:
+            right = boundary.start()
+            break
     if right - left > 200:
         return "", False
     line = text[left:right]
-    if left and _ISOLATED.fullmatch(line.strip()):
+    if left and text[left - 1] == "\n" and _ISOLATED.fullmatch(line.strip()):
         # Include just the preceding label with at most one blank line.
         # Keep the same bound as the arithmetic pass, even on long mail.
         prior = left - 1
@@ -203,10 +220,18 @@ def _cell_label(text: str, start: int) -> tuple[str, bool]:
     if speaker and _CHARGE.search(body[speaker.end() :].casefold()):
         body = body[speaker.end() :]
     body = _NUMBERED.sub("", body).rstrip()
-    body = re.sub(r"(?<=\d)[.!;?]$", "", body)
+    body = body.rstrip(".!?;")
     suffix = _COST_SUFFIX.search(body)
     cell = body[: suffix.start()] if suffix else body
     match = _LEFT.fullmatch(cell) or _RIGHT.fullmatch(cell)
+    # "Service fee 350 for ...". Recognize the possible cost,
+    # without inferring a price or the nature of the fee.
+    if (
+        (part := _RIGHT.match(cell))
+        and _COST_DETAIL.match(cell, part.end())
+        and _possible_fee(part["label"].casefold())
+    ):
+        match = part
     if not match and (suffix or _CHARGE.search(cell.casefold())):
         # A qualification or dash can signal a cost which still needs
         # review. Never use this fallback to classify a price or add it.
@@ -217,7 +242,7 @@ def _cell_label(text: str, start: int) -> tuple[str, bool]:
         "required",
         "mandatory",
     }
-    return match["label"].casefold(), required
+    return without_address(match["label"]).casefold(), required
 
 
 def printed_role(text: str, start: int) -> str | None:
@@ -401,7 +426,8 @@ def non_price_positions(text: str) -> set[int]:
     value alone doesn't make mileage, a date or a contact line a price.
     Preserve nearby charges, including ones on the very same line.
     """
-    positions = {m.start("id") for m in _REFERENCE.finditer(text)}
+    positions = context_positions(text)
+    positions.update(m.start("id") for m in _REFERENCE.finditer(text))
 
     def note(match: re.Match[str]) -> None:
         positions.update(
@@ -427,7 +453,11 @@ def non_price_positions(text: str) -> set[int]:
 def _metadata(text: str) -> bool:
     if len(text) <= 220:
         header = " ".join(text.split())
-        if _DATED_RECORD.fullmatch(header) or _ODOMETER.fullmatch(header):
+        if (
+            address_line(header)
+            or _DATED_RECORD.fullmatch(header)
+            or _ODOMETER.fullmatch(header)
+        ):
             return True
         if _STREET_ADDRESS.fullmatch(header):
             return not (_HAS_AMOUNT.search(header) or _CHARGE.search(header.casefold()))
@@ -477,6 +507,12 @@ def written_lines(quote: Quote) -> WrittenLines | None:
                 return None
             continue
 
+        # A location or date can appear at the end of a longer
+        # explanation. If it isn't a known standalone address row,
+        # stop the column check instead of charging for those digits.
+        offset = index.end() if index else 0
+        if offset + match.start("token") in context_positions(text):
+            return None
         raw = match["label"].casefold()
         if tax := verified_tax_row(text):
             # The calculation can contain the price twice. Only a tax

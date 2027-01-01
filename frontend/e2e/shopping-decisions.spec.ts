@@ -2182,3 +2182,56 @@ for (const position of ["top", "bottom"] as const) {
     await expectAccessible(page);
   });
 }
+
+const zipSheet = [
+  "Stock QT-17.", "Registration ZIP 85004", "Selling price $28,320", "Doc fee $225",
+  "Sales tax $1,770", "Title and registration $185", "Total $30,500",
+  "No required add-ons. No dealer financing or trade-in required.",
+].join("\n");
+
+test("the draft and brief keep a ZIP separate from the price before and after a correction", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await paste(page, zipSheet);
+  const impossible = /\$(85,004|115,504|54,504)/;
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Confirm the printed total");
+  await expect(focus).not.toContainText(impossible);
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toMatch(/printed \$30,500.*ZIP 85004/);
+  expect(draft).not.toMatch(impossible);
+  await click(page, "Close");
+  await page.reload();
+  await click(page, "View brief");
+  await expect(dialog(page)).toContainText("No verified cash prices");
+  await expect(dialog(page)).not.toContainText(impossible);
+  await click(page, "Back to inbox");
+  await paste(page, zipSheet.replace("Total $30,500", "Cash out the door for 85004 is $30,500."));
+  await checkPair(page);
+  await review(page);
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+  await expect(page.locator(".mail-comparison")).not.toContainText(impossible);
+});
+
+test("a bare revised total holds a cheaper quote on reload and asks a neutral question", async ({ page }) => {
+  await start(page);
+  await add(page, "East Motors", "2027 Alder Cove", "QT-170");
+  const source = zipSheet.replace("Total $30,500", "30,500 out the door for 85004.");
+  await paste(page, source.replace("QT-17", "QT-170").replace("28,320", "28,820").replace("30,500", "31,000"));
+  await review(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await paste(page, source + "\nRegistration ZIP 85004. Total 31500");
+  await page.reload();
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Confirm which total applies");
+  await expect(focus).toContainText("$31,500");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("$31,000");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toContain("Which total applies?");
+  expect(draft).not.toMatch(/85,004|115,504|54,504|itemize the .*difference|overcharg/i);
+});

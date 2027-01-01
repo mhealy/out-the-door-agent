@@ -907,3 +907,29 @@ for (const changed of [true, false]) {
     await verify();
   });
 }
+
+test("offline price checks keep a ZIP out of the math and a changed total out of first place", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog, review } = controls(page);
+  const source = "Registration ZIP 85004\n" + quote.replace("Your cash OTD is $27,125.", "27,125 out the door for 85004.");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(source);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog).toContainText("$27,125");
+  await expect(dialog).not.toContainText("$85,004");
+  await button("Back to text").click();
+  await field("Dealer text").fill(source + "\nRegistration ZIP 85004. Total 28500");
+  await button("Check quote").click();
+  await expect(field("Reply to the dealer")).toHaveValue(/Which total applies/);
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Cedar");
+  await field("Vehicle").fill("Blue Civic");
+  await review.check();
+  await button("Save offer").click();
+  await page.getByRole("button", { name: /Review Cedar/ }).click();
+  await expect(dialog.locator(".issues")).toContainText("$28,500");
+  await expect(dialog.locator(".issues")).not.toContainText("$85,004");
+  await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await verify();
+});

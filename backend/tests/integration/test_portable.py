@@ -653,3 +653,42 @@ def test_reconfirming_an_unavailable_payment_method_in_either_edition(
             assert row["rank"] is None and row["finance_price"] == "27125"
         else:
             assert row["rank"] == 1 and row["budget_remaining"] == "875"
+
+
+@pytest.mark.parametrize(
+    ("total", "last_line", "hold"),
+    [
+        ("OTD for ZIP 85004: $27,125", "", ""),
+        ("27,125 out the door for 85004.", "", ""),
+        ("OTD $27,125", "Taxes are calculated for Phoenix, AZ 85004.", ""),
+        ("OTD $27,125", "Registration ZIP 85004. Total 27125.", ""),
+        ("OTD $27,125", "Registration ZIP 85004. Total 31500.", "price_conflict"),
+        ("OTD $27,125", "Registration ZIP 85004. Service fee 350", "unassigned"),
+        ("OTD $27,125", "5. Total .... $31,500", "price_conflict"),
+        ("OTD $27,125", "Dealer has not waived the required GPS $899.", "unassigned"),
+    ],
+)
+def test_a_location_and_a_second_amount_stay_distinct_in_both_editions(
+    total, last_line, hold
+):
+    source = text.replace("Your cash OTD is $27,125.", "\n" + total) + "\n" + last_line
+    west = _checked_source("west", source)
+    east = _checked_source(
+        "east", text.replace("24,500", "25,000").replace("27,125", "27,625")
+    )
+    assert Decimal(west["quote"]["claimed_otd"]) == 27125
+    result = check("/buyer/compare", {"offers": [west, east]})
+    assert result["best_ids"] == ["east" if hold else "west"]
+    item = result["results"][0]
+    place = item["evidence_locations"]["claimed_otd"]
+    token = item["evidence"]["claimed_otd"]
+    assert (
+        "27,125" in token
+        and source[place["start"] : place["start"] + len(token)] == token
+    )
+    if hold:
+        assert item["rank"] is item["finance_price"] is None
+        assert {issue["code"] for issue in item["issues"]} == {hold}
+        assert "85,004" not in json.dumps(item["issues"])
+    else:
+        assert item["rank"] == 1 and Decimal(item["calculated_total"]) == 27125

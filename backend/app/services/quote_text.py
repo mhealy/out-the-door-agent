@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from heapq import merge
 
-from app.domain.buyer import Charge, ChargeKind, Quote, SuggestedQuote
+from app.domain.buyer import Charge, ChargeKind, Issue, Quote, SuggestedQuote
 from app.services.quote_arithmetic import (
     non_price_positions,
     printed_role,
@@ -180,7 +180,24 @@ def scan_source(text: str) -> SourceFacts:
         label = label_amount(text, token, consumed)
         consumed = label.end
         group = label.group
+        # An explicitly removed product is not an unresolved positive
+        # charge even when a printed row would otherwise imply a cost.
+        if group == "cancelled":
+            continue
         excerpt = text[label.start : label.end]
+        if group == "possible_zip":
+            if not any(
+                alert.code == "price_conflict" for alert in facts.fine_print.scope
+            ):
+                facts.fine_print.scope.append(
+                    Issue(
+                        code="price_conflict",
+                        detail="The five digits after “for” could be a ZIP or a price. Confirm which amount applies.",
+                        request="Please list the cash out-the-door price and registration ZIP separately.",
+                        excerpts=[excerpt_at(text, label.start, label.end)],
+                    )
+                )
+            continue
         if token["thousands"]:
             # An abbreviated price may conflict with the written worksheet.
             # Never use it for a field, a charge, or a second worksheet.

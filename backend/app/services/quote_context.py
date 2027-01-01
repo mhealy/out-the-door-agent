@@ -1,0 +1,59 @@
+"""Identify location and calendar numbers without deleting nearby prices."""
+
+import re
+
+from app.domain.registration import STATES
+
+_ZIP = r"[0-9]{5}(?:-[0-9]{4})?(?![\w-]|[.,]\d)"
+_NAMED = r"(?:zip|postal)(?:[ \t]+code)?[ \t]*[:#]?[ \t]*"
+_WORD = r"(?:-|\s+)"
+OTD_LABEL = rf"(?:out{_WORD}the{_WORD}door|o\.?t\.?d\.?|drive{_WORD}away)(?:\s+(?:total|price|amount|cost))?"
+TOTAL_AREA = rf" for (?:{_NAMED})?{_ZIP}"
+PRICE_JOIN = r"(?:\s+(?:is|would\s+be|will\s+be|comes\s+to)|\s*[:=])"
+# An unlabelled five-digit number isn't a ZIP by size alone. There
+# must be a second number with an explicit price label and connector.
+_BEFORE_PRICE = re.compile(
+    rf"\b{OTD_LABEL}\s+for\s+(?P<zip>{_ZIP})(?={PRICE_JOIN}\s*(?:\$\s*)?[0-9])",
+    re.IGNORECASE,
+)
+_STATES = "(?-i:" + "|".join(STATES) + ")"
+_AREA = (
+    rf"(?:\b(?:registration|registered|registering)[ \t]+(?:in|for)[ \t]+|"
+    rf"(?:\b(?:in|for|to)[ \t]+|,[ \t]*){_STATES}[ \t]+)"
+)
+_ADDRESS = re.compile(rf"(?:\b{_NAMED}|{_AREA})(?P<zip>{_ZIP})", re.IGNORECASE)
+_ADDRESS_LINE = re.compile(
+    rf"(?:(?:registration )?{_NAMED}|{_AREA}|"
+    r"(?:sales )?tax(?:es)? (?:(?:is |are )?(?:calculated|shown) )?(?:for|based on) "
+    rf"(?:{_NAMED}|{_AREA}|(?:[a-z][a-z .'-]{{0,45}}, )?{_STATES} ))"
+    rf"{_ZIP}\.?",
+    re.IGNORECASE,
+)
+_MONTH = (
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+    r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+)
+_DAY_OF_MONTH = re.compile(
+    rf"\b(?:{_MONTH})\.?[ \t]+(?P<day>0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?\b(?![.,]\d)",
+    re.IGNORECASE,
+)
+
+
+def address_line(line: str) -> bool:
+    """Only a whole address row can leave the arithmetic column."""
+    return bool(_ADDRESS_LINE.fullmatch(line))
+
+
+def without_address(label: str) -> str:
+    """Keep a nearby ZIP from masking a separate fee label."""
+    return _ADDRESS.sub(" ", label).strip()
+
+
+def context_positions(text: str) -> set[int]:
+    positions = {match.start("day") for match in _DAY_OF_MONTH.finditer(text)}
+    for pattern in (_ADDRESS, _BEFORE_PRICE):
+        for match in pattern.finditer(text):
+            positions.add(match.start("zip"))
+            if "-" in match["zip"]:
+                positions.add(match.start("zip") + 6)
+    return positions

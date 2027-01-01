@@ -285,6 +285,16 @@ the same line and cannot be reused on the following row. The reader keeps
 the original spacing in each citation. Conflicting required and optional
 labels need buyer review. Rebates and waived charges do not become fees.
 
+`quote_context.py` separates explicit locations and calendar days from
+amounts. It works on character ranges so a ZIP cannot support a fee, even
+if the buyer retypes the same digits. A total may appear on either side of
+a registration ZIP. A lone five-digit number in “OTD for 31000” needs
+clarification. “OTD 31000” and “OTD for $31,000” still state prices.
+`quote_arithmetic.py` keeps the printed role of a cell for later checks.
+A bare “Total” cannot establish an all-inclusive cash offer on its own.
+A different such total can still put a reviewed offer on hold. A matching
+repeat adds no second charge.
+
 `POST /buyer/compare` runs `services/buyer.py` on current offers. Money crosses
 the API as decimal strings. The calculation adds dealer charges, tax and
 registration, and required products to the selling price, then subtracts only

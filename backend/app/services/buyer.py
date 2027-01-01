@@ -31,7 +31,7 @@ from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_prompts import deposit_request, payment_pitch
-from app.services.quote_text import Occurrence, SourceFacts, scan_source
+from app.services.quote_text import Occurrence, OtherTotal, SourceFacts, scan_source
 from app.services.quote_validity import check_validity
 from app.services.registration_tax import registration_tax
 from app.services.vehicle_reference import find_references
@@ -172,6 +172,9 @@ def _unassigned(
             and (
                 (
                     group == "unlabeled"
+                    # A second price row is checked against the supported
+                    # figure below. Never treat its repeat as a missing fee.
+                    and hit.role not in evidence
                     and (
                         hit.text.startswith("$")
                         or hit.charge_row
@@ -216,13 +219,35 @@ def _unassigned(
     )
 
 
-def _price_conflict(source: SourceFacts, quote: Quote) -> Issue | None:
+def _price_conflict(
+    source: SourceFacts, quote: Quote, evidence: dict[str, Occurrence]
+) -> Issue | None:
     """Partial payments can be smaller. A stated correction can go either way."""
+    # A row labeled only "Total" is insufficient to establish an OTD
+    # offer. It can still contradict a separately supported amount, with
+    # or without a currency sign. Keep the row available to the editor.
+    others = list(source.other_totals)
+    for (group, amount), hits in source.amounts.items():
+        if group != "unlabeled":
+            continue
+        for hit in hits:
+            if (
+                hit.role not in {"selling_price", "claimed_otd"}
+                or hit.role not in evidence
+            ):
+                continue
+            if evidence[hit.role].start == hit.start:
+                continue
+            others.append(
+                OtherTotal(
+                    amount,
+                    excerpt_at(quote.source, hit.start, hit.start + len(hit.text)),
+                    "sale_update" if hit.role == "selling_price" else "correction",
+                )
+            )
     # Lead with an amount distinct from the selling price if both occur.
     # An ambiguous repeat must not hide a real revision or higher demand.
-    for other in sorted(
-        source.other_totals, key=lambda item: item.amount == quote.selling_price
-    ):
+    for other in sorted(others, key=lambda item: item.amount == quote.selling_price):
         # "Our price is" may repeat a single unambiguous selling price.
         # A revision or an explicit final amount never gets this exception.
         if (
@@ -526,7 +551,7 @@ def _check(
         issues.append(credit)
 
     if quote.source:
-        if conflict := _price_conflict(source, quote):
+        if conflict := _price_conflict(source, quote, evidence):
             issues.append(conflict)
         if unassigned := _unassigned(quote, source, evidence):
             issues.append(unassigned)

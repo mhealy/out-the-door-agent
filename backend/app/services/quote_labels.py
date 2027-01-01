@@ -10,6 +10,7 @@ from app.services.quote_adjustments import (
     CASH_AFTER,
     FULL_PRICE,
 )
+from app.services.quote_context import OTD_LABEL, PRICE_JOIN, TOTAL_AREA
 from app.services.quote_coverage import GOVERNMENT_RATE, TAX_CHARGE
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import (
@@ -60,10 +61,7 @@ _SELLING_PRICE = (
     r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price"
 )
 _MARKERS = (
-    (
-        "claimed_otd",
-        r"(?:out[ -]the[ -]door|o\.?t\.?d\.?|drive[ -]away)(?: (?:total|price|amount|cost))?",
-    ),
+    ("claimed_otd", OTD_LABEL),
     ("selling_price", _SELLING_PRICE),
     ("advertised_price", r"(?:advertised|internet|online) price"),
     # Prefer the whole label over its "tax" suffix. A pass-through of
@@ -105,7 +103,7 @@ _QUALIFIERS = {
         r" \((?:freight|destination) included\)| including (?:freight|destination))?"
     ),
     "claimed_otd": (
-        rf"(?: shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
+        rf"(?:{TOTAL_AREA}{PRICE_JOIN}| shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
         r"(?:military |college |financing )?(?:incentive|rebate))?"
     ),
 }
@@ -245,6 +243,7 @@ _SUFFIX = [
                 else ""
             )
             + _name(kind, pattern)
+            + (rf"(?P<area>{TOTAL_AREA})?" if kind == "claimed_otd" else "")
             + (r"(?: fees?)?" if kind == "government" else "")
             + (_QUALIFIERS[kind] if kind in ("government", "dealer") else "")
             + (r"(?!\s*(?::|=|is\b|\$|\d))" if kind not in _FEES else ""),
@@ -368,6 +367,22 @@ def _possible_update(
     return Label("correction", "", token.start(), token.end())
 
 
+def _removal(prefix: str, suffix: str, start: int, end: int) -> Label | None:
+    if CANCELLED.match(suffix):
+        return Label("cancelled", "", start, end)
+    removed = CANCELLED_BEFORE.search(prefix)
+    if not removed:
+        return None
+    # “Haven't waived” leaves an open cost, even if the label is
+    # surrounded by other product denials. Don't guess its treatment.
+    negated = re.search(
+        r"(?:\b(?:not|never)|n't)(?: yet)?\s*$",
+        prefix[: removed.start()],
+        re.IGNORECASE,
+    )
+    return Label("unresolved" if negated else "cancelled", "", start, end)
+
+
 def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     start, end = token.span()
     left = max(consumed, start - 192)
@@ -382,21 +397,19 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         match = pattern.search(before.normal)
         if not match:
             continue
+        prefix = before.normal[: match.start()]
+        if kind == "addon" and (removal := _removal(prefix, after, start, end)):
+            return removal
         if (
-            _ESTIMATE.search(before.normal[: match.start()])
+            _ESTIMATE.search(prefix)
             or (
                 kind in {"advertised_price", "selling_price"}
                 and _NON_PRICE.match(after)
-            )
-            or (
-                kind == "addon"
-                and CANCELLED_BEFORE.search(before.normal[: match.start()])
             )
             or CANCELLED.match(after)
             or (kind == "claimed_otd" and _excluded_total(after))
         ):
             return excluded
-        prefix = before.normal[: match.start()]
         if match["name"].casefold() == "delivery" and _PAYMENT_TIMING.search(prefix):
             return excluded
         if match["name"].casefold() == "cash price" and _TOTAL_QUALIFIER.search(prefix):
@@ -404,6 +417,26 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
             # price, and only the buyer can confirm it covers all costs.
             return Label("unlabeled", "", start, end)
         edge = left + before.original_at(match.start())
+        # A price subject can sit immediately above a vehicle description,
+        # and "price for 2027 CX-5" names the car, not its price.
+        if (
+            kind in {"claimed_otd", "selling_price", "advertised_price"}
+            and re.fullmatch(r"(?:19|20)\d\d", token[0])
+            and (
+                before.normal.lower().endswith(" for")
+                or _WRAPPED.search(text[edge:start])
+            )
+            and re.match(r"[ \t]+[A-Za-z]{2,}", after)
+        ):
+            return excluded
+        if (
+            kind in {"claimed_otd", "selling_price"}
+            and before.normal.lower().endswith(" for")
+            and re.fullmatch(r"[0-9]{5}", token[0])
+        ):
+            # No other amount bound this location to a price. Keep it
+            # out of the worksheet, but don't ignore a possible revision.
+            return Label("possible_zip", "", edge, end)
         if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
             return Label("unlabeled", "", start, end)
         if kind in _FEES:
@@ -488,21 +521,28 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         return excluded
     if _CREDIT_AFTER.match(line.normal) or BENEFIT_AFTER.match(line.normal):
         return Label("credit", "", start, end)
-    # An unsigned amount without a dollar sign needs a whole, labeled
-    # row. Never take a bare number inside prose as a price suffix.
+    # A bare number needs a complete label on its own row. A total
+    # explicitly linked to a ZIP may also start a separate sentence.
     bare = not token[0].startswith("$")
-    if bare and text[text.rfind("\n", 0, start) + 1 : start].strip():
+    lead_in = text[text.rfind("\n", 0, start) + 1 : start].strip() if bare else ""
+    if lead_in and lead_in[-1] not in ".!?;":
         return unlabeled
     for kind, pattern in _SUFFIX:
         match = pattern.match(line.normal)
         if not match:
             continue
-        if bare and match.end() != len(line.normal):
-            continue
+        if bare:
+            if kind == "claimed_otd" and match["area"]:
+                if line.normal[match.end() :] not in ("", ".", "!"):
+                    continue
+            elif lead_in or match.end() != len(line.normal):
+                continue
         edge = end + separator.end() + line.original_at(match.end() - 1) + 1
         remaining = text[edge : edge + 120]
-        if kind == "addon" and CANCELLED_BEFORE.search(before.normal):
-            return excluded
+        if kind == "addon" and (
+            removal := _removal(before.normal, remaining, start, end)
+        ):
+            return removal
         if CANCELLED.match(remaining) or (
             kind == "claimed_otd" and _excluded_total(remaining)
         ):

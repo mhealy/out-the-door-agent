@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { MailWarning } from "../garage/MailWarning";
+import { ReferenceMismatch } from "../garage/ReferenceMismatch";
+import type { Decision } from "./review";
 import { MailText } from "./MailText";
 import type { Plan } from "../garage/model";
 import { Alert, dateTimeText } from "../garage/ui";
@@ -10,6 +12,20 @@ import { missingFile } from "./fileHint";
 import { fileSections } from "./fileSections";
 import { versionCandidate } from "./versions";
 import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
+
+export function ReplyMismatch({ decision, zip }: { decision?: Decision; zip?: string }) {
+  if (decision?.vinChange) return <ReferenceMismatch inbox {...decision.vinChange}/>;
+  const other = decision?.otherZip;
+  if (!zip || !other) return null;
+  const marked = (value: string) => [...value].map((digit, index) =>
+    zip[index] === other[index] ? digit : <mark key={index}>{digit}</mark>);
+  return <div className="mail-zip" role="group" aria-label="ZIP comparison">
+    <dl>
+      <div><dt>Your ZIP</dt><dd>{marked(zip)}</dd></div>
+      <div><dt>In the reply</dt><dd>{marked(other)}</dd></div>
+    </dl>
+  </div>;
+}
 
 export function AsideButton({ disabled, open }: { disabled: boolean; open: () => void }) {
   return <button type="button" disabled={disabled} className="text-btn" onClick={open}>

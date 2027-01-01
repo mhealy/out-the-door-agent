@@ -250,3 +250,34 @@ for (const [request, warning] of [
   expect(body).not.toMatch(/\$|pay stub|full name|602|title/i);
   expect(requests).toEqual([]);
 });
+
+test("a mistaken ZIP is visible before keeping the old price and stays out of the dealer question", async ({ page }) => {
+  await receive(page, quote);
+  await review(page);
+  const area = page.getByRole("group", { name: "ZIP comparison" });
+  const card = page.locator(".mail-focus");
+  const board = page.locator(".mail-comparison");
+  await expect(area).toHaveCount(0);
+  await paste(page, quote.replace(" Registration ZIP 85004.", "")
+    .replace("Out the door $30,500", "$30,500 O.T.D. for 85040"));
+  await expect(card).toContainText("Different ZIP code");
+  await expect(card.getByRole("group", { name: "ZIP comparison" })).toBeVisible();
+  await expect(area.getByRole("definition")).toHaveText(["85004", "85040"]);
+  await expect(area.locator("mark")).toHaveCount(4);
+  await expect(board).not.toContainText(/85040|30,500/);
+  await expectAccessible(page);
+  await click(page, "Review before setting aside");
+  const warning = dialog(page).getByRole("group", { name: "ZIP comparison" });
+  await expect(warning.getByRole("definition")).toHaveText(["85004", "85040"]);
+  await expect(button(page, "No change to the offer")).toBeDisabled();
+  await click(page, "Back");
+  await click(page, "Write to dealer");
+  await expect(message(page)).toBeEmpty();
+  await click(page, "Insert a ZIP question");
+  await expect(message(page)).toHaveValue(/85004/);
+  await expect(message(page)).not.toHaveValue(/85040|30,500/);
+  await click(page, "Save draft");
+  await page.reload();
+  await expect(area.getByRole("definition")).toHaveText(["85004", "85040"]);
+  await expect(board).not.toContainText(/85040|30,500/);
+});

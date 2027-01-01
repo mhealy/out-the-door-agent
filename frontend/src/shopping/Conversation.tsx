@@ -7,7 +7,6 @@ import {
   History, LockKeyhole, MailPlus, MessageSquarePlus, ShieldCheck, Sparkles,
 } from "lucide-react";
 import { usedMessages, waitingInGarage } from "../garage/outreach";
-import { ReferenceMismatch } from "../garage/ReferenceMismatch";
 import { getCapabilities } from "../garage/api";
 import { requiredProducts } from "../garage/decision";
 import { ProductsNotice, TaxNotice } from "../garage/DecisionNotice";
@@ -31,7 +30,7 @@ import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { pendingRestriction, quotedHold, replyPosition } from "./replyHistory";
-import { AsideButton, Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
+import { AsideButton, Original, ReplyMismatch, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { ContactPause } from "./ContactPause";
 import { SetAside } from "./SetAside";
 import { PriceNotices } from "./PriceNotices";
@@ -204,7 +203,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
       {reason?.code === "tax_registration" && <p><b>Registration ZIP {mailbox(plan).zip}</b></p>}
       <p>{waiting ? "The price stays out of Compare while you wait. Check the dealer’s next reply for updated terms."
         : request ? "You can decline by email and still ask for the written price." : result.reason}</p>
-      {result.vinChange && <ReferenceMismatch inbox {...result.vinChange}/>}
+      <ReplyMismatch decision={result} zip={plan.shopping?.zip}/>
       {excerpts.map((line) => <blockquote className="quote-text" key={line}>{line}</blockquote>)}
       {result.kind === "hold" && reading.check.issues.some((item) =>
         item.code === "unconfirmed" && item.detail === result.reason) &&
@@ -575,6 +574,6 @@ export function Conversation(props: Props) {
     {(modal === "price" || modal === "edit" || modal === "cash") && proof &&
       <PriceReview {...props} original={proof} correct={modal === "edit"} confirmedCash={modal === "cash"} close={close}/>}
     {modal === "aside" && mail && current && <SetAside plan={plan} thread={thread} car={current}
-      mail={mail} reading={reading} vinChange={result?.vinChange} save={save} close={close}/>}
+      mail={mail} reading={reading} decision={result} save={save} close={close}/>}
   </article>;
 }

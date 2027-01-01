@@ -717,7 +717,9 @@ it("examines the subject for location and protects personal information, money a
     "Offer using zip of 95501", "Sales tax: $1,770 (your rate in 90047)"]) {
     const message = { ...mail, subject };
     const seller = { ...thread, messages: [message] };
-    expect(decide(plan, seller, reading(seller, message)).title, subject).toBe("Different ZIP code");
+    const decision = decide(plan, seller, reading(seller, message));
+    expect(decision.title, subject).toBe("Different ZIP code");
+    expect(decision.otherZip, subject).toBe(subject.match(/\d{5}/)![0]);
   }
 });
 

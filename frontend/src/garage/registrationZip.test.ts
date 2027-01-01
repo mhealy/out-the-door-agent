@@ -30,7 +30,7 @@ it.each([
   "Cash OTD for postal code 85281 comes to 30500",
   "ZIP: 85281\n" + address.replace("85281", "85004"),
 ])("holds a different or uncertain location in %s", (source) => {
-  expect(checkZip(source, "85004", "West Mazda").conflict).toBe(true);
+  expect(checkZip(source, "85004", "West Mazda")).toMatchObject({ conflict: true, other: "85281" });
 });
 
 it.each(["Your rate in 85004", "Sales tax rate for 85004", "Stock 85004", "Our rate in 85004.01",
@@ -46,8 +46,8 @@ it.each([
   "$30,500 O.T.D. for 85281.", "OTD  for  85281  will be  30500",
 ])("checks the area attached to a price without proving the buyer’s registration in %s", (source) => {
   expect(checkZip(source, "85281")).toEqual({ match: false, conflict: false });
-  expect(checkZip(source, "85004")).toEqual({ match: false, conflict: true });
-  expect(checkZip(area + "\n" + source, "85004")).toEqual({ match: true, conflict: true });
+  expect(checkZip(source, "85004")).toEqual({ match: false, conflict: true, other: "85281" });
+  expect(checkZip(area + "\n" + source, "85004")).toEqual({ match: true, conflict: true, other: "85281" });
 });
 
 it.each([

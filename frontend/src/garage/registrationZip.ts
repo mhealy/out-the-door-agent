@@ -33,20 +33,21 @@ function contactLine(source: string, at: number, end: number, dealer: string) {
 
 export function checkZip(source: string, zip: string, dealer = "") {
   let match = false;
-  let conflict = false;
-  let address = false;
+  let other: string | undefined;
+  let address: string | undefined;
   for (const hit of source.matchAll(registration)) {
     if (contactLine(source, hit.index, hit.index + hit[0].length, dealer)) {
-      if (hit[1] !== zip) address = true;
+      if (hit[1] !== zip) address ??= hit[1];
     } else if (hit[1] === zip) match = true;
-    else conflict = true;
+    else other ??= hit[1];
   }
   // A tax rate can contradict the registration. It cannot establish it.
-  for (const hit of source.matchAll(rate)) if (hit[1] !== zip) conflict = true;
+  for (const hit of source.matchAll(rate)) if (hit[1] !== zip) other ??= hit[1];
   for (const [, before, postal, area, after] of source.matchAll(pricedArea)) {
-    if ((before || postal || after) && area !== zip) conflict = true;
+    if ((before || postal || after) && area !== zip) other ??= area;
   }
-  return { match, conflict: conflict || (address && !match) };
+  if (!match) other ??= address;
+  return { match, conflict: !!other, other };
 }
 
 export function differentArea(car: Listing, zip?: string) {

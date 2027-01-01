@@ -36,6 +36,7 @@ export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string; inline?: InlineAnswer[];
   vinChange?: ReturnType<typeof changedVin>;
+  otherZip?: string;
   feeExcerpt?: string;
   vehicleCheck?: VehicleCheck; confirmCash?: boolean; checkRows?: boolean; reply?: ReplyPurpose;
 };
@@ -264,8 +265,9 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
   }
-  if (checkZip(quote.source, box.zip, thread.dealer).conflict) {
-    return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.", "zip");
+  const { other: otherZip } = checkZip(quote.source, box.zip, thread.dealer);
+  if (otherZip) {
+    return { ...hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.", "zip"), otherZip };
   }
   if (codes.includes("split_amount")) return hold("Check the original amount", mail.fileReview
     ? "Some digits are separated. Recheck attachments and correct the full amount against the original file."

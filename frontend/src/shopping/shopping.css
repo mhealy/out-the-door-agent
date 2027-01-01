@@ -178,6 +178,10 @@
 .mail-focus { background: #f4f7f6; border: 1px solid #dce7e3; border-radius: 16px; padding: clamp(16px, 2vw, 26px); gap: 15px; }
 .mail-focus .mail-eyebrow { color: var(--green); }
 .mail-focus h3 { font-size: clamp(21px, 2vw, 26px); letter-spacing: -.035em; }
+.mail-zip dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.mail-zip dl div { color: #604016; background: #fff0dc; border-radius: 9px; padding: 9px; font-size: 13px; }
+.mail-zip dd { margin: 2px 0 0; font: 600 17px/1.5 ui-monospace, monospace; letter-spacing: .055em; color: var(--deep); }
+.mail-zip mark { color: white; background: #983c12; border-radius: 3px; box-shadow: 0 0 0 1px #983c12; }
 .mail-focus > div > p { margin-top: 9px; color: #435a55; }
 .mail-focus .gap-warning, .mail-focus > div > p.mail-difference { font-size: 15px; line-height: 1.5; }
 .mail-focus.is-held > div > p.mail-difference { color: #734214; }

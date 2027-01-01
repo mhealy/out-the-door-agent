@@ -50,3 +50,32 @@ test("use the price with tax and fees as a printed total in a discrepancy", asyn
   await click(page, "Review follow-up");
   expect(await message(page).inputValue()).toMatch(/30,500.*31,000.*500 difference/);
 });
+
+test("keep a tax amount with its row and pause the old price when the charge becomes provisional", async ({ page }) => {
+  const text = itemized.replace("Doc fee", "Dealer fees:\nDoc fee")
+    .replace("Sales tax", "Sales tax at 6.25%:")
+    .replace("Title and registration $185", "$185.00 title and plates")
+    .replace("Out the door $30,500", "$30,500.00 out the door. 2 keys included.");
+  const focus = await prepare(page, text);
+  await click(page, "Review price");
+  const form = dialog(page);
+  for (const line of ["Sales tax at 6.25%: $1,770", "$185.00 title and plates", "$30,500.00 out the door"]) {
+    await expect(form).toContainText(line);
+  }
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await paste(page, text.replace("$1,770", "$1,770 subject to change."));
+  await expect(board).not.toContainText("$30,500");
+  await expect(focus).toContainText("subject to change");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/tax/i);
+  await expect(message(page)).not.toHaveValue(/\bdifference\b|reconcile/);
+  await click(page, "Close");
+  await page.reload();
+  await expect(board).not.toContainText("$30,500");
+});

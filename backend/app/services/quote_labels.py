@@ -26,6 +26,7 @@ from app.services.quote_products import (
     lead_term,
     product_status,
 )
+from app.services.quote_tax import TAX_PREFIX
 
 # A fixed-width printout may pad both the total and a blank row after it.
 # No marker or qualifier starts with whitespace, so consume each run once.
@@ -75,11 +76,11 @@ _MARKERS = (
     (
         "government",
         (
-            rf"(?:sales |state |county |vehicle |local |government |use )?{TAX_CHARGE}"
+            rf"(?:{TAX_PREFIX}|vehicle |government ){TAX_CHARGE}"
             r"(?:[, ]+title[, ]+(?:and |& )?(?:license|registration)|"
             r"(?: and | & | */ *)(?:registration|title|license))?|"
             r"title, transfer,? (?:and|&) filing fees?|"
-            r"(?:title|dmv)(?: and | & | */ *)(?:license|registration|tags?)|"
+            r"(?:title|dmv)(?: and | & | */ *)(?:(?:license )?plates?|license|registration|tags?)|"
             r"(?:registration|tags?)(?: and | & | */ *)title|tags?(?: fees?)?|"
             r"tt&?l|t&l|title|registration|license|dmv|government fees?|"
             r"(?:license )?plates?(?: filing| fees?)?"

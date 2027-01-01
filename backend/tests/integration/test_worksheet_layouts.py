@@ -7,6 +7,7 @@ import pytest
 
 from app.domain.buyer import CompareRequest, Offer
 from app.services.buyer import compare
+from app.services.quote_arithmetic import written_lines
 from app.services.quote_text import read_local
 
 DAY = date(2026, 12, 31)
@@ -242,3 +243,283 @@ def test_timing_and_cost_estimates_stay_separate(line):
     assert any(
         issue.code in {"partial_total", "unconfirmed"} for issue in result.issues
     )
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "$185.00 title and plates",
+        "$185 title and plate",
+        "$185 title / plates",
+        "$185 - title & license plates",
+        "$185: title and registration",
+        "$185 title and tags",
+    ],
+)
+def test_a_combined_title_and_plate_charge_cannot_take_the_total_below_it(printed):
+    text = BASE.replace("Title and registration $185", printed).replace(
+        TOTAL, "$30,500.00 out the door"
+    )
+    draft = read_local(text)
+    assert draft.evidence["charges.2"] == printed
+    assert draft.evidence["claimed_otd"] == "$30,500.00 out the door"
+    assert [(c.kind, c.amount) for c in draft.quote.charges] == [
+        ("dealer", 225),
+        ("government", 1770),
+        ("government", 185),
+    ]
+    result = checked(text)
+    assert result.rank == 1 and result.calculated_total == 30500
+    hit = result.evidence_locations["claimed_otd"]
+    assert hit.labeled and hit.start == text.index("$30,500.00")
+    assert checked(text, typed=True).rank == 1
+    assert checked(text.replace("30,500", "31,000")).difference == -500
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "2 keys included.",
+        "1 key included.",
+        "2 remote keys included.",
+        "2 key fobs are included.",
+        "3 keys come with it.",
+    ],
+)
+def test_key_count_begins_another_sentence_after_the_total(note):
+    text = BASE.replace(TOTAL, TOTAL + ". " + note)
+    result = checked(text)
+    assert result.rank == 1 and result.calculated_total == 30500
+    assert checked(text, typed=True).rank == 1
+    assert checked(text.replace("30,500", "31,000")).difference == -500
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        ". 25",
+        ". 2",
+        ".\n02",
+        ". 02 keys included.",
+        " . 2 keys included.",
+        ".\n2 keys included.",
+        ". 2 keys each cost extra.",
+        ". 2 key fob fee",
+        ". 2 keys: $400 mandatory.",
+    ],
+)
+def test_do_not_let_a_damaged_price_or_a_second_fee_look_like_a_key_count(tail):
+    text = BASE.replace(TOTAL, TOTAL + tail)
+    for typed in (True, False):
+        result = checked(text, typed=typed)
+        assert result.rank is result.budget_remaining is result.written_lines is None
+        assert any(i.code == "split_amount" for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    "fee",
+    [
+        "Doc fee $225",
+        "$225 Doc fee",
+        "Documentation fee: $225.00",
+        "Dealer processing fee $225",
+        "Admin fee $225",
+    ],
+)
+def test_a_plural_dealer_heading_with_a_priced_dealer_row_has_no_missing_charge(fee):
+    text = BASE.replace("Doc fee $225", "Dealer fees:\n" + fee)
+    result = checked(text)
+    assert result.rank == 1 and result.calculated_total == 30500
+    assert checked(text, typed=True).rank == 1
+    assert checked(text.replace("30,500", "31,000")).difference == -500
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "Dealer fees:",
+        "Dealer fees:\n$55 Shop supplies",
+        "Dealer fee:\nDoc fee $225",
+        "Dealer fees:\nRequired package",
+        "Dealer fees:\nNo info\nDoc fee $225",
+        "Dealer fees\nDoc fee $225",
+        "Dealer fees:\nSales tax $1,770",
+        "Dealer fees:\n\nDoc fee $225",
+        "Dealer fees:\nDoc fee -$225",
+        "Dealer fees:\nDoc fee $225\nDMV filing fee:",
+        "Dealer fees:\nDoc fee",
+        "Dealer fees:\nDoc fee may be $225",
+    ],
+)
+def test_a_genuinely_missing_fee_cannot_be_silenced_by_a_colon(lines):
+    text = BASE.replace("Doc fee $225", lines)
+    for typed in (False, True):
+        result = checked(text, typed=typed)
+        assert result.rank is result.budget_remaining is None
+        assert any(i.code == "unpriced_line" for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    "label,repeat",
+    [
+        ("Title and plates", "Plate fee"),
+        ("Title and plates", "Plates"),
+        ("Title & license plates", "Plates"),
+        ("Title/plate", "License plates"),
+        ("Title and tag", "Tags"),
+        ("Title and plates", "Title"),
+    ],
+)
+def test_a_summary_and_a_possible_second_charge_still_need_review(label, repeat):
+    text = BASE.replace(
+        "Title and registration $185", f"{label} $185\n{repeat} $85"
+    ).replace("30,500", "30,585")
+    result = checked(text)
+    assert result.rank is None and result.calculated_total is None
+    assert any("overlap" in i.code for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Sales tax at 6.25%: $1,770",
+        "Sales tax at 6.25% = $1,770",
+        "Tax at 6.25%   $1,770",
+        "State sales tax at 6.25%: 1,770.00",
+        "Sales tax @ 6.25%: $1,770",
+        "Sales tax (6.25%): $1,770",
+        "Sales tax at 6.25% on $28,320 = $1,770",
+    ],
+)
+def test_use_the_dealers_explicit_tax_charge_and_keep_the_rate_on_the_source_row(line):
+    text = BASE.replace("Sales tax $1,770", line)
+    draft = read_local(text)
+    assert draft.evidence["charges.1"] == line
+    for typed in [True, False]:
+        result = checked(text, typed=typed)
+        assert result.rank == 1 and result.calculated_total == 30500
+        hit = result.evidence_locations["charges.1"]
+        assert hit.labeled and hit.start == text.index("1,770") - int("$1,770" in line)
+        assert result.difference == 0
+    column = written_lines(draft.quote)
+    assert column.difference == 0 and column.lines[2].text == line
+    assert checked(text.replace("30,500", "31,000")).difference == -500
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Sales tax at 6.25%",
+        "Sales tax at 6.25% on $1,770",
+        "Sales tax at 6.25% on $28,321 = $1,770",
+        "Sales tax on $27,000 at 6.25%: $1,770",
+        "Sales tax at 6.25% on $28,320 = $1,770.01",
+        "Sales tax at 6.25%: $1,770 on $20,000",
+        "Sales tax at 6.25% of $1,770",
+    ],
+)
+def test_rate_or_taxable_base_cannot_stand_in_for_a_charge(line):
+    text = BASE.replace("Sales tax $1,770", line)
+    for typed in [True, False]:
+        result = checked(text, typed=typed)
+        assert result.rank is result.budget_remaining is None
+        assert any(
+            i.code in {"unassigned", "tax_calculation", "source"} for i in result.issues
+        )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Sales tax at 6.25%: $1,770",
+        "Sales tax @ 6.25%: $1,770",
+        "Tax $1,770",
+    ],
+)
+@pytest.mark.parametrize(
+    "note",
+    [
+        "subject to change.",
+        "not final.",
+        "is provisional.",
+        "(approximate)",
+        "not guaranteed.",
+        "may increase.",
+        "pay at DMV.",
+        "paid at registration.",
+        "payable separately.",
+        "in addition.",
+        "or 8% instead.",
+        "excluded.",
+        "only if approved.",
+        "not in this quote.",
+        "plus excise tax.",
+        "still owed.",
+        "not included.",
+        "due later.",
+        "estimate only.",
+    ],
+)
+def test_local_tax_qualification_still_blocks_a_balanced_sheet_after_typing(line, note):
+    text = BASE.replace("Sales tax $1,770", line + " " + note)
+    result = checked(text, typed=True)
+    assert result.rank is result.budget_remaining is None
+    assert any(
+        note in e
+        for i in result.issues
+        if i.code in {"partial_total", "tax_calculation", "conditional", "unconfirmed"}
+        for e in i.excerpts
+    )
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "already included.",
+        "based on your ZIP.",
+        "based on where you register.",
+        "not included in the selling price.",
+        "included in the final price.",
+        "based on this sale. Estimated pickup January 15.",
+        "included. We pay it at registration.",
+    ],
+)
+def test_a_basis_or_a_clear_inclusion_does_not_suggest_an_unpaid_tax(note):
+    text = BASE.replace("Sales tax $1,770", "Sales tax at 6.25%: $1,770 " + note)
+    assert checked(text).rank == 1
+    assert checked(text, typed=True).rank == 1
+
+
+@pytest.mark.parametrize(
+    "tax",
+    [
+        "Sales tax at 6.25%: $1,770",
+        "State sales tax at 6.25%: $1,770",
+        "County use tax at 6.25%: $1,770",
+        "State tax $1,416\nCity sales tax $354",
+        "State sales tax at 5%: $1,416\nLocal sales tax at 1.25%: $354",
+    ],
+)
+def test_a_pretax_summary_excludes_itemized_state_and_local_taxes(tax):
+    text = BASE.replace("Sales tax $1,770", tax).replace(
+        TOTAL, "Total before tax $28,730\n" + TOTAL
+    )
+    assert checked(text).rank == 1
+    held = checked(text.replace("28,730", "28,731"))
+    assert held.rank is held.calculated_total is None
+    assert any(i.code == "subtotal" for i in held.issues)
+    assert (
+        checked(text.replace("1,416", "1,415").replace("1,770", "1,769")).rank is None
+    )
+
+
+@pytest.mark.parametrize(
+    "combined",
+    ["Sales tax and title", "Tax & license", "State sales tax and registration"],
+)
+def test_tax_and_a_fee_in_one_charge_cannot_explain_the_amount_before_tax(combined):
+    text = BASE.replace("Sales tax", combined).replace(
+        TOTAL, "Total before tax $28,730\n" + TOTAL
+    )
+    assert checked(text).rank is None
+    assert checked(text, typed=True).rank is None

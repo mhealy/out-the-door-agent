@@ -21,7 +21,9 @@ _EXPRESSIONS = (
     rf"{_RATE} ?(?:of|on|times|[x×]) ?{_BASE}",
     rf"on {_BASE} (?:at|@) {_RATE}",
 )
-_TAX = r"(?P<name>(?:(?:state|local|county|city) )?(?:sales |use )?tax)"
+TAX_PREFIX = r"(?:(?:state|local|county|city) )?(?:sales |use )?"
+_TAX = rf"(?P<name>{TAX_PREFIX}tax)"
+TAX_ONLY = re.compile(_TAX, re.IGNORECASE)
 _VALUE = rf"(?P<amount>{_MONEY})"
 _GAP = r"(?: ?[:=] ?| \.{2,60} | )"
 # Accept a whole, single row and balanced punctuation only. No caveats,

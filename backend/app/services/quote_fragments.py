@@ -25,6 +25,11 @@ _MONEY = re.compile(
 )
 # An ordinary sentence break, phone number, or two separately labelled
 # amounts may look similar. Don't join amounts into a larger number.
+_COUNT = re.compile(r"\d\.[ \t]+[1-9]$")
+_KEYS = re.compile(
+    r"^[ \t]+(?:remote )?key(?: fob)?s? (?:(?:(?:are|is) )?included|comes? with it)\b",
+    re.IGNORECASE,
+)
 _OTHER = re.compile(
     r"^[ \t]+(?:%|\d{4}\b|\d{3}[ -]\d{4}|(?:months?|mo|days?|years?|yrs?|hours?|"
     r"miles?|mi|payments?|vehicles?)\b)",
@@ -39,7 +44,7 @@ def split_amounts(text: str) -> tuple[set[int], Issue | None]:
         start, end = fragment.span()
         after = text[end : end + 36].split("\n", 1)[0]
         before = text[max(0, start - 44) : start].rsplit("\n", 1)[-1]
-        if _OTHER.match(after):
+        if _OTHER.match(after) or (_COUNT.search(fragment[0]) and _KEYS.match(after)):
             continue
         if re.search(
             r"\b(?:dealer|tax|doc|title|fee)\s*$", before, re.IGNORECASE

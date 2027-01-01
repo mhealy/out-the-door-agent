@@ -6,18 +6,27 @@ from decimal import Decimal
 from app.domain.buyer import Issue, Quote
 from app.services.quote_arithmetic import WorksheetRow
 from app.services.quote_excerpts import excerpt_at
+from app.services.quote_tax import TAX_ONLY
 from app.services.quote_text import Occurrence
 
 _COMPONENT = re.compile(
-    r"((?:sales )?tax|title|registration|plates?|tags?|license)(?: fees?)?"
+    r"((?:sales )?tax|title|registration|(?:license )?plates?|tags?|license)(?: fees?)?"
 )
+
+
+_PART_NAMES = {
+    "plate": "plates",
+    "license plate": "plates",
+    "license plates": "plates",
+    "tag": "tags",
+}
 
 
 def _parts(label: str) -> set[str]:
     # Require an explicit separator. "Title ad valorem tax" is a
     # single cost and may be due in addition to a separate title fee.
     return {
-        match[1]
+        _PART_NAMES.get(match[1], match[1])
         for part in re.split(r"\band\b|[,/&]", label.casefold())
         if (match := _COMPONENT.fullmatch(part.strip()))
     }
@@ -90,10 +99,9 @@ def check_summaries(
         items.append((hit.start, amount))
         if line.kind in {"dealer", "government"}:
             fees += amount
-            if hit.kind == "government" and _parts(hit.name) in (
-                {"tax"},
-                {"sales tax"},
-            ):
+            # Sum only distinct, itemized tax charges. A combined tax
+            # and title amount can't establish the pretax subtotal.
+            if hit.kind == "government" and TAX_ONLY.fullmatch(hit.name):
                 taxes += amount
 
     def verified(row: WorksheetRow) -> bool:

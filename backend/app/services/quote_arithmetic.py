@@ -458,7 +458,7 @@ def reference_rows(source: str) -> tuple[list[WorksheetRow], list[WrittenDiscoun
 
 _CHARGE_LABEL = re.compile(
     r"(?:(?:(?:dealer|processing|doc|document|documentation|county|permit|"
-    r"registration|filing|admin|government|state|local|transportation|handling|"
+    r"registration|filing|admin|government|dmv|state|local|transportation|handling|"
     r"preparation|title|license|vehicle|electronic|service) ){0,4}(?:fees?|charge)|"
     r"(?:state |county |vehicle |sales |local |highway use |title ad valorem ){0,3}tax|tavt|"
     r"(?:(?:title|registration|plates?|tags?|license)(?: and | */ *|, *)){0,3}"
@@ -468,10 +468,37 @@ _CHARGE_LABEL = re.compile(
 )
 
 
+_DEALER_ITEM = re.compile(
+    r"(?:dealer )?(?:doc(?:ument|umentation|umentary)?|processing|admin(?:istrative)?) fee",
+    re.IGNORECASE,
+)
+
+
+def _priced_dealer_item(line: str) -> bool:
+    """A plural section heading needs an actual item immediately below."""
+    if len(line) > 100:
+        return False
+    line = line.strip()
+    cell = _LEFT.fullmatch(line) or _RIGHT.fullmatch(line)
+    return bool(
+        cell
+        and not cell["sign"]
+        and not cell["close"]
+        and _DEALER_ITEM.fullmatch(cell["label"])
+    )
+
+
 def unpriced_rows(source: str) -> list[str]:
     """An isolated fee label can be the only trace of a lost invoice cell."""
     missing = []
-    for _, text in _physical_rows(source):
+    lines = source.split("\n")
+    for number, text in _physical_rows(source):
+        if (
+            text.casefold() == "dealer fees:"
+            and number < len(lines)
+            and _priced_dealer_item(lines[number])
+        ):
+            continue
         if len(text) > 90 or "\n" in text:
             continue
         label = _NUMBERED.sub("", text).rstrip(" .·…:=-–—").casefold()

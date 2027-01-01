@@ -26,7 +26,7 @@ TAX_CHARGE = (
 GOVERNMENT_RATE = (
     r"(?: \((?:hut|tavt)\))?"
     rf"(?: \( *\d{{1,2}}(?:\.\d{{1,5}})? *%,? {_PLACE} *\)"
-    r"|,? *(?:@ *|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
+    r"|,? *(?:@ *|at +|\( *)?\d{1,2}(?:\.\d{1,5})? *%\)?)?"
 )
 # Keep an amount and any local exclusion together, even when a percentage,
 # punctuation or explicit jurisdiction separates the tax label and amount.
@@ -34,7 +34,10 @@ _TAX_LINE = rf"{TAX_CHARGE}\b{GOVERNMENT_RATE}"
 _TAX_AMOUNT = rf"(?:(?: (?:of|is))? *(?:[:=]|[.·]{{2,}})? *{_AMOUNT})"
 _TAX_CAVEAT = re.compile(
     rf"\b{_TAX_LINE}{_TAX_AMOUNT}?"
-    r" *[-,:;(]? *(?:is |are |will be )?(?:extra|on top|excluded|"
+    r" *[-,:;(]? *(?:is |are |will be )?(?:extra|on top|excluded|in addition|"
+    rf"or(?= {_PERCENT})|(?:only )?if approved|not in (?:this|the) (?:quote|total)|"
+    rf"plus (?:(?:sales|city|state|county|local|use) )?{TAX_CHARGE}|"
+    r"(?:pay|paid|payable|collected|due) (?:at|to) (?:the )?(?:dmv|registration|county|state)|"
     r"(?:due|payable|collected|paid) (?:later|when you (?:register|title))|still owed|not due until|"
     r"(?:vary|varies) by (?:registration )?(?:address|zip)|"
     r"not included(?! in (?:the )?(?:selling|sale|vehicle|base|advertised) price)|"
@@ -173,14 +176,20 @@ _NOTICE = re.compile(
     r"\b(?:(?:please note|note|disclaimer|important|fine print|notice|warning)\s*[:,-]\s*|(?:please )?be aware that )$",
     re.IGNORECASE,
 )
+_UNSETTLED = (
+    r"(?:estimate[ds]?|approximat(?:e|ion)|not final|not guaranteed|provisional|"
+    r"subject to change|may (?:vary|change|increase))"
+)
 _ESTIMATE = re.compile(
     rf"\b{PRICED_TOTAL}(?:is )?(?:only )?(?:an )?(?!{NON_PRICE_ESTIMATE})"
-    r"(?:estimated?|approximate|not final|not guaranteed|provisional|subject to change)\b|"
+    rf"{_UNSETTLED}\b|"
     rf"\b{_TAX_LINE} (?:(?:is|are|will be) )?(?:not final|provisional|"
     r"calculated (?:when you register|at registration))\b|"
-    rf"\b{_TAX_LINE}{_TAX_AMOUNT} *[-,:;(]? *(?:is )?(?:only )?(?:an )?(?!{NON_PRICE_ESTIMATE})estimated?\b|"
+    rf"\b{_TAX_LINE}{_TAX_AMOUNT} *[-,:;(]? *(?:is )?(?:only )?(?:an )?"
+    rf"(?!{NON_PRICE_ESTIMATE}){_UNSETTLED}\b|"
     rf"\b(?:(?:{_PRICE}(?: (?:total|price))?|{_CHARGE}) (?:(?:is|are|will be) )?"
-    rf"(?:subject to change|may (?:vary|change)|(?:only )?(?:an )?(?!{NON_PRICE_ESTIMATE})(?:estimat(?:es?|ed)|approximat(?:e|ion))|recalculated|"
+    r"(?:subject to change|may (?:vary|change)|recalculated|"
+    rf"(?:only )?(?:an )?(?!{NON_PRICE_ESTIMATE})(?:estimat(?:es?|ed)|approximat(?:e|ion))|"
     r"based on (?:zip|postal code) [\d-]+ and subject to change)|"
     r"registration address and may (?:vary|change)|"
     rf"(?!{NON_PRICE_ESTIMATE})estimat(?:e|ed) (?:only|{_PRICE}|{_CHARGE})|"

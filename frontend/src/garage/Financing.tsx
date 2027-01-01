@@ -122,6 +122,7 @@ export default function Financing() {
   const { plan, entries, link, sample, replies } = useGarage();
   const [params] = useSearchParams();
   const ready = sortedEntries(entries).filter((entry) => entry.check.rank && !replies.affected.includes(entry.offer.id));
+  const paused = !ready.length && replies.affected.length > 0;
   const requested = params.get("offer");
   const navigation = useLocation().key;
   const preferred = requested || ready[0]?.offer.id || "";
@@ -239,8 +240,8 @@ export default function Financing() {
         </div>
         {byLimit && <MoneyField label="Monthly payment limit" value={monthly} required
           placeholder="Maximum loan payment" onChange={setMonthly}/>}
-        {!byLimit && ready.length > 0 && <label className="field">Start with a price
-          <select value={changed ? "_changed:" : offer?.offer.id ?? ""} onChange={(event) => {
+        {!byLimit && (ready.length > 0 || paused) && <label className="field">Start with a price
+          <select disabled={paused} value={changed ? "_changed:" : offer?.offer.id ?? ""} onChange={(event) => {
             if (!event.target.value) {
               update({ price: "" });
               setCustom("entered");
@@ -251,7 +252,7 @@ export default function Financing() {
             {ready.map((e) => <option key={e.offer.id} value={e.offer.id}>
               {e.dealer} · {e.offer.reference || e.vehicle} · {money(e.check.calculated_total)}
             </option>)}
-            <option value="">Enter a different price</option>
+            <option value="">{paused ? "Saved price on hold · Check replies" : "Enter a different price"}</option>
           </select>
         </label>}
         {!byLimit && !offer && <MoneyField label="Out-the-door price" value={price} positive required

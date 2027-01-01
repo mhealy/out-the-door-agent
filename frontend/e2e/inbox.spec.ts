@@ -277,8 +277,13 @@ test("a possible correction keeps a saved quote provisional after a reload witho
   await expect(page.getByRole("link", { name: /Single quote sheet|Estimate payments/ })).toHaveCount(0);
   await link("Financing").click();
   await expect(reminder).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Start with a price" })).toHaveValue("");
+  const startingPoint = page.getByRole("combobox", { name: "Start with a price" });
+  await expect(startingPoint).toHaveValue("");
+  await expect(startingPoint).toBeDisabled();
+  await expect(startingPoint).toContainText("Saved price on hold");
+  await expect(startingPoint).not.toContainText(/Cumberland|29,500/);
   await expect(f(page, "Out-the-door price")).toHaveValue("");
+  await expect(f(page, "Out-the-door price")).toBeEditable();
   await link("Overview").click();
   await expectAccessible(page);
   let warned = false;

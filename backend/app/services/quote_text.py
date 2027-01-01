@@ -263,10 +263,13 @@ def scan_source(text: str) -> SourceFacts:
         if token.start() in outside or _TRAILING_MINUS.match(text, token.end()):
             facts.record("unresolved", amount, token, "", None)
             continue
-        if not token["thousands"] and (payment := payment_row(text, token, amount)):
+        # K abbreviations can challenge a written total or a receipt, but
+        # cannot prove a worksheet field or supply a discount.
+        value = amount * 1000 if token["thousands"] else amount
+        if payment := payment_row(text, token, value):
             facts.payments.append(payment)
             if payment.kind == "balance":
-                facts.other_totals.append(OtherTotal(amount, payment.text, "due"))
+                facts.other_totals.append(OtherTotal(value, payment.text, "due"))
             consumed = token.end()
             continue
         after = text[token.end() : token.end() + 100]
@@ -369,15 +372,10 @@ def scan_source(text: str) -> SourceFacts:
                 group = "sale_update"
             elif group in {"claimed_otd", "plain_price"}:
                 group = "correction"
-            elif group not in {"due", "correction", "sale_update"}:
+            elif group not in {"unresolved", "correction", "sale_update"}:
                 continue
-            amount *= 1000
-        if group == "due":
-            # A prose demand can conflict with a standalone deposit too.
-            facts.payments.append(
-                Payment(amount, excerpt_at(text, label.start, label.end), "balance")
-            )
-        if group in {"due", "correction", "sale_update", "plain_price"}:
+            amount = value
+        if group in {"correction", "sale_update", "plain_price"}:
             # Never reuse these figures as worksheet evidence or a new price.
             facts.other_totals.append(
                 OtherTotal(

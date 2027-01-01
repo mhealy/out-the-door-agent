@@ -484,6 +484,12 @@ def test_late_qualifiers(risk, clean):
         "Amount due at delivery",
         "Cash due at delivery",
         "Due at delivery",
+        "Amount due dealer",
+        "Balance due to the dealer",
+        "Total payable to seller",
+        "Amount owed to the dealership",
+        "Due to dealer",
+        "Cash due dealer at signing",
     ],
 )
 def test_a_larger_amount_due_challenges_the_total_without_replacing_it(label):

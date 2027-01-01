@@ -10,7 +10,11 @@ from app.services.quote_adjustments import (
     CASH_AFTER,
     FULL_PRICE,
 )
-from app.services.quote_balance import ZERO_CONTRIBUTION
+from app.services.quote_balance import (
+    BALANCE_AFTER,
+    UNMATCHED_BALANCE,
+    ZERO_CONTRIBUTION,
+)
 from app.services.quote_context import (
     DOLLAR_DIGITS,
     DOLLAR_NUMBER,
@@ -141,7 +145,7 @@ _OTHER_AFTER = re.compile(
     r"^(?:msrp|m\.s\.r\.p\.?|sticker price|list price|(?:monthly |down |initial )?payments?|"
     r"(?:refundable |non-?refundable |holding )?deposit|cash down|loan balance|"
     r"trade(?:[ -]?in)?(?: value| allowance| equity)?|offered for (?:a |your )?trade|"
-    r"(?:total )?due (?:today|at signing|at delivery)|interest|finance charge|amount financed)\b",
+    r"interest|finance charge|amount financed)\b",
     re.IGNORECASE,
 )
 # PDF copy and paste can put all the labels before a separate column of
@@ -169,14 +173,9 @@ _PAYMENT_TIMING = re.compile(
     r" (?:on|upon|at|by|before|after|prior to)(?: the| vehicle)? $",
     re.IGNORECASE,
 )
-# A separate demand for payment isn't the purchase price. Preserve it as
-# counterevidence even when the figure has no currency sign.
-_WHEN_DUE = r"(?:today|(?:at|on|upon) (?:signing|delivery|pickup))"
 _WRITTEN_TOTAL = r"(?:total|otd|out[ -]the[ -]door(?: total)?)"
-_OTHER_TOTAL = re.compile(
-    rf"\b(?:(?P<due>(?<!loan )(?<!trade )(?:total|balance|amount|cash) due(?: {_WHEN_DUE})?"
-    rf"|(?P<bare>due {_WHEN_DUE}))|"
-    rf"(?P<correction>{_WRITTEN_TOTAL} should (?:read|be)|corrected {_WRITTEN_TOTAL}))"
+_CORRECTION = re.compile(
+    rf"\b(?:{_WRITTEN_TOTAL} should (?:read|be)|corrected {_WRITTEN_TOTAL})"
     r"(?: is| of| will be)? *[:=-]?$",
     re.IGNORECASE,
 )
@@ -526,10 +525,11 @@ def label_amount(
     before = DealerText(prefix)
     after = text[end : end + 160]
     excluded = Label("excluded", "", start, end)
-    other = _OTHER_TOTAL.search(before.normal)
-    if other and (not other["bare"] or before.at_clause_start(other.start())):
+    if UNMATCHED_BALANCE.search(before.normal):
+        return Label("unresolved", "", start, end)
+    if other := _CORRECTION.search(before.normal):
         edge = left + before.original_at(other.start())
-        return Label("due" if other["due"] else "correction", "", edge, end)
+        return Label("correction", "", edge, end)
     for kind, pattern in _PREFIX:
         match = pattern.search(before.normal)
         if not match:
@@ -674,6 +674,8 @@ def label_amount(
             "selling_price", addend, start, end + separator.end() + len(addend)
         )
     line = DealerText(addend or same_line.splitlines()[0])
+    if BALANCE_AFTER.match(line.normal):
+        return Label("unresolved", "", start, end)
     if _OTHER_AFTER.match(line.normal) or CASH_AFTER.match(line.normal):
         return excluded
     if _CREDIT_AFTER.match(line.normal) or BENEFIT_AFTER.match(line.normal):

@@ -12,6 +12,7 @@ from app.services.quote_answers import (
     without_empty_products,
 )
 from app.services.quote_attribution import answered_financing_question
+from app.services.quote_balance import balance_annotation
 from app.services.quote_coverage import PRICED_TOTAL, coverage_questions
 from app.services.quote_eligibility import (
     REQUIRED_LOAN,
@@ -402,9 +403,15 @@ def _totals(
             "Applying it again could count the same trade twice."
         )
         report.record("partial_total", source.excerpt(equity))
-    if prepaid := adjustments.PREPAID.search(prices) or adjustments.DOWN_OFFSET.search(
-        prices
-    ):
+    prepaid = next(
+        (
+            m
+            for m in adjustments.PREPAID.finditer(prices)
+            if not balance_annotation(source, m)
+        ),
+        None,
+    ) or adjustments.DOWN_OFFSET.search(prices)
+    if prepaid:
         report.cost_topic = report.cost_topic or "deposit_basis"
         report.partial_total = report.partial_total or (
             "The price may already subtract a down payment or deposit."

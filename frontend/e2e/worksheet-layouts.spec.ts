@@ -187,6 +187,42 @@ test("compare the full price after a deposit and withhold a revised balance", as
   await expect(board).not.toContainText("$30,500");
 });
 
+test("an amount due to the dealer is separate from a fee, even after review", async ({ page }) => {
+  const terms = itemized.replace("\nNo required",
+    "\nDeposit received $500\nAMOUNT DUE DEALER 30000.00\nNo required");
+  const focus = await prepare(page, terms);
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await expect(board).not.toContainText("$30,000");
+
+  await paste(page, terms.replace("30000.00", "30400.00"));
+  await expect(focus).toContainText("Check the balance due");
+  await expect(focus).toContainText(/If \$500.00.*30,500.00.*30,000.00.*30,400.00/);
+  await expect(board).not.toContainText(/\$30,500|\$30,400/);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/QT-17.*before.*deposit.*credit.*balance/i);
+  await expect(message(page)).not.toHaveValue(/reconcile|difference|\$/i);
+  await click(page, "Close");
+
+  await paste(page, itemized + "\nAdditional fee amount due dealer $500");
+  await expect(focus).toContainText("Check earlier replies");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await page.reload();
+  await expect(board).not.toContainText("$30,500");
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await focus.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await click(page, "Use latest reply");
+  await expect(focus).toContainText("$500.00");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/required|optional/i);
+  await expect(message(page)).not.toHaveValue(/\$|reconcile|difference/i);
+});
+
 test("enter an unplaced charge before relying on the total", async ({ page }) => {
   const text = itemized.replace("$30,500", "$31,000").replace("Out the door", "Cargo tray $500\nOut the door");
   const focus = await prepare(page, text);

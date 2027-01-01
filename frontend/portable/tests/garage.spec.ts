@@ -1207,17 +1207,20 @@ test("offline compare uses the gross price and checks the credited balance", asy
     "No required add-ons. No dealer financing or trade-in required.",
   ].join("\n");
   await button("Check a quote").click();
-  await field("Dealer text").fill(text);
-  await button("Check quote").click();
-  await expect(dialog).toContainText("Figures add up");
-  await expect(dialog.locator(".check-headline")).toContainText("$30,500");
-  await button("Back to text").click();
-  await field("Dealer text").fill(text.replace("30,000.00", "30,400.00"));
-  await button("Check quote").click();
-  await expect(dialog).not.toContainText(/Figures add up|400 difference/);
-  await expect(field("Reply to the dealer")).toHaveValue(/before.*deposit.*credit.*balance/i);
-  await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|difference|before I pay|\$/i);
-  await expect(button("Check buyer’s order")).toHaveCount(0);
+  for (const source of [text, text.replace("Balance due at delivery", "AMOUNT DUE DEALER")]) {
+    if (source !== text) await button("Back to text").click();
+    await field("Dealer text").fill(source);
+    await button("Check quote").click();
+    await expect(dialog).toContainText("Figures add up");
+    await expect(dialog.locator(".check-headline")).toContainText("$30,500");
+    await button("Back to text").click();
+    await field("Dealer text").fill(source.replace("30,000.00", "30,400.00"));
+    await button("Check quote").click();
+    await expect(dialog).not.toContainText(/Figures add up|400 difference/);
+    await expect(field("Reply to the dealer")).toHaveValue(/before.*deposit.*credit.*balance/i);
+    await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|difference|before I pay|\$/i);
+    await expect(button("Check buyer’s order")).toHaveCount(0);
+  }
   await verify();
 });
 

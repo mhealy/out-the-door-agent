@@ -48,6 +48,7 @@ SOURCES = (
     "app/services/quote_discounts.py",
     "app/services/quote_excerpts.py",
     "app/services/quote_fragments.py",
+    "app/services/quote_groups.py",
     "app/services/quote_labels.py",
     "app/services/quote_tax.py",
     "app/services/registration_tax.py",

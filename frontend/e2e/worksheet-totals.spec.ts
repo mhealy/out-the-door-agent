@@ -50,3 +50,33 @@ test("check a grouped fee and its components first, while a genuine gap still ha
   await click(page, "Review follow-up");
   expect(await message(page).inputValue()).toMatch(/30,500.*31,000.*500 difference/);
 });
+
+test("pre-tax subtotal explains this quote, while a later exclusion or wrong sum still holds it", async ({ page }) => {
+  const subtotal = sheet.replace("No required", "Total before tax: $28,730\nNo required");
+  const focus = await quote(page, subtotal);
+  await expect(focus).toContainText("Ready for your review");
+  await expect(focus).not.toContainText("59,230");
+  await click(page, "Review price");
+  await expect(dialog(page)).toContainText("Total before tax: $28,730");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+
+  await paste(page, subtotal + "\nThis price is before tax.");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await expect(focus).toContainText(/may exclude/i);
+  await expect(focus).toContainText("This price is before tax.");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).not.toMatch(/difference|28,730|59,230/);
+  await page.keyboard.press("Escape");
+
+  await add(page, "South Mazda", car, "QT-24");
+  await paste(page, subtotal.replace("QT-17", "QT-24").replace("28,730", "28,730.01"));
+  await expect(focus).toContainText("Check the subtotal");
+  await expect(focus).toContainText("Total before tax: $28,730.01");
+  await expect(focus).not.toContainText(/59,230|difference/);
+  await expect(page.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+});

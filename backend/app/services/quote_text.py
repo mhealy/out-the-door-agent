@@ -11,8 +11,10 @@ from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Issue, Quote, SuggestedQuote
 from app.services.quote_arithmetic import (
+    SummaryRow,
     non_price_positions,
     printed_role,
+    summary_rows,
     unassigned_cell,
 )
 from app.services.quote_discounts import WrittenDiscount, read_discount
@@ -95,6 +97,7 @@ class SourceFacts:
     advertised: dict[Decimal, str] = field(default_factory=dict)
     other_totals: list[OtherTotal] = field(default_factory=list)
     discounts: list[WrittenDiscount] = field(default_factory=list)
+    summaries: list[SummaryRow] = field(default_factory=list)
     too_long: bool = False
 
     def record(
@@ -112,12 +115,18 @@ class SourceFacts:
 
 
 def scan_source(text: str) -> SourceFacts:
+    summaries = summary_rows(text)
+    pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
     facts = SourceFacts(
-        fine_print=fine_print(text),
+        fine_print=fine_print(text, pretax=pretax),
+        summaries=summaries,
         identity=find_references(text),
     )
     excluded, split = split_amounts(text)
     excluded.update(non_price_positions(text))
+    # A reference total can never supply a price, a fee or a credit,
+    # even if a buyer types its value into a worksheet field.
+    excluded.update(row.start for row in summaries)
     bases, taxes, uncertain_tax = tax_calculations(text)
     excluded.update(bases)
     if split:

@@ -6,6 +6,7 @@ The normal eligibility check runs independently on the buyer's worksheet.
 """
 
 import re
+from dataclasses import dataclass
 from decimal import Decimal
 
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
@@ -342,6 +343,66 @@ def _physical_rows(source: str):
             index = after + 1
             text = "\n".join(physical[first:index]).strip()
         yield first + 1, text
+
+
+@dataclass(frozen=True, slots=True)
+class SummaryRow:
+    text: str
+    kind: str
+    amount: Decimal
+    start: int
+    label_start: int
+
+
+_SUMMARY = {
+    "subtotal": "running",
+    "sub total": "running",
+    "total taxable": "taxable",
+    "taxable total": "taxable",
+    "taxable subtotal": "taxable",
+    "total before tax": "pretax",
+    "total fees": "fees",
+    "total of fees": "fees",
+    "total of the fees": "fees",
+    "total taxes and fees": "taxes_and_fees",
+    "total taxes & fees": "taxes_and_fees",
+    "taxes and fees": "taxes_and_fees",
+    "taxes & fees": "taxes_and_fees",
+}
+
+
+def summary_rows(source: str) -> list[SummaryRow]:
+    """Reserve only a complete, single-purpose row for reconciliation.
+
+    Extra wording like "due at pickup" changes the meaning. Leave it
+    for the ordinary checks even when the number happens to match.
+    """
+    if not re.search(r"(?i)\b(?:sub ?total|total|fees)\b", source):
+        return []
+    starts = [0, *(m.end() for m in re.finditer("\n", source))]
+    rows = []
+    for line, text in _physical_rows(source):
+        if len(text) > 180:
+            continue
+        numbered = _NUMBERED.match(text)
+        offset = numbered.end() if numbered else 0
+        match = _RIGHT.fullmatch(text, offset) or _LEFT.fullmatch(text, offset)
+        if not match or match["sign"] or match["close"]:
+            continue
+        kind = _SUMMARY.get(" ".join(match["label"].casefold().split()))
+        if not kind:
+            continue
+        base = source.index(text, starts[line - 1])
+        rows.append(
+            SummaryRow(
+                text,
+                kind,
+                Decimal(match["token"].lstrip("$").strip().replace(",", "")),
+                base + match.start("token"),
+                base + match.start("label"),
+            )
+        )
+    return rows
 
 
 _CHARGE_LABEL = re.compile(

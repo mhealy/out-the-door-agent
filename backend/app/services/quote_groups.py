@@ -4,6 +4,7 @@ import re
 from decimal import Decimal
 
 from app.domain.buyer import Issue, Quote
+from app.services.quote_arithmetic import SummaryRow
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_text import Occurrence
 
@@ -67,4 +68,62 @@ def overlapping_charges(quote: Quote, evidence: dict[str, Occurrence]) -> Issue 
             excerpt_at(quote.source, hit.start, hit.start + len(hit.text))
             for hit in repeated
         ],
+    )
+
+
+def check_summaries(
+    quote: Quote, rows: list[SummaryRow], evidence: dict[str, Occurrence]
+) -> Issue | None:
+    """Check the printed grouping directly. Never fit a subset to a sum."""
+    if not rows:
+        return None
+    sale = evidence.get("selling_price")
+    total = evidence.get("claimed_otd")
+    price = quote.selling_price
+    items: list[tuple[int, Decimal]] = []
+    fees = taxes = Decimal(0)
+    for i, line in enumerate(quote.charges):
+        hit = evidence.get(f"charges.{i}")
+        if not hit or line.amount is None or line.kind in {"unknown", "optional"}:
+            continue
+        amount = -line.amount if line.kind == "credit" else line.amount
+        items.append((hit.start, amount))
+        if line.kind in {"dealer", "government"}:
+            fees += amount
+            if hit.kind == "government" and _parts(hit.name) in (
+                {"tax"},
+                {"sales tax"},
+            ):
+                taxes += amount
+
+    def verified(row: SummaryRow) -> bool:
+        if not sale or not price or not row.amount:
+            return False
+        if row.kind == "fees":
+            # A fee total may include or exclude a separate sales tax.
+            return row.amount in (fees, fees - taxes)
+        if row.kind == "taxes_and_fees":
+            return 0 < taxes < fees and row.amount == fees
+        if row.kind == "pretax":
+            return bool(
+                total
+                and total.labeled
+                and taxes
+                and row.amount + taxes == price + sum(value for _, value in items)
+            )
+        if row.kind == "taxable" and row.amount == price:
+            return True
+        if sale.start >= row.start:
+            return False
+        return row.amount == price + sum(
+            value for start, value in items if start < row.start
+        )
+
+    failed = [row.text for row in rows if not verified(row)]
+    if not failed:
+        return None
+    return Issue(
+        code="subtotal",
+        detail="A printed subtotal could not be verified from the other lines. Check the itemization before relying on this price.",
+        excerpts=failed[:3],
     )

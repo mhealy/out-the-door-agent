@@ -116,3 +116,163 @@ def test_renaming_a_fee_after_an_import_cannot_clear_source_overlap():
         is None
     )
     assert row.rank is None
+
+
+@pytest.mark.parametrize(
+    "label,where",
+    [
+        ("Subtotal $28,545", "Sales tax"),
+        ("Sub total 28,545.00", "Sales tax"),
+        ("3. SUBTOTAL: $28,545", "Sales tax"),
+        ("$28,545.00   Subtotal", "Sales tax"),
+        ("Total taxable 28545", "Sales tax"),
+        ("Taxable subtotal $28,320.00", "Out the door"),
+        ("Taxable total $28,545.00", "Sales tax"),
+        ("Total fees $2,180", "Out the door"),
+        ("Total of fees $2,180", "Out the door"),
+        ("Total taxes and fees $2,180", "Out the door"),
+        ("Taxes & fees $2,180", "Out the door"),
+        ("Total fees $410", "Out the door"),
+        ("Total before tax: $28,730", "Out the door"),
+        ("Total before tax: $28,730", "No required"),
+    ],
+)
+def test_confirmed_summary_is_never_another_charge(label, where):
+    text = add_row(label, where)
+    draft = read_local(text)
+    assert [c.amount for c in draft.quote.charges] == [225, 1770, 185]
+    assert not any("left out" in note.lower() for note in draft.notes)
+    for corrected in [None, BASE]:
+        result = checked(text, typed=corrected)
+        assert result.rank == 1, result.issues
+        assert result.difference == 0
+        assert result.calculated_total == 30500
+        assert len(result.evidence_locations) == 5
+        assert all(
+            not text.index(label) <= where.start < text.index(label) + len(label)
+            for where in result.evidence_locations.values()
+        )
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Subtotal $28,545.01",
+        "Total taxable $28,535",
+        "Total before tax: $28,730.01",
+        "Total fees $2,179.99",
+        "Total fees $411",
+        "Total taxes and fees $410",
+    ],
+)
+def test_a_mismatched_summary_blocks_both_workflows_without_a_made_up_gap(label):
+    text = add_row(label, "Sales tax" if "28,5" in label else "No required")
+    for corrected in [None, BASE]:
+        result = checked(text, typed=corrected)
+        assert result.rank is result.budget_remaining is result.finance_price is None
+        assert result.calculated_total is result.difference is None
+        issues = {issue.code: issue for issue in result.issues}
+        assert "math" not in issues
+        assert label in issues["subtotal"].excerpts
+        assert result.written_lines is None
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Total fees due at pickup $410",
+        "Appearance plan $410",
+        "Total fees plus tax $410",
+    ],
+)
+def test_a_charge_equal_to_a_fee_summary_still_needs_its_own_evidence(label):
+    text = add_row(label)
+    assert checked(text).rank is None
+    assert checked(text, typed=BASE).rank is None
+
+
+def test_subtotal_does_not_hide_an_unpriced_charge_or_a_higher_total():
+    text = add_row("Subtotal 28,545.00", "Sales tax")
+    hidden = checked(text + "\nVehicle protection 599 (required)", typed=BASE)
+    assert hidden.rank is None
+    assert any("599" in issue.detail for issue in hidden.issues)
+    result = checked(text.replace("30,500", "31,000"))
+    assert result.difference == -500
+    assert result.calculated_total == 30500
+    assert [issue.code for issue in result.issues] == ["math"]
+
+
+def test_the_tax_exclusion_must_be_a_separate_reconciled_row():
+    text = add_row("Total before tax: $28,730")
+    assert checked(text.replace("30,500", "31,000")).difference == -500
+    for incomplete in [
+        text + "\nThis price is before tax.",
+        text + "\nRegistration is extra.",
+        text.replace("Out the door $30,500", ""),
+        text.replace("Sales tax $1,770", ""),
+        text.replace("$28,730", "$30,500"),
+        BASE.replace("Out the door $30,500", "Total before tax $30,500"),
+        BASE + "\nYour total before tax is $28,730.",
+    ]:
+        result = checked(incomplete)
+        assert result.rank is result.finance_price is None
+        assert "math" not in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "This price is before tax.",
+        "Your quote is before fees.",
+        "These prices are before sales tax.",
+        "This total is plus registration.",
+        "The total price is before tax.",
+        "This is before sales tax.",
+        "That amount is before sales tax.",
+        "Our OTD is before tax.",
+        "The price quoted here is before tax.",
+        "That is our OTD price before tax.",
+        "It’s before tax.",
+        "Final price is before title and registration.",
+        "Heads up, this amount is before tax.",
+        "The above total is before tax.",
+        "Subject: This price is before tax.",
+        "Our figures are before sales tax.",
+        "The price we sent you is before tax.",
+        "These amounts exclude tax.",
+        "The out the door figure is before sales tax.",
+        "This is the quoted price before tax.",
+    ],
+)
+def test_a_separate_price_exclusion_wins_over_a_balanced_subtotal(line):
+    for source in [BASE, add_row("Total before tax: $28,730")]:
+        for typed in [None, BASE]:
+            result = checked(source + "\n" + line, typed=typed)
+            assert (
+                result.rank is result.budget_remaining is result.finance_price is None
+            )
+            issue = next(
+                issue for issue in result.issues if issue.code == "partial_total"
+            )
+            assert any(line in quote for quote in issue.excerpts)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "The vehicle price is before tax.",
+        "Selling price is before tax. The cash OTD includes all tax.",
+        "Our sale price is before registration.",
+        "The sticker price is before sales tax.",
+        "Vehicle base price is before title.",
+        "All taxes are included in this price.",
+        "This price is not before tax.",
+        "The advertised price is before fees. These are in your OTD.",
+        "The appointment is before tax season.",
+        "The selling price we sent you is before tax.",
+        "The sale amount excludes tax. It is in the OTD.",
+        "Our numbers include all taxes.",
+    ],
+)
+def test_an_exclusion_from_the_selling_price_is_not_an_exclusion_from_otd(line):
+    assert checked(BASE + "\n" + line).rank == 1

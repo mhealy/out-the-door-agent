@@ -38,6 +38,7 @@ _STATEMENT = re.compile(
 _CHARGE = re.compile(
     r"[ \t]*(?:[:=][ \t]*)?\$?\d[\d,]{0,10}(?:\.\d{1,2})?\.?[ \t]*\r?$", re.MULTILINE
 )
+_PICKUP = re.compile(r" (?:at|upon) pick[ -]?up\b", re.IGNORECASE)
 _END = re.compile(r"(?:[.!;](?=\s|$)|$)")
 
 
@@ -91,6 +92,19 @@ def registration_tax(
             # question or a quoted hypothetical is not an assurance either.
             if text.at_clause_start(hit.start()) and _END.match(text.normal, hit.end()):
                 supported = True
+                continue
+            # No tax due *at pickup* is consistent with itemized tax. It
+            # cannot establish that no tax applies to the whole purchase.
+            if (
+                hit["general"]
+                and text.at_clause_start(hit.start())
+                and (when := _PICKUP.match(text.normal, hit.end()))
+                and _END.match(text.normal, when.end())
+                and any(
+                    c.kind == "government" and c.amount and TAX_LABEL.search(c.name)
+                    for c, _ in charges
+                )
+            ):
                 continue
             detail = "Check the conditions on this tax statement for your registration address."
         else:

@@ -330,7 +330,9 @@ _PURCHASE_REQUIRED = re.compile(
 )
 
 
-def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
+def _totals(
+    source: DealerText, report: FinePrint, prices: str, pretax: frozenset[int]
+) -> None:
     text = source.normal
     if equity := adjustments.trade_basis(prices, text):
         report.cost_topic = "trade_basis"
@@ -352,7 +354,7 @@ def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
             "A deposit or down payment may be extra. Check what you will pay in total."
         )
         report.record("partial_total", source.excerpt(extra))
-    for reason, excerpt, topic, estimated in coverage_questions(source):
+    for reason, excerpt, topic, estimated in coverage_questions(source, pretax=pretax):
         # A stated estimate can support a what-if calculation only if there
         # is no second finding for an excluded cost or net payment.
         report.estimate_only = estimated and not report.partial_total
@@ -376,7 +378,7 @@ def _totals(source: DealerText, report: FinePrint, prices: str) -> None:
                 report.product(required[0], source.excerpt(required))
 
 
-def fine_print(text: str) -> FinePrint:
+def fine_print(text: str, *, pretax: frozenset[int] = frozenset()) -> FinePrint:
     source = DealerText(text)
     report = FinePrint(scope=scope_issues(source))
     for alert in report.scope:
@@ -385,5 +387,5 @@ def fine_print(text: str) -> FinePrint:
     prices = adjustments.without_separate_terms(source)
     _conditions(source, report, prices)
     _deadlines(source, report)
-    _totals(source, report, prices)
+    _totals(source, report, prices, pretax)
     return report

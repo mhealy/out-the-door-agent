@@ -52,7 +52,7 @@ _QUALIFIED_TAX = re.compile(
 _CHARGE = (
     r"(?:(?:(?:all |your own |their own |our |the |your |new )?(?:applicable |actual |final |required )?)"
     r"(?:(?:(?:state and local|state|local|county|city)(?: sales)?|sales|use|government|dmv|dealer) )?"
-    rf"(?:{TAX_CHARGE}|{_INSPECTION}|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
+    rf"(?:(?:registration )?{TAX_CHARGE}|{_INSPECTION}|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
     r"registration|license(?: plates?)?|ttl|tt&l|admin|processing|doc(?:umentation)?\.?|"
     r"d&h|shipping|handling|service charge|markup|market adjustment|(?:dealer |retail )?prep)"
     r"(?: (?:fees?|charges?))?|(?:dealer[ -])?installed (?:options|accessories|extras|gps))"
@@ -68,8 +68,20 @@ _EXCLUSION = (
     rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)?(?: not|n't) include|before|plus) (?:{_AMOUNT} )?{_CHARGE}|"
     rf"{_CHARGES}(?: *: *| )(?:(?:is|are|will be) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))"
 )
+# Keep the subject and its linking verb with the exclusion. Without
+# them "this total is before tax" looked like a fragment of a line
+# about the selling price, which may legitimately exclude the tax.
 _EXCLUDED = re.compile(
-    rf"\b(?:(?:the |this |your |all )?{_PRICE} (?:listed |shown |advertised )?)?(?P<cost>{_EXCLUSION})\b",
+    rf"\b(?:(?P<subject>(?:(?:the|this|that|your|our|all|these) )?"
+    rf"(?:(?:above|quoted|final|written|cash) )?(?:{_PRICE}|amounts|totals|figures?|numbers?)"
+    r"(?: price| figure| amount| total)?"
+    r"(?: (?:listed|shown|advertised|quoted)(?: here| above)?| (?:we|i) (?:sent|quoted|gave|showed)(?: you)?)?"
+    r"(?: is| are| will be)?|(?:it|this|that)(?: is|'s)) )?"
+    rf"(?P<cost>{_EXCLUSION})\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_TOTAL = re.compile(
+    r"\b(?:this|that|these|your|our|otd|out[ -]the[ -]door|drive[ -]away|total|final|quoted price)\b",
     re.IGNORECASE,
 )
 _TOTAL_EXCLUSION = re.compile(
@@ -94,19 +106,34 @@ _MISSING = re.compile(
     rf"(?= *[.!?;,]|$| yet\b| (?:in|into|to|on) (?:there\b|{_FIGURES}\b)))\b",
     re.IGNORECASE,
 )
+_PAYMENT_POINT = r"(?:on|at|upon|to) (?:the )?(?:dmv|state|county|delivery|signing|registration|pick[ -]?up)"
+# Keep the payer attached to a new obligation. A dealer paying the tax
+# or a buyer owing nothing extra does not establish a second charge.
+_BUYER_PAYMENT = (
+    r"(?:buyers?|customers?|you)(?:'ll| will| must)? (?:still )?"
+    r"(?:(?:have|need) to )?(?:also )?"
+    r"(?:(?:pays?|owes?|cover) (?:for )?|(?:is |are )?responsible for )"
+    r"(?:your state's |any |an? |the )?(?:(?:additional|extra|separate|more) (?:on[ -]site )?)?"
+    rf"(?:(?:{_PERCENT}|{_AMOUNT}) )?(?:(?:for|in) )?{_CHARGE}"
+)
+_NO_BUYER_CHARGE = re.compile(
+    r"\b(?:(?:you|buyers?|customers?) (?:won't|don't|will not|do not) "
+    r"(?:(?:need|have) to )?(?:pay|owe|be charged)|"
+    r"(?:we|(?:the )?dealer(?:ship)?)(?:'ll| will)? (?:pays?|covers?)) (?:any )?$",
+    re.IGNORECASE,
+)
 _DEFERRED = re.compile(
     rf"\b(?:{_CHARGE}(?: (?:of )?{_AMOUNT})? "
     r"(?:(?:(?:will be|to be|is|are) )?(?:"
     r"added (?:at|on|to)|(?:billed |charged |collected |assessed |paid |payable )?separately|"
-    r"(?:collected|paid|payable) (?:by|at|to)|(?:due|payable) (?:on|at|upon|to) (?:the )?(?:dmv|state|county|delivery|signing|registration)|"
+    r"(?:collected|paid|payable) (?:by|at|to)|"
+    rf"(?:still )?(?:due|payable) {_PAYMENT_POINT}|"
     r"(?:must be )?purchased separately|in addition to|not included in (?:the )?(?:total|otd)|"
     r"handled (?:directly )?(?:by|in)|at (?:your |the )?(?:local )?dmv|"
     r"(?:your|(?:the )?(?:customer|buyer)(?:'s)?) responsibility))|"
-    rf"(?:buyers?|customers?|you)(?:'ll| will| must| (?:still )?(?:have|need) to)? (?:also )?pay(?:s)? (?:for )?(?:your (?:state's )?)?{_CHARGE}(?: separately)?|"
+    rf"{_BUYER_PAYMENT}|(?:additional|extra|separate) {_CHARGE} {_PAYMENT_POINT}|"
     rf"you (?:take (?:the )?paperwork|go) to (?:the )?(?:license office|dmv) and pay {_CHARGE}|"
     rf"(?:you|buyers?|customers?) take(?:s)? care of {_CHARGE}|"
-    rf"(?:buyer|customer|you) (?:(?:is |are )?responsible for|must cover) {_CHARGE}|"
-    rf"(?:buyer|customer|you) (?:still )?owes? (?:your |the |any )?{_CHARGE}|"
     rf"(?:buyers?|customers?|you) (?:still )?owe(?:s)? (?:{_PERCENT}|{_AMOUNT}) (?:[\w-]+ ){{0,7}}{_CHARGE}|"
     rf"(?:dmv|state|county) (?:will |to )?collects? {_CHARGE}|"
     rf"(?:additional |extra )?{_CHARGE} may apply|"
@@ -194,6 +221,8 @@ def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
 
 def coverage_questions(
     source: DealerText,
+    *,
+    pretax: frozenset[int] = frozenset(),
 ) -> Iterator[tuple[str, str, CostTopic | None, bool]]:
     """Keep evidence as written. Never add an estimated charge to the worksheet."""
     for pattern in (
@@ -209,6 +238,15 @@ def coverage_questions(
         _PERCENT_CHARGE,
     ):
         for match in pattern.finditer(source.normal):
+            # The buyer check separately requires a proven subtotal,
+            # explicit tax and another full price for this exact row.
+            # Continue scanning for any actual exclusions elsewhere.
+            if (
+                pattern is _EXCLUDED
+                and pretax
+                and source.original_at(match.start()) in pretax
+            ):
+                continue
             if pattern is _DEFERRED and explicit_tax_base(
                 source.original, source.original_at(match.start())
             ):
@@ -221,6 +259,11 @@ def coverage_questions(
                 # optional price prefix on a separate line.
                 and not source.at_clause_start(match.start("cost"))
                 and not _NOTICE.search(prefix)
+                and not _EXPLICIT_TOTAL.search(match["subject"] or "")
+            ):
+                continue
+            if pattern is _DEFERRED and _NO_BUYER_CHARGE.search(
+                source.normal[max(0, match.start() - 52) : match.start()]
             ):
                 continue
             if _DENIAL.search(prefix):

@@ -398,6 +398,12 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
         if not match:
             continue
         prefix = before.normal[: match.start()]
+        if kind == "government" and re.search(
+            r"\b(?:before|excluding) $", prefix, re.IGNORECASE
+        ):
+            # A total before tax is not itself a tax payment. Standalone
+            # summary rows are reconciled separately from prose here.
+            return Label("unlabeled", "", start, end)
         if kind == "addon" and (removal := _removal(prefix, after, start, end)):
             return removal
         if (

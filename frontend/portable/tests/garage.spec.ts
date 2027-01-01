@@ -933,3 +933,39 @@ test("offline price checks keep a ZIP out of the math and a changed total out of
   await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
   await verify();
 });
+
+test("offline cost checks reconcile subtotals and keep an excluded cost on hold after saving", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog, review } = controls(page);
+  const text = [
+    "Stock QT-17. Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+    "Subtotal $28,545", "Sales tax $1,770", "Title and registration $185",
+    "Out the door $30,500", "Total before tax: $28,730",
+    "No required add-ons. No dealer financing or trade-in required.",
+  ].join("\n");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(text);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog).not.toContainText("59,230");
+  for (const line of [
+    "We can’t get there.", "Title $15\nRegistration $170", "This price is before tax.",
+    "You pay additional registration tax at pickup.",
+  ]) {
+    await button("Back to text").click();
+    await field("Dealer text").fill(text + "\n" + line);
+    await button("Check quote").click();
+    await expect(button("Save to garage")).toBeVisible();
+    await expect(dialog).not.toContainText(/Figures add up|185 difference|30,685|59,230/);
+    await expect(field("Reply to the dealer")).not.toHaveValue(/difference|reconcile/i);
+  }
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Cobalt Motors");
+  await field("Vehicle").fill("2027 Alder Cove");
+  await review.check();
+  await button("Save offer").click();
+  await page.getByRole("button", { name: /Review Cobalt Motors/ }).click();
+  await expect(dialog.locator(".issues")).toContainText("may exclude");
+  await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await verify();
+});

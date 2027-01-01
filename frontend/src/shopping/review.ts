@@ -258,6 +258,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     "Some line items have no clear amount. Recheck attachments against the original before relying on this total.");
   const overlap = issues.find((issue) => issue.code === "charge_overlap");
   if (overlap) return { kind: "correction", title: "Check repeated charges", reason: overlap.detail };
+  const subtotal = issues.find((issue) => issue.code === "subtotal");
+  if (subtotal) return { kind: "correction", title: "Check the subtotal", reason: subtotal.detail };
   const omitted = omissionNotice(reading);
   if (omitted) return { kind: "correction", title: "Check the partial AI reading", reason: omitted };
   const exact = namesStock(body, key);

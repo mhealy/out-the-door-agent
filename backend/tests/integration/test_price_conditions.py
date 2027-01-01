@@ -52,6 +52,25 @@ def verify(footer, code):
         "Sales tax to be collected by DMV in your home state.",
         "The DMV will collect sales tax.",
         "Additional government fees may apply.",
+        "You pay additional registration tax at pickup.",
+        "You’ll pay extra state taxes at registration.",
+        "Buyer must cover additional title fees.",
+        "Buyer is responsible for extra tax.",
+        "You’ll have to also pay the registration fee at pickup.",
+        "We won't pay additional sales tax at pickup.",
+        "You pay an additional $300 in registration tax at pickup.",
+        "The buyer pays an extra 1% county tax.",
+        "You have to pay a separate title fee when you register.",
+        "You still owe an additional fee.",
+        "You’ll owe more for title and tags.",
+        "Extra DMV fees at pickup.",
+        "Additional sales tax at registration.",
+        "An extra registration fee on delivery.",
+        "An additional tax is due on pickup.",
+        "You will need to pay sales tax when you pick up the car.",
+        "The customer pays the extra use tax.",
+        "Sales tax is still due at pickup.",
+        "You pay extra on site for registration.",
         "Final amount subject to change once we have your registration county.",
         "Actual tax may vary with ZIP code.",
         "All prices are estimates.",
@@ -256,6 +275,20 @@ def test_eligibility_stays_out_of_ranked_prices(footer):
         "The price does not go up without dealer financing.",
         "The price isn't higher without dealer financing.",
         "You pay no additional sales tax at the DMV.",
+        "There are no extra DMV fees at pickup.",
+        "You pay no additional registration tax at pickup.",
+        "You won't pay additional registration fees at pickup.",
+        "No additional sales tax at registration.",
+        "No extra registration fee on delivery.",
+        "We pay the tax at pickup.",
+        "We pay additional sales tax at pickup.",
+        "There is no additional registration tax due at pickup.",
+        "You won't be charged any extra sales tax at pickup.",
+        "You don't have to pay extra registration fees on delivery.",
+        "You pay the full amount at pickup.",
+        "No tax due at pickup.",
+        "No additional sales tax will be due at pickup.",
+        "The dealership pays the extra use tax.",
         "No sales tax is due at registration.",
         "We'll file and pay your sales tax and plates there for you.",
         "There is no need to pay registration separately.",
@@ -394,6 +427,17 @@ def test_title_alone_is_not_evidence_of_sales_tax_coverage(explanation, clear):
         )
         assert issue.request and "tax" in issue.request
         assert issue.excerpts and all(s in text for s in issue.excerpts)
+
+
+def test_an_assurance_about_pickup_only_cannot_fill_in_missing_tax():
+    quote = read_local(BODY.replace("Sales tax", "Title and registration")).quote
+    quote.source += "\nNo tax due at pickup."
+    quote.reviewed = True
+    result = compare(
+        CompareRequest(offers=[Offer(id="mine", quote=quote)]), today=date(2026, 12, 27)
+    ).results[0]
+    assert result.rank is result.finance_price is None
+    assert any(i.topic == "tax" and i.request for i in result.issues)
 
 
 def test_an_excluded_effective_tax_rate_beats_a_stated_tax_line():

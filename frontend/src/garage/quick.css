@@ -36,6 +36,7 @@
   padding: 7px 12px; border-radius: 22px;
 }
 .quick-result .issues { margin: 0; }
+.modal .picture-note { margin: 16px var(--gutter) 0; }
 .quick-result .bullet-list.example-note { display: grid; padding-left: 31px; }
 .quick-result .notes { max-width: 60ch; }
 .quick-actions .text-btn { padding: 8px 0; min-height: 40px; }

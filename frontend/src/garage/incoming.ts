@@ -11,6 +11,8 @@ export type Incoming = {
   text: string;
   alternative?: string;
   html?: boolean;
+  htmlWarning?: "image" | "struck" | "both";
+  referenceOnly?: boolean;
   attachments?: number;
 };
 

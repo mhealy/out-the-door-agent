@@ -3,10 +3,13 @@ import { chargeLabels, termsLabels, type Charge, type Quote } from "./model";
 import { ReviewTerms } from "./QuoteReview";
 import { MoneyField } from "./ui";
 
-export function ReviewField({ reviewed, onChange, fresh }: { reviewed: boolean; fresh?: boolean; onChange: (value: boolean) => void }) {
+export function ReviewField({ reviewed, onChange, fresh, picture }: {
+  reviewed: boolean; fresh?: boolean; picture?: boolean; onChange: (value: boolean) => void;
+}) {
   return <label className="check-field">
     <input type="checkbox" checked={reviewed} onChange={(event) => onChange(event.target.checked)} />
     <span><strong>I reviewed the written quote</strong>
+      {picture && "I checked the picture in the original email. All its terms are included here. "}
       {fresh && "I received these current terms from the dealer after the missing update. "}
       I checked the vehicle, amounts, required fees, discounts and conditions against the dealer’s offer.
     </span>

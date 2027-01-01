@@ -872,3 +872,24 @@ for (const kind of ["higher", "unspecified", "net", "gross"] as const)
     await restoredPayment(page, true, kind);
     await verify();
   });
+
+test("a crossed-out email and a missing picture remain reference only offline", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, dialog } = controls(page);
+  await button("Inbox").click();
+  const chooser = page.waitForEvent("filechooser");
+  await button("Choose files").click();
+  const mail = (name: string, html: string) => ({ name, mimeType: "message/rfc822",
+    buffer: Buffer.from("Content-Type: text/html\r\n\r\n" + html) });
+  await (await chooser).setFiles([
+    mail("old.eml", "<del>" + quote + "</del>"),
+    mail("picture.eml", quote + '<img src="https://dealer.example/ad" alt="Add $300 if paying cash">'),
+  ]);
+  await expect(dialog).toContainText("2 messages");
+  const messages = dialog.getByRole("article");
+  await expect(messages.nth(0)).toContainText("crossed out");
+  await expect(messages.nth(1)).toContainText("picture");
+  await expect(dialog).not.toContainText(/dealer\.example|Add \$300/);
+  await expect(messages.getByRole("button", { name: /Review|Keep|Log/ })).toHaveCount(0);
+  await verify();
+});

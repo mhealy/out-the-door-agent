@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MailWarning } from "../garage/MailWarning";
 import { MailText } from "./MailText";
 import type { Plan } from "../garage/model";
 import { Alert, dateTimeText } from "../garage/ui";
@@ -13,10 +14,7 @@ export function Original({ mail }: { mail: IncomingMail }) {
   const parts = fileSections(mail);
   return <>
     {mail.autoReply && <p className="hint">The sender marked this as an automatic reply.</p>}
-    {mail.htmlWarning && <div className="mail-warning">
-      {mail.htmlWarning !== "image" && <p>Some text is crossed out in the original. The text below has lost those markings.</p>}
-      {mail.htmlWarning !== "struck" && <p>This email refers to a picture. Images are not loaded and may contain prices or conditions.</p>}
-    </div>}
+    {mail.htmlWarning && <p className="mail-warning"><MailWarning warning={mail.htmlWarning}/></p>}
     {mail.body && <MailText label="Original email text">{mail.body}</MailText>}
     {mail.alternative && <>
       <strong>Other version of this email</strong>

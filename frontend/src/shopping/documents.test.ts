@@ -49,6 +49,15 @@ it("keeps a presentation hold separate from the text through filing, duplicate c
     ["<del>" + line + "</del>", "struck"],
     ["<strike>" + line + "</strike>", "struck"],
     ['<span style="TEXT-DECORATION-LINE: line-through">' + line + "</span>", "struck"],
+    ['<head><style>.old { text-decoration: line-through red }</style></head><p class="old">' + line + "</p>", "struck"],
+    ['<i style="text-decoration:/**/line-through">' + line + "</i>", "struck"],
+    [line + '<svg><text>Add $500</text></svg>', "image"],
+    [line + '<v:imagedata src="cid:banner"/>', "image"],
+    ['<div style="background-image:url(https://dealer.example/banner)">' + line + "</div>", "image"],
+    ['<table><tr><td background="cid:banner">' + line + "</td></tr></table>", "image"],
+    [line + '<img src="cid:banner" width="1" height="1" style="width:300px;height:auto">', "image"],
+    ['<style>img { height: 240px; width: 400px }</style>' + line + '<img width="1" height="1" src="cid:ad">', "image"],
+    [line + '<picture><source srcset="cid:banner"></picture>', "image"],
     ["<p>" + line + "</p>" + banner, "image"],
     [line + "<p>[image: price needs our dealer financing]</p>", "image"],
     ["<s>" + line + "</s>" + banner, "both"],
@@ -68,6 +77,19 @@ it("keeps a presentation hold separate from the text through filing, duplicate c
     expect(readingQuery(restored, thread, "2026-12-30").enabled).toBe(false);
     expect(sendBlock(restored, thread)).toMatch(/original email/);
     expect(() => checkVersions(restored, "car", mail.id)).toThrow();
+  }
+});
+
+it("retains an omitted picture notice in plain mail, even when the HTML lacks it", async () => {
+  const message = "Out the door $29,500.\n[image: Add $900 for cash]";
+  const raw = ["From: " + seller, "To: " + owner, "Content-type: text/plain", "", message].join("\r\n");
+  const single = await importMail(new TextEncoder().encode(raw).buffer, owner);
+  const both = await fromHTML("<p>Out the door $29,500.</p>", message);
+  for (const mail of [single, both]) {
+    expect(mail.htmlWarning).toBe("image");
+    expect(mail.body).toBe(message);
+    const plan = capture(base, [mail]).plan;
+    expect(readingQuery(plan, getThread(plan, "car"), "2026-12-30").enabled).toBe(false);
   }
 });
 

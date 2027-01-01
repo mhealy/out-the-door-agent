@@ -49,7 +49,7 @@ it("stages a private email body and subject without routing headers, remote cont
   ].join("\r\n");
   const [item] = await inboxFiles([file(raw)]);
   expect(item).toMatchObject({ origin: "email", attachments: 2, text: "Offer · A-2218\n\nMy price: $30,100.05" });
-  expect(JSON.stringify(item)).not.toMatch(/@|900|Forwarded|other.txt|private/);
+  expect(JSON.stringify({ ...item, id: "" })).not.toMatch(/@|900|Forwarded|other.txt|private/);
 });
 
 it("treats a message date as a local clue outside the checker text, never as proof of a newer quote", async () => {
@@ -110,4 +110,26 @@ it("roundtrips a Unicode unsent mail draft as plain text with no recipient and n
   const result = await PostalMime.parse(eml);
   expect(result.text?.trim().replace(/\r\n/g, "\n")).toBe(body.trim());
   expect(result.attachments).toHaveLength(0);
+});
+
+it("keeps lost presentation separate from either version of a local message", async () => {
+  const text = "Cash out the door $29,500";
+  for (const [markup, warning, hold] of [
+    ["<p>" + text + "</p>", undefined, false],
+    [text + '<img width="1" height="1" alt="" src="cid:private">', undefined, false],
+    [text + '<img src="cid:private">', "image", false],
+    [text + '<img src="cid:private" alt="Add $900">', "image", true],
+    [text + '<svg><text>Add $900</text></svg>', "image", true],
+    [text + '<img width="350" src="cid:private">', "image", true],
+    ["<s>" + text + "</s>", "struck", true],
+    ['<style>.old{text-decoration:line-through}</style><span class="old">' + text + '</span><img src="cid:private">', "both", true],
+  ] as const) {
+    const raw = ["Content-type: multipart/alternative; boundary=parts", "", "--parts", "Content-Type: text/plain", "",
+      text, "--parts", "Content-Type: text/html", "", markup, "--parts--"].join("\r\n");
+    const [item] = await inboxFiles([file(raw)]);
+    expect(item.htmlWarning, markup).toBe(warning);
+    expect(!!item.referenceOnly, markup).toBe(hold);
+    expect(item.text).toBe(text);
+    expect(JSON.stringify(item)).not.toMatch(/\$900|private|cid:|<img|<svg/);
+  }
 });

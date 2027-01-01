@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { portable } from "./edition";
 import { ArrowRight, ChevronDown, ClipboardPaste, FileUp, Laptop, Mail, MessagesSquare, ShieldCheck, X } from "lucide-react";
 
+import { MailWarning } from "./MailWarning";
 import { onDemand } from "./onDemand";
 import { type Incoming, inboxFiles, inboxPacket, mergeInbox, pastedReply } from "./incoming";
 import type { Commit } from "./actions";
@@ -51,7 +52,7 @@ type Props = {
 };
 
 function Version({ text, label, use, previous, log, waiting }: {
-  text: string; label?: string; use: () => void; previous: string | null; log?: () => void; waiting: boolean;
+  text: string; label?: string; use?: () => void; previous: string | null; log?: () => void; waiting: boolean;
 }) {
   return <div className="inbox-version">
     {previous && <p className="example-note">Already saved · {previous}. Check the date and dealer before using this message again.</p>}
@@ -60,14 +61,14 @@ function Version({ text, label, use, previous, log, waiting }: {
       <summary>Full {label ?? "message"}<ChevronDown size={16}/></summary>
       <blockquote className="quote-text">{text}</blockquote>
     </details>
-    <div className="button-line">
+    {use && <div className="button-line">
       {log && <button type="button" className="btn ghost" onClick={log}>
         {waiting ? label ? "Log " + label + " reply" : "Log reply" : label ? "Keep " + label + " with offer" : "Keep with offer"}
       </button>}
       <button type="button" className="btn tinted" onClick={use}>
         Review {label ?? "quote"}<ArrowRight/>
       </button>
-    </div>
+    </div>}
   </div>;
 }
 
@@ -78,7 +79,8 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
   const waiting = currentFollowUps(plans).length > 0;
   function version(item: Incoming, label?: string) {
     return <Version text={item.text} label={label} previous={evidenceAlreadySaved(plans, item.text)}
-      use={() => review(item)} waiting={waiting} log={canRecord ? () => link(item) : undefined}/>;
+      use={item.referenceOnly ? undefined : () => review(item)} waiting={waiting}
+      log={canRecord && !item.htmlWarning ? () => link(item) : undefined}/>;
   }
   const file = useRef<HTMLInputElement>(null);
   const [pasting, paste] = useState<"reply" | "assistant">();
@@ -182,11 +184,17 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
             {clues[i].repeated ? <p className="example-note">Same wording as another message. Check the date and dealer before using or removing either copy.</p> :
               clues[i].shared.length > 0 && <p className="example-note">Another message mentions {clues[i].shared.slice(0, 3).join(", ")}. Check which terms are current.</p>}
             {item.origin === "assistant" ?
-              <p className="hint">Compare the wording and all conditions with the dealer’s original.</p> : item.origin === "email" &&
+              <p className="hint">Compare the wording and all conditions with the dealer’s original.</p> : item.origin === "email" && (!item.htmlWarning || !!item.attachments) &&
               <p className="hint">{item.attachments ? "Attachments omitted. Check them separately." :
                 item.html ? "HTML converted to text. Check all fine print." : "Sender and recipient headers omitted."}</p>}
+            {item.htmlWarning && <p className="example-note"><span>
+              <strong>{item.referenceOnly ? "For reference only. " : "Check the original. "}</strong>
+              <MailWarning warning={item.htmlWarning}/>
+              {item.referenceOnly ? "Ask for the complete, current terms in writing, then paste that reply." :
+                "Review the original picture before saving."}
+            </span></p>}
             {item.alternative ? <>
-              <p className="example-note">This email contains two versions. Check both against the original before choosing one.</p>
+              <p className="example-note">This email contains two versions. {item.referenceOnly ? "Both are on hold." : "Check both against the original before choosing one."}</p>
               {version(item, "plain text")}
               {version({ ...item, text: item.alternative }, "HTML as text")}
             </> : version(item)}

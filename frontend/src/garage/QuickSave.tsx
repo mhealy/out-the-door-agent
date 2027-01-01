@@ -28,6 +28,7 @@ type Props = {
   replyTo?: ReplyTarget;
   keepReply: () => void;
   mailDate?: string;
+  picture?: boolean;
   original: Plan;
   plans: Plan[];
   back: () => void;
@@ -66,7 +67,7 @@ function QuoteChoice({ saved, incoming, mailDate, value, change, fresh }: {
   </fieldset>;
 }
 
-export function QuickSave({ item, check, original, plans, back, commit, setBusy, order, replyTo, mailDate, keepReply }: Props) {
+export function QuickSave({ item, check, original, plans, back, commit, setBusy, order, replyTo, mailDate, keepReply, picture }: Props) {
   const [visits, setVisits] = useVisits();
   // Keep an immutable snapshot for optimistic concurrency. A different tab
   // changing this purchase must never change which version the buyer saw.
@@ -77,7 +78,7 @@ export function QuickSave({ item, check, original, plans, back, commit, setBusy,
   const [plan, setPlan] = useState(original);
   const [dealer, setDealer] = useState("");
   const [vehicle, setVehicle] = useState(original.name);
-  const [reviewed, setReviewed] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const linked = linkRevision(original, item, replyTo);
   const [selected, choose] = useState(linked);
   const [filing, setFiling] = useState<Filing>();
@@ -94,7 +95,10 @@ export function QuickSave({ item, check, original, plans, back, commit, setBusy,
   const full = !prior && plan.listings.length >= offerLimit;
   const { reference, quote } = item.offer;
   const price = writtenPrice(item.offer);
-  const canRecord = !price.amount && !!quote?.source.trim() && hasReplyTarget(plans);
+  const canReview = !historical && hasQuotePrice(quote) && !adOnly(item);
+  const reviewed = canReview && confirmed;
+  const needsPicture = picture && !confirmed;
+  const canRecord = !picture && !price.amount && !!quote?.source.trim() && hasReplyTarget(plans);
   const duplicate = otherDealer(plan, reference);
   const warning = vinWarning(reference || prior?.offer.reference || "", prior?.vehicle || vehicle);
   const separate = { ...item, dealer, vehicle };
@@ -128,12 +132,12 @@ export function QuickSave({ item, check, original, plans, back, commit, setBusy,
 
   function changed() {
     setError("");
-    setReviewed(false);
+    setConfirmed(false);
     setCopy(undefined);
   }
   return <form onSubmit={(event) => {
     event.preventDefault();
-    if (pending || full || undecided) return;
+    if (pending || full || undecided || needsPicture) return;
     void run(async () => {
       const saved = pairing && payment.method ? keepBothPrices(plan, selected, item, payment.method, reviewed, reply)
         : historical ? fileEarlierQuote(plan, selected, item)
@@ -237,16 +241,21 @@ export function QuickSave({ item, check, original, plans, back, commit, setBusy,
         {warning && <p className="example-note">{warning}</p>}
         {!plan.revision && <p className="hint">{plan.name ? `New purchase · ${plan.name}` :
           "We’ll name the new purchase after this vehicle. You can change it later."}</p>}
-        {!historical && hasQuotePrice(quote) && !adOnly(item) && <fieldset disabled={undecided}>
-          <ReviewField fresh={prior?.needsNewQuote} reviewed={reviewed} onChange={(value) => { changed(); setReviewed(value); }}/>
-        </fieldset>}
+        {canReview ? <fieldset disabled={undecided}>
+          <ReviewField picture={picture} fresh={prior?.needsNewQuote} reviewed={reviewed} onChange={(value) => { changed(); setConfirmed(value); }}/>
+        </fieldset> : picture && <label className="check-field">
+          <input type="checkbox" checked={confirmed} disabled={undecided}
+            onChange={(event) => { changed(); setConfirmed(event.target.checked); }}/>
+          <span>I checked the original picture and included all its terms here.</span>
+        </label>}
       </fieldset>
       {order && orderStarted(order) && <p className="example-note">{historical ? "The temporary order check for this earlier quote will be discarded." :
         "Order entries stay in this tab only. Review this same quote to resume the check from the saved offer."}</p>}
-      <p className="hint">{historical ? "An earlier quote won’t enter comparisons." :
+      <p className="hint">{needsPicture ? "Check the picture first. If any conditions are missing, ask for the complete written quote." :
+        historical ? "An earlier quote won’t enter comparisons." :
         !price.amount ? "This message has no price to compare." : adOnly(item) ? "Keep this ad and ask for an itemized quote. Ads stay out of price comparisons." :
         prior?.needsNewQuote ? "A dealer update is missing. You’ll need a new written quote for this car, with the stock number or VIN and out-the-door total." :
-        "You can save before reviewing. Only checked and reviewed cash prices can rank."}
+        picture ? "Only checked and reviewed cash prices can rank." : "You can save before reviewing. Only checked and reviewed cash prices can rank."}
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}
       {copy && <div className="inset stack">
@@ -257,7 +266,7 @@ export function QuickSave({ item, check, original, plans, back, commit, setBusy,
     </div>
     <footer className="modal-actions">
       <button className="btn ghost push-left" type="button" disabled={pending} onClick={back}><ArrowLeft/>Back</button>
-      <button className="btn primary" disabled={(!prior && (!dealer.trim() || !vehicle.trim())) || pending || full || undecided}>
+      <button className="btn primary" disabled={(!prior && (!dealer.trim() || !vehicle.trim())) || pending || full || undecided || needsPicture}>
         {prior ? <History/> : <FolderPlus/>}{pairing ? "Save both prices" : historical ? "File in history" : waiting ?
           (reply ? "Save and close follow-up" : "Save and keep waiting") :
           prior ? "Save revision" : duplicate || conflict ? "Save separate offer" : "Save offer"}

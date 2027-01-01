@@ -1,5 +1,6 @@
 import { Parser } from "htmlparser2";
 import PostalMime from "postal-mime";
+import type { Incoming } from "./incoming";
 
 const block = new Set(["p", "br", "div", "section", "header", "footer", "li", "table", "tr", "hr", "blockquote",
   "h1", "h2", "h3", "h4", "h5", "h6", "pre"]);
@@ -7,27 +8,47 @@ const skip = new Set(["head", "script", "style", "template", "svg", "iframe", "n
 
 // Parse as tokens. No browsing context, markup insertion, resource loads,
 // link targets or attachment previews. Preserve common quote boundaries.
-function plain(html: string) {
+function plain(html: string, other = ""): { text: string; warning: Incoming["htmlWarning"]; referenceOnly: boolean } {
   const parts: string[] = [];
   let hidden = 0, quoted = 0;
-  let crossed = false, image = false;
+  let stylesheet = false, crossed = false, unlabelled = false;
+  let pixel = false, resizes = false;
+  const description = /\[image\s*:/i;
+  let image = description.test(other);
+  function inspectStyle(css: string) {
+    // A text-only reader cannot establish which selectors applied. Look for
+    // cues, without evaluating stylesheets or resolving any references.
+    crossed ||= /\bline-through\b/i.test(css);
+    resizes ||= stylesheet && /\bimg\b[^{}]{0,256}\{[^{}]{0,2048}\b(?:width|height|transform)\s*:/i.test(css);
+    image ||= /\b(?:background(?:-image)?|content)\s*:[^;{}]{0,256}\b(?:url|image-set)\s*\(/i.test(css);
+  }
   let marked = false;
   const newline = () => { parts.push("\n"); marked = false; };
   const parser = new Parser({
     onopentag(name, attrs) {
+      if (name === "style") stylesheet = true;
+      if (!hidden && name === "svg") image = true;
       if (skip.has(name)) hidden++;
       if (hidden) return;
       // Never insert markers or attribute values into a seller's evidence.
-      // A blank tracking pixel does not carry a visible price.
-      if (["s", "strike", "del"].includes(name) ||
-        /\btext-decoration(?:-line)?\s*:[^;]*\bline-through\b/i.test(attrs.style ?? "")) crossed = true;
-      if (name === "img" && (attrs.width !== "1" || attrs.height !== "1" ||
-        attrs.alt?.trim() || attrs.title?.trim() || attrs["aria-label"]?.trim())) image = true;
+      crossed ||= ["s", "strike", "del"].includes(name);
+      if (attrs.style) inspectStyle(attrs.style);
+      image ||= name === "picture" || name === "v:imagedata" || !!attrs.background;
+      if (name === "img") {
+        // Exempt only a blank, unstyled pixel. A label or an override
+        // can carry a condition even if both dimensions say 1.
+        if (attrs.alt?.trim() || attrs.title?.trim() || attrs["aria-label"]?.trim() ||
+          attrs.style || attrs.class || attrs.id || attrs.srcset) image = true;
+        else if (!attrs.width && !attrs.height) unlabelled = true;
+        else if (attrs.width === "1" && attrs.height === "1") pixel = true;
+        else image = true;
+      }
       if (block.has(name)) newline();
       if (name === "blockquote") quoted++;
       if (name === "td" || name === "th") parts.push(" ");
     },
     ontext(text) {
+      if (stylesheet) inspectStyle(text);
       if (hidden) return;
       if (quoted && !marked && text.trim()) {
         parts.push("> ");
@@ -36,6 +57,7 @@ function plain(html: string) {
       parts.push(text.replace(/\s+/g, " "));
     },
     onclosetag(name) {
+      if (name === "style") stylesheet = false;
       if (skip.has(name)) hidden--;
       if (!hidden && name === "blockquote") quoted = Math.max(0, quoted - 1);
       if (!hidden && block.has(name)) newline();
@@ -44,9 +66,10 @@ function plain(html: string) {
   parser.end(html);
   const text = parts.join("").split(/\n+/).map((s) => s.trim()).filter(Boolean).join("\n");
   // Some clients replace an inline picture with an explicit description.
-  image ||= /\[image\s*:/i.test(text);
-  const warning = crossed ? image ? "both" : "struck" : image ? "image" : undefined;
-  return { text, warning };
+  image ||= pixel && resizes || description.test(text);
+  const picture = image || unlabelled;
+  const warning = crossed ? picture ? "both" : "struck" : picture ? "image" : undefined;
+  return { text, warning, referenceOnly: crossed || image };
 }
 
 export async function decodeMail(data: ArrayBuffer, attachmentsOnly = false) {
@@ -58,16 +81,16 @@ export async function decodeMail(data: ArrayBuffer, attachmentsOnly = false) {
     throw new Error("This is an unsent draft. Choose a reply from the dealer instead.");
   }
   const text = email.text?.trim().replace(/\r\n?/g, "\n");
-  const rendered = email.html ? plain(email.html) : undefined;
-  const html = rendered?.text;
+  const { text: rendered, warning: htmlWarning, referenceOnly } = plain(email.html ?? "", text);
+  const html = email.html ? rendered : undefined;
   if (!email.headers.length || !(text || html || attachmentsOnly && email.attachments.length)) {
     throw new Error("No readable email body. If the quote is attached, open that file in Check a quote.");
   }
-  return { email, text, html, htmlWarning: rendered?.warning };
+  return { email, text, html, htmlWarning, referenceOnly };
 }
 
 export async function readEmail(data: ArrayBuffer) {
-  const { email, text, html } = await decodeMail(data);
+  const { email, text, html, htmlWarning, referenceOnly } = await decodeMail(data);
   const subject = email.subject ? email.subject.trim() + "\n\n" : "";
   const timestamp = email.date ? Date.parse(email.date) : NaN;
   return {
@@ -76,6 +99,6 @@ export async function readEmail(data: ArrayBuffer) {
     mailDate: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined,
     text: subject + (text || html),
     alternative: text && html && text.replace(/\s+/g, " ") !== html.replace(/\s+/g, " ") ? subject + html : undefined,
-    html: !!email.html, attachments: email.attachments.length,
+    html: !!email.html, htmlWarning, referenceOnly, attachments: email.attachments.length,
   };
 }

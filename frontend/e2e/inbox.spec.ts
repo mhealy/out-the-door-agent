@@ -127,13 +127,18 @@ test("inbox stages an email and assistant update privately, then revises exactly
   await d(page).getByRole("button", { name: "Review quote" }).first().click();
   await expect(f(page, "Dealer text")).toHaveValue(first);
   await expect(d(page)).not.toContainText("private@example.test");
+  await expect(d(page)).toContainText("picture");
   expect(posted).toEqual([]);
   expect(external).toEqual([]);
   await b(page, "Check quote").click();
+  await expect(d(page)).toContainText("picture");
+  await expect(b(page, "Check buyer’s order")).toHaveCount(0);
   await b(page, "Save to garage").click();
   await expect(review(page)).not.toBeChecked();
+  await expect(review(page)).toHaveAccessibleName(/picture/);
   await f(page, "Dealer name").fill("Cumberland");
   await f(page, "Vehicle").fill("Civic");
+  await expect(b(page, "Save offer")).toBeDisabled();
   await review(page).check();
   await b(page, "Save offer").click();
   const row = page.getByRole("button", { name: /Review Cumberland/ });
@@ -303,4 +308,37 @@ test("a possible correction keeps a saved quote provisional after a reload witho
   await expect(reminder).toBeVisible();
   await expect(b(page, "Copy quote")).toHaveCount(0);
   await expect(b(page, "Print sheet")).toHaveCount(0);
+});
+
+test("local mail keeps withdrawn prices and picture terms out of every review path", async ({ page }) => {
+  await page.goto("/");
+  await expect(b(page, "Use my quotes")).toBeVisible();
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("dealer.example") || request.method() === "POST") outside.push(request.url());
+  });
+  await b(page, "Inbox").click();
+  const mixed = (markup: string) => ["Content-type: multipart/alternative; boundary=mail", "", "--mail",
+    "Content-Type: text/plain", "", first, "--mail", "Content-Type: text/html", "", markup, "--mail--"].join("\r\n");
+  await choose(page, "withdrawn.eml", mixed("<style>.old { text-decoration: line-through }</style>" +
+    "<div>Correction pending.</div><div class=old>" + first + "</div>"));
+  await expect(d(page)).toContainText("two versions");
+  await choose(page, "banner.eml", mixed('<img src="https://dealer.example/photo" alt="Requires financing. Add $900">' + first));
+  await expect(d(page)).toContainText("2 messages");
+  await choose(page, "control.eml", mixed(first + '<img width="1" height="1" src="https://dealer.example/track">'));
+  await expect(d(page)).toContainText("3 messages");
+  const mail = d(page).getByRole("article");
+  await expect(mail.nth(0)).toContainText("crossed out");
+  await expect(mail.nth(0)).toContainText("Correction pending");
+  await expect(mail.nth(1)).toContainText("picture");
+  await expect(d(page)).not.toContainText(/dealer\.example|Add \$900/);
+  await expect(d(page).locator("img,iframe,svg text")).toHaveCount(0);
+  for (const i of [0, 1]) {
+    await expect(mail.nth(i)).toContainText("complete");
+    await expect(mail.nth(i).getByRole("button", { name: /Review|Log|Keep/ })).toHaveCount(0);
+    await expect(mail.nth(i)).toContainText("29,500");
+  }
+  await expect(mail.nth(2).getByRole("button", { name: "Review quote" })).toBeVisible();
+  await expectAccessible(page);
+  expect(outside).toEqual([]);
 });

@@ -4,6 +4,7 @@ import { ArrowLeft, ClipboardCheck, FolderPlus, MessageSquareReply, Pencil } fro
 
 import { onDemand } from "./onDemand";
 import type { Commit } from "./actions";
+import { MailWarning } from "./MailWarning";
 import type { Incoming } from "./incoming";
 import { ReplyPicker } from "./ReplyPicker";
 import { hasReplyTarget, pendingVehicles, type ReplyTarget } from "./inboxMatch";
@@ -78,7 +79,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     return !!pendingVehicles(others, [item.offer.reference, ...mentionedReferences(quote.source)]).length;
   }, [item.offer.reference, quote.source, incoming, messages]);
   const financeReview = !!report?.finance_review;
-  const canCheckOrder = !related && report && !result.error && (financeReview || needsOnlyReview(item.offer, report));
+  const canCheckOrder = !incoming?.htmlWarning && !related && report && !result.error && (financeReview || needsOnlyReview(item.offer, report));
   function go(next: keyof typeof titles) {
     if ((next === "text" || next === "figures") && order) {
       if (orderStarted(order.inputs) && !window.confirm("Going back to edit the quote will clear your order check. Continue?")) return;
@@ -155,6 +156,8 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
         busy={busy} dirty={dirty} wide={stage !== "save"}
         onBack={back}
         onClose={leave}>
+        {incoming?.htmlWarning && <p className="example-note picture-note"><span><MailWarning warning={incoming.htmlWarning}/>
+          Check the original picture before relying on these figures.</span></p>}
         {/* Keep the original scan and word coordinates available on Back. */}
         <div ref={container} hidden={stage !== "text"}>
           <div className="modal-body stack">
@@ -176,7 +179,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
               <button className="text-btn" disabled={busy} onClick={() => {
                 if (container.current?.querySelector("textarea")?.reportValidity()) go("figures");
               }}><Pencil/>{revision ? "Edit figures" : "Enter figures manually"}</button>
-              {!revision && !!quote.source.trim() && hasReplyTarget(plans) && <div className="button-line">
+              {!revision && !incoming?.htmlWarning && !!quote.source.trim() && hasReplyTarget(plans) && <div className="button-line">
                 <button type="button" className="text-btn" disabled={busy} onClick={() => record(true)}>
                   <MessageSquareReply/>Keep with offer
                 </button>
@@ -244,7 +247,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
           </footer>
         </>}
         {revision > 0 && <div hidden={stage !== "save"} key={revision}>
-          <QuickSave check={report} keepReply={() => record(true)} replyTo={replyTo} item={item} order={order?.inputs} original={original} plans={plans} mailDate={incoming?.mailDate}
+          <QuickSave picture={!!incoming?.htmlWarning} check={report} keepReply={() => record(true)} replyTo={replyTo} item={item} order={order?.inputs} original={original} plans={plans} mailDate={incoming?.mailDate}
             back={() => go("result")} commit={commit} setBusy={setBusy}/>
         </div>}
       </Modal>

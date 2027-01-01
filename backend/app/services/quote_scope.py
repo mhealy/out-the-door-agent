@@ -97,7 +97,8 @@ _UNAVAILABLE = re.compile(
 )
 _PENDING = re.compile(
     r"\b(?:(?<!no longer )(?<!not )(?:pending|needs?|requires?|subject to|contingent (?:on|upon)|awaiting|waiting (?:on|for)) "
-    r"(?:(?:a |the |my |our )?(?:final |written )?(?:(?:general |sales )?manager'?s?|management|dealer|owner|gm) )?approval|"
+    r"(?:(?:a |the |my |our )?(?:final |written )?(?:(?:general |sales )?manager'?s?|management|dealer|owner|gm) )?"
+    r"(?:final |written )?approval|"
     r"(?<!credit )(?<!loan )(?<!no )(?<!no manager )(?<!no dealer )approval (?:is )?(?:still )?(?:pending|outstanding)|"
     r"(?:manager|gm|owner) (?:still )?(?:needs to|must|has to) approve|"
     rf"(?:manager|desk|management|gm|owner) (?:is |are )?(?:still )?reviewing {_PRICE_TERMS}|"

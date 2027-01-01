@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from app.domain.buyer import CostTopic, Issue, Terms
 from app.services import quote_adjustments as adjustments
-from app.services.quote_coverage import coverage_questions
+from app.services.quote_coverage import PRICED_TOTAL, coverage_questions
 from app.services.quote_eligibility import (
     REQUIRED_LOAN,
     disputed_benefit,
@@ -181,6 +181,8 @@ _FINANCE_REQUIRED = re.compile(
     r"\b(?:(?:requires?|must use|must obtain|with|contingent (?:on|upon)|based on) "
     r"(?:(?:dealer|dealer-arranged|dealership|in-house) )?financing|must finance|"
     r"(?:requires? (?:you|(?:the )?(?:buyer|customer)) to|when|if) (?:you )?financ\w+|"
+    rf"(?:{PRICED_TOTAL}|(?:this |that )?(?:price|offer|quote|total) (?:is )?|only )"
+    r"(?:if|when) we (?:finance|arrange (?:the |your )?financing)|"
     r"must use (?:(?:a |the |our )?(?:dealer's )?(?:preferred |participating )?)"
     r"(?:bank|lender|credit union)|"
     r"with approved (?:credit|financing)|financ(?:e|ing) (?:discount|bonus|credit)|"

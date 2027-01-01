@@ -10,7 +10,12 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
-from app.services.quote_context import address_line, context_positions, without_address
+from app.services.quote_context import (
+    PRINTED_TOTAL,
+    address_line,
+    context_positions,
+    without_address,
+)
 from app.services.quote_discounts import WrittenDiscount
 from app.services.quote_tax import verified_tax_row
 
@@ -39,7 +44,7 @@ _PRICE = re.compile(
 )
 _TOTAL = re.compile(
     r"(?:(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
-    r"grand total|total (?:cash )?(?:delivered )?price|total)"
+    rf"{PRINTED_TOTAL})"
 )
 _PARTIAL = re.compile(
     r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total|"

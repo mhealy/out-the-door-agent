@@ -8,6 +8,12 @@ _ZIP = r"[0-9]{5}(?:-[0-9]{4})?(?![\w-]|[.,]\d)"
 _NAMED = r"(?:zip|postal)(?:[ \t]+code)?[ \t]*[:#]?[ \t]*"
 _WORD = r"(?:-|\s+)"
 OTD_LABEL = rf"(?:out{_WORD}the{_WORD}door|o\.?t\.?d\.?|drive{_WORD}away)(?:\s+(?:total|price|amount|cost))?"
+# A printed total can be checked against individual rows. Only the
+# buyer can confirm the costs covered by a generic purchase total.
+PRINTED_TOTAL = (
+    r"(?:grand total|total (?:purchase |(?:cash )?(?:delivered )?)price|"
+    r"total (?:with|including) (?:sales )?tax(?:es)? (?:and|&) (?:all )?fees|total)"
+)
 TOTAL_AREA = rf" for (?:{_NAMED})?{_ZIP}"
 PRICE_JOIN = r"(?:\s+(?:is|would\s+be|will\s+be|comes\s+to)|\s*[:=])"
 # An unlabelled five-digit number isn't a ZIP by size alone. There
@@ -32,6 +38,17 @@ _ADDRESS_LINE = re.compile(
 _MONTH = (
     r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
     r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+)
+# A delivery schedule or loan APR can be estimated even though the cash
+# total is fixed. Require timing evidence, since "estimated delivery fee"
+# describes a cost. Check each estimate independently within the letter.
+NON_PRICE_ESTIMATE = (
+    r"(?:estimated|est\.) (?:apr *[:=]? *\d{1,3}(?:\.\d+)? *%|"
+    r"(?:arrival|delivery|pick[ -]?up) (?:(?:date|time|window)\b|"
+    r"in \d{1,2} (?:business )?(?:days?|weeks?|months?)\b|"
+    r"(?:(?:is|on|by|for) )?(?:tomorrow|today|next week|"
+    r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|"
+    rf"(?:{_MONTH})\.? \d{{1,2}}(?:st|nd|rd|th)?|\d{{1,2}}/\d{{1,2}}(?:/\d{{2,4}})?)\b))"
 )
 _DAY_OF_MONTH = re.compile(
     rf"\b(?:{_MONTH})\.?[ \t]+(?P<day>0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?\b(?![.,]\d)",

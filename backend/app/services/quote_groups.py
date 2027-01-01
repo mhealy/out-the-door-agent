@@ -107,7 +107,7 @@ def check_summaries(
         if row.kind == "pretax":
             return bool(
                 total
-                and total.labeled
+                and (total.labeled or total.role == "claimed_otd")
                 and taxes
                 and row.amount + taxes == price + sum(value for _, value in items)
             )

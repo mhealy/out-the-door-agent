@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator
 
 from app.domain.buyer import CostTopic
+from app.services.quote_context import NON_PRICE_ESTIMATE, OTD_LABEL, PRINTED_TOTAL
 from app.services.quote_excerpts import DealerText
 from app.services.quote_tax import TAX_LABEL, explicit_tax_base, taxable_amount
 
@@ -55,14 +56,17 @@ _CHARGE = (
     rf"(?:(?:registration )?{TAX_CHARGE}|{_INSPECTION}|fees?|charges?|freight|destination|delivery|title|plates?|tags?|"
     r"registration|license(?: plates?)?|ttl|tt&l|admin|processing|doc(?:umentation)?\.?|"
     r"d&h|shipping|handling|service charge|markup|market adjustment|(?:dealer |retail )?prep)"
-    r"(?: (?:fees?|charges?))?|(?:dealer[ -])?installed (?:options|accessories|extras|gps))"
+    r"(?: (?:fees?|charges?))?|(?:dealer[ -])?installed (?:options|accessories|extras|gps)|"
+    r"(?:required|mandatory) (?:add[ -]?ons?|products?|options?|extras?)|protection (?:package|plan))"
 )
 _CHARGES = rf"{_CHARGE}(?:(?:,? (?:and |& )?){_CHARGE}){{0,5}}"
 # The selling price normally excludes tax. Without explicit all-in context,
 # only treat a standalone disclaimer as a qualification on the total.
-_ALL_IN = (
-    r"(?:otd|out[ -]the[ -]door|drive[ -]away|total)(?: (?:price|total|amount))?"
-    rf" *(?:(?:is|of|[:=-]) *)?{_AMOUNT} *[,(;-]? *(?:(?:and|but|with|though) )?"
+_TOTAL_LABEL = rf"(?:{OTD_LABEL}|{PRINTED_TOTAL})(?: (?:price|total|amount))?"
+PRICED_TOTAL = (
+    rf"(?:{_TOTAL_LABEL} *(?:(?:is|of|[:=-]) *)?{_AMOUNT}|"
+    rf"{_AMOUNT} *(?:[:=-] *)?(?P<after_amount>{_TOTAL_LABEL}))"
+    r" *[,(;-]? *(?:(?:and|but|with|though) )?"
 )
 _EXCLUSION = (
     rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)?(?: not|n't) include|before|plus) (?:{_AMOUNT} )?{_CHARGE}|"
@@ -85,7 +89,7 @@ _EXPLICIT_TOTAL = re.compile(
     re.IGNORECASE,
 )
 _TOTAL_EXCLUSION = re.compile(
-    rf"\b{_ALL_IN}(?:{_EXCLUSION}|(?:without |[+] *){_CHARGE})\b",
+    rf"\b{PRICED_TOTAL}(?:{_EXCLUSION}|(?:without |subject to |[+] *){_CHARGE})\b",
     re.IGNORECASE,
 )
 # "Freight isn't in the selling price" is different from "freight isn't
@@ -170,12 +174,16 @@ _NOTICE = re.compile(
     re.IGNORECASE,
 )
 _ESTIMATE = re.compile(
-    rf"\b{_TAX_LINE}{_TAX_AMOUNT} *[-,:;(]? *(?:is )?(?:only )?(?:an )?estimated?\b|"
+    rf"\b{PRICED_TOTAL}(?:is )?(?:only )?(?:an )?(?!{NON_PRICE_ESTIMATE})"
+    r"(?:estimated?|approximate|not final|not guaranteed|provisional|subject to change)\b|"
+    rf"\b{_TAX_LINE} (?:(?:is|are|will be) )?(?:not final|provisional|"
+    r"calculated (?:when you register|at registration))\b|"
+    rf"\b{_TAX_LINE}{_TAX_AMOUNT} *[-,:;(]? *(?:is )?(?:only )?(?:an )?(?!{NON_PRICE_ESTIMATE})estimated?\b|"
     rf"\b(?:(?:{_PRICE}(?: (?:total|price))?|{_CHARGE}) (?:(?:is|are|will be) )?"
-    r"(?:subject to change|may (?:vary|change)|(?:only )?(?:an )?(?:estimat(?:es?|ed)|approximat(?:e|ion))|recalculated|"
+    rf"(?:subject to change|may (?:vary|change)|(?:only )?(?:an )?(?!{NON_PRICE_ESTIMATE})(?:estimat(?:es?|ed)|approximat(?:e|ion))|recalculated|"
     r"based on (?:zip|postal code) [\d-]+ and subject to change)|"
     r"registration address and may (?:vary|change)|"
-    rf"estimat(?:e|ed) (?:only|{_PRICE}|{_CHARGE})|"
+    rf"(?!{NON_PRICE_ESTIMATE})estimat(?:e|ed) (?:only|{_PRICE}|{_CHARGE})|"
     rf"(?:this|that|these numbers|these figures|{_PRICE}|{_CHARGE}) (?:is|are) "
     r"(?:(?:only|just|still) )?(?:a |an )?(?:ballpark|rough estimate|estimate)|"
     rf"ballpark (?:figure for )?(?:{_PRICE}|{_CHARGE}))\b",
@@ -241,12 +249,16 @@ def coverage_questions(
             # The buyer check separately requires a proven subtotal,
             # explicit tax and another full price for this exact row.
             # Continue scanning for any actual exclusions elsewhere.
-            if (
-                pattern is _EXCLUDED
-                and pretax
-                and source.original_at(match.start()) in pretax
-            ):
-                continue
+            if pretax and pattern in {_EXCLUDED, _TOTAL_EXCLUSION}:
+                # In "30,500\nTotal before tax" the digits precede a
+                # separate heading. Match the label, not the amount.
+                label = (
+                    match.start("after_amount")
+                    if pattern is _TOTAL_EXCLUSION and match["after_amount"]
+                    else match.start()
+                )
+                if source.original_at(label) in pretax:
+                    continue
             if pattern is _DEFERRED and explicit_tax_base(
                 source.original, source.original_at(match.start())
             ):

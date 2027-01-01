@@ -10,7 +10,12 @@ from app.services.quote_adjustments import (
     CASH_AFTER,
     FULL_PRICE,
 )
-from app.services.quote_context import OTD_LABEL, PRICE_JOIN, TOTAL_AREA
+from app.services.quote_context import (
+    NON_PRICE_ESTIMATE,
+    OTD_LABEL,
+    PRICE_JOIN,
+    TOTAL_AREA,
+)
 from app.services.quote_coverage import GOVERNMENT_RATE, TAX_CHARGE
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import (
@@ -311,7 +316,7 @@ def _fee(
 # or an optional trade as part of the price label.
 _SEPARATE_LINE = re.compile(
     r"^[ \t]*[\r\n]\s*(?:before (?:you|we) |plus you |excluding holidays\b|"
-    r"(?:estimated|est\.) (?:arrival|delivery) |not including any trade[ -]?in "
+    rf"{NON_PRICE_ESTIMATE}|not including any trade[ -]?in "
     r"you may have\b|\+ free |down payment (?:is )?not (?:needed|required))",
     re.IGNORECASE,
 )
@@ -418,7 +423,10 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
             return excluded
         if match["name"].casefold() == "delivery" and _PAYMENT_TIMING.search(prefix):
             return excluded
-        if match["name"].casefold() == "cash price" and _TOTAL_QUALIFIER.search(prefix):
+        if match["name"].casefold() in {
+            "cash price",
+            "purchase price",
+        } and _TOTAL_QUALIFIER.search(prefix):
             # This is a possible total. It must not replace the selling
             # price, and only the buyer can confirm it covers all costs.
             return Label("unlabeled", "", start, end)

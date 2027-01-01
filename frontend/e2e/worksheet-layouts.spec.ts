@@ -1,0 +1,52 @@
+import { expect, test, type Page } from "@playwright/test";
+import { add, click, dialog, message, paste, start } from "./shoppingInbox";
+
+const car = "2027 Mazda CX-5 Select AWD";
+const itemized = [
+  "Stock QT-17. Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+  "Sales tax $1,770", "Title and registration $185", "Out the door $30,500",
+  "No required add-ons. No dealer financing or trade-in required.",
+].join("\n");
+
+async function prepare(page: Page, text: string) {
+  await start(page);
+  await add(page, "West Mazda", car, "QT-17");
+  await paste(page, text);
+  return page.locator(".mail-focus");
+}
+
+test("confirm a purchase total, then hold a later price that excludes inspection", async ({ page }) => {
+  const text = itemized.replace("Out the door", "Total purchase price");
+  const focus = await prepare(page, text);
+  await expect(focus).toContainText("Confirm the printed total");
+  await expect(focus).not.toContainText(/unassigned|add another fee|difference/i);
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).toMatch(/does the printed \$30,500 include/i);
+  await click(page, "Close");
+  await click(page, "Correct figures");
+  const form = dialog(page);
+  await expect(form.getByLabel("Written out-the-door total")).toHaveValue("");
+  await expect(form.getByRole("region", { name: "Check the original rows" })).toContainText("Total purchase price $30,500");
+  await click(page, "I confirmed the $30,500 total");
+  await click(page, "Check my figures");
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+
+  await paste(page, itemized.replace("Out the door $30,500", "Total with tax and fees $30,500 plus inspection."));
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await expect(focus).toContainText("plus inspection");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).toMatch(/inspection/i);
+  expect(await message(page).inputValue()).not.toMatch(/difference/);
+});
+
+test("use the price with tax and fees as a printed total in a discrepancy", async ({ page }) => {
+  const focus = await prepare(page, itemized.replace("Out the door $30,500", "Total with tax and fees $31,000"));
+  await expect(focus).toContainText("Check the printed total");
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).toMatch(/30,500.*31,000.*500 difference/);
+});

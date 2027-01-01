@@ -185,3 +185,27 @@ test("compare the full price after a deposit and withhold a revised balance", as
   await expect(focus.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
   await expect(board).not.toContainText("$30,500");
 });
+
+test("enter an unplaced charge before relying on the total", async ({ page }) => {
+  const text = itemized.replace("$30,500", "$31,000").replace("Out the door", "Cargo tray $500\nOut the door");
+  const focus = await prepare(page, text);
+  await expect(focus).toContainText("Items entered so far total $30,500.00, $500.00 below");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText(/\$30,500|\$31,000/);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/required|optional/i);
+  await expect(message(page)).not.toHaveValue(/\$|reconcile|difference|below|entered/i);
+  await click(page, "Close");
+  await click(page, "Correct figures");
+  const form = dialog(page);
+  await form.getByRole("button", { name: "Add Cargo tray · $500" }).click();
+  await expect(form.getByLabel("Item 4 type")).toHaveValue("unknown");
+  await form.getByLabel("Item 4 type").selectOption("dealer");
+  await click(page, "Check my figures");
+  await expect(form).not.toContainText("entered so far");
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$31,000");
+});

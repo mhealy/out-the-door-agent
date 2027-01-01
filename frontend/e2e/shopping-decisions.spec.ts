@@ -795,6 +795,13 @@ test("an unfamiliar product keeps its exact price without assuming it is require
   await paste(page, reply);
   await expect(page.getByRole("region", { name: "Written line check" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  // The seller didn't confirm required add-ons. That leaves more than a transcription gap.
+  await expect(page.locator(".mail-focus")).not.toContainText("entered so far");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,425");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/required|optional/i);
+  await expect(message(page)).not.toHaveValue(/\$|reconcile|difference|below|entered/i);
+  await click(page, "Close");
   await click(page, "Correct figures");
   const sheet = dialog(page);
   const addItem = sheet.getByRole("button", { name: "Add Cargo net · $175" });

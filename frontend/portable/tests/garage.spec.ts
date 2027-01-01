@@ -1084,3 +1084,22 @@ test("offline compare uses the gross price and checks the credited balance", asy
   await expect(button("Check buyer’s order")).toHaveCount(0);
   await verify();
 });
+
+test("offline check shows the buyer’s own subtotal without alleging a dealer error", async ({ page }) => {
+  const verify = await openFile(page);
+  const { dialog, button, field } = controls(page);
+  const text = [
+    "Stock QT-17. Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+    "Sales tax $1,770", "Title and registration $185", "Cargo tray $500", "Out the door $31,000",
+    "No required add-ons. No dealer financing or trade-in required.",
+  ].join("\n");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(text);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Items entered so far total $30,500.00, $500.00 below");
+  await expect(dialog).not.toContainText("Figures add up");
+  await expect(field("Reply to the dealer")).toHaveValue(/required|optional/i);
+  await expect(field("Reply to the dealer")).not.toHaveValue(/\$|reconcile|difference|below|entered/i);
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await verify();
+});

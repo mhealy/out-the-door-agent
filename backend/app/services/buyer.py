@@ -160,6 +160,45 @@ def _omissions(
     return summary, excerpts[:3]
 
 
+def _provisional_gap(
+    issues: list[Issue],
+    source: SourceFacts,
+    quote: Quote,
+    written: Decimal,
+    calculated: Decimal,
+) -> str | None:
+    """Explain the buyer’s entries only when an unplaced amount could explain a gap.
+
+    Require unambiguous support for both prices and the entered items. This
+    goes only into the buyer's explanation, never a request or decision field.
+    """
+    if (
+        any(i.code not in {"unassigned", "terms", "review"} for i in issues)
+        or source.prices["claimed_otd"].keys() != {written}
+        or source.prices["selling_price"].keys() != {quote.selling_price}
+        or any(
+            len(hits) > 1
+            for (kind, _), hits in source.amounts.items()
+            if kind
+            in {
+                "selling_price",
+                "claimed_otd",
+                "dealer",
+                "government",
+                "addon",
+                "credit",
+            }
+        )
+    ):
+        return None
+    side = "below" if calculated < written else "above"
+    return (
+        f"Items entered so far total ${calculated:,.2f}, "
+        f"${abs(calculated - written):,.2f} {side} the written total. "
+        "An unplaced amount could explain this."
+    )
+
+
 def _unassigned(
     quote: Quote, source: SourceFacts, evidence: dict[str, Occurrence]
 ) -> Issue | None:
@@ -647,6 +686,7 @@ def _check(
     if separate:
         issues = list(findings.scope)
     calculated = difference = None
+    entered: str | None = None
     # "All mandatory items included" doesn't tell us if there are extras.
     # A gap between otherwise well-sourced lines and the written price is
     # still worth showing. Never present an apparent match as a complete sum.
@@ -705,6 +745,8 @@ def _check(
                 i.code in {"unassigned", "source", "missing_source", "price_conflict"}
                 for i in issues
             )
+            if difference and unverified:
+                entered = _provisional_gap(issues, source, quote, total, calculated)
             if (partial_lines and not difference) or (difference and unverified):
                 calculated = difference = None
             elif difference:
@@ -762,6 +804,10 @@ def _check(
             # A partial worksheet may balance precisely because it missed a
             # printed fee. Prefer the complete row evidence in that case.
             calculated = difference = None
+    if entered and not printed:
+        for item in issues:
+            if item.code == "unassigned":
+                item.detail += " " + entered
     result = CheckedOffer(
         id=offer.id,
         status="incomplete" if issues else "ready",

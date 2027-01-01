@@ -304,3 +304,92 @@ def test_a_vehicle_year_or_unit_number_needs_real_price_language(line, valid):
     result = compare(req, today=DAY).results[0]
     assert ("selling_price" in result.evidence) == valid
     assert result.rank == (1 if valid else None)
+
+
+PARAGRAPH_ITEMS = (
+    " That's 28,320 for the car, 225 doc, 1,770 tax and 185 title and registration. "
+    "No add-ons, no trade or financing required."
+)
+PARAGRAPH = "Hi, I can do 30,500 out the door on QT-17." + PARAGRAPH_ITEMS
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "Hi, I can do 30,500 out the door on QT-17.",
+        "We can do 30500 OTD on stock QT-17.",
+        "I can offer 30,500.00 out-the-door for QT-17.",
+    ],
+)
+def test_an_explicit_offer_can_verify_a_correction_but_not_fill_in_a_worksheet(
+    statement,
+):
+    text = statement + PARAGRAPH_ITEMS
+    assert read_local(text).quote.claimed_otd is None
+    assert row(text).rank is None
+    checked = row(text, typed=True)
+    assert checked.rank == 1 and checked.budget_remaining == 1000
+    assert len(checked.evidence_locations) == 5
+    for field, digits in [
+        ("claimed_otd", "30"),
+        ("selling_price", "28,320"),
+        ("charges.0", "225"),
+        ("charges.1", "1,770"),
+        ("charges.2", "185"),
+    ]:
+        assert checked.evidence_locations[field].start == text.index(digits)
+
+
+def test_an_approval_still_pending_at_the_end_of_a_paragraph_prevents_comparison():
+    result = row(PARAGRAPH + " My manager has not approved it.", typed=True)
+    assert result.rank is result.finance_price is result.budget_remaining is None
+    assert any(i.code == "unconfirmed" for i in result.issues)
+
+
+def test_a_confirmed_paragraph_keeps_a_real_shortfall_and_any_competing_price():
+    different = PARAGRAPH.replace("30,500", "31,000")
+    r = row(different, typed=True, total="31000")
+    assert r.rank is r.budget_remaining is None
+    assert r.difference == -500 and any(i.code == "math" for i in r.issues)
+    for text in [
+        PARAGRAPH + "\nWe can do 31,000 out the door.",
+        different + "\nOut the door $30,500",
+    ]:
+        conflict = row(text, typed=True)
+        assert conflict.rank is conflict.budget_remaining is None
+        assert any(i.code == "price_conflict" for i in conflict.issues)
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        "You asked for",
+        "I can't do",
+        "Yesterday we could do",
+        "Customer: I can do",
+        "You said, I can do",
+        "If approved, I can do",
+        "If you trade, we can do",
+        "For example, I can offer",
+    ],
+)
+def test_a_correction_cannot_turn_a_bid_or_a_condition_into_a_current_offer(start):
+    result = row(PARAGRAPH.replace("Hi, I can do", start), typed=True)
+    assert result.rank is result.finance_price is result.budget_remaining is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "out the door?",
+        "out the door after your trade.",
+        "out the door on QT-17 if approved.",
+        "out the door estimate.",
+        "out the door excluding title.",
+        "miles.",
+        "out of pocket.",
+    ],
+)
+def test_an_offer_needs_an_explicit_total_and_applicable_terms(tail):
+    result = row(PARAGRAPH.replace("out the door on QT-17.", tail), typed=True)
+    assert result.rank is result.finance_price is result.budget_remaining is None

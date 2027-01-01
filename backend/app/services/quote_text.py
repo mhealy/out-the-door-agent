@@ -375,6 +375,11 @@ def scan_source(text: str) -> SourceFacts:
             elif group not in {"unresolved", "correction", "sale_update"}:
                 continue
             amount = value
+        elif group == "correction" and statement_role(token) == "claimed_otd":
+            # A worded OTD can support an explicit correction. As with
+            # printed totals it can still contradict a separate worksheet.
+            # It never fills a field on its own.
+            group = "unlabeled"
         if group in {"correction", "sale_update", "plain_price"}:
             # Never reuse these figures as worksheet evidence or a new price.
             facts.other_totals.append(

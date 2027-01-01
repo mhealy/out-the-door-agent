@@ -6,6 +6,8 @@ establish that charges are complete. A currency sign establishes neither.
 
 import re
 
+from app.services.quote_availability import IDENTIFIER
+
 _VEHICLE = r"(?:car|vehicle|truck|suv|van|sedan)"
 _SELLING = re.compile(
     rf"(?:(?:so )?(?:the )?{_VEHICLE}(?: itself)?(?: is| costs?|:)|"
@@ -35,6 +37,13 @@ _PRICE_AFTER_DISCOUNT = re.compile(rf"(?i:the) {_MODEL} is")
 _DRIVE_OUT = re.compile(
     r"(?i:(?:best |your |total )?(?:drive[ -]out|out[ -]the[ -]door)"
     rf" (?:for|on) (?:the )?){_MODEL}(?: in {_MODEL})? is"
+)
+_OFFER = re.compile(
+    r"(?:(?:hi|hey|hello)[,!]? +)?(?:i|we) can (?:do|offer)", re.IGNORECASE
+)
+_OFFER_TOTAL = re.compile(
+    rf" (?:out[ -]the[ -]door|otd)(?: (?:on|for) {IDENTIFIER})?(?=$|[.!](?: |$))",
+    re.IGNORECASE,
 )
 _TOTAL = re.compile(r"(?:so )?out[ -]the[ -]door (?:you pay|you(?:'re| are) at)")
 _WRAPPED_TOTAL = re.compile(
@@ -68,6 +77,10 @@ def headline_role(token: re.Match[str], before: str) -> str | None:
     tail = after.rstrip().casefold()
     formatted = any(mark in token[0] for mark in ("$", ",", "."))
 
+    # Keep the whole lead. Dropping text up to the last comma would
+    # turn "If approved, I can do..." into an unconditional statement.
+    if _OFFER.fullmatch(before.strip()) and _OFFER_TOTAL.match(tail):
+        return "claimed_otd"
     if lead == "so" and _RESULT.match(tail):
         return "claimed_otd"
     if (

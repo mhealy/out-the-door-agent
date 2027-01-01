@@ -456,3 +456,51 @@ test("offer corrections for a bare number without treating it as a written total
   await expect(form.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
   await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
 });
+
+test("review a sentence with no dollar signs and withhold the old price on a later bid", async ({ page }) => {
+  const source = "Hi, I can do 30,500 out the door on QT-17. That's 28,320 for the car, " +
+    "225 doc, 1,770 tax and 185 title and registration. No add-ons, no trade or financing required.";
+  const focus = await prepare(page, source);
+  await click(page, "Correct figures");
+  const form = dialog(page);
+  const remove = form.getByRole("button", { name: /^Remove item/ });
+  while (await remove.count()) await remove.first().click();
+  await form.getByLabel("Selling price", { exact: true }).fill("28320");
+  await form.getByLabel("Written out-the-door total").fill("30500");
+  const items = [["dealer", "Doc fee", "225"], ["government", "Sales tax", "1770"],
+    ["government", "Title and registration", "185"]];
+  for (const [i, [kind, name, amount]] of items.entries()) {
+    await click(page, "Add line item");
+    await form.getByLabel("Item " + (i + 1) + " name").fill(name);
+    await form.locator(".line-item").nth(i).locator("select").selectOption(kind);
+    await form.getByLabel("Item " + (i + 1) + " amount").fill(amount);
+  }
+  await form.locator("label.field", { hasText: "Required add-ons" }).locator("select").selectOption("none");
+  await form.locator("label.field", { hasText: "Purchase conditions" }).locator("select").selectOption("cash");
+  await click(page, "Check my figures");
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+  await page.reload();
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await paste(page, source.replace("Hi, I can do 30,500", "Buyer asked for $30,500"));
+  await expect(focus).toContainText("Request a current quote");
+  await expect(focus.getByRole("button", { name: "Correct figures" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+});
+
+test("a manager still deciding after a full worksheet pauses the saved price across reload", async ({ page }) => {
+  const focus = await prepare(page, itemized);
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await paste(page, itemized + "\nMy manager has not approved it.");
+  await expect(focus).toContainText("Check what was offered");
+  await expect(board).not.toContainText("$30,500");
+  await page.reload();
+  await expect(focus).toContainText("Check what was offered");
+  await expect(focus.getByRole("button", { name: /^(Review price|Correct figures)$/ })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+});

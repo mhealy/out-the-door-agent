@@ -70,7 +70,9 @@ def _refusal(text: str) -> re.Match[str] | None:
 _SHORT_REFUSAL = re.compile(
     rf"\b(?:{_CANNOT} (?:get there(?: (?:on|for) {IDENTIFIER})?|make (?:it|that|{_PRICE_TERMS}) work|"
     rf"match it|go that low|(?:do|sell) {UNIT} (?:that low|(?:at|for) {_OBJECT}))|"
-    rf"{_DESK} (?:(?:said|says) no|turned (?:it|that) down|passed on {_PRICE_TERMS}))\b",
+    rf"{_DESK} (?:(?:said|says) no|turned (?:it|that) down|passed on {_PRICE_TERMS}|"
+    r"(?:declined|rejected|denied) (?:it|this|that)|"
+    rf"{_NOT_YET}(?:approved (?:it|this|that)|signed off(?: on (?:it|this|that))?)(?: yet)?))\b",
     re.IGNORECASE,
 )
 # Keep the pending decision attached to the offered price. A salesperson

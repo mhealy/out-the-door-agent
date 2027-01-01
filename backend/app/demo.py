@@ -233,43 +233,49 @@ def _configuration_detail(settings: Settings) -> str:
     return f"{settings.environment} with distinct file-backed SQLite stores"
 
 
-async def _recreate_checkpoint_database(path: Path) -> None:
+async def _setup_checkpoint_database(path: Path, *, reset: bool) -> None:
     async with AsyncSqliteSaver.from_conn_string(str(path)) as checkpointer:
-        await checkpointer.conn.execute("DROP TABLE IF EXISTS writes")
-        await checkpointer.conn.execute("DROP TABLE IF EXISTS checkpoints")
-        await checkpointer.conn.commit()
+        if reset:
+            await checkpointer.conn.execute("DROP TABLE IF EXISTS writes")
+            await checkpointer.conn.execute("DROP TABLE IF EXISTS checkpoints")
+            await checkpointer.conn.commit()
         await checkpointer.setup()
 
 
-def reset_demo(settings: Settings) -> ResetReport:
-    """Clear only known local application and checkpoint state, then verify it."""
-
+def _prepare_stores(settings: Settings, *, reset: bool) -> _DemoTargets:
     targets = _demo_targets(settings)
     engine = create_engine(
         settings.database_url,
         connect_args={"check_same_thread": False},
     )
     try:
-        Base.metadata.drop_all(engine)
+        if reset:
+            Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
         table_names = set(inspect(engine).get_table_names())
         missing = set(Base.metadata.tables) - table_names
         if missing:
             raise RuntimeError(
-                "Application schema recreation omitted: " + ", ".join(sorted(missing))
+                "Application schema omitted: " + ", ".join(sorted(missing))
             )
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
     finally:
         engine.dispose()
 
-    asyncio.run(_recreate_checkpoint_database(targets.checkpoint_database))
+    asyncio.run(_setup_checkpoint_database(targets.checkpoint_database, reset=reset))
     _inspect_sqlite_store(
         targets.checkpoint_database,
         _CHECKPOINT_TABLES,
         required_columns=_CHECKPOINT_REQUIRED_COLUMNS,
         primary_keys=_CHECKPOINT_PRIMARY_KEYS,
     )
+    return targets
+
+
+def reset_demo(settings: Settings) -> ResetReport:
+    """Clear only known local application and checkpoint state, then verify it."""
+    targets = _prepare_stores(settings, reset=True)
     return ResetReport(
         application_database=targets.application_database,
         checkpoint_database=targets.checkpoint_database,
@@ -445,20 +451,30 @@ def _inspect_sqlite_store(
 
 def _frontend_target_detail(target: str) -> str:
     normalized = target.strip()
-    parsed = urlparse(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Frontend API target must be an absolute HTTP(S) URL.")
-    return normalized
+    try:
+        parsed = urlparse(normalized)
+        if (
+            parsed.scheme in {"http", "https"}
+            and parsed.hostname
+            and parsed.port != 0
+            and parsed.username is None
+            and not (parsed.query or parsed.fragment)
+            and not any(c.isspace() or c == "\\" for c in normalized)
+        ):
+            return f"{parsed.scheme}://{parsed.netloc}"
+    except ValueError:
+        # URL parsing errors can include the malformed input.
+        pass
+    raise ValueError("Use an HTTP(S) API target without credentials, query or fragment.")
 
 
 def _configured_frontend_api_target() -> str:
-    process_value = os.getenv("VITE_API_BASE_URL")
-    if process_value is not None:
-        return process_value
-    file_value = dotenv_values(ROOT_ENV_FILE).get("VITE_API_BASE_URL")
-    if file_value is not None:
-        return file_value
-    return "http://localhost:8000"
+    file = dotenv_values(ROOT_ENV_FILE)
+    return (
+        os.getenv("OTD_API_TARGET", file.get("OTD_API_TARGET"))
+        or os.getenv("VITE_API_BASE_URL", file.get("VITE_API_BASE_URL"))
+        or "http://127.0.0.1:8000"
+    )
 
 
 def preflight_demo(
@@ -550,12 +566,15 @@ def preflight_demo(
         ),
     )
 
-    model_key = (
-        settings.openai_api_key.get_secret_value().strip()
-        if settings.openai_api_key is not None
-        else ""
-    )
-    if model_key:
+    if settings.demo_mode == "sample":
+        checks.append(
+            PreflightCheck(
+                "sample mode",
+                "PASS",
+                "Bundled responses and reviewed labels, no live model calls",
+            )
+        )
+    elif settings.ai_available:
         checks.append(
             PreflightCheck(
                 "model credential configured",
@@ -582,7 +601,10 @@ def _parser() -> argparse.ArgumentParser:
         prog="python -m app.demo",
         description="Local-only OutTheDoor canonical demo tooling.",
     )
-    parser.add_argument("command", choices=("reset", "preflight"))
+    parser.add_argument(
+        "command", choices=("init", "preflight", "reset"),
+        help="init prepares stores in place, preflight checks readiness, reset deletes demo data.",
+    )
     return parser
 
 
@@ -590,6 +612,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     try:
         settings = get_settings()
+        if arguments.command == "init":
+            _prepare_stores(settings, reset=False)
+            print("READY demo stores initialized. Existing purchases preserved.")
+            return 0
         if arguments.command == "reset":
             print(reset_demo(settings).render())
             return 0

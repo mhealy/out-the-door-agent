@@ -1,0 +1,56 @@
+name: Project work
+description: Propose a feature, report a bug or record a decision to investigate.
+labels: ["proposed"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [the backlog](https://github.com/mhealy/out-the-door-agent/issues/37) for related work. This repository is public. Use fictional examples and omit personal information, real correspondence, credentials and private links.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of work
+      options:
+        - Feature or improvement
+        - Bug
+        - Investigation or decision
+        - Documentation or maintenance
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who needs this and why?
+      description: For a bug, give repeatable steps with expected and observed behavior.
+      placeholder: A buyer receives a revised price after saving the original offer.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and non-goals
+      description: What should change? What should remain outside this issue?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Describe observable outcomes a reviewer can verify.
+      placeholder: |
+        - [ ] The buyer can see which quote is currently used.
+        - [ ] Filing an older reply preserves the current price.
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Verification plan
+      description: Include relevant tests, evaluations, device sizes or a way to reproduce the result.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Decisions, dependencies and next action
+      description: Link related issues and PRs. Explain important choices and what remains open.

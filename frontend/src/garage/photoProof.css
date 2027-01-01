@@ -1,0 +1,35 @@
+.photo-proof { gap: 10px; }
+.photo-frame { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: white; overscroll-behavior: contain; }
+.scan-canvas { position: relative; }
+.scan-canvas img { display: block; width: 100%; }
+.scan-highlight {
+  position: absolute; pointer-events: none; border-radius: 2px; background: #d9f14845;
+  outline: 2px solid #00715d; outline-offset: 3px; box-shadow: 0 0 0 6px #fff9;
+}
+.scan-options { position: relative; display: flex; overflow: auto; gap: 7px; overscroll-behavior-inline: contain; padding: 5px; }
+.scan-options button {
+  background: white; border: 1px solid #cddbd5; color: var(--deep); font-size: 14px;
+  font-weight: 600; padding: 7px 12px; border-radius: 9px; white-space: nowrap;
+  max-width: 90%; text-overflow: ellipsis; overflow: hidden; flex: none;
+}
+.scan-options .uncertain { color: #834619; background: #fff4de; border-color: #e2c8a7; }
+.scan-options [aria-pressed="true"] { background: var(--green); color: white; border-color: var(--green); }
+.scan-options button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.scan-correction {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: end;
+  max-width: 420px; width: 100%; margin-inline: auto;
+}
+.scan-correction .icon-btn { border: 1px solid #cddbd5; background: white; min-height: 44px; }
+.scan-correction .field, .scan-correction input { text-align: center; font-variant-numeric: tabular-nums; }
+.scan-correction .field input { font-weight: 650; font-size: 17px; }
+@media (max-width: 550px) {
+  .photo-proof { padding: 12px; gap: 8px; }
+  .photo-proof > .split { gap: 4px 10px; }
+  .photo-proof .text-btn { font-size: 13px; }
+  .photo-frame { max-height: 210px; }
+  .scan-correction { gap: 7px; }
+}
+.scan-summary { display: grid; gap: 5px; font-size: 14px; }
+.scan-gaps { background: #fff4de; color: #734110; border-radius: 8px; padding: 8px 10px; }
+.scan-filter { border: 1px solid #cddbd5; padding: 4px 7px; border-radius: 8px; }
+.scan-filter[aria-pressed="true"] { background: var(--green); color: white; border-color: var(--green); }

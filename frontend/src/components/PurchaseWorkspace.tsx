@@ -413,7 +413,6 @@ function PurchaseActivity({
 
 function AttentionItems({ items }: { items: PurchaseAttentionItem[] }) {
   return <section className="purchase-attention" aria-labelledby="purchase-attention-heading">
-    <p className="eyebrow">Current workflow state</p>
     <h2 id="purchase-attention-heading">Needs your attention</h2>
     {!items.length && <p className="purchase-empty-state">No dealer workflow currently needs attention.</p>}
     {!!items.length && <ul>
@@ -444,7 +443,6 @@ function DealerWorkflows({
   onAuthoritativeChange: () => void;
 }) {
   return <section className="purchase-dealer-workflows" aria-labelledby="dealer-workflows-heading">
-    <p className="eyebrow">Dealer drill-down</p>
     <h2 id="dealer-workflows-heading">Dealer workflows</h2>
     <div className="purchase-dealer-grid">
       {children.map((child) => <article
@@ -582,13 +580,14 @@ export function PurchaseWorkspace({
   }, [apiBaseUrl, purchaseId]);
 
   if (purchase.isPending) {
-    return <main className="purchase-workspace">
-      <p className="analysis-status" role="status">Loading durable purchase workspace…</p>
+    return <main className="frame purchase-workspace">
+      <p className="analysis-status" role="status">Opening demo purchase…</p>
     </main>;
   }
   if (purchase.isError) {
-    return <main className="purchase-workspace">
+    return <main className="frame purchase-workspace">
       <p className="error" role="alert">{purchase.error.message}</p>
+      <button type="button" onClick={() => void purchase.refetch()}>Try again</button>
     </main>;
   }
 
@@ -597,10 +596,9 @@ export function PurchaseWorkspace({
     ? "Best verified offer so far"
     : "Best verified offer";
 
-  return <main className="purchase-workspace">
+  return <main className="frame purchase-workspace">
     <header className="purchase-header">
       <div>
-        <p className="eyebrow">Durable purchase workspace</p>
         <h1>Buying agent</h1>
         <p className="purchase-goal">{workspace.goal}</p>
       </div>
@@ -626,14 +624,22 @@ export function PurchaseWorkspace({
     </section>}
     {recovery.isError && <p className="error" role="alert">{recovery.error.message}</p>}
 
-    <PurchaseActivity
-      children={workspace.children}
-      error={activity.isError ? activity.error.message : null}
-      isPending={activity.isPending}
-      items={activity.data ?? []}
-    />
+    <nav className="purchase-jumps" aria-label="Demo purchase">
+      <a href="#dealer-workflows-heading">Dealers</a>
+      {workspace.comparison && <a href="#verified-offers-heading">Compare replies</a>}
+      <a href="#purchase-attention-heading">Open items</a>
+      <a href="#purchase-activity-heading">Activity</a>
+    </nav>
 
-    <AttentionItems items={workspace.attention_items} />
+    <DealerWorkflows
+      apiBaseUrl={apiBaseUrl}
+      children={workspace.children}
+      onAuthoritativeChange={() => {
+        void purchase.refetch();
+        void activity.refetch();
+        void researchTargets.refetch();
+      }}
+    />
 
     {workspace.comparison && <VerifiedOffersComparisonView
       recommendationHeading={recommendationHeading}
@@ -655,14 +661,13 @@ export function PurchaseWorkspace({
       result={workspace.comparison}
     />}
 
-    <DealerWorkflows
-      apiBaseUrl={apiBaseUrl}
+    <AttentionItems items={workspace.attention_items} />
+
+    <PurchaseActivity
       children={workspace.children}
-      onAuthoritativeChange={() => {
-        void purchase.refetch();
-        void activity.refetch();
-        void researchTargets.refetch();
-      }}
+      error={activity.isError ? activity.error.message : null}
+      isPending={activity.isPending}
+      items={activity.data ?? []}
     />
   </main>;
 }

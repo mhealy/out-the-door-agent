@@ -1,0 +1,7 @@
+{
+  "name": "out-the-door-portable-build",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "dependencies": { "pyodide": "314.0.8" }
+}

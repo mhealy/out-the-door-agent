@@ -24,13 +24,54 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: |
+            backend/pyproject.toml
+            backend/constraints.txt
       - name: Install backend development dependencies
-        run: python -m pip install -e ".[dev]"
+        run: |
+          python -m pip install -c constraints.txt -e ".[dev,assistant]"
+          python -m pip check
       - name: Run default backend tests
         run: python -m pytest
+      - name: Summarize fictional inbox regressions
+        shell: bash
+        run: |
+          printf '### Shopping inbox · development checks\n\n' >> "$GITHUB_STEP_SUMMARY"
+          PYTHONPATH=. python tests/inbox_scorecard.py | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the key-free demo
+        run: |
+          python -m app.demo init
+          python -m app.demo preflight
       - name: Compile backend source
         run: python -m compileall -q app
+      - name: Set up Node.js for the standalone client
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/portable/package-lock.json
+      - name: Build the portable file and open it with networking disabled
+        working-directory: frontend
+        env:
+          OTD_DEMO_MODE: sample
+          OTD_OPENAI_API_KEY: ""
+        run: |
+          npm ci
+          npm ci --prefix portable --ignore-scripts
+          npm run build:portable
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:portable
+      - name: Exercise local assistant invitations with synthetic dealer mail
+        working-directory: frontend
+        run: npm run test:assistant
+      - name: Check dealer feed changes and provider limits with synthetic inventory
+        working-directory: frontend
+        run: npm run test:inventory
+      - name: Check dedicated mailbox approval and recovery on local TLS
+        working-directory: frontend
+        run: npm run test:mailbox
 
   frontend:
     name: Frontend
@@ -44,7 +85,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "22.12.0"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
@@ -55,12 +96,37 @@ jobs:
         run: npm run build
 
   containers:
-    name: Compose images
+    name: Compose and browser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: otd-ci
+      OTD_FRONTEND_PORT: "5197"
+      OTD_BACKEND_PORT: "8197"
+      OTD_TEST_COMPOSE: "1"
+      OTD_DEMO_MODE: sample
+      OTD_OPENAI_API_KEY: ""
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Validate Compose configuration
         run: docker compose config --quiet
-      - name: Build Compose images
-        run: docker compose build
+      - name: Build and start both services
+        run: docker compose up --build --wait --wait-timeout 120
+      - name: Install Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - name: Run desktop and phone flows against Nginx and FastAPI
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Stop throwaway services
+        if: always()
+        run: docker compose down --volumes

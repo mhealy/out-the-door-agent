@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.agent.graph import AgentWorkflowService
 from app.config import Settings, get_settings
 from app.dependencies import (
+    get_criteria_interpreter,
     get_dealer_contact_resolver,
     get_dealer_message_provider,
     get_followup_drafter,
@@ -21,6 +22,7 @@ from app.persistence.purchases import (
     PurchaseCreationConflictError,
     PurchaseRunNotFoundError,
 )
+from app.providers.criteria import CriteriaInterpreter
 from app.providers.dealer_contacts import DealerContactResolver
 from app.providers.dealer_messages import DealerMessageProvider
 from app.providers.followup_drafting import FollowupDrafter
@@ -35,7 +37,6 @@ from app.services.purchases import (
     PurchaseWorkspaceService,
 )
 
-
 router = APIRouter(prefix="/purchase-runs", tags=["purchase-runs"])
 
 
@@ -45,6 +46,9 @@ class CreatePurchaseRunRequest(BaseModel):
     creation_id: UUID
     goal: str = Field(min_length=1)
     vehicle_ids: list[str] = Field(min_length=2, max_length=5)
+    # Direct comparisons can still use a free-form goal. The guided demo
+    # always asks the server to check its current inventory against the goal.
+    from_search: bool = Field(default=False, strict=True)
 
     @field_validator("goal")
     @classmethod
@@ -128,6 +132,7 @@ def _dependencies(
 async def create_purchase_run(
     request: CreatePurchaseRunRequest,
     session: Annotated[Session, Depends(get_session)],
+    interpreter: Annotated[CriteriaInterpreter, Depends(get_criteria_interpreter)],
     inventory_provider: Annotated[InventoryProvider, Depends(get_inventory_provider)],
     dealer_contact_resolver: Annotated[
         DealerContactResolver, Depends(get_dealer_contact_resolver)
@@ -155,6 +160,7 @@ async def create_purchase_run(
             creation_id=str(request.creation_id),
             goal=request.goal,
             vehicle_ids=request.vehicle_ids,
+            search_interpreter=interpreter if request.from_search else None,
         )
     except PurchaseCreationConflictError as error:
         raise HTTPException(

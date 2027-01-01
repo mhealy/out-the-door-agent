@@ -1,0 +1,371 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expectAccessible } from "./inspection";
+
+const b = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
+const f = (p: Page, name: string) => p.getByRole("textbox", { name, exact: true });
+const d = (p: Page) => p.getByRole("dialog");
+const review = (p: Page) => p.getByRole("checkbox", { name: /I reviewed/ });
+const first = "Stock #PS415. Selling price $27,100. Doc fee $175 plus $2,225 for tax, title and registration. No required add-ons. Cash out the door $29,500, no financing or trade required.";
+const change = first.replace("27,100", "28,100").replace("29,500", "30,500");
+const waiting = "Other dealer. Private message. Can you meet me at 5?";
+const payload = (messages: string[]) => JSON.stringify({ format: "out-the-door-inbox", version: 1, messages });
+const choose = async (p: Page, name: string, data: string) => {
+  const next = p.waitForEvent("filechooser");
+  await b(p, "Choose files").click();
+  await (await next).setFiles({ name, mimeType: name.endsWith(".eml") ? "message/rfc822" : "application/json", buffer: Buffer.from(data) });
+};
+
+test("an ordinary chat can supply evidence and prepare an unsent reply without a connected account", async ({ page }) => {
+  await page.goto("/");
+  await expect(b(page, "Use my quotes")).toBeVisible();
+  const posted: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posted.push(r.postData() ?? ""); });
+  await b(page, "Inbox").click();
+  await d(page).getByText("Use ChatGPT or another assistant", { exact: true }).click();
+  await expect(b(page, "Copy prompt")).toBeVisible();
+  const guide = f(page, "Prompt for your assistant");
+  await expect(guide).toHaveValue(/out-the-door-inbox/);
+  await expect(guide).toHaveValue(/verbatim/);
+  await expect(guide).not.toHaveValue(/PS415|Cumberland|29,500|Juniper|@/);
+  await expectAccessible(page);
+  const fixture = await readFile("../demo/inbox/assistant-update.json", "utf8");
+  await b(page, "Paste update").click();
+  await f(page, "Assistant update").fill("```json\n" + fixture + "\n```");
+  await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("3 messages to review");
+  await b(page, "Review quote").first().click();
+  await expect(f(page, "Dealer text")).toHaveValue(first);
+  expect(posted).toEqual([]);
+  await b(page, "Check quote").click();
+  await expect(d(page)).toContainText("Another reply mentions this vehicle");
+  await expect(b(page, "Check buyer’s order")).toHaveCount(0);
+  const draft = "Can we check this in person?\nBcc: just an example";
+  await f(page, "Reply to the dealer").fill(draft);
+  const download = page.waitForEvent("download");
+  await b(page, "Download email draft").click();
+  const eml = await readFile(await (await download).path(), "utf8");
+  expect(eml).toContain("X-Unsent: 1");
+  expect(eml).not.toMatch(/^To:|^Cc:|^Bcc:|^From:/im);
+  expect(Buffer.from(eml.split("\r\n\r\n")[1], "base64").toString().replace(/\r\n/g, "\n")).toBe(draft);
+  expect(posted.join("")).not.toMatch(/28,100|30,500|30,100|check this in person/);
+});
+
+test("filing older mail after a replacement keeps the newer winner even after reload", async ({ page }) => {
+  await page.goto("/");
+  await b(page, "Inbox").click();
+  const replacement = "This replaces the previous quote for this vehicle. " + change;
+  const mail = (stamp: string, text: string) => ["Date: " + stamp, "Content-Type: text/plain", "", text].join("\r\n");
+  await choose(page, "new.eml", mail("Sat, 26 Dec 2026 15:00:00 +0000", replacement));
+  await expect(d(page)).toContainText("Dec 26, 2026");
+  await choose(page, "old.eml", mail("Tue, 22 Dec 2026 14:00:00 +0000", first));
+  await expect(d(page)).toContainText("Dec 22, 2026");
+  const competitor = first.replace("PS415", "MM158").replace("27,100", "27,700").replace("29,500", "30,100");
+  await choose(page, "other.json", payload([competitor]));
+  await expect(d(page)).toContainText("3 messages");
+  await b(page, "Review quote").first().click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await f(page, "Dealer name").fill("Cumberland");
+  await f(page, "Vehicle").fill("Civic");
+  await review(page).check();
+  await b(page, "Save offer").click();
+  await expect(page.getByRole("button", { name: /Review Cumberland/ })).toContainText("30,500");
+  await b(page, "Inbox").click();
+  await b(page, "Review quote").last().click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await f(page, "Dealer name").fill("Evergreen");
+  await review(page).check();
+  await b(page, "Save offer").click();
+  await expect(page.getByRole("button", { name: /Review Evergreen/ })).toContainText("30,100");
+  await b(page, "Inbox").click();
+  await b(page, "Review quote").click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await page.getByRole("button", { name: /Update Cumberland/ }).click();
+  await expect(d(page)).toContainText("Which quote is current?");
+  await expect(d(page)).toContainText("Dec 22, 2026");
+  await expect(d(page)).toContainText("This replaces the previous quote");
+  await expect(b(page, "Save revision")).toBeDisabled();
+  await expect(review(page)).toBeDisabled();
+  await page.getByRole("radio", { name: /Keep the saved quote/ }).check();
+  await expect(review(page)).toHaveCount(0);
+  await expectAccessible(page);
+  await b(page, "File in history").click();
+  await expect(d(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Dealer visit sheet/ })).toContainText("Evergreen");
+  await expect(page.getByRole("heading", { name: "Price gap $400" })).toBeVisible();
+  await page.getByRole("button", { name: /Review Cumberland/ }).click();
+  await expect(d(page)).not.toContainText("Since the previous quote");
+  await d(page).getByText(/Filed as earlier.*29,500/).click();
+  await expect(d(page)).toContainText(first);
+  await expect(d(page)).toContainText("30,500");
+});
+
+test("inbox stages an email and assistant update privately, then revises exactly one car with approval", async ({ page }) => {
+  const posted: string[] = [];
+  const external: string[] = [];
+  await page.goto("/");
+  await expect(b(page, "Use my quotes")).toBeVisible();
+  page.on("request", (request) => {
+    if (request.method() === "POST") posted.push(request.postData() ?? "");
+    if (request.url().includes("example.test")) external.push(request.url());
+  });
+  await b(page, "Inbox").click();
+  await expect(d(page)).toContainText("this tab");
+  await choose(page, "dealer.eml", [
+    "From: Sender <private@example.test>", "To: Customer <other@example.test>",
+    "Content-Type: text/html; charset=utf-8", "", "<img src=https://example.test/track><p>" + first + "</p>",
+    "<script>fetch('https://example.test/other')</script>",
+  ].join("\r\n"));
+  await expect(d(page)).toContainText("PS415");
+  await choose(page, "updates.json", payload([change, waiting]));
+  await expect(d(page)).toContainText("3 messages");
+  await expectAccessible(page);
+  await d(page).getByRole("button", { name: "Review quote" }).first().click();
+  await expect(f(page, "Dealer text")).toHaveValue(first);
+  await expect(d(page)).not.toContainText("private@example.test");
+  await expect(d(page)).toContainText("picture");
+  expect(posted).toEqual([]);
+  expect(external).toEqual([]);
+  await b(page, "Check quote").click();
+  await expect(d(page)).toContainText("picture");
+  await expect(b(page, "Check buyer’s order")).toHaveCount(0);
+  await b(page, "Save to garage").click();
+  await expect(review(page)).not.toBeChecked();
+  await expect(review(page)).toHaveAccessibleName(/picture/);
+  await f(page, "Dealer name").fill("Cumberland");
+  await f(page, "Vehicle").fill("Civic");
+  await expect(b(page, "Save offer")).toBeDisabled();
+  await review(page).check();
+  await b(page, "Save offer").click();
+  const row = page.getByRole("button", { name: /Review Cumberland/ });
+  await expect(row).toContainText("$29,500");
+  expect(posted.join("")).not.toMatch(/28,100|30,500|example.test|Private message|Sender|track/);
+
+  await b(page, "Inbox").click();
+  await expect(d(page)).toContainText("2 messages");
+  await d(page).getByRole("button", { name: "Review quote" }).first().click();
+  await expect(f(page, "Dealer text")).toHaveValue(change);
+  await b(page, "Back to inbox").click();
+  await expect(d(page)).toContainText("2 messages");
+  await d(page).getByRole("button", { name: "Review quote" }).first().click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await page.getByRole("button", { name: /Update Cumberland/ }).click();
+  await expect(d(page)).toContainText("$1,000.00 higher");
+  await page.getByRole("radio", { name: /Use the incoming quote/ }).check();
+  await expect(review(page)).not.toBeChecked();
+  await review(page).check();
+  await b(page, "Save revision").click();
+  await expect(row).toContainText("$30,500");
+  await b(page, "Inbox").click();
+  await expect(d(page)).toContainText("1 message");
+  await expect(d(page)).toContainText("Other dealer");
+  await b(page, "Close").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await expect(row).toContainText("$30,500");
+  await b(page, "Inbox").click();
+  await expect(d(page)).not.toContainText("Other dealer");
+  await b(page, "Close").click();
+  await row.click();
+  await expect(d(page)).toContainText("$29,500");
+  await b(page, "Draft message").click();
+  const draft = "Hello! I’d like a written breakdown.\nTo: do not send anywhere.";
+  await f(page, "Your draft").fill(draft);
+  const download = page.waitForEvent("download");
+  await b(page, "Download email draft").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("outthedoor-draft.eml");
+  const eml = await readFile(await file.path(), "utf8");
+  expect(eml).toContain("X-Unsent: 1");
+  expect(eml).not.toMatch(/^To:|^Cc:|^Bcc:|^From:/im);
+  expect(Buffer.from(eml.split("\r\n\r\n")[1], "base64").toString().replace(/\r\n/g, "\n")).toBe(draft);
+  expect(posted.join("")).not.toMatch(/Private message|do not send|example.test|<script|read with openai/i);
+  expect(external).toEqual([]);
+});
+
+test("inbox rejects state, keeps both mail alternatives separate, and never checks a pasted message automatically", async ({ page }) => {
+  await page.goto("/");
+  await b(page, "Check a quote").click();
+  await b(page, "Email or assistant update").click();
+  await b(page, "Paste update").click();
+  const text = f(page, "Assistant update");
+  await text.fill(JSON.stringify({ ...JSON.parse(payload([change])), reviewed: true, account: "test" }));
+  await b(page, "Add to inbox").click();
+  await expect(d(page).getByRole("alert")).toBeVisible();
+  await expect(text).toHaveValue(/account/);
+  await text.fill(payload([first, first]));
+  await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("2 messages");
+  await expect(d(page)).toContainText("Same wording");
+  await expect(d(page).getByRole("article", { name: "Message 2 of 2" })).toContainText(first);
+  await b(page, "Remove message").first().click();
+  await expect(d(page)).toContainText("1 message");
+  await b(page, "Undo removal").click();
+  await expect(b(page, "Review quote")).toHaveCount(2);
+  await b(page, "Remove message").first().click();
+  await b(page, "Remove message").click();
+  await expect(d(page)).not.toContainText("PS415");
+  const raw = ["Content-type: multipart/alternative; boundary=sep", "", "--sep", "Content-Type: text/plain", "", first,
+    "--sep", "Content-Type: text/html", "", "<p>" + change + "</p>", "--sep--"].join("\r\n");
+  await choose(page, "versions.eml", raw);
+  await expect(d(page)).toContainText("two versions");
+  await expect(b(page, "Review quote")).toHaveCount(0);
+  await expectAccessible(page);
+  await b(page, "Review HTML as text").click();
+  await expect(f(page, "Dealer text")).toHaveValue(change);
+  await b(page, "Back to inbox").click();
+  await b(page, "Review plain text").click();
+  await expect(f(page, "Dealer text")).toHaveValue(first);
+});
+
+test("separate dealers can share a template and an unsent draft is never a dealer reply", async ({ page }) => {
+  await page.goto("/");
+  await b(page, "Inbox").click();
+  for (const dealer of ["north", "south"]) {
+    await choose(page, dealer + ".eml", "From: " + dealer + "@example.test\r\nSubject: Quote\r\n\r\nSame terms.");
+  }
+  await expect(d(page)).toContainText("2 messages");
+  await expect(b(page, "Review quote")).toHaveCount(2);
+  await expect(d(page)).toContainText("Same wording");
+  await expect(d(page)).not.toContainText("@");
+  await choose(page, "draft.eml", "X-Unsent: 1\r\nSubject: Vehicle quote\r\n\r\nWill you take $26,000?");
+  await expect(d(page).getByRole("alert")).toContainText("unsent draft");
+  await expect(b(page, "Review quote")).toHaveCount(2);
+  await expect(d(page)).not.toContainText("26,000");
+});
+
+test("a possible correction keeps a saved quote provisional after a reload without retaining the reply", async ({ page }) => {
+  await page.goto("/");
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.postData() ?? ""); });
+  await b(page, "Inbox").click();
+  await choose(page, "revisions.json", payload([first, "Unopened correction. " + change, waiting]));
+  await b(page, "Review quote").first().click();
+  await b(page, "Check quote").click();
+  await b(page, "Save to garage").click();
+  await f(page, "Dealer name").fill("Cumberland");
+  await f(page, "Vehicle").fill("Civic");
+  await review(page).check();
+  await b(page, "Save offer").click();
+
+  const row = page.getByRole("button", { name: /Review Cumberland/ });
+  const visit = page.getByRole("link", { name: /Dealer visit sheet/ });
+  const reminder = page.getByRole("region", { name: "Check recent replies" });
+  await expect(row).toContainText("29,500");
+  await expect(reminder).toContainText("Cumberland");
+  await expect(reminder).toContainText("PS415");
+  await expect(reminder).not.toContainText("30,500");
+  await expect(visit).toHaveCount(0);
+  await expect(b(page, "I checked the latest reply")).toHaveCount(0);
+  await b(page, "Continue reviewing").click();
+  await expect(d(page)).toContainText("Unopened correction");
+  await b(page, "Close").click();
+  await row.click();
+  await expect(d(page)).toContainText("Check recent replies");
+  await expect(visit).toHaveCount(0);
+  await b(page, "Close").click();
+
+  const link = (name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name });
+  await link("Compare").click();
+  await expect(reminder).toBeVisible();
+  await expect(b(page, "Export CSV")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Single quote sheet|Estimate payments/ })).toHaveCount(0);
+  await link("Financing").click();
+  await expect(reminder).toBeVisible();
+  const startingPoint = page.getByRole("combobox", { name: "Start with a price" });
+  await expect(startingPoint).toHaveValue("");
+  await expect(startingPoint).toBeDisabled();
+  await expect(startingPoint).toContainText("Saved price on hold");
+  await expect(startingPoint).not.toContainText(/Cumberland|29,500/);
+  await expect(f(page, "Out-the-door price")).toHaveValue("");
+  await expect(f(page, "Out-the-door price")).toBeEditable();
+  await link("Overview").click();
+  await expectAccessible(page);
+  let warned = false;
+  page.once("dialog", (event) => { warned = event.type() === "beforeunload"; return event.accept(); });
+  await page.reload();
+  expect(warned).toBe(true);
+  await expect(reminder).toContainText("The unread text wasn’t saved");
+  await expect(visit).toHaveCount(0);
+  await b(page, "Inbox").click();
+  await expect(d(page)).not.toContainText("Unopened correction");
+  await b(page, "Close").click();
+  expect(posts.join("")).not.toMatch(/checkLatest|Unopened correction|Private message|28,100|30,500/);
+  await expect(reminder).toContainText("PS415");
+  await b(page, "I checked the latest reply").click();
+  await expect(reminder).toHaveCount(0);
+  await expect(visit).toHaveCount(1);
+  const saved = await visit.getAttribute("href");
+  await page.reload();
+  await expect(visit).toHaveCount(1);
+
+  await b(page, "Inbox").click();
+  await choose(page, "new.json", payload(["Stock PS415. Unopened correction."]));
+  await expect(d(page)).toContainText("Unopened correction");
+  await b(page, "Close").click();
+  page.once("dialog", (event) => event.accept());
+  await page.goto(saved!);
+  await expect(reminder).toBeVisible();
+  await expect(b(page, "Copy quote")).toHaveCount(0);
+  await expect(b(page, "Print sheet")).toHaveCount(0);
+});
+
+test("local mail keeps withdrawn prices and picture terms out of every review path", async ({ page }) => {
+  await page.goto("/");
+  await expect(b(page, "Use my quotes")).toBeVisible();
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("dealer.example") || request.method() === "POST") outside.push(request.url());
+  });
+  await b(page, "Inbox").click();
+  const mixed = (markup: string) => ["Content-type: multipart/alternative; boundary=mail", "", "--mail",
+    "Content-Type: text/plain", "", first, "--mail", "Content-Type: text/html", "", markup, "--mail--"].join("\r\n");
+  await choose(page, "withdrawn.eml", mixed("<style>.old { text-decoration: line-through }</style>" +
+    "<div>Correction pending.</div><div class=old>" + first + "</div>"));
+  await expect(d(page)).toContainText("two versions");
+  await choose(page, "banner.eml", mixed('<img src="https://dealer.example/photo" alt="Requires financing. Add $900">' + first));
+  await expect(d(page)).toContainText("2 messages");
+  await choose(page, "control.eml", mixed(first + '<img width="1" height="1" src="https://dealer.example/track">'));
+  await expect(d(page)).toContainText("3 messages");
+  const mail = d(page).getByRole("article");
+  await expect(mail.nth(0)).toContainText("crossed out");
+  await expect(mail.nth(0)).toContainText("Correction pending");
+  await expect(mail.nth(1)).toContainText("picture");
+  await expect(d(page)).not.toContainText(/dealer\.example|Add \$900/);
+  await expect(d(page).locator("img,iframe,svg text")).toHaveCount(0);
+  for (const i of [0, 1]) {
+    await expect(mail.nth(i)).toContainText("complete");
+    await expect(mail.nth(i).getByRole("button", { name: /Review|Log|Keep/ })).toHaveCount(0);
+    await expect(mail.nth(i)).toContainText("29,500");
+  }
+  await expect(mail.nth(2).getByRole("button", { name: "Review quote" })).toBeVisible();
+  await expectAccessible(page);
+  expect(outside).toEqual([]);
+});
+
+test("a local cover with an omitted or missing worksheet stays available for reference", async ({ page }) => {
+  await page.goto("/");
+  await b(page, "Inbox").click();
+  await choose(page, "incomplete.eml", "Subject: See attached.\r\nContent-type: text/plain\r\n\r\n" + first);
+  await expect(d(page)).toContainText("No file arrived");
+  const raw = ["Content-type: multipart/mixed; boundary=sep", "", "--sep", "Content-Type: text/plain", "", first, "--sep",
+    "Content-type: text/plain", "Content-Disposition: attachment; filename=terms.txt", "", "Private $450", "--sep--"].join("\r\n");
+  await choose(page, "omitted.eml", raw);
+  await expect(d(page)).toContainText("Attachments omitted");
+  await expect(d(page)).not.toContainText(/terms\.txt|Private \$450/);
+  await b(page, "Paste reply").click();
+  await f(page, "Dealer reply").fill(first + " See attached for conditions.");
+  await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("3 messages");
+  await choose(page, "assistant.json", payload([first + " The worksheet is attached."]));
+  await expect(d(page)).toContainText("4 messages");
+  await expect(d(page).getByRole("article").filter({ hasText: "No file arrived" })).toHaveCount(3);
+  await expect(d(page).getByRole("button", { name: /Review|Keep|Log/ })).toHaveCount(0);
+  await expect(d(page)).toContainText("29,500");
+  await expectAccessible(page);
+});

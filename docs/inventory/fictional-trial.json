@@ -1,0 +1,11 @@
+{
+  "as_of": "2025-01-07T15:20:00-06:00",
+  "filters": {
+    "zip_code": "77002",
+    "radius": 25,
+    "price_limit": "31000",
+    "price_basis": "ad",
+    "required": ["Heated seats"]
+  },
+  "total_cost_usd": "0.0015"
+}

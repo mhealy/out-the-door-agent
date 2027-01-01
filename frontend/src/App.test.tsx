@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { App } from "./App";
+import { RouterProvider } from "react-router";
+import { createAppRouter } from "./App";
+import type { SearchResult } from "./components/InventoryResults";
 
-const apiBaseUrl = "http://localhost:8000";
+const apiBaseUrl = "/api";
 const purchaseId = "purchase-1";
 const exampleGoal = "Find a new 2025 or 2026 Hyundai Tucson Hybrid Limited within 40 miles of Houston under $40,000. I prefer blue and require AWD.";
 const firstCreationId = "11111111-1111-4111-8111-111111111111";
@@ -87,6 +89,20 @@ const searchResult = {
     criteria: {
       make: "Hyundai",
       model: "Tucson Hybrid",
+      condition: "new",
+      trims: ["Limited"],
+      years: [2025, 2026],
+      home_location: "Houston, TX",
+      max_distance_miles: 40,
+      max_advertised_price: "40000",
+      max_otd_price: null,
+      strict_limits: ["advertised"],
+      required_features: ["AWD"],
+      excluded_features: [],
+      preferred_exterior_colors: ["Blue"],
+      preferred_interior_colors: [],
+      excluded_exterior_colors: [],
+      excluded_interior_colors: [],
       hard_constraints: ["New", "AWD"],
       soft_preferences: ["Blue exterior"],
     },
@@ -94,7 +110,10 @@ const searchResult = {
     unresolved_ambiguities: [],
   },
   candidates,
-};
+  qualified_count: candidates.length,
+  needs_confirmation: [],
+  confirmation_count: 0,
+} satisfies SearchResult;
 
 function agentRun(vehicleId: string, dealerId: string) {
   return {
@@ -168,21 +187,30 @@ function callsTo(
   ));
 }
 
-function renderApp() {
+const routers: ReturnType<typeof createAppRouter>[] = [];
+
+async function renderApp() {
+  if (!window.location.search) window.history.replaceState({}, "", "/agent");
+  const router = createAppRouter();
+  routers.push(router);
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
       mutations: { retry: false },
     },
   });
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
-      <App />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  // The first visit to /agent loads the optional screen. Wait for that
+  // module, then use the same UI and request assertions on every route.
+  await act(() => vi.dynamicImportSettled());
 }
 
 afterEach(() => {
+  for (const router of routers.splice(0)) router.dispose();
   vi.restoreAllMocks();
   window.history.replaceState({}, "", "/");
 });
@@ -205,9 +233,9 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
 
     const startButton = screen.getByRole("button", { name: "Start buying agent" });
@@ -229,6 +257,7 @@ describe("durable purchase workspace routing", () => {
         creation_id: firstCreationId,
         goal: exampleGoal,
         vehicle_ids: ["baytown-blue", "houston-white", "katy-blue"],
+        from_search: true,
       }),
     });
     expect(callsTo(fetchMock, `${apiBaseUrl}/agent-runs`, "POST")).toHaveLength(0);
@@ -258,9 +287,9 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
@@ -309,9 +338,9 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
@@ -333,11 +362,13 @@ describe("durable purchase workspace routing", () => {
         creation_id: firstCreationId,
         goal: exampleGoal,
         vehicle_ids: ["baytown-blue", "houston-white"],
+        from_search: true,
       },
       {
         creation_id: secondCreationId,
         goal: exampleGoal,
         vehicle_ids: ["baytown-blue", "houston-white", "katy-blue"],
+        from_search: true,
       },
     ]);
     expect(randomUuid).toHaveBeenCalledTimes(2);
@@ -365,9 +396,9 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
@@ -390,7 +421,7 @@ describe("durable purchase workspace routing", () => {
   });
 
   it("uses a new creation identity when a failed attempt changes the material goal", async () => {
-    const changedGoal = `${exampleGoal} I also require a gray interior.`;
+    const changedGoal = `${exampleGoal} I prefer a gray interior.`;
     const randomUuid = vi.spyOn(globalThis.crypto, "randomUUID")
       .mockReturnValueOnce(firstCreationId)
       .mockReturnValueOnce(secondCreationId);
@@ -412,9 +443,9 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
@@ -422,6 +453,16 @@ describe("durable purchase workspace routing", () => {
     expect(await screen.findByRole("button", { name: "Retry buying agent" })).toBeEnabled();
 
     fireEvent.change(screen.getByLabelText("Purchase goal"), { target: { value: changedGoal } });
+    // A fresh identity must also come with a new shortlist. Re-selecting
+    // the same dealers isolates the goal change from a selection change.
+    expect(screen.queryByRole("button", { name: "Start buying agent" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Select Baytown Hyundai" })).toBeNull();
+    expect(callsTo(fetchMock, `${apiBaseUrl}/purchase-runs`, "POST")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Search inventory" }));
+    expect(await screen.findByText("3 qualified candidates")).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Baytown Hyundai" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Houston Hyundai" }));
     expect(screen.getByRole("button", { name: "Start buying agent" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Start buying agent" }));
 
@@ -445,7 +486,7 @@ describe("durable purchase workspace routing", () => {
       throw new Error(`Unexpected request: ${String(input)}`);
     });
 
-    renderApp();
+    await renderApp();
 
     expect(await screen.findByRole("heading", { name: "Buying agent" })).toBeVisible();
     expect(screen.getByText(exampleGoal)).toBeVisible();

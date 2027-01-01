@@ -21,7 +21,7 @@ from app.persistence.outreach import (
 )
 from app.providers.dealer_contacts import DealerContactResolver
 from app.providers.inventory import InventoryProvider
-from app.providers.messaging import MessagingProvider
+from app.providers.messaging import MessageRefused, MessagingProvider
 
 class CandidateNotFoundError(LookupError):
     """The selected normalized inventory candidate does not exist."""
@@ -52,7 +52,11 @@ class OutreachActionNotRejectableError(RuntimeError):
 
 
 class OutreachSendError(RuntimeError):
-    """The approved content could not be delivered."""
+    """No receipt is available for the approved content."""
+
+
+class OutreachDeliveryUnconfirmedError(OutreachSendError):
+    """The transport may have accepted the message. Keep the approval reserved."""
 
 
 def _vehicle_description(vehicle: VehicleListing) -> str:
@@ -171,9 +175,13 @@ class OutreachService:
                 raise ValueError("Messaging provider returned a mismatched action ID.")
         except asyncio.CancelledError:
             raise
-        except Exception as error:
+        except MessageRefused as error:
             self._repository.mark_send_failed(action_id)
             raise OutreachSendError(action_id) from error
+        except Exception as error:
+            # APPROVED (without a receipt) survives a crash the same way.
+            # Only an explicit refusal above may free a follow-up slot.
+            raise OutreachDeliveryUnconfirmedError(action_id) from error
 
         self._repository.mark_sent(action_id, receipt)
         return self._get_proposal(action_id)

@@ -50,6 +50,7 @@ from app.services.vehicle_reference import find_references
 
 _COST_QUESTIONS: dict[CostTopic, str] = {
     "deposit_basis": "What is the full price before any deposit or down payment? Please show each credit and the remaining balance separately.",
+    "added_charge": "Is the extra charge required? Please show the amount and the full cash price including every required charge.",
     "inspection": "Is the inspection required? Please show the inspection cost and include every required charge in the total.",
     "membership": "What is the itemized cash price without a membership or any other conditional discount?",
     "loyalty": "What is the itemized cash price without a loyalty discount, dealer financing or a trade?",

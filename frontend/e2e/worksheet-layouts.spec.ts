@@ -568,3 +568,23 @@ test("copy a numbered charge and confirm its printed total without retyping the 
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
 });
+
+for (const sheet of [true, false]) test("a later installed product outside the total retires the reviewed price " +
+  (sheet ? "with a repeated price" : "without any figures"), async ({ page }) => {
+  const focus = await prepare(page, itemized);
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  const added = "It’s already installed so it gets added to the total above.";
+  await paste(page, sheet ? itemized + "\nAll units have our protection package for 1895. " + added :
+    "Our trucks all come with the protection package. " + added);
+  await expect(board).not.toContainText("$30,500");
+  await expect(focus).toContainText(added);
+  await expect(focus).toContainText("Check the extra charge");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await page.reload();
+  await expect(board).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/Is the extra charge required\?/);
+  await expect(message(page)).not.toHaveValue(/1895|protection package|difference|reconcile/);
+});

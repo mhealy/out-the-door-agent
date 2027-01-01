@@ -366,14 +366,16 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const cash = exact && termsToCheck(quote, check, key, box.zip, checkZip(body, box.zip, thread.dealer).match);
   if (cash) return { kind: "clarify", ...cash };
   const focused = questionForRows(quote, check, key, box.zip, exact);
+  const added = issues.find((issue) => issue.topic === "added_charge");
   const delivery = focused && issues.every((issue) => issue.topic === "delivery");
   const checkRows = !!focused && hasBreakdown(quote) && (!quote.claimed_otd || !quote.selling_price ||
     codes.includes("unassigned") || codes.includes("source"));
   return {
     kind: "clarify", cashNeeded: codes.includes("conditional"), checkRows,
     title: codes.includes("conditional") ? "This price has conditions" : codes.includes("expired") ? "Ask for a current price"
-      : codes.includes("history") ? "Separate the latest reply" : delivery ? "Check delivery costs" : "A few details are missing",
-    reason: issues.find((item) => item.code === "conditional")?.detail || issues[0]?.detail ||
+      : codes.includes("history") ? "Separate the latest reply"
+      : added ? "Check the extra charge" : delivery ? "Check delivery costs" : "A few details are missing",
+    reason: issues.find((item) => item.code === "conditional")?.detail || added?.detail || issues[0]?.detail ||
       "Confirm the current itemized cash quote in writing.",
     question: focused ?? question,
   };

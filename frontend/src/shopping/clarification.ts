@@ -74,14 +74,14 @@ export function questionForRows(quote: Quote, check: Check, stock: string, zip: 
     questions.push(check.restrictions?.length === 1 && check.restrictions[0] === "trade"
       ? "Are both available without a trade-in?"
       : "Are both available without dealer financing, a trade or incentives?");
-  } else if (has("conditional") && (!topic || topic === "tax")) {
+  } else if (has("conditional") && (!topic || topic === "tax" || topic === "added_charge")) {
     questions.push("What is the cash total without dealer financing, a trade-in or special incentives?");
   } else if (has("terms") && !has("conditional")) {
     questions.push("Can I pay this price in cash without dealer financing, a trade-in or special eligibility?");
   }
   if (has("credit")) questions.push("Which discounts are already in the selling price and which come off separately?");
   const products = has("addons") && (!topic || topic === "delivery");
-  if (!has("tax_calculation") && topic !== "tax" &&
+  if (!has("tax_calculation") && topic !== "tax" && topic !== "added_charge" &&
     (has("partial_total") && topic !== "delivery" || has("total") || has("government") || has("dealer"))) {
     questions.push(products
       ? "Are any required products, fees, taxes or registration costs extra?"

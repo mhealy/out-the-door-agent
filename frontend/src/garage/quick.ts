@@ -82,6 +82,7 @@ export function withDeposit(reply: string) {
 
 type Topic = Check["issues"][number]["topic"];
 export const costQuestion: Record<NonNullable<Topic>, string> = {
+  added_charge: "Is the extra charge required? Please itemize it and include every required cost and tax in the cash total.",
   delivery: "Is delivery required? Please show freight and the full cash totals for pickup and delivery.",
   deposit_basis: "Please show the total before any deposit or down payment, then each credit and the balance due.",
   inspection: "Is the inspection required? Please include its cost and show any charges due later.",

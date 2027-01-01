@@ -14,6 +14,7 @@ from app.services.quote_context import (
     PRINTED_TOTAL,
 )
 from app.services.quote_excerpts import DealerText
+from app.services.quote_products import PRODUCT
 from app.services.quote_tax import (
     TAX_LABEL,
     TAX_RATE,
@@ -187,6 +188,42 @@ _DEFERRED = re.compile(
     rf"(?:required|mandatory) (?:{_AMOUNT} )?(?:[\w-]+ ){{1,5}}(?:is |are )?not included)\b",
     re.IGNORECASE,
 )
+# "It's already installed so it gets added to the total above" can be
+# a second sentence or a later reply with no item name or dollar amount.
+# Require a reference to the quoted total, not the pre-tax selling price.
+_ADDED = re.compile(
+    r"(?:\b(?:(?:gets?|(?:will|must|has to|have to) be) added to|on top of)|"
+    r"'ll be added to|(?:\b(?:we|i|will|must|have to)|'ll) add "
+    rf"(?:(?:{_AMOUNT}|[\w-]{{1,24}}) ){{1,7}}to)"
+    r" (?:(?:the|this|that|your|our) )?(?:(?:quoted|printed|stated|above|written) )?"
+    rf"(?:cash )?(?:{OTD_LABEL}|total|price|quote|figure)\b"
+    r"(?! (?:tracker|match|request|savings|discount|credit|rebate)\b)",
+    re.IGNORECASE,
+)
+# A separate product sentence can omit both the amount and the word
+# "total". Require an explicit exclusion or cost statement about it.
+_ADDED_ITEM = rf"(?:{PRODUCT}|package|protection|dealer[ -]installed products?)"
+_PRODUCT_EXTRA = re.compile(
+    rf"\b(?:(?:{_ADDED_ITEM}|it|they)"
+    r"(?:(?: is| are)(?: not|n't) optional and)?"
+    rf"(?:(?: (?:will )?costs?(?: {_AMOUNT})?| is| are|'s|'ll cost) extra"
+    r"(?=[.,;!?]|$| (?:at|upon|for|if|on|when|and|or|per|to|due|cost|charge)\b)|"
+    r" (?:will be|gets?) added (?:on top|(?:at|on|upon) (?:signing|delivery|pickup)))|"
+    rf"(?P<basis>{_FIGURES}|{OTD_LABEL}) (?:above )?(?:is before|excludes?|does(?: not|n't) include) "
+    rf"(?:(?:the|our) )?(?:required |mandatory )?{_ADDED_ITEM})\b",
+    re.IGNORECASE,
+)
+_NO_ADDITION = re.compile(
+    r"\b(?:nothing(?: else)?|no one|no (?:extra |other |additional |dealer )?"
+    r"(?:charges?|fees?|products?|(?:protection )?packages?|costs?|add[ -]?ons?)) $",
+    re.IGNORECASE,
+)
+_BY_REQUEST = re.compile(
+    r"^,? (?:(?:only )?if (?:requested|selected|you (?:choose|request|select) (?:it|them))|"
+    r"for free|at no (?:extra )?(?:cost|charge))"
+    r"(?=[.!?;]|$)",
+    re.IGNORECASE,
+)
 _EXTRA = re.compile(
     rf"\b(?:(?:non[ -](?:negotiable|optional)|mandatory|required) (?:{_AMOUNT} )?(?:[\w-]+ ){{0,4}}"
     r"(?:surcharge|in addition to|will be added)|"
@@ -357,6 +394,8 @@ def coverage_questions(
         _DEFERRED,
         _TAX_CAVEAT,
         _QUALIFIED_TAX,
+        _ADDED,
+        _PRODUCT_EXTRA,
         _EXTRA,
         _ESTIMATE,
         _RECURRING,
@@ -396,6 +435,21 @@ def coverage_questions(
                 source.normal[max(0, match.start() - 52) : match.start()]
             ):
                 continue
+            if (
+                pattern is _PRODUCT_EXTRA
+                and match["basis"]
+                and _COMPONENT.search(
+                    source.normal[max(0, match.start() - 32) : match.end("basis") + 1]
+                )
+            ):
+                continue
+            if pattern in {_ADDED, _PRODUCT_EXTRA} and (
+                _NO_ADDITION.search(
+                    source.normal[max(0, match.start() - 52) : match.start()]
+                )
+                or _BY_REQUEST.match(source.normal[match.end() : match.end() + 64])
+            ):
+                continue
             if _DENIAL.search(prefix):
                 continue
             if pattern is _MISSING and _COMPONENT.search(prefix):
@@ -427,5 +481,10 @@ def coverage_questions(
                 topic = "delivery"
                 if pattern is not _ESTIMATE:
                     detail = "Delivery or freight may cost extra. Confirm the full price before comparing."
+            elif pattern in {_LATER, _ADDED, _PRODUCT_EXTRA} or (
+                pattern is _DEFERRED and match[0].lower().endswith("added to")
+            ):
+                detail = "A charge may be added to the written total. Confirm the full price before comparing."
+                topic = "added_charge"
             yield detail, source.excerpt(match), topic, pattern is _ESTIMATE
             break

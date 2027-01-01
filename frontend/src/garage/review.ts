@@ -9,7 +9,7 @@ const signed = z.nullable(z.string().check(z.regex(/^-?\d{1,12}(?:\.\d{1,2})?$/)
 const issue = z.object({
   input: z.nullish(z.literal("expires_on")),
   code: z.string(), detail: z.string(), request: z.nullable(z.string()), excerpts: z.optional(z.array(z.string())),
-  topic: z.nullish(z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
+  topic: z.nullish(z.enum(["tax", "delivery", "added_charge", "trade_basis", "recurring", "percentage",
     "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender", "optional_products", "prior_price", "quote_source", "linked_price", "waiver"])),
 });
 const excerpt = z.string().check(z.minLength(1), z.maxLength(220));

@@ -135,6 +135,7 @@ class CompareRequest(BuyerModel):
 CostTopic = Literal[
     "tax",
     "delivery",
+    "added_charge",
     "trade_basis",
     "recurring",
     "percentage",

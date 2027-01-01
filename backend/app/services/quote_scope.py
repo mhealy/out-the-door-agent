@@ -85,6 +85,13 @@ _REQUIREMENT = (
     r"subject to|pending|awaiting|depends? (?:on|upon)|needs?|requires?|awaits?))"
 )
 _REQUEST = r"(?:approve|sign off on)"
+_IF_APPROVED = (
+    rf"if (?:approved(?: by {_APPROVER})?|{_APPROVER} (?:approves?|signs? off))"
+)
+_QUOTED_TOTAL = (
+    rf"(?:\$? *{DOLLAR_NUMBER} (?:cash |total )?{OTD_LABEL}|"
+    rf"{OTD_LABEL} *(?:[:=]|is)? *\$? *{DOLLAR_NUMBER})"
+)
 _MANAGER_REVIEW = re.compile(
     rf"\b(?:{_TERMS} {_REQUIREMENT} {_PERMISSION}|"
     rf"{_APPROVER} (?:still )?(?:needs? to|must|has to|will have to|has yet to) (?:still )?"
@@ -92,7 +99,10 @@ _MANAGER_REVIEW = re.compile(
     rf"(?:we|i) (?:still )?need (?:{_APPROVER} to {_REQUEST} {_PRICE_TERMS}|"
     rf"{_PERMISSION} before (?:we|i) can (?:confirm|offer) {_PRICE_TERMS})|"
     rf"{_TERMS} (?:will stand |stands? |is valid )?if {_APPROVER} (?:approves?|signs? off)|"
-    rf"if approved by {_APPROVER},? (?:this is |that's |we can do ){_PRICE_TERMS})\b",
+    rf"{_IF_APPROVED},? (?:this is |that's |(?:we|i) can (?:do|offer) )"
+    rf"(?:{_PRICE_TERMS}|{_QUOTED_TOTAL}|\$ *{DOLLAR_NUMBER})|"
+    # The period in "OTD. If approved, your bank..." ends the price.
+    rf"{_QUOTED_TOTAL}(?<!\.)(?: (?:on|for) {IDENTIFIER})?,? {_IF_APPROVED})\b",
     re.IGNORECASE,
 )
 _PENDING = re.compile(

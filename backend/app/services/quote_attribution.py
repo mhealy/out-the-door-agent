@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from app.domain.buyer import Issue
 from app.services.quote_arithmetic import named_chat_turn
-from app.services.quote_context import PRINTED_TOTAL
+from app.services.quote_context import OTD_LABEL, PRINTED_TOTAL
 from app.services.quote_excerpts import DealerText, excerpt_at
 from app.services.quote_labels import COST_LABEL
 from app.services.quote_products import CANCELLED, LABEL
@@ -25,8 +25,12 @@ _CAR = r"(?:car|vehicle|truck|suv|unit|one)"
 _OTHER = (
     rf"(?:(?:(?:the|a) )?(?:other|different|similar|old|previous|first)|another) {_CAR}"
 )
-_SELLER = r"(?:(?:another|other|different) (?:dealer|store)|competitor)"
+_SELLER = r"(?:(?:another|other|different) (?:dealer(?:ship)?|store)|competitor)"
 _BUYER = r"(?:buyer|customer|you|me)"
+_BUYER_BID = (
+    r"(?:(?:buyer|customer) (?:asked for|requested|offered|proposed)|"
+    r"(?:you|buyer|customer) said (?:you|they)(?: could| would|'d) (?:do|pay|offer))"
+)
 _OFFER = rf"(?:{_EARLIER}|{_DECLINED}) (?:cash |written |dealer )?{_SHEET}"
 _PROPOSAL = r"(?:(?:buyer|customer)(?:'s)?|your) (?:request|offer|bid|proposal|counter[ -]?offer)"
 # Match only complete headings. The raw line break matters when a buyer
@@ -56,7 +60,11 @@ _ROW = (
 )
 _JOIN = r"(?: (?:was|is|of|at|for|would be|comes to))? *(?:[?:=-] *)?"
 _NUMBER = r"\$? *\d[\d,]{0,11}(?:\.\d\d?)?"
-_PRICE = rf"(?:{_ROW}{_JOIN}{_NUMBER}|(?=\$){_NUMBER}|no dealer fees\b)"
+_NAMED_PRICE = (
+    rf"(?:{_ROW}{_JOIN}{_NUMBER}|no dealer fees\b|"
+    rf"{_NUMBER} (?:cash |total )?{OTD_LABEL}\b)"
+)
+_PRICE = rf"(?:{_NAMED_PRICE}|(?=\$){_NUMBER})"
 # Allow intervening words *within* a single buyer turn, never another
 # speaker, a quoted question followed by its answer, or another line.
 _TURN = re.compile(
@@ -66,17 +74,19 @@ _TURN = re.compile(
     re.IGNORECASE,
 )
 _FROM = re.compile(
-    rf"\b(?P<buyer>{_BUYER}(?: (?:wrote|said))?: *(?:(?:can we do|please match) )?|"
+    rf"\b(?P<buyer>(?:{_BUYER}(?: (?:wrote|said))?: *(?:(?:can we do|please match) )?|"
     rf"{_PROPOSAL}(?: was| is)? *[:=-]? *|your (?:requested|proposed|target) |"
-    r"you (?:asked for|requested|offered|proposed) (?:an? )?)"
-    rf"{_PRICE}|"
+    rf"you (?:asked for|requested|offered|proposed) (?:an? )?){_PRICE}|"
+    # A reported bid needs a price label. "Customer offered $225" on
+    # its own cannot discredit a separate, independently printed doc fee.
+    rf"{_BUYER_BID} (?:an? )?{_NAMED_PRICE})|"
     rf"\b(?P<other>{_OTHER}(?:'s)?(?: has (?:a|an)|[, :-]+| )|"
     rf"{_SELLER}(?:'s| (?:quoted|offered|can do)(?: an?)?)?[ :,-]+) *{_PRICE}|"
     rf"\b(?P<past>{_EARLIER} |(?<!\()previously (?:quoted )?|"
     rf"{_DECLINED} (?:(?:an?|the) )?(?:request for an? )?|"
     rf"{_OFFER}(?: included an? | *[:=-] *)|"
-    rf"(?:as of )?(?:{_DATE}|last time),? (?:(?:we|i) quoted (?:you )?(?:an? )?)?|"
-    r"(?:we|i) (?:used to offer|never agreed to|(?:could not|couldn't|can't|cannot) do) (?:the |an? )?)"
+    rf"(?:as of )?(?:{_DATE}|last time),? (?:(?:we|i) (?:quoted|offered|could do) (?:you )?(?:an? )?)?|"
+    r"(?:we|i) (?:used to (?:offer|do)|never agreed to|(?:could not|couldn't|can't|cannot) do) (?:the |an? )?)"
     rf"{_PRICE}",
     re.IGNORECASE,
 )

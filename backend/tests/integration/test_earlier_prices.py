@@ -42,6 +42,8 @@ BUYER = [
     "Your target {}",
     "Your requested {}",
     "You asked for a {}",
+    "The customer proposed a {}",
+    "Buyer requested an {}",
     "Customer counteroffer: {}",
     "Buyer said:\n{}",
     "[11:40 AM] You: {}",
@@ -92,6 +94,32 @@ def held(source, cue):
             excerpt in source and excerpt in draft.fine_print and len(excerpt) <= 220
             for excerpt in issue.excerpts
         )
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "Buyer asked for",
+        "You requested",
+        "The customer offered",
+        "Another dealer quoted",
+        "Another dealership offered",
+        "You said you could do",
+        "The customer said they'd pay",
+        "Yesterday I could do",
+        "Last week we offered",
+        "We used to do",
+        "I can't do",
+        "We never agreed to",
+    ],
+)
+@pytest.mark.parametrize(
+    "price", ["$30,500 out the door", "30,500 out the door", "30500 OTD"]
+)
+def test_an_amount_first_total_from_someone_else_cannot_be_used_in_a_correction(
+    lead, price
+):
+    held(BASE.replace(TOTAL, f"{lead} {price} on QT-17."), lead)
 
 
 @pytest.mark.parametrize("label", [SALE, TOTAL, FEE])
@@ -147,6 +175,11 @@ def test_watch_the_heading_and_the_answer_after_the_worksheet(source, cue):
         "You: What about the other vehicle?\nSales: It has leather.",
         "You asked for a full breakdown. Here it is.",
         "You asked for a price. Here is the offer.",
+        "The customer asked for the out the door price. Here it is.",
+        "Another buyer offered to come at 3 tomorrow.",
+        "We cannot do 30500 miles of free servicing.",
+        "I said I could do it yesterday, and here is my price.",
+        "Yesterday we offered to help sell your old motorcycle.",
         "A different dealer offered a free wash.",
         "Another dealer's phone number is in the booklet.",
         "My manager declined your request for a free warranty.",

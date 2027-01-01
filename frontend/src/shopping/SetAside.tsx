@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Listing, Plan } from "../garage/model";
+import { ReviewTerms } from "../garage/QuoteReview";
 import { Alert, Modal, money } from "../garage/ui";
 import { SavedTerms } from "./PriceNotices";
 import { Original } from "./ReplyEvidence";
@@ -48,10 +49,12 @@ export function SetAside({ plan, thread, car, mail, reading, save, close }: Prop
         {mail.subject && <b>{mail.subject}</b>}
       </div>
       <Original mail={mail}/>
-      <p>Setting this reply aside can put the saved price back in Compare. If the dealer changed the offer, go back to review the new terms.</p>
+      {confirm && <ReviewTerms source={reading?.quote.source ?? mail.body} check={reading?.check}/>}
+      {confirm && <p>Setting this reply aside can put the saved price back in Compare. Leave this reply open if the offer changed or you’re unsure.</p>}
       {confirm && <label className="check-field">
         <input type="checkbox" checked={verified} disabled={busy || stale} onChange={(e) => verify(e.target.checked)}/>
-        <span>I checked the latest written terms for the offer or offers I’m keeping.</span>
+        <span>I verified that the saved price, availability and conditions still apply to {others.length
+          ? "each offer I’m keeping" : thread.reference}.</span>
       </label>}
       {stale && <Alert>The conversation changed. Go back and check the latest reply.</Alert>}
       {error && <Alert>{error}</Alert>}

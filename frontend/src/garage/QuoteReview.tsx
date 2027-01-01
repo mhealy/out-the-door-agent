@@ -4,6 +4,7 @@ import type { Check } from "./api";
 import type { Quote } from "./model";
 import { focusNode, type Proof, QuoteFigures, WrittenSource } from "./QuoteFigures";
 import { anchors } from "./source";
+import { citedTerms, supportingText } from "./reviewTerms";
 import { money } from "./ui";
 import { WrittenRows } from "./WrittenRows";
 
@@ -12,6 +13,32 @@ export function Excerpts({ excerpts }: { excerpts?: string[] }) {
   return <div className="clause-excerpts">
     {excerpts.map((text) => <blockquote key={text}><span className="sr-only">Dealer text </span>“{text}”</blockquote>)}
   </div>;
+}
+
+export function ReviewTerms({ source, check }: { source: string; check?: Check }) {
+  const id = useId();
+  const warnings = citedTerms(source, check?.issues);
+  const lines = warnings.length ? [] : supportingText(source);
+  if (!warnings.length && !lines.length) return null;
+  const more = lines.slice(5);
+  return <section aria-labelledby={id} className="review-terms">
+    <h3 id={id}>Check the dealer’s terms</h3>
+    {warnings.length ? <>
+      <p>The price check flagged these words. Verify them against the original before relying on the offer.</p>
+      <Excerpts excerpts={warnings}/>
+    </> : <>
+      <p>Check availability, deadlines and conditions. The reader can miss them even when the figures add up.</p>
+      <div className="clause-excerpts other-terms">
+        {lines.slice(0, 5).map((line) => <blockquote key={line}>{line}</blockquote>)}
+      </div>
+      {!!more.length && <details>
+        <summary>Show {more.length} more {more.length === 1 ? "line" : "lines"}</summary>
+        <div className="clause-excerpts other-terms">
+          {more.map((line) => <blockquote key={line}>{line}</blockquote>)}
+        </div>
+      </details>}
+    </>}
+  </section>;
 }
 
 export function DealerRequests({ check }: { check: Check }) {

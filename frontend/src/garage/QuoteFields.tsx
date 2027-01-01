@@ -1,5 +1,6 @@
 import { MinusCircle, Plus } from "lucide-react";
 import { chargeLabels, termsLabels, type Charge, type Quote } from "./model";
+import { ReviewTerms } from "./QuoteReview";
 import { MoneyField } from "./ui";
 
 export function ReviewField({ reviewed, onChange, fresh }: { reviewed: boolean; fresh?: boolean; onChange: (value: boolean) => void }) {
@@ -69,6 +70,7 @@ export function QuoteFields({ quote, change, review = true, fresh }: {
           onChange={(event) => change({ expires_on: event.target.value || null })} />
       </label>
     </div>
+    {review && <ReviewTerms source={quote.source}/>}
     {review && <ReviewField fresh={fresh} reviewed={quote.reviewed} onChange={(reviewed) => change({ reviewed })}/>}
   </div>;
 }

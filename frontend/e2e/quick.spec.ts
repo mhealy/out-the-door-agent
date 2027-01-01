@@ -38,6 +38,8 @@ test("finish a saved review against the source without editing or repeating the 
   await expect(dialog(page)).toContainText("SS-345");
   await expect(dialog(page)).toContainText("Written source");
   await expect(dialog(page)).toContainText("Your cash OTD is $27,125.");
+  await expect(dialog(page).getByRole("region", { name: "Check the dealer’s terms" }))
+    .toContainText("No financing or trade-in required.");
   const confirm = button(page, "Confirm review");
   await expect(checkbox).not.toBeChecked();
   await expect(confirm).toBeDisabled();
@@ -449,4 +451,30 @@ test("returning to a quick scan preserves the photo and rechecks a corrected num
     expect(post.length).toBeLessThan(2000);
     expect(post).not.toMatch(/test-dealer|image\/jpeg|base64/);
   }
+});
+
+test("an unchecked save keeps the withdrawal in view at confirmation and when editing an offer", async ({ page }) => {
+  const line = "The car was put on hold for another customer this morning.";
+  await open(page);
+  await field(page, "Dealer text").fill(quote + "\n" + line);
+  await button(page, "Check quote").click();
+  await button(page, "Save to garage").click();
+  const warning = dialog(page).getByRole("region", { name: "Check the dealer’s terms" });
+  await expect(warning.locator("blockquote")).toContainText([line]);
+  await expect(warning).not.toContainText("$27,125");
+  await field(page, "Dealer name").fill("Foundry Motors");
+  await field(page, "Vehicle").fill("Civic Sport");
+  await button(page, "Save offer").click();
+  const row = page.getByRole("button", { name: /Review Foundry/ });
+  await row.click();
+  await expect(button(page, "Review and confirm")).toHaveCount(0);
+  await button(page, "Edit offer").click();
+  await expect(warning.locator("blockquote")).toContainText([line]);
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button(page, "Save changes").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await row.click();
+  await expect(dialog(page).locator(".issues")).toContainText(line);
+  await expect(page.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
 });

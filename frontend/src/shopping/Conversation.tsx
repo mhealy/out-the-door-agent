@@ -14,6 +14,7 @@ import type { Plan } from "../garage/model";
 import { onDemand } from "../garage/onDemand";
 import type { FileBatch } from "./documents";
 import { ReviewIssues } from "../garage/QuoteReview";
+import { citedTerms } from "../garage/reviewTerms";
 import { WrittenRows } from "../garage/WrittenRows";
 import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
@@ -142,8 +143,11 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
   const change = ready ? priceChange(plan, thread, reading) : null;
   const reason = result.kind === "clarify" ? reading.check.issues.find((issue) =>
     issue.detail === result.reason && (issue.code === "price_conflict" || issue.code === "tax_registration" || mail.fileReview?.text)) : undefined;
-  const excerpt = result.timing?.excerpt || reason?.excerpts?.find((text) =>
-    text.trim() && reading.quote.source.includes(text));
+  const excerpts = citedTerms(reading.quote.source, [
+    { excerpts: result.timing?.excerpt ? [result.timing.excerpt] : reason?.excerpts },
+    ...reading.check.issues.filter((issue) =>
+      ["unconfirmed", "conditional", "expired", "validity", "partial_total"].includes(issue.code)),
+  ]);
   const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
     ["history", "unconfirmed", "identity", "currency"].includes(i.code));
   return <div className={"mail-focus stack " + (ready ? "is-ready" : "is-held")}>
@@ -166,7 +170,10 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
           {" "}than this dealer’s previous {money(change.prior)} cash quote.</>}</p>}
       {reason?.code === "tax_registration" && <p><b>Registration ZIP {mailbox(plan).zip}</b></p>}
       <p>{result.reason}</p>
-      {excerpt && <blockquote className="quote-text">{excerpt}</blockquote>}
+      {excerpts.map((line) => <blockquote className="quote-text" key={line}>{line}</blockquote>)}
+      {result.kind === "hold" && reading.check.issues.some((item) =>
+        item.code === "unconfirmed" && item.detail === result.reason) &&
+        <p>Leave this reply open while you wait for a current offer. Use <b>Add reply</b> when it arrives.</p>}
     </div>
     {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
     {result.top && <MailText label="Top reply to check">{result.top}</MailText>}

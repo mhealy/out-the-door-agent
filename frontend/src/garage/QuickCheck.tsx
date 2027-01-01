@@ -244,7 +244,7 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
           </footer>
         </>}
         {revision > 0 && <div hidden={stage !== "save"} key={revision}>
-          <QuickSave keepReply={() => record(true)} replyTo={replyTo} item={item} order={order?.inputs} original={original} plans={plans} mailDate={incoming?.mailDate}
+          <QuickSave check={report} keepReply={() => record(true)} replyTo={replyTo} item={item} order={order?.inputs} original={original} plans={plans} mailDate={incoming?.mailDate}
             back={() => go("result")} commit={commit} setBusy={setBusy}/>
         </div>}
       </Modal>

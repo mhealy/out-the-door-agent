@@ -151,6 +151,10 @@ html:has(dialog.modal[open]) { overflow: hidden; }
   border-left: 3px solid #e6b463; background: #fffdfa; border-radius: 0 7px 7px 0;
   padding: 9px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.review-terms { min-width: 0; }
+.review-terms > p { color: #405952; margin-block: 5px 10px; font-size: 14px; line-height: 1.55; }
+.review-terms summary { font-size: 14px; font-weight: 650; cursor: pointer; padding-block: 10px; }
+.review-terms .other-terms blockquote { background: #f3f7f6; border-color: #87aaa1; color: #27483e; }
 .figure-list { display: grid; font-size: 14.5px; }
 .figure-list > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-block: 10px; border-bottom: 1px solid #e9eeeb; }
 .figure-list > div:first-child { padding-top: 0; }

@@ -14,6 +14,8 @@ import { carryVisit, orderStarted, sessionFor, updateVisits, type OrderInputs } 
 import { activeOption, canPairQuotes, replacementCue } from "./paymentOptions";
 import { keepBothPrices } from "./paymentEdits";
 import { PaymentChoice, type PairChoice } from "./PaymentChoice";
+import type { Check } from "./review";
+import { ReviewTerms } from "./QuoteReview";
 import { ReviewField } from "./QuoteFields";
 import { RevisionPreview } from "./RevisionPreview";
 import { Alert, dateTimeText, money } from "./ui";
@@ -21,6 +23,7 @@ import { referenceKey, vinWarning } from "./vehicleReference";
 
 type Props = {
   item: Listing;
+  check?: Check;
   order?: OrderInputs;
   replyTo?: ReplyTarget;
   keepReply: () => void;
@@ -63,7 +66,7 @@ function QuoteChoice({ saved, incoming, mailDate, value, change, fresh }: {
   </fieldset>;
 }
 
-export function QuickSave({ item, original, plans, back, commit, setBusy, order, replyTo, mailDate, keepReply }: Props) {
+export function QuickSave({ item, check, original, plans, back, commit, setBusy, order, replyTo, mailDate, keepReply }: Props) {
   const [visits, setVisits] = useVisits();
   // Keep an immutable snapshot for optimistic concurrency. A different tab
   // changing this purchase must never change which version the buyer saw.
@@ -181,6 +184,7 @@ export function QuickSave({ item, original, plans, back, commit, setBusy, order,
         {replyTo && !!price.amount && !linked && plan.id === original.id && !prior && <p className="example-note">
           This price or vehicle ID does not match the chosen offer. Check the original. No reminder will close automatically.
         </p>}
+        {quote && !adOnly(item) && <ReviewTerms source={quote.source} check={check}/>}
         {prior ? <>
           <div className="quick-target">
             <h3 ref={target} tabIndex={-1}>Updating {prior.dealer}</h3>

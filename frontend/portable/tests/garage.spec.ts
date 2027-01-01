@@ -821,3 +821,25 @@ for (const kind of ["same", "different", "omit"] as const)
     await restoredTax(page, true, kind);
     await verify();
   });
+
+test("the standalone save decision cites unapproved numbers before review", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  const warning = "Heads up, the sales desk hasn’t approved these numbers yet.";
+  await field("Dealer text").fill(quote + "\n" + warning);
+  await button("Check quote").click();
+  await button("Save to garage").click();
+  const terms = dialog.getByRole("region", { name: "Check the dealer’s terms" });
+  await expect(terms.locator("blockquote")).toContainText([warning]);
+  await expect(terms).not.toContainText("$27,125");
+  await expect(dialog.getByRole("checkbox", { name: /I reviewed/ })).not.toBeChecked();
+  await field("Dealer name").fill("Cedar");
+  await field("Vehicle").fill("Blue Civic");
+  await dialog.getByRole("checkbox", { name: /I reviewed/ }).check();
+  await button("Save offer").click();
+  await page.getByRole("button", { name: /Review Cedar/ }).click();
+  await expect(dialog.locator(".issues")).toContainText(warning);
+  await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await verify();
+});

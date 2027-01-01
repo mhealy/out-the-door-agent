@@ -1847,3 +1847,61 @@ test("a repeated vehicle price never turns the fee subtotal into a second final 
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
   await expect(page.locator(".mail-comparison")).not.toContainText("$31,000");
 });
+
+const reviewable = [
+  "Stock QT-17. Registration ZIP 85004.",
+  "Selling price $28,320", "Doc fee $225", "Sales tax $1,770", "Title and registration $185",
+  "Out the door $30,500", "No required add-ons.", "No dealer financing or trade-in required.",
+  "Valid through January 8, 2097.",
+].join("\n");
+
+for (const [label, sentence] of [
+  ["approval", "Heads up, the sales desk hasn’t approved these numbers yet."],
+  ["reservation", "The car was put on hold for another customer this morning."],
+  ["deadline", "This offer is void if not signed by 12/19/2026."],
+  ["sale", "A young couple bought QT-17 this morning."],
+  ["financed deals", "This price is only for financed deals."],
+]) test("the decisive sentence is visible before keeping the original price — " + label, async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await paste(page, reviewable);
+  await review(page);
+  const text = label === "financed deals" ? reviewable.replace("No dealer financing or trade-in required.", "") : reviewable;
+  await paste(page, text + "\n" + sentence);
+  const card = page.locator(".mail-focus");
+  await expect(card.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(card.locator("blockquote:visible").filter({ hasText: sentence })).toHaveCount(1);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await click(page, "Keep current terms");
+  const box = dialog(page).getByRole("checkbox");
+  await expect(box).not.toBeChecked();
+  await expect(box).toHaveAccessibleName(/saved price, availability and conditions still apply/);
+  await expect(dialog(page)).toContainText("Leave this reply open");
+  const citation = dialog(page).getByRole("region", { name: "Check the dealer’s terms" })
+    .locator("blockquote").filter({ hasText: sentence });
+  await expect(citation).toBeVisible();
+  await expect(citation).not.toContainText("$28,320");
+  await expect(citation.locator("xpath=following::input[@type='checkbox']")).toHaveCount(1);
+  await expect(dialog(page).getByRole("button", { name: "No change to the offer" })).toBeDisabled();
+  await expectAccessible(page);
+  await click(page, "Back");
+  await page.reload();
+  await expect(page.locator(".mail-focus blockquote:visible").filter({ hasText: sentence })).toHaveCount(1);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+});
+
+test("a balanced sheet separates extra dealer language before the price checkbox", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  const sentence = "The ski rack stays with the owner.";
+  await paste(page, reviewable + " " + sentence);
+  await click(page, "Review price");
+  const terms = dialog(page).getByRole("region", { name: "Check the dealer’s terms" });
+  await expect(terms.locator("blockquote").filter({ hasText: sentence })).toBeVisible();
+  await expect(terms).not.toContainText("$28,320");
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+  await expectAccessible(page);
+  await click(page, "Close");
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+});

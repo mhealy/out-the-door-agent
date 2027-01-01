@@ -5,7 +5,7 @@ import type { Plan, Quote } from "../garage/model";
 import { ConfirmPrinted } from "../garage/ConfirmPrinted";
 import { printedChoice } from "../garage/printedChoice";
 import { QuoteFields } from "../garage/QuoteFields";
-import { QuoteBreakdown, ReviewIssues } from "../garage/QuoteReview";
+import { QuoteBreakdown, ReviewIssues, ReviewTerms } from "../garage/QuoteReview";
 import { Alert, Modal, money } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import type { Save } from "./connector";
@@ -102,6 +102,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
     }}>
       {heading}
       <p className="hint">Use only figures and terms the dealer confirmed. The original reply stays unchanged. Edits are saved only when added to Compare.</p>
+      {!issues && <ReviewTerms source={original.quote.source} check={original.check}/>}
       <details className="mail-proof" open>
         <summary>Original text being checked</summary>
         <MailText label="Price evidence">{original.quote.source}</MailText>
@@ -134,6 +135,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
       {dirty && <p className="hint">Edited by you · These figures were checked against the original reply.</p>}
       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
+      <ReviewTerms source={reading.quote.source} check={reading.check}/>
       <label className="check-field">
         <input type="checkbox" checked={checked} disabled={busy || stale} onChange={(e) => confirm(e.target.checked)}/>
         {reading.confirmation ? <span>I checked that the dealer confirmed this same worksheet for this car and ZIP.

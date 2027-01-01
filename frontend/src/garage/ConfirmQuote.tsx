@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import type { Listing } from "./model";
 import type { Check as QuoteCheck } from "./review";
-import { QuoteBreakdown } from "./QuoteReview";
+import { QuoteBreakdown, ReviewTerms } from "./QuoteReview";
 import { ReviewField } from "./QuoteFields";
 import { Alert } from "./ui";
 
@@ -29,6 +29,7 @@ export function ConfirmQuote({ item, check, busy, error, back, confirm, temporar
         <p>Check the vehicle, fees and financing condition against the written quote. The comparison assumes you use the dealer’s lender. It won’t establish loan eligibility or enter cash rankings.</p>
       </div> : <p>Check these figures against the original quote. Make sure the cash price applies to you, for the right car and registration address.</p>}
       <QuoteBreakdown quote={quote} check={check} revision={null}/>
+      <ReviewTerms source={quote.source} check={check}/>
       <fieldset disabled={busy}>
         <ReviewField reviewed={reviewed} onChange={setReviewed}/>
       </fieldset>

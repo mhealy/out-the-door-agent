@@ -71,7 +71,16 @@ _ITEM = re.compile(
     r"(?:(?:az|arizona) vlt|(?:ca|california) (?:vlf|tif)|"
     r"dealer (?:processing|conveyance|documentation)|electronic filing|dmv processing)"
 )
-_LIST = {"msrp", "m.s.r.p.", "list price", "sticker price", "retail list price"}
+_LIST = {
+    "msrp",
+    "m.s.r.p",
+    "m.s.r.p.",
+    "m. s. r. p.",
+    "m. s. r. p",
+    "list price",
+    "sticker price",
+    "retail list price",
+}
 _DISCOUNT = re.compile(
     r"(?:less:? )?(?:(?:dealer |store |internet |online |manufacturer |factory )?(?:discount|savings|rebate)|"
     r"(?:retail |manufacturer )?(?:customer |bonus )cash)"
@@ -461,6 +470,18 @@ def _sum_items(rows: list[WrittenLine]) -> Decimal | None:
     return running
 
 
+def _right_cell(text: str, start: int = 0) -> re.Match[str] | None:
+    """A trailing accounting minus is meaningful on a discount row only."""
+    if not text.endswith(("-", "−")):
+        return _RIGHT.fullmatch(text, start)
+    match = _RIGHT.fullmatch(text[:-1].rstrip(" \t"), start)
+    if match and not match["sign"] and not match["close"]:
+        label = " ".join(match["label"].casefold().split())
+        if _DISCOUNT.fullmatch(label):
+            return match
+    return None
+
+
 def _physical_rows(source: str):
     """Preserve the exact span when a PDF puts an amount beneath its label."""
     physical = source.split("\n")
@@ -478,7 +499,7 @@ def _physical_rows(source: str):
             after < len(physical)
             and len(text) <= 120
             and re.match(r"^(?:[1-9]\d?[.)]\s+)?[A-Za-z]", text)
-            and not _RIGHT.fullmatch(text)
+            and not _right_cell(text)
             and _ISOLATED.fullmatch(physical[after].strip())
         ):
             index = after + 1
@@ -519,7 +540,7 @@ def _reference_row(source: str, line_start: int, text: str) -> WorksheetRow | No
     numbered = _NUMBERED.match(text)
     offset = numbered.end() if numbered else 0
     body = text.removesuffix(".")
-    match = _RIGHT.fullmatch(body, offset) or _LEFT.fullmatch(body, offset)
+    match = _right_cell(body, offset) or _LEFT.fullmatch(body, offset)
     if not match or bool(match["close"]) != (match["sign"] == "("):
         return None
     label = " ".join(match["label"].casefold().split())
@@ -547,19 +568,20 @@ def reference_rows(source: str) -> tuple[list[WorksheetRow], list[WrittenDiscoun
     still needs separate evidence, even if the amount matches.
     """
     if not re.search(
-        r"(?i)\b(?:sub ?total|total|fees|msrp|m\.s\.r\.p|list|sticker)\b", source
+        r"(?i)\b(?:sub ?total|total|fees|msrp|m\.[ \t]*s\.[ \t]*r\.[ \t]*p|list|sticker)\b",
+        source,
     ):
         return [], []
     starts = [0, *(m.end() for m in re.finditer("\n", source))]
-    summaries = []
+    references = []
     discounts = []
     listed: Decimal | None = None
     reductions: list[WorksheetRow] = []
     interrupted = False
     for line, text in _physical_rows(source):
         row = _reference_row(source, starts[line - 1], text)
-        if row and row.kind in _SUMMARY.values():
-            summaries.append(row)
+        if row and (row.kind == "list" or row.kind in _SUMMARY.values()):
+            references.append(row)
         if row and row.kind == "list":
             listed, reductions, interrupted = row.amount, [], False
         elif listed is None:
@@ -582,7 +604,7 @@ def reference_rows(source: str) -> tuple[list[WorksheetRow], list[WrittenDiscoun
             listed = None
         else:
             interrupted = True
-    return summaries, discounts
+    return references, discounts
 
 
 _CHARGE_LABEL = re.compile(
@@ -839,9 +861,9 @@ def written_lines(quote: Quote) -> WrittenLines | None:
         index = _NUMBERED.match(text)
         if len(text) <= 200:
             if index:
-                match = _RIGHT.fullmatch(text[index.end() :])
+                match = _right_cell(text[index.end() :])
             else:
-                right = _RIGHT.fullmatch(text)
+                right = _right_cell(text)
                 if right and _TIMED_TAG.fullmatch(right["label"]):
                     match = right
                 else:

@@ -435,9 +435,17 @@ export const priceExamples = [
   "other car", "former fee", "current answer", "waiver", "waived",
   "stock as credit", "extra as credit", "denied credit", "real credit",
   "seller confirms", "buyer cent", "seller freight", "seller trade",
+  "printed discount", "printed discount error", "signed fee",
 ] as const;
 
 export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
+  if (kind === "printed discount" || kind === "printed discount error" || kind === "signed fee") {
+    const exact = kind === "printed discount";
+    const label = kind === "signed fee" ? "Doc fee $225-" : "Dealer discount 1,750." + (exact ? "00" : "01") + "-";
+    return restoredCondition(page, offline, label, exact, (source) => kind === "signed fee"
+      ? source.replace("Doc fee $225", label)
+      : source.replace("Selling price", "M.S.R.P. 30,070.00\n" + label + "\nSelling price"));
+  }
   if (kind === "seller confirms" || kind === "buyer cent" || kind === "seller freight" || kind === "seller trade") {
     const chat = cashConversation("Alder Cove");
     const text = {

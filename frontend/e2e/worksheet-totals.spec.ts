@@ -92,6 +92,7 @@ test("verify both discounts before using the price or asking the dealer to expla
   await expect(dialog(page)).toContainText("Less internet discount $500");
   await dialog(page).getByRole("checkbox").check();
   await click(page, "Add to Compare");
+  await expect(page.locator(".mail-toast")).toContainText("Price saved.");
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
 
@@ -112,4 +113,31 @@ test("verify both discounts before using the price or asking the dealer to expla
   await click(page, "Review follow-up");
   expect(await message(page).inputValue()).toMatch(/discounts.*selling price.*separately/i);
   expect(await message(page).inputValue()).not.toMatch(/1,300|29,200|difference/i);
+});
+
+test("keep the printed discount sign and withhold the old offer after a cent changes", async ({ page }) => {
+  const reduction = "Dealer Discount        1,750.00-";
+  const text = sheet.replace("Selling price", "M.S.R.P.           30,070.00\n" + reduction + "\nSale price");
+  const focus = await quote(page, text);
+  await expect(focus).toContainText("Ready for your review");
+  await click(page, "Review price");
+  const d = dialog(page);
+  await expect(d).toContainText(reduction);
+  await expect(d).toContainText("$28,320");
+  await expect(d).not.toContainText("$28,750");
+  await d.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+  const board = page.locator(".mail-comparison");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await paste(page, text.replace("1,750.00-", "1,750.01-"));
+  await expect(board).not.toContainText("$30,500");
+  await page.reload();
+  await expect(focus).toContainText("1,750.01-");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/discounts.*selling price.*separately/i);
+  await expect(message(page)).not.toHaveValue(/1,750|28,750|difference/i);
 });

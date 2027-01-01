@@ -204,3 +204,19 @@ def test_a_dealer_fee_cannot_be_proved_by_a_matching_reference(line, cropped):
     assert draft.omitted_fields == ["dealer_fees"]
     assert len(draft.quote.charges) == 2 and draft.quote.claimed_otd == 29400
     assert check(draft.quote).rank is None
+
+
+@pytest.mark.parametrize(
+    "line", ["Doc fee 225.00-", "225.00-\tDoc fee", "Doc fee 225.00−"]
+)
+def test_a_positive_fee_suggestion_cannot_crop_the_minus_from_a_cell(line):
+    message, output = worksheet("Selling price {}", "Cash OTD {}")
+    message = message.model_copy(
+        update={"body": message.body.replace("Doc Fee 225.00", line)}
+    )
+    output.evidence[1].excerpt = "225.00"
+    with pytest.raises(EvidenceValidationError):
+        from_extraction(message, output)
+    draft = from_extraction(message, output, keep_supported_fields=True)
+    assert draft.omitted_fields == ["dealer_fees"]
+    assert len(draft.quote.charges) == 2 and check(draft.quote).rank is None

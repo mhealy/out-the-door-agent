@@ -61,7 +61,7 @@ export function questionForRows(quote: Quote, check: Check, stock: string, zip: 
   } else if (has("terms") && !has("conditional")) {
     questions.push("Can I pay this price in cash without dealer financing, a trade-in or special eligibility?");
   }
-  if (has("credit")) questions.push("Which discounts are already included and which are deducted separately?");
+  if (has("credit")) questions.push("Which discounts are already in the selling price and which come off separately?");
   const products = has("addons") && (!topic || topic === "delivery");
   if (!has("tax_calculation") && topic !== "tax" &&
     (has("partial_total") && topic !== "delivery" || has("total") || has("government") || has("dealer"))) {

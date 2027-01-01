@@ -504,3 +504,143 @@ def test_a_qualifier_attached_to_just_one_discount_still_applies(label):
 def test_an_included_discount_can_also_be_confirmed_in_parentheses(suffix):
     text = from_list(ONLINE_CUT + suffix, sticker="MSRP $28,820")
     assert checked(text).rank == 1
+
+
+@pytest.mark.parametrize(
+    "sticker", ["MSRP", "M.S.R.P.", "M.S.R.P", "List price", "Sticker price"]
+)
+@pytest.mark.parametrize(
+    "cuts",
+    [
+        ["Dealer Discount        1,750.00-"],
+        ["Dealer Discount $1,750.00−"],
+        ["Dealer Discount 1,750.00 -"],
+        ["Dealer Discount 1,250.00-", "Internet Discount 500.00-"],
+        ["Dealer Discount -$1,750.00"],
+    ],
+)
+def test_the_accounting_minus_stays_with_the_printed_discount(sticker, cuts):
+    source = from_list(*cuts, sticker=sticker + "        30,070.00").replace(
+        "Selling price", "Sale Price"
+    )
+    for typed in (None, BASE):
+        result = checked(source, typed=typed)
+        assert result.rank == 1 and result.budget_remaining == 500, result.issues
+        assert result.difference == 0 and result.subtotals.credit is None
+        assert result.evidence_locations["selling_price"].start == source.index(
+            "$28,320"
+        )
+        assert len(result.evidence_locations) == 5
+    quote = read_local(source).quote
+    assert quote.selling_price == 28320
+    proof = written_lines(quote)
+    assert proof and proof.sum == 30500
+    assert proof.lines[0].kind == "list" and proof.lines[0].amount == 30070
+    assert [line.text for line in proof.lines if line.kind == "discount"] == cuts
+    assert sum(line.amount for line in proof.lines if line.kind == "discount") == 1750
+
+
+@pytest.mark.parametrize("sticker", ["MSRP", "M.S.R.P.", "List price"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "Dealer discount 1,750.01-",
+        "Dealer discount 1,749.99−",
+        "Dealer discount -1,750.00-",
+        "Dealer discount 1,750.00--",
+        "Dealer discount 1,750.00-\nSubject to approval",
+        "Dealer discount 1,750.00-\nService charge",
+        "Dealer discount 1,750.00-\nAdditional fee $700",
+        "Dealer discount 1,750.00-\nInternet discount 1750.00-",
+        "Extra savings 1,750.00-",
+        "Required protection 1,750.00-",
+    ],
+)
+def test_an_unbalanced_or_ambiguous_printed_reduction_does_not_support_the_price(
+    sticker, bad
+):
+    source = from_list(bad, sticker=sticker + " $30,070.00")
+    for typed in (None, BASE):
+        result = checked(source, typed=typed)
+        assert result.rank is result.finance_price is result.budget_remaining is None
+        assert not result.written_lines
+
+
+@pytest.mark.parametrize("amount", ["$28,320", "$225", "$1,770", "$185", "$30,500"])
+@pytest.mark.parametrize("mark", ["-", "−", " -", "--"])
+def test_a_trailing_minus_does_not_authorize_a_positive_amount(amount, mark):
+    source = BASE.replace(amount, amount + mark)
+    for typed in (None, BASE):
+        result = checked(source, typed=typed)
+        assert result.rank is result.finance_price is result.budget_remaining is None
+        assert amount not in result.evidence.values()
+    assert not written_lines(read_local(source).quote)
+
+
+def test_neither_the_sticker_nor_the_included_deduction_can_be_used_again():
+    source = from_list("Dealer discount 1,750.00-", sticker="M.S.R.P. $30,070.00")
+    lower = add_row("Additional dealer discount $1,750").replace("30,500", "28,750")
+    twice = checked(source.replace("30,500", "28,750"), typed=lower)
+    assert twice.rank is None and any(i.code == "credit" for i in twice.issues)
+    typed = BASE.replace("28,320", "30,070").replace("30,500", "32,250")
+    sticker = checked(
+        source.replace("Selling price $28,320", "").replace("30,500", "32,250"),
+        typed=typed,
+    )
+    assert "selling_price" not in sticker.evidence
+    assert sticker.rank is None
+
+
+@pytest.mark.parametrize(
+    "sticker",
+    [
+        "M.S.R.P. ............ 30,070.00",
+        "M. S. R. P. $30,070",
+        "MSRP .............. $30,070",
+        "30,070.00   M.S.R.P.",
+        "$30,070   MSRP",
+    ],
+)
+def test_a_known_sticker_row_can_have_leaders_or_an_amount_in_the_left_column(sticker):
+    source = from_list("Dealer Discount      1,750.00-", sticker=sticker)
+    assert checked(source).rank == 1
+    assert checked(source, typed=BASE).rank == 1
+    wrong = source.replace("1,750.00-", "1,749.99-")
+    assert checked(wrong, typed=BASE).rank is None
+    assert not written_lines(read_local(wrong).quote)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "$225−     Doc fee",
+        "$225-    Doc fee",
+        "225.00-\tDoc fee",
+        "Doc fee $225-.",
+        "Doc fee 225.00- |",
+        "Doc fee $225-\t\r",
+    ],
+)
+def test_a_minus_on_a_printed_cell_is_not_a_column_divider(line):
+    source = BASE.replace("Doc fee $225", line)
+    for typed in (None, BASE):
+        result = checked(source, typed=typed)
+        assert result.rank is result.finance_price is None
+        assert result.evidence.get("charges.0") != "$225"
+
+
+@pytest.mark.parametrize("sep", [" - ", " – ", " — ", ": ", "    "])
+def test_a_dash_separating_an_amount_and_fee_label_still_works(sep):
+    for amount in ["225", "225.00", "$225"]:
+        source = BASE.replace("Doc fee $225", amount + sep + "Doc fee")
+        assert checked(source).rank == checked(source, typed=BASE).rank == 1
+
+
+def test_the_same_discount_format_still_explains_an_actual_difference():
+    source = from_list("Dealer discount 1,750.00-", sticker="M.S.R.P. $30,070.00")
+    source = source.replace("30,500", "31,000")
+    result = checked(source)
+    assert result.rank is None and result.difference == -500
+    proof = written_lines(read_local(source).quote)
+    assert proof and proof.sum == result.calculated_total == 30500
+    assert any(i.code == "math" and "500" in i.detail for i in result.issues)

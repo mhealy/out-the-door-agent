@@ -40,6 +40,11 @@ AMOUNT = re.compile(
     r"(?P<number>(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?)"
     r"(?P<thousands>[Kk])?(?![\w%]|[.,]\d)"
 )
+# An attached minus, or one at the end of a cell, differs from a
+# separator surrounded by spaces ("$225 - Doc fee").
+_TRAILING_MINUS = re.compile(
+    r"[-−](?=[ \t])|[ \t]*[-−–—]+[ \t]*(?:[|;]|\.(?=\s|$)|\r?\n|$)"
+)
 _INSTALLMENT = re.compile(
     r"\s*(?:/\s*(?:mo|month)\b|(?:a |per )?(?:mo|month|monthly|week|weekly)\b|"
     r"down\b(?! payment (?:is )?not (?:needed|required))|%|per\s?cent\b|[-/]\d)",
@@ -181,7 +186,8 @@ def _check_additions(
 
 
 def scan_source(text: str) -> SourceFacts:
-    summaries, discounts = reference_rows(text)
+    references, discounts = reference_rows(text)
+    summaries = [row for row in references if row.kind != "list"]
     pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
     facts = SourceFacts(
         fine_print=fine_print(text, pretax=pretax),
@@ -194,7 +200,7 @@ def scan_source(text: str) -> SourceFacts:
     excluded.update(facts.fine_print.buyer_question)
     # A reference total can never supply a price, a fee or a credit,
     # even if a buyer types its value into a worksheet field.
-    excluded.update(row.start for row in summaries)
+    excluded.update(row.start for row in references)
     excluded.update(row.start for row in discounts)
     bases, taxes, uncertain_tax = tax_calculations(text)
     excluded.update(bases)
@@ -240,7 +246,10 @@ def scan_source(text: str) -> SourceFacts:
             )
             continue
         amount = as_decimal(token)
-        if token.start() in outside:
+        # A validated sticker-to-sale discount is already accounted for
+        # above. Never convert any other trailing minus into a positive
+        # fee or price, even if a cropped citation omits the sign.
+        if token.start() in outside or _TRAILING_MINUS.match(text, token.end()):
             facts.record("unresolved", amount, token, "", None)
             continue
         if not token["thousands"] and (payment := payment_row(text, token, amount)):

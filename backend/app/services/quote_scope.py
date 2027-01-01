@@ -7,6 +7,7 @@ under a short rejection. A new, standalone offer resolves that ambiguity.
 import re
 
 from app.domain.buyer import Issue
+from app.services.quote_attribution import attributed_elsewhere
 from app.services.quote_availability import IDENTIFIER, UNIT, availability_notice
 from app.services.quote_excerpts import DealerText, excerpt_at
 
@@ -43,6 +44,24 @@ _REFUSAL = re.compile(
     rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE})",
     re.IGNORECASE,
 )
+# A refusal of an expressly unrelated request is not a refusal of the
+# price. Keep the hold for an unfinished clause or any second refusal.
+_OTHER_REQUEST = re.compile(
+    r" for an? (?:free (?:warranty|car wash)|service appointment|test drive)(?=$|[.!?;])",
+    re.IGNORECASE,
+)
+
+
+def _refusal(text: str) -> re.Match[str] | None:
+    for match in _REFUSAL.finditer(text):
+        if match[0].casefold().endswith("request") and _OTHER_REQUEST.match(
+            text, match.end()
+        ):
+            continue
+        return match
+    return None
+
+
 # Short answers can refer to the price in a different sentence. Only
 # infer a refusal for a complete clause. A dealer may still say "no
 # extra fees" or "can't get there until noon" on an approved offer.
@@ -148,7 +167,7 @@ def scope_issues(source: DealerText) -> list[Issue]:
     unavailable = availability_notice(source)
     disputed = (
         unavailable
-        or _REFUSAL.search(source.normal)
+        or _refusal(source.normal)
         or _MANAGER_REVIEW.search(source.normal)
         or next(
             (
@@ -211,4 +230,6 @@ def scope_issues(source: DealerText) -> list[Issue]:
                 excerpts=[excerpt_at(source.original, history.start(), history.end())],
             )
         )
+    elif notice := attributed_elsewhere(source):
+        issues.append(notice)
     return issues

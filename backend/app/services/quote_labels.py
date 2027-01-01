@@ -106,6 +106,10 @@ _MARKERS = (
     ),
     ("addon", LABEL),
 )
+# Scope checks must recognize every labeled charge this reader can use,
+# including a dealer product or tax without an explicit currency sign.
+COST_LABEL = "(?:" + "|".join(pattern for _, pattern in _MARKERS) + ")"
+
 # Match a short label immediately before a number. Deliberately skip amounts
 # embedded in names, installment terms and qualifiers such as "starting at".
 _QUALIFIERS = {

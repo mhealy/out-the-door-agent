@@ -716,6 +716,7 @@ def _check(
     separate = any(alert.code in {"currency", "history"} for alert in findings.scope)
     if separate:
         issues = list(findings.scope)
+        evidence = {}
     # Equity or debt can already be in either price. Establish the gross
     # basis before comparing a sum or asking about a difference.
     trade_unclear = findings.cost_topic == "trade_basis"
@@ -856,7 +857,7 @@ def _check(
         difference=difference,
         delta_from_listing=(
             total - offer.advertised_price
-            if total is not None and offer.advertised_price is not None
+            if not separate and total is not None and offer.advertised_price is not None
             else None
         ),
         budget_remaining=budget - total

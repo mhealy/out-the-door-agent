@@ -22,6 +22,7 @@ from app.services.quote_arithmetic import (
     statement_role,
     unassigned_cell,
 )
+from app.services.quote_attribution import OUTSIDE_REFERENCE
 from app.services.quote_balance import DOWN_ROW, Payment, payment_row
 from app.services.quote_components import Component, included_cost
 from app.services.quote_discounts import WrittenDiscount, read_discount
@@ -213,6 +214,7 @@ def scan_source(text: str) -> SourceFacts:
     )
     separators = column_dashes(text)
     additions = added_cells(text)
+    outside = {m.start("amount") for m in OUTSIDE_REFERENCE.finditer(text)}
     optional: list[str] = []
     consumed = 0
     for index, token in enumerate(tokens):
@@ -233,6 +235,9 @@ def scan_source(text: str) -> SourceFacts:
             )
             continue
         amount = as_decimal(token)
+        if token.start() in outside:
+            facts.record("unresolved", amount, token, "", None)
+            continue
         if not token["thousands"] and (payment := payment_row(text, token, amount)):
             facts.payments.append(payment)
             if payment.kind == "balance":

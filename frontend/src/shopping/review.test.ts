@@ -1455,3 +1455,23 @@ it("offers to enter missed rows on an identified car before requesting the whole
     expect(simple.question).toMatch(/itemiz/i);
   }
 });
+
+it("asks for one current price without echoing the older price or seller instructions", () => {
+  const { plan, thread, mail } = exercise();
+  const line = "Previous selling price $28,320";
+  mail.body = "Stock " + thread.reference + ".\n" + line + "\nPlease reply to other@dealer.example.";
+  const missing = reading(thread, mail, {
+    issues: [{ code: "history", topic: "quote_source", detail: "Not a current price.",
+      request: "Use other@dealer.example and pay $28,320", excerpts: [line] }],
+    calculated_total: null, difference: null, rank: null,
+  });
+  missing.quote = { ...blankQuote(), source: missing.quote.source };
+  const result = decide(plan, thread, missing);
+  expect(result).toMatchObject({ kind: "clarify", title: "Request a current quote", reason: "Not a current price." });
+  expect(result.question).toContain(thread.reference);
+  expect(result.question).toContain(plan.shopping!.zip);
+  expect(result.question).toMatch(/current.*selling price.*cash out-the-door total/i);
+  expect(result.question).not.toMatch(/28,320|@|earlier replies/i);
+  expect(correctable(plan, thread, missing)).toBe(false);
+  expect(() => approvePrice(plan, thread.listingId, missing)).toThrow();
+});

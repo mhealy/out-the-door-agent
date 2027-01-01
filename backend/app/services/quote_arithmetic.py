@@ -347,6 +347,14 @@ def _cell_label(text: str, start: int) -> tuple[str, bool]:
     return without_address(match["label"]).casefold(), required
 
 
+def named_chat_turn(line: str) -> tuple[str, str] | None:
+    """Separate an optional transcript clock, a speaker and their message."""
+    body = _CHAT_START.sub("", line.lstrip())
+    if speaker := _speaker(body):
+        return speaker[0].rstrip(" :\t"), body[speaker.end() :]
+    return None
+
+
 def statement_role(token: re.Match[str]) -> str | None:
     """Limit a worded price to one untruncated line from the seller."""
     text = token.string
@@ -364,11 +372,12 @@ def statement_role(token: re.Match[str]) -> str | None:
             if re.search(r"\bout(?: the)?$", previous, re.IGNORECASE):
                 before = previous + " " + before
     if stamp := _CHAT_START.match(before):
-        before = before[stamp.end() :]
-        if speaker := _speaker(before):
-            if re.match(r"(?:you|buyer|me|customer)\b", speaker[0], re.IGNORECASE):
+        if turn := named_chat_turn(before):
+            name, before = turn
+            if re.match(r"(?:you|buyer|me|customer)\b", name, re.IGNORECASE):
                 return None
-            before = before[speaker.end() :]
+        else:
+            before = before[stamp.end() :]
     return headline_role(token, before)
 
 

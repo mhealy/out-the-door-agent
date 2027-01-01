@@ -41,6 +41,9 @@ export function termsToCheck(quote: Quote, check: Check, stock: string, zip: str
 export function questionForRows(quote: Quote, check: Check, stock: string, zip: string, exact: boolean) {
   const open = check.issues.filter((i) => i.code !== "review");
   const has = (code: string) => open.some((i) => i.code === code);
+  if (open.some((i) => i.code === "history" && i.topic === "quote_source")) {
+    return "Is stock " + stock + " available? I’ll register in ZIP " + zip + ". " + costQuestion.quote_source;
+  }
   if (has("history")) return "Which terms are current for stock " + stock + " and registration ZIP " + zip +
     "? Please separate the latest offer from earlier replies and confirm any conditions and the expiration date.";
   if (!open.length || check.payment_pitch || ["expired", "not_started", "math", "price_conflict"].some(has) ||

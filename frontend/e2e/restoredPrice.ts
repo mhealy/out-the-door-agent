@@ -412,25 +412,37 @@ export async function restoredRecord(page: Page, offline: boolean, hasFee: boole
     source.replace("Doc fee $225", hasFee ? code + "\nDoc fee $225" : code));
 }
 
-export const priceExamples = ["extension", "trade", "sentence", "swapped"] as const;
+export const priceExamples = [
+  "extension", "trade", "sentence", "swapped", "last week", "counteroffer",
+  "other car", "former fee", "current answer",
+] as const;
 
 export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
   const sentence = kind === "swapped" || kind === "sentence";
   const text = {
+    "last week": "Last week’s selling price $28,320",
+    counteroffer: "You: Selling price $28,320",
+    "other car": "A similar car has a selling price of $28,320",
+    "former fee": "Previous doc fee $225",
+    "current answer": "This replaces the previous quote. Selling price $28,320",
     extension: "Office extension 225",
     trade: "Your trade is worth $28,320.",
     sentence: "That's 28,320.00 for the car, 225 doc, 1,770 tax and 185 title and plates.",
     swapped: "That's 28,320.00 for the car, 1,770 doc, 225 tax and 185 title and plates.",
   }[kind];
-  await restoredCondition(page, offline, text, kind === "sentence", (source) =>
+  const fee = kind === "extension" || kind === "former fee";
+  await restoredCondition(page, offline, text, kind === "sentence" || kind === "current answer", (source) =>
     sentence ? [source.split("\n")[0], text, ...source.split("\n").slice(-2)].join("\n")
-      : source.replace(kind === "trade" ? "Selling price $28,320" : "Doc fee $225", text));
+      : source.replace(fee ? "Doc fee $225" : "Selling price $28,320", text));
 }
 
 async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, edit: (body: string) => string) {
   const backup = JSON.parse(revisedPrice(10));
   const west = backup.plan.listings[0].offer.quote;
   const thread = backup.plan.shopping.threads[0];
+  // The held offer may still have a sticker price. It must never show
+  // a discount from that ad, or prevent checking the other dealer.
+  backup.plan.listings[0].offer.advertised_price = "32000";
   thread.messages = [{ ...thread.messages[1], body: edit(west.source) }];
   west.source = approvedText(thread.messages[0]);
   const modal = page.getByRole("dialog").last();

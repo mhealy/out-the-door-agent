@@ -44,6 +44,7 @@ SOURCES = (
     "app/services/quote_terms.py",
     "app/services/quote_answers.py",
     "app/services/quote_scope.py",
+    "app/services/quote_attribution.py",
     "app/services/quote_prompts.py",
     "app/services/quote_coverage.py",
     "app/services/quote_validity.py",

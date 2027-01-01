@@ -342,3 +342,21 @@ describe("a lender comparison belongs to one specific written price pair", () =>
     expect(() => check({ ...blocked, reason: "arbitrary" })).toThrow();
   });
 });
+
+it.each(["history", "currency"])("keeps a %s hold local when the car has an advertised price", (code) => {
+  const source = code === "history" ? "Last week's selling price $20,100" : "All prices are in CAD";
+  const offer = { ...offers[0], quote: { ...quote, source }, advertised_price: "21000" };
+  const issue = { code, detail: "Check one quote.", request: null, excerpts: [source],
+    topic: code === "history" ? "quote_source" : null };
+  const stopped = { ...verified, status: "incomplete", rank: null, calculated_total: null,
+    difference: null, issues: [issue] };
+  const read = (changes = {}) => readReport(
+    { ...review, best_ids: [], results: [{ ...stopped, ...changes }, listing] }, [offer, offers[1]]);
+  expect(read().results[0].issues[0].excerpts).toEqual([source]);
+  expect(() => read({ delta_from_listing: "1200.50" })).toThrow(/verify/);
+  expect(() => read({ calculated_total: "22200.50", difference: "0" })).toThrow(/verify/);
+  expect(() => read({ evidence: { selling_price: "$20,100" } })).toThrow(/verify/);
+  expect(() => read({ budget_remaining: "300.00" })).toThrow(/verify/);
+  expect(() => read({ rank: 1, status: "ready" })).toThrow(/verify/);
+  expect(() => read({ issues: [{ ...issue, excerpts: ["Other dealer"] }] })).toThrow(/verify/);
+});

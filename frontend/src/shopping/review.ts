@@ -346,6 +346,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
         " and the written total is " + money(quote.claimed_otd) + ". Could you itemize the " +
         money(Math.abs(Number(check.difference))) + " difference and confirm the full cash price for ZIP " + box.zip + "?" };
   }
+  const ownership = issues.find((i) => i.code === "history" && i.topic === "quote_source");
+  if (ownership) return {
+    kind: "clarify", title: "Request a current quote", reason: ownership.detail,
+    question: questionForRows(quote, check, key, box.zip, exact),
+  };
   const cash = exact && termsToCheck(quote, check, key, box.zip, [...body.matchAll(registration)].some((m) => m[1] === box.zip));
   if (cash) return { kind: "clarify", ...cash };
   const focused = questionForRows(quote, check, key, box.zip, exact);

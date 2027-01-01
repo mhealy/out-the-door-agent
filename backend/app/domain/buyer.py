@@ -125,6 +125,7 @@ CostTopic = Literal[
     "private_offer",
     "optional_products",
     "prior_price",
+    "quote_source",
     "lender",
 ]
 

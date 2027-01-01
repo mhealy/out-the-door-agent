@@ -2399,3 +2399,50 @@ test("a lower price that depends on approval cannot take first place", async ({ 
   await expect(board).toContainText("West Mazda");
   await expect(board).toContainText("$30,500");
 });
+
+test("an earlier price in a single reply needs the dealer's own current offer", async ({ page }) => {
+  await twoReviewedOffers(page);
+  const current = [
+    "Stock QT-17. Registration ZIP 85004.", "Selling price $29,000", "Doc fee $350",
+    "Sales tax $1,875", "Title and registration $175", "Out the door $31,400",
+    "No required add-ons. No financing or trade-in required.",
+  ].join("\n");
+  const earlier = "Last week’s selling price $29,000";
+  await paste(page, current.replace("Selling price $29,000", earlier));
+  const focus = page.locator(".mail-focus");
+  const board = page.locator(".mail-comparison");
+  await expect(focus.getByRole("heading", { name: "Request a current quote" })).toBeVisible();
+  await expect(focus.locator("blockquote:visible").filter({ hasText: earlier })).toHaveCount(1);
+  await expect(board).toContainText("$32,400");
+  await expect(board).not.toContainText(/31,400|33,400|1,000/);
+  await expect(focus.getByRole("button", { name: /Correct figures|Review price/ })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toContain("QT-17");
+  expect(draft).toContain("85004");
+  expect(draft).toMatch(/current.*selling price.*cash out-the-door total/i);
+  expect(draft).not.toMatch(/earlier replies|31,400|29,000|West Motors/);
+  await expect(message(page)).toBeVisible();
+  expect(await message(page).evaluate((field) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
+  await click(page, "Close");
+  await page.reload();
+  await expect(board).toContainText("$32,400");
+  await expect(focus).toContainText(earlier);
+  await paste(page, "Here is today's current offer.\n" + current);
+  await expect(focus.getByRole("heading", { name: "Check earlier replies" })).toBeVisible();
+  await expect(board).not.toContainText("$31,400");
+  await checkPair(page);
+  await expect(board).not.toContainText("$31,400");
+  await click(page, "Review price");
+  await expect(dialog(page)).toContainText(earlier);
+  await expect(dialog(page)).toContainText("Here is today's current offer.");
+  const approval = dialog(page).getByRole("checkbox");
+  await expect(approval).not.toBeChecked();
+  await approval.check();
+  await click(page, "Add to Compare");
+  await expect(board).toContainText("$31,400");
+  await expect(board).toContainText("$1,000");
+  await page.reload();
+  await expect(board).toContainText("$31,400");
+  await expect(board).not.toContainText("$33,400");
+});

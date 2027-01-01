@@ -164,7 +164,8 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
   const lead = result.kind === "clarify" ? leadFor(plan, thread, reading, summary.best) : null;
   const change = ready ? priceChange(plan, thread, reading) : null;
   const reason = result.kind === "clarify" ? reading.check.issues.find((issue) =>
-    issue.detail === result.reason && (issue.code === "price_conflict" || issue.code === "tax_registration" || mail.fileReview?.text)) : undefined;
+    issue.detail === result.reason && (issue.code === "price_conflict" || issue.code === "tax_registration" ||
+      issue.topic === "quote_source" || mail.fileReview?.text)) : undefined;
   const excerpts = citedTerms(reading.quote.source, [
     { excerpts: result.timing?.excerpt ? [result.timing.excerpt] : reason?.excerpts },
     ...reading.check.issues.filter((issue) =>
@@ -231,7 +232,9 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
         <button disabled={busy} className="btn ghost" onClick={confirmCash}>I confirmed cash terms</button>}
       {canCorrect && !editFirst &&
         <button disabled={busy} className={result.confirmCash ? "text-btn" : "btn ghost"} onClick={correct}>Correct figures</button>}
-      {!mail.fileReview?.recheckingPrice && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
+      {!mail.fileReview?.recheckingPrice && <button disabled={busy} className="text-btn" onClick={aside}>
+        {reason?.topic === "quote_source" ? "Review before setting aside" : "Keep current terms"}
+      </button>}
     </div>
     {!result.inline && original}
     {!ready && reading.check.issues.length > 0 && <details className="mail-proof">

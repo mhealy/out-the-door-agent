@@ -28,7 +28,13 @@ _ACTIONS = (
     rf"(?:, {_BRING},? or {_PARTICIPATE}| or {_BRING})"
     rf"(?: (?:to get|for) {_PRICE})?(?:,? and {_NO_PROGRAM})?"
 )
+_INDIVIDUAL = (
+    r"dealer financing, trade-in or special eligibility required \(yes or no\): "
+    r"dealer financing required\? no\. trade-in required\? no\. "
+    r"special eligibility required\? no"
+)
 _ALL = (
+    rf"{_INDIVIDUAL}|"
     rf"no {_LIST} (?:(?:is|are) )?{_NEED}|"
     rf"{_PRICE} (?:does(?: not|n't) require|is not (?:tied to|contingent on)) {_LIST}|"
     rf"{_LIST} (?:(?:is|are) not|isn't|aren't) {_NEED}|"
@@ -50,6 +56,13 @@ _ANSWERS = re.compile(
     rf"no {_SPECIAL}(?: (?:is |are )?{_NEED})?|"
     rf"{_SPECIAL} (?:is not|isn't|are not|aren't) {_NEED}|"
     rf"(?:is )?{_SPECIAL}(?: {_NEED})?{_NO})\b",
+    re.IGNORECASE,
+)
+# Read the entire prompt, including the answer. The generic requirement
+# scanner also matches the words immediately before a question mark.
+_FINANCE_QUESTION = re.compile(
+    rf"\b(?:is )?{_LOAN} (?:is )?{_NEED}(?: *\(yes (?:or )?no\))? *[:?]"
+    r"(?: *(?P<yes>yes)\b)?",
     re.IGNORECASE,
 )
 _CONTINUED = re.compile(
@@ -103,6 +116,7 @@ class Answers:
     remaining: str
     finance: re.Match[str] | None = None
     trade: re.Match[str] | None = None
+    affirmative: re.Match[str] | None = None
     unfinished: re.Match[str] | None = None
 
 
@@ -125,12 +139,18 @@ def explicit_answers(source: DealerText, prices: str) -> Answers:
         return " " * len(match[0])
 
     result.remaining = _ANSWERS.sub(read, prices)
+    for question in _FINANCE_QUESTION.finditer(result.remaining):
+        if question["yes"] and complete_answer(source, *question.span()):
+            result.affirmative = question
+        else:
+            result.unfinished = result.unfinished or question
     return result
 
 
 _EMPTY_PRODUCTS = re.compile(
-    r"\b(?:required|mandatory) (?:dealer(?:[ -]installed)? )?"
-    r"(?:add[ -]?ons?|accessories|products?|packages?) *[:=-] *(?:none(?: required)?|no)\b",
+    r"\b(?:required add-ons: required add-ons\? |"
+    r"(?:required|mandatory) (?:dealer(?:[ -]installed)? )?"
+    r"(?:add[ -]?ons?|accessories|products?|packages?) *[:=-] *)(?:none(?: required)?|no)\b",
     re.IGNORECASE,
 )
 

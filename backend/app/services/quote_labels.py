@@ -24,6 +24,7 @@ from app.services.quote_context import (
 )
 from app.services.quote_coverage import GOVERNMENT_RATE, TAX_CHARGE
 from app.services.quote_excerpts import DealerText
+from app.services.quote_fee_fields import field_question
 from app.services.quote_headlines import asking_price
 from app.services.quote_products import (
     BEFORE_COST,
@@ -508,6 +509,7 @@ def label_amount(
     consumed: int,
     *,
     column_dash: bool = False,
+    repeated: bool = False,
     addend: str | None = None,
 ) -> Label:
     start, end = token.span()
@@ -515,6 +517,12 @@ def label_amount(
     prefix = text[left:start]
     if column_dash:
         prefix = prefix.rstrip()[:-1]
+    if repeated:
+        # Only for the matched question in this prefix. Preserve all
+        # offsets, the source of every citation and the exclusion checks.
+        prefix = re.sub(r"\?(?=[ \t]*$)", ":", prefix)
+    elif field_question(prefix):
+        return Label("unresolved", "", start, end)
     before = DealerText(prefix)
     after = text[end : end + 160]
     excluded = Label("excluded", "", start, end)

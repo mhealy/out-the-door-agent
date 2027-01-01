@@ -1,4 +1,4 @@
-"""Identify complete, annotated answers below standalone fee headings.
+"""Identify complete answers below standalone form headings.
 
 The usual amount scanner still decides what the buyer can cite. A heading
 is satisfied only by using all of these occurrences with the right role.
@@ -15,6 +15,16 @@ from app.services.quote_tax import TAX_RATE
 # No signs, estimates, other products, or extra costs inside the note.
 # The fee has to be money even when the main reader accepts bare integers.
 _CASH = rf"(?:\$[ \t]*{DOLLAR_NUMBER}|{DOLLAR_DIGITS}\.[0-9]{{2}})"
+# A "?" is not a price separator on its own. Only a dealer repeating
+# the immediately preceding prompt and then giving a dollar answer can
+# use it. Leave all following sentences in the source for the usual checks.
+_REPEATED = re.compile(
+    rf"(?P<field>[\w -]+)\?[ \t]+(?P<amount>\$[ \t]*{DOLLAR_NUMBER})"
+    r"(?:\.(?:[ \t]+[A-Za-z].*)?)?",
+    re.IGNORECASE,
+)
+_FEES = {"dealer fees:", "sales tax:", "title and registration:"}
+_FIELDS = _FEES | {"selling price:", "cash out-the-door total:"}
 _AMOUNT = re.compile(
     rf"(?:only +)?(?P<amount>{_CASH}),?[ \t]+(?P<note>.+)", re.IGNORECASE
 )
@@ -68,15 +78,22 @@ def _note(value: str) -> str:
     return " ".join(value.split())
 
 
-def fee_items(text: str, named_tax: set[int]) -> dict[int, FeeItem]:
-    """Index by character position, never by amount or order of entry."""
+def field_question(prefix: str) -> bool:
+    """A bare field question is not an unassigned charge the buyer can adopt."""
+    row = prefix.rstrip().rsplit("\n", 1)[-1].strip()
+    return row.endswith("?") and row[:-1].rstrip().casefold() + ":" in _FIELDS
+
+
+def form_fields(text: str, named_tax: set[int]) -> tuple[dict[int, FeeItem], set[int]]:
+    """Index fees and repeated questions by original amount position."""
     items = {}
+    repeated = set()
     offset = 0
     lines = text.split("\n")
     for number, raw in enumerate(lines[:-1], 1):
         offset += len(raw) + 1
         heading = raw.strip().casefold()
-        if heading not in {"dealer fees:", "sales tax:", "title and registration:"}:
+        if heading not in _FIELDS:
             continue
         line = lines[number]
         if len(line) > 140:
@@ -84,6 +101,19 @@ def fee_items(text: str, named_tax: set[int]) -> dict[int, FeeItem]:
         body = line.strip()
         start = offset + len(line) - len(line.lstrip())
         end = start + len(body)
+        echo = _REPEATED.fullmatch(body)
+        if echo and echo["field"].casefold() + ":" == heading:
+            pos = start + echo.start("amount")
+            repeated.add(pos)
+            if heading in _FEES:
+                items[pos] = FeeItem(
+                    number,
+                    "dealer" if heading == "dealer fees:" else "government",
+                    echo["field"],
+                    start,
+                    start + echo.end("amount"),
+                )
+            continue
         if heading == "title and registration:" and (pair := _SPLIT.fullmatch(body)):
             for group in ("title", "registration"):
                 items[start + pair.start(group)] = FeeItem(
@@ -118,7 +148,7 @@ def fee_items(text: str, named_tax: set[int]) -> dict[int, FeeItem]:
                         at,
                         at + len(extra.strip()),
                     )
-    return items
+    return items, repeated
 
 
 def filled_headings(

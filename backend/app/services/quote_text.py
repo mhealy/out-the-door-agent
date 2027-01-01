@@ -28,7 +28,7 @@ from app.services.quote_components import Component, included_cost
 from app.services.quote_context import DOLLAR_NUMBER
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
-from app.services.quote_fee_fields import FeeItem, fee_items
+from app.services.quote_fee_fields import FeeItem, form_fields
 from app.services.quote_fragments import split_amounts
 from app.services.quote_labels import Label, label_amount, listed_role
 from app.services.quote_places import NamedTax, named_taxes
@@ -195,15 +195,16 @@ def scan_source(text: str) -> SourceFacts:
     summaries = [row for row in references if row.kind != "list"]
     pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
     places = named_taxes(text)
+    fees, repeated = form_fields(
+        text, {pos for pos, place in places.items() if place.complete}
+    )
     facts = SourceFacts(
         places=places,
         fine_print=fine_print(text, pretax=pretax),
         summaries=summaries,
         discounts=discounts,
         identity=find_references(text),
-        fee_items=fee_items(
-            text, {pos for pos, place in places.items() if place.complete}
-        ),
+        fee_items=fees,
     )
     excluded, split = split_amounts(text)
     excluded.update(non_price_positions(text))
@@ -294,6 +295,7 @@ def scan_source(text: str) -> SourceFacts:
             token,
             consumed,
             column_dash=token.start() in separators,
+            repeated=token.start() in repeated,
             addend=term.name if term else None,
         )
         place = places.get(token.start())
@@ -314,12 +316,16 @@ def scan_source(text: str) -> SourceFacts:
         # An explicit item beneath a form heading can supply a missing
         # fee label. Retain any existing role, exclusion or other warning.
         item = facts.fee_items.get(token.start())
-        if item and (
-            label.group == "unlabeled"
-            and (item.kind == "dealer" or item.name == "Sales tax")
-            or item.kind == "dealer"
-            and label.group == "dealer"
-            and label.name.casefold() == "dealer fees"
+        if (
+            item
+            and token.start() not in repeated
+            and (
+                label.group == "unlabeled"
+                and (item.kind == "dealer" or item.name == "Sales tax")
+                or item.kind == "dealer"
+                and label.group == "dealer"
+                and label.name.casefold() == "dealer fees"
+            )
         ):
             start = label.start if label.group == "dealer" else item.start
             label = Label(item.kind, item.name, start, item.end, item.kind)

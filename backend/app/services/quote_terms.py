@@ -283,6 +283,7 @@ def _conditions(
         or adjustments.TRADE_ADJUSTMENT.search(rest),
         "finance": cash_charge
         or unavailable
+        or answers.affirmative
         or _FINANCE_REQUIRED.search(financing)
         or payment.LENDER_REQUIREMENT.search(financing)
         or payment.dealer_loan(financing, source)
@@ -322,12 +323,17 @@ def _conditions(
             report.restrictions.append(kind)
             report.record("conditional", source.excerpt(match))
     finance = matches["finance"]
-    # A specific financing-only footnote may qualify a generic cash template.
-    # Conflicting statements in separate paragraphs (including the mail and
-    # attached worksheet) need reconciliation before either can supply a loan.
-    if finance and (denied := joint or denial):
+    # A financing-only footnote may qualify a generic cash template.
+    # An explicit answer to a financing question that contradicts the
+    # terms is a conflict even in the same paragraph.
+    if finance and (denied := answers.finance or joint or denial):
         first, last = sorted(source.original_at(m.start()) for m in (finance, denied))
-        if cash_reply or re.search(r"\r?\n[ \t]*\r?\n", source.original[first:last]):
+        if (
+            cash_reply
+            or answers.affirmative
+            or answers.finance
+            or re.search(r"\r?\n[ \t]*\r?\n", source.original[first:last])
+        ):
             report.finance_conflict = True
             report.record("conditional", source.excerpt(denied))
     if report.restrictions:

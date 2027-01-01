@@ -645,6 +645,7 @@ it("treats a sold vehicle differently from a warranty or another color sold sepa
   for (const wording of ["Not sold. It’s still here.", "Sold as-is, no warranty.",
     "This vehicle is sold with a full warranty.", "The car is sold with two keys.",
     "This car is sold subject to prior sale.", "The vehicle is sold new.",
+    "This car is sold with a spare.", "This car is sold with a spare tire.", "The truck is sold with a spare key.",
     "The service plan is sold separately.", "The red one sold. This blue one is available.",
     "We haven't sold this one.", "We sold 29 of these last year.", "No credit check required."]) {
     const message = { ...mail, body: mail.body + "\n" + wording };
@@ -653,6 +654,8 @@ it("treats a sold vehicle differently from a warranty or another color sold sepa
   }
   for (const wording of ["We just sold that vehicle.", "HW402 sold.", "The price is off the table.",
     "This vehicle was sold with a full warranty.", "The car is sold with two keys to another customer.",
+    "The car was sold with a spare.", "The truck is sold with a spare to someone else.",
+    "Sold HW402 yesterday.", "We rescinded the offer.", "We withdrew this price.", "The offer was retracted.",
     "The vehicle is sold with a warranty. I just sold it.", "The vehicle is sold with two keys today.",
     "That one is gone.", "Do not use that worksheet.", "We’ve sold this one."]) {
     const message = { ...mail, body: wording + "\n" + mail.body };

@@ -243,3 +243,118 @@ def test_unknown_price_day_is_provisional_and_an_expired_alternative_never_trans
     assert row.lender_comparison.reason == "expiry"
     assert row.lender_comparison.dealer_price is None
     assert row.lender_comparison.dealer_valid_through == date(2026, 12, 20)
+
+
+@pytest.mark.parametrize(
+    ("conflict", "control"),
+    [
+        (
+            "The manager is still reviewing these numbers.",
+            "The manager has approved these numbers.",
+        ),
+        (
+            "The sales desk is reviewing our price.",
+            "The service desk is reviewing your appointment.",
+        ),
+        (
+            "These figures await manager approval.",
+            "These figures have manager approval.",
+        ),
+        (
+            "The desk has not signed off on this price.",
+            "The desk signed off on this price.",
+        ),
+        (
+            "We haven't signed off on these numbers yet.",
+            "We haven't signed off on your service appointment.",
+        ),
+        (
+            "The figures above are no longer valid.",
+            "The figures above are still valid.",
+        ),
+        ("This worksheet is no longer good.", "This worksheet is still good."),
+        ("We rescinded the offer.", "We have not rescinded this offer."),
+        (
+            "The quote below has been retracted.",
+            "The quote below hasn't been retracted.",
+        ),
+        ("We withdrew that price.", "We never withdrew that price."),
+        (
+            "The vehicle is now reserved for someone else.",
+            "The vehicle is now reserved for you.",
+        ),
+        (
+            "Stock P812 is currently on hold for another buyer.",
+            "Stock P812 isn't on hold for another buyer.",
+        ),
+        (
+            "Sold P812 this morning. We have another in blue.",
+            "We haven't sold P812. It is available.",
+        ),
+        ("Just sold stock P812.", "The last demo sold. P812 is still here."),
+        (
+            "We put this car under contract with another customer.",
+            "We put this car on display for another customer.",
+        ),
+        (
+            "The vehicle is under contract to another buyer.",
+            "The vehicle is not under contract to another buyer.",
+        ),
+        (
+            "Someone else placed a deposit on P812.",
+            "We won't ask for a deposit on P812.",
+        ),
+        (
+            "Another buyer put a deposit on this vehicle.",
+            "Another buyer asked about a deposit on this vehicle.",
+        ),
+        (
+            "Another customer left a deposit for the car.",
+            "Another customer left a deposit for a different car.",
+        ),
+        (
+            "P812 just got picked up by another buyer.",
+            "P812 just got picked up by our detailer.",
+        ),
+        (
+            "The car was picked up by someone else.",
+            "The car was picked up by our service department.",
+        ),
+        ("This car is already spoken for.", "This car is sold with a spare."),
+        ("The vehicle has been spoken for.", "The vehicle is not spoken for."),
+        ("The car was sold with a spare.", "The car is sold with a spare tire."),
+        (
+            "The car is sold with a spare to someone else.",
+            "This vehicle is sold with a spare key.",
+        ),
+    ],
+)
+@pytest.mark.parametrize("field", ["quote", "dealer_option"])
+def test_unapproved_figures_and_transfers_hold_either_price_after_review(
+    conflict, control, field
+):
+    for addition, held in ((conflict, True), (control, False)):
+        car = pair(BANK, DEALER, True)
+        getattr(car, field).source += "\n" + addition
+        request = CompareRequest(offers=[car], budget="28000", require_source=True)
+        recovered = CompareRequest.model_validate_json(request.model_dump_json())
+        report = compare(recovered, today=TODAY)
+        row = report.results[0]
+        choices = row.lender_comparison
+        if field == "quote" and held:
+            assert not report.best_ids and report.savings is None
+            assert row.rank is row.budget_remaining is row.finance_price is None
+            assert not row.finance_review
+        else:
+            assert row.rank == 1 and row.budget_remaining == 34
+        if held:
+            assert choices.reason == "scope"
+            assert choices.outside_price is choices.dealer_price is None
+            issues = row.issues if field == "quote" else choices.dealer_issues
+            issue = next(i for i in issues if i.code == "unconfirmed")
+            assert issue.request and "availability" in issue.request
+            assert issue.excerpts and issue.excerpts[0] in addition
+            assert read_local(getattr(car, field).source).quote.claimed_otd is None
+        else:
+            assert choices.reason is None
+            assert (choices.outside_price, choices.dealer_price) == (27966, 27554)

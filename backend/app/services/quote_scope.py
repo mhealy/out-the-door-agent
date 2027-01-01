@@ -15,21 +15,26 @@ _OBJECT = rf"(?:(?:(?:a|an|this|the|that|your|our|previous|earlier|original|requ
 # a loan or the service desk may still need to approve an appointment.
 _TERMS = r"(?:prices?|offers?|quotes?|deals?|totals?|otd|worksheet|figures?|numbers?)"
 _NOT_YET = r"(?:has|have|had)(?:n't| not) (?:yet )?"
+_PRICE_TERMS = (
+    rf"(?:(?:this|that|the|these|those|our|your|final|quoted|cash) ){{0,3}}{_TERMS}"
+)
 # A complete present-tense description of what's included doesn't say
 # someone bought it. Keep looking for a real sale elsewhere in the reply.
 _DESCRIPTION = (
-    r"(?<=\bis sold) (?:with (?:a (?:full |factory )?warranty|(?:two|2) keys)|"
+    r"(?<=\bis sold) (?:with (?:a (?:full |factory )?warranty|(?:two|2) keys|"
+    r"a spare(?: tire| wheel| key)?)|"
     r"new|subject to prior sale)(?=[.!?;]|$)"
 )
 _REFUSAL = re.compile(
     rf"\b(?:(?:can(?:not|'t| not| no longer)|won't|will not|unable to|couldn't|not able to|didn't|did not) "
     rf"(?:do|take|match|accept|honou?r|offer|sell|approve|agree to) {_OBJECT}|"
-    rf"{_NOT_YET}approved (?:(?:this|that|the|these|those|our|your|final|quoted|cash) ){{0,3}}{_TERMS}|"
-    rf"{_TERMS} {_NOT_YET}been approved|"
+    rf"{_NOT_YET}(?:approved|signed off on) {_PRICE_TERMS}|"
+    rf"{_TERMS} {_NOT_YET}been (?:approved|signed off)|"
+    rf"(?<!not )(?<!n't )(?<!never )(?:rescinded|retracted|withdrew) {_OBJECT}|"
     r"(?:declined|withdrawn|rejected|revoked|cancell?ed|disregard|ignore|"
     rf"(?:don't|do not) (?:use|rely on)|(?:need to|must|have to|hereby) withdraw) {_OBJECT}|"
-    rf"{_PRICE}(?: (?:of |is )?\$?[\d,.]+)? (?:is |are |was |were |has been |have been |now )?"
-    r"(?:rejected|declined|withdrawn|revoked|off the table|no longer (?:available|valid|good)|"
+    rf"{_PRICE}(?: above| below)?(?: (?:of |is )?\$?[\d,.]+)? (?:is |are |was |were |has been |have been |now )?"
+    r"(?:rejected|declined|withdrawn|revoked|rescinded|retracted|off the table|no longer (?:available|valid|good)|"
     r"not (?:valid|available|approved)|(?:falls |is )?below (?:our |my )?cost)|"
     rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE}|"
     rf"(?:it(?:'s| is| has| was)|that one(?:'s| is| has| was)) (?:already )?(?:been )?sold\b(?! as[ -]is|{_DESCRIPTION})|"
@@ -46,15 +51,22 @@ _IDENTIFIER = (
 )
 _VEHICLE = r"(?:vehicle|car|truck|unit|suv|van|this one|that one)"
 _OTHER_BUYER = r"(?:(?:another|a different) (?:buyer|customer|client|family|couple)|some(?:one|body) else)"
+_UNIT = rf"(?:{_IDENTIFIER}|(?:this|that|the) {_VEHICLE}|this one|that one|it)"
+# Tie the action to the offered unit. A question about a deposit, pickup
+# by the shop or a reservation for the buyer is not a competing claim.
 _TRANSFER = re.compile(
     rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}|it) (?:"
     rf"(?:went|has gone) to {_OTHER_BUYER}|"
-    rf"(?:(?:is|was|has been) )?(?:reserved|(?:put )?on hold) for {_OTHER_BUYER})|"
+    r"(?:(?:is|was|has been|got|just|now|currently|already) ){0,3}(?:"
+    rf"(?:reserved|(?:put )?on hold) for {_OTHER_BUYER}|"
+    rf"under contract (?:with|to) {_OTHER_BUYER}|"
+    rf"picked up by {_OTHER_BUYER}|spoken for))|"
     rf"(?:{_OTHER_BUYER}|(?:a|an) (?:[a-z-]+ )?(?:buyer|customer|couple|family)) "
-    rf"(?:(?:has|have|just|already) ){{0,2}}(?:bought|purchased) "
-    rf"(?:{_IDENTIFIER}|(?:this|that|the) {_VEHICLE}|it))\b",
+    rf"(?:(?:has|have|just|already) ){{0,2}}(?:bought|purchased|"
+    rf"(?:left|placed|put) (?:a |their )?deposit (?:down )?(?:on|for)) {_UNIT})\b",
     re.IGNORECASE,
 )
+_SOLD_UNIT = re.compile(rf"\b(?:(?:just|already) )?sold {_IDENTIFIER}\b", re.IGNORECASE)
 _UNAVAILABLE = re.compile(
     rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
     r"(?:(?:is|was|has|just|already|been|now) ){0,4}"
@@ -69,6 +81,8 @@ _PENDING = re.compile(
     r"(?:(?:a |the |my |our )?(?:final |written )?(?:(?:general |sales )?manager'?s?|management|dealer|owner|gm) )?approval|"
     r"(?<!credit )(?<!loan )(?<!no )(?<!no manager )(?<!no dealer )approval (?:is )?(?:still )?(?:pending|outstanding)|"
     r"(?:manager|gm|owner) (?:still )?(?:needs to|must|has to) approve|"
+    rf"(?:manager|desk|management|gm|owner) (?:is |are )?(?:still )?reviewing {_PRICE_TERMS}|"
+    rf"{_TERMS} (?:still )?awaits? (?:manager |management |desk )?approval|"
     rf"(?:can|will|would|could) you (?:do|match|take|accept|offer|sell|agree to) {_OBJECT}|"
     r"(?:your|you) (?:requested|proposed|offered|asked for) (?:an? )?(?:otd|out[ -]the[ -]door|\$ *\d+))\b",
     re.IGNORECASE,
@@ -113,6 +127,16 @@ def scope_issues(source: DealerText) -> list[Issue]:
     disputed = (
         transfer
         or _UNAVAILABLE.search(source.normal)
+        # A clipped "Sold P812" needs a clause boundary. Matching mid-
+        # sentence would turn "we haven't sold P812" into a withdrawal.
+        or next(
+            (
+                match
+                for match in _SOLD_UNIT.finditer(source.normal)
+                if source.at_clause_start(match.start())
+            ),
+            None,
+        )
         or _REFUSAL.search(source.normal)
         or next(
             (

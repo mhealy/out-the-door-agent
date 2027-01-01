@@ -147,6 +147,12 @@ next action too, particularly opening the quote reader.
   including for a simple purchase.
   This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.
+- A v13 formatting flag records that the original HTML tags explained a
+  bold price, a run of labelled prices or a matching signature link. Only
+  plain text and the text extracted from HTML are stored. A link target is
+  compared during import, never saved from markup or followed. The reader
+  checks both copies again before allowing an explicit buyer review. This
+  path always uses the full plain text, including punctuation.
 - The garage rechecks an applied answer against the subject, selected body
   and complete checked file text. A short confirmation must still match the
   immediately preceding sheet, original outgoing question and approved total.

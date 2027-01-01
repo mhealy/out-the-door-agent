@@ -22,7 +22,8 @@ function record(salt: string, mail: IncomingMail) {
   const position = mail.position;
   const content = mark(salt, [sender, messageId, mail.date, mail.subject, mail.body, mail.alternative,
     mail.replyTo, mail.inReplyTo, mail.ambiguous, mail.htmlWarning, mail.autoReply, mail.attachments,
-    mail.byHand, !messageId && position ? [position.validity, position.uid] : null]);
+    mail.byHand, !messageId && position ? [position.validity, position.uid] : null,
+    ...(mail.formatting ? ["formatted"] : [])]);
   return { content, sender, messageId };
 }
 

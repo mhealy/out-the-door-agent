@@ -66,6 +66,7 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
         <strong>Matching reply above the quoted messages</strong>
         <MailText label="Matching top reply">{candidate.text}</MailText>
       </> : candidate.kind === "wrapped" ? <p>The same words wrap differently. We’ll check the plain text with the quoted messages included.</p>
+        : candidate.kind === "formatted" ? <p>The formatting differs. We’ll keep the full plain text, including all signs and links.</p>
         : <p>The {candidate.kind === "html" ? "HTML" : "plain text"} version includes all the lines in the other version.
         We’ll use the longer text, including any extra conditions.</p>}
       <label className="check-field">

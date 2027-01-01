@@ -1,7 +1,7 @@
 import { Parser } from "htmlparser2";
 import PostalMime from "postal-mime";
 import { missingFile as referencesMissingFile } from "../shopping/fileHint";
-import type { Incoming } from "./incoming";
+import { formattedPair } from "../shopping/versions";
 
 const block = new Set(["p", "br", "div", "section", "header", "footer", "li", "table", "tr", "hr", "blockquote",
   "h1", "h2", "h3", "h4", "h5", "h6", "pre"]);
@@ -9,8 +9,9 @@ const skip = new Set(["head", "script", "style", "template", "svg", "iframe", "n
 
 // Parse as tokens. No browsing context, markup insertion, resource loads,
 // link targets or attachment previews. Preserve common quote boundaries.
-function plain(html: string, other = ""): { text: string; warning: Incoming["htmlWarning"]; referenceOnly: boolean } {
-  const parts: string[] = [];
+function plain(html: string, other = "") {
+  const parts: string[] = [], rows: string[] = [], tags: string[] = [];
+  let style = "", rowStyle: string | undefined;
   let hidden = 0, quoted = 0;
   let stylesheet = false, crossed = false, unlabelled = false;
   let pixel = false, resizes = false;
@@ -24,7 +25,16 @@ function plain(html: string, other = ""): { text: string; warning: Incoming["htm
     image ||= /\b(?:background(?:-image)?|content)\s*:[^;{}]{0,256}\b(?:url|image-set)\s*\(/i.test(css);
   }
   let marked = false;
-  const newline = () => { parts.push("\n"); marked = false; };
+  function newline() {
+    const line = parts.join("").trim();
+    if (line) {
+      rows.push(line);
+      tags.push(rowStyle ?? "");
+    }
+    parts.length = 0;
+    marked = false;
+    rowStyle = undefined;
+  }
   const parser = new Parser({
     onopentag(name, attrs) {
       if (name === "style") stylesheet = true;
@@ -45,12 +55,18 @@ function plain(html: string, other = ""): { text: string; warning: Incoming["htm
         else image = true;
       }
       if (block.has(name)) newline();
+      // Match only unadorned full lines. A target is compared locally
+      // against the original text and discarded before returning.
+      const attributes = Object.keys(attrs).length;
+      style = name === "a" && attributes === 1 && attrs.href ? "link:" + attrs.href :
+        attributes ? "" : name === "b" || name === "strong" ? "bold" : name === "li" ? "list" : "";
       if (name === "blockquote") quoted++;
       if (name === "td" || name === "th") parts.push(" ");
     },
     ontext(text) {
       if (stylesheet) inspectStyle(text);
       if (hidden) return;
+      if (text.trim()) rowStyle = rowStyle === undefined || rowStyle === style ? style : "";
       if (quoted && !marked && text.trim()) {
         parts.push("> ");
         marked = true;
@@ -58,6 +74,7 @@ function plain(html: string, other = ""): { text: string; warning: Incoming["htm
       parts.push(text.replace(/\s+/g, " "));
     },
     onclosetag(name) {
+      style = "";
       if (name === "style") stylesheet = false;
       if (skip.has(name)) hidden--;
       if (!hidden && name === "blockquote") quoted = Math.max(0, quoted - 1);
@@ -65,12 +82,15 @@ function plain(html: string, other = ""): { text: string; warning: Incoming["htm
     },
   }, { decodeEntities: true });
   parser.end(html);
-  const text = parts.join("").split(/\n+/).map((s) => s.trim()).filter(Boolean).join("\n");
+  newline();
+  const text = rows.join("\n");
   // Some clients replace an inline picture with an explicit description.
   image ||= pixel && resizes || description.test(text);
   const picture = image || unlabelled;
   const warning = crossed ? picture ? "both" : "struck" : picture ? "image" : undefined;
-  return { text, warning, referenceOnly: crossed || image };
+  const formatting = !warning && other && text && other.length <= 20_000 && text.length <= 20_000 &&
+    formattedPair(other, text, tags) ? true as const : undefined;
+  return { text, warning, referenceOnly: crossed || image, formatting } as const;
 }
 
 export async function decodeMail(data: ArrayBuffer, attachmentsOnly = false) {
@@ -82,12 +102,12 @@ export async function decodeMail(data: ArrayBuffer, attachmentsOnly = false) {
     throw new Error("This is an unsent draft. Choose a reply from the dealer instead.");
   }
   const text = email.text?.trim().replace(/\r\n?/g, "\n");
-  const { text: rendered, warning: htmlWarning, referenceOnly } = plain(email.html ?? "", text);
+  const { text: rendered, warning: htmlWarning, referenceOnly, formatting } = plain(email.html ?? "", text);
   const html = email.html ? rendered : undefined;
   if (!email.headers.length || !(text || html || attachmentsOnly && email.attachments.length)) {
     throw new Error("No readable email body. If the quote is attached, open that file in Check a quote.");
   }
-  return { email, text, html, htmlWarning, referenceOnly };
+  return { email, text, html, htmlWarning, referenceOnly, formatting };
 }
 
 export async function readEmail(data: ArrayBuffer) {

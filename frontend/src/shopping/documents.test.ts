@@ -8,6 +8,7 @@ import { addContact, beginShopping, capture, checkVersions, getThread, holdPrice
 import { aiPreview, evidence, newestSection } from "./review";
 import { fileSections, separatePrices } from "./fileSections";
 import { readingQuery } from "./useReadings";
+import { versionCandidate } from "./versions";
 import type { FileBatch } from "./documents";
 
 const owner = "buy@inbox.example";
@@ -529,4 +530,90 @@ it("keeps a bare file reference distinct from a real file and an unrelated phras
   expect(actual.fileKey).toBeTruthy();
   const received = capture(base, [actual]).plan;
   expect(readingQuery(received, getThread(received, "car"), "2026-12-30").enabled).toBe(false);
+});
+
+const fullText = "Stock AJ543. ZIP 85004.\nOut the door $32,300";
+const heading = "<div>Stock AJ543. ZIP 85004.</div>";
+const htmlQuote = heading + "<div>Out the door $32,300</div>";
+const store = "https://west-alder.example/";
+const email = "west@alder.example";
+const site = (url: string) => '<div><a href="' + url + '">West Alder</a></div>';
+
+it.each([
+  ["bold", fullText.replace("Out the door $32,300", "*Out the door $32,300*"),
+    heading + "<div><b>Out the door $32,300</b></div>"],
+  ["link", fullText + "\n\nSam\nWest Alder <" + store + ">", htmlQuote + "<div>Sam</div>" + site(store)],
+  ["email", fullText + "\nSam\n" + email + "<mailto:" + email + ">",
+    htmlQuote + '<div>Sam</div><a href="mailto:' + email + '">' + email + "</a>"],
+  ["bullets", "Stock AJ543. ZIP 85004.\n   - Doc fee $225\n   - Out the door $32,300",
+    heading + "<ul><li>Doc fee $225</li><li>Out the door $32,300</li></ul>"],
+])("requires review of both versions and keeps the entire plain text for a matched %s", async (_kind, text, html) => {
+  const mail = await fromHTML(html, text);
+  expect(versionCandidate(mail)).toEqual({ kind: "formatted", text });
+  const { plan } = capture(base, [mail]);
+  expect(JSON.parse(backup(plan)).version).toBe(13);
+  expect(sendBlock(plan, getThread(plan, "car"))).toMatch(/versions/);
+  const reread = readBackup(backup(plan));
+  const checked = checkVersions(reread, "car", mail.id);
+  const actual = pending(getThread(readBackup(backup(checked)), "car"))!;
+  expect(actual.alternative).toBe(mail.alternative);
+  expect(evidence(actual)).toBe("Reply\n\n" + text);
+  expect(holdPrice(checked, "car")).toBe(true);
+  const other = { ...actual, alternative: actual.alternative!.replace("32,300", "32,900") };
+  expect(versionCandidate(other)).toBeUndefined();
+  expect(() => readBackup(backup({ ...checked, shopping: { ...checked.shopping!,
+    threads: [{ ...getThread(checked, "car"), messages: [other] }] } }))).toThrow();
+  expect(capture(plan, [mail])).toMatchObject({ duplicates: 1, added: 0 });
+});
+
+it("holds unexplained formatting, new words, signs and link differences without saving link targets", async () => {
+  const bold = fullText.replace("Out the door $32,300", "*Out the door $32,300*");
+  const emphasized = heading + "<p><strong>Out the door $32,300</strong></p>";
+  const list = "<ul><li>Doc fee $225</li><li>Sales tax $800</li></ul>";
+  const bullets = fullText + "\n- Doc fee $225\n- Sales tax $800";
+  const url = fullText + "\nWest Alder <" + store + ">";
+  const history = "\nOn Thu, Buyer wrote:\n> Can I pay cash?";
+  for (const [text, html] of [
+    [bold, htmlQuote], [bold, emphasized.replace("32,300", "32,301")],
+    [bold, emphasized + "<p>Plus fees.</p>"], [bold, emphasized + "<img src='cid:one'>"],
+    [bold, emphasized.replace("Out the door", "<del>Out the door</del>")],
+    [bold + history, emphasized + "<p>On Thu, Buyer wrote:</p><p>&gt; Can I pay cash?</p>"],
+    [fullText + "\n- $500 trade assist", htmlQuote + "<ul><li>$500 trade assist</li></ul>"],
+    [fullText + "\n- Doc fee $225", htmlQuote + "<ul><li>Doc fee $225</li></ul>"],
+    [bullets, htmlQuote + "<div>Doc fee $225</div><div>Sales tax $800</div>"],
+    [bullets.replace("- Sales", "Sales"), htmlQuote + list],
+    [bullets + "\n- Trade assist $500", htmlQuote + list + "<ul><li>Trade assist $500</li></ul>"],
+    [bullets.replace("$800", "-$800"), htmlQuote + list],
+    [bullets.replace("- Sales", "Next option\n- Sales"),
+      htmlQuote + list.replace("</li><li>", "</li></ul><p>Next option</p><ul><li>")],
+    [bullets + "\nTitle and registration $175",
+      htmlQuote + list.replace("</ul>", "<li>Title and registration $175</li></ul>")],
+    [bullets + "\n- Out the door $32,300", htmlQuote + list + "<div>Out the door $32,300</div>"],
+    [url, htmlQuote + "<div>West Alder</div>"],
+    [url, htmlQuote + site("https://hidden.example/")],
+    [url, htmlQuote + site(store + "?trade=required")],
+    [url.replace(store, store + "plus-fees"), htmlQuote + site(store + "plus-fees")],
+    [url.replace(store, store + "?fee=500"), htmlQuote + site(store + "?fee=500")],
+    [fullText + "\n" + email + "<mailto:" + email + ">",
+      htmlQuote + '<a href="mailto:other@hidden.example">' + email + "</a>"],
+    ["View in browser " + store, htmlQuote],
+  ]) {
+    const mail = await fromHTML(html, text);
+    expect(mail.alternative).toBeTruthy();
+    expect(JSON.stringify(mail)).not.toContain("hidden.example");
+    expect(versionCandidate(mail), text).toBeUndefined();
+    const { plan } = capture(base, [mail]);
+    expect(() => checkVersions(plan, "car", mail.id)).toThrow();
+    expect(holdPrice(plan, "car")).toBe(true);
+  }
+});
+
+it("keeps a formatting mismatch visible when another delivery has identical words", async () => {
+  const text = fullText + "\nWest Alder <" + store + ">";
+  const aligned = await fromHTML(htmlQuote + site(store), text);
+  const mismatch = await fromHTML(htmlQuote + site(store + "fees-extra"), text);
+  expect(mismatch.alternative).toEqual(aligned.alternative);
+  const { plan, added } = capture(base, [aligned, mismatch]);
+  expect(added).toBe(2);
+  expect(() => checkVersions(plan, "car", mismatch.id)).toThrow();
 });

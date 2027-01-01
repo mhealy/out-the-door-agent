@@ -32,7 +32,7 @@ export function newestSection(body: string) {
   return null;
 }
 
-type Letter = { body: string; alternative?: string; versionsCheckedAt?: string; htmlWarning?: string };
+type Letter = { body: string; alternative?: string; versionsCheckedAt?: string; htmlWarning?: string; formatting?: true };
 const lines = (text: string) => text.split("\n").map((s) => s.trim().replace(/[ \t]+/g, " "))
   .filter(Boolean).join("\n");
 // A proposed wrap match is not permission to omit anything. The thread
@@ -41,11 +41,51 @@ export const quoteStart = /^[ \t]*(?:>|From: .+\n[ \t]*(?:Sent|Date):|-+ *Origin
 const reflow = (text: string) => text.replace(/^[ \t]*>+(?=[ \t]|$)|^_{8,80}(?=\nFrom: )/gm, "")
   .trim().replace(/\s+/g, " ");
 
+// These differences are useful only when the HTML really used the
+// corresponding tags. Keep that evidence as a flag, never a link target.
+// Recheck the complete pair even when re-opening a checked backup.
+const pricedRow = /^(?:selling price|doc fee|sales tax|title and registration|out the door) \$(?:\d{1,8}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{2})?$/i;
+function decoration(plain: string, html: string, last: boolean) {
+  if (pricedRow.test(html)) {
+    if (plain === "*" + html + "*") return "bold";
+    if (plain === "- " + html) return "list";
+  }
+  if (!last || !plain.startsWith(html)) return;
+  if (/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(html) &&
+    plain === html + "<mailto:" + html + ">") return "link:mailto:" + html;
+  if (!/^[a-z][a-z .'&-]{0,69}$/i.test(html)) return;
+  const url = /^ <(https:\/\/(?:[a-z][a-z-]{0,62}\.)+[a-z]{2,24}\/?)>$/.exec(plain.slice(html.length));
+  if (url) return "link:" + url[1];
+}
+
+export function formattedPair(body: string, alternative: string, tags?: string[]) {
+  if (quoteStart.test(body) || quoteStart.test(alternative)) return false;
+  const plain = lines(body).split("\n");
+  const html = lines(alternative).split("\n");
+  if (plain.length !== html.length || tags && tags.length !== html.length) return false;
+  let changed = false, bullets = 0, lastBullet = -1;
+  for (const [index, line] of html.entries()) {
+    if (plain[index] === line) continue;
+    const mark = decoration(plain[index], line, index === html.length - 1);
+    if (!mark || tags && tags[index] !== mark) return false;
+    if (mark === "list") {
+      if (bullets && index !== lastBullet + 1) return false;
+      lastBullet = index;
+      bullets++;
+    }
+    changed = true;
+  }
+  if (bullets && (bullets < 2 || tags && tags.filter((tag) => tag === "list").length !== bullets)) return false;
+  return changed;
+}
+
 // Never pick between conflicting figures or allow a shorter variant to
-// suppress conditions. An exact whole-line prefix is required. If both
+// suppress conditions. Without a formatting match we need a line prefix,
+// a complete reflow or the same current section. If both
 // histories differ, only a matching current section can be selected.
-export function versionCandidate({ body, alternative, htmlWarning }: Letter) {
+export function versionCandidate({ body, alternative, htmlWarning, formatting }: Letter) {
   if (htmlWarning || !alternative || !body.trim()) return;
+  if (formatting) return formattedPair(body, alternative) ? { kind: "formatted", text: body } : undefined;
   const a = lines(body), b = lines(alternative);
   const top = newestSection(body);
   const other = newestSection(alternative);

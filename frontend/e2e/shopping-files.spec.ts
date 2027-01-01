@@ -944,3 +944,52 @@ for (const changed of [true, false]) {
     await expectAccessible(page);
   });
 }
+
+for (const mismatch of [false, true]) {
+  test("a formatted list and signature need both versions " + (mismatch ? "with a changed link" : "before review"), async ({ page }) => {
+    const calls: string[] = [];
+    const external: string[] = [];
+    await start(page);
+    page.on("request", (req) => {
+      if (req.url().includes("west.example")) external.push(req.url());
+      if (req.url().endsWith("/buyer/read")) calls.push(JSON.parse(req.postData() ?? "{}").text);
+    });
+    const rows = cash.split("\n");
+    const site = "https://west.example/";
+    const plain = [rows[0], ...rows.slice(1, 6).map((line) => "  - " + line), ...rows.slice(6), "West <" + site + ">"].join("\n");
+    const html = "<div>" + rows[0] + "</div><ul>" + rows.slice(1, 6).map((line) => "<li>" + line + "</li>").join("") +
+      "</ul>" + rows.slice(6).map((line) => "<div>" + line + "</div>").join("") +
+      '<div><a href="' + site + (mismatch ? "plus-fees" : "") + '">West</a></div>';
+    await versions(page, plain, html);
+    const focus = page.locator(".mail-focus");
+    await expect(focus).toContainText("West <" + site + ">");
+    await expect(focus.locator("a[href]")).toHaveCount(0);
+    await expect(focus).not.toContainText("plus-fees");
+    await expect(focus).toContainText("- Out the door $32,400");
+    expect(calls).toEqual([]);
+    const use = focus.getByRole("button", { name: "Check complete text" });
+    if (mismatch) {
+      await expect(use).toHaveCount(0);
+      await page.reload();
+      await expect(focus).toContainText("Check both versions");
+      await expect(use).toHaveCount(0);
+      expect(calls).toEqual([]);
+    } else {
+      await expect(focus).toContainText("We’ll keep the full plain text");
+      await expect(use).toBeDisabled();
+      await expectAccessible(page);
+      await focus.getByRole("checkbox", { name: /I checked both versions/ }).check();
+      await use.click();
+      await expect(focus).toContainText("Ready for your review");
+      expect(calls).toEqual(["Stock AJ543\n\n" + plain]);
+      await click(page, "Review price");
+      await expect(dialog(page)).toContainText("$32,400");
+      await dialog(page).getByRole("checkbox").check();
+      await click(page, "Add to Compare");
+      await page.reload();
+      await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+      await expect(focus).not.toContainText("Check saved price");
+    }
+    expect(external).toEqual([]);
+  });
+}

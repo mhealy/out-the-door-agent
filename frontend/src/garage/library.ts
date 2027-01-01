@@ -150,8 +150,8 @@ export function backup(original: Plan) {
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
   const box = plan.shopping;
-  const requireEvidence = box && (box.held.some(({ message }) => message.copiedRequest) ||
-    box.threads.some((thread) => thread.messages.some((mail) => needsLayoutCheck(mail, thread)) ||
+  const requireEvidence = box && (box.held.some(({ message }) => message.copiedRequest || message.formatting) ||
+    box.threads.some((thread) => thread.messages.some((mail) => mail.formatting || needsLayoutCheck(mail, thread)) ||
       changedApproval(box, thread, items.find((item) => item.offer.id === thread.listingId))));
   const checks = plan.shopping?.checkIssue || plan.shopping?.cleared || plan.contactLimits || plan.outreach || items.some((item) => item.noOutreach) ||
     plan.shopping?.threads.some((t) => t.readOnly || t.garageCount) || plan.scenarios.some((s) => s.priceFrom) ||

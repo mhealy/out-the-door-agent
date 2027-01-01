@@ -1,7 +1,7 @@
 import { z } from "zod/mini";
 import { fileSections, separatePrices } from "./fileSections";
 import { missingFile } from "./fileHint";
-import { coverText } from "./versions";
+import { coverText, versionCandidate } from "./versions";
 
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
 const domain = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
@@ -47,6 +47,7 @@ export const incomingSchema = z.object({
   contactPause: z.optional(z.literal(true)),
   versionsCheckedAt: z.optional(z.iso.datetime()),
   alternative: z.optional(z.string().check(z.maxLength(20_000))),
+  formatting: z.optional(z.literal(true)),
   htmlWarning: z.optional(z.enum(["struck", "image", "both"])),
   autoReply: z.optional(z.literal(true)),
   attachments: z.int().check(z.gte(0), z.lte(200)),
@@ -143,6 +144,7 @@ export const shoppingSchema = z.object({
       const text = record.fileReview?.text ?? "";
       characters += (record.alternative?.length ?? 0) + text.length;
       const cover = coverText(record);
+      if (record.formatting && versionCandidate(record)?.kind !== "formatted") return false;
       if (record.htmlWarning && (record.decision === "applied" || record.versionsCheckedAt || record.fileReview)) return false;
       if (record.versionsCheckedAt && !cover || record.alternative && !record.versionsCheckedAt &&
         (record.fileReview || record.decision === "applied")) return false;

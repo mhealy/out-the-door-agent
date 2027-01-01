@@ -18,6 +18,7 @@ type Props = {
 
 export default function FileReview({ plan, thread, api, files, original, saveIncoming, close }: Props) {
   const [retrieved, stage] = useState<StagedFiles>();
+  const [showNames, revealNames] = useState(false);
   const [revision] = useState(plan.revision);
   const [reading, setReading] = useState(false);
   const [checked, confirm] = useState(false);
@@ -32,7 +33,12 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
   const stale = plan.revision !== revision || current?.id !== original.id;
   const dirty = list ? list.dirty : text !== (original.fileReview?.text ?? "");
   const id = useId();
-  const staged = files.get(original.fileKey ?? original.id) ?? (api && !stale ? retrieved : undefined);
+  const attachments = files.get(original.fileKey ?? original.id) ?? (api && !stale ? retrieved : undefined);
+  // A mailbox fetch can reveal a personal file name before the buyer
+  // has chosen a document. Number and type are enough to start with.
+  const privateNames = !!original.position && !!attachments?.length;
+  const staged = privateNames && !showNames
+    ? attachments.map((item) => ({ ...item, label: "File " + item.index })) : attachments;
   const canRetrieve = plan.shopping?.mode === "connected" && original.position && original.fileKey && !stale;
   const leave = () => { if (!dirty || window.confirm("Discard this unsaved transcription?")) close(); };
   const reset = () => { confirm(false); setError(""); };
@@ -74,6 +80,8 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
         <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
         {staged?.length ? " Names are supplied by the sender. Match each file to the original." :
           " Choose a saved copy or paste the complete text."}</p>}
+      {privateNames && <button type="button" className="text-btn" aria-pressed={showNames}
+        onClick={() => revealNames(!showNames)}>{showNames ? "Hide" : "Show"} file names</button>}
       {!list && staged?.map((item) => <FileLabel key={item.index} item={item}/>)}
       {!staged && canRetrieve && (api ? <>
         <p>Retrieve this email again from your dedicated inbox. The app checks it matches your saved message before you open a file.</p>

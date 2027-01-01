@@ -254,6 +254,13 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await expect(file).toBeVisible();
   await expect(dialog(phone).getByLabel("Attachment text")).toHaveValue("");
   await expect(dialog(phone)).not.toContainText("private-buyer-worksheet");
+  await expect(dialog(phone)).toContainText("File 1 · Plain text");
+  await button(phone, "Show file names").click();
+  await expect(dialog(phone)).toContainText("private-buyer-worksheet.txt");
+  await expect(dialog(phone).getByLabel("Attachment text")).toHaveValue("");
+  await button(phone, "Hide file names").click();
+  await expect(dialog(phone)).not.toContainText("private-buyer-worksheet");
+  expect(reopened).toBe(2);
   await file.click();
   await expect(dialog(phone).getByLabel("Attachment text")).toHaveValue(/29,500/);
   await expect(button(phone, "Save checked text")).toBeDisabled();

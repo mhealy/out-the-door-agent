@@ -44,8 +44,17 @@ class Inbound(Peer):
             if verb == "CAPABILITY":
                 self.answer("* CAPABILITY IMAP4rev1")
             elif verb == "LOGIN":
-                pass
+                if self.server.mode == "refuse-login":
+                    self.answer(
+                        f"{tag} NO [AUTHENTICATIONFAILED] private login details"
+                    )
+                    continue
+                if self.server.mode == "drop-login":
+                    return
             elif verb == "EXAMINE":
+                if self.server.mode == "refuse-inbox":
+                    self.answer(f"{tag} NO private folder details")
+                    continue
                 self.answer(f"* {len(self.server.messages)} EXISTS")
                 self.answer("* OK [UIDVALIDITY 7] OK")
                 self.answer(

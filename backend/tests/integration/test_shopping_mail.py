@@ -974,3 +974,109 @@ def test_pin_the_destination_limit_rounds_and_never_accept_a_reused_source(mailb
     assert len(provider.accepted) == 3
     status = client.post("/shopping/status", json=ACCOUNT)
     assert "Please confirm" not in json.dumps(status.json())
+
+
+def test_missing_pairing_is_distinct_from_another_purchase_and_never_repairs_itself(
+    mailbox,
+):
+    client, provider, *_ = mailbox
+    for endpoint in ("status", "check", "prepare", "control"):
+        data = MAIL if endpoint == "prepare" else ACCOUNT
+        if endpoint == "control":
+            data = {**ACCOUNT, "action": "pause"}
+        response = client.post(f"/shopping/{endpoint}", json=data)
+        assert response.status_code == 409
+        assert response.json() == {"detail": "pairing_missing"}
+    assert provider.connected == 0
+    bind(client)
+    other = {**ACCOUNT, "purchase_id": str(uuid4())}
+    for endpoint in ("connect", "status", "check"):
+        response = client.post(f"/shopping/{endpoint}", json=other)
+        assert response.status_code == 409
+        assert response.json() == {"detail": "purchase_mismatch"}
+
+
+def test_doctor_flags_an_unsupported_mail_password_without_echoing_it(mailbox, capsys):
+    from pydantic import SecretStr
+
+    from app.shopping_admin import main
+
+    client, provider, settings, _, _ = mailbox
+    settings.shopping_password = SecretStr("fictional-ä-private")
+    assert main(["doctor"], config=settings) == 1
+    output = capsys.readouterr()
+    assert "fictional" not in output.out + output.err
+    issues = json.loads(output.out)["issues"]
+    assert "ASCII" in issues["OTD_SHOPPING_PASSWORD"]
+    assert client.get("/shopping/capabilities").json() == {"enabled": False}
+    assert not provider.connected
+
+
+@pytest.mark.parametrize("fault", ["check", "approve", "mail_changed", "index_reset"])
+def test_failed_check_revokes_open_previews_until_a_fresh_check_and_approval(
+    mailbox,
+    fault,
+):
+    from app.providers.shopping import MailboxChanged
+
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    ticket = preview(client)
+    east = {**MAIL, "listing_id": "east", "recipient": "east@dealer.example"}
+    other = preview(client, east)
+    if fault in {"check", "approve"}:
+        provider.problem = "read"
+    if fault == "mail_changed":
+        provider.position = Cursor(validity=10, uid=47)
+    read = provider.read
+    if fault == "index_reset":
+
+        def reset(_):
+            raise MailboxChanged
+
+        provider.read = reset
+    if fault in {"approve", "mail_changed"}:
+        response = approve(client, ticket)
+    else:
+        response = client.post("/shopping/check", json={**ACCOUNT, "cursor": POSITION})
+    assert response.status_code == (502 if fault in {"check", "approve"} else 409)
+
+    # Reconnection alone is insufficient even when the server now reports
+    # exactly the position in both outstanding previews.
+    provider.problem = None
+    provider.read = read
+    provider.position = Cursor(**POSITION)
+    restarted = fresh()
+    for item in (ticket, other):
+        query = {**ACCOUNT, "id": item["id"]}
+        state = restarted.post("/shopping/receipt", json=query).json()["status"]
+        assert state == "discarded"
+    assert restarted.post("/shopping/prepare", json=MAIL).json() == {
+        "detail": "check_mail"
+    }
+    assert approve(restarted, ticket).status_code == 409
+    assert not provider.calls
+    bind(restarted)
+    assert approve(restarted, ticket).status_code == 409
+    assert approve(restarted, other, east).status_code == 409
+    assert approve(restarted, preview(restarted)).json()["status"] == "submitted"
+    assert len(provider.calls) == 1
+
+
+def test_a_late_failure_cannot_cancel_a_newer_approval(mailbox):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    ticket = preview(client)
+    head = provider.head
+    next_client = fresh()
+    newer = []
+
+    def replaced_while_waiting():
+        provider.head = head
+        newer.append(preview(next_client))
+        raise TimeoutError("private provider details")
+
+    provider.head = replaced_while_waiting
+    assert approve(client, ticket).status_code == 502
+    assert approve(next_client, newer[0]).json()["status"] == "submitted"
+    assert len(provider.calls) == 1

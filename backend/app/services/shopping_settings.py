@@ -35,8 +35,10 @@ def mail_readiness(config: Settings) -> MailReadiness:
         issues["OTD_SHOPPING_ENABLED"] = "Enable only on a private installation."
     if not valid_address(config.shopping_address):
         issues["OTD_SHOPPING_ADDRESS"] = "Use one full dedicated mailbox address."
-    if not password.strip() or not password.isprintable():
-        issues["OTD_SHOPPING_PASSWORD"] = "Supply a provider-issued app password."
+    if not password.strip() or not password.isprintable() or not password.isascii():
+        issues["OTD_SHOPPING_PASSWORD"] = (
+            "Supply a provider-issued app password with printable ASCII characters."
+        )
     elif config.shopping_password in external:
         issues["OTD_SHOPPING_PASSWORD"] = "Use a separate provider-issued app password."
     if not (len(key) >= 32 and key.isascii() and key.isprintable() and " " not in key):

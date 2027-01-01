@@ -1,6 +1,7 @@
 """Owner controls with the real API, SQLite ledger and loopback TLS transports."""
 
 import socket
+import ssl
 from uuid import uuid4
 
 import pytest
@@ -211,3 +212,80 @@ def test_erase_removes_only_the_selected_purchase_from_new_sqlite_files(ledger):
         for _, keep in remaining:
             assert all(value.encode() in after for value in keep)
         engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "problem,code",
+    [
+        ("refuse-login", "mail_sign_in"),
+        ("drop-login", "mail_unavailable"),
+        ("refuse-inbox", "mail_folder"),
+        ("untrusted", "mail_certificate"),
+    ],
+)
+def test_account_setup_reports_only_the_cause_and_leaves_no_pairing(
+    ledger,
+    monkeypatch,
+    problem,
+    code,
+):
+    client, settings, imap, smtp, *_ = ledger
+    imap.mode = problem
+    if problem == "untrusted":
+        monkeypatch.delenv("SSL_CERT_FILE")
+    account = {"purchase_id": str(uuid4()), "address": settings.shopping_address}
+    response = client.post("/shopping/connect", json=account)
+    assert response.status_code == 502
+    assert response.json() == {"detail": code}
+    assert response.headers["cache-control"] == "no-store"
+    assert client.post("/shopping/status", json=account).status_code == 409
+    assert not smtp.commands
+
+
+@pytest.mark.parametrize(
+    "problem,code",
+    [
+        (socket.gaierror, "mail_host"),
+        (ConnectionRefusedError, "mail_port"),
+        (TimeoutError, "mail_unavailable"),
+        (ssl.SSLError, "mail_tls"),
+        (ssl.SSLEOFError, "mail_unavailable"),
+        (RuntimeError, "mail_unavailable"),
+    ],
+)
+def test_network_failure_never_echoes_provider_text(
+    ledger,
+    monkeypatch,
+    problem,
+    code,
+):
+    client, settings, imap, smtp, *_ = ledger
+
+    def unavailable(*args, **kwargs):
+        raise problem("private host, account and connection details")
+
+    monkeypatch.setattr(socket, "create_connection", unavailable)
+    account = {"purchase_id": str(uuid4()), "address": settings.shopping_address}
+    response = client.post("/shopping/connect", json=account)
+    assert response.status_code == 502
+    assert response.json() == {"detail": code}
+    assert not imap.commands and not smtp.commands
+
+
+def test_refused_login_during_approval_keeps_both_preview_and_delivery_closed(ledger):
+    client, settings, imap, smtp, *_ = ledger
+    account = paired(client, settings)
+    approved = approval(client, letter(account))
+    imap.mode = "refuse-login"
+    result = client.post("/shopping/approve", json=approved)
+    assert result.status_code == 502 and result.json() == {"detail": "mail_sign_in"}
+    imap.mode = "normal"
+    assert client.post("/shopping/approve", json=approved).status_code == 409
+    assert client.post("/shopping/prepare", json=letter(account)).status_code == 409
+    assert client.post("/shopping/check", json=account).is_success
+    assert client.post("/shopping/approve", json=approved).status_code == 409
+    assert not smtp.commands
+    fresh = approval(client, letter(account))
+    result = client.post("/shopping/approve", json=fresh)
+    assert result.json()["status"] == "submitted"
+    assert len(smtp.received) == 1

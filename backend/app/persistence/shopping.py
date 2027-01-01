@@ -40,7 +40,9 @@ class ShoppingStore:
 
     def account(self) -> ShoppingAccount:
         account = self.db.get(ShoppingAccount, self.key, populate_existing=True)
-        if not account or account.purchase_id != self.purchase_id:
+        if account is None:
+            raise MailConflict("pairing_missing")
+        if account.purchase_id != self.purchase_id:
             raise MailConflict("purchase_mismatch")
         return account
 

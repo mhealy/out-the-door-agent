@@ -45,8 +45,8 @@ class PrivateRoute(APIRoute):
                 response = JSONResponse({"detail": "invalid_mail"}, 422)
             except MailConflict as exc:
                 response = JSONResponse({"detail": str(exc)}, 409)
-            except MailUnavailable:
-                response = JSONResponse({"detail": "mail_unavailable"}, 502)
+            except MailUnavailable as exc:
+                response = JSONResponse({"detail": exc.code}, 502)
             except SubmissionDisabled:
                 response = JSONResponse({"detail": "submission_disabled"}, 403)
             except HTTPException as exc:

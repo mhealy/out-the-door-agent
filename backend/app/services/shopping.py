@@ -24,7 +24,7 @@ from app.domain.shopping import (
 )
 from app.persistence.models import ShoppingAccount, ShoppingSubmission
 from app.persistence.shopping import MailConflict, ShoppingStore, fingerprint
-from app.providers.shopping import Mailbox, MailboxChanged, MailRefused
+from app.providers.shopping import Mailbox, MailboxChanged, MailRefused, access_problem
 
 PREVIEW_SECONDS = 600
 UTC_DAY_SECONDS = 86_400
@@ -34,6 +34,10 @@ MAX_MESSAGES = 3
 
 class MailUnavailable(Exception):
     """No mail credentials, content or transport details in error responses."""
+
+    def __init__(self, error: Exception):
+        self.code = access_problem(error)
+        super().__init__(self.code)
 
 
 class SubmissionDisabled(Exception):
@@ -143,19 +147,27 @@ class ShoppingService(MailLedger):
     def connect(self) -> MailStatus:
         try:
             return self.status()
-        except MailConflict:
-            # First connection must establish mailbox access before pairing.
-            # A returning owner can always see a prior submission or pause it,
-            # even when the provider is unavailable.
-            with self.store.db.begin():
-                if self.store.db.get(ShoppingAccount, self.store.key) is not None:
-                    raise
+        except MailConflict as error:
+            # Only an explicit first connection may create a pairing. Returning
+            # owners can inspect receipts or pause even during an outage.
+            if str(error) != "pairing_missing":
+                raise
         try:
             self.provider.head()
-        except Exception:  # noqa: BLE001 - never expose raw provider errors
-            raise MailUnavailable from None
+        except Exception as error:  # noqa: BLE001 - never expose raw provider errors
+            raise MailUnavailable(error) from None
         self.store.bind()
         return self.status()
+
+    def require_check(self, pending_id: str | None = None) -> None:
+        """Clear send permission while preserving observed mail and receipts."""
+        with self.store.locked() as account:
+            # While an IMAP approval check waited, the buyer may have replaced
+            # its preview, or a concurrent request may have claimed it.
+            if pending_id and self.store.proposal(pending_id).status != "prepared":
+                return
+            account.uid = None
+            self.store.discard_previews()
 
     def check(self, request: CheckMail) -> MailPage:
         with self.store.db.begin():
@@ -163,9 +175,11 @@ class ShoppingService(MailLedger):
         try:
             page = self.provider.read(request.cursor)
         except MailboxChanged:
+            self.require_check()
             raise MailConflict("mailbox_changed") from None
-        except Exception:  # noqa: BLE001 - never expose raw provider errors
-            raise MailUnavailable from None
+        except Exception as error:  # noqa: BLE001 - never expose raw provider errors
+            self.require_check()
+            raise MailUnavailable(error) from None
         with self.store.locked() as account:
             next_uid = None if page.more else page.cursor.uid
             if page.cursor.validity != account.validity or account.uid != next_uid:
@@ -200,8 +214,8 @@ class ShoppingService(MailLedger):
             data = base64.b64decode(item.raw or "", validate=True)
         except MailboxChanged:
             raise MailConflict("original_unavailable") from None
-        except Exception:  # noqa: BLE001 - omit provider and message details
-            raise MailUnavailable from None
+        except Exception as error:  # noqa: BLE001 - omit provider and message details
+            raise MailUnavailable(error) from None
         if not data or item.uid != position.uid or item.large or item.incomplete:
             raise MailConflict("original_unavailable")
         if isinstance(request, ReadLarge):
@@ -281,9 +295,11 @@ class ShoppingService(MailLedger):
         # the question, the vehicle's availability or the appropriate recipient.
         try:
             position = self.provider.head()
-        except Exception:  # noqa: BLE001 - never expose raw provider errors
-            raise MailUnavailable from None
+        except Exception as error:  # noqa: BLE001 - never expose raw provider errors
+            self.require_check(str(request.id))
+            raise MailUnavailable(error) from None
         if position != mail.cursor:
+            self.require_check(str(request.id))
             raise MailConflict("check_mail")
 
         with self.store.locked() as account:

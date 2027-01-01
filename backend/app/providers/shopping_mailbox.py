@@ -27,7 +27,12 @@ from app.domain.shopping import (
     MailPage,
     valid_address,
 )
-from app.providers.shopping import MailboxChanged, MailRefused
+from app.providers.shopping import (
+    InboxRefused,
+    MailboxChanged,
+    MailRefused,
+    SignInRefused,
+)
 
 _TIMEOUT = 15
 _MAX_MESSAGES = 12
@@ -171,12 +176,27 @@ class DedicatedMailbox:
             timeout=_TIMEOUT,
         )
         try:
-            _ok(
-                client.login(
-                    config.shopping_address, config.shopping_password.get_secret_value()
+            try:
+                _ok(
+                    client.login(
+                        config.shopping_address,
+                        config.shopping_password.get_secret_value(),
+                    )
                 )
-            )
-            _ok(client.select("INBOX", readonly=True))
+            except imaplib.IMAP4.abort:
+                raise  # A dropped connection is not evidence of a refusal.
+            except imaplib.IMAP4.error:
+                raise SignInRefused from None
+
+            try:
+                selected = client.select("INBOX", readonly=True)
+            except imaplib.IMAP4.abort:
+                raise
+            except imaplib.IMAP4.error:
+                raise InboxRefused from None
+            if selected[0] == "NO":
+                raise InboxRefused
+            _ok(selected)
             position = Cursor(
                 validity=_number(client, "UIDVALIDITY"),
                 uid=_number(client, "UIDNEXT") - 1,

@@ -218,7 +218,19 @@ def _unassigned(
 
 def _price_conflict(source: SourceFacts, quote: Quote) -> Issue | None:
     """Partial payments can be smaller. A stated correction can go either way."""
-    for other in source.other_totals:
+    # Lead with an amount distinct from the selling price if both occur.
+    # An ambiguous repeat must not hide a real revision or higher demand.
+    for other in sorted(
+        source.other_totals, key=lambda item: item.amount == quote.selling_price
+    ):
+        # "Our price is" may repeat a single unambiguous selling price.
+        # A revision or an explicit final amount never gets this exception.
+        if (
+            other.kind == "plain_price"
+            and other.amount == quote.selling_price
+            and source.prices["selling_price"].keys() == {other.amount}
+        ):
+            continue
         sale = other.kind == "sale_update"
         total = quote.selling_price if sale else quote.claimed_otd
         if total is None or other.amount == total:

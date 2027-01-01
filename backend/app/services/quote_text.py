@@ -186,12 +186,12 @@ def scan_source(text: str) -> SourceFacts:
             # Never use it for a field, a charge, or a second worksheet.
             if group == "selling_price":
                 group = "sale_update"
-            elif group == "claimed_otd":
+            elif group in {"claimed_otd", "plain_price"}:
                 group = "correction"
             elif group not in {"due", "correction", "sale_update"}:
                 continue
             amount *= 1000
-        if group in {"due", "correction", "sale_update"}:
+        if group in {"due", "correction", "sale_update", "plain_price"}:
             # Never reuse these figures as worksheet evidence or a new price.
             facts.other_totals.append(
                 OtherTotal(

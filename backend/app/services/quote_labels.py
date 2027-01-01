@@ -56,15 +56,15 @@ _ESTIMATE = re.compile(
     r"(?: (?:cash|the|your|final))?\s*$",
     re.IGNORECASE,
 )
+_SELLING_PRICE = (
+    r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price"
+)
 _MARKERS = (
     (
         "claimed_otd",
         r"(?:out[ -]the[ -]door|o\.?t\.?d\.?|drive[ -]away)(?: (?:total|price|amount|cost))?",
     ),
-    (
-        "selling_price",
-        r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price",
-    ),
+    ("selling_price", _SELLING_PRICE),
     ("advertised_price", r"(?:advertised|internet|online) price"),
     # Prefer the whole label over its "tax" suffix. A pass-through of
     # the dealer's own inventory tax cannot establish buyer sales tax.
@@ -166,6 +166,21 @@ _UPDATE = re.compile(
     r"(?:price|total(?: price)?|otd) (?:is|(?:has )?changed to)|"
     r"(?:revised|updated|corrected|dropped|reduced|increased) to|now asking|"
     r"we(?:'re| are) at|we can do|(?:it(?:'s| is)|is|are) now|now) *[:=-]?$",
+    re.IGNORECASE,
+)
+_PLAIN_PRICE = re.compile(r"\b(?:our )?price is *[:=-]?$", re.IGNORECASE)
+_VEHICLE_OFFER = re.compile(
+    r"\b(?:we(?:'re| are) at|we can do|(?:our )?price is)$", re.IGNORECASE
+)
+_FOR_VEHICLE = re.compile(
+    r"^[ \t]+for the (?:car|vehicle)(?=[ \t]+plus[ \t]+\$[\d,]{1,10}(?:\.\d{1,2})?[ \t]+"
+    r"(?:doc(?:umentation)? fee|sales tax|title|registration|dealer fee)\b)",
+    re.IGNORECASE,
+)
+# Only allow a repetition next to its labeled row. A cover note or a
+# wrapped "out the door" on the next line still challenges the old total.
+_NEXT_SALE_ROW = re.compile(
+    rf"^\.?[ \t]*\r?\n[ \t]*{_SELLING_PRICE}\b[ \t]*[:=]?[ \t]*\$?\d",
     re.IGNORECASE,
 )
 _SALE_UPDATE = re.compile(
@@ -318,6 +333,26 @@ def _possible_update(
         return None
     if _SALE_UPDATE.search(prefix):
         return Label("sale_update", "", token.start(), token.end())
+    # A vehicle price before separately itemized charges is a component,
+    # even if introduced with "we're at" like an update to the final total.
+    if (
+        token[0].startswith("$")
+        and (offer := _VEHICLE_OFFER.search(prefix))
+        and before.at_clause_start(offer.start())
+        and (vehicle := _FOR_VEHICLE.match(after))
+    ):
+        return Label(
+            "selling_price",
+            vehicle[0].strip(),
+            token.start(),
+            token.end() + vehicle.end(),
+        )
+    if (
+        (plain := _PLAIN_PRICE.search(prefix))
+        and before.at_clause_start(plain.start())
+        and _NEXT_SALE_ROW.match(after)
+    ):
+        return Label("plain_price", "", token.start(), token.end())
     update = _UPDATE.search(prefix)
     if update:
         prefix = prefix[: update.start()]

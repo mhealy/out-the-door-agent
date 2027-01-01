@@ -744,3 +744,85 @@ def test_cover_price_updates_compare_like_with_like(amount):
         assert issue.excerpts == [note]
         assert "selling price" in issue.detail
         assert "$28,320.00" in issue.detail and "$900.00" in issue.detail
+
+
+def component_sentence(total):
+    return (
+        "Stock QT-17. Registration ZIP 85004.\n"
+        "We are at $28,320 for the car plus $225 doc fee, $1,770 sales tax and "
+        f"$185 title and registration, ${total} out the door.\n"
+        "No required add-ons. " + CASH
+    )
+
+
+@pytest.mark.parametrize("total", ["30,500", "31,000"])
+@pytest.mark.parametrize("wording", ["component", "repeat"])
+def test_a_vehicle_price_and_a_final_total_are_different_figures(total, wording):
+    source = (
+        component_sentence(total)
+        if wording == "component"
+        else BASE.replace(
+            "Selling price", "Our price is $28,320.\nSelling price"
+        ).replace("30,500", total)
+        + CASH
+    )
+    read = read_local(source).quote
+    assert read.selling_price == Decimal(28320)
+    assert read.claimed_otd == Decimal(total.replace(",", ""))
+    checked = row(source)
+    if total == "30,500":
+        assert checked.rank == 1 and not checked.issues
+    else:
+        assert checked.rank is checked.budget_remaining is checked.finance_price is None
+        assert [i.code for i in checked.issues] == ["math"]
+        assert "$30,500.00" in checked.issues[0].detail
+        assert "$500.00 difference" in checked.issues[0].detail
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Our price is $28,320.01.",
+        "Our price is $28,320.",
+        "Our price is $28,320\nout the door.",
+        "Our price is $28,320\nOTD now.",
+        "Our price is $28,320.\nAll in.",
+        "We are at $28,320 for the car plus $1,770 cash down.",
+        "Our new price is $28,320.",
+        "Our price is $28,320 now.",
+        "Our price is now $28,320.",
+        "New total is $28,320.",
+        "We're at $28,320 all-in.",
+        "We are at $28,320 for the car out the door.",
+        "Our price is $28,320.\nRevised to $31,400.",
+        "Our price is $28,320.\nAmount due $31,400.",
+    ],
+)
+def test_an_update_is_not_a_repeat_even_when_it_matches_the_sale_line(note):
+    source, saved = with_cover(note)
+    for checked in (saved, row(source)):
+        assert checked.rank is checked.budget_remaining is checked.finance_price is None
+        conflict = next(i for i in checked.issues if i.code == "price_conflict")
+        line = note.splitlines()[-1] if "$31,400" in note else note.splitlines()[0]
+        assert line in conflict.excerpts[0]
+
+
+def test_an_explicit_otd_equal_to_the_selling_price_still_means_two_totals():
+    source, saved = with_cover("Our price is $28,320 OTD.")
+    for checked in (saved, row(source)):
+        assert checked.rank is checked.finance_price is checked.budget_remaining is None
+        assert any(i.code in {"source", "total"} for i in checked.issues)
+
+
+def test_a_repeat_needs_a_real_sale_line_and_cannot_supply_one():
+    note = "Our price is $28,320."
+    source = note + "\n" + BASE.split("\n", 1)[1] + CASH
+    saved = row(source)
+    assert saved.rank == 1 and not saved.issues
+    changed = row(source.replace(note, "Our price is $28,320.01."))
+    assert changed.rank is None and any(
+        i.code == "price_conflict" for i in changed.issues
+    )
+    text = source.replace("Selling price: $28,320.00\n", "")
+    assert read_local(text).quote.selling_price is None
+    assert any(i.code == "price_conflict" for i in row(text).issues)

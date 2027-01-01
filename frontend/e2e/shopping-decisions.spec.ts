@@ -1815,3 +1815,35 @@ for (const [zip, matches] of [["85004", false], ["97205", true], ["02861", false
     }
   });
 }
+
+test("a repeated vehicle price never turns the fee subtotal into a second final price", async ({ page }) => {
+  await start(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  const terms = "No required add-ons. No dealer financing or trade-in required.";
+  await paste(page, [
+    "Stock QT-17. Registration ZIP 85004.",
+    "We are at $28,320 for the car plus $225 doc fee, $1,770 sales tax and $185 title and registration, $31,000 out the door.",
+    terms,
+  ].join("\n"));
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText(/\$500(\.00)? difference/);
+  await expect(focus).not.toContainText("$2,680");
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toContain("$30,500");
+  expect(draft).toContain("$31,000");
+  expect(draft).toContain("$500");
+  expect(draft).not.toMatch(/\$2,680|\$2,180|\$28,320/);
+  await click(page, "Close");
+  await add(page, "East Motors", "2027 Alder Cove", "EA119");
+  await paste(page, [
+    "Stock EA119. Registration ZIP 85004.",
+    "Our price is $28,320.", "Selling price $28,320", "Doc fee $225",
+    "Sales tax $1,770", "Title and registration $185", "Out the door $30,500", terms,
+  ].join("\n"));
+  await expect(focus).not.toContainText("$2,180");
+  await review(page);
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$31,000");
+});

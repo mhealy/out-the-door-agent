@@ -1496,6 +1496,14 @@ test("an unreadable photo leaves the existing quote and figures untouched", asyn
   await expect(field(page, "Dealer text (optional)")).toHaveValue("Original offer");
   await expect(field(page, "Selling price")).toHaveValue("24500");
   await expect(button(page, "Save offer")).toBeEnabled();
+  await expect(button(page, "Find figures")).toBeDisabled();
+  const original = field(page, "Dealer text (optional)");
+  expect(await original.evaluate((node: HTMLTextAreaElement) => node.checkValidity())).toBe(false);
+  await button(page, "Keep previous text").click();
+  await expect(button(page, "Find figures")).toBeEnabled();
+  expect(await original.evaluate((node: HTMLTextAreaElement) => node.checkValidity())).toBe(true);
+  await expect(original).toHaveValue("Original offer");
+  await expect(field(page, "Selling price")).toHaveValue("24500");
 });
 
 

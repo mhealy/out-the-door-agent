@@ -823,7 +823,12 @@ test("a searchable worksheet counts once offline and a conflicting replacement k
   await expect(page.getByRole("alert")).toContainText("may overlap", { timeout: 35_000 });
   await expect(button("Find figures")).toBeDisabled();
   await expect(text).not.toHaveValue(/32,450/);
+  await expect(page.getByText("Check for overlap.", { exact: true })).toBeVisible();
+  expect(await text.evaluate((node: HTMLTextAreaElement) => node.checkValidity())).toBe(false);
   await button("Keep previous text").click();
+  await expect(page.getByText("Check for overlap.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Included once.", { exact: true })).toBeVisible();
+  await expect(button("Inspect $32,400")).toBeVisible();
   await button("Find figures").click();
   await expect(page.getByRole("region", { name: "Suggested figures" })).toContainText("$32,400");
   await verify();

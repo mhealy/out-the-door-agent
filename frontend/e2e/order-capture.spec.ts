@@ -269,3 +269,24 @@ test("a conflicting stock number stays visible through review and stays off the 
   await expect(page.locator(".order-check")).toContainText("Still check each line");
   expect(calls).toHaveLength(0);
 });
+
+test("an unreadable replacement order leaves the earlier figures available only after a decision", async ({ page }) => {
+  await visit(page);
+  await b(page, "Read an order").click();
+  const text = field(page, "Order text");
+  const earlier = paper.replace("$40,315", "$41,206.43");
+  await text.fill(earlier);
+  page.once("dialog", (dialog) => dialog.accept());
+  await dialog(page).locator("input[accept*=jpeg]").setInputFiles({
+    name: "order-revision.jpg", mimeType: "image/jpeg", buffer: Buffer.from("Unreadable image"),
+  });
+  await expect(dialog(page).getByRole("alert")).toContainText("previous text");
+  await expect(text).toHaveValue(earlier);
+  await expect(b(page, "Find amounts")).toBeDisabled();
+  await text.fill("Order total $44,200.12");
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+  await b(page, "Find amounts").click();
+  await expect(dialog(page).locator("mark")).toHaveText(["$44,200.12"]);
+  await expect(line(page, 2)).toHaveCount(0);
+  await expect(dialog(page)).not.toContainText("$41,206.43");
+});

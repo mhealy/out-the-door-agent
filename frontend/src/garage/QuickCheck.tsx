@@ -105,6 +105,9 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
     setRevision((current) => current + 1);
     go("result");
   }
+  function validSource() {
+    return container.current?.querySelector("textarea")?.reportValidity();
+  }
   function toSource() {
     go("text");
   }
@@ -177,10 +180,10 @@ export default function QuickCheck({ original, plans, close, commit, inbox, inco
             {error && <Alert>{error}</Alert>}
             <div className="button-line">
               <button className="text-btn" disabled={busy} onClick={() => {
-                if (container.current?.querySelector("textarea")?.reportValidity()) go("figures");
+                if (validSource()) go("figures");
               }}><Pencil/>{revision ? "Edit figures" : "Enter figures manually"}</button>
               {!revision && !incoming?.htmlWarning && !!quote.source.trim() && hasReplyTarget(plans) && <div className="button-line">
-                <button type="button" className="text-btn" disabled={busy} onClick={() => record(true)}>
+                <button type="button" className="text-btn" disabled={busy} onClick={() => { if (validSource()) record(true); }}>
                   <MessageSquareReply/>Keep with offer
                 </button>
                 <p className="hint">Save a private note without sending this text for a quote check.</p>

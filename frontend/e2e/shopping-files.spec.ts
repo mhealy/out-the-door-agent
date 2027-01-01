@@ -999,3 +999,29 @@ for (const mismatch of [false, true]) {
     expect(external).toEqual([]);
   });
 }
+
+test("a failed replacement attachment cannot carry a previous confirmation into the new file", async ({ page }) => {
+  await start(page);
+  await receive(page, "Price for AJ543", Buffer.from("Unreadable image"), "image/jpeg");
+  await click(page, "Review attachments");
+  const modal = dialog(page);
+  const source = modal.getByRole("textbox", { name: "Attachment text" });
+  const checked = modal.getByRole("checkbox", { name: /I checked every/ });
+  const save = modal.getByRole("button", { name: "Save checked text" });
+  await source.fill(cash);
+  await checked.check();
+  await expect(save).toBeEnabled();
+  page.once("dialog", (dialog) => dialog.accept());
+  await click(page, "Scan attachment 1 · JPG");
+  await expect(modal.getByRole("alert")).toContainText("previous text");
+  await expect(checked).not.toBeChecked();
+  await expect(checked).toBeDisabled();
+  await expect(save).toBeDisabled();
+  await expect(source).toHaveValue(cash);
+  await expect(page.locator(".mail-comparison")).toContainText("No current cash");
+  await click(page, "Keep previous text");
+  await expect(checked).toBeEnabled();
+  await expect(save).toBeDisabled();
+  await checked.check();
+  await expect(save).toBeEnabled();
+});

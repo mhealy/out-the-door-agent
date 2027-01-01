@@ -279,3 +279,22 @@ test("a pasted update can go to a private note before submitting any text to the
   await expect(d(page).getByText(paymentOnly)).toBeVisible();
   expect(posts).toEqual([]);
 });
+
+test("a failed replacement needs a decision before the old text can become a private note", async ({ page }) => {
+  await page.goto("/");
+  await store(page);
+  await b(page, "Check a quote").click();
+  await f(page, "Dealer text").fill(paymentOnly);
+  page.once("dialog", (dialog) => dialog.accept());
+  await d(page).locator('input[accept*=".txt"]').setInputFiles({
+    name: "replacement.txt", mimeType: "text/plain", buffer: Buffer.alloc(0),
+  });
+  await expect(d(page).getByRole("alert")).toBeVisible();
+  await b(page, "Keep with offer").click();
+  await expect(d(page)).not.toContainText("Choose an offer");
+  await expect(f(page, "Dealer text")).toHaveValue(paymentOnly);
+  await b(page, "Keep previous text").click();
+  await b(page, "Keep with offer").click();
+  await expect(d(page)).toContainText("Choose an offer");
+  await expect(d(page)).toContainText(paymentOnly);
+});

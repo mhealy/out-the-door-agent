@@ -3,7 +3,6 @@ import { Camera, FileUp, LoaderCircle, Mail, ScanText } from "lucide-react";
 
 import { portable } from "./edition";
 import { CheckLayers, loadDocument, NeedsScan } from "./document";
-import { IncompletePage } from "./pdfNotes";
 import { PhotoProof } from "./PhotoProof";
 import { PersonalDetails } from "./PersonalDetails";
 import { readPhoto } from "./scan";
@@ -46,6 +45,7 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
   const top = order ? null : replyAtTop(source);
   const [thread, setThread] = useState<{ original: string; kept: string } | null>(null);
   const [rejected, setRejected] = useState(false);
+  const [conflict, setConflict] = useState<ScanPreview | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [matchedRows, setMatchedRows] = useState(0);
@@ -59,6 +59,7 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
   useEffect(() => () => request.current?.abort(), []);
   function reset() {
     setScanCandidate(null);
+    setConflict(null);
     textBox.current?.setCustomValidity("");
     setRejected(false);
     onReset();
@@ -84,7 +85,12 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
   function editTranscript(next: string) {
     setThread(null);
     setMatchedRows(0);
-    clearLinks();
+    if (rejected) {
+      // A manual transcription can refer to the rejected PDF. Never keep
+      // the previous document's boxes or notes beside the new text.
+      setPhotos(conflict ? [conflict] : []);
+      setNotices([]);
+    } else clearLinks();
     onText(next);
   }
   async function run(action: Activity, selected: File) {
@@ -101,28 +107,26 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
       const { text, rows, photos, notices } = action === "photo"
         ? { ...await readPhoto(selected, current.signal, setScanStatus), notices: [] }
         : await loadDocument(selected, current.signal, action === "scanPdf" ? setScanStatus : undefined);
-      if (!current.signal.aborted) {
-        setThread(null);
-        setNotices(notices);
-        setMatchedRows(rows);
-        setPhotos(photos);
-        onText(text);
-      }
+      current.signal.throwIfAborted();
+      setThread(null);
+      setNotices(notices);
+      setMatchedRows(rows);
+      setPhotos(photos);
+      onText(text);
     } catch (reason) {
-      if ((reason instanceof NeedsScan || reason instanceof IncompletePage) && !current.signal.aborted) {
-        if (reason instanceof NeedsScan) setScanCandidate(selected);
-        if (reason instanceof CheckLayers) {
-          setMatchedRows(0);
-          setNotices([]);
-          setPhotos([reason.preview]);
-        }
-        // An earlier transcription can still be recovered deliberately.
-        // Never let it stand in for a new page that could not be read.
-        setRejected(true);
-        setError(reason.message);
-      } else if (current.signal.reason === "timeout") setError("This took too long. Enter the figures manually or try a shorter excerpt.");
-      else if (!current.signal.aborted) setError(reason instanceof Error
-        ? reason.message : "Couldn’t read this file. Try another file or enter the figures manually.");
+      const { aborted, reason: cause } = current.signal;
+      if (aborted && cause !== "timeout" && cause !== "stop") return;
+      if (!aborted && reason instanceof NeedsScan) setScanCandidate(selected);
+      if (!aborted && reason instanceof CheckLayers) setConflict(reason.preview);
+      const message = cause === "timeout" ? "This took too long. Try a shorter excerpt or enter the figures manually."
+        : cause === "stop" ? "Import stopped. Nothing was added."
+        : reason instanceof Error ? reason.message : "Couldn’t read this file. Try another file or enter the figures manually.";
+      // Preserve earlier work, but don't fall back to it on a failed retry,
+      // a cancelled scan or a second submission path outside this component.
+      const previous = source.trim() ? " The previous text is still here. Check it, edit it or try another file." : "";
+      textBox.current?.setCustomValidity(previous.trim());
+      setRejected(true);
+      setError(message + previous);
     } finally {
       window.clearTimeout(timeout);
       request.current = null;
@@ -130,6 +134,7 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
       setBusy(false);
     }
   }
+  const previews = conflict ? [conflict] : rejected || activity ? [] : photos;
   return <section className="quote-source stack">
     {mail && attachments?.map(({ index, file }) => {
       const image = file.type.startsWith("image/");
@@ -159,10 +164,10 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
           onClick={inbox}><Mail/>Email or assistant update</button>}
       </div>
     </div>
-    {photos.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected} order={order}
-      dismiss={() => setPhotos(photos.filter((item) => item !== photo))}/>)}
-    {notices.map((notice) => <p className="example-note" role="status" key={notice}>{notice}</p>)}
-    {matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the original.</p>}
+    {previews.map((photo) => <PhotoProof key={photo.page ?? "photo"} {...photo} correct={correct} disabled={busy || rejected} order={order}
+      dismiss={() => conflict ? setConflict(null) : setPhotos(photos.filter((item) => item !== photo))}/>)}
+    {!rejected && !activity && notices.map((notice) => <p className="example-note" role="status" key={notice}>{notice}</p>)}
+    {!rejected && !activity && matchedRows > 0 && <p className="example-note">Matched {matchedRows} price rows using the printed columns. Check each label and amount against the original.</p>}
     {purpose === "shopping" && <p className="hint">Keep the complete price and conditions for this car.
       You can save figures on their own. Add the dealer text to compare them.</p>}
     <label className="field">{order ? "Order text" : mail ? "Attachment text" : purpose === "quote" ? "Dealer text (optional)" : "Dealer text"}
@@ -223,16 +228,16 @@ export function DocumentEntry({ purpose, source, sourceFirst, onText, onReset, b
     }}/>
     {activity ? <div className="button-line">
       <span role="status" className="working"><LoaderCircle className="spin"/>{activity === "file" ? "Opening file…" : scanStatus}</span>
-      <button type="button" className="text-btn" onClick={() => request.current?.abort()}>Stop</button>
+      <button type="button" className="text-btn" onClick={() => request.current?.abort("stop")}>Stop</button>
     </div> : children({ disabled: !source.trim() || busy || rejected || top !== null, prepare: reset, clearLinks })}
     {error && <Alert>{error}</Alert>}
     {scanCandidate && <div className="button-line">
       <button type="button" className="btn tinted" disabled={busy} onClick={() => void run("scanPdf", scanCandidate)}>
         <ScanText/>Scan PDF on this device
       </button>
-      <button type="button" className="text-btn" onClick={reset}>Dismiss</button>
+      {!source.trim() && <button type="button" className="text-btn" onClick={reset}>Dismiss</button>}
     </div>}
-    {rejected && !!source && !scanCandidate &&
+    {rejected && !!source.trim() &&
       <button type="button" className="text-btn" onClick={reset}>Keep previous text</button>}
   </section>;
 }

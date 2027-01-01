@@ -524,3 +524,62 @@ test("a photo at six degrees keeps the discount, the separate title fee and the 
   await expect(dialog(page)).toContainText("$31,072");
   await expect(dialog(page)).toContainText(condition);
 });
+
+test("a failed replacement keeps the old price out of both quick check paths until corrected", async ({ page }) => {
+  await open(page);
+  const text = field(page, "Dealer text");
+  const check = button(page, "Check quote");
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/buyer/read")) reads.push(request.postData() ?? "");
+  });
+  await text.fill(quote);
+  page.on("dialog", (choice) => choice.accept());
+  const upload = dialog(page).locator('input[accept*=".txt"]');
+  for (const file of [
+    { name: "bad.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-") },
+    { name: "empty.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) },
+  ]) {
+    await upload.setInputFiles(file);
+    await expect(dialog(page).getByRole("alert")).toContainText("previous text");
+    await expect(text).toHaveValue(quote);
+    await expect(check).toBeDisabled();
+    await button(page, "Enter figures manually").click();
+    await expect(text).toBeFocused();
+    await expect(field(page, "Selling price")).toHaveCount(0);
+  }
+  expect(reads).toEqual([]);
+  const next = quote.replace("24,500", "25,500").replace("27,125", "28,125");
+  await upload.setInputFiles({ name: "new.txt", mimeType: "text/plain", buffer: Buffer.from(next) });
+  await expect(text).toHaveValue(next);
+  await expect(button(page, "Keep previous text")).toHaveCount(0);
+  await check.click();
+  await expect(dialog(page)).toContainText("$28,125");
+  expect(reads).toHaveLength(1);
+  expect(reads[0]).not.toContain("27,125");
+});
+
+test("stopping a replacement scan never silently falls back to a previous price", async ({ page, context }) => {
+  const photo = await photographedQuote(context, "Amended total $31,000");
+  await open(page);
+  const text = field(page, "Dealer text");
+  await text.fill(quote);
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/traineddata/, async (route) => {
+    await waiting;
+    await route.abort();
+  });
+  try {
+    page.once("dialog", (choice) => choice.accept());
+    await dialog(page).locator("input[accept*=jpeg]").setInputFiles({ name: "new.jpg", mimeType: "image/jpeg", buffer: photo });
+    await button(page, "Stop").click();
+  } finally { release(); }
+  await expect(dialog(page).getByRole("alert")).toContainText("stopped");
+  await expect(button(page, "Check quote")).toBeDisabled();
+  await expect(text).toHaveValue(quote);
+  await button(page, "Keep previous text").click();
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("$27,125");
+});

@@ -58,10 +58,11 @@ _ROW = (
     rf"(?:{COST_LABEL}|{PRINTED_TOTAL}|all[ -]in|drive[ -]out|"
     r"(?:car |unit )?price|(?:[\w-]{1,20} ){1,4}(?:fees?|charges?))"
 )
-_JOIN = r"(?: (?:was|is|of|at|for|would be|comes to))? *(?:[?:=-] *)?"
+# Printed separators do not reset ownership of a price.
+_JOIN = r"(?: (?:was|is|of|at|for|would be|comes to))? *(?:(?:[?:=-]|[.·]{2,}|…+) *)?"
 _NUMBER = r"\$? *\d[\d,]{0,11}(?:\.\d\d?)?"
 _NAMED_PRICE = (
-    rf"(?:{_ROW}{_JOIN}{_NUMBER}|no dealer fees\b|"
+    rf"(?:{_ROW}(?: \(cash\))?{_JOIN}{_NUMBER}|no dealer fees\b|"
     rf"{_NUMBER} (?:cash |total )?{OTD_LABEL}\b)"
 )
 _PRICE = rf"(?:{_NAMED_PRICE}|(?=\$){_NUMBER})"

@@ -19,7 +19,7 @@ from app.services.quote_context import (
     DOLLAR_DIGITS,
     DOLLAR_NUMBER,
     NON_PRICE_ESTIMATE,
-    OTD_LABEL,
+    OTD_ROW,
     PRICE_JOIN,
     REFERENCE_LABEL,
     STATE_CODE,
@@ -84,7 +84,7 @@ _SELLING_PRICE = (
     r"(?:selling|sales?|vehicle|agreed|cash|purchase|discounted|base|net) price"
 )
 _MARKERS = (
-    ("claimed_otd", OTD_LABEL),
+    ("claimed_otd", OTD_ROW),
     ("selling_price", _SELLING_PRICE),
     ("advertised_price", r"(?:advertised|internet|online) price"),
     # Prefer the whole label over its "tax" suffix. A pass-through of
@@ -131,7 +131,7 @@ _QUALIFIERS = {
         r" \((?:freight|destination) included\)| including (?:freight|destination))?"
     ),
     "claimed_otd": (
-        rf"(?:{TOTAL_AREA}{PRICE_JOIN}| shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
+        rf"(?:(?P<cash_row> \(cash\))|{TOTAL_AREA}{PRICE_JOIN}| shown| {BEFORE_CONTRIBUTIONS}| (?:with|after) (?:that |the )?"
         r"(?:military |college |financing )?(?:incentive|rebate))?"
     ),
 }
@@ -423,6 +423,20 @@ _SEPARATE_LINE = re.compile(
 _ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:[:–—-]|[.·]{2,}|…+)[ \t]*)?")
 
 
+_START_ROW = re.compile(r"^[ \t*•]*\Z", re.MULTILINE)
+_END_ROW = re.compile(r"[ \t]*[.!]?[ \t]*\r?$", re.MULTILINE)
+
+
+def _total_row(text: str, start: int, end: int) -> bool:
+    # "TOTAL OTD (cash)" and "$30,500 total OTD" are worksheet labels.
+    # Don't take them out of a longer statement, a bid or a payment.
+    return bool(
+        _START_ROW.search(text, max(start - 48, 0), start)
+        and "\n" not in text[start:end]
+        and _END_ROW.match(text, end)
+    )
+
+
 def _excluded_total(after: str) -> bool:
     if _SEPARATE_LINE.match(after) or ZERO_CONTRIBUTION.match(after):
         return False
@@ -565,6 +579,13 @@ def label_amount(
             # price, and only the buyer can confirm it covers all costs.
             return Label("unlabeled", "", start, end)
         edge = left + before.original_at(match.start())
+        if (
+            kind == "claimed_otd"
+            and match["cash_row"]
+            and not _total_row(text, edge, end)
+        ):
+            # A total in running text can still supersede another price.
+            return Label("correction", "", edge, end)
         # A price subject can sit immediately above a vehicle description,
         # and "price for 2027 CX-5" names the car, not its price.
         if (
@@ -701,6 +722,12 @@ def label_amount(
                 continue
         edge = end + separator.end() + line.original_at(match.end() - 1) + 1
         remaining = text[edge : edge + 120]
+        if (
+            kind == "claimed_otd"
+            and match["name"].casefold().startswith("total ")
+            and not _total_row(text, start, edge)
+        ):
+            return Label("correction", "", start, edge)
         if kind == "addon" and (
             removal := _removal(before.normal, remaining, start, end)
         ):

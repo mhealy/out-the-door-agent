@@ -12,6 +12,7 @@ _ZIP = r"[0-9]{5}(?:-[0-9]{4})?(?![\w-]|[.,]\d)"
 _NAMED = r"(?:zip|postal)(?:[ \t]+code)?[ \t]*[:#]?[ \t]*"
 _WORD = r"(?:-|\s+)"
 OTD_LABEL = rf"(?:out{_WORD}the{_WORD}door|o\.?t\.?d\.?|drive{_WORD}away)(?:\s+(?:total|price|amount|cost))?"
+OTD_ROW = rf"(?:total )?{OTD_LABEL}"
 # A printed total can be checked against individual rows. Only the
 # buyer can confirm the costs covered by a generic purchase total.
 PRINTED_TOTAL = (

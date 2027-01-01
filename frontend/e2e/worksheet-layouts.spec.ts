@@ -504,3 +504,39 @@ test("a manager still deciding after a full worksheet pauses the saved price acr
   await expect(focus.getByRole("button", { name: /^(Review price|Correct figures)$/ })).toHaveCount(0);
   await expect(board).not.toContainText("$30,500");
 });
+
+for (const row of ["$30,500 total OTD", "TOTAL OUT THE DOOR (cash) ........ $30,500.00"]) {
+  test("keep the labeled total and stop at a conflicting update for " + row, async ({ page }) => {
+    const text = itemized.replace("Out the door $30,500", row);
+    const focus = await prepare(page, text);
+    await click(page, "Review price");
+    const form = dialog(page);
+    await expect(form).toContainText(row);
+    await form.getByRole("checkbox").check();
+    await click(page, "Add to Compare");
+    const board = page.locator(".mail-comparison");
+    await expect(board).toContainText("$30,500");
+    await page.reload();
+    await expect(board).toContainText("$30,500");
+    await paste(page, "We can do $31,400 total OTD.\n" + text);
+    await expect(focus).toContainText("Confirm which total applies");
+    await expect(focus).toContainText(/30,500\.00.*31,400\.00.*900\.00/);
+    await expect(board).not.toContainText(/\$30,500|\$31,400/);
+    await page.reload();
+    await expect(board).not.toContainText(/\$30,500|\$31,400/);
+  });
+}
+
+for (const [heading, question] of [
+  ["Buyer offered", /current.*selling price/i],
+  ["Finance price", /lender/i],
+] as const) {
+  test("respect the heading above a dotted total marked cash for " + heading, async ({ page }) => {
+    const source = itemized.replace("Out the door $30,500", heading + "\nTOTAL OUT THE DOOR (cash) ........ $30,500.00");
+    const focus = await prepare(page, source);
+    await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+    await click(page, "Review follow-up");
+    await expect(message(page)).toHaveValue(question);
+    await expect(message(page)).not.toHaveValue(/30,500|30500|difference|reconcile/);
+  });
+}

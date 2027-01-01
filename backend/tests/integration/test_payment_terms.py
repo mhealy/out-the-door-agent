@@ -282,3 +282,48 @@ def test_a_pre_trade_heading_stops_at_the_next_line_without_clearing_an_offset(l
     assert_held(report, row)
     item = next(i for i in row.issues if i.code == "partial_total")
     assert item.excerpts == ["We deducted your trade-in credit."]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Finance price",
+        "Financing price",
+        "Financed total:",
+        "Loan price",
+        "Our finance quote",
+        "With a loan",
+    ],
+)
+@pytest.mark.parametrize(
+    "line",
+    [
+        "TOTAL OUT THE DOOR (cash) ........ $27,966.00",
+        "$27,966 total OTD",
+        "OTD $27,966",
+    ],
+)
+def test_a_price_under_a_loan_heading_is_not_a_verified_cash_offer(heading, line):
+    text = (
+        BODY.replace("OTD $27,966.", "\n" + heading + "\n" + line + "\n") + " " + CASH
+    )
+    report, result = compare_saved(text, entered="cash")
+    assert_held(report, result)
+    assert result.finance_price is None
+    item = next(i for i in result.issues if i.code == "conditional")
+    assert item.topic == "lender"
+    assert any(heading.rstrip(":") in line for line in item.excerpts)
+
+
+@pytest.mark.parametrize(
+    "optional",
+    [
+        "A separate finance quote is available.",
+        "Our finance price is the same as cash.",
+        "We can send a loan price on request.",
+        "With a loan you can choose monthly payments.",
+    ],
+)
+def test_a_separate_loan_option_is_not_a_heading_for_the_written_cash_total(optional):
+    report, result = compare_saved(optional + "\n" + BODY + " " + CASH)
+    assert result.rank == 1 and report.savings == 500

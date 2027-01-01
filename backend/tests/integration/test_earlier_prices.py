@@ -565,3 +565,27 @@ def test_a_reaffirmed_outside_price_cannot_be_used_as_a_charge():
     assert result.rank is None
     assert "charges.0" not in result.evidence
     assert any(issue.code == "source" for issue in result.issues)
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "Previous",
+        "Buyer offered",
+        "You requested a",
+        "Another dealership offered",
+    ],
+)
+@pytest.mark.parametrize(
+    "line",
+    [
+        "TOTAL OUT THE DOOR (cash) ........ $30,500.00",
+        "Out the door ···· 30500",
+        "OTD (cash): 30500",
+        "$30,500 total OTD",
+    ],
+)
+def test_decorated_total_still_belongs_to_the_person_or_time_on_the_line_above(
+    lead, line
+):
+    held(BASE.replace(TOTAL, lead + "\n" + line), lead)

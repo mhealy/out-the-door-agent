@@ -8,6 +8,7 @@ import re
 
 from app.domain.buyer import CostTopic
 from app.services.quote_adjustments import TERM_VALUE
+from app.services.quote_context import DOLLAR_NUMBER, OTD_ROW
 from app.services.quote_excerpts import DealerText
 
 _COUNT = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
@@ -187,10 +188,18 @@ _FINANCED = (
 # A finance-only price describes the whole purchase. This does not
 # include an optional discount, a negation or a second price on request.
 _PRICE_ONLY = r"financ(?:e|ing)[ -]only (?:price|offer|quote|deal|total)"
+# A loan heading attached to a price also needs a separate cash offer,
+# even when the seller did not write "only". A discussion of a financing
+# option without an attached price is independent of that worksheet.
+_LOAN_HEADING = (
+    r"(?:(?:(?:our|your|the|dealer) )?(?:financ(?:ed?|ing)|loan) "
+    r"(?:price|pricing|quote|offer|total)|with a loan)"
+    rf"(?= *[:=-]? *(?:{OTD_ROW}\b|\$? *{DOLLAR_NUMBER} {OTD_ROW}\b|\$ *\d))"
+)
 _FINANCED_ONLY = re.compile(
     rf"\b(?:(?:(?:price|quote|total|offer) (?:is )?|(?:available|valid|good) )"
     rf"(?:only (?:for|on) {_FINANCED}|(?:for|on) {_FINANCED} only)|"
-    rf"(?P<standalone>{_FINANCED} only|{_PRICE_ONLY}|"
+    rf"(?P<standalone>{_FINANCED} only|{_PRICE_ONLY}|{_LOAN_HEADING}|"
     r"(?:(?:this|that|the) )?(?:offer|price|quote|deal|total) is financ(?:e|ing)[ -]only|"
     rf"(?:this|that|it) (?:price |offer )?is (?:a |the )?(?:{_PRICE_ONLY}|{_FINANCED} only)|"
     rf"(?:(?:this|that|the) (?:price|quote|offer) is |this is )?only for (?:{_FINANCED}|buyers who finance))|"

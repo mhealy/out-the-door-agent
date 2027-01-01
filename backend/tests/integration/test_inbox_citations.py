@@ -220,3 +220,101 @@ def test_a_positive_fee_suggestion_cannot_crop_the_minus_from_a_cell(line):
     draft = from_extraction(message, output, keep_supported_fields=True)
     assert draft.omitted_fields == ["dealer_fees"]
     assert len(draft.quote.charges) == 2 and check(draft.quote).rank is None
+
+
+STATED_TOTALS = [
+    "${} total OTD",
+    "{} total out-the-door",
+    "TOTAL OUT THE DOOR (cash) ........ ${}",
+    "OTD (Cash): {}",
+]
+
+
+@pytest.mark.parametrize("total", STATED_TOTALS)
+@pytest.mark.parametrize("cropped", [False, True])
+def test_keep_explicit_otd_rows_in_local_and_cited_worksheets(total, cropped):
+    message, output = worksheet("Selling price {}", total, cropped=cropped)
+    label = total.format("29,400.00")
+    local = read_local(message.body)
+    assert local.evidence.get("claimed_otd") == label
+    for draft in (
+        local,
+        from_extraction(message, output),
+        from_extraction(message, output, keep_supported_fields=True),
+    ):
+        assert draft.quote.claimed_otd == 29400
+        assert draft.quote.selling_price == 26700
+        assert not draft.quote.reviewed
+        assert "29,400.00" in draft.evidence["claimed_otd"]
+        result = check(draft.quote)
+        assert result.rank == 1 and result.difference == 0
+        assert result.evidence_locations["claimed_otd"].start == message.body.index(
+            "29,400.00"
+        ) - int("$" in total)
+
+
+@pytest.mark.parametrize("total", STATED_TOTALS)
+def test_a_real_otd_label_cannot_be_used_as_evidence_for_the_selling_price(total):
+    message, output = worksheet("Selling price {}", total, swapped=True, cropped=True)
+    with pytest.raises(EvidenceValidationError):
+        from_extraction(message, output)
+    partial = from_extraction(message, output, keep_supported_fields=True)
+    assert partial.quote.claimed_otd is partial.quote.selling_price is None
+    assert check(partial.quote).rank is None
+
+
+@pytest.mark.parametrize(
+    "total",
+    [
+        "Target: ${} total OTD",
+        "Customer offered ${} total OTD",
+        "You requested a total out the door (cash) ${}",
+        "Estimated total out the door (cash) ${}",
+        "Total out the door (cash) ${} plus inspection",
+        "Total out the door (cash) ${} after your trade.",
+        "${} total OTD excluding registration",
+        "${} total OTD for payment purposes only, plus sales tax",
+        "${} total OTD if approved.",
+        "${} total OTD\nThe price requires financing.",
+        "${} total OTD\nWe can do 31,100 out the door.",
+        "Monthly payment ${} total OTD",
+    ],
+)
+def test_do_not_promote_qualified_ambiguous_or_conflicting_totals(total):
+    message, output = worksheet("Selling price {}", total, cropped=True)
+    assert check(read_local(message.body).quote).rank is None
+    try:
+        draft = from_extraction(message, output, keep_supported_fields=True)
+    except EvidenceValidationError as error:
+        # A buyer bid can disqualify the entire worksheet.
+        assert "No supported amounts remain" in str(error)
+    else:
+        result = check(draft.quote)
+        assert result.rank is None
+        assert result.budget_remaining is None
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "We can do $31,400 total OTD.",
+        "We are at $31,400 total OTD for this car.",
+        "Our new TOTAL OTD (cash) is $31,400.",
+        "Total OTD (cash) $31,400 today.",
+        "Today: $31,400 total OTD",
+    ],
+)
+def test_a_price_in_prose_can_contradict_a_worksheet_even_when_it_cannot_fill_a_field(
+    note,
+):
+    message, output = worksheet("Selling price {}", "Out the door ${}")
+    message.body += "\n" + note
+    for draft in (
+        read_local(message.body),
+        from_extraction(message, output, keep_supported_fields=True),
+    ):
+        checked = check(draft.quote)
+        assert checked.rank is checked.budget_remaining is None
+        conflict = next(i for i in checked.issues if i.code == "price_conflict")
+        assert "$31,400.00" in conflict.detail and "$29,400.00" in conflict.detail
+        assert any(note in excerpt for excerpt in conflict.excerpts)

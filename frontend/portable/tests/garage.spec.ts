@@ -1144,7 +1144,7 @@ test("offline cost checks reconcile subtotals and keep an excluded cost on hold 
   await verify();
 });
 
-test("nine worksheet layouts stay usable offline with explicit confirmation of generic totals and dates", async ({ page }) => {
+test("worksheet layouts stay usable offline with explicit confirmation of generic totals and dates", async ({ page }) => {
   const today = new Date("2026-12-31T14:00:00Z");
   await page.clock.setFixedTime(today);
   const verify = await openFile(page);
@@ -1161,6 +1161,8 @@ test("nine worksheet layouts stay usable offline with explicit confirmation of g
     body.replace("Sales tax", "Sales tax at 6.25%:"),
     body.replace("Title and registration $185\nOut the door $30,500", "$185.00 title and plates\n$30,500.00 out the door"),
     lines.map((line) => line.replace(" $", " - $")).join("\n"), sum,
+    body.replace("Out the door $30,500", "$30,500 total OTD"),
+    body.replace("Out the door $30,500", "TOTAL OUT THE DOOR (cash) ........ $30,500.00"),
     body.replace("Out the door", "Total purchase price"), body.replace("Out the door", "Total with tax and fees"), body,
   ];
   await button("Check a quote").click();
@@ -1181,6 +1183,12 @@ test("nine worksheet layouts stay usable offline with explicit confirmation of g
     await expect(button("Check buyer’s order")).toBeVisible();
     await button("Back to text").click();
   }
+  await field("Dealer text").fill([head, body, terms, "We can do $31,400 total OTD."].join("\n"));
+  await button("Check quote").click();
+  await expect(dialog).not.toContainText("Figures add up");
+  await expect(dialog).toContainText("$31,400.00");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await button("Back to text").click();
   await field("Dealer text").fill([head, sum.replace("title and tag", "optional tint"), terms].join("\n"));
   await button("Check quote").click();
   await expect(dialog).not.toContainText("Figures add up");

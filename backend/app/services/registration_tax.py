@@ -2,9 +2,11 @@
 
 import re
 from dataclasses import dataclass
+from itertools import chain
 
 from app.domain.buyer import Issue
 from app.domain.registration import STATES
+from app.services.quote_context import DOLLAR_NUMBER, OTD_LABEL, PRICE_JOIN
 from app.services.quote_coverage import GOVERNMENT_RATE
 from app.services.quote_excerpts import DealerText
 from app.services.quote_tax import TAX_LABEL, TAX_RATE, TAX_STATE
@@ -18,6 +20,16 @@ _ZIP = re.compile(
     rf"\b(?:registration {_POSTAL}|(?:regist(?:ration|ered|ering)|"
     rf"(?:your|(?:sales )?tax|local|city|county|state) rate) (?:in|for)(?: {_POSTAL})?)"
     r"(?: (?:of|is))? ?[:#-]? ?(?P<zip>[0-9]{5})(?:-[0-9]{4})?(?![\w-]|[.,]\d)",
+    re.IGNORECASE,
+)
+# A second price-bound area can contradict a registration statement. For a
+# bare five-digit area require a separate amount on either side of the label.
+# This check never proves where a buyer lives or which tax is due.
+_PRICED_AREA = re.compile(
+    rf"\b(?:(?P<prior>{DOLLAR_NUMBER} (?:cash )?))?{OTD_LABEL} for "
+    rf"(?P<named>{_POSTAL} *[:#]? *)?"
+    r"(?P<zip>[0-9]{5})(?:-[0-9]{4})?(?![\w-]|[.,]\d)"
+    rf"(?(prior)|(?(named)|(?={PRICE_JOIN} *\$? *[0-9])))",
     re.IGNORECASE,
 )
 _TAX = r"(?:(?:state|local) )?(?:(?:sales|use|sales and use) )?tax(?:es)?"
@@ -164,7 +176,9 @@ def registration_tax(
         return RegistrationTax()
     text = DealerText(source)
     areas: dict[str, re.Match[str]] = {}
-    for location in _ZIP.finditer(text.normal):
+    for location in chain(
+        _ZIP.finditer(text.normal), _PRICED_AREA.finditer(text.normal)
+    ):
         areas[location["zip"]] = location
         if len(areas) > 1:
             return RegistrationTax(

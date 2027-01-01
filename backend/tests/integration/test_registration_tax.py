@@ -546,3 +546,50 @@ def test_a_neighboring_positive_charge_cannot_verify_the_zero(first, separator):
         else:
             assert result.rank is None
             assert any(i.code == "tax_registration" for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "Cash OTD for 12207 is $30,500.00",
+        "Out-the-door price for 12207-1234: $30,500",
+        "OTD for ZIP 12207: $30,500",
+        "Cash OTD for ZIP code 12207 will be $30,500",
+        "OTD for postal 12207 is $30,500",
+        "Cash O.T.D. for 12207 is $30,500",
+        "$30,500 cash OTD for ZIP 12207",
+        "30,500 out the door for 12207.",
+        "30500 out the door for 12207",
+        "30,500 O.T.D. for 12207.",
+        "Cash OTD for\n12207 would be $30,500",
+    ],
+)
+@pytest.mark.parametrize("terms", [CASH, LOAN])
+@pytest.mark.parametrize("typed", [True, False])
+def test_the_zip_on_a_total_cannot_disagree_with_registration(row, terms, typed):
+    base = WEST.replace("Title and", "Sales tax $1,770\nTitle and") + terms
+    source = "Registration ZIP 85004.\n" + base.replace("Out the door $28,730", row)
+    quote = checked(base.replace("28,730", "30,500") if typed else source)
+    quote.source = source
+    query = CompareRequest(
+        offers=[
+            Offer(id="west", quote=quote),
+            Offer(id="east", quote=checked(EAST + CASH)),
+        ],
+        budget="31000",
+        require_source=True,
+    )
+    result = compare(query, today=DAY)
+    west = result.results[0]
+    assert result.best_ids == ["east"]
+    assert west.rank is west.finance_price is west.budget_remaining is None
+    issue = next(i for i in west.issues if i.code == "tax_registration")
+    assert all(part in source for part in issue.excerpts)
+    assert all(
+        any(code in part for part in issue.excerpts) for code in ("85004", "12207")
+    )
+    quote.source = source.replace("12207", "85004")
+    same = compare(query, today=DAY).results[0]
+    assert not any(i.code == "tax_registration" for i in same.issues)
+    if terms == CASH:
+        assert same.rank == 1, same.issues

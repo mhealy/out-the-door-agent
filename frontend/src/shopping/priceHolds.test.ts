@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { archiveOffer, restoreOffer } from "../garage/archive";
 import { backup, readBackup } from "../garage/library";
 import { blankListing, blankPlan, blankQuote, type Plan } from "../garage/model";
+import { restoreSelection } from "../garage/privacy";
 import { reviewOffers } from "../garage/paymentOptions";
 import { needsAttention, sellerStatus } from "./attention";
 import { pasteMail } from "./email";
@@ -343,4 +344,18 @@ it("setting aside a dealer’s first reply leaves another saved price paused", (
   expect(holdPrice(own, "East")).toBe(true);
   const all = markAside(plan, "West", mail.id, { revision: plan.revision, prices: ["East"] });
   expect(current(reload(all))).toEqual(["East", "North"]);
+});
+
+it("keeps a different area on hold through a backup even when the shopping ZIP is omitted", () => {
+  const plan = purchase();
+  const quote = plan.listings[0].offer.quote!;
+  quote.source = "Stock QT-17. Cash OTD for 12207 is $30,500.";
+  const copy = reload(plan);
+  expect(current(copy)).toEqual(["East", "North"]);
+  const restored = restoreSelection(copy, { excluded: [], text: new Map(), omitMail: true, omitBudget: false });
+  expect(restored.shopping).toBeUndefined();
+  expect(restored.listings[0].needsNewQuote).toBe(true);
+  expect(current(reload(restored))).toEqual(["East", "North"]);
+  quote.source = quote.source.replace("12207", "85004");
+  expect(current(reload(plan))).toEqual(["West", "East", "North"]);
 });

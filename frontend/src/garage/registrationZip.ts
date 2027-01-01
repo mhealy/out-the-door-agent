@@ -4,6 +4,18 @@ import states from "./registrationNames.json";
 const registration = /\b(?:ZIP(?:\s+code)?|postal\s+code|regist(?:ration|ered|ering)\s+(?:in|for))(?:\s*(?:of|is|[:#-]))?\s*(\d{5})\b/gi;
 const rate = /\b(?:your|(?:sales\s+)?tax|local|city|county|state)\s+rate\s+(?:in|for)\s+(\d{5})\b(?![.,]\d)/gi;
 
+// Keep the location in “$30,500 OTD for 12207” and “OTD for 12207
+// is $30,500” for the same contradiction check as registration_tax.py.
+// Without a separate amount, the five digits might be the price itself.
+const pricedArea = new RegExp(
+  String.raw`\b(?:(\d[\d,]{0,10}(?:\.\d{1,2})?)\s+(?:cash\s+)?)?` +
+  String.raw`(?:out(?:\s+|[-‑‐–—−])the(?:\s+|[-‑‐–—−])door|o\.?t\.?d\.?|drive(?:\s+|[-‑‐–—−])away)` +
+  String.raw`(?:\s+(?:total|price|amount|cost))?\s+for\s+` +
+  String.raw`(?:(postal(?:\s+code)?)\s*[:#]?\s*)?(\d{5})(?:-\d{4})?(?![\w-]|[.,]\d)` +
+  String.raw`(?:(\s+(?:is|would\s+be|will\s+be|comes\s+to)|\s*[:=])(?=\s*\$?\s*\d))?`,
+  "gi",
+);
+
 // A full, separate contact line naming the saved seller is different
 // from "Registration ZIP". A partial address is not enough to tell.
 function contactLine(source: string, at: number, end: number, dealer: string) {
@@ -31,6 +43,9 @@ export function checkZip(source: string, zip: string, dealer = "") {
   }
   // A tax rate can contradict the registration. It cannot establish it.
   for (const hit of source.matchAll(rate)) if (hit[1] !== zip) conflict = true;
+  for (const [, before, postal, area, after] of source.matchAll(pricedArea)) {
+    if ((before || postal || after) && area !== zip) conflict = true;
+  }
   return { match, conflict: conflict || (address && !match) };
 }
 

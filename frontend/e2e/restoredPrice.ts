@@ -296,12 +296,16 @@ export async function mismatchedVehicle(page: Page, offline: boolean) {
   expect(print).not.toMatch(/QT-17|West|30,500|Alder Hill/);
 }
 
-export async function restoredZip(page: Page, offline: boolean, omit: boolean) {
+export async function restoredZip(page: Page, offline: boolean, omit: boolean, where: "rate" | "total") {
   const backup = JSON.parse(revisedPrice(10));
   const plan = backup.plan;
   const quote = plan.listings[0].offer.quote;
   const thread = plan.shopping.threads[0];
-  const body = quote.source.replace("Sales tax $1,770", "Sales tax $1,770 (your rate in 90047)");
+  const body = where === "rate"
+    ? quote.source.replace("Sales tax $1,770", "Sales tax $1,770 (your rate in 90047)")
+    : quote.source.replace(" Registration ZIP 85004.", "")
+      .replace("Out the door $30,500", "Cash OTD for 90047 is $30,500");
+  expect(body).toContain("90047");
   thread.messages = [{ ...thread.messages[1], body }];
   quote.source = approvedText(thread.messages[0]);
   const modal = page.getByRole("dialog").last();

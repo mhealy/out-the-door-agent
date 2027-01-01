@@ -26,6 +26,8 @@ it.each([
   area + "\nSales tax rate for 85281",
   "Charges confirmed (your   rate\tin 85281)",
   "Registration ZIP:85281",
+  "OTD for postal 85281 is $30,500",
+  "Cash OTD for postal code 85281 comes to 30500",
   "ZIP: 85281\n" + address.replace("85281", "85004"),
 ])("holds a different or uncertain location in %s", (source) => {
   expect(checkZip(source, "85004", "West Mazda").conflict).toBe(true);
@@ -35,4 +37,24 @@ it.each(["Your rate in 85004", "Sales tax rate for 85004", "Stock 85004", "Our r
   "Registration 85004", "Payment $85281", address.replace("85281", "85004"),
 ])("does not establish registration with %s", (source) => {
   expect(checkZip(source, "85004", "West Mazda")).toEqual({ match: false, conflict: false });
+});
+
+it.each([
+  "Out-the-door price for 85281-0032: $30,500",
+  "Cash OTD for 85281 is $30,500.00", "Cash OTD for\n85281 would be $30,500",
+  "30,500 out the door for 85281.", "30500 cash OTD for 85281",
+  "$30,500 O.T.D. for 85281.", "OTD  for  85281  will be  30500",
+])("checks the area attached to a price without proving the buyer’s registration in %s", (source) => {
+  expect(checkZip(source, "85281")).toEqual({ match: false, conflict: false });
+  expect(checkZip(source, "85004")).toEqual({ match: false, conflict: true });
+  expect(checkZip(area + "\n" + source, "85004")).toEqual({ match: true, conflict: true });
+});
+
+it.each([
+  "Cash OTD for 30500", "OTD for $30500", "OTD for 30500.00",
+  "OTD for 30500.50: is this possible?", "OTD for 85281 miles",
+  "Stock 85281", "OTD for 2027 Mazda", "OTD for 123456 is $30,500",
+  "OTD for QT-17 is 85281", "Stock QT-17. OTD $30,500. Call 555-555-8528",
+])("does not mistake a price, reference or mileage for a conflicting ZIP in %s", (source) => {
+  expect(checkZip(source, "85004")).toEqual({ match: false, conflict: false });
 });

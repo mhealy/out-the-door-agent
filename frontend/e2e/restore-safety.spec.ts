@@ -94,10 +94,12 @@ for (const kind of loanExamples) test("restored linked prices · " + kind, async
   await restoredPair(page, false, kind);
 });
 
-for (const omit of [false, true]) test("restored wrong tax ZIP" + (omit ? " without mail" : ""), async ({ page }) => {
-  await page.goto("/");
-  await restoredZip(page, false, omit);
-});
+for (const where of ["rate", "total"] as const) for (const omit of [false, true]) {
+  test("restored wrong tax ZIP on " + where + (omit ? " without mail" : ""), async ({ page }) => {
+    await page.goto("/");
+    await restoredZip(page, false, omit, where);
+  });
+}
 
 for (const kind of priceExamples) test("restored price evidence · " + kind, async ({ page }) => {
   await page.goto("/");

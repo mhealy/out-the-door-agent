@@ -46,6 +46,8 @@ const cases = [
   ["deposit", quote + "\nWe require a $500 refundable deposit to hold the car.", "Insert a polite decline", /deposit/i],
   ["substitute", "QT-17 is a demo. I have stock QT-18 in the same trim for $29,900 out the door.",
     "Insert a stock question", /availab/i],
+  ["price area", quote.replace("Out the door $30,500", "Cash OTD for 12207 is $30,500"),
+    "Insert a ZIP question", /85004.*tax|tax.*85004/i],
   ["tax ZIP", quote.replace("Sales tax $1,770", "Sales tax $1,770 (your rate in 85201)"),
     "Insert a ZIP question", /85004.*tax|tax.*85004/i],
   ["ZIP", quote.replace("85004", "85201"), "Insert a ZIP question", /85004.*tax|tax.*85004/i],

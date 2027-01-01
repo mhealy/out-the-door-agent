@@ -277,6 +277,9 @@ def test_omitted_charge_is_still_cited_in_a_sheet_with_a_standalone_registration
 def test_an_intervening_zip_never_strips_the_condition_from_a_written_total(suffix):
     for clause in (
         "30,500 out the door for 85004",
+        "$30,500 O.T.D. for 85004",
+        "$30,500 OTD. for ZIP 85004",
+        "Cash O.T.D. for 85004 is $30,500",
         "Out the door for 85004 is $30,500",
     ):
         source = SHEET.replace("Out the door $30,500", clause + suffix)

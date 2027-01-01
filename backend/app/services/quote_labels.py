@@ -233,7 +233,10 @@ _MODIFIER = r"(?:(?:required|mandatory|optional|removable) )?"
 
 def _name(kind: str, pattern: str) -> str:
     prefix = _MODIFIER if kind in ("government", "dealer") else ""
-    return rf"(?P<name>{prefix}(?:{pattern}))\b"
+    # A word boundary before the last period of O.T.D. can detach
+    # “for 85004 plus tax” and silently drop the exclusion.
+    boundary = r"(?!\w)" if kind == "claimed_otd" else r"\b"
+    return rf"(?P<name>{prefix}(?:{pattern})){boundary}"
 
 
 _PREFIX = [

@@ -28,13 +28,16 @@ const plan = { ...blankPlan(), name: "New Civic", listings: [car], revision: 1 }
 const keep = () => keepBothPrices(plan, "car", incoming, "dealer", false);
 
 describe("different payment methods on one selected vehicle", () => {
-  it.each(["dealer", "outside"])("rejects a different tax area on the %s sheet even after omitting mail", (side) => {
+  it.each([
+    ["dealer", "rate"], ["outside", "rate"], ["dealer", "price"], ["outside", "price"],
+  ])("rejects a different tax area on the %s sheet’s %s even after omitting mail", (side, field) => {
     const saved = structuredClone(keep());
     saved.shopping = { mode: "manual", address: "buyer@car.example", zip: "85004", threads: [], held: [], phase: "active" };
     const row = saved.listings[0];
     activeOption(row)!.quote.reviewed = true;
     const sheet = side === "dealer" ? activeOption(row)!.quote : row.offer.quote!;
-    sheet.source += "\nSales tax: $1,875 (your rate in 85004).";
+    sheet.source += field === "rate" ? "\nSales tax: $1,875 (your rate in 85004)."
+      : "\nOTD for 85004 is $" + sheet.claimed_otd + ".";
     expect(reviewOffers(saved)[0].dealer_option?.reviewed).toBe(true);
     sheet.source = sheet.source.replace("85004", "90047");
     expect(reviewOffers(saved)[0].dealer_option).toBeUndefined();

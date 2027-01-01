@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { cashQuestion, printedQuestion, suggestedDraft } from "../src/shopping/requests";
 import type { Quote } from "../src/garage/model";
 import { printedCashVisit } from "./inspection";
+import { cashConversation } from "./shoppingInbox";
 
 function dealerText(reference: string, total: number) {
   return [
@@ -433,9 +434,21 @@ export const priceExamples = [
   "extension", "trade", "sentence", "swapped", "last week", "counteroffer",
   "other car", "former fee", "current answer", "waiver", "waived",
   "stock as credit", "extra as credit", "denied credit", "real credit",
+  "seller confirms", "buyer cent", "seller freight", "seller trade",
 ] as const;
 
 export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
+  if (kind === "seller confirms" || kind === "buyer cent" || kind === "seller freight" || kind === "seller trade") {
+    const chat = cashConversation("Alder Cove");
+    const text = {
+      "seller confirms": chat,
+      "buyer cent": chat.replace("28,320 on", "28,320.01 on"),
+      "seller freight": chat + "\nDealer: Plus freight.",
+      "seller trade": chat + "\nDealer: Only if you have a trade.",
+    }[kind];
+    const result = kind === "seller trade" ? "trade" : kind === "seller confirms";
+    return restoredCondition(page, offline, text, result, () => text);
+  }
   if (kind === "stock as credit" || kind === "extra as credit" || kind === "real credit" || kind === "denied credit") {
     const code = "Written price for QT-17";
     const extra = kind === "extra as credit" ? "Miscellaneous $17" : kind === "denied credit" ? "No dealer discount $17." : "";
@@ -469,7 +482,9 @@ export async function restoredEvidence(page: Page, offline: boolean, kind: typeo
       : source.replace(fee ? "Doc fee $225" : "Selling price $28,320", text));
 }
 
-async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, edit: (body: string, quote: Quote) => string) {
+async function restoredCondition(page: Page, offline: boolean, text: string, outcome: boolean | "trade",
+  edit: (body: string, quote: Quote) => string) {
+  const clear = outcome === true;
   const backup = JSON.parse(revisedPrice(10));
   const west = backup.plan.listings[0].offer.quote;
   const thread = backup.plan.shopping.threads[0];
@@ -489,8 +504,15 @@ async function restoredCondition(page: Page, offline: boolean, text: string, cle
   if (!offline) await page.reload();
   await expect(heading).toBeVisible();
   if (!clear) {
-    await expect(page.locator(".brief")).not.toContainText("$500");
-    await expect(page.locator(".brief")).not.toContainText("$30,500");
+    const brief = page.locator(".brief");
+    if (outcome === "trade") {
+      // A complete, conditional price is a lead, separate from any cash savings.
+      await expect(brief).toContainText(/West wrote \$30,500.*\$500 below.*out of the ranking.*trade-in/);
+      await expect(brief).not.toContainText(/\bsav(?:e|ings?)\b|\$1,500|price gap/i);
+    } else {
+      await expect(brief).not.toContainText("$500");
+      await expect(brief).not.toContainText("$30,500");
+    }
     await expect(page.getByText(/East has the only comparable cash quote/)).toBeVisible();
   }
   await page.getByRole("button", { name: /^Review West/ }).click();

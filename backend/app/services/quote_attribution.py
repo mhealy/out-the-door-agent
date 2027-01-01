@@ -6,6 +6,7 @@ call, or a sentence saying that a new quote replaces an earlier one, is fine.
 """
 
 import re
+from decimal import Decimal
 
 from app.domain.buyer import Issue
 from app.services.quote_arithmetic import named_chat_turn
@@ -59,8 +60,8 @@ _PRICE = rf"(?:{_ROW}{_JOIN}{_NUMBER}|(?=\$){_NUMBER}|no dealer fees\b)"
 # Allow intervening words *within* a single buyer turn, never another
 # speaker, a quoted question followed by its answer, or another line.
 _TURN = re.compile(
-    rf"\b{_BUYER}(?: (?:wrote|said))?:[^\n\r:;.!?]{{0,100}}?(?<!\w)"
-    rf"(?:{_PRICE}|(?:financ(?:ing|e)|(?<!nothing to )trade(?:[ -]in)?|fees?|charges?|tax(?:es)?|"
+    rf"\b{_BUYER}(?: (?:wrote|said))?:(?:[^\n\r:;.!?]|(?<=\d)\.(?=\d)){{0,120}}?(?<!\w)"
+    rf"(?:{_PRICE}|is[ \t]+(?:(?:the|that)[ \t]+)?\d[\d,]{{3,}}|(?:financ(?:ing|e)|(?<!nothing to )trade(?:[ -]in)?|fees?|charges?|tax(?:es)?|"
     r"add[ -]?ons?|extras?|required|eligibility|rebates?|discounts?)\b)",
     re.IGNORECASE,
 )
@@ -133,6 +134,56 @@ def _answered_inquiry(text: str, start: int) -> bool:
     )
 
 
+# A buyer can ask about a number without ever offering it. Require three
+# separate turns. An isolated "No" does not establish a cash price. The
+# same seller must write the selling price independently in the next turn.
+_MONEY = r"(?:\$ ?)?(?:\d{1,3}(?:,\d{3}){1,2}|\d{4,8})(?:\.\d{1,2})?"
+_CASH_CHAT = re.compile(
+    rf"(?P<question>\b{_BUYER}: is (?:the |that )?(?P<asked>{_MONEY})"
+    r"(?: (?:on|for) the (?P<model>[a-z][\w-]{0,19}(?: [a-z][\w-]{0,19}){0,3}))?"
+    r" with (?:dealer )?financing\?) "
+    r"(?P<reply>(?P<seller>dealer|seller|salesperson): no, that(?: is|'s) (?:the|our) (?:straight )?cash price[.!]?) "
+    r"(?P<line>(?P=seller): (?:stock #?[\w-]{2,23}\. )?"
+    rf"selling price[: ]+?(?P<stated>{_MONEY})[.]?)(?=$| )",
+    re.IGNORECASE,
+)
+_OTHER_TERMS = re.compile(
+    rf"\b(?:{_EARLIER}|{_DECLINED}|second|other|another|different|sold|unavailable|"
+    r"offer|price|quote|deal|bid|trade|rebate|loan|dealer|financing|incentive|discount)\b",
+    re.IGNORECASE,
+)
+
+
+def answered_financing_question(source: DealerText) -> re.Match[str] | None:
+    text = source.original
+    if "?" not in text or "\n" not in text:
+        return None
+    turn = _CASH_CHAT.search(source.normal)
+    if not turn or _OTHER_TERMS.search(turn["model"] or ""):
+        return None
+    # The normalized spaces between speakers must each be one physical
+    # line break. Never join separated messages or ignore extra words.
+    for group in ("question", "reply"):
+        edge = source.original_at(turn.end(group) - 1) + 1
+        next_word = source.original_at(turn.end(group) + 1)
+        if not re.fullmatch(r"[ \t]*\r?\n[ \t]*", text[edge:next_word]):
+            return None
+    start = source.original_at(turn.start())
+    end = source.original_at(turn.end() - 1) + 1
+    if len(text[start:end].splitlines()) != 3:
+        return None
+    if (
+        text[text.rfind("\n", 0, start) + 1 : start].strip()
+        or text[end:].partition("\n")[0].strip()
+    ):
+        return None
+
+    def amount(label: str) -> Decimal:
+        return Decimal(turn[label].lstrip("$ ").replace(",", ""))
+
+    return turn if amount("asked") == amount("stated") else None
+
+
 _PRODUCT_PRICE = re.compile(rf"{LABEL}{_JOIN}{_NUMBER}", re.IGNORECASE)
 
 
@@ -181,7 +232,9 @@ def _hold(reason: str, excerpt: str) -> Issue:
     )
 
 
-def attributed_elsewhere(source: DealerText) -> Issue | None:
+def attributed_elsewhere(
+    source: DealerText, answered: int | None = None
+) -> Issue | None:
     """Keep mixed evidence intact. Never select the last or cheapest number."""
     references = {m.start("lead") for m in OUTSIDE_REFERENCE.finditer(source.original)}
     for cue in _FROM.finditer(source.normal):
@@ -221,7 +274,9 @@ def attributed_elsewhere(source: DealerText) -> Issue | None:
                 continue
             return _hold(cue.lastgroup or "past", source.excerpt(price, cue.end()))
     for remark in _TURN.finditer(source.original):
-        if not _answered_inquiry(source.original, remark.start()):
+        if remark.start() != answered and not _answered_inquiry(
+            source.original, remark.start()
+        ):
             return _hold(
                 "buyer", excerpt_at(source.original, remark.start(), remark.end())
             )

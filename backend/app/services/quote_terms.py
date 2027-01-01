@@ -11,6 +11,7 @@ from app.services.quote_answers import (
     explicit_answers,
     without_empty_products,
 )
+from app.services.quote_attribution import answered_financing_question
 from app.services.quote_coverage import PRICED_TOTAL, coverage_questions
 from app.services.quote_eligibility import (
     REQUIRED_LOAN,
@@ -31,6 +32,7 @@ class FinePrint:
     discount_mentioned: bool = False
     no_trade: bool = False
     no_financing: bool = False
+    buyer_question: range = range(0)
     finance_conflict: bool = False
     unclear_terms: list[str] = field(default_factory=list)
     qualified_answer: bool = False
@@ -142,16 +144,56 @@ _NO_LIST = re.compile(
     rf"(?:{_INCENTIVE}|(?:special )?discounts?) (?:are )?(?:required|needed|necessary)\b",
     re.IGNORECASE,
 )
+# Bind a condition to a requirement or to the price. A request for
+# mileage "if you have a trade" still leaves trading optional.
+_BUYER = r"(?:you|(?:the )?(?:buyer|customer)s?)"
+_TRADE_OBJECT = (
+    r"(?:(?:a |your )?(?:qualifying )?trade(?:[ -]?in)?|a (?:car|vehicle) to trade)"
+)
+_BRING = (
+    rf"(?:(?:have|has|brings?|provides?) {_TRADE_OBJECT}|(?:can )?trades?(?:[ -]in)?)"
+)
+_TRADING = rf"{_BUYER}(?: {_BRING}|(?:'re| are| is) trading)"
+_PRICE_CONDITION = r"(?:price|offer|quote|deal|total|discount|amount|figure)"
+_TRADE_ACTION = (
+    rf"(?:{_BUYER}(?:'ll| will)? (?:needs?|have|has) to|must|(?:we|i) (?:need|require) you to) {_BRING}|"
+    rf"(?:we|i|{_BUYER})(?:'ll| will)? needs? {_TRADE_OBJECT}|"
+    rf"(?:requires? that|assum(?:es|ing)) {_TRADING}|"
+    rf"(?P<if_trade>only (?:if|when) {_TRADING}|"
+    rf"{_PRICE_CONDITION} (?:is )?(?:only )?(?:(?:applies|holds|valid|good|works) (?:if|when) {_TRADING}|"
+    rf"based on {_BUYER} (?:having {_TRADE_OBJECT}|trading))|"
+    rf"(?:if|when) {_TRADING},? (?:(?:this|that|the) )?{_PRICE_CONDITION} (?:applies|holds|is valid))"
+)
+_TRADE_PAPERWORK = re.compile(
+    r"\b(?:(?:need|request|ask for|send|bring) (?:the |your )?"
+    r"(?:title|registration|mileage|vin|payoff|odometer reading)|"
+    r"trade(?:[ -]?in)?(?: (?:value|appraisal|estimate)(?: applies)?)?) $",
+    re.IGNORECASE,
+)
+_NEGATED_REQUIREMENT = re.compile(r"\b(?:not|do(?:es)?n't|never) $", re.IGNORECASE)
 _TRADE_REQUIRED = re.compile(
     r"\b(?:(?:assumes?|with|after|requires?) (?:a |the )?(?:qualifying )?"
     r"(?:(?:19|20)\d\d or newer )?trade|"
     r"trade(?:[ -]?in)? (?:assist(?:ance)?|credit|discount|bonus)|"
     r"(?:minimum )?trade(?:[ -]?in)? (?:allowance )?(?:is )?(?:required|mandatory)|"
-    r"minimum trade(?:[ -]?in)? allowance|"
+    rf"minimum trade(?:[ -]?in)? allowance|{_TRADE_ACTION}|"
     r"(?:must (?:also )?|requires? (?:you|(?:the )?(?:buyer|customer)) to )"
     r"(?:have (?:a )?(?:qualifying )?)?trade)\b",
     re.IGNORECASE,
 )
+
+
+def _required_trade(text: str) -> re.Match[str] | None:
+    for match in _TRADE_REQUIRED.finditer(text):
+        lead = text[max(0, match.start() - 64) : match.start()]
+        if _NEGATED_REQUIREMENT.search(lead):
+            continue
+        if match["if_trade"] and _TRADE_PAPERWORK.search(lead):
+            continue
+        return match
+    return None
+
+
 _NO_TRADE_SURCHARGE = re.compile(
     rf"\b(?:without (?:your )?{_TRADE},? (?:pay|add|(?:the )?(?:{payment.RISE}|(?:price|total) is \$?\d+))|"
     rf"{payment.RISE} without {_TRADE}|{_UNAVAILABLE} {_TRADE})\b",
@@ -189,7 +231,9 @@ _SPECIAL = re.compile(
 )
 
 
-def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
+def _conditions(
+    source: DealerText, report: FinePrint, prices: str, cash_reply: re.Match[str] | None
+) -> None:
     # An explicit surcharge for buying without a trade is not a denial.
     answers = explicit_answers(source, prices)
     normalized = _mask(
@@ -204,7 +248,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     neither = bool(joint)
     normalized = _mask(_NEITHER, _mask(_NO_LIST, normalized))
     no_trade = bool(answers.trade or _NO_TRADE.search(normalized))
-    denial = answers.finance or _NO_FINANCING.search(normalized)
+    denial = cash_reply or answers.finance or _NO_FINANCING.search(normalized)
     no_finance = bool(denial)
     report.no_trade = neither or no_trade
     report.no_financing = neither or no_finance
@@ -235,7 +279,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         report.eligibility_topic = "trade_basis"
     matches: dict[Terms, re.Match[str] | None] = {
         "trade": surcharge
-        or _TRADE_REQUIRED.search(rest)
+        or _required_trade(rest)
         or adjustments.TRADE_ADJUSTMENT.search(rest),
         "finance": cash_charge
         or unavailable
@@ -283,7 +327,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     # attached worksheet) need reconciliation before either can supply a loan.
     if finance and (denied := joint or denial):
         first, last = sorted(source.original_at(m.start()) for m in (finance, denied))
-        if re.search(r"\r?\n[ \t]*\r?\n", source.original[first:last]):
+        if cash_reply or re.search(r"\r?\n[ \t]*\r?\n", source.original[first:last]):
             report.finance_conflict = True
             report.record("conditional", source.excerpt(denied))
     if report.restrictions:
@@ -391,7 +435,9 @@ def _totals(
 
 def fine_print(text: str, *, pretax: frozenset[int] = frozenset()) -> FinePrint:
     source = DealerText(text)
-    report = FinePrint(scope=scope_issues(source))
+    reply = answered_financing_question(source)
+    start = source.original_at(reply.start()) if reply else None
+    report = FinePrint(scope=scope_issues(source, start))
     for alert in report.scope:
         for excerpt in alert.excerpts:
             report.record(alert.code, excerpt)
@@ -403,7 +449,15 @@ def fine_print(text: str, *, pretax: frozenset[int] = frozenset()) -> FinePrint:
             re.IGNORECASE,
         )
     )
-    _conditions(source, report, prices)
+    if reply:
+        # A question is neither a financing requirement nor a price field.
+        # Mask just the question. Keep every seller term and original offset.
+        first, end = reply.span("question")
+        report.buyer_question = range(
+            source.original_at(first), source.original_at(end)
+        )
+        prices = prices[:first] + " " * (end - first) + prices[end:]
+    _conditions(source, report, prices, reply)
     _deadlines(source, report)
     _totals(source, report, prices, pretax)
     return report

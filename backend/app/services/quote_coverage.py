@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator
 
 from app.domain.buyer import CostTopic
+from app.services.quote_arithmetic import named_chat_turn
 from app.services.quote_balance import BALANCE_DUE, PAYMENT_TIME
 from app.services.quote_context import NON_PRICE_ESTIMATE, OTD_LABEL, PRINTED_TOTAL
 from app.services.quote_excerpts import DealerText
@@ -131,8 +132,20 @@ _BUYER_PAYMENT = (
 _NO_BUYER_CHARGE = re.compile(
     r"\b(?:(?:you|buyers?|customers?) (?:won't|don't|will not|do not) "
     r"(?:(?:need|have) to )?(?:pay|owe|be charged)|"
-    r"(?:we|(?:the )?dealer(?:ship)?)(?:'ll| will)? (?:pays?|covers?)) (?:any )?$",
+    r"(?:we|(?:the )?dealer(?:ship)?)(?:(?:'ll| will)? (?:pays?|covers?)|"
+    r" (?:won't|don't|will not|do not) (?:add|charge))) (?:any )?$",
     re.IGNORECASE,
+)
+# "We'll add delivery" changes the total. Sending delivery instructions
+# or offering an optional service does not establish another charge.
+_LATER = re.compile(
+    r"\b(?:(?:(?:we|i|you|(?:the )?dealer(?:ship)?)(?: also| still)?"
+    r"(?:(?:'ll| will)(?: (?:need|have) to)?| (?:need|have) to)|must)"
+    rf" (?:also )?add (?:the cost of )?{_CHARGES}|{_CHARGES} (?:(?:will|to) be added|will cost extra))\b",
+    re.IGNORECASE,
+)
+_LATER_TIME = re.compile(
+    r"^ (?:later|when|at|upon|on|to|separately)\b(?! no (?:cost|charge))", re.IGNORECASE
 )
 _DEFERRED = re.compile(
     rf"\b(?:{_CHARGE}(?: (?:of )?{_AMOUNT})? "
@@ -220,7 +233,7 @@ _PERCENT_CHARGE = re.compile(
     re.IGNORECASE,
 )
 _DENIAL = re.compile(
-    r"\b(?:no|not|without|no additional|no extra|optional|no sales|no need to pay) $",
+    r"\b(?:no|not|without|no additional|no other|no extra|optional|no sales|no need to pay) $",
     re.IGNORECASE,
 )
 
@@ -248,6 +261,19 @@ def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
     ) or taxable_amount(source)
 
 
+def _statement_start(source: DealerText, start: int) -> bool:
+    if source.at_clause_start(start):
+        return True
+    # In a transcript the speaker and timestamp are part of the line
+    # but not of the price component ("Selling price: plus tax").
+    edge = source.original_at(start)
+    prefix = source.original[max(0, edge - 120) : edge].rsplit("\n", 1)[-1].strip()
+    if not prefix.endswith(":") or len(prefix) >= 120:
+        return False
+    turn = named_chat_turn(prefix.lstrip("*•- ") + " ")
+    return turn is not None and not turn[1]
+
+
 def _exclusion_at_clause(
     source: DealerText, match: re.Match[str]
 ) -> re.Match[str] | None:
@@ -257,15 +283,15 @@ def _exclusion_at_clause(
     starts at "destination". The next line is a new complete exclusion.
     """
     if (
-        source.at_clause_start(match.start())
-        or source.at_clause_start(match.start("cost"))
+        _statement_start(source, match.start())
+        or _statement_start(source, match.start("cost"))
         or _NOTICE.search(source.normal[max(0, match.start() - 32) : match.start()])
         or _EXPLICIT_TOTAL.search(match["subject"] or "")
     ):
         return match
     for space in re.finditer(" ", match[0]):
         start = match.start() + space.end()
-        if source.at_clause_start(start) and (
+        if _statement_start(source, start) and (
             new := _EXCLUDED.match(source.normal, start)
         ):
             return new
@@ -282,6 +308,7 @@ def coverage_questions(
         _EXCLUDED,
         _TOTAL_EXCLUSION,
         _MISSING,
+        _LATER,
         _DEFERRED,
         _TAX_CAVEAT,
         _QUALIFIED_TAX,
@@ -309,6 +336,12 @@ def coverage_questions(
                 )
                 if source.original_at(label) in pretax:
                     continue
+            if (
+                pattern is _LATER
+                and not source.at_clause_end(match.end())
+                and not _LATER_TIME.match(source.normal[match.end() : match.end() + 40])
+            ):
+                continue
             if pattern is _DEFERRED and explicit_tax_base(
                 source.original, source.original_at(match.start())
             ):

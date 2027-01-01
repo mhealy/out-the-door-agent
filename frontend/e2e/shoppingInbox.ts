@@ -36,3 +36,14 @@ export async function review(page: Page) {
   await click(page, "Add to Compare");
   await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
 }
+
+export const cashConversation = (model: string) => [
+  "You: Is the 28,320 on the " + model + " with financing?",
+  "Dealer: No, that is the straight cash price.",
+  "Dealer: Stock QT-17. Selling price $28,320.00",
+  "Dealer: Doc fee $225.00",
+  "Dealer: Sales tax $1,770.00",
+  "Dealer: Title and registration $185.00",
+  "Dealer: Out the door $30,500.00",
+  "Dealer: No add-ons required. No trade needed.",
+].join("\n");

@@ -191,6 +191,7 @@ def scan_source(text: str) -> SourceFacts:
     )
     excluded, split = split_amounts(text)
     excluded.update(non_price_positions(text))
+    excluded.update(facts.fine_print.buyer_question)
     # A reference total can never supply a price, a fee or a credit,
     # even if a buyer types its value into a worksheet field.
     excluded.update(row.start for row in summaries)

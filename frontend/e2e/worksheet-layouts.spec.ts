@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { add, click, dialog, message, paste, review, start } from "./shoppingInbox";
+import { add, cashConversation, click, dialog, message, paste, review, start } from "./shoppingInbox";
 
 const car = "2027 Mazda CX-5 Select AWD";
 const itemized = [
@@ -333,3 +333,27 @@ test("a waiver for veterans is conditional until a dealer removes the condition"
   await expect(board).toContainText("$30,500");
   await expect(board).toContainText("$500");
 });
+
+const chat = cashConversation("Mazda CX-5");
+
+for (const [reason, condition, question] of [
+  ["delivery", "Dealer: Delivery is extra.", /delivery|freight/i],
+  ["trade", "Dealer: Only if you have a trade.", /trade/i],
+] as const) {
+  test("compare the confirmed cash answer until the seller adds a condition about " + reason, async ({ page }) => {
+    const focus = await prepare(page, chat);
+    await review(page);
+    const board = page.locator(".mail-comparison");
+    await page.reload();
+    await expect(board).toContainText("$30,500");
+    await paste(page, chat + "\n" + condition);
+    await expect(board).not.toContainText("$30,500");
+    await expect(focus).toContainText(condition);
+    await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+    await page.reload();
+    await expect(board).not.toContainText("$30,500");
+    await click(page, "Review follow-up");
+    await expect(message(page)).toHaveValue(question);
+    await expect(message(page)).not.toHaveValue(/difference|reconcile|\$|you:|dealer:/i);
+  });
+}

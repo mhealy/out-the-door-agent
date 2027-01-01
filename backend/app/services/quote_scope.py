@@ -151,7 +151,7 @@ _NEGATED_RETURN = re.compile(
 )
 
 
-def scope_issues(source: DealerText) -> list[Issue]:
+def scope_issues(source: DealerText, answered: int | None = None) -> list[Issue]:
     issues: list[Issue] = []
     currency = _CURRENCY.search(source.normal)
     if currency:
@@ -241,6 +241,6 @@ def scope_issues(source: DealerText) -> list[Issue]:
                 excerpts=[excerpt_at(source.original, history.start(), history.end())],
             )
         )
-    elif notice := attributed_elsewhere(source):
+    elif notice := attributed_elsewhere(source, answered):
         issues.append(notice)
     return issues

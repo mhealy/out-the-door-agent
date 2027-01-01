@@ -95,3 +95,28 @@ test("a final sale notice after all inline prices keeps the other dealer ahead",
   await expect(board).toContainText("$31,000");
   await expect(board).not.toContainText(/\$30,500|\$29,900/);
 });
+
+for (const example of ["annotated", "annotated total", "annotated exception"])
+  test("check which field an inline note qualifies · " + example, async ({ page }) => {
+    const { board, focus } = await receive(page, example, true);
+    const answers = focus.getByRole("region", { name: "Inline answers to check" });
+    await expect(answers).toContainText("our price before tax and fees");
+    await expect(answers).toContainText("No, same price for everybody.");
+    await click(page, "Check inline answers");
+    await expect(board).not.toContainText(/\$30,500|\$29,900/);
+    if (example === "annotated") {
+      await expect(button(page, "Review price")).toBeVisible();
+      await review(page);
+      await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+      await page.reload();
+      await expect(board).toContainText("$29,900");
+      await expect(board).not.toContainText("$30,500");
+      return;
+    }
+    const risk = example === "annotated total" ? /our price before tax and fees/ : /Except cash buyers/;
+    await expect(focus.locator("blockquote:visible").first()).toContainText(risk);
+    await expect(button(page, "Review price")).toHaveCount(0);
+    await page.reload();
+    await expect(board).toContainText("$31,000");
+    await expect(board).not.toContainText(/\$30,500|\$29,900/);
+  });

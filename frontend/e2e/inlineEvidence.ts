@@ -25,8 +25,19 @@ export function inlineCopy(edit?: string, form = false) {
     "Cash out-the-door total:", "$29,900", "Price good until:", "January 8, 2097",
     "Dealer financing, trade-in or special eligibility required (yes or no):", "No",
   ];
+  if (edit?.startsWith("annotated")) {
+    const field = edit === "annotated total" ? "Cash out-the-door total:" : "Selling price:";
+    answers[answers.indexOf(field) + 1] += " [our price before tax and fees]";
+    answers[answers.indexOf("Sales tax:") + 1] = "1,770.00 [Maricopa rate]";
+    answers[answers.indexOf("Dealer fees:") + 1] = "225.00 [doc fee, same for every customer]";
+    answers[answers.indexOf("Title and registration:") + 1] = "185.00 [DMV charges this, we just collect it]";
+    answers[answers.length - 1] = "No, same price for everybody." +
+      (edit === "annotated exception" ? "\n\nExcept cash buyers." : "");
+  }
   if (form) sent.body = [hi, car, ...answers.filter((_, i) => i % 2 === 0), thanks].join("\n");
-  const sheet = earlier.body.replace("28,320", "27,720").replace("30,500", "29,900");
+  const sheet = form
+    ? answers.filter((_, i) => i % 2 === 0).map((key, i) => key + "\n" + answers[2 * i + 1]).join("\n\n")
+    : earlier.body.replace("28,320", "27,720").replace("30,500", "29,900");
   const body = [above, header, "", marked(hi), marked(car), "Yes. It's in stock.",
     ...(form ? answers.map((line, index) => index % 2 ? line : marked(line)) : [marked(items), sheet]),
     marked(thanks), end].join("\n");
@@ -40,12 +51,14 @@ export function inlineCopy(edit?: string, form = false) {
   return { backup, incoming, sent, sheet };
 }
 
-export async function savedInline(page: Page, offline: boolean, changed: boolean) {
-  const { backup, incoming, sent, sheet } = inlineCopy(changed ? "cash" : undefined);
+export async function savedInline(page: Page, offline: boolean, changed: boolean, annotated = false) {
+  const edit = annotated ? changed ? "annotated total" : "annotated" : changed ? "cash" : undefined;
+  const { backup, incoming, sent, sheet } = inlineCopy(edit, annotated);
   const car = backup.plan.listings[0];
   car.updated = incoming.receivedAt;
   Object.assign(incoming, { decision: "applied", copiedRequest: sent.id });
   Object.assign(car.offer.quote, { selling_price: "27720", claimed_otd: "29900",
+    ...(annotated && { expires_on: "2097-01-08" }),
     source: [incoming.subject, above, "Yes. It's in stock.", sheet, end].join("\n\n") });
   const click = (name: string) => page.getByRole("button", { name, exact: true }).first().click();
   await click(offline ? "My garage" : "Restore a backup");

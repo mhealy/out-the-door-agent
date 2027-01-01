@@ -6,7 +6,13 @@ from collections.abc import Iterator
 from app.domain.buyer import CostTopic
 from app.services.quote_arithmetic import named_chat_turn
 from app.services.quote_balance import BALANCE_DUE, PAYMENT_TIME
-from app.services.quote_context import NON_PRICE_ESTIMATE, OTD_LABEL, PRINTED_TOTAL
+from app.services.quote_context import (
+    DOLLAR_DIGITS,
+    DOLLAR_NUMBER,
+    NON_PRICE_ESTIMATE,
+    OTD_LABEL,
+    PRINTED_TOTAL,
+)
 from app.services.quote_excerpts import DealerText
 from app.services.quote_tax import (
     TAX_LABEL,
@@ -285,6 +291,32 @@ def _statement_start(source: DealerText, start: int) -> bool:
     return turn is not None and not turn[1]
 
 
+# Dealers sometimes annotate the selling-price answer to distinguish
+# it from the full total. Require an entire explicitly labeled field,
+# balanced brackets and a dollar value. Never ignore the same words next
+# to the OTD amount, in a footer, or as part of a longer qualification.
+_SELLING_FIELD = re.compile(
+    r"^[ \t]*selling[ \t]+price[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?"
+    rf"(?:\$[ \t]*{DOLLAR_NUMBER}|{DOLLAR_DIGITS}\.\d{{2}})[ \t]+"
+    r"(?P<open>[(\[])[ \t]*(?P<note>our[ \t]+price[ \t]+before[ \t]+"
+    r"tax(?:es)?[ \t]+and[ \t]+fees)[ \t]*(?P<close>[)\]])\.?[ \t]*\r?$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _selling_field(source: DealerText, match: re.Match[str]) -> bool:
+    if (match["subject"] or "").casefold() != "our price":
+        return False
+    position = source.original_at(match.start())
+    row = source.original.rfind("\n", 0, position) + 1
+    previous = source.original.rfind("\n", 0, max(0, row - 1)) + 1
+    for start in {row, previous}:
+        field = _SELLING_FIELD.match(source.original, start)
+        if field and field.start("note") == position:
+            return field["open"] + field["close"] in {"[]", "()"}
+    return False
+
+
 def _exclusion_at_clause(
     source: DealerText, match: re.Match[str]
 ) -> re.Match[str] | None:
@@ -293,6 +325,8 @@ def _exclusion_at_clause(
     In "Includes $1495 destination\nFreight is extra", the first match
     starts at "destination". The next line is a new complete exclusion.
     """
+    if _selling_field(source, match):
+        return None
     if (
         _statement_start(source, match.start())
         or _statement_start(source, match.start("cost"))

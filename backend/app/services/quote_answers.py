@@ -12,6 +12,12 @@ _LIST = rf"(?:{_LOAN}, {_TRADE}|{_TRADE}, {_LOAN}),? (?:or|and) {_SPECIAL}"
 _PRICE = r"(?:(?:the|this|that|our|your) (?:cash )?(?:quote|price|total|deal)|it)"
 _NEED = r"(?:required|needed|necessary)"
 _NO = r"(?: *\(yes (?:or )?no\))? *[:?] *no"
+# Only a complete negative answer to the combined prompt may use this
+# restatement. It cannot fill in a missing answer about either condition.
+_SAME_PRICE = (
+    r"(?:, (?:(?:the )?same price for (?:everyone|everybody|all buyers)|"
+    r"(?:everyone|everybody) gets the same price))?"
+)
 # "You don't have to finance with us, bring a trade or qualify for a
 # program" answers both purchase questions. Do not accept a partial list.
 _PARTICIPATE = r"(?:be part of|belong to|qualify for) (?:any |a )?special programs?"
@@ -26,7 +32,7 @@ _ALL = (
     rf"no {_LIST} (?:(?:is|are) )?{_NEED}|"
     rf"{_PRICE} (?:does(?: not|n't) require|is not (?:tied to|contingent on)) {_LIST}|"
     rf"{_LIST} (?:(?:is|are) not|isn't|aren't) {_NEED}|"
-    rf"{_LIST} {_NEED}{_NO}|"
+    rf"{_LIST} {_NEED}{_NO}{_SAME_PRICE}|"
     rf"neither (?:{_LOAN} nor {_TRADE}|{_TRADE} nor {_LOAN}) (?:is|are) {_NEED}|"
     rf"{_LOAN} */ *{_TRADE} {_NEED}{_NO}|"
     rf"{_LOAN} is not {_NEED}, {_TRADE} (?:is )?also not|"

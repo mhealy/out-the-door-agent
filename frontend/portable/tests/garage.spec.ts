@@ -1012,6 +1012,12 @@ for (const changed of [true, false]) test("saved inline answers " + (changed ? "
   await verify();
 });
 
+for (const changed of [true, false]) test("annotated price in an offline copy · " + (changed ? "final" : "selling"), async ({ page }) => {
+  const verify = await openFile(page);
+  await savedInline(page, true, changed, true);
+  await verify();
+});
+
 test("an older approval cannot revive a price from a missing worksheet offline", async ({ page }) => {
   const verify = await openFile(page);
   await missingWorksheet(page, true);

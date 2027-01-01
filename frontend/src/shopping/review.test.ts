@@ -1426,7 +1426,7 @@ it.each([
   ["deadline", /cutoff time/i],
   ["tax_registration", /registration ZIP.*tax/i],
   ["history", /earlier|current/i],
-  ["unassigned", /included/i],
+  ["unassigned", /required.*optional.*included/i],
 ] as const)("narrows the %s question even when not all the printed figures have been read", (code, pattern) => {
   const { plan, thread, mail } = exercise();
   const price = reading(thread, mail, {

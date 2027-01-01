@@ -71,7 +71,9 @@ export function questionForRows(quote: Quote, check: Check, stock: string, zip: 
   } else if (products) {
     questions.push("Which products are required, and what would I pay without optional products?");
   } else if (!questions.length && (has("unassigned") || has("price"))) {
-    questions.push("Could you label each amount and confirm which charges are included in the total?");
+    questions.push(has("unassigned")
+      ? "Could you label each amount and show which charges are required, which are optional and which are included in the total?"
+      : "Could you label each amount and confirm which charges are included in the total?");
   }
   if (!questions.length) return;
   if (has("deadline") || !check.valid_through) questions.push("When does this price expire?");

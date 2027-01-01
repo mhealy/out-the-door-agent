@@ -32,6 +32,7 @@ test("confirm a purchase total, then hold a later price that excludes inspection
   await expect(form.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
   await form.getByRole("checkbox").check();
   await click(page, "Add to Compare");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
 
@@ -206,6 +207,7 @@ test("enter an unplaced charge before relying on the total", async ({ page }) =>
   await expect(form.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
   await form.getByRole("checkbox").check();
   await click(page, "Add to Compare");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$31,000");
 });

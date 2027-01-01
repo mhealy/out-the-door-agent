@@ -10,6 +10,7 @@ from app.domain.buyer import Issue
 from app.services.quote_attribution import attributed_elsewhere
 from app.services.quote_availability import IDENTIFIER, UNIT, availability_notice
 from app.services.quote_excerpts import DealerText, excerpt_at
+from app.services.quote_waivers import conditional_waivers
 
 _PRICE = r"(?:price|amount|bid|offer|request|quote|deal|total|otd|out[ -]the[ -]door|worksheet|figures?|numbers?)"
 _OBJECT = rf"(?:(?:(?:a|an|this|the|that|your|our|previous|earlier|original|requested|written|current|cash) ){{0,3}}{_PRICE}|\$ *\d[\d,.]*|that\b|it (?:at|for) \$?\d[\d,.]*)"
@@ -203,6 +204,16 @@ def scope_issues(source: DealerText) -> list[Issue]:
                 detail=detail,
                 request=request,
                 excerpts=[source.excerpt(disputed)],
+            )
+        )
+    if waivers := conditional_waivers(source):
+        issues.append(
+            Issue(
+                code="partial_total",
+                topic="waiver",
+                detail="A fee or product may only be waived under certain conditions. Check what you would pay without the waiver.",
+                request="What qualifies for the waiver? Please send the itemized cash out-the-door price without it.",
+                excerpts=waivers,
             )
         )
     for prior in _REVERSION.finditer(source.normal):

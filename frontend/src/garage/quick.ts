@@ -88,6 +88,7 @@ export const costQuestion: Record<NonNullable<Topic>, string> = {
   membership: "What would I pay without a membership or any conditional discounts?",
   loyalty: "What would I pay without the loyalty discount, dealer financing or a trade? Please include taxes and required fees.",
   prior_price: "Please confirm the current selling price and cash total together in one quote.",
+  waiver: "What are the conditions? Please confirm the cash total without the waiver, including all required fees and taxes.",
   linked_price: "Please confirm availability and send the current itemized price with my own lender.",
   quote_source: "Please send your current selling price, itemized cash out-the-door total, conditions and expiration date.",
   optional_products: "Which optional products are in this price? What is the total without optional products, including all taxes and required fees?",

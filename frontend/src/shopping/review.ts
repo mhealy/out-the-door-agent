@@ -318,6 +318,13 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (registrationIssue) return { kind: "clarify", title: "Check tax for your address", reason: registrationIssue.detail,
     question: "For stock " + key + " and registration ZIP " + box.zip +
       ", what sales or use tax is included? Please confirm anything due at registration or why no tax is due." };
+  const waiver = issues.find((issue) => issue.topic === "waiver");
+  if (waiver && exact && codes.every((code) => ["partial_total", "conditional", "addons", "unassigned"].includes(code))) {
+    return { kind: "clarify", title: "Check the waiver", reason: waiver.detail,
+      question: "For stock " + key + " and registration ZIP " + box.zip + ", what qualifies for the waiver? " +
+        "Please send the itemized cash total without the waiver, including all required fees and taxes." +
+        (check.valid_through ? "" : " When does this price expire?") };
+  }
   const optional = issues.find((issue) => issue.topic === "optional_products");
   if (optional && exact && codes.every((code) => ["math", "optional_total"].includes(code))) {
     return { kind: "clarify", title: "Check optional products", reason: optional.detail,

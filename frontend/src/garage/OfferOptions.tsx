@@ -44,15 +44,20 @@ export function OfferOptions({ entry, plan, pending, close, retire, resume }: {
   const blocked = pending || entry.checkLatest;
   const current = option && prices;
   const warning = prices?.dealer_issues.find(({ topic }) => topic === "linked_price");
-  const dealerIssues = prices?.dealer_issues.filter(({ topic }) => topic !== "linked_price");
+  const waiver = prices?.dealer_issues.find(({ topic }) => topic === "waiver");
+  const notice = warning ?? waiver;
+  const dealerIssues = prices?.dealer_issues.filter((issue) => issue !== notice);
+  const paused = blocked || prices?.reason;
   return <section className="stack paired-prices screen-only" aria-label="Lender prices">
     {current ? <>
-      <h3>{warning ? "Both prices on hold" : "Two prices, one car"}</h3>
-      {warning ? <div className="stack">
+      <h3>{warning ? "Both prices on hold" : waiver ? "Check the waiver" :
+        paused ? "Loan comparison paused" : "Two prices, one car"}</h3>
+      {notice ? <div className="stack">
         <p className="hint">From the dealer financing message</p>
-        {warning.excerpts?.map((line) => <blockquote key={line} className="quote-text">{line}</blockquote>)}
-      </div> : <PaymentAmounts entry={entry}/>}
-      {warning ? null : blocked ? <p className="example-note">Check recent replies before using the two prices.</p>
+        {notice.excerpts?.map((line) => <blockquote key={line} className="quote-text">{line}</blockquote>)}
+        {!warning && <p>Ask for the dealer financing total without the waiver before comparing loans.</p>}
+      </div> : !paused && <PaymentAmounts entry={entry}/>}
+      {notice ? null : blocked ? <p className="example-note">Check recent replies before using the two prices.</p>
         : prices.reason ? <p className="example-note">{blockingReason[prices.reason]}</p> : <>
           <p>{optionCaution(entry)} Use these totals for estimates only.</p>
           <div><Link className="btn tinted" to={pairLink(plan.id, option.id)} onClick={close}>

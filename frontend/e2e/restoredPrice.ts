@@ -430,10 +430,14 @@ export async function restoredRecord(page: Page, offline: boolean, hasFee: boole
 
 export const priceExamples = [
   "extension", "trade", "sentence", "swapped", "last week", "counteroffer",
-  "other car", "former fee", "current answer",
+  "other car", "former fee", "current answer", "waiver", "waived",
 ] as const;
 
 export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
+  if (kind === "waiver" || kind === "waived") {
+    const note = "Required wheel locks $499 " + (kind === "waived" ? "waived." : "waived.\nOnly if approved.");
+    return restoredCondition(page, offline, note, kind === "waived", (body) => body + "\n" + note);
+  }
   const sentence = kind === "swapped" || kind === "sentence";
   const text = {
     "last week": "Last week’s selling price $28,320",

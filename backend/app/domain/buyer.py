@@ -124,6 +124,7 @@ CostTopic = Literal[
     "film",
     "private_offer",
     "optional_products",
+    "waiver",
     "prior_price",
     "quote_source",
     "linked_price",

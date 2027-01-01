@@ -10,7 +10,7 @@ const issue = z.object({
   input: z.nullish(z.literal("expires_on")),
   code: z.string(), detail: z.string(), request: z.nullable(z.string()), excerpts: z.optional(z.array(z.string())),
   topic: z.nullish(z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
-    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender", "optional_products", "prior_price", "quote_source", "linked_price"])),
+    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender", "optional_products", "prior_price", "quote_source", "linked_price", "waiver"])),
 });
 const excerpt = z.string().check(z.minLength(1), z.maxLength(220));
 const pitch = z.strictObject({
@@ -183,7 +183,7 @@ function matchesLenders(offer: ReviewOffer, row: Check, asOf: string) {
       (option.expires_on && (!expires || expires > option.expires_on)) ||
       (quote.expires_on && quote.expires_on < asOf)) return false;
   if (row.restrictions?.length || row.status === "conditional" || row.status === "mismatch" || row.status === "expired") return false;
-  if (row.issues.some((i) => i.code === "tax_registration") || dealer_issues.some((i) => i.code === "tax_registration")) return false;
+  if ([...row.issues, ...dealer_issues].some((i) => i.code === "tax_registration" || i.topic === "waiver")) return false;
   if (dealer_issues.some(({ code }) => ["duplicate", "identity", "math", "source", "expired", "not_started"].includes(code))) return false;
   if (!rate) return true;
   if (!option.source.includes(rate.evidence)) return false;
@@ -212,7 +212,10 @@ function matches(row: Check, offer: ReviewOffer, asOf: string, budget: string | 
     code === "history" || code === "currency" || topic === "linked_price");
   if (separate && (row.calculated_total != null || row.written_lines || Object.keys(row.evidence).length ||
       row.payment_pitch || row.budget_remaining != null)) return false;
-  const delta = !separate && quote?.claimed_otd && offer.advertised_price
+  const waiver = row.issues.some(({ topic }) => topic === "waiver");
+  if (waiver && (row.calculated_total != null || row.written_lines || row.budget_remaining != null ||
+      row.finance_price != null || row.finance_review)) return false;
+  const delta = !separate && !waiver && quote?.claimed_otd && offer.advertised_price
     ? cents(quote.claimed_otd) - cents(offer.advertised_price) : null;
   if (delta !== (row.delta_from_listing == null ? null : cents(row.delta_from_listing))) return false;
   if (!eligible && row.finance_price == null && !row.finance_review) return displayedCosts(quote, row);

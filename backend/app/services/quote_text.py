@@ -435,7 +435,7 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
         )
     for alert in facts.fine_print.scope:
         draft.notes.insert(0, alert.detail)
-        if alert.code in {"split_amount", "optional_total"}:
+        if alert.code in {"split_amount", "optional_total"} or alert.topic == "waiver":
             # Other complete figures in the message are still useful.
             continue
         quote.claimed_otd = None

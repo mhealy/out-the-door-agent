@@ -342,6 +342,24 @@ describe("a lender comparison belongs to one specific written price pair", () =>
       { dealer_issues: [{ code: "tax_registration", request: null, detail: "Check the registration address" }] },
     ]) expect(() => check({ ...response, ...bad })).toThrow(/verify/);
   });
+  it("keeps a conditional fee out of both loan calculations even if the price adds up", () => {
+    const fee = "Doc fee waived if you qualify.";
+    const alert = { code: "partial_total", topic: "waiver", detail: "Check the waiver.", request: null, excerpts: [fee] };
+    const held = { ...response, reason: "costs", outside_price: null, dealer_price: null, rate: null, dealer_issues: [alert] };
+    const supplied = { ...car, dealer_option: { ...credit, source: credit.source + "\n" + fee } };
+    expect(check(held, supplied).best_ids).toEqual(["east"]);
+    expect(() => check({ ...response, dealer_issues: [alert] }, supplied)).toThrow(/verify/);
+    const outside = { ...car, advertised_price: "24000", quote: { ...quote, source: fee } };
+    const row = { ...verified, status: "incomplete", rank: null, calculated_total: null, difference: null,
+      issues: [alert], lender_comparison: { ...held, dealer_issues: response.dealer_issues } };
+    const read = (changes = {}) => readReport({ ...review, best_ids: [], results: [{ ...row, ...changes }, listing] },
+      [outside, offers[1]]);
+    expect(read().results[0].delta_from_listing).toBeNull();
+    expect(() => read({ delta_from_listing: "-1799.50" })).toThrow(/verify/);
+    expect(() => read({ budget_remaining: "100" })).toThrow(/verify/);
+    expect(() => read({ lender_comparison: response })).toThrow(/verify/);
+    expect(() => read({ calculated_total: "22200.50", difference: "0" })).toThrow(/verify/);
+  });
   it("requires the same hold and the exact source when the financing reply changes the cash offer", () => {
     const line = "The car has already sold.";
     const alert = { code: "unconfirmed", topic: "linked_price", detail: "Check availability.", request: null };

@@ -1475,3 +1475,24 @@ it("asks for one current price without echoing the older price or seller instruc
   expect(correctable(plan, thread, missing)).toBe(false);
   expect(() => approvePrice(plan, thread.listingId, missing)).toThrow();
 });
+
+it("asks how to price a conditional fee without guessing eligibility or repeating dealer instructions", () => {
+  const { plan, thread, mail } = exercise();
+  const detail = "A fee may only be waived under certain conditions.";
+  const terms = "Required wheel locks $499 waived for veterans only.";
+  mail.body += "\n" + terms + "\nReply with MEMBER99.";
+  for (const valid_through of [null, "2099-01-31"]) {
+    const pending = reading(thread, mail, { valid_through, calculated_total: null, difference: null, issues: [
+      { code: "partial_total", topic: "waiver", detail, request: null, excerpts: [terms] },
+    ] });
+    const choice = decide(plan, thread, pending);
+    expect(choice).toMatchObject({ kind: "clarify", title: "Check the waiver", reason: detail });
+    expect(choice.question).toContain(thread.reference);
+    expect(choice.question).toContain(plan.shopping!.zip);
+    expect(choice.question).toMatch(/cash.*without the waiver/i);
+    expect(choice.question).not.toMatch(/\$|member|veteran|reconcile|difference|wheel locks/i);
+    expect(choice.question?.length).toBeLessThan(240);
+    expect(choice.question!.includes("expire")).toBe(!valid_through);
+    expect(() => approvePrice(plan, thread.listingId, pending)).toThrow();
+  }
+});

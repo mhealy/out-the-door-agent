@@ -7,8 +7,9 @@ const notes = {
   change: "Original $31,500 still stands with your bank.",
   loan: "The sales desk hasn't approved these numbers yet.",
   valid: "Original $30,500 still stands with your bank.",
+  waiver: "The delivery fee is waived only for members.",
 };
-export const loanExamples = ["sold", "change", "loan", "valid"] as const;
+export const loanExamples = ["sold", "change", "loan", "valid", "waiver"] as const;
 type Example = typeof loanExamples[number];
 
 export function pairedBackup(note: string) {
@@ -56,10 +57,22 @@ export async function restoredPair(page: Page, offline: boolean, kind: Example) 
     await expect(west).toContainText("Both prices on hold");
     await expect(west).not.toContainText(/30,500|30,000|My lender/);
   } else await expect(west).toContainText("$30,500");
+  if (kind === "waiver" || kind === "loan") {
+    await expect(west).toContainText("Dealer loan on hold");
+    await expect(west).not.toContainText("$30,000");
+  }
   await west.click();
   const options = modal.getByRole("region", { name: "Lender prices" });
   await expect(options).toBeVisible();
   await expect(options.getByRole("link", { name: "Compare both prices" })).toHaveCount(kind === "valid" ? 1 : 0);
+  if (kind === "waiver" || kind === "loan") {
+    await expect(options.locator(".payment-amounts")).toHaveCount(0);
+  }
+  if (kind === "waiver") {
+    await expect(options.getByText(note, { exact: true })).toBeVisible();
+    await expect(options).toContainText("Check the waiver");
+    await expect(options).not.toContainText("Both prices on hold");
+  }
   const visit = modal.getByRole("link", { name: "Dealer visit sheet" });
   if (held) {
     await expect(visit).toHaveCount(0);

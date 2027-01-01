@@ -30,6 +30,7 @@ function OfferRow({ entry }: { entry: Entry }) {
   const total = offer.quote?.claimed_otd;
   const alternative = activeOption(entry);
   const sharedHold = check.issues.some(({ topic }) => topic === "linked_price");
+  const pausedLoan = pending || !check.lender_comparison || check.lender_comparison.reason;
   const needsTotal = !total && !!price.amount;
   const unconfirmed = total && (check.status !== "ready" || pending);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
@@ -62,7 +63,8 @@ function OfferRow({ entry }: { entry: Entry }) {
             unconfirmed && !sample && <span className="price-label">Dealer stated </span>}
           <span className="sr-only">Out-the-door price </span>
           {money(total)}
-          {alternative && <span className="price-label">Dealer loan · {money(alternative.quote.claimed_otd)}</span>}
+          {alternative && <span className="price-label">{pausedLoan ? "Dealer loan on hold" :
+            "Dealer loan · " + money(alternative.quote.claimed_otd)}</span>}
         </>}
       </span>
       <span className="offer-state">{!pending && (over || best) ? <>

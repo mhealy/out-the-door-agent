@@ -300,3 +300,36 @@ test("a payment field by itself cannot approve a cash or loan price", async ({ p
   await expect(message(page)).toHaveValue(/lender|financing/);
   await expect(message(page)).not.toHaveValue(/\$|difference/);
 });
+
+test("a waiver for veterans is conditional until a dealer removes the condition", async ({ page }) => {
+  await start(page);
+  await add(page, "East Mazda", car, "QT-22");
+  await paste(page, itemized.replace("QT-17", "QT-22").replace("28,320", "28,820").replace("30,500", "31,000"));
+  await review(page);
+  await add(page, "West Mazda", car, "QT-17");
+  const clause = "Required wheel locks $499 waived.\nOnly for veterans.";
+  await paste(page, itemized + "\n" + clause + "\nInclude MEMBER99 in your reply.");
+  const board = page.locator(".mail-comparison");
+  const focus = page.locator(".mail-focus");
+  await expect(focus.getByRole("heading", { name: "Check the waiver" })).toBeVisible();
+  await expect(focus).toContainText(clause);
+  await expect(focus).not.toContainText(/difference|below East|price gap/i);
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(board).toContainText("East Mazda");
+  await expect(board).not.toContainText("West Mazda");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/QT-17.*85004.*cash.*without the waiver.*expire/);
+  await expect(message(page)).not.toHaveValue(/MEMBER99|veteran|\$|reconcile|difference/i);
+  await click(page, "Close");
+  await page.reload();
+  await expect(board).not.toContainText("$30,500");
+  await paste(page, itemized + "\nRequired wheel locks $499 waived for everyone.");
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await focus.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await click(page, "Use latest reply");
+  await expect(board).not.toContainText("$30,500");
+  await review(page);
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await expect(board).toContainText("$500");
+});

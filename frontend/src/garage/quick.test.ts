@@ -27,7 +27,7 @@ it("keeps a reply specific without passing raw dealer wording into the draft", (
     ["delivery", /shipping|delivery/], ["tax", /where I register/], ["recurring", /recurring/],
     ["trade_basis", /trade.*payoff/], ["percentage", /percentage/],
     ["deposit_basis", /before.*deposit.*credit/i], ["inspection", /inspection/],
-    ["lender", /lender.*cash/i],
+    ["lender", /lender.*cash/i], ["waiver", /without.*waiv/i],
     ["private_offer", /without.*code/i], ["membership", /membership/i], ["loyalty", /without.*loyalty.*financing/i],
   ] as const) {
     const reply = shortReply("CR-718", ["partial_total", "unassigned"], undefined, topic);

@@ -726,6 +726,9 @@ def _check(
         evidence = {}
     # Equity or debt can already be in either price. Establish the gross
     # basis before comparing a sum or asking about a difference.
+    # Neither the line sum nor a saving against an ad is reliable while
+    # a fee could still come back. Never assume the waiver is worth zero.
+    waiver = any(i.topic == "waiver" for i in issues)
     trade_unclear = findings.cost_topic == "trade_basis"
     calculated = difference = None
     entered: str | None = None
@@ -744,6 +747,7 @@ def _check(
     if (
         not separate
         and not trade_unclear
+        and not waiver
         and not missing_amounts
         and not any(
             i.topic == "prior_price"
@@ -840,6 +844,7 @@ def _check(
     if (
         not disputed_discount
         and not trade_unclear
+        and not waiver
         and codes.isdisjoint(unreliable_rows)
         and (calculated is None or total is None or "unassigned" in codes)
     ):
@@ -864,7 +869,10 @@ def _check(
         difference=difference,
         delta_from_listing=(
             total - offer.advertised_price
-            if not separate and total is not None and offer.advertised_price is not None
+            if not separate
+            and not waiver
+            and total is not None
+            and offer.advertised_price is not None
             else None
         ),
         budget_remaining=budget - total

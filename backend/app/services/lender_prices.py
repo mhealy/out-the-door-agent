@@ -66,7 +66,7 @@ def _reason(
     fine = source.fine_print
     if fine.partial_total and not fine.estimate_only:
         return "costs"
-    if "tax_registration" in codes:
+    if "tax_registration" in codes or any(i.topic == "waiver" for i in row.issues):
         return "costs"
     if "trade" in row.restrictions:
         return "costs"

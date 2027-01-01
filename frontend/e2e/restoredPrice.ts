@@ -472,9 +472,18 @@ export const priceExamples = [
   "seller confirms", "buyer cent", "seller freight", "seller trade",
   "printed discount", "printed discount error", "signed fee",
   "filled fees", "switched names", "empty heading",
+  "expired day first", "expired time first",
 ] as const;
 
 export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
+  if (kind === "expired day first" || kind === "expired time first") {
+    const line = kind === "expired day first" ? "Price good until: 4 Jan 2001."
+      : "Price good until: 5pm on 4 January 2001.";
+    return restoredCondition(page, offline, line, false, (source, quote) => {
+      quote.expires_on = "2099-12-31";
+      return source + "\n" + line;
+    });
+  }
   if (kind === "filled fees" || kind === "switched names" || kind === "empty heading") {
     const note = kind === "switched names" ? "Match each fee to its original line" : "Dealer fees:";
     return restoredCondition(page, offline, note, kind === "filled fees", (source, quote) => {

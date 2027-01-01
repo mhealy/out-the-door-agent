@@ -7,9 +7,20 @@ from datetime import date, datetime, timedelta
 from app.domain.buyer import Issue
 from app.services.quote_excerpts import DealerText
 
+_ORDINAL = r"\d{1,2}(?:st|nd|rd|th)?"
+# Never take the 17 in “4 Jan 17:00” or the 36 in “Jan 4 36 months”
+# as a year. Bare short years need a date boundary or continuation.
+_UNIT = r"(?:[.,]\d| ?%|[ -](?:mi|miles?|days?|months?|mos?|years?|units?|off|rebate|fee)\b)"
+_YEAR = (
+    rf"(?:\d{{4}}(?!\d|{_UNIT})|"
+    r"'?\d{2}(?=$|[.,;!?](?!\d)| (?:@|\(?\d{1,2}(?::\d\d| ?[ap]m)|"
+    r"(?:at|by|and|only|to|thru|through|until|noon|midnight|eod)\b)))"
+)
+_UNCLEAR_YEAR = re.compile(rf"\.?,? '?(?:\d{{2}}(?!{_UNIT})|\d{{4}})\b", re.IGNORECASE)
 _DAY = (
     r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-/]\d{1,2}[-/](?:\d{4}|\d{2})|"
-    r"[a-z]{3,9}\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}"
+    rf"[a-z]{{3,9}}\.? {_ORDINAL},? {_YEAR}|"
+    rf"(?:the )?{_ORDINAL} (?:of )?[a-z]{{3,9}}\.?,? {_YEAR}"
 )
 _UNTIL = r"(?:until|'?till?)"
 _WINDOW = re.compile(
@@ -63,7 +74,7 @@ _END_CONTEXT = re.compile(
 _RELATIVE = re.compile(
     r"\s+(?:(?:the|this|next) )?(?:"
     rf"{_WEEKDAY}|weekend|today|tonight|tomorrow|"
-    r"noon|midnight|eod|close(?: of business)?|end of (?:the )?(?:day|week|month|year)|"
+    r"noon|midnight|eod|close(?: of business)?|end of (?:the )?(?:business|day|week|month|year)|"
     r"\d{1,2}(?::\d\d)? *(?:[ap]\.?m\.?)?|\d{1,2}/\d{1,2}|"
     r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2})\b",
     re.IGNORECASE,
@@ -71,7 +82,7 @@ _RELATIVE = re.compile(
 # Keep the clock attached to the date in the same price clause. Never
 # borrow hours from a different sentence or infer a dealer time zone.
 _CLOCK = (
-    r"(?:noon|midnight|close(?: of business)?|end of (?:the )?day|eod|"
+    r"(?:noon|midnight|close(?: of business)?|end of (?:the )?(?:business|day)|eod|"
     r"\d{1,2}(?::\d\d)? ?[ap]\.?m\.?|\d{1,2}:\d\d)"
 )
 _MONTHS = (
@@ -95,8 +106,8 @@ _ZONE = (
     r"(?:eastern|central|mountain|pacific)(?: (?:standard|daylight))? time)"
 )
 _WHEN = (
-    rf"\s*(?P<time>(?:at )?{_CLOCK}(?: {_ZONE})? )?"
-    r"(?:(?:on or before\b|on\b|by\b|is\b|as of\b|[:=-])\s*)?"
+    rf" *(?:[:?=-] *)?(?P<time>(?:at )?{_CLOCK}(?: {_ZONE})?,? )?"
+    r"(?:(?:on or before\b|on\b|by\b|is\b|as of\b|[:=-]) *)?"
 )
 _CALENDAR = re.compile(
     rf"{_WHEN}(?:(?P<weekday>(?a:{_WEEKDAY}))\.?,? )?(?P<day>{_DAY})\b",
@@ -105,14 +116,16 @@ _CALENDAR = re.compile(
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _SHORT_DAY = (
     r"(?:(?P<month>\d{1,2})/(?P<number>\d{1,2})|"
-    rf"(?P<name>(?a:{'|'.join(_MONTHS)}))[a-z]{{0,6}}\.? (?P<ordinal>\d{{1,2}})(?:st|nd|rd|th)?)"
+    rf"(?P<name>(?a:{'|'.join(_MONTHS)}))[a-z]{{0,6}}\.? (?P<ordinal>\d{{1,2}})(?:st|nd|rd|th)?|"
+    rf"(?:the )?(?P<day_first>\d{{1,2}})(?:st|nd|rd|th)? (?:of )?(?P<month_name>(?a:{'|'.join(_MONTHS)}))[a-z]{{0,6}})"
 )
 _PARTIAL = re.compile(
     rf"{_WHEN}(?:(?:this|next) )?(?:(?P<weekday>(?a:{_WEEKDAY}))\b\.?,? ?)?(?:{_SHORT_DAY})?\b",
     re.IGNORECASE,
 )
 _CLOCK_AFTER = re.compile(
-    rf",? (?:(?:at |by )?{_CLOCK}|at \d{{1,2}}(?!%|\.\d))\b", re.IGNORECASE
+    rf",? \(?(?:(?:at |by |@ ?)?{_CLOCK}|(?:at |@ ?)\d{{1,2}}(?!%|\.\d))\b",
+    re.IGNORECASE,
 )
 # A clock without a calendar day can belong to a relative cue ("today
 # until 5pm") or stand alone ("until noon"). Keep the cutoff at review.
@@ -129,14 +142,22 @@ _PRODUCT_DATE = re.compile(
 
 
 def _day(raw: str) -> date | None:
-    if raw[0].isdigit():
+    if re.match(r"^\d+[-/]", raw):
         formats = (
             ("%Y-%m-%d",) if re.match(r"^\d{4}-", raw) else ("%m-%d-%Y", "%m-%d-%y")
         )
         raw = raw.replace("/", "-")
     else:
-        formats = ("%B %d %Y", "%b %d %Y")
-        raw = re.sub(r"(?<=\d)(?:st|nd|rd|th)|[.,]", "", raw, flags=re.IGNORECASE)
+        raw = re.sub(
+            r"^the |(?<=\d)(?:st|nd|rd|th)|\bof |[.,']",
+            "",
+            raw,
+            flags=re.IGNORECASE,
+        )
+        raw = re.sub(r"\bsept\b", "Sep", raw, flags=re.IGNORECASE)
+        year = " %y" if len(raw.split()[-1]) == 2 else " %Y"
+        order = ("%d %B", "%d %b") if raw[0].isdigit() else ("%B %d", "%b %d")
+        formats = tuple(prefix + year for prefix in order)
     for fmt in formats:
         try:
             return datetime.strptime(raw, fmt).date()
@@ -243,10 +264,17 @@ def price_window(source: DealerText) -> PriceWindow:
             return excerpt
         weekday = _weekday(partial["weekday"])
         month_day = None
-        if partial["name"]:
+        if month := partial["name"] or partial["month_name"]:
+            # A trailing number might be a year we could not safely parse.
+            # Do not silently turn that into permission to type a later one.
+            if _UNCLEAR_YEAR.match(
+                source.normal, partial.end()
+            ) and not _CLOCK_AFTER.match(source.normal, partial.end()):
+                window.inconsistent = excerpt
+                return excerpt
             month_day = (
-                _MONTHS.index(partial["name"].lower()) + 1,
-                int(partial["ordinal"]),
+                _MONTHS.index(month.lower()) + 1,
+                int(partial["ordinal"] or partial["day_first"]),
             )
         elif partial["month"]:
             month_day = (int(partial["month"]), int(partial["number"]))
@@ -308,6 +336,14 @@ def price_window(source: DealerText) -> PriceWindow:
             continue
         end(cue, short=True)
     for cue in _DEADLINE.finditer(source.normal):
+        # The answered form can repeat this exact question. Skip only the
+        # empty label. Any intervening deadline still applies independently.
+        if cue[0].casefold() == "good until" and re.match(
+            r" *: *price good until *[?:]",
+            source.normal[cue.end() : cue.end() + 28],
+            re.IGNORECASE,
+        ):
+            continue
         if not product(cue):
             end(cue)
     return window

@@ -574,7 +574,12 @@ def test_a_payment_option_is_an_estimate_with_the_same_two_sources_in_both_editi
 
 @pytest.mark.parametrize(
     "footer, code",
-    [("Through Friday at 5.", "deadline"), ("Thru 01/01/01.", "expired")],
+    [
+        ("Through Friday at 5.", "deadline"),
+        ("Thru 01/01/01.", "expired"),
+        ("Price good until: 4 Jan 2001.", "expired"),
+        ("Offer expires: 5 pm on 4 Jan 2001.", "expired"),
+    ],
 )
 @pytest.mark.parametrize("financing", [False, True])
 def test_short_price_endings_hold_rank_and_financial_transfers(footer, code, financing):
@@ -595,6 +600,12 @@ def test_short_price_endings_hold_rank_and_financial_transfers(footer, code, fin
     (row,) = result["results"]
     assert not result["best_ids"]
     assert row["rank"] is row["finance_price"] is row["budget_remaining"] is None
+    if code == "expired":
+        edited = read["quote"] | {"reviewed": True, "expires_on": "2099-12-31"}
+        updated = check(
+            "/buyer/compare", {"offers": [{"id": "short", "quote": edited}]}
+        )
+        assert updated["results"][0]["status"] == "expired"
     issue = next(issue for issue in row["issues"] if issue["code"] == code)
     assert issue["excerpts"] == [footer]
     assert issue.get("input") == ("expires_on" if code == "deadline" else None)

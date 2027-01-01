@@ -10,7 +10,7 @@ const issue = z.object({
   input: z.nullish(z.literal("expires_on")),
   code: z.string(), detail: z.string(), request: z.nullable(z.string()), excerpts: z.optional(z.array(z.string())),
   topic: z.nullish(z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
-    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender"])),
+    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender", "optional_products"])),
 });
 const excerpt = z.string().check(z.minLength(1), z.maxLength(220));
 const pitch = z.strictObject({

@@ -284,6 +284,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (registrationIssue) return { kind: "clarify", title: "Check tax for your address", reason: registrationIssue.detail,
     question: "For stock " + key + ", could you send the itemized cash out-the-door price for registration ZIP " +
       box.zip + "? Please show all sales and use tax or confirm why none is due at registration." };
+  const optional = issues.find((issue) => issue.topic === "optional_products");
+  if (optional && exact && codes.every((code) => ["math", "optional_total"].includes(code))) {
+    return { kind: "clarify", title: "Check optional products", reason: optional.detail,
+      question: "For stock " + key + ", which optional products are included? Please confirm the cash total " +
+        "without optional products, including all required costs and taxes for ZIP " + box.zip + "." };
+  }
   const candidate = printedChoice(quote, check);
   if (candidate?.kind === "total" && exact) {
     return { kind: "clarify", title: "Confirm the printed total",
@@ -300,7 +306,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
         ". Could you confirm which lines are included and explain the " +
         money(Math.abs(Number(printed.difference))) + " difference? Please send the current itemized cash price for ZIP " + box.zip + "." };
   }
-  if (codes.includes("math") && check.difference && check.calculated_total && quote.claimed_otd) {
+  if (!optional && codes.includes("math") && check.difference && check.calculated_total && quote.claimed_otd) {
     return { kind: "clarify", title: "The amounts differ", reason: issues.find((item) => item.code === "math")!.detail,
       question: "For stock " + key + ", the listed items add up to " + money(check.calculated_total) +
         " and the written total is " + money(quote.claimed_otd) + ". Could you itemize the " +

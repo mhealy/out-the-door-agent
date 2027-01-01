@@ -983,3 +983,56 @@ test("offline cost checks reconcile subtotals and keep an excluded cost on hold 
   await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
   await verify();
 });
+
+test("nine worksheet layouts stay usable offline with explicit confirmation of generic totals and dates", async ({ page }) => {
+  const today = new Date("2026-12-31T14:00:00Z");
+  await page.clock.setFixedTime(today);
+  const verify = await openFile(page);
+  await page.workers()[0].evaluate((time) => { Date.now = () => time; }, today.getTime());
+  const { button, field, dialog, review } = controls(page);
+  const head = "Stock QT-17. Registration ZIP 85004.";
+  const terms = "No required add-ons. No dealer financing or trade-in required. Valid through January 8, 2027.";
+  const lines = ["Selling price $28,320", "Doc fee $225", "Sales tax $1,770",
+    "Title and registration $185", "Out the door $30,500"];
+  const body = lines.join("\n");
+  const sum = "$28,320 price + $225 doc + $1,770 tax + $185 title and tag = $30,500 out the door";
+  const layouts = [
+    body + ". 2 keys included.", body.replace("Doc fee", "Dealer fees:\nDoc fee"),
+    body.replace("Sales tax", "Sales tax at 6.25%:"),
+    body.replace("Title and registration $185\nOut the door $30,500", "$185.00 title and plates\n$30,500.00 out the door"),
+    lines.map((line) => line.replace(" $", " - $")).join("\n"), sum,
+    body.replace("Out the door", "Total purchase price"), body.replace("Out the door", "Total with tax and fees"), body,
+  ];
+  await button("Check a quote").click();
+  for (const rows of layouts) {
+    const last = rows === body ? "No add-ons, no hidden fees, no financing or trade needed. Price is good through January 8" : terms;
+    await field("Dealer text").fill([head, rows, last].join("\n"));
+    await button("Check quote").click();
+    if (rows === body) {
+      await expect(dialog).toContainText("Confirm date");
+      await dialog.getByLabel("Confirmed last day").fill("2027-01-08");
+      await button("Use confirmed date").click();
+    } else if (rows.includes("Total ")) {
+      await expect(dialog).not.toContainText("Figures add up");
+      await button("I confirmed the $30,500 total").click();
+    }
+    await expect(dialog, rows).toContainText("Figures add up");
+    await expect(dialog.locator(".check-headline")).toContainText("$30,500");
+    await expect(button("Check buyer’s order")).toBeVisible();
+    await button("Back to text").click();
+  }
+  await field("Dealer text").fill([head, sum.replace("title and tag", "optional tint"), terms].join("\n"));
+  await button("Check quote").click();
+  await expect(dialog).not.toContainText("Figures add up");
+  await expect(field("Reply to the dealer")).toHaveValue(/without optional products/i);
+  await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|difference/i);
+  await button("Save to garage").click();
+  await field("Dealer name").fill("Hillside");
+  await field("Vehicle").fill("2027 Alder Cove");
+  await review.check();
+  await button("Save offer").click();
+  await page.getByRole("button", { name: /Review Hillside/ }).click();
+  await expect(dialog.locator(".issues")).toContainText("optional product");
+  await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await verify();
+});

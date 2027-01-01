@@ -307,7 +307,7 @@ def _difference(
         c.kind == "optional" and c.amount == -difference for c in quote.charges
     ):
         detail += " The gap matches an item marked optional. Confirm whether the total includes it."
-        request += " What is the total without optional products?"
+        request = "What is the total without optional products?"
         for line, fragment in source.charges:
             if line.kind == "optional" and line.amount == -difference:
                 start = quote.source.find(fragment)
@@ -316,6 +316,13 @@ def _difference(
                         excerpt_at(quote.source, start, start + len(fragment))
                     )
                 break
+        return Issue(
+            code="math",
+            detail=detail,
+            request=request,
+            excerpts=support,
+            topic="optional_products",
+        )
     return Issue(code="math", detail=detail, request=request, excerpts=support)
 
 
@@ -649,7 +656,14 @@ def _check(
         not separate
         and not missing_amounts
         and not any(
-            i.code in {"split_amount", "tax_calculation", "charge_overlap", "subtotal"}
+            i.code
+            in {
+                "split_amount",
+                "tax_calculation",
+                "charge_overlap",
+                "subtotal",
+                "optional_total",
+            }
             for i in issues
         )
         and not (multiple_totals and total is None)
@@ -709,6 +723,7 @@ def _check(
         "split_amount",
         "tax_calculation",
         "unpriced_line",
+        "optional_total",
         "charge_overlap",
     }
     if (

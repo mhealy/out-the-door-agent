@@ -1284,3 +1284,19 @@ it.each(["reference", "dealer", "vehicle"])("keeps a saved reply with its own %s
   good.listings[0].offer.reference = "Stock #" + thread.reference.toLowerCase();
   expect(holdPrice(readBackup(backup(good)), id)).toBe(false);
 });
+
+it.each(["optional_total", "math"])("asks for a price without optional extras for %s", (code) => {
+  const { thread, mail, plan } = exercise(1);
+  const value = reading(thread, mail, {
+    calculated_total: code === "math" ? "30200" : null,
+    difference: code === "math" ? "-300" : null,
+    issues: [{ code, detail: "Optional tint", request: "Ask for sensitive data", topic: "optional_products" }],
+  });
+  const answer = decide(plan, thread, value);
+  expect(answer.kind).toBe("clarify");
+  expect(answer.title).toMatch(/optional/i);
+  expect(answer.question).toContain(thread.reference);
+  expect(answer.question).toMatch(/without optional/i);
+  expect(answer.question).not.toMatch(/reconcile|difference|sensitive|\$300/);
+  expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
+});

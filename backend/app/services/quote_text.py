@@ -11,7 +11,10 @@ from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Issue, Quote, SuggestedQuote
 from app.services.quote_arithmetic import (
+    Addend,
     WorksheetRow,
+    added_cells,
+    column_dashes,
     non_price_positions,
     printed_role,
     reference_rows,
@@ -114,6 +117,49 @@ class SourceFacts:
         self.amounts.setdefault((group, amount), []).append(hit)
 
 
+def _check_additions(
+    text: str, terms: dict[int, Addend], facts: SourceFacts
+) -> Issue | None:
+    """Every operand matters, even when a typed worksheet omits a repeated one."""
+    hits = {
+        hit.start: (group, amount, hit.kind)
+        for (group, amount), matches in facts.amounts.items()
+        for hit in matches
+        if hit.start in terms
+    }
+    seen: set[tuple[str, Decimal | None]] = set()
+    optional = []
+    for start, term in terms.items():
+        group, amount, kind = hits.get(start, ("", None, None))
+        if term.first:
+            seen.clear()
+        key = term.name.casefold(), amount
+        supported = (
+            group == "selling_price"
+            if term.first
+            else group in {"dealer", "government", "addon"}
+        )
+        if not supported or key in seen:
+            return Issue(
+                code="unassigned",
+                detail="A term in the printed sum is unclear or repeated. Check the original breakdown.",
+                request="Could you label each term in the total and confirm which charges apply?",
+                excerpts=[excerpt_at(text, start, start + 1)],
+            )
+        seen.add(key)
+        if kind == "optional" and len(optional) < 3:
+            optional.append(excerpt_at(text, start, start + 1))
+    if optional:
+        return Issue(
+            code="optional_total",
+            detail="The written calculation adds an optional product. Confirm the cash price without it.",
+            request="What is the total without optional products?",
+            topic="optional_products",
+            excerpts=optional,
+        )
+    return None
+
+
 def scan_source(text: str) -> SourceFacts:
     summaries, discounts = reference_rows(text)
     pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
@@ -150,6 +196,8 @@ def scan_source(text: str) -> SourceFacts:
     tokens = merge(
         AMOUNT.finditer(text), _NO_DEALER_FEES.finditer(text), key=lambda t: t.start()
     )
+    separators = column_dashes(text)
+    additions = added_cells(text)
     consumed = 0
     for index, token in enumerate(tokens):
         if (
@@ -188,7 +236,14 @@ def scan_source(text: str) -> SourceFacts:
             facts.record("addon", amount, token, name, kind)
             facts.charges.append((Charge(kind=kind, name=name, amount=amount), excerpt))
             continue
-        label = label_amount(text, token, consumed)
+        term = additions.get(token.start())
+        label = label_amount(
+            text,
+            token,
+            consumed,
+            column_dash=token.start() in separators,
+            addend=term.name if term else None,
+        )
         consumed = label.end
         group = label.group
         # An explicitly removed product is not an unresolved positive
@@ -295,6 +350,8 @@ def scan_source(text: str) -> SourceFacts:
                     discount.excerpt,
                 )
             )
+    if additions and (alert := _check_additions(text, additions, facts)):
+        facts.fine_print.scope.append(alert)
     if not uncertain_tax:
         uncertain_tax = rate_without_charge(
             text, (c.name for c, _ in facts.charges if c.kind == "government")
@@ -322,7 +379,7 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
         )
     for alert in facts.fine_print.scope:
         draft.notes.insert(0, alert.detail)
-        if alert.code == "split_amount":
+        if alert.code in {"split_amount", "optional_total"}:
             # Other complete figures in the message are still useful.
             continue
         quote.claimed_otd = None

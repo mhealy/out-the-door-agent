@@ -79,3 +79,18 @@ test("keep a tax amount with its row and pause the old price when the charge bec
   await page.reload();
   await expect(board).not.toContainText("$30,500");
 });
+
+for (const [description, offer] of [
+  ["a printed sum", itemized.replace(/Selling price[\s\S]*?Out the door \$30,500/,
+    "$28,320 price + $225 doc + $1,770 tax + $185 optional tint = $30,500 out the door")],
+  ["a possible match", itemized.replace("$30,500", "$30,685") + "\nOptional wheel locks $185."],
+] as const) {
+  test("ask for the price without optional products in " + description, async ({ page }) => {
+    const focus = await prepare(page, offer);
+    await expect(focus).toContainText("Check optional products");
+    await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+    await click(page, "Review follow-up");
+    await expect(message(page)).toHaveValue(/without optional/);
+    await expect(message(page)).not.toHaveValue(/difference|\$185|reconcile/);
+  });
+}

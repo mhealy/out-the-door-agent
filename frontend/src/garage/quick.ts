@@ -87,6 +87,7 @@ export const costQuestion: Record<NonNullable<Topic>, string> = {
   inspection: "Is the inspection required? Please include its cost and show any charges due later.",
   membership: "What would I pay without a membership or any conditional discounts?",
   loyalty: "What would I pay without the loyalty discount, dealer financing or a trade? Please include taxes and required fees.",
+  optional_products: "Which optional products are in this price? What is the total without optional products, including all taxes and required fees?",
   film: "Is the film optional? Please show the total without it, including taxes and required fees.",
   private_offer: "What would I pay without a private offer or code? Please list any conditional discounts separately.",
   lender: "Which lender, if any, must I use? What would I pay in cash or with my own lender, including any surcharge?",
@@ -137,6 +138,7 @@ export function shortReply(
     " Please show the taxable amount, the rate and the dollar amount of tax included in the total." +
       (codes.has("conditional") ? " What would I pay without dealer financing, a trade or special incentives?" : "")
     : codes.has("price_conflict") ? " Which total applies? Please reconcile the amount due with the itemized price."
+    : topic === "optional_products" ? " " + costQuestion.optional_products
     : codes.has("math") ? " Please reconcile the listed items with the written total."
     : topic ? " " + costQuestion[topic]
     : codes.has("partial_total") ? " Please include all tax, title and registration, plus any costs due later, before any deposit, trade or down payment."

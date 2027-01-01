@@ -229,3 +229,9 @@ it("asks for dates and cutoff time on an otherwise complete offer and seeks a ne
   expect(dated).toContain("cutoff time");
   expect(dated).not.toMatch(/when.+expire/i);
 });
+
+it("asks about an optional product before alleging the same-sized price discrepancy", () => {
+  const reply = shortReply("PS415", ["math"], undefined, "optional_products");
+  expect(reply).toMatch(/without optional/);
+  expect(reply).not.toMatch(/difference|reconcile/);
+});

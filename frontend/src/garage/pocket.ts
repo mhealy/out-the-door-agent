@@ -54,7 +54,9 @@ export function questionCard(sample: boolean, asOf: string, check: QuestionSourc
   if (codes.has("identity") || codes.has("duplicate") || codes.has("history")) {
     checks.push("Which offer is current for this VIN? Please send just that quote.");
   }
-  if (codes.has("math") || codes.has("unassigned")) checks.push("Will you label every amount and reconcile the total?");
+  if (codes.has("unassigned") || check.issues.some(({ code, topic }) => code === "math" && topic !== "optional_products")) {
+    checks.push("Will you label every amount and reconcile the total?");
+  }
   if (codes.has("credit") || codes.has("conditional") || codes.has("finance_terms")) {
     checks.push("Which discounts need special approval, financing, a trade or other qualifications? What is the price without them?");
   }

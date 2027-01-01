@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
 from app.services.quote_context import (
+    OTD_LABEL,
     PRINTED_TOTAL,
     address_line,
     context_positions,
@@ -138,6 +139,80 @@ def _kind(label: str, negative: bool):
     ):
         return "charge"
     return None
+
+
+_COLUMN = re.compile(
+    rf"^[ \t]*(?P<label>[a-z][a-z &/.]{{0,60}}?)[ \t]+(?P<dash>[-–—])[ \t]+"
+    rf"(?P<amount>{_VALUE})[ \t]*\r?$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def column_dashes(source: str) -> set[int]:
+    """The same spaced dash must separate a price, charges and a total.
+
+    Never strip a true minus sign, a sign attached to the amount, or a
+    dash on a lone row. The ordinary label and eligibility checks still run.
+    """
+    positions: set[int] = set()
+    column: list[int] = []
+    kinds: set[str] = set()
+    previous = -1
+    dash = ""
+    for row in _COLUMN.finditer(source):
+        kind = _kind(" ".join(row["label"].casefold().split()), False)
+        if kind not in {"price", "charge", "total"}:
+            continue
+        if row.start() != previous or row["dash"] != dash:
+            column.clear()
+            kinds.clear()
+        previous = row.end() + 1
+        dash = row["dash"]
+        kinds.add(kind)
+        column.append(row.start("amount"))
+        if len(kinds) == 3:
+            positions.update(column)
+            column.clear()
+    return positions
+
+
+_ADDEND = re.compile(
+    rf"(?P<amount>(?=\$){_VALUE})[ \t]+(?P<name>[a-z][a-z &/]{{0,50}})", re.IGNORECASE
+)
+_RESULT = re.compile(rf"(?=\$){_VALUE}[ \t]+{OTD_LABEL}\.?", re.IGNORECASE)
+
+
+@dataclass(frozen=True, slots=True)
+class Addend:
+    name: str
+    first: bool
+
+
+def added_cells(source: str) -> dict[int, Addend]:
+    """Recognize a complete price + charges = OTD line by its operators.
+
+    Keep the result for the normal total checks, including a wrapped
+    exclusion. No label or missing operand may be inferred from the sum.
+    """
+    cells: dict[int, Addend] = {}
+    if "+" not in source or "=" not in source:
+        return cells
+    for row in re.finditer(r"[^\n]+", source):
+        left, _, right = row[0].partition("=")
+        if not 1 <= left.count("+") <= 20 or not _RESULT.fullmatch(right.strip()):
+            continue
+        parts = left.split("+")
+        offset = row.start()
+        additions: dict[int, Addend] = {}
+        for i, part in enumerate(parts):
+            cell = _ADDEND.fullmatch(part.strip())
+            if not cell or (not i and not _PRICE.fullmatch(cell["name"].casefold())):
+                break
+            additions[offset + part.index("$")] = Addend(cell["name"], first=i == 0)
+            offset += len(part) + 1
+        else:
+            cells.update(additions)
+    return cells
 
 
 def unassigned_cell(text: str, start: int, token: str) -> bool:

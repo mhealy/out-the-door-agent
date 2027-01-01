@@ -389,10 +389,20 @@ def _removal(prefix: str, suffix: str, start: int, end: int) -> Label | None:
     return Label("unresolved" if negated else "cancelled", "", start, end)
 
 
-def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
+def label_amount(
+    text: str,
+    token: re.Match[str],
+    consumed: int,
+    *,
+    column_dash: bool = False,
+    addend: str | None = None,
+) -> Label:
     start, end = token.span()
     left = max(consumed, start - 192)
-    before = DealerText(text[left:start])
+    prefix = text[left:start]
+    if column_dash:
+        prefix = prefix.rstrip()[:-1]
+    before = DealerText(prefix)
     after = text[end : end + 160]
     excluded = Label("excluded", "", start, end)
     other = _OTHER_TOTAL.search(before.normal)
@@ -504,7 +514,9 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
 
     # An amount-first label needs a currency sign and sits on the same row.
     # A newline can introduce a different field, e.g. "$25,000\nTax $900".
-    unlabeled = Label("unlabeled", "", start, end)
+    # A named term in a sum cannot silently serve as another field
+    # when its printed label is unknown.
+    unlabeled = Label("unresolved" if addend else "unlabeled", "", start, end)
     # Do not let an ID, date or separate payment supply a missing field merely
     # because it happens to have the same digits as a worksheet amount.
     if not token[0].startswith("$") and (
@@ -531,7 +543,11 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
     same_line = after[separator.end() :]
     if not same_line or same_line[0] in "\r\n":
         return unlabeled
-    line = DealerText(same_line.splitlines()[0])
+    if addend and addend.casefold() == "price":
+        return Label(
+            "selling_price", addend, start, end + separator.end() + len(addend)
+        )
+    line = DealerText(addend or same_line.splitlines()[0])
     if _OTHER_AFTER.match(line.normal) or CASH_AFTER.match(line.normal):
         return excluded
     if _CREDIT_AFTER.match(line.normal) or BENEFIT_AFTER.match(line.normal):
@@ -576,6 +592,8 @@ def label_amount(text: str, token: re.Match[str], consumed: int) -> Label:
             # "dealer" alone could be a rebate. A fee label must be complete.
             if match["name"].casefold() == "dealer":
                 continue
+            if addend:
+                return label if match.end() == len(line.normal) else unlabeled
             if not _END_OF_FEE.match(text[label.end : label.end + 40].split("\n")[0]):
                 return unlabeled
             return label

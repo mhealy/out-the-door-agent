@@ -156,6 +156,7 @@ it.each([false, true])("restores only a still-linked cash confirmation (connecte
     phase: "active", threads: [thread], held: [] });
   const original = backup({ ...blankPlan(), name: "Car", shopping: box, listings: [listing] });
   expect(holdPrice(readBackup(original), thread.listingId)).toBe(false);
+  expect(JSON.parse(original).version).toBe(13);
   for (const change of ["terms", "question", "missing", "sheet", "amount", "sender", "price", "unknown", "intervening", "reordered", "tie"]) {
     const plan = readBackup(original);
     const current = plan.shopping!.threads[0];

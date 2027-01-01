@@ -19,8 +19,8 @@ import { versionsPending } from "./versions";
 import { replyPosition, topReply, unverifiedHistory } from "./replyHistory";
 import { priceSubject } from "./requests";
 import { repeatsBuyerBid } from "./counteroffer";
-import { hasBreakdown, questionForRows, termsToCheck } from "./clarification";
-import { confirmationFor, type Confirmation } from "./confirmation";
+import { hasBreakdown, onlyCashTerms, questionForRows, termsToCheck } from "./clarification";
+import { confirmationFor, confirmsQuote, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
 
@@ -63,19 +63,31 @@ export async function inspect(zip: string, thread: Thread, mail: IncomingMail, s
   return { id: mail.id, reference: draft.reference, section, copiedRequest, ai, omitted: draft.omitted_fields, ...result };
 }
 
-// Only the unchanged worksheet can supply the price. Check that it is still
-// balanced today and that accepting its printed total is the only edit needed.
+// Only the unchanged worksheet supplies figures. Permit exactly one
+// interpretation, then rerun the full comparison against the original.
+function confirmedWorksheet({ quote, check }: Reading, proof: Confirmation): Quote | undefined {
+  if (proof.through) {
+    const cash = { ...quote, terms: "cash" as const };
+    if (onlyCashTerms(quote, check) && check.valid_through === proof.through && confirmsQuote(proof, cash)) return cash;
+  } else {
+    const printed = printedChoice(quote, check);
+    if (printed?.kind === "total" && cents(printed.amount) === cents(proof.amount)) {
+      return { ...quote, claimed_otd: printed.amount };
+    }
+  }
+}
+
 export async function inspectCurrent(plan: Plan, thread: Thread, mail: IncomingMail, signal: AbortSignal, section: boolean) {
   const zip = mailbox(plan).zip;
   const confirmation = confirmationFor(thread, zip, section);
   if (confirmation && mail.id === thread.messages[0].id) {
     const sheet = await inspect(zip, thread, thread.messages[1], signal);
-    const printed = printedChoice(sheet.quote, sheet.check);
+    const quote = confirmedWorksheet(sheet, confirmation);
     const car = matchingCar(plan, thread);
-    if (car && printed?.kind === "total" && cents(printed.amount) === cents(confirmation.amount) &&
-      namesStock(thread.messages[1].body, referenceKey(thread.reference)) &&
+    if (car && quote && namesStock(thread.messages[1].body, referenceKey(thread.reference)) &&
+      !unverifiedHistory(thread.messages[1], thread, mailbox(plan).address) &&
       [...sheet.quote.source.matchAll(registration)].some((m) => m[1] === zip)) {
-      const result = await checkFigures(zip, thread, { ...sheet.quote, claimed_otd: printed.amount }, signal);
+      const result = await checkFigures(zip, thread, quote, signal);
       // Cache only the evidence. The decision always uses current mailbox
       // holds, even when a batch or a sender review finishes afterwards.
       if (needsOnlyReview({ ...car.offer, quote: result.quote }, result.check)) {
@@ -184,7 +196,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const proof = reading.confirmation;
   const current = proof && confirmationFor(thread, box.zip, reading.section);
   if (proof && (!current || current.sheet !== proof.sheet || current.request !== proof.request ||
-    current.answer !== proof.answer || !quote.claimed_otd || cents(current.amount) !== cents(quote.claimed_otd))) {
+    current.answer !== proof.answer || current.amount !== proof.amount || current.through !== proof.through ||
+    current.through && check.valid_through !== current.through || !confirmsQuote(current, quote))) {
     return hold("Check the confirmation", "The worksheet, your question or the dealer’s answer has changed.");
   }
   const document = proof ? thread.messages[1] : mail;
@@ -276,7 +289,9 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
         (subject.predatesLog ? "The email is dated before you logged the request. " : "") +
         "Check the original email before assigning this quote to " + car.vehicle + "." };
     if (proof) return { kind: "review", vehicleCheck, title: "Check the dealer’s confirmation",
-      reason: "The answer matches the printed total. Verify that it confirms this worksheet and all its terms." };
+      reason: proof.through
+        ? "The dealer answered the cash question. Check that the same worksheet, car, ZIP and date still apply."
+        : "The answer matches the printed total. Verify that it confirms this worksheet and all its terms." };
     return { kind: "review", vehicleCheck, title: "Ready for your review",
       reason: vehicleCheck ? "Check that stock " + vehicleCheck.stock + " and VIN " + vehicleCheck.vin +
         " identify your " + car.vehicle + "." : "The line items match the cash total. Check the vehicle, ZIP and terms before comparing." };

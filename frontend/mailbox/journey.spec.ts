@@ -273,9 +273,10 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(phone, "Add to Compare").click();
   await expect(thread(phone, "Bay")).toContainText("Price saved");
   await expect(phone.locator(".mail-comparison")).toContainText("$29,500");
+  await expect(phone.locator(".mail-comparison")).toContainText("Lowest of 2 · Bay");
   // One received offer, one actual submission, and the earlier cancellation.
   await expect(phone.locator(".mail-event summary")).toHaveText([
-    /Bay.*Used for comparison/, /You.*Submitted to mail server/, /You.*Approval cancelled/,
+    /Bay.*Previously reviewed/, /You.*Submitted to mail server/, /You.*Approval cancelled/,
   ]);
   await expectAccessible(phone);
   expect(reopened).toBe(2);
@@ -303,6 +304,30 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await dialog(phone).getByRole("checkbox", { name: /same worksheet/ }).check();
   await button(phone, "Add to Compare").click();
   await expect(phone.locator(".mail-comparison")).toContainText("$29,300");
+  expect(requests).toHaveLength(8);
+
+  // A narrow cash question can also resolve a dated worksheet. The dealer
+  // repeats neither the price nor any figures from the original breakdown.
+  await add(phone, "Cedar", "CX718");
+  await prepare(phone);
+  await button(phone, "Approve and send").click();
+  await expect(thread(phone, "Cedar")).toContainText("Waiting for reply");
+  await button(phone, "Check mail").click();
+  await expect(phone.locator(".mail-focus")).toContainText("Confirm cash terms");
+  await prepare(phone, true);
+  await expect(dialog(phone)).toContainText("does your $29,100 out-the-door price through");
+  await button(phone, "Approve and send").click();
+  await expect(thread(phone, "Cedar")).toContainText("Waiting for reply");
+  await button(phone, "Check mail").click();
+  await expect(phone.locator(".mail-focus")).toContainText("Check the dealer’s confirmation");
+  await expect(phone.locator(".mail-comparison")).toContainText("$29,300");
+  await button(phone, "Review price").click();
+  await expect(dialog(phone)).toContainText("No financing, trade or rebate required on CX718");
+  await expect(dialog(phone)).toContainText("Selling price $26,900");
+  await expect(button(phone, "Add to Compare")).toBeDisabled();
+  await dialog(phone).getByRole("checkbox", { name: /same worksheet/ }).check();
+  await button(phone, "Add to Compare").click();
+  await expect(phone.locator(".mail-comparison")).toContainText("$29,100");
   // The address remains pinned to its earlier submission. Closing a new
   // listing for West must close both IDs and leave the other dealers usable.
   await phone.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
@@ -329,12 +354,14 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(phone, "Check mail").click();
   await expect(button(phone, "Check mail")).toBeEnabled();
   await expect(thread(phone, "Birch")).toContainText("Price saved");
+  await expect(thread(phone, "Cedar")).toContainText("Price saved");
+  await expect(phone.locator(".mail-comparison")).toContainText("$29,100");
   await expect(thread(phone, "West")).toContainText("Contact stopped");
   await button(phone, "Pause outreach").click();
   await expect(button(phone, "Resume outreach")).toBeVisible();
   await button(phone, "End outreach").click();
   await button(phone, "End all outreach").click();
   await expect(phone.getByText("Outreach ended", { exact: true })).toBeVisible();
-  expect(requests).toHaveLength(8);
+  expect(requests).toHaveLength(10);
   expect(offsite).toEqual([]);
 });

@@ -156,6 +156,9 @@ next action too, particularly opening the quote reader.
 - The garage rechecks an applied answer against the subject, selected body
   and complete checked file text. A short confirmation must still match the
   immediately preceding sheet, original outgoing question and approved total.
+  A cash eligibility answer also checks the original expiry, registration ZIP
+  and payment terms. This two-message approval requires v13 on export. Omitting
+  the mail from a copy requires a new written quote for that price.
   A later independent garage revision can move that approval into history.
   An older filing cannot establish the link. A disagreement pauses the
   price and requires v13 on export. This checks internal consistency only.

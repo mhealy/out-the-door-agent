@@ -1,35 +1,21 @@
 import { fileEvidence } from "./fileHint";
-import { money } from "../garage/money";
+import { cents, money } from "../garage/money";
+import type { Quote } from "../garage/model";
 import { openSubmission } from "./contactLimits";
 import { topReply } from "./replyHistory";
 import type { IncomingMail, Outgoing, Thread } from "./schema";
-import { printedQuestion, sameAddress, suggestedDraft } from "./requests";
+import { confirmedTerms, restatedTotal } from "./confirmationAnswers";
+import { cashQuestion, printedQuestion, sameAddress, suggestedDraft } from "./requests";
 
 export type Confirmation = {
   sheet: string; request: string; answer: string; amount: string;
+  // Only a terms question for an already dated OTD can supply this.
+  through?: string;
 };
 
-// The *entire* answer has to be a restatement. Preserve every extra term
-// as a reason to read the latest email on its own instead. No loose match
-// for "yes", a partial stock number or an amount without a currency sign.
-function restatedTotal(answer: string, reference: string) {
-  if (answer.length > 240) return;
-  const text = answer.trim().toLowerCase().replace(/\s+/g, " ")
-    .replace(/^(?:yes|confirmed)[.,!]? /, "")
-    .replace(/[.!]? all fees included[.!]?$/, "").replace(/[.!]$/, "")
-    .replace(/\bout[ -]the[ -]door\b/, "otd");
-  const token = /\$ *(?:\d{1,3},\d{3}|\d{1,8})(?:\.\d{1,2})?/.exec(text)?.[0];
-  if (!token) return;
-  const amount = token.replace(/[$, ]/g, "").replace(/\.00$/, "");
-  if (Number(amount) <= 0) return;
-  for (const prefix of ["stock ", "stock #", ""]) {
-    const car = prefix + reference.toLowerCase();
-    const price = "cash otd";
-    if (text === token + " is the " + price + " price for " + car ||
-      text === token + " " + price + " for " + car ||
-      text === price + " for " + car + " is " + token ||
-      text === car + ": " + price + " " + token) return amount;
-  }
+export function confirmsQuote(proof: Confirmation, quote: Quote) {
+  return !!quote.claimed_otd && cents(quote.claimed_otd) === cents(proof.amount) &&
+    (!proof.through || quote.terms === "cash" && quote.expires_on === proof.through);
 }
 
 const subject = (value: string) => value.replace(/^(?:re:\s*)+/i, "");
@@ -61,14 +47,18 @@ function confirm(thread: Thread, zip: string, reply: IncomingMail, sheet: Incomi
   section: boolean): Confirmation | undefined {
   const asked = Date.parse(sent.at);
   const received = Date.parse(reply.receivedAt);
-  if (sent.source !== sheet.id || received < asked || asked < Date.parse(sheet.receivedAt) ||
-    // A later request or a tie within the same exchange makes it unsafe
-    // to attach this reply, even if a backup lists those messages last.
-    thread.outgoing.some((item) => item !== sent && Date.parse(item.at) >= asked && Date.parse(item.at) <= received) ||
+  const issued = Date.parse(sheet.receivedAt);
+  const between = (at: string) => issued <= Date.parse(at) && Date.parse(at) <= received;
+  if (sent.source !== sheet.id || received < asked || asked < issued ||
+    // One question about this sheet. Count interruptions even if a
+    // backup lists them out of order or their timestamps are tied.
+    thread.outgoing.some((item) => item !== sent && between(item.at)) ||
+    thread.messages.some((item) => item !== reply && item !== sheet && between(item.receivedAt)) ||
     // Mail dates are often only accurate to the second. An earlier
     // timestamp rules out the link, a later date never proves it.
     reply.date && reply.date.slice(0, 19) < sent.at.slice(0, 19) ||
-    [reply, sheet].some((m) => fileEvidence(m) || m.alternative || m.htmlWarning || m.matchedAt ||
+    [reply, sheet].some((m) => fileEvidence(m) || m.alternative || m.htmlWarning || m.matchedAt || m.autoReply ||
+      m.ambiguous || m.large || m.incomplete ||
       !sameAddress(m.sender, thread.recipient) || m.replyTo && !sameAddress(m.replyTo, thread.recipient))) return;
 
   if (sent.status === "recorded") {
@@ -79,10 +69,12 @@ function confirm(thread: Thread, zip: string, reply: IncomingMail, sheet: Incomi
   const top = section && topReply(reply, { ...thread, outgoing: [sent] });
   if (section && (!top || !top.own)) return;
   const answer = top ? top.text : reply.body;
-  const amount = restatedTotal(answer, thread.reference);
+  const terms = confirmedTerms(answer, sent.body, zip, thread);
+  const amount = terms?.amount ?? restatedTotal(answer, thread);
   if (!amount) return;
-  const question = printedQuestion(money(amount), thread.reference, zip);
+  const question = terms ? cashQuestion(money(amount), thread.reference, zip, terms.through)
+    : printedQuestion(money(amount), thread.reference, zip);
   const expected = suggestedDraft({ ...thread, messages: [sheet] }, zip, question);
   if (sent.subject !== expected.subject || sent.body !== expected.body) return;
-  return { sheet: sheet.id, request: sent.id, answer, amount };
+  return { sheet: sheet.id, request: sent.id, answer, amount, ...terms };
 }

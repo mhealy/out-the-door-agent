@@ -1,7 +1,6 @@
 import type { Listing, Quote } from "../garage/model";
-import { cents } from "../garage/money";
 import { referenceKey } from "../garage/vehicleReference";
-import { savedConfirmation } from "./confirmation";
+import { confirmsQuote, savedConfirmation } from "./confirmation";
 import { missingApprovedFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { topReply, unverifiedHistory } from "./replyHistory";
@@ -69,7 +68,7 @@ export function changedApproval(box: Shopping, thread: Thread, car: Listing | un
   const confirmation = mail.confirmationOf && savedConfirmation(thread, box.zip, mail);
   if (mail.confirmationOf && !confirmation) return mail;
   const matches = (quote: Quote) => sources.includes(quote.source) &&
-    (!confirmation || !!quote.claimed_otd && cents(quote.claimed_otd) === cents(confirmation.amount));
+    (!confirmation || confirmsQuote(confirmation, quote));
   if (matches(current)) return;
 
   // A buyer can later save an independent quote in My garage. Its prior

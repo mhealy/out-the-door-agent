@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
+import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredConfirmation, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -693,6 +693,18 @@ for (const version of [10, 11]) test("a connected v" + version + " backup keeps 
 for (const version of [10, 11]) test("omitted v" + version + " revision cannot win offline", async ({ page }) => {
   const verify = await openFile(page);
   await omittedPrice(page, version, true);
+  await verify();
+});
+
+for (const changed of [false, true]) test("restoring a linked cash answer" + (changed ? " with a new date" : ""), async ({ page }) => {
+  const verify = await openFile(page);
+  await restoredConfirmation(page, true, changed);
+  await verify();
+});
+
+test("omitting a linked cash answer keeps the worksheet out of comparison", async ({ page }) => {
+  const verify = await openFile(page);
+  await omittedPrice(page, "terms", true);
   await verify();
 });
 

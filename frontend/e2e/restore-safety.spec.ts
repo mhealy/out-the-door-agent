@@ -1,9 +1,19 @@
 import { test } from "@playwright/test";
-import { mismatchedVehicle, omittedPrice, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "./restoredPrice";
+import { mismatchedVehicle, omittedPrice, restoredConfirmation, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "./restoredPrice";
 
 for (const version of [10, 11]) test("omitted v" + version + " revision requires fresh terms across two restores", async ({ page }) => {
   await page.goto("/");
   await omittedPrice(page, version, false);
+});
+
+for (const changed of [false, true]) test("restoring a linked cash answer" + (changed ? " with a new date" : ""), async ({ page }) => {
+  await page.goto("/inbox");
+  await restoredConfirmation(page, false, changed);
+});
+
+test("omitting a linked cash answer keeps the worksheet out of comparison", async ({ page }) => {
+  await page.goto("/");
+  await omittedPrice(page, "terms", false);
 });
 
 test("omitting the dealer confirmation takes the printed price out of comparison", async ({ page }) => {

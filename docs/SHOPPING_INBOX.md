@@ -70,13 +70,17 @@ Check whether a trade credit, deposit or down payment has already reduced the am
 
 The app can show a separately identified loan amount as a lead for a question. It skips the difference when it recognizes a dispute about how much you would pay. Check the original. Some wording and amounts split across lines can be missed or flagged for review.
 
-### When the dealer confirms the printed total
+### When a short answer finishes a worksheet
 
-A worksheet can balance even if its last line just says “Grand total.” Review the suggested question about the exact price, terms and registration ZIP. If the next message says, for example, “Yes, $32,400 is the cash out-the-door price for stock AJ543. All fees included.”, you may see **Check the dealer’s confirmation**.
+If the figures balance and a single question remains, review the suggested message. There are two ways the next reply can lead to **Check the dealer’s confirmation**.
 
-- **Review price** shows your question, the answer and the price breakdown. Check all three against the original correspondence before approving. The only change allowed here is confirming what the earlier total covers. Every amount in Compare comes from that single worksheet.
-- The app needs the unedited recorded question, the same dealer, stock and total, a matching registration ZIP in the worksheet and explicit cash out-the-door wording. It checks the whole answer against a small set of phrases. A pasted answer works with **I sent it myself**. An app submission needs a matching reply ID and subject. If the reply quotes your exact question, review the full email before deciding whether to check the top reply.
-- A bare “yes”, additional terms, attachments, other open replies, a changed price, uncertain delivery or a worksheet that still needs corrections can’t use this shortcut. Ask for an updated itemized quote if anything is unclear. A matching sender or reply ID does not verify a dealer’s identity.
+- **What does the printed total cover?** A worksheet might just say “Grand total.” Look for a reply like “Yes, $32,400 is the cash out-the-door price for stock AJ543. All fees included.”
+- **Who qualifies for this price?** The dealer gave a dated out-the-door price for your ZIP. You asked whether a loan, trade, rebate or special eligibility was required. A reply like “No financing, trade or rebate required on QT-17. We used 85004. Good through January 8, 2027.” can confirm the existing terms. Check that any repeated ZIP and date agree. The dealer’s answer cannot extend the deadline.
+
+**Review price** shows your question, the answer and the price breakdown. Check all three against the original correspondence before approving. Every amount in Compare comes from that single worksheet.
+
+- The app needs the unedited recorded question, the same dealer, stock and total, and a matching registration ZIP in the worksheet. It checks the whole answer against a small set of phrases. A pasted answer works with **I sent it myself**. An app submission needs a matching reply ID and subject. If the reply quotes your exact question, review the full email before deciding whether to check the top reply.
+- A bare “yes”, additional terms, attachments, other open replies, a changed price or date, uncertain delivery or a worksheet that still needs corrections can’t use this shortcut. Ask for an updated itemized quote if anything is unclear. A matching sender or reply ID does not verify a dealer’s identity.
 - After saving, **Dealer confirmation** shows the supporting reply in the inbox. Both originals remain in the conversation. A further reply puts the price back on hold. A copy that leaves out the conversation loses the confirmation. That price needs a fresh written quote in the copy.
 
 ### When only part of an AI reading checks out
@@ -136,7 +140,7 @@ A link identifies a purchase stored in the original browser profile at that site
 
 A restored history with an incomplete mail check cannot refresh its prices. Finish checking mail in the original browser before exporting a new copy.
 
-Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update, contact restrictions or a saved financing price source need v12. A request copied without markers or above an answer, matching email formatting or a saved price that disagrees with the recorded reply can require v13. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
+Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update, contact restrictions or a saved financing price source need v12. A short answer linked to a worksheet requires v13 on export. A request copied without markers or above an answer, matching email formatting or a saved price that disagrees with the recorded reply can also require v13. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
 
 ### Contact restrictions and removal
 

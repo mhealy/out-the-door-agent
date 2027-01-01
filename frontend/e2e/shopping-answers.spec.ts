@@ -54,3 +54,92 @@ test("a priced protection row is a product question, never a general cash shortc
   await click(page, "Close");
   await expect(page.getByRole("button", { name: "Review price" })).toHaveCount(0);
 });
+
+const terms = "No financing, trade or rebate required on QT-17. We used 85004. Good through January 8, 2097.";
+
+async function record(page: Page, first = false) {
+  await click(page, first ? "Review request" : "Review follow-up");
+  if (!first) {
+    await expect(message(page)).toHaveValue(/QT-17.*85004.*\$30,500.*January 8, 2097.*financing.*trade-in.*eligibility/);
+  }
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+test("one short answer completes the dated cash worksheet only after checking both messages", async ({ page }) => {
+  await start(page);
+  await add(page, "East Mazda", car, "QT-22");
+  await paste(page, cashSheet.replace("QT-17", "QT-22").replace("28,320", "28,820").replace("30,500", "31,000")
+    .replace("This is our cash price.", "No dealer financing or trade-in required."));
+  await click(page, "Review price");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$31,000");
+  await add(page, "West Mazda", car, "QT-17");
+  await record(page, true);
+  await paste(page, cashSheet.replace("QT-17.", "QT-17. VIN JM3KFBCM9V0123456."));
+  await record(page);
+  await paste(page, terms);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the dealer’s confirmation");
+  await expect(focus).toContainText("$30,500");
+  await expect(focus).toContainText(terms);
+  await expect(focus.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+  await page.reload();
+  await click(page, "Review price");
+  const form = dialog(page);
+  await expect(form).toContainText("does your $30,500");
+  await expect(form).toContainText(terms);
+  await expect(form).toContainText("This is our cash price.");
+  await expect(form.getByRole("button", { name: "Edit figures" })).toHaveCount(0);
+  const accept = form.getByRole("button", { name: "Add to Compare" });
+  await expect(accept).toBeDisabled();
+  await expectAccessible(page);
+  await form.getByRole("checkbox", { name: /QT-17.*JM3KFBCM9V0123456.*same worksheet/ }).check();
+  await accept.click();
+  await expect(board).toContainText("$30,500");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await expect(board).toContainText("$500");
+  await focus.getByText("Dealer confirmation", { exact: true }).click();
+  await expect(focus.getByText(terms)).toBeVisible();
+  await paste(page, "Correction for stock QT-17. You must finance with us.");
+  await expect(board).toContainText("$31,000");
+  await expect(board).not.toContainText("$30,500");
+});
+
+test("an edited question and matching answer cannot extend the original deadline", async ({ page }) => {
+  await quote(page);
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toContain("January 8, 2097");
+  await message(page).fill(draft.replace("January 8", "January 9"));
+  await click(page, "I sent it myself");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Record sent");
+  await expect(dialog(page)).toHaveCount(0);
+  await paste(page, terms.replace("January 8", "January 9"));
+  await expect(page.locator(".mail-focus")).toBeVisible();
+  await expect(page.locator(".mail-focus")).not.toContainText("Check the dealer’s confirmation");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+});
+
+for (const [name, answer] of [
+  ["new amount", terms + "\nWheel locks 495"],
+  ["different ZIP", terms.replace("85004", "85005")],
+  ["changed date", terms.replace("January 8", "January 9")],
+  ["new condition", terms + " You must finance with us."],
+]) test("a short answer with a " + name + " cannot bring back the previous price", async ({ page }) => {
+  await quote(page);
+  await record(page);
+  await paste(page, answer);
+  await expect(page.locator(".mail-focus")).toBeVisible();
+  await expect(page.locator(".mail-focus")).not.toContainText("Check the dealer’s confirmation");
+  await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+});

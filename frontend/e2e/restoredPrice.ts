@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
-import { printedQuestion, suggestedDraft } from "../src/shopping/requests";
+import { cashQuestion, printedQuestion, suggestedDraft } from "../src/shopping/requests";
 import { printedCashVisit } from "./inspection";
 
 function dealerText(reference: string, total: number) {
@@ -58,25 +58,75 @@ export function legacyAttachment() {
   return { backup, mail };
 }
 
-function confirmedPrice() {
-  const backup = JSON.parse(revisedPrice(10));
+function confirmedPrice(kind: "answer" | "terms") {
+  const cash = kind === "terms";
+  const backup = JSON.parse(revisedPrice(cash ? 13 : 10));
   const thread = backup.plan.shopping.threads[0];
   const [answer, sheet] = thread.messages;
   const quote = backup.plan.listings[0].offer.quote;
   sheet.subject = "";
   sheet.byHand = true;
-  quote.source = sheet.body = sheet.body.replace("Out the door", "Grand total");
-  const question = printedQuestion("$30,500", thread.reference, backup.plan.shopping.zip);
+  const zip = backup.plan.shopping.zip;
+  if (cash) {
+    quote.expires_on = "2097-01-08";
+    sheet.body = sheet.body.replace("No dealer financing or trade-in required.", "This is our cash price. Valid through January 8, 2097.");
+  } else sheet.body = sheet.body.replace("Out the door", "Grand total");
+  quote.source = sheet.body;
+  const question = cash ? cashQuestion("$30,500", thread.reference, zip, quote.expires_on)
+    : printedQuestion("$30,500", thread.reference, zip);
   const draft = suggestedDraft({ ...thread, messages: [sheet] }, backup.plan.shopping.zip, question);
   thread.outgoing.push({ ...draft, id: crypto.randomUUID(), status: "recorded", at: "2026-12-31T12:06:00Z" });
   thread.messages[0] = {
     ...answer, subject: "", byHand: true, receivedAt: "2026-12-31T12:09:00Z", decision: "applied",
-    confirmationOf: sheet.id, body: "Yes, $30,500 is the cash out-the-door price for stock QT-17. All fees included.",
+    confirmationOf: sheet.id, body: cash ? "No financing, trade or rebate required on QT-17. We used 85004. Good through January 8, 2097."
+      : "Yes, $30,500 is the cash out-the-door price for stock QT-17. All fees included.",
   };
   return JSON.stringify(backup);
 }
 
-export async function omittedPrice(page: Page, version: number | "answer", offline: boolean) {
+export async function restoredConfirmation(page: Page, offline: boolean, changed: boolean) {
+  const saved = JSON.parse(confirmedPrice("terms"));
+  const [reply, sheet] = saved.plan.shopping.threads[0].messages;
+  if (changed) reply.body = reply.body.replace("January 8", "January 9");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).first().click();
+  const panel = page.getByRole("dialog").last();
+  await click(offline ? "My garage" : "Restore a backup");
+  await panel.locator("input[type=file]").setInputFiles({
+    name: "answers.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(saved)),
+  });
+  await click("Restore a copy");
+  await expect(panel).toHaveCount(0);
+  if (!offline) {
+    await page.reload();
+    const board = page.locator(".mail-comparison");
+    if (changed) {
+      await expect(board).toContainText("$31,000");
+      await expect(board).not.toContainText("$30,500");
+      await expect(page.locator(".mail-focus")).toContainText("Check saved price");
+    } else {
+      await expect(board).toContainText("$30,500");
+      await page.getByText("Dealer confirmation", { exact: true }).click();
+      await expect(page.locator(".mail-focus")).toContainText(reply.body);
+    }
+  }
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("heading", { name: changed ? /East · \$31,000/ : /\$500 less at West/ })).toBeVisible();
+  await nav.getByRole("link", { name: "Financing", exact: true }).click();
+  const selector = page.getByRole("combobox", { name: "Start with a price" });
+  await expect(selector).toHaveValue(changed ? "East" : "West");
+  if (changed) await expect(selector).not.toContainText("West");
+  if (offline) {
+    const download = page.waitForEvent("download");
+    await click("Save copy");
+    const file = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    expect(file.version).toBe(13);
+    expect(file.plan.listings[0].offer.quote.source).toEqual(sheet.body);
+    expect(file.plan.shopping.threads[0].messages[0].body).toEqual(reply.body);
+  }
+}
+
+export async function omittedPrice(page: Page, version: number | "answer" | "terms", offline: boolean) {
   const modal = page.getByRole("dialog").last();
   const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
   const offer = (name: string) => page.getByRole("button", { name: new RegExp("^Review " + name) });
@@ -100,7 +150,7 @@ export async function omittedPrice(page: Page, version: number | "answer", offli
     await expect(modal).not.toContainText(/31,500|Private revision|Review and confirm|Draft message|Dealer visit sheet/);
     await modal.getByRole("button", { name: "Close", exact: true }).click();
   }
-  await restore(version === "answer" ? confirmedPrice() : revisedPrice(version), true);
+  await restore(typeof version === "string" ? confirmedPrice(version) : revisedPrice(version), true);
   if (!offline) {
     await page.reload();
     await expect(west).toContainText("New quote needed");
@@ -111,7 +161,7 @@ export async function omittedPrice(page: Page, version: number | "answer", offli
   else await modal.getByRole("button", { name: /^Download backup for / }).first().click();
   const file = await readFile(await (await download).path(), "utf8");
   expect(JSON.parse(file).version).toBe(12);
-  expect(file).not.toMatch(/@|31,500|31500|Private revision|shopping|All fees included|Does the printed/);
+  expect(file).not.toMatch(/@|31,500|31500|Private revision|shopping|All fees included|Does the printed|Good through|special eligibility/);
   await page.reload();
   await restore(file, false);
   await offer("East").click();
@@ -127,7 +177,7 @@ export async function omittedPrice(page: Page, version: number | "answer", offli
   await page.getByRole("region", { name: "Missing dealer update" }).getByRole("button", { name: "Add current quote" }).click();
   const text = modal.getByRole("textbox", { name: "Dealer text", exact: true });
   await expect(text).toBeEmpty();
-  for (const amount of version === "answer" ? [31500] : [30500, 31500]) {
+  for (const amount of typeof version === "string" ? [31500] : [30500, 31500]) {
     await text.fill(dealerText("QT-17", amount));
     await button("Find figures").click();
     await button("Use these figures").click();

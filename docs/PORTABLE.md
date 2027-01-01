@@ -64,7 +64,9 @@ It can open authorized listing snapshots in v9 through v13 backups. A v10
 or newer backup can include a saved shopping inbox. Quoted conversations,
 automatic replies and warnings about crossed-out text or pictures need v11.
 Price holds, contact restrictions and checked files can require v12. Replies
-linked to an unmarked or preceding copy of a request require v13.
+linked to an unmarked or preceding copy of a request and prices that depend
+on a separate confirmation require v13. Leaving that confirmation out of a
+copy means you need a fresh written quote for that price.
 If you keep that history on import, it
 stays in the purchase and its next backup. Use the web app to read those
 conversations. A restored connected inbox cannot send or reconnect.

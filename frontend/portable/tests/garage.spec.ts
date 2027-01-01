@@ -397,6 +397,10 @@ test("a balanced price still needs a current car, a complete total and unconditi
     [text + "\nA couple bought AB321 this morning.", "bought AB321"],
     [text + "\nThe price goes up without dealer financing.", "goes up"],
     [text + "\nThis price is only for financed deals.", "financed deals"],
+    [text + "\nIf you're paying cash it's 750 more.", "750 more"],
+    [text + "\nWarranty? No\nRegistration is extra.", "Registration is extra."],
+    [text + "\nThat's the number when you do the loan through us here, if you're paying cash it's 750 more.", "loan through us"],
+    [text + "\nAn extra $250 per month for the tracking service.", "tracking service"],
   ]) {
     await field("Dealer text").fill(reply);
     await button("Check quote").click();
@@ -405,6 +409,10 @@ test("a balanced price still needs a current car, a complete total and unconditi
     await expect(button("Check financing-only order")).toHaveCount(0);
     await button("Back to text").click();
   }
+  await field("Dealer text").fill(text + "\nIf you pay cash you'll have $225 more in savings.");
+  await button("Check quote").click();
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await button("Back to text").click();
   await field("Dealer text").fill(text + "\nThis vehicle is sold with two keys.\nBalance due $27,125");
   await button("Check quote").click();
   await expect(button("Check buyer’s order")).toBeVisible();

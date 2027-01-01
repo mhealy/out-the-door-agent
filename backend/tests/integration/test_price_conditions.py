@@ -137,6 +137,11 @@ def verify(footer, code):
         "Retail prep 1,299.00 not included in total.",
         "Required connected services are $40/mo over the 36-month ownership contract.",
         "Mandatory roadside assistance at $39.95 per month for 36 months.",
+        "An extra $250 per month for the tracking service.",
+        "An additional $19.99/mo for GPS.",
+        "Plus $45 a month for a vehicle protection plan.",
+        "Another $25/month for the service contract.",
+        "GPS will cost an extra $19.99 per month.",
         "A 24-month $59/month tire protection plan must be purchased.",
         "All buyers must purchase 3 years of connected car service at $55/mo.",
         "A 3.5% bank transfer fee applies to this cash sale.",
@@ -167,6 +172,41 @@ def test_excluded_deferred_and_estimated_costs(footer):
 @pytest.mark.parametrize(
     "footer",
     [
+        "If you’re paying cash it’s 750 more.",
+        "When you pay cash, it's $1,200 extra.",
+        "It will be 800 more if you pay cash.",
+        "Paying cash would be $425.00 more.",
+        "If you're paying cash, you'd pay an extra $750.",
+        "Paying cash? That's 500 dollars more.",
+        "It's $900 higher when paying cash.",
+        "If you go with your own bank it is $500 more.",
+        "That's the number when you do the loan through us here, if you're paying cash it's 750 more.",
+        "If you're paying cash it's 750 more, that's the price when you take a loan from us.",
+        "An extra 750 if paying cash.",
+        "If you're paying cash, you're looking at 750 more.",
+        "You'd be paying 750 more for cash.",
+        "Paying cash is 750 more.",
+        "Pay cash and it's 750 extra.",
+        "Paying cash? Add 750.",
+        "Pay cash and add 750.",
+        "If you're paying cash, add 750.",
+        "It's 750 more to pay cash.",
+        "With cash it's another 750.",
+        "Cash will run you 750 more.",
+        "Cash is 750 extra.",
+        "It's another 750 if you don't finance here.",
+        "It'll be 750 extra if you pay in cash.",
+        "The number is 750 higher for cash.",
+        "Cash buyers lose 750.",
+        "You'll lose 750 if paying cash.",
+        "750 higher if you pay cash.",
+        "Cash? 750 more.",
+        "Pay by check? Add 750.",
+        "It's 750 more with your credit union.",
+        "If you bring your own financing it's an extra 750.",
+        "If you want to pay cash it's 750 higher.",
+        "Outside lender? Add 750.",
+        "The total goes up if you pay in cash.",
         "Cash purchases subject to a $1,000 surcharge.",
         "Price goes up $1,500 for cash purchases.",
         "Cash adds $1,000.",
@@ -272,6 +312,37 @@ def test_eligibility_stays_out_of_ranked_prices(footer):
         "We offer financing through Honda Financial.",
         "You can use your own bank.",
         "You may pay cash with no surcharge.",
+        "If you're paying cash, it's the same price.",
+        "If you're paying cash it's not $750 more.",
+        "It's $50 more per month when you take out a loan with us.",
+        "If you pay cash you'll have $750 more in savings.",
+        "If paying cash you avoid spending 750 more on interest.",
+        "It is $750 more in interest than paying cash.",
+        "Paying cash will save you $250 in interest.",
+        "You'd pay $250 more in interest than cash.",
+        "It would be $250 more per month to finance for 3 years.",
+        "If you're paying cash it's 750 more in savings.",
+        "It would cost $250 more in interest to finance.",
+        "We do not charge $250 more for cash.",
+        "The total will not be $250 higher for cash.",
+        "The total doesn't go up if you're paying cash.",
+        "No need to do the loan through us.",
+        "You don't need to use one of our lenders.",
+        "The same number is available if we do your loan.",
+        "We can do a loan through us at the same price.",
+        "If you take out a loan through us, here are the payment options.",
+        "You will not pay 750 more for cash.",
+        "You won't lose 750 if paying cash.",
+        "It is not an extra 750 if you're paying cash.",
+        "There's no extra 750 if you pay cash.",
+        "You do not have to pay 750 more if you pay by check.",
+        "Cash buyers don't lose anything.",
+        "If you pay cash, add 750 to your savings.",
+        "Can you pay cash and add 750 miles a week?",
+        "Pay by check? Add 750 to the memo line.",
+        "The same price applies if you get the loan through us.",
+        "When you do a loan with us we can handle the paperwork.",
+        "That's the same number when you do the loan through us.",
         "The price does not go up without dealer financing.",
         "The price isn't higher without dealer financing.",
         "You pay no additional sales tax at the DMV.",
@@ -342,6 +413,11 @@ def test_eligibility_stays_out_of_ranked_prices(footer):
         "Our 2% processing fee is included in the price.",
         "No additional 2% fee applies.",
         "Optional subscription available at $39.95 per month.",
+        "An extra $19.99 per month for optional GPS.",
+        "No extra $19.99 per month for the tracking service.",
+        "You can save an extra $40 per month on insurance.",
+        "You can add GPS for an extra $19.99 per month.",
+        "Optional tracking service available for an extra $19.99 per month.",
         "Financing is available at 4.9% APR for 60 months.",
         "You can buy a roadside plan separately at $9.99/month.",
         "We don't require dealer financing, a trade, or any down payment.",
@@ -445,3 +521,103 @@ def test_an_excluded_effective_tax_rate_beats_a_stated_tax_line():
         "You still owe 8% of the selling price in sales tax at registration.",
         "partial_total",
     )
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "It is $250 more in interest than paying cash.",
+        "It would cost $250 more in interest to finance.",
+        "You'd pay $250 more in interest than cash.",
+        "It would be $250 more per month to finance for 3 years.",
+        "Paying cash will save you $250 in interest.",
+        "We do not charge $250 more for cash.",
+        "The total will not be $250 higher for cash.",
+        "If you pay cash you'll have $250 more in savings.",
+        "It's $250 more per month when you take out a loan with us.",
+        "If you're paying cash it's not $250 more.",
+    ],
+)
+def test_payment_comparison_cannot_supply_a_fee_or_erase_a_neighbor(reference):
+    quote = read_local(BODY).quote
+    quote.reviewed = True
+    quote.source = BODY.replace("Doc fee $250. ", "") + "\n" + reference
+    result = compare(
+        CompareRequest(offers=[Offer(id="a", quote=quote)]), today=date(2026, 12, 27)
+    )
+    assert result.best_ids == []
+    assert any(i.code == "source" for i in result.results[0].issues)
+    for other in [
+        "Processing fee $750.",
+        "If you're paying cash it's 750 more.",
+        "You must take out a loan through us.",
+        "An extra $250 per month for the tracking service.",
+    ]:
+        for order in [(reference, other), (other, reference)]:
+            assert report(" ".join(order)).best_ids == ["b"]
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "If you're paying cash it's 750 more.",
+        "Pay cash and add 750.",
+        "Cash is 750 more.",
+        "750 more for cash.",
+        "$750 more for cash.",
+        "Dealer loan required.",
+        "That number is with a loan through us.",
+    ],
+)
+@pytest.mark.parametrize(
+    "context",
+    [
+        "Fleet credit? No\n",
+        "Is it new? No\r\n",
+        "Any other colors?   No\n    ",
+        "Warranty: no\n",
+    ],
+)
+def test_an_unrelated_answer_cannot_deny_the_price_on_the_next_line(condition, context):
+    kept = report(context).results[0]
+    assert kept.rank == 1
+    original = report(condition)
+    for footer in [context + condition, condition + "\n" + context]:
+        result = report(footer)
+        assert result.best_ids == ["b"] and result.savings is None
+        first = result.results[0]
+        assert first.restrictions == original.results[0].restrictions == ["finance"]
+        assert (
+            condition
+            in next(i for i in first.issues if i.code == "conditional").excerpts
+        )
+
+
+@pytest.mark.parametrize(
+    "condition,code",
+    [
+        ("Dealer financing required.", "conditional"),
+        ("A trade-in is required.", "conditional"),
+        ("Registration is extra.", "partial_total"),
+        ("This price is only for financed deals.", "conditional"),
+        ("Additional $50 per month for the tracking service.", "partial_total"),
+        ("A loan through us is required.", "conditional"),
+    ],
+)
+@pytest.mark.parametrize(
+    "context",
+    [
+        "Is it new? No\n",
+        "Other discounts:\tNO \r\n",
+        "Is there a warranty?\nNo\n",
+        " Any other colors?  No\n    ",
+    ],
+)
+def test_standalone_no_does_not_cancel_the_next_obligation(condition, code, context):
+    assert report(context).best_ids == ["a"]
+    result = report(context + condition)
+    expected = report(condition)
+    assert result.best_ids == expected.best_ids == ["b"]
+    issue = next(i for i in result.results[0].issues if i.code == code)
+    assert condition in issue.excerpts
+    assert result.results[0].finance_price == expected.results[0].finance_price

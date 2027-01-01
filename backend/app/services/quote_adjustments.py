@@ -262,69 +262,6 @@ TRADE_ADJUSTMENT = re.compile(
     r"(?:requires?|must have) (?:[\w-]+ ){0,6}(?:car|vehicle|truck) to be traded in)\b",
     re.IGNORECASE,
 )
-# A surcharge leaves the exact financed price ambiguous. Don't pass it on to
-# the finance-only tool, even when no other issue survives the worksheet.
-_CASH = r"(?:cash(?: purchases?| buyers?| purchasers?| customers?| transactions?| deals?| purchase price| price)?|paying cash|price if paid in cash)"
-_PAY_FEE = (
-    r"(?:(?:will|must|would) )?pays? (?:an? )?(?:(?:extra|additional) )?"
-    rf"(?:{TERM_VALUE} more|(?:{TERM_VALUE} )?(?:processing |additional |extra )?(?:fee|charge|surcharge))"
-)
-LENDER_SURCHARGE = re.compile(
-    rf"\b(?:subject to (?:a |an )?{TERM_VALUE} cash (?:processing )?(?:fee|charge|surcharge)|"
-    rf"(?<!no ){TERM_VALUE} (?:processing )?(?:fee|charge|surcharge) (?:applies )?(?:to|on|for) {_CASH})\b|"
-    rf"\b(?:(?<!no )(?:extra|additional) {TERM_VALUE} (?:applies |is (?:charged|added) )?(?:to|for|on) {_CASH}|"
-    rf"{_CASH},? (?:{_PAY_FEE}|(?:carry|carries|incur|incurs|include|require) (?:a |an )?{TERM_VALUE} (?:processing |additional |extra )?(?:fee|charge|surcharge)|"
-    r"add|adds|(?:(?:will|must|would) )?pay (?:(?:an )?extra|more)|costs? (?:more|an additional)|"
-    rf"(?:is )?{TERM_VALUE} (?:higher|more)|(?:is |are )?subject to (?:a |an )?(?:{TERM_VALUE} )?surcharge)|"
-    rf"(?:price (?:goes up|increases) {TERM_VALUE} for|(?<!no )surcharge (?:applies )?(?:for|on)) {_CASH}|"
-    rf"(?:add|lose|pay an extra) {TERM_VALUE} (?:if |for |on )(?:a |you (?:pay |use )?)?{_CASH}|"
-    rf"(?:add|lose) {TERM_VALUE} if (?:you )?(?:use (?:your own|an outside) (?:bank|lender|financing)|finance elsewhere)|"
-    r"(?:without financing|if (?:you )?(?:do not|don't) finance),? (?:the )?(?:price |total )?(?:goes up|increases|add)|"
-    r"surcharge applies if (?:you )?(?:do not|don't) finance|outside lender fee applies|"
-    r"(?:outside|your own) financing (?:adds?|costs?|increases|surcharge)|"
-    r"(?:if )?(?:you )?(?:bring|bringing|using|use) (?:outside|your own) financing,? (?:add|pay extra))\b",
-    re.IGNORECASE,
-)
-
-_THROUGH_SELLER = (
-    r"(?:through|from|with) (?:us|(?:the|this|our) dealer(?:ship)?|"
-    r"our (?:preferred |participating )?(?:bank|lender|credit union|finance department)|"
-    r"one of our (?:banks|lenders))"
-)
-_SELLER_LOAN = (
-    rf"(?:(?:a |the )?(?:dealer(?:[ -]arranged)? loan|loan {_THROUGH_SELLER}))"
-)
-_LOAN_CONDITION = re.compile(
-    rf"\b(?:{_SELLER_LOAN} (?:is |will be )?(?:required|needed|necessary|mandatory)|"
-    rf"(?:requires?|depends? on|contingent (?:on|upon)|subject to) {_SELLER_LOAN}|"
-    rf"(?:must|have to|need to) (?:borrow {_THROUGH_SELLER}|"
-    rf"(?:take(?: out)?|obtain|get) {_SELLER_LOAN}))\b",
-    re.IGNORECASE,
-)
-_NO_LOAN = re.compile(
-    r"\b(?:no(?: trade(?:[ -]?in)? (?:or|and))?|not|never|without|don't|doesn't|"
-    r"isn't|aren't|won't) $",
-    re.IGNORECASE,
-)
-
-
-def dealer_loan(text: str) -> re.Match[str] | None:
-    """A denied prerequisite cannot cancel a second mandatory clause."""
-    for match in _LOAN_CONDITION.finditer(text):
-        if not _NO_LOAN.search(text[max(0, match.start() - 40) : match.start()]):
-            return match
-    return None
-
-
-LENDER_REQUIREMENT = re.compile(
-    r"\b(?:financ(?:e|ing) (?:savings|assistance)|lender (?:discount|credit|bonus)|"
-    r"finance for (?:at least )?\d{1,3} months (?:to qualify|for (?:this|the) (?:price|offer))|"
-    r"must (?:take(?: out)?|obtain) (?:a )?loan (?:through|with|from)|"
-    r"must use dealer[ -]arranged credit|based on approved credit|"
-    r"financing (?:through|with) (?:(?!not |never )[\w&'-]+ ){1,6}(?:is )?(?:a condition|required|mandatory)|"
-    r"only for (?:customers|buyers) financing (?:through|with))\b",
-    re.IGNORECASE,
-)
 
 SPECIAL_PROGRAM = re.compile(
     rf"\b(?:{_PROGRAM} {_BENEFIT}|"

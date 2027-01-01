@@ -331,6 +331,11 @@ price deductions and qualifications from examples, explicit zeroes and
 benefits the dealer says were left out. An assumed trade allowance, a lender
 surcharge or a restricted customer credit can disqualify a balanced total.
 Explicitly labeled deposits and program credits cannot support unrelated fees.
+`quote_payment.py` checks for links between the offered price and the way the
+buyer pays. A stated cash surcharge leaves the loan price uncertain too.
+The comparison never adds the difference. A separate interest or savings
+comparison cannot supply a missing fee. A charge for a recurring service can
+hold the price even when a loan payment field is otherwise ignored.
 The reader accepts a total stated before a deposit when the qualification is
 otherwise complete. Standalone tax exclusions, estimates and prices that already
 subtract a deposit need clarification. Relative deadlines need an explicit

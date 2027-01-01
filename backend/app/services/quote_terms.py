@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from app.domain.buyer import CostTopic, Issue, Terms
 from app.services import quote_adjustments as adjustments
+from app.services import quote_payment as payment
 from app.services.quote_answers import (
     answer_excerpt,
     explicit_answers,
@@ -85,14 +86,13 @@ def _denial(requirement: str) -> re.Pattern[str]:
     )
 
 
-_FINANCE = r"(?:dealer(?:ship)? |in-house )?financing"
 _TRADE = r"(?:a )?trade(?:[ -]?in)?"
 _NEITHER = _denial(
     r"(?:(?:dealer[ -]installed )?(?:add[ -]?ons|extras|fees), )?"
-    rf"(?:{_FINANCE},? (?:or|and) {_TRADE}|{_TRADE},? (?:or|and) {_FINANCE})"
+    rf"(?:{payment.FINANCE},? (?:or|and) {_TRADE}|{_TRADE},? (?:or|and) {payment.FINANCE})"
 )
 _NO_TRADE = _denial(_TRADE)
-_NO_FINANCING = _denial(_FINANCE)
+_NO_FINANCING = _denial(payment.FINANCE)
 _INCENTIVE = r"(?:(?:conditional|loyalty|military|college graduate|dealer finance) )?(?:rebates?|incentives?)"
 _NO_INCENTIVE = re.compile(
     rf"\bno (?:trade[ -]?in allowance or )?{_INCENTIVE}(?: (?:or|and) (?:{_INCENTIVE}|deposit|discount))?"
@@ -104,7 +104,7 @@ _OPTIONAL = re.compile(
     r"(?:(?:do|does) not|do(?:es)?n't) (?:require (?:you |buyers? )?to|have to|need to) "
     r"finance(?: (?:with|through) (?:us|the dealer))?|"
     r"financing (?:is )?(?:available|optional)[, ]+subject to credit approval|"
-    rf"no (?:{_TRADE}|finance|{_FINANCE})(?: or (?:finance|{_TRADE}))? "
+    rf"no (?:{_TRADE}|finance|{payment.FINANCE})(?: or (?:finance|{_TRADE}))? "
     r"(?:credits?|discounts?|bonus(?:es)?)(?: or deductions?)?(?: included)?)"
     r"(?=\s*(?:[.,;!]|or\b|and\b|$))",
     re.IGNORECASE,
@@ -138,7 +138,7 @@ _UNAVAILABLE = (
 # A single "no" scopes a complete list only when the sentence explicitly
 # denies all three prerequisites. A separate condition remains visible.
 _NO_LIST = re.compile(
-    rf"\bno (?:{_FINANCE}, {_TRADE}|{_TRADE}, {_FINANCE}),? (?:or|and) "
+    rf"\bno (?:{payment.FINANCE}, {_TRADE}|{_TRADE}, {payment.FINANCE}),? (?:or|and) "
     rf"(?:{_INCENTIVE}|(?:special )?discounts?) (?:are )?(?:required|needed|necessary)\b",
     re.IGNORECASE,
 )
@@ -152,36 +152,13 @@ _TRADE_REQUIRED = re.compile(
     r"(?:have (?:a )?(?:qualifying )?)?trade)\b",
     re.IGNORECASE,
 )
-# Check both word orders before "without ..." can be interpreted as a
-# denial. An unchanged price and a higher price have opposite effects.
-_RISE = (
-    rf"(?:price|total|otd) (?:goes up|increases|(?:is|would be|will be) (?:{adjustments.TERM_VALUE} )?(?:higher|more)|"
-    r"(?:will|would) (?:go up|increase|cost more))"
-    rf"(?: (?:by )?{adjustments.TERM_VALUE})?"
-)
 _NO_TRADE_SURCHARGE = re.compile(
-    rf"\b(?:without (?:your )?{_TRADE},? (?:pay|add|(?:the )?(?:{_RISE}|(?:price|total) is \$?\d+))|"
-    rf"{_RISE} without {_TRADE}|{_UNAVAILABLE} {_TRADE})\b",
-    re.IGNORECASE,
-)
-# Tie an increase to the way the buyer pays. A higher interest rate
-# or a loan costing more over time says nothing about the vehicle total.
-_OUTSIDE = r"(?:(?:outside|your(?: own)?|an?(?: outside)?) (?:financing|bank|lender|credit union))"
-_PAYING = (
-    rf"(?:(?:if|when) (?:you )?(?:pay cash|(?:bring|use|finance through) {_OUTSIDE})|"
-    rf"(?:with|using) {_OUTSIDE}|for cash(?: buyers| purchases)?)"
-)
-_HIGHER_CASH_PRICE = re.compile(
-    rf"\b(?:{_RISE} without {_FINANCE}|without {_FINANCE},? (?:the )?{_RISE}|"
-    rf"cash {_RISE}|{_RISE} {_PAYING}|{_PAYING},? (?:the |your )?{_RISE}|"
-    rf"(?:it costs more|you pay more) {_PAYING}|"
-    rf"(?:using {_OUTSIDE}|paying cash|outside financing) "
-    r"(?:(?:would|will) (?:increase|raise) (?:the |your )?(?:price|total)|"
-    r"(?:raises|increases) (?:the |your )?(?:price|total)|costs more))\b",
+    rf"\b(?:without (?:your )?{_TRADE},? (?:pay|add|(?:the )?(?:{payment.RISE}|(?:price|total) is \$?\d+))|"
+    rf"{payment.RISE} without {_TRADE}|{_UNAVAILABLE} {_TRADE})\b",
     re.IGNORECASE,
 )
 _NO_FINANCE_SURCHARGE = re.compile(
-    rf"\b(?:{_UNAVAILABLE} {_FINANCE}|"
+    rf"\b(?:{_UNAVAILABLE} {payment.FINANCE}|"
     r"not available for cash)\b",
     re.IGNORECASE,
 )
@@ -195,7 +172,7 @@ _FINANCE_REQUIRED = re.compile(
     r"(?:bank|lender|credit union)|"
     r"with approved (?:credit|financing)|financ(?:e|ing) (?:discount|bonus|credit)|"
     r"(?:not available (?:on|for)|excludes) cash (?:buyers|purchases|transactions)|"
-    rf"{_FINANCE} (?:is )?(?:required|mandatory|only)|"
+    rf"{payment.FINANCE} (?:is )?(?:required|mandatory|only)|"
     r"(?:dealer(?:ship|[ -]arranged)?|in-house) financing (?:is )?(?:needed|necessary)|"
     r"finance through|financ(?:e|ing) with us|for financing (?:with|through)|"
     r"finance with (?:[\w&.-]+ ){1,5}(?:for (?:this|the) price|to qualify)|"
@@ -219,9 +196,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         _NO_INCENTIVE, _mask(_PAYMENT_CHOICES, _mask(_OPTIONAL, answers.remaining))
     )
     surcharge = _NO_TRADE_SURCHARGE.search(normalized)
-    cash_charge = _HIGHER_CASH_PRICE.search(
-        normalized
-    ) or adjustments.LENDER_SURCHARGE.search(normalized)
+    cash_charge = payment.cash_surcharge(normalized, source)
     report.surcharge = bool(cash_charge)
     unavailable = _NO_FINANCE_SURCHARGE.search(normalized)
     # The discount pass may have masked the entire list as a denied benefit.
@@ -265,8 +240,8 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
         "finance": cash_charge
         or unavailable
         or _FINANCE_REQUIRED.search(financing)
-        or adjustments.LENDER_REQUIREMENT.search(financing)
-        or adjustments.dealer_loan(financing)
+        or payment.LENDER_REQUIREMENT.search(financing)
+        or payment.dealer_loan(financing, source)
         or REQUIRED_LOAN.search(financing),
         "other": (personal[1] if personal else None)
         or benefit
@@ -287,7 +262,7 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     # A terse "financing: yes" might mean available or required. It
     # cannot establish a dealer loan, even with a cash checkbox elsewhere.
     for name, pattern in (
-        ("dealer financing", rf"\b{_FINANCE} *: *yes\b"),
+        ("dealer financing", rf"\b{payment.FINANCE} *: *yes\b"),
         ("a trade-in", rf"\b{_TRADE} *: *yes\b"),
     ):
         if answer := re.search(pattern, rest, re.IGNORECASE):

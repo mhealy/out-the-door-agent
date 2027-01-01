@@ -666,10 +666,40 @@ _GIFT = re.compile(
 )
 
 
+# A quoted difference in interest or savings cannot supply a missing
+# vehicle fee. Exclude just that comparison, never another nearby amount.
+_COMPARISON = (
+    r"(?:it(?: is|['’]s| (?:would|will) (?:be|cost))|"
+    r"you(?:['’](?:ll|d)| will| would)? (?:have|pay))"
+)
+_DENIED_CHANGE = (
+    r"(?:we (?:do not|don['’]t|never) charge|"
+    r"(?:the|your) (?:total|price) (?:will not be|won['’]t be|is not))"
+)
+_PAYMENT_DIFFERENCES = tuple(
+    re.compile(rf"\b{before} (?P<value>{_VALUE}) {after}", re.IGNORECASE)
+    for before, after in (
+        (_COMPARISON, r"more in (?:interest|savings)\b"),
+        (
+            _COMPARISON,
+            r"more per month (?:to finance|(?:if|when) you take out a loan)\b",
+        ),
+        (r"pay(?:ing)? cash,? (?:will )?save(?: you)?", r"in interest\b"),
+        (r"pay(?:ing)? cash,? it(?:['’]s| is) not", r"more(?=[.!?;](?:\s|$)|$)"),
+        (_DENIED_CHANGE, r"(?:more|higher) for cash\b"),
+    )
+)
+
+
 def _supporting_values(text: str) -> set[int]:
+    positions: set[int] = set()
+    words = text.casefold()
+    if "more" in words or "interest" in words or "higher" in words:
+        for pattern in _PAYMENT_DIFFERENCES:
+            positions.update(m.start("value") for m in pattern.finditer(text))
     if "$" not in text:
-        return set()
-    positions = {m.start("value") for m in _GIFT.finditer(text)}
+        return positions
+    positions.update(m.start("value") for m in _GIFT.finditer(text))
     for pattern in (_FORMER, _PRIOR):
         positions.update(m.start("old") for m in pattern.finditer(text))
     for match in _REDUCTION.finditer(text):

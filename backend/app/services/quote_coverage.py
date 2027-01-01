@@ -168,9 +168,16 @@ _EXTRA = re.compile(
     r"(?:is |of )?\$?[\d,]{1,12}(?:\.\d{1,2})? (?:extra|additional|on top|in addition))\b",
     re.IGNORECASE,
 )
+_PERIODIC = rf"{_AMOUNT} *(?:/ *|per |a )(?:mo|month|week|year)"
+_SERVICE = (
+    r"(?:gps|tracking(?: service| device)?|subscription|membership|roadside assistance|"
+    r"service (?:contract|plan)|(?:vehicle )?protection (?:plan|package))"
+)
 _RECURRING = re.compile(
-    rf"\b(?:(?:required|mandatory|must purchase) (?:[\w-]+ ){{0,8}}{_AMOUNT} *(?:/|per |a )(?:mo|month|week|year)|"
-    rf"{_AMOUNT} *(?:/|per |a )(?:mo|month|week|year) (?:[\w-]+ ){{0,5}}(?:must be purchased|is required|is mandatory))\b|"
+    rf"\b(?:(?:extra|additional|plus|another) {_PERIODIC} for (?:(?:a|the|our) )?{_SERVICE}|"
+    rf"{_SERVICE} (?:will cost|costs|adds) (?:an )?(?:extra|additional) {_PERIODIC})\b|"
+    rf"\b(?:(?:required|mandatory|must purchase) (?:[\w-]+ ){{0,8}}{_PERIODIC}|"
+    rf"{_PERIODIC} (?:[\w-]+ ){{0,5}}(?:must be purchased|is required|is mandatory))\b|"
     r"\b(?:(?:requires?|must (?:purchase|buy)|mandatory|required) "
     r"(?:(?!no |neither )[\w-]+ ){0,5}(?:subscription|membership plan|monthly [\w-]+ plan)|"
     r"(?:subscription|monthly plan|membership plan) (?:is )?(?:mandatory|required|a condition)|"

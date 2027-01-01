@@ -86,7 +86,7 @@ def complete_answer(source: DealerText, start: int, end: int) -> bool:
         )
     if not after or after.lstrip(" ").startswith((".", "!", ";")):
         return True
-    if after[0] != " ":
+    if after[0] not in " \n":
         return False
     gap = source.original[source.original_at(end - 1) + 1 : source.original_at(end + 1)]
     return "\n" in gap or "\r" in gap

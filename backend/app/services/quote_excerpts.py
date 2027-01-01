@@ -15,6 +15,11 @@ _PUNCTUATION = str.maketrans(
 )
 _END = re.compile(r"\n|[.!?;](?=\s|$)")
 _MAX_EXCERPT = 220
+# A short form answer can end a clause without a period. Flattening
+# "Warranty? No\nDealer financing required" would reverse the price.
+_NO_ANSWER = re.compile(
+    r"(?:^|(?<=[:?\r\n]))[^\S\r\n]*no(?=[^\S\r\n]*[\r\n])", re.IGNORECASE
+)
 
 
 class DealerText:
@@ -33,6 +38,15 @@ class DealerText:
                     offsets.append(offsets[-1] + 1)
                 offsets.extend(range(word.start(), word.end()))
             self._offsets = offsets
+        if "\n" in folded or "\r" in folded:
+            stops = {m.end() for m in _NO_ANSWER.finditer(folded)}
+            if stops:
+                # Preserve the one-character gap and all original offsets.
+                words = list(self.normal)
+                for match in re.finditer(r"\bno ", self.normal, re.IGNORECASE):
+                    if self.original_at(match.end() - 1) in stops:
+                        words[match.end() - 1] = "\n"
+                self.normal = "".join(words)
 
     def original_at(self, index: int) -> int:
         return index if self._offsets is None else self._offsets[index]

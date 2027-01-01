@@ -758,6 +758,28 @@ test("the same printed amount can be checked against a formula and the dealer’
   await expect(page.locator(".mail-comparison")).toContainText("$32,400");
 });
 
+test("a higher cash quote stays on hold after typing, review and reload", async ({ page }) => {
+  await start(page);
+  await add(page, "Linden", "2027 Alder Cove", "AJ543");
+  const condition = "That's the number when you do the loan through us here, if you're paying cash it's 750 more.";
+  await paste(page, printedCash.replace("Grand total", "Out the door") + "\n" + condition);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Paying cash or using your own lender may increase this price");
+  await click(page, "Correct figures");
+  const sheet = dialog(page);
+  await sheet.getByLabel("Selling price", { exact: true }).fill("30000");
+  await click(page, "Check my figures");
+  await expect(sheet).toContainText("Paying cash or using your own lender may increase this price");
+  await expect(sheet).toContainText(condition);
+  await expect(sheet.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await page.reload();
+  await expect(focus).toContainText("Paying cash or using your own lender may increase this price");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/cash.*(?:own lender|surcharge)/i);
+  await expect(message(page)).not.toHaveValue(/750|\$|loan through us/);
+});
+
 test("a dealer loan requirement keeps a verified tax calculation out of the cash comparison", async ({ page }) => {
   await start(page);
   await add(page, "Linden", "2027 Alder Cove", "AJ543");

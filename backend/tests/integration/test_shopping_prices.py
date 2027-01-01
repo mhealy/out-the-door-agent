@@ -86,6 +86,70 @@ def test_spacing_after_a_total_preserves_exclusions_and_separate_sentences(
     ("required", "optional"),
     [
         ("A loan through us is required.", "A loan through us is not required."),
+        (
+            "That number is with a loan through us.",
+            "Same number with a loan through us.",
+        ),
+        (
+            "That's only if you take a loan from us.",
+            "That's true even if you take a loan from us.",
+        ),
+        ("That assumes a loan through us.", "That doesn't assume a loan through us."),
+        ("Only if you do your loan with us.", "Even if you do your loan with us."),
+        (
+            "Those numbers are if we do the loan here.",
+            "Those numbers are the same if we do the loan here.",
+        ),
+        (
+            "You have to do the loan through us.",
+            "You don't have to do the loan through us.",
+        ),
+        (
+            "We have to write the loan for that price.",
+            "We can write the loan for that price.",
+        ),
+        (
+            "The price includes a discount for taking a loan from us.",
+            "There is no discount for taking a loan from us.",
+        ),
+        ("Only good if we handle financing.", "Good even if we handle financing."),
+        (
+            "You have to finance that amount through us.",
+            "You don't have to finance that amount through us.",
+        ),
+        (
+            "If you do the loan with us, that's the deal.",
+            "If you do the loan with us, it's the same deal.",
+        ),
+        (
+            "Our loan is required for that price.",
+            "Our loan is not required for that price.",
+        ),
+        ("You have to get your loan here.", "You can get your loan here."),
+        (
+            "The number assumes our financing.",
+            "The number doesn't assume our financing.",
+        ),
+        (
+            "Your total is contingent on using one of our lenders.",
+            "Your total is not contingent on using one of our lenders.",
+        ),
+        (
+            "That's the number when you do the loan through us here.",
+            "That's the same number when you do the loan through us here.",
+        ),
+        (
+            "The price is only if you take out a loan with us.",
+            "The price is the same if you take out a loan with us.",
+        ),
+        (
+            "You get that price if you use a loan from our lender.",
+            "You get the same price if you use a loan from our lender.",
+        ),
+        (
+            "If you get the loan from us, that is your total.",
+            "If you get the loan from us, the total is identical.",
+        ),
         ("Dealer loan required.", "No dealer loan required."),
         ("Loan through our bank is mandatory.", "A loan through our bank is optional."),
         (

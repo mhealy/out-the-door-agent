@@ -1163,6 +1163,9 @@ test("worksheet layouts stay usable offline with explicit confirmation of generi
     lines.map((line) => line.replace(" $", " - $")).join("\n"), sum,
     body.replace("Out the door $30,500", "$30,500 total OTD"),
     body.replace("Out the door $30,500", "TOTAL OUT THE DOOR (cash) ........ $30,500.00"),
+    lines.map((line, index) => (index + 1) + ". " + line.replace(" $", " . . . . ")).join("\n"),
+    lines.map((line, index) => "(" + (index + 1) + ") " +
+      line.replace("Out the door", "Total price").replace(" $", " . . . . ")).join("\n"),
     body.replace("Out the door", "Total purchase price"), body.replace("Out the door", "Total with tax and fees"), body,
   ];
   await button("Check a quote").click();

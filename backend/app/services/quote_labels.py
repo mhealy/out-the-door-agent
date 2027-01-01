@@ -18,10 +18,12 @@ from app.services.quote_balance import (
 from app.services.quote_context import (
     DOLLAR_DIGITS,
     DOLLAR_NUMBER,
+    DOT_LEADER,
     NON_PRICE_ESTIMATE,
     OTD_ROW,
     PRICE_JOIN,
     REFERENCE_LABEL,
+    ROW_PREFIX,
     STATE_CODE,
     TOTAL_AREA,
     record_line,
@@ -77,7 +79,7 @@ _CREDIT = re.compile(
 _ESTIMATE = re.compile(
     r"\b(?:approx(?:\.|imate|imately)?|est(?:\.|imate|imated)?|not (?:a|an)|"
     r"projected|possible|target|monthly|hypothetical|starting at|proposed|around|waived|waiving|up to|save)"
-    r"(?: (?:cash|the|your|final))?\s*$",
+    rf"(?: (?:cash|the|your|final))?[: ]*{ROW_PREFIX}$",
     re.IGNORECASE,
 )
 _SELLING_PRICE = (
@@ -250,9 +252,9 @@ _PREFIX = [
                 else r"(?: is| of| at| for| comes to)?"
             )
             + (
-                r" *(?:[:=•|]| -|[.·]{2,}|…+)? *\(?$"
+                rf" *(?:[:=•|]| -|{DOT_LEADER})? *\(?$"
                 if kind in _FEES
-                else r"\s*(?:[:=]|[.·]{2,}|…+)?\s*$"
+                else rf"\s*(?:[:=]|{DOT_LEADER})?\s*$"
             ),
             re.IGNORECASE,
         ),
@@ -420,7 +422,7 @@ _SEPARATE_LINE = re.compile(
     r"you may have\b|\+ free |down payment (?:is )?not (?:needed|required))",
     re.IGNORECASE,
 )
-_ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:[:–—-]|[.·]{2,}|…+)[ \t]*)?")
+_ROW_SEPARATOR = re.compile(rf"[ \t]*(?:(?:[:–—-]|{DOT_LEADER})[ \t]*)?")
 
 
 _START_ROW = re.compile(r"^[ \t*•]*\Z", re.MULTILINE)
@@ -620,7 +622,9 @@ def label_amount(
                 return Label("credit", "", start, end)
             if before.normal.endswith("("):
                 if not after.startswith(")") or (kind != "addon" and not match["term"]):
-                    return Label("unlabeled", "", start, end)
+                    # A buyer cannot turn a parenthesized deduction into
+                    # a charge by entering the unsigned digits again.
+                    return Label("unresolved", "", start, end)
                 end += 1
             return _fee(
                 text,

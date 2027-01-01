@@ -8,7 +8,7 @@ import re
 
 from app.domain.buyer import CostTopic
 from app.services.quote_adjustments import TERM_VALUE
-from app.services.quote_context import DOLLAR_NUMBER, OTD_ROW
+from app.services.quote_context import DOLLAR_NUMBER, OTD_ROW, ROW_PREFIX
 from app.services.quote_excerpts import DealerText
 
 _COUNT = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
@@ -194,7 +194,7 @@ _PRICE_ONLY = r"financ(?:e|ing)[ -]only (?:price|offer|quote|deal|total)"
 _LOAN_HEADING = (
     r"(?:(?:(?:our|your|the|dealer) )?(?:financ(?:ed?|ing)|loan) "
     r"(?:price|pricing|quote|offer|total)|with a loan)"
-    rf"(?= *[:=-]? *(?:{OTD_ROW}\b|\$? *{DOLLAR_NUMBER} {OTD_ROW}\b|\$ *\d))"
+    rf"(?= *[:=-]? *{ROW_PREFIX}(?:{OTD_ROW}\b|\$? *{DOLLAR_NUMBER} {OTD_ROW}\b|\$ *\d))"
 )
 _FINANCED_ONLY = re.compile(
     rf"\b(?:(?:(?:price|quote|total|offer) (?:is )?|(?:available|valid|good) )"

@@ -492,6 +492,12 @@ it("offers only missing charge rows, distinguishing matching amounts by their ex
   expect(unfiledCharges(none, [retyped])).toEqual([]);
   expect(unfiledCharges({ ...result, quote: { ...quote, charges: [] } }).map((v) => v.name))
     .toEqual(["Safety check", "Doc fee"]);
+  const indexed = "(2) Safety check . . . . . $250";
+  const table = { ...written, lines: written.lines.map((item) =>
+    item.number === 3 ? { ...item, text: indexed } : item) };
+  const numbered = { ...none, quote: { ...none.quote, source: none.quote.source.replace(text[2], indexed) },
+    check: { ...none.check, evidence: {}, evidence_locations: {}, written_lines: table } };
+  expect(unfiledCharges(numbered).map((entry) => entry.name)).toEqual(["Safety check", "Doc fee"]);
   expect(unfiledCharges({ ...result, quote: { ...quote, charges: [...quote.charges, ...more] } })).toEqual([]);
   expect(unfiledCharges({ ...result, check: { ...result.check, evidence_locations: undefined } })).toEqual([]);
   expect(unfiledCharges({ ...result, quote: { ...quote, source: "Old text" } })).toEqual([]);

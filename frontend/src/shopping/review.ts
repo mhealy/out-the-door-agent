@@ -414,7 +414,8 @@ export function unfiledCharges({ check, quote }: Reading, current = quote.charge
   }
   const options = candidates.flatMap(({ number, text, token, amount }) => {
     if (used.has(number)) return [];
-    const name = text.replace(/^\d+[.)]\s+(?=[A-Za-z])/, "").replace(token, "").replace(/^[\s.:·…=–—-]+|[\s.:·…=–—-]+$/g, "");
+    const name = text.replace(/^(?:\(\d+\)|\d+[.)])[ \t]+(?=[A-Za-z])/, "")
+      .replace(token, "").replace(/^[\s.:·…=–—-]+|[\s.:·…=–—-]+$/g, "");
     return name.length > 0 && name.length <= 120 ? [{ kind: "unknown" as const, name, amount }] : [];
   });
   // If a buyer already entered this price under a different label, the

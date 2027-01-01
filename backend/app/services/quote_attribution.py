@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from app.domain.buyer import Issue
 from app.services.quote_arithmetic import named_chat_turn
-from app.services.quote_context import OTD_LABEL, PRINTED_TOTAL
+from app.services.quote_context import DOT_LEADER, OTD_LABEL, PRINTED_TOTAL, ROW_PREFIX
 from app.services.quote_excerpts import DealerText, excerpt_at
 from app.services.quote_labels import COST_LABEL
 from app.services.quote_products import CANCELLED, LABEL
@@ -38,7 +38,7 @@ _PROPOSAL = r"(?:(?:buyer|customer)(?:'s)?|your) (?:request|offer|bid|proposal|c
 _HEADING = re.compile(
     rf"(?:here(?:'s| is| was) )?(?:(?P<past>(?:our |the |my |your )?"
     rf"(?:{_OFFER}|{_SHEET} from {_DATE})(?: (?:for|on) (?:stock )?[\w-]{{1,25}})?)|"
-    rf"(?P<buyer>{_PROPOSAL}(?: was)?|as you wrote|these are the numbers you sent (?:me|us))|"
+    rf"(?P<buyer>{_PROPOSAL}(?: was)?|requested(?=:)|as you wrote|these are the numbers you sent (?:me|us))|"
     rf"(?P<other>(?:the )?{_SELLER}(?:'s)? {_SHEET}|(?:for|on) {_OTHER}))"
     r"(?: \(for reference only\)| (?:below|for reference))?(?: *[:.-])?",
     re.IGNORECASE,
@@ -59,10 +59,10 @@ _ROW = (
     r"(?:car |unit )?price|(?:[\w-]{1,20} ){1,4}(?:fees?|charges?))"
 )
 # Printed separators do not reset ownership of a price.
-_JOIN = r"(?: (?:was|is|of|at|for|would be|comes to))? *(?:(?:[?:=-]|[.·]{2,}|…+) *)?"
+_JOIN = rf"(?: (?:was|is|of|at|for|would be|comes to))? *(?:(?:[?:=-]|{DOT_LEADER}) *)?"
 _NUMBER = r"\$? *\d[\d,]{0,11}(?:\.\d\d?)?"
 _NAMED_PRICE = (
-    rf"(?:{_ROW}(?: \(cash\))?{_JOIN}{_NUMBER}|no dealer fees\b|"
+    rf"{ROW_PREFIX}(?:{_ROW}(?: \(cash\))?{_JOIN}{_NUMBER}|no dealer fees\b|"
     rf"{_NUMBER} (?:cash |total )?{OTD_LABEL}\b)"
 )
 _PRICE = rf"(?:{_NAMED_PRICE}|(?=\$){_NUMBER})"

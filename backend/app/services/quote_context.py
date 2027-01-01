@@ -13,6 +13,11 @@ _NAMED = r"(?:zip|postal)(?:[ \t]+code)?[ \t]*[:#]?[ \t]*"
 _WORD = r"(?:-|\s+)"
 OTD_LABEL = rf"(?:out{_WORD}the{_WORD}door|o\.?t\.?d\.?|drive{_WORD}away)(?:\s+(?:total|price|amount|cost))?"
 OTD_ROW = rf"(?:total )?{OTD_LABEL}"
+# Used only to keep an adjacent restriction attached to a printed row.
+ROW_PREFIX = r"(?:(?:\([1-9]\d?\)|[1-9]\d?[.)]) )?"
+# PDFs can copy a column of dot leaders as separate glyphs. Match the
+# original run so offsets stay exact, without bridging rows or one decimal.
+DOT_LEADER = r"(?:[.·](?:[ \t]*+[.·])++|…+)"
 # A printed total can be checked against individual rows. Only the
 # buyer can confirm the costs covered by a generic purchase total.
 PRINTED_TOTAL = (

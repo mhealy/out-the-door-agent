@@ -3,6 +3,7 @@
 import re
 
 from app.domain.buyer import Issue
+from app.services.quote_context import context_positions
 from app.services.quote_excerpts import excerpt_at
 
 # A PDF can insert a space on either side of a separator or split a
@@ -44,6 +45,14 @@ def split_amounts(text: str) -> tuple[set[int], Issue | None]:
         start, end = fragment.span()
         after = text[end : end + 36].split("\n", 1)[0]
         before = text[max(0, start - 44) : start].rsplit("\n", 1)[-1]
+        # A registration ZIP can end a sentence immediately above
+        # "1. Selling price". Require the code itself to have a label.
+        if (
+            re.fullmatch(r"\d{5}\.\s*\n[ \t]*[1-9]\d?", fragment[0])
+            and re.match(r"[.)][ \t]+[A-Za-z]", after)
+            and len(before) in context_positions(before + fragment[0])
+        ):
+            continue
         if _OTHER.match(after) or (_COUNT.search(fragment[0]) and _KEYS.match(after)):
             continue
         if re.search(

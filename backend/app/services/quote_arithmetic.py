@@ -12,6 +12,7 @@ from decimal import Decimal
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
 from app.services.quote_context import (
     DOLLAR_NUMBER,
+    DOT_LEADER,
     OTD_LABEL,
     PRINTED_TOTAL,
     address_line,
@@ -24,12 +25,17 @@ from app.services.quote_headlines import headline_role
 from app.services.quote_tax import verified_tax_row
 
 _VALUE = rf"(?:\$[ \t]*)?{DOLLAR_NUMBER}"
-_SEPARATOR = r"(?:\s+[-–—]\s+|\s*(?:[:=·…]|[.·…]{2,70})\s*|\s+)"
+_SEPARATOR = rf"(?:\s+[-–—]\s+|\s*(?:{DOT_LEADER}|[:=·…]|[.·…]{{2,70}})\s*|\s+)"
 _AMOUNT = rf"(?P<sign>[-−(])?(?P<token>{_VALUE})(?P<close>\))?"
 _LEFT = re.compile(rf"{_AMOUNT}{_SEPARATOR}(?P<label>.+)")
 _RIGHT = re.compile(rf"(?P<label>.+?){_SEPARATOR}{_AMOUNT}")
 _ISOLATED = re.compile(_AMOUNT)
-_NUMBERED = re.compile(r"^([1-9]\d?)[.)]\s+(?=[A-Za-z])")
+# Parentheses can also denote a reduction. Only take "(6)" as a
+# row number when there is another amount on the same physical line.
+_NUMBERED = re.compile(
+    rf"^(?P<paren>\()?(?P<number>[1-9]\d?)(?(paren)\)|[.)])[ \t]+(?=[A-Za-z])"
+    rf"(?(paren)(?=[^\n]{{1,180}}[ \t]{_VALUE}[ \t.]*\r?$))"
+)
 _CLOCK = r"[0-2]?\d:[0-5]\d(?::[0-5]\d)?(?:[ \t]?[AP]M)?"
 _CONTACT = re.compile(
     r"(?<!\d)(?:\(?[2-9]\d{2}\)?[. -]?\d{3}[.-]\d{4}|"
@@ -61,7 +67,7 @@ _CHARGE = re.compile(
     r"\b(?:fee|fees|tax|taxes|tavt|title|registration|reg|license|plates?|tags?|filing|dmv|"
     r"doc|documentation|document|ttl|tt&l|permit|inspections?|motor vehicle excise|"
     r"(?:service|transportation|electronic submission|processing|admin) charge|"
-    r"dealer admin|surcharge|safety check|protection|wheel locks?|"
+    r"dealer admin|extra service|surcharge|safety check|protection|wheel locks?|"
     r"tire|battery|protective coating|tint|accessories|vin etch(?:ing)?|assessment|"
     r"required (?:package|protection|add ons?|products?)|dealer prep|delivery charge|freight)\b"
 )
@@ -290,7 +296,7 @@ def _speaker(line: str) -> re.Match[str] | None:
 
 
 # Keep dotted leaders ("Price .... 26,700.00") in the same cell.
-_CLAUSE = re.compile(r"(?:[,!?;]|(?<!\.)\.)[ \t]+")
+_CLAUSE = re.compile(rf"(?P<leader>{DOT_LEADER})|(?:[,!?;]|(?<!\.)\.)[ \t]+")
 _COST_DETAIL = re.compile(r"[ \t]+(?:in|for)\b", re.IGNORECASE)
 
 
@@ -306,6 +312,8 @@ def _cell_label(text: str, start: int) -> tuple[str, bool]:
     for boundary in _CLAUSE.finditer(
         text, max(left, start - 202), min(right, start + 202)
     ):
+        if boundary["leader"]:
+            continue
         if boundary.end() <= start:
             left = boundary.end()
         elif boundary.start() > start:
@@ -802,6 +810,8 @@ def non_price_positions(text: str) -> set[int]:
             note(match)
     for line in re.finditer(r"[^\n]+", text):
         body = line[0].lstrip()
+        if index := _NUMBERED.match(body):
+            positions.add(line.end() - len(body) + index.start("number"))
         stamp = _CHAT_START.match(body)
         if stamp and (speaker := _speaker(body[stamp.end() :])):
             offset = line.start() + len(line[0]) - len(body) + stamp.end()
@@ -911,7 +921,7 @@ def written_lines(quote: Quote) -> WrittenLines | None:
         if not kind:
             return None
         if index:
-            if int(index[1]) != len(rows) + 1 or (rows and not numbered):
+            if int(index["number"]) != len(rows) + 1 or (rows and not numbered):
                 return None
             numbered = True
         elif numbered and kind != "total":

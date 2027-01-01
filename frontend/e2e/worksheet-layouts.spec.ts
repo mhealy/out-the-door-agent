@@ -540,3 +540,31 @@ for (const [heading, question] of [
     await expect(message(page)).not.toHaveValue(/30,500|30500|difference|reconcile/);
   });
 }
+
+test("copy a numbered charge and confirm its printed total without retyping the sheet", async ({ page }) => {
+  const source = [
+    "Stock QT-17. Registration ZIP 85004.",
+    "(1) Selling price . . . . . 28,320",
+    "(2) Doc fee . . . . . 225",
+    "(3) Sales tax . . . . . 1,770",
+    "(4) Safety inspection . . . . . 185",
+    "(5) Total price . . . . . 30,500",
+    "No required add-ons. No dealer financing or trade-in required.",
+  ].join("\n");
+  await prepare(page, source);
+  await click(page, "Correct figures");
+  const form = dialog(page);
+  await form.getByRole("button", { name: "Add Safety inspection · $185" }).click();
+  await expect(form.getByLabel("Item 3 name")).toHaveValue("Safety inspection");
+  await expect(form.getByLabel("Item 3 type")).toHaveValue("unknown");
+  await form.getByLabel("Item 3 type").selectOption("dealer");
+  await expect(form.getByRole("region", { name: "Check the original rows" })).toContainText(source.split("\n")[5]);
+  await click(page, "I confirmed the $30,500 total");
+  await click(page, "Check my figures");
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+});

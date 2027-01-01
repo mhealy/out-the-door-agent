@@ -9,7 +9,13 @@ import re
 from app.domain.buyer import Issue
 from app.services.quote_attribution import attributed_elsewhere
 from app.services.quote_availability import IDENTIFIER, UNIT, availability_notice
-from app.services.quote_context import DOLLAR_NUMBER, OTD_LABEL, PRINTED_TOTAL
+from app.services.quote_context import (
+    DOLLAR_NUMBER,
+    OTD_LABEL,
+    OTD_ROW,
+    PRINTED_TOTAL,
+    ROW_PREFIX,
+)
 from app.services.quote_excerpts import DealerText, excerpt_at
 from app.services.quote_waivers import conditional_waivers
 
@@ -101,6 +107,7 @@ _MANAGER_REVIEW = re.compile(
     rf"(?:we|i) (?:still )?need (?:{_APPROVER} to {_REQUEST} {_PRICE_TERMS}|"
     rf"{_PERMISSION} before (?:we|i) can (?:confirm|offer) {_PRICE_TERMS})|"
     rf"{_TERMS} (?:will stand |stands? |is valid )?if {_APPROVER} (?:approves?|signs? off)|"
+    rf"{_IF_APPROVED}[:,]? {ROW_PREFIX}{OTD_ROW}|"
     rf"{_IF_APPROVED},? (?:this is |that's |(?:we|i) can (?:do|offer) )"
     rf"(?:{_PRICE_TERMS}|{_QUOTED_TOTAL}|\$ *{DOLLAR_NUMBER})|"
     # The period in "OTD. If approved, your bank..." ends the price.

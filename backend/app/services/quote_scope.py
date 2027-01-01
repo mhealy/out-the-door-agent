@@ -9,6 +9,7 @@ import re
 from app.domain.buyer import Issue
 from app.services.quote_attribution import attributed_elsewhere
 from app.services.quote_availability import IDENTIFIER, UNIT, availability_notice
+from app.services.quote_context import DOLLAR_NUMBER, OTD_LABEL, PRINTED_TOTAL
 from app.services.quote_excerpts import DealerText, excerpt_at
 from app.services.quote_waivers import conditional_waivers
 
@@ -108,6 +109,51 @@ _PENDING = re.compile(
     re.IGNORECASE,
 )
 
+# A balanced worksheet can still be an illustration or the buyer's bid.
+# Match complete statements, or an annotation immediately on a price.
+# A sample monthly payment or an unconfirmed visit says nothing about it.
+_INDICATIVE = (
+    rf"(?:(?:only|just) )?(?:an? )?(?:"
+    rf"(?:example|sample|hypothetical)(?: {_TERMS})?|"
+    r"illustration|illustrative|for illustrat(?:ion|ive purposes))"
+    r"(?: only)?"
+)
+_NOT_OFFERED = re.compile(
+    rf"\b(?:(?:(?:(?:this|that|it|these|those|{_PRICE_TERMS}) "
+    rf"(?:is|are)|(?:that|it)'s) )?"
+    rf"(?:{_INDICATIVE}|your (?:suggested|proposed|requested) {_TERMS}|"
+    rf"the {_TERMS} you (?:suggested|proposed|requested))|"
+    rf"(?:(?:this|that|it|these|those|{_PRICE_TERMS}) (?:is|are) )?not confirmed|"
+    rf"(?:(?:this|that|it|these|those|{_PRICE_TERMS}) (?:isn't|aren't)|not) "
+    rf"(?:(?:our|my|the|a|an) )?(?:(?:actual|firm|real|final) )?{_TERMS}(?: to sell)?|"
+    rf"(?:we|i) {_NOT_YET}confirmed {_PRICE_TERMS}|{_PRICE_TERMS} {_NOT_YET}been confirmed)\b",
+    re.IGNORECASE,
+)
+_PRICE_EDGE = re.compile(
+    rf"\b(?:{OTD_LABEL}|{PRINTED_TOTAL}|selling price|sale price) *(?:[?:=]|is)? *"
+    rf"\$? *{DOLLAR_NUMBER} *(?:[-(\[] *)?$",
+    re.IGNORECASE,
+)
+
+
+def _not_offered(source: DealerText) -> re.Match[str] | None:
+    for match in _NOT_OFFERED.finditer(source.normal):
+        start, end = match.span()
+        attached = _PRICE_EDGE.search(source.normal[max(0, start - 120) : start])
+        if not attached and not source.at_clause_start(start):
+            continue
+        after = source.normal[end : end + 2]
+        # A lone word can be a domain label in a dealer signature.
+        # Require a full statement, a form heading or a price annotation.
+        if not attached and " " not in match[0] and not after.startswith(":"):
+            continue
+        if source.at_clause_end(end) or after.startswith(":"):
+            return match
+        if attached and after.startswith((")", "]")):
+            return match
+    return None
+
+
 # Currency codes are sometimes stock references. Require monetary context.
 _CODE = r"(?:CAD|EUR|GBP|MXN|AUD|NZD|JPY|CNY|INR|CHF|HKD)"
 _CURRENCY = re.compile(
@@ -168,6 +214,7 @@ def scope_issues(source: DealerText, answered: int | None = None) -> list[Issue]
     unavailable = availability_notice(source)
     disputed = (
         unavailable
+        or _not_offered(source)
         or _refusal(source.normal)
         or _MANAGER_REVIEW.search(source.normal)
         or next(
@@ -193,6 +240,8 @@ def scope_issues(source: DealerText, answered: int | None = None) -> list[Issue]
         request = "Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?"
         if unavailable:
             detail = "This vehicle may have gone to another buyer or be on hold. Confirm availability before using this price."
+        elif disputed.re is _NOT_OFFERED:
+            detail = "These figures may be an example or an unconfirmed price. Get the dealer’s actual offer in writing."
         elif disputed.re is _MANAGER_REVIEW:
             detail = "The price may still need approval. Get the approved offer in writing before comparing."
             request = "Once the price is approved, could you confirm availability and send the itemized out-the-door quote?"

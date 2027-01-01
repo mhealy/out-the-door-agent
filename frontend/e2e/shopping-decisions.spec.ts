@@ -1986,3 +1986,152 @@ for (const kind of ["stop", "pause"] as const)
     await open(page, "East").click();
     await expect(page.getByRole("button", { name: "Review request" })).toBeVisible();
   });
+
+test("an unreachable status endpoint holds saved prices before checking mail and survives a lost pairing", async ({ page }) => {
+  await twoReviewedOffers(page);
+  const status = { address: "buyer@inbox.example", phase: "active", send_enabled: true, receipts: [], closed: [], pinned: [] };
+  const calls: string[] = [];
+  let problem = "";
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/shopping/*", async (route) => {
+    const op = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    calls.push(op);
+    if (op === "capabilities") return route.fulfill({ json: { enabled: true } });
+    if (op === "status" && problem === "offline") {
+      await wait;
+      return route.fulfill({ status: 503, body: "private provider details" });
+    }
+    if (op === "status" && problem === "reset") {
+      return route.fulfill({ status: 409, json: { detail: "pairing_missing" } });
+    }
+    if (op === "connect" || op === "status") return route.fulfill({ json: status });
+    if (op === "check" && problem === "sign-in") {
+      return route.fulfill({ status: 502, json: { detail: "mail_sign_in" } });
+    }
+    if (op === "check") {
+      return route.fulfill({ json: { cursor: { validity: 8, uid: 59 }, more: false, messages: [] } });
+    }
+    throw new Error("Unexpected operation " + op);
+  });
+  const modal = dialog(page);
+  const key = modal.getByLabel("Private inbox key", { exact: true });
+  const fake = "fictional-very-long-local-inbox-key";
+  const summary = page.locator(".mail-comparison");
+  const account = page.getByRole("region", { name: "Shopping account" });
+  const held = page.getByRole("region", { name: "Saved prices on hold" });
+  await click(page, "Connect mailbox");
+  await key.fill(fake);
+  await modal.getByRole("checkbox").check();
+  await click(page, "Pair mailbox");
+  await click(page, "Check mail");
+  await expect(summary).toContainText("$32,400");
+  problem = "offline";
+  await click(page, "Check mail");
+  try {
+    await expect.poll(() => calls.filter((op) => op === "status").length).toBe(2);
+    await expect(summary).not.toContainText("$32,400", { timeout: 3500 });
+    await expect(summary).toContainText("on hold");
+  } finally { release(); }
+  await expect(account).toContainText("Inbox only");
+  await expect(account).toContainText("spam");
+  await expect(held).toContainText("private server");
+  await expect(held).toContainText("Saved total $32,400");
+  await expect(held).toContainText("Saved total $33,400");
+  await expect(page.locator("body")).not.toContainText("private provider");
+  await expect(page.getByRole("button", { name: "Review request" })).toHaveCount(0);
+  await page.reload();
+  await expect(held).toContainText("private server");
+  await expect(summary).not.toContainText("$32,400");
+  await expectAccessible(page);
+
+  problem = "reset";
+  await account.getByRole("button", { name: "Unlock inbox" }).click();
+  await key.fill(fake);
+  const unlock = modal.getByRole("button", { name: "Unlock inbox" });
+  await unlock.click();
+  await expect(modal).toContainText("original server database");
+  await expect(modal).not.toContainText("different purchase");
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await expect(held).toContainText("original server database");
+  await page.reload();
+  await expect(held).toContainText("original server database");
+  expect(calls.filter((op) => op === "connect")).toHaveLength(1);
+  expect(calls.filter((op) => op === "check")).toHaveLength(1);
+  problem = "sign-in";
+  await account.getByRole("button", { name: "Unlock inbox" }).click();
+  await key.fill(fake);
+  await unlock.click();
+  await expect(modal).toHaveCount(0);
+  await expect(summary).not.toContainText("$32,400");
+  await click(page, "Retry mail check");
+  await expect(held).toContainText("refused sign-in");
+  await expect(held).toContainText("$32,400");
+  await expect(summary).not.toContainText("$32,400");
+  problem = "";
+  await click(page, "Retry mail check");
+  await expect(summary).toContainText("$32,400");
+  await expect(held).toHaveCount(0);
+  expect(calls.filter((op) => op === "check")).toHaveLength(3);
+  expect(calls).not.toContain("approve");
+});
+
+test("a blocked preview preserves edits, requires a fresh check and holds a refused approval across reload", async ({ page }) => {
+  await start(page);
+  await add(page, "Willow", "2027 Alder", "QT-343");
+  const status = { address: "buyer@inbox.example", phase: "active", send_enabled: true, receipts: [], closed: [], pinned: [] };
+  const calls: string[] = [];
+  let listing = "";
+  const ticket = { id: "8a19d2e8-f359-43c2-97d2-1aa6ad1b83d6", message_id: "<123@shopping.example>", expires_at: Math.floor(Date.now() / 1000) + 600 };
+  await page.route("**/api/shopping/*", async (route) => {
+    const op = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    calls.push(op);
+    if (op === "capabilities") return route.fulfill({ json: { enabled: true } });
+    if (op === "connect" || op === "status") return route.fulfill({ json: status });
+    if (op === "check") return route.fulfill({ json: { cursor: { validity: 8, uid: 4 }, more: false, messages: [] } });
+    if (op === "prepare") {
+      if (!listing) {
+        listing = route.request().postDataJSON().listing_id;
+        return route.fulfill({ status: 409, json: { detail: "check_mail" } });
+      }
+      return route.fulfill({ json: ticket });
+    }
+    if (op === "approve") return route.fulfill({ status: 502, json: { detail: "mail_sign_in" } });
+    if (op === "receipt") return route.fulfill({ json: {
+      ...ticket, listing_id: listing, status: "discarded", updated_at: 1_798_760_018,
+    } });
+    throw new Error("Unexpected operation " + op);
+  });
+  await click(page, "Connect mailbox");
+  const modal = dialog(page);
+  const key = modal.getByLabel("Private inbox key");
+  await key.fill("fictional-very-long-local-inbox-key");
+  await modal.getByRole("checkbox").check();
+  await click(page, "Pair mailbox");
+  await click(page, "Check mail");
+  await click(page, "Review request");
+  const edited = "Please include delivery to my ZIP in the itemized price.";
+  await message(page).fill(edited);
+  await click(page, "Check before sending");
+  await expect(modal).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).toContainText("on hold");
+  await expect(page.getByRole("button", { name: /Review saved draft|Review request/ })).toHaveCount(0);
+  await click(page, "Check next batch");
+  await expect(open(page, "Willow")).toContainText("Draft saved");
+  await expect(page.getByRole("region", { name: "First request" })).toContainText(edited);
+  await click(page, "Review request");
+  await expect(message(page)).toHaveValue(edited);
+  await click(page, "Check before sending");
+  await expect(modal.getByRole("checkbox")).not.toBeChecked();
+  await modal.getByRole("checkbox").check();
+  await click(page, "Approve and send");
+  await expect(modal).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("cancelled the last approval before submission");
+  const held = page.getByRole("region", { name: "Saved prices on hold" });
+  await expect(held).toContainText("refused sign-in");
+  await page.reload();
+  await expect(held).toContainText("refused sign-in");
+  await expect(page.getByRole("button", { name: "Review request" })).toHaveCount(0);
+  expect(calls.filter((op) => op === "approve")).toHaveLength(1);
+  expect(calls.filter((op) => op === "receipt")).toHaveLength(1);
+});

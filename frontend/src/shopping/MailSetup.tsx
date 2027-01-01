@@ -43,7 +43,7 @@ export function MailSetup({ unavailable, allowed, retry }: {
         <section>
           <h3>1. Use a separate account</h3>
           <p>Choose a new mailbox for one purchase. Avoid aliases or forwarding from personal mail.
-            Look for IMAP with implicit TLS, usually port 993, and a revocable app password.
+            Look for IMAP with implicit TLS, usually port 993, and a revocable app password using printable ASCII characters.
             OAuth-only accounts aren’t supported yet.</p>
         </section>
         <section>

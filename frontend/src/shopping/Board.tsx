@@ -24,10 +24,10 @@ import {
   pause, pending, reopenHeld, resume, stop, unresolved,
 } from "./workflow";
 import { AddDealer, AddReply, batchText, Connect, HeldMail } from "./Contacts";
-import { type Command, type PrivateMailbox, type Save, checkBatches, MailError, maxBatches, withControls } from "./connector";
+import { type Command, type PrivateMailbox, type Save, failedCheck, MailError, maxBatches, refreshMailbox, withControls } from "./connector";
 import { Shortlist } from "./ContactList";
 import { AddressEdit } from "./AddressEdit";
-import { PriceNotices } from "./PriceNotices";
+import { PriceNotices, SavedTerms } from "./PriceNotices";
 import { Conversation } from "./Conversation";
 import type { FileBatch } from "./documents";
 import { useMailTask } from "./tasks";
@@ -75,7 +75,8 @@ function ComparisonLink({ plan, summary, loading, retry, children }: {
   const { best, ranked, gap } = summary;
   return <div className="mail-comparison">
     <div><span className="mail-eyebrow"><Columns3 size={15}/>Cash comparison</span>
-      {retry ? <>
+      {uncheckedMail(mailbox(plan)) ? <p>No current cash offers. Prices are on hold until the mail check finishes.</p>
+        : retry ? <>
         <p>Couldn’t check the saved prices.</p>
         <button className="text-btn" onClick={retry}>Retry comparison</button>
       </> : best ? <>
@@ -89,6 +90,28 @@ function ComparisonLink({ plan, summary, loading, retry, children }: {
     {children}
     <Link className="text-btn" to={"/compare?plan=" + plan.id}>Compare offers <ArrowRight/></Link>
   </div>;
+}
+
+function CheckHold({ plan, locked, busy }: { plan: Plan; locked: boolean; busy: boolean }) {
+  const box = mailbox(plan);
+  if (!uncheckedMail(box)) return null;
+  if (box.mode === "copy") return <p className="mail-warning">
+    This backup was made before all mail was checked. Finish checking in the original browser.
+  </p>;
+  if (!box.checkIssue) return <p className="mail-warning">
+    {(locked ? "Unlock and check " : "Check ") + (box.more ? "the rest of your mail" : "your mailbox") +
+      " before relying on prices or sending a message."}
+  </p>;
+  const saved = plan.listings.filter((car) => car.offer.quote?.claimed_otd != null)
+    .map((car) => <SavedTerms key={car.offer.id} car={car}/>);
+  return <section aria-label="Saved prices on hold" className="mail-warning mail-check-hold stack">
+    <div role="status">
+      <b>{busy ? "Checking mail…" : box.checkIssue === "mailbox_changed" ? "Inbox reset" : "Inbox unavailable"} · Prices on hold</b>
+      {!busy && <p>{new MailError(box.checkIssue).message}</p>}
+    </div>
+    <p>Saved prices may have changed. Finish checking mail before comparing or contacting dealers.</p>
+    {saved.length <= 2 ? saved : <details><summary>View {saved.length} saved totals</summary>{saved}</details>}
+  </section>;
 }
 
 function MissingText({ plan, affected, addText, disabled }: Pick<Props, "plan" | "affected" | "addText"> & { disabled: boolean }) {
@@ -145,7 +168,6 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const api = connection?.api;
   const locked = connected && !api;
   const [notice, reportNotice] = useState("");
-  const [rescan, setRescan] = useState(false);
   const [unsynced, setUnsynced] = useState(false);
   const checking = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<{ page: number; stopping?: boolean }>();
@@ -171,11 +193,16 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
   const common = { plan, save, close };
 
   async function unlock(client: PrivateMailbox, candidate: Plan) {
-    const current = await client.syncStops(candidate, connected ? await client.status() : await client.connect());
-    const updated = withControls(candidate, current);
-    await save(updated);
-    setUnsynced(false);
-    setConnection({ api: client, canSend: current.send_enabled });
+    try {
+      const current = await client.syncStops(candidate, connected ? await client.status() : await client.connect());
+      await save(withControls(candidate, current));
+      setUnsynced(false);
+      setConnection({ api: client, canSend: current.send_enabled });
+    } catch (error) {
+      const held = failedCheck(plan, error);
+      if (held !== plan) await save(held);
+      throw error;
+    }
     if (panel !== "held") reportNotice("Mailbox unlocked on this page. Choose Check mail to read replies.");
   }
 
@@ -222,24 +249,16 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       checking.current = controller;
       reportNotice("");
       try {
-        const status = await api.syncStops(plan, await api.status());
-        if (controller.signal.aborted) return;
-        setConnection({ api, canSend: status.send_enabled });
-        let page = 0;
-        const result = await checkBatches(withControls(plan, status), {
-          signal: controller.signal, restart: rescan, save: saveIncoming,
-          read: (current, restart) => {
-            setProgress({ page: ++page });
-            return api.check(current, restart);
-          },
-          progress: () => setRescan(false),
+        const result = await refreshMailbox(plan, {
+          api, signal: controller.signal, save: saveIncoming,
+          access: (status) => setConnection({ api, canSend: status.send_enabled }),
+          progress: (page) => setProgress({ page }),
         });
         const counts = batchText(result, "No new mail. Only the Inbox was checked. Look in spam and other folders for missing replies.");
         reportNotice(result.more
           ? (result.added + result.held + result.duplicates ? counts + ". " : "") + "More mail to check."
           : counts);
       } catch (error) {
-        if (error instanceof MailError && error.code === "mailbox_changed") setRescan(true);
         if (error instanceof MailError && error.code === "owner_required") lock();
         throw error;
       } finally {
@@ -266,13 +285,15 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
           <p>{practice ? "Practice · No real email" : connected ? locked ? "Mailbox locked" : connection?.canSend ?
             "Connected · Approval required" : "Connected · Read only" : box.mode === "copy" ? "Restored mail history" :
               "Saved emails & drafts"} · ZIP {box.zip}</p>
-          {box.checkedAt && <p>Last check {dateTimeText(box.checkedAt)}</p>}
+          {box.checkedAt && <p>Last completed check {dateTimeText(box.checkedAt)}</p>}
+          {connected && <p>Inbox only · Look in spam and other folders for missing replies.</p>}
         </div>
       </div>
       <div className="button-line">
         {connected && api && <>
           <button className="btn primary" disabled={busy} onClick={checkMail}><RefreshCw size={16}/>
-            {rescan ? "Recheck from start" : box.more ? "Check next batch" : "Check mail"}</button>
+            {box.checkIssue === "mailbox_changed" ? "Recheck from start" :
+              box.checkIssue ? "Retry mail check" : box.more ? "Check next batch" : "Check mail"}</button>
           <button className="text-btn" disabled={busy} onClick={lock}><LockKeyhole/>Lock</button>
         </>}
         {(locked || box.mode === "manual" && box.phase !== "stopped") &&
@@ -290,11 +311,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     </p>}
     {box.phase === "paused" && <p className="mail-warning">Outreach is paused for all dealers. You can still review incoming mail.</p>}
     {unsynced && <Alert>Mail saved. A contact stop is saved only in this browser. Unlock to retry syncing it to the server.</Alert>}
-    {uncheckedMail(box) && <p className="mail-warning">
-      {box.mode === "copy" ? "This backup was made before all mail was checked. Finish checking in the original browser."
-        : (locked ? "Unlock and check " : "Check ") + (box.more ? "the rest of your mail" : "your mailbox") +
-          " before relying on prices or sending a message."}
-    </p>}
+    <CheckHold plan={plan} locked={locked} busy={!!checking.current}/>
     <MailSpace box={box} busy={busy} open={() => present("space")}/>
     {held.length > 0 && <div className="mail-warning mail-hold">
       <span><CircleAlert size={17}/> {held.length === 1 ? "One message needs a closer look." : held.length + " messages need a closer look."}</span>
@@ -302,7 +319,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     </div>}
     {plan.listings.filter((car) => !threads.some((t) => matchingCar(plan, t) === car)).map((car) =>
       <PriceNotices key={car.offer.id + plan.revision} plan={plan} car={car} save={save} disabled={busy}/>)}
-    {!!error && !panel && <Alert>{error}</Alert>}
+    {!!error && !panel && (!box.checkIssue || error !== new MailError(box.checkIssue).message) && <Alert>{error}</Alert>}
     {busy && !panel && (progress ? <div className="button-line">
       <span role="status" className="hint">{progress.stopping ? "Finishing this batch…" :
         "Checking mail · Batch " + progress.page + " of up to " + maxBatches}</span>

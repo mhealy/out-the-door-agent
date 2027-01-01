@@ -85,10 +85,17 @@ const threadSchema = z.object({
   messages: z.array(incomingSchema).max(replyLimit), outgoing: z.array(outgoing).max(40),
 });
 const marker = z.string().regex(/^[a-f0-9]{64}$/);
+// Only diagnoses from the local allow-list may enter storage. An incomplete
+// check also sets "more", which older readers already use to hold prices.
+export const checkIssue = z.enum([
+  "network", "malformed", "disabled", "owner_required", "address_mismatch", "purchase_mismatch", "pairing_missing",
+  "mailbox_changed", "mail_sign_in", "mail_folder", "mail_host", "mail_port", "mail_certificate", "mail_tls", "mail_unavailable",
+]);
 export const shoppingSchema = z.object({
   mode: z.enum(["manual", "connected", "practice", "copy"]),
   address: addressSchema, zip: z.string().regex(/^\d{5}$/),
   phase: z.enum(["active", "paused", "stopped"]),
+  checkIssue: checkIssue.optional(),
   cursor: cursorSchema.optional(), more: z.boolean().optional(), checkedAt: z.iso.datetime().optional(),
   threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(heldLimit),
   cleared: z.object({
@@ -97,6 +104,7 @@ export const shoppingSchema = z.object({
     })).min(1).max(clearedLimit),
   }).optional(),
 }).refine((box) => {
+  if (box.checkIssue && (!box.more || (box.mode !== "connected" && box.mode !== "copy"))) return false;
   const contacts = new Set([box.address.toLowerCase()]);
   const ids = new Set<string>();
   const keys = new Set<string>();

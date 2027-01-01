@@ -147,7 +147,7 @@ export function backup(original: Plan) {
     plan.scenarios.some((scenario) => scenario.pairId);
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
-  const checks = plan.shopping?.cleared || plan.contactLimits || plan.outreach || items.some((item) => item.noOutreach) ||
+  const checks = plan.shopping?.checkIssue || plan.shopping?.cleared || plan.contactLimits || plan.outreach || items.some((item) => item.noOutreach) ||
     plan.shopping?.threads.some((t) => t.readOnly || t.garageCount) || plan.scenarios.some((s) => s.priceFrom) ||
     items.some((row) => row.needsNewQuote || row.dealerOption?.needsNewQuote) ||
     plan.shopping?.held.some(({ message }) => message.incomplete || message.priceChecks?.length || message.contactPause) ||

@@ -5,7 +5,7 @@ import { Download, Edit3, FileCheck2, MailCheck, Send, ShieldCheck } from "lucid
 import { download } from "../garage/library";
 import type { Plan } from "../garage/model";
 import { Alert, CopyButton, Modal } from "../garage/ui";
-import type { Preview, PrivateMailbox, Save } from "./connector";
+import { failedCheck, type Preview, type PrivateMailbox, type Save } from "./connector";
 import { replyBody } from "./review";
 import { simulate } from "./practice";
 import type { Draft, Thread } from "./schema";
@@ -203,8 +203,16 @@ export function Composer({ plan, thread, question, save, api, canSend, close, no
           finish(await save(simulate(plan, id, draft)), "Simulated send · A new practice reply arrived.", true);
         })}><Send/>Simulate send</button> : api && canSend ?
           <button className="btn primary" disabled={unavailable} onClick={() => void run(async () => {
-            written();
-            setPreview(await api.prepare(plan, id, draft));
+            const edited = written();
+            try {
+              setPreview(await api.prepare(plan, id, draft));
+            } catch (error) {
+              // Another session may have invalidated this check. Keep the
+              // buyer's edits but never leave a stale proposal open.
+              const held = failedCheck(edited, error);
+              if (held === edited) throw error;
+              finish(await save(held), "Draft saved. Check mail before preparing a new approval.");
+            }
           })}><FileCheck2/>Check before sending</button> :
           <button className="btn primary" disabled={disabled || empty} onClick={() => void run(async () => {
             written(); setRecord(true);

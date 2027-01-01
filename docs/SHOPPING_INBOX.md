@@ -145,7 +145,7 @@ Use a current browser on HTTPS or localhost. Plain HTTP over a local network may
 
 This option is for **one trusted owner on one private installation**. Set up a separate email account used only for one car purchase. An alias on a personal account is unsuitable. **Check mail** can read the entire Inbox, including unrelated messages and password resets. Avoid forwarding personal mail to it.
 
-The provider must support IMAP over implicit TLS with password authentication. Optional sending uses SMTP over implicit TLS with the same account. The SMTP greeting uses a fixed address literal (`[127.0.0.1]`) to avoid disclosing your device name. Your provider can still see your network address and account. The login name must be the full email address. Prefer a revocable app-specific password. OAuth-only providers, STARTTLS-only services, shared mailboxes and different SMTP credentials are unsupported. Never enter your mail password or OpenAI key into the inbox form.
+The provider must support IMAP over implicit TLS with password authentication. Optional sending uses SMTP over implicit TLS with the same account. The SMTP greeting uses a fixed address literal (`[127.0.0.1]`) to avoid disclosing your device name. Your provider can still see your network address and account. The login name must be the full email address. Use a revocable app-specific password with printable ASCII characters. The offline settings check flags unsupported characters. OAuth-only providers, STARTTLS-only services, shared mailboxes and different SMTP credentials are unsupported. Never enter your mail password or OpenAI key into the inbox form.
 
 ### Server settings
 
@@ -203,9 +203,25 @@ Look for `read-only` on a first install. With optional SMTP configured, the mode
 
 **Lock** discards the page's access to the connection. Leaving the page also requires a new unlock. Local saved mail remains visible in this browser. To revoke provider access, disable the connector, restart the backend and revoke its app password at the provider. Rotate the separate access key if exposed.
 
+## When a check cannot finish
+
+| What you see | Next step |
+| --- | --- |
+| Inbox unavailable | Check the private app server and provider settings. Choose **Retry mail check** after correcting the problem. Saved totals are reference copies. Prices and outreach stay on hold through a reload, unlock or backup until the check completes. |
+| Sign-in refused | Verify the full mailbox address, IMAP access and app password with the provider. The app cannot tell which account policy caused the refusal. |
+| Inbox access denied | The provider accepted sign-in. Verify read access to the Inbox. Check spam and other folders yourself. |
+| Server name, port or secure connection problem | Check the provider’s IMAP hostname, implicit TLS port and certificate. Do not bypass certificate validation or switch to plaintext. |
+| Inbox reset | **Recheck from start** reads the updated index. Keep the saved copies while reviewing any repeated messages. |
+| No server pairing record | The server cannot find this mailbox in its database. Stop and check the configured database path or Compose volume. Recover the original server database with its receipts and stops. Do not pair a fresh purchase to bypass missing delivery history. |
+| Paired with a different purchase | Open the original purchase in **My garage** on its original device. Restoring a backup creates a separate copy. |
+
+The last completed check is when the app reached the end of the Inbox. A partial page or a failed service check cannot confirm that a price is still current. A successful check resumes at the last saved position. Review any outstanding replies before comparing.
+
+If the original database is lost, preserve a private backup of the browser purchase. Verify prior deliveries, outstanding replies and stop requests directly before any further contact. The server cannot reconstruct the original limits from a browser export. Continue with saved evidence and avoid repeat outreach.
+
 ## What approving does
 
-Inspect **From**, **To**, car, subject and message. Choose **Check before sending**, review the exact proposal, check the confirmation and choose **Approve and send** once. The submission has one recipient and no attachments or copies. A changed draft needs a new approval. A preview lasts up to ten minutes and ends at midnight UTC if that comes first. The comparison day can change which offers are current. Reopen any drafts still under review when that happens. New mail detected at approval requires another check. A reply can still arrive between that check and SMTP acceptance.
+Inspect **From**, **To**, car, subject and message. Choose **Check before sending**, review the exact proposal, check the confirmation and choose **Approve and send** once. The submission has one recipient and no attachments or copies. A changed draft needs a new approval. A preview lasts up to ten minutes and ends at midnight UTC if that comes first. The comparison day can change which offers are current. Reopen any drafts still under review when that happens. A failed provider check or new mail detected at approval cancels pending previews. Complete a new check and review a new preview before approving. If a preview could not be prepared because mail needs checking, your draft stays in this browser. A reply can still arrive between that check and SMTP acceptance.
 
 A server contact is pinned to a listing and a dealer address when a preview is prepared or a stop is recorded. The inbox allows up to three messages per dealer and one per reply or initial request. Messages you record with **I sent it myself** count toward that limit. Leave room for a final question. There are no autonomous sends or retries. The connector cannot control messages you send outside the app.
 

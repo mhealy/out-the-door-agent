@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Plan } from "../garage/model";
 import { apiBase } from "../garage/transport";
 import type { FileBatch } from "./documents";
-import { addressSchema, controlText, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
+import { addressSchema, checkIssue, controlText, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
 import {
   alreadyAsked, capture, changeBox, getThread, latest, logOutgoing, mailbox, now, pending, recordDraft, unresolved, updateReceipt,
 } from "./workflow";
@@ -50,10 +50,13 @@ export type PrivateMailbox = ReturnType<typeof privateMailbox>;
 export type Preview = Awaited<ReturnType<PrivateMailbox["prepare"]>>;
 
 const errors: Record<string, string> = {
+  malformed: "Couldn’t verify the mailbox response. Check the private server and retry the mail check.",
+  network: "Couldn’t verify the connection to your private server. Check that it’s running and try again.",
   disabled: "Dedicated mail is off on this server. You can still use saved emails.",
   owner_required: "Check the private mailbox key for this installation.",
   address_mismatch: "Use the dedicated address configured on this server.",
   invalid_mail: "Check the mailbox address, subject and plain text.",
+  pairing_missing: "The server has no pairing record for this mailbox. Restore the original server database to recover stops and send history.",
   purchase_mismatch: "This mailbox is paired with a different purchase. Open the original in My garage.",
   contact_changed: "A contact changed or is closed. Check the original dealer address and car.",
   contact_limit: "This mailbox has reached its contact limit.",
@@ -61,6 +64,12 @@ const errors: Record<string, string> = {
   stopped: "Outreach has ended for this purchase.",
   original_unavailable: "Couldn’t verify the original email. Check it in your mailbox or choose a saved copy.",
   mailbox_changed: "The provider reset the inbox index. Recheck this inbox from the beginning.",
+  mail_sign_in: "The provider refused sign-in. Check that IMAP is enabled and the dedicated account accepts an app password.",
+  mail_folder: "The provider denied read access to the Inbox. Check folder permissions for this account.",
+  mail_host: "Couldn’t find the mail server name. Check the IMAP hostname and network.",
+  mail_port: "The server refused the connection. Check the IMAP port for implicit TLS, usually 993.",
+  mail_tls: "Couldn’t establish secure IMAP. Use the provider’s implicit TLS port. STARTTLS is unsupported.",
+  mail_certificate: "Couldn’t verify the mail server certificate. Check the hostname and certificate with your provider.",
   mail_unavailable: "The mail service couldn’t be reached. Check the mailbox settings and connection.",
   check_mail: "New or unchecked mail may affect this conversation. Check mail before preparing another message.",
   submission_disabled: "This installation allows reading only. You can still save an unsent draft.",
@@ -73,6 +82,16 @@ export class MailError extends Error {
   constructor(public code: string) {
     super(Object.hasOwn(errors, code) ? errors[code] : "Couldn’t verify the mailbox connection. Check your settings and try again.");
   }
+}
+
+export function failedCheck(plan: Plan, error: unknown) {
+  if (!(error instanceof MailError)) return plan;
+  const box = mailbox(plan);
+  if (box.mode !== "connected") return plan;
+  if (error.code === "check_mail") return changeBox(plan, { more: true });
+  const issue = checkIssue.safeParse(error.code).data;
+  if (!issue || box.checkIssue === issue) return plan;
+  return changeBox(plan, { more: true, checkIssue: issue });
 }
 
 export function mailAllowed() {
@@ -94,15 +113,16 @@ export async function hasConnector() {
 export function withControls(plan: Plan, current: MailStatus) {
   const box = mailbox(plan);
   if (box.address !== current.address || box.mode !== "connected") throw new MailError("address_mismatch");
-  return changeBox(plan, {
-    phase: box.phase === "stopped" || current.phase === "stopped" ? "stopped" :
-      box.phase === "paused" ? "paused" : current.phase,
-    threads: box.threads.map((thread) => {
-      const closed = thread.closed || current.closed.includes(thread.listingId);
-      if (!closed && current.phase !== "stopped") return thread;
-      return { ...thread, closed, draft: undefined, previousDraft: undefined };
-    }),
+  const phase = box.phase === "stopped" || current.phase === "stopped" ? "stopped" :
+    box.phase === "paused" ? "paused" : current.phase;
+  const threads = box.threads.map((thread) => {
+    const closed = thread.closed || current.closed.includes(thread.listingId);
+    if (!closed && phase !== "stopped") return thread;
+    if (closed === thread.closed && !thread.draft && !thread.previousDraft) return thread;
+    return { ...thread, closed, draft: undefined, previousDraft: undefined };
   });
+  return phase === box.phase && threads.every((thread, i) => thread === box.threads[i])
+    ? plan : changeBox(plan, { phase, threads });
 }
 
 // The key lives in this closure for the open page only. Never put it in
@@ -204,7 +224,10 @@ export function privateMailbox(original: Plan, key: string) {
       throw new MailError("malformed");
     }
     const batch = capture(plan, incoming);
-    return { ...batch, files, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
+    return { ...batch, files, plan: changeBox(batch.plan, {
+      cursor: result.cursor, more: result.more, checkIssue: undefined,
+      checkedAt: result.more ? mailbox(plan).checkedAt : now(),
+    }) };
   }
 
   async function readHeld(plan: Plan, source: string) {
@@ -300,12 +323,11 @@ export function privateMailbox(original: Plan, key: string) {
       // A stale approval can mean the provider was never contacted, or a
       // previous request already succeeded. Only cancel a verified preview.
       // Network loss stays held until the buyer asks to refresh the receipt.
-      if (error instanceof MailError &&
-        ["check_mail", "mail_unavailable", "stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code)) {
-        const current = await reconcile(claimed, listing).catch(() => null);
-        if (current) {
-          const check = error.code === "check_mail" || error.code === "mail_unavailable";
-          return save(check ? changeBox(current, { more: true }) : current);
+      if (error instanceof MailError && error.code !== "network") {
+        const held = failedCheck(claimed, error);
+        if (held !== claimed || ["stale_preview", "submission_disabled", "paused", "stopped"].includes(error.code)) {
+          const current = await reconcile(held, listing).catch(() => null);
+          return save(current ?? updateReceipt(held, preview.id, "unknown"));
         }
       }
     }
@@ -341,12 +363,55 @@ export function privateMailbox(original: Plan, key: string) {
 
 export const maxBatches = 5;
 
-export async function checkBatches(plan: Plan, { read, restart, save, progress, signal }: {
-  read: PrivateMailbox["check"];
-  restart: boolean;
+type CheckOptions = {
   save: (next: Plan, files?: FileBatch, previous?: Plan) => Promise<Plan>;
   progress: (pages: number) => void;
   signal: AbortSignal;
+};
+
+// Place the price hold before *any* requests, even a server status check.
+// A retry must resume at the last complete page persisted on this device.
+export async function refreshMailbox(plan: Plan, { api, save, progress, signal, access }: CheckOptions & {
+  api: PrivateMailbox;
+  access: (status: MailStatus) => void;
+}) {
+  let current = plan;
+  let page = 0;
+  async function rememberControls(status: MailStatus) {
+    const next = withControls(current, status);
+    // These stops are already on the server. Save them before the next
+    // request, even if it fails with exactly the same error as last time.
+    if (next !== current) current = await save(next, undefined, next);
+  }
+  try {
+    return await checkBatches(plan, {
+      signal, restart: mailbox(plan).checkIssue === "mailbox_changed",
+      async begin() {
+        const initial = await api.status();
+        await rememberControls(initial);
+        const status = await api.syncStops(current, initial);
+        if (status !== initial) await rememberControls(status);
+        access(status);
+        return current;
+      },
+      save: async (...args) => (current = await save(...args)),
+      read: (next, restart) => {
+        progress(++page);
+        return api.check(next, restart);
+      },
+    });
+  } catch (error) {
+    const held = failedCheck(current, error);
+    if (held !== current) await save(held);
+    throw error;
+  }
+}
+
+export async function checkBatches(plan: Plan, { read, begin, restart, save, progress, signal }: Omit<CheckOptions, "progress"> & {
+  read: PrivateMailbox["check"];
+  restart: boolean;
+  begin?: () => Promise<Plan>;
+  progress?: (pages: number) => void;
 }) {
   // Persist an unfinished check *before* reading. If a tab is closed, the
   // last durable cursor survives and prices stay on hold until caught up.
@@ -354,6 +419,7 @@ export async function checkBatches(plan: Plan, { read, restart, save, progress, 
   if (!signal.aborted && box.cursor && !box.more) {
     plan = await save(changeBox(plan, { more: true }));
   }
+  if (begin && !signal.aborted) plan = await begin();
   const counts = { added: 0, duplicates: 0, held: 0, pages: 0 };
   while (!signal.aborted && counts.pages < maxBatches) {
     const batch = await read(plan, restart && !counts.pages);
@@ -363,7 +429,8 @@ export async function checkBatches(plan: Plan, { read, restart, save, progress, 
     counts.added += batch.added;
     counts.held += batch.held;
     counts.duplicates += batch.duplicates;
-    progress(++counts.pages);
+    counts.pages++;
+    progress?.(counts.pages);
     if (!mailbox(plan).more) break;
   }
   return { ...counts, more: !!mailbox(plan).more };

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { blankListing, blankPlan, planSchema, type Plan } from "../garage/model";
 import { backup, readBackup } from "../garage/library";
 import { clearAside } from "./mailSpace";
-import { checkBatches, privateMailbox } from "./connector";
+import { checkBatches, privateMailbox, refreshMailbox, MailError } from "./connector";
 import { addContact, beginShopping, capture, dismissHeld, draftFor, getThread, holdPrice, matchHeld, pause, recordDraft } from "./workflow";
 import { buildBrief } from "./brief";
 import { cashSummary } from "./attention";
@@ -650,4 +650,136 @@ it("keeps a temporary contact limit local and blocks preparation without sending
   expect(await api.syncStops(plan, current)).toEqual(current);
   await expect(api.prepare(plan, id, draftFor(plan, id))).rejects.toThrow(/Contact paused/);
   expect(mock).not.toHaveBeenCalled();
+});
+
+const active = { address: owner, send_enabled: true, phase: "active", closed: [], receipts: [] };
+const problem = (detail: string) => ({ ok: false, json: async () => ({ detail }) });
+
+function refresh(plan: Plan) {
+  const updates: Plan[] = [];
+  const save = vi.fn(async (next: Plan) => {
+    const saved = { ...next, revision: next.revision + 1 };
+    updates.push(saved);
+    return saved;
+  });
+  const signal = new AbortController().signal;
+  const api = privateMailbox(plan, key);
+  const run = () => refreshMailbox(plan, { api, save, signal, access: vi.fn(), progress: vi.fn() });
+  return { run, updates, save };
+}
+
+it("holds before asking for controls, keeps the last check and refreshes only after one complete check", async () => {
+  const original = setup();
+  const checkedAt = "2025-05-02T14:32:00Z";
+  original.shopping!.checkedAt = checkedAt;
+  const check = refresh(original);
+  const mock = vi.fn().mockRejectedValueOnce(new Error("private server and connection details"));
+  vi.stubGlobal("fetch", mock);
+  await expect(check.run()).rejects.toMatchObject({ code: "network" });
+  expect(check.save.mock.invocationCallOrder[0]).toBeLessThan(mock.mock.invocationCallOrder[0]);
+  expect(holdPrice(check.updates[0], id)).toBe(true);
+  expect(check.updates[0].shopping!.cursor).toEqual(cursor);
+  const held = check.updates.at(-1)!;
+  expect(held.shopping).toMatchObject({ more: true, checkIssue: "network", checkedAt, cursor });
+  const file = backup(held);
+  expect(JSON.parse(file).version).toBe(12);
+  expect(file).not.toContain("private server");
+  expect(readBackup(file).shopping).toMatchObject({ mode: "copy", more: true, checkIssue: "network" });
+  expect(holdPrice(readBackup(file), id)).toBe(true);
+  expect(mock).toHaveBeenCalledTimes(1);
+  const bad = planSchema.safeParse({ ...held, shopping: { ...held.shopping, more: false } });
+  expect(bad.success).toBe(false);
+
+  const second = refresh(held);
+  const checkpoint = { validity: 7, uid: 21 };
+  mock.mockResolvedValueOnce(ok(active))
+    .mockResolvedValueOnce(ok({ cursor: checkpoint, more: true, messages: [] }))
+    .mockResolvedValueOnce(problem("mail_sign_in"));
+  await expect(second.run()).rejects.toThrow(/sign-in/i);
+  expect(second.updates[0].shopping).toMatchObject({ more: true, checkedAt, cursor: checkpoint });
+  expect(second.updates[0].shopping?.checkIssue).toBeUndefined();
+  const resumed = planSchema.parse(second.updates.at(-1));
+  expect(resumed.shopping).toMatchObject({ more: true, checkIssue: "mail_sign_in", checkedAt, cursor: checkpoint });
+  expect(holdPrice(resumed, id)).toBe(true);
+
+  mock.mockResolvedValueOnce(ok(active)).mockResolvedValueOnce(ok({ cursor: checkpoint, more: false, messages: [] }));
+  const complete = refresh(resumed);
+  await expect(complete.run()).resolves.toMatchObject({ more: false });
+  const updated = complete.updates.at(-1)!;
+  expect(updated.shopping!.checkedAt).not.toBe(checkedAt);
+  expect(updated.shopping!.checkIssue).toBeUndefined();
+  expect(updated.shopping!.more).toBe(false);
+  expect(JSON.parse(mock.mock.calls.at(-1)![1].body).cursor).toEqual(checkpoint);
+});
+
+it("a lost pairing cannot connect again, and an index reset survives reopening", async () => {
+  const mock = vi.fn().mockResolvedValueOnce(problem("pairing_missing"))
+    .mockResolvedValueOnce(ok(active)).mockResolvedValueOnce(problem("mailbox_changed"))
+    .mockResolvedValueOnce(ok(active)).mockResolvedValueOnce(ok({ cursor: { validity: 8, uid: 0 }, more: false, messages: [] }));
+  vi.stubGlobal("fetch", mock);
+  const start = refresh(setup());
+  await expect(start.run()).rejects.toThrow(/original server database/i);
+  expect(start.updates.at(-1)!.shopping?.checkIssue).toBe("pairing_missing");
+  const reset = refresh(start.updates.at(-1)!);
+  await expect(reset.run()).rejects.toThrow(/index/);
+  const after = planSchema.parse(reset.updates.at(-1));
+  expect(after.shopping).toMatchObject({ more: true, checkIssue: "mailbox_changed" });
+  await refresh(after).run();
+  expect(mock.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual(["status", "status", "check", "status", "check"]);
+  expect(JSON.parse(mock.mock.calls[4][1].body)).not.toHaveProperty("cursor");
+});
+
+it.each([
+  ["mail_sign_in", /sign-in/i], ["mail_folder", /access to the Inbox/i],
+  ["mail_host", /server name/i], ["mail_port", /port/i],
+  ["mail_certificate", /certificate/i], ["mail_tls", /TLS/i],
+  ["mail_unavailable", /couldn’t be reached/], ["network", /private server/i],
+] as const)("shows fixed recovery advice for %s", (code, hint) => {
+  expect(new MailError(code).message).toMatch(hint);
+  expect(new MailError("private server sent secret value").message).not.toContain("secret value");
+});
+
+it.each(["discarded", "unreachable"])("a failed inbox recheck keeps prices held even if the receipt is %s", async (state) => {
+  const plan = setup();
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket)).mockResolvedValueOnce(problem("mail_sign_in"))
+    .mockResolvedValueOnce(state === "discarded" ? ok({ ...receipt, status: state }) : problem("private provider detail"));
+  vi.stubGlobal("fetch", mock);
+  const api = privateMailbox(plan, key);
+  const review = await api.prepare(plan, id, draftFor(plan, id));
+  const saved = await api.submit(plan, review, async (p) => p);
+  expect(saved.shopping).toMatchObject({ checkIssue: "mail_sign_in", more: true, cursor });
+  expect(getThread(saved, id).outgoing[0].status).toBe(state === "discarded" ? state : "unknown");
+  expect(holdPrice(saved, id)).toBe(true);
+  expect(mock.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual(["prepare", "approve", "receipt"]);
+});
+
+it("keeps a newly received server stop even when the same mail outage repeats", async () => {
+  const draft = draftFor(setup(), id);
+  const plan = recordDraft(setup(), id, draft);
+  const stopped = { ...active, phase: "stopped", send_enabled: false, closed: [id] };
+  const mock = vi.fn().mockResolvedValueOnce(ok(active)).mockResolvedValueOnce(problem("mail_sign_in"))
+    .mockResolvedValueOnce(ok(stopped)).mockResolvedValueOnce(problem("mail_sign_in"));
+  vi.stubGlobal("fetch", mock);
+  const first = refresh(plan);
+  await expect(first.run()).rejects.toThrow(/sign-in/i);
+  const outage = first.updates.at(-1)!;
+  expect(getThread(outage, id).draft).toEqual(draft);
+  const next = refresh(outage);
+  await expect(next.run()).rejects.toThrow(/sign-in/i);
+  expect(next.updates).toHaveLength(1);
+  const stoppedPlan = planSchema.parse(next.updates[0]);
+  expect(stoppedPlan.shopping).toMatchObject({ checkIssue: "mail_sign_in", more: true, phase: "stopped", cursor });
+  expect(getThread(stoppedPlan, id)).toMatchObject({ closed: true });
+  expect(getThread(stoppedPlan, id).draft).toBeUndefined();
+  expect(mock.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual(["status", "check", "status", "check"]);
+});
+
+it("stores no provider text when a malformed check interrupts a completed mailbox", async () => {
+  const mock = vi.fn().mockResolvedValueOnce(ok(active)).mockResolvedValueOnce(ok({ detail: "secret reply" }));
+  vi.stubGlobal("fetch", mock);
+  const next = refresh(setup());
+  await expect(next.run()).rejects.toThrow(/response/i);
+  const held = next.updates.at(-1)!;
+  expect(held.shopping).toMatchObject({ more: true, checkIssue: "malformed", cursor });
+  expect(backup(held)).not.toContain("secret reply");
 });

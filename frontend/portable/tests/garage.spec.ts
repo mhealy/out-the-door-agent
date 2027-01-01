@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { legacyAttachment, mismatchedVehicle, omittedPrice, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
+import { legacyAttachment, mismatchedVehicle, omittedPrice, restoredExpiration, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -841,5 +841,27 @@ test("the standalone save decision cites unapproved numbers before review", asyn
   await page.getByRole("button", { name: /Review Cedar/ }).click();
   await expect(dialog.locator(".issues")).toContainText(warning);
   await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await verify();
+});
+
+test("a restored review with a later date cannot revive expired figures", async ({ page }) => {
+  const verify = await openFile(page);
+  await restoredExpiration(page, true);
+  await verify();
+});
+
+test("UTC midnight changes the winner in a restored garage with no connection", async ({ page }) => {
+  const before = new Date("2027-01-16T23:57:00Z");
+  await page.clock.install({ time: before });
+  const verify = await openFile(page);
+  // Playwright's page clock doesn't set the WebAssembly worker's clock.
+  // Drive both dates while the actual offline engine checks the same backup.
+  const engine = page.workers()[0];
+  const at = (ms: number) => engine.evaluate((time) => { Date.now = () => time; }, ms);
+  await at(before.getTime());
+  await restoredExpiration(page, true, async () => {
+    await at(before.getTime() + 190_000);
+    await page.clock.fastForward(190_000);
+  });
   await verify();
 });

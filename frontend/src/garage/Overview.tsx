@@ -163,7 +163,9 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
       <LeadNotice lead={lowerLead}/>
       {first && !over && <p className="brief-context">
         {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
-        {!tied && <span>{first.check.valid_through ? "Valid through " + dateText(first.check.valid_through) : "Confirm when this price expires."}</span>}
+        {!tied && <span>{first.check.valid_through
+          ? "End date " + dateText(first.check.valid_through) + ". We check by UTC day. Confirm the local cutoff."
+          : "Confirm when this price expires."}</span>}
       </p>}
       {focus ? <div className="brief-actions">
         <Link className="brief-link" to={pairLink(plan.id, focus.dealerOption!.id)}>Compare both prices <ArrowRight/></Link>

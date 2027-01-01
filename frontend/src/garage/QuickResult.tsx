@@ -52,23 +52,29 @@ function QuickIssues({ check }: { check: Check }) {
   </details>;
 }
 
-function ConfirmDay({ excerpts, confirm }: { excerpts?: string[]; confirm: (day: string) => void }) {
-  const [day, setDay] = useState("");
+function ConfirmDay({ issue, entered, confirm }: {
+  issue: Check["issues"][number]; entered: string | null; confirm: (day: string) => void;
+}) {
+  const [day, setDay] = useState(entered ?? "");
+  const help = useId();
+  const mismatch = !!entered && entered === day;
   return <form className="inset stack" onSubmit={(event) => {
     event.preventDefault();
-    if (day) confirm(day);
+    if (day && !mismatch) confirm(day);
   }}>
     <div>
       <h3>When does this price end?</h3>
-      <Excerpts excerpts={excerpts}/>
+      <Excerpts excerpts={issue.excerpts}/>
+      {entered && <p role="alert" id={help}>{issue.detail}</p>}
     </div>
     <p>Ask the dealer for the exact date, cutoff time and time zone. Enter the date only after they confirm it.</p>
     <div className="confirmed-cutoff">
       <label className="field">Confirmed last day
         <input type="date" min="1900-01-01" max="9999-12-31" required value={day}
+          aria-invalid={mismatch || undefined} aria-describedby={entered ? help : undefined}
           onChange={(event) => setDay(event.target.value)}/>
       </label>
-      <button className="btn tinted" disabled={!day}>Use confirmed date</button>
+      <button className="btn tinted" disabled={!day || mismatch}>Use confirmed date</button>
     </div>
     <p className="hint">Dates are checked by UTC day. Confirm the price is still available before signing.</p>
   </form>;
@@ -120,7 +126,7 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
   const onlyTerms = balanced && !remarks.length && !warning && issues.length === 1 && issues[0].code === "terms"
     && quote.terms === "unknown" && !check.restrictions?.length;
   const onlyDate = balanced && !warning && !remarks.length && issues.length === 1 &&
-    issues[0].code === "deadline" && issues[0].input === "expires_on" && !quote.expires_on;
+    issues[0].code === "deadline" && issues[0].input === "expires_on";
   const expired = issues.some(({ code }) => code === "expired");
   const needsBreakdown = quote.claimed_otd && !quote.selling_price && routineGaps(issues);
   const noTotal = !quote.claimed_otd && !!price.amount;
@@ -142,7 +148,8 @@ export function QuickResult({ item, check, notes, message, editMessage, orderAct
     <WrittenRows data={written}/>
     <ConfirmPrinted row={candidate} confirm={confirm}/>
     <ProductsNotice products={products}/>
-    {onlyDate ? <ConfirmDay excerpts={issues[0].excerpts} confirm={(expires_on) => confirm({ expires_on })}/>
+    {onlyDate ? <ConfirmDay key={quote.expires_on} issue={issues[0]} entered={quote.expires_on}
+      confirm={(expires_on) => confirm({ expires_on })}/>
       : onlyTerms ? <div className="inset stack">
       <p><strong>The numbers add up.</strong> Confirm that the cash price requires no trade, dealer financing or special eligibility.</p>
       <div><button className="btn tinted" onClick={() => confirm({ terms: "cash" })}>I confirmed cash terms</button></div>

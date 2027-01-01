@@ -54,7 +54,12 @@ def _reason(
         return "scope"
     if "identity" in codes:
         return "identity"
-    if codes & {"expired", "not_started"}:
+    # An unconfirmed, undated last day can support a provisional example.
+    # A conflicting entry, a start condition or a timed cutoff cannot.
+    if codes & {"expired", "not_started"} or any(
+        item.code == "deadline" and (not item.input or quote.expires_on is not None)
+        for item in row.issues
+    ):
         return "expiry"
     if "math" in codes:
         return "math"

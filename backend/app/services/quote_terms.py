@@ -2,7 +2,6 @@
 
 import re
 from dataclasses import dataclass, field
-from datetime import date
 
 from app.domain.buyer import CostTopic, Issue, Terms
 from app.services import quote_adjustments as adjustments
@@ -16,7 +15,7 @@ from app.services.quote_eligibility import (
 from app.services.quote_excerpts import DealerText
 from app.services.quote_products import CANCELLED_BEFORE, PRODUCT, waived
 from app.services.quote_scope import scope_issues
-from app.services.quote_validity import price_window
+from app.services.quote_validity import PriceWindow, price_window
 
 
 @dataclass
@@ -27,12 +26,7 @@ class FinePrint:
     no_financing: bool = False
     finance_conflict: bool = False
     restrictions: list[Terms] = field(default_factory=list)
-    starts_on: date | None = None
-    unclear_start: bool = False
-    expires_on: date | None = None
-    unclear_deadline: bool = False
-    timed_start: bool = False
-    timed_end: bool = False
+    window: PriceWindow = field(default_factory=PriceWindow)
     partial_total: str | None = None
     estimate_only: bool = False
     cost_topic: CostTopic | None = None
@@ -268,16 +262,14 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
 
 
 def _deadlines(source: DealerText, report: FinePrint) -> None:
-    window = price_window(source)
-    report.starts_on, report.expires_on = window.start, window.end
-    report.unclear_start = window.unclear_start
-    report.timed_start, report.timed_end = window.timed_start, window.timed_end
+    window = report.window = price_window(source)
+    if window.lapsed:
+        report.record("expired", window.lapsed)
     if window.start:
         report.record("not_started", window.first_excerpt)
     if window.end:
         report.record("expired", window.last_excerpt)
     for text in window.unclear:
-        report.unclear_deadline = True
         report.record("deadline", text)
 
 

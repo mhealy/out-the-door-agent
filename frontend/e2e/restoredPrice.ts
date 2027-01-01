@@ -254,3 +254,57 @@ export async function restoredTax(page: Page, offline: boolean, kind: "same" | "
     await expect(gap).toHaveCount(0);
   }
 }
+
+export async function restoredExpiration(page: Page, offline: boolean, crossMidnight?: () => Promise<void>) {
+  const modal = page.getByRole("dialog").last();
+  const backup = JSON.parse(revisedPrice(10));
+  const west = backup.plan.listings[0].offer.quote;
+  const expired = crossMidnight
+    ? "I can do this figure through January 16, 2027."
+    : "These figures expired on December 20, 2001.";
+  west.source += "\n" + expired;
+  west.expires_on = "2099-01-08";
+  const thread = backup.plan.shopping.threads[0];
+  thread.messages = [{ ...thread.messages[1], body: west.source }];
+  async function restore(copy: Buffer) {
+    await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
+    await modal.locator("input[type=file]").setInputFiles({
+      name: "purchase.json", mimeType: "application/json", buffer: copy,
+    });
+    await modal.getByRole("button", { name: "Restore a copy" }).click();
+  }
+  await restore(Buffer.from(JSON.stringify(backup)));
+  if (crossMidnight) {
+    await expect(page.getByRole("link", { name: "Dealer visit sheet for West" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Price gap.*500/ })).toBeVisible();
+    await expect(page.getByText(/West quoted \$30,500/)).toBeVisible();
+    await expect(page.getByText(/Jan 16, 2027.*UTC.*local cutoff/)).toBeVisible();
+    await crossMidnight();
+    await expect(page.getByRole("link", { name: "Dealer visit sheet for East" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Dealer visit sheet for West" })).toHaveCount(0);
+  }
+  for (const reopen of crossMidnight ? [false] : [false, true]) {
+    if (reopen && offline) {
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Save copy", exact: true }).first().click();
+      const copy = await readFile(await (await download).path());
+      await page.reload();
+      await restore(copy);
+    } else if (reopen) await page.reload();
+    await page.getByRole("button", { name: /^Review West/ }).click();
+    await expect(modal).toContainText(expired);
+    await expect(modal).toContainText(crossMidnight ? "2027-01-16" : "2001-12-20");
+    if (crossMidnight) await expect(modal).toContainText("2027-01-17 (UTC)");
+    await expect(modal.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+    await expect(modal.getByRole("button", { name: "Review and confirm" })).toHaveCount(0);
+    await modal.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Dealer visit sheet for East" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "$31,000 total" })).toBeVisible();
+    await expect(page.getByText(/East has the only comparable cash quote/)).toBeVisible();
+  }
+  await page.getByRole("button", { name: /^Review East/ }).click();
+  await modal.getByRole("link", { name: "Dealer visit sheet" }).click();
+  const sheet = await printedCashVisit(page, "QT-22");
+  expect(sheet).toContain("31,000");
+  expect(sheet).not.toMatch(/West|QT-17|30,500/);
+}

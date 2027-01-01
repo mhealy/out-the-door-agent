@@ -358,3 +358,38 @@ def test_unapproved_figures_and_transfers_hold_either_price_after_review(
         else:
             assert choices.reason is None
             assert (choices.outside_price, choices.dealer_price) == (27966, 27554)
+
+
+@pytest.mark.parametrize("field", ["quote", "dealer_option"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "These figures expired December 20, 2026.",
+        "This price has expired.",
+        "I can do this figure through 12/20/2026.",
+        "Contract signing required by December 20, 2026.",
+        "Offer ends December 20th.",
+        "The quote ends on Sunday, December 30, 2026.",  # Wednesday
+        "Price valid through 12/28/2026 at 5pm.",
+        "The offer starts next week.",
+    ],
+)
+def test_lapsed_conflicting_or_timed_deadlines_refuse_both_price_transfers(field, text):
+    car = pair(BANK, DEALER, True)
+    part = getattr(car, field)
+    part.source += "\n" + text
+    part.expires_on = date(2027, 1, 8)
+    restored = Offer.model_validate_json(car.model_dump_json())
+    row = check(restored).results[0]
+    assert row.rank == (None if field == "quote" else 1)
+    options = row.lender_comparison
+    assert options.reason == "expiry"
+    assert options.outside_price is options.dealer_price is None
+    details = row.issues if field == "quote" else options.dealer_issues
+    assert any(text in item.excerpts for item in details)
+
+    part.source = part.source.replace(
+        text, "The service plan was valid through 12/20/2026."
+    )
+    control = check(car).results[0]
+    assert control.rank == 1 and control.lender_comparison.reason is None

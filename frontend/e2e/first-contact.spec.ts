@@ -201,3 +201,41 @@ test("rechecking a later date cannot revive a written expiration", async ({ page
   await expect(page.getByText("0 of 1 comparable")).toBeVisible();
   await expectAccessible(page);
 });
+
+test("a conflicting calendar day stays editable without advancing to an order", async ({ page }) => {
+  await start(page, shortEnd + " Through Sunday.");
+  const field = page.getByLabel("Confirmed last day", { exact: true });
+  const apply = b(page, "Use confirmed date");
+  const next = new Date();
+  next.setUTCDate(next.getUTCDate() + 14 - next.getUTCDay());
+  const sunday = next.toISOString().slice(0, 10);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const monday = next.toISOString().slice(0, 10);
+  await field.fill(monday);
+  await apply.click();
+  await expect(headline(page)).toContainText("Confirm date");
+  await expect(panel(page)).toContainText("does not match");
+  await expect(field).toHaveValue(monday);
+  await expect(b(page, "Check buyer’s order")).toHaveCount(0);
+  await expectAccessible(page);
+  await field.fill(sunday);
+  await apply.click();
+  await expect(headline(page)).toContainText("Figures add up");
+  await expect(b(page, "Check buyer’s order")).toBeVisible();
+});
+
+test("an explicit expiration without a calendar day needs fresh evidence", async ({ page }) => {
+  const expired = "The dealer price has expired.";
+  await start(page, shortEnd + " " + expired);
+  await expect(headline(page)).toContainText("Expired");
+  await expect(panel(page).locator(".issues")).toContainText(expired);
+  await expect(b(page, "Use confirmed date")).toHaveCount(0);
+  await expect(b(page, "Check buyer’s order")).toHaveCount(0);
+  await b(page, "Save to garage").click();
+  await page.getByRole("checkbox", { name: /I reviewed/ }).check();
+  const row = await store(page, "Evergreen", "Civic");
+  await page.reload();
+  await row.click();
+  await expect(panel(page).locator(".issues")).toContainText(expired);
+  await expect(panel(page).getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+});

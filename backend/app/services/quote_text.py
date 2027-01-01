@@ -326,17 +326,16 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
         "other",
     ):
         quote.terms = facts.fine_print.terms
-    if facts.fine_print.unclear_deadline:
+    window = facts.fine_print.window
+    if window.unclear:
         quote.expires_on = None
         draft.notes.append(
             "Ask for a written quote with exact start and end dates."
-            if facts.fine_print.unclear_start
+            if window.unclear_start or window.inconsistent
             else "Confirm the expiration date and enter it under Valid through."
         )
-    elif facts.fine_print.expires_on and (
-        not quote.expires_on or quote.expires_on > facts.fine_print.expires_on
-    ):
-        quote.expires_on = facts.fine_print.expires_on
+    elif window.end and (not quote.expires_on or quote.expires_on > window.end):
+        quote.expires_on = window.end
     if facts.fine_print.partial_total:
         draft.notes.append(facts.fine_print.partial_total)
 

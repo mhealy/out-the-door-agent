@@ -90,8 +90,8 @@ def _supported_terms(
             quote.addons = "unknown"
     if quote.expires_on:
         lines = excerpts("expiration")
-        if quote.expires_on != observed.fine_print.expires_on or not any(
-            quote.expires_on == fine_print(line).expires_on for line in lines
+        if quote.expires_on != observed.fine_print.window.end or not any(
+            quote.expires_on == fine_print(line).window.end for line in lines
         ):
             warnings[
                 "Check the expiration date. The citation does not confirm the suggested date."

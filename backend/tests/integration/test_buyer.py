@@ -419,4 +419,10 @@ def test_do_not_anchor_an_undated_deadline_to_the_current_day(deadline):
         result(offer(source=body, expires_on="2026-08-31")).results[0].status
         == "expired"
     )
-    assert result(offer(source=body, expires_on="2026-09-01")).results[0].rank == 1
+    today = result(offer(source=body, expires_on="2026-09-01")).results[0]
+    if deadline == "Expires 8/30.":
+        assert today.rank is None and today.valid_through is None
+        assert any(issue.input == "expires_on" for issue in today.issues)
+        assert result(offer(source=body, expires_on="2027-08-30")).results[0].rank == 1
+    else:
+        assert today.rank == 1

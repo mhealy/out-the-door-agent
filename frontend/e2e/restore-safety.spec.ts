@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { mismatchedVehicle, omittedPrice, restoredTax, restoreStopped } from "./restoredPrice";
+import { mismatchedVehicle, omittedPrice, restoredExpiration, restoredTax, restoreStopped } from "./restoredPrice";
 
 for (const version of [10, 11]) test("omitted v" + version + " revision requires fresh terms across two restores", async ({ page }) => {
   await page.goto("/");
@@ -21,3 +21,8 @@ for (const kind of ["same", "different", "omit", "unavailable"] as const)
     await page.goto("/");
     await restoredTax(page, false, kind);
   });
+
+test("a restored review with a later date cannot revive expired figures", async ({ page }) => {
+  await page.goto("/");
+  await restoredExpiration(page, false);
+});

@@ -8,7 +8,6 @@ import re
 from collections import Counter
 from datetime import date
 from decimal import Decimal
-from typing import Literal
 
 from app.domain.buyer import (
     AmountLocation,
@@ -33,6 +32,7 @@ from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_prompts import deposit_request, payment_pitch
 from app.services.quote_text import Occurrence, SourceFacts, scan_source
+from app.services.quote_validity import check_validity
 from app.services.registration_tax import registration_tax
 from app.services.vehicle_reference import find_references
 
@@ -327,11 +327,8 @@ def _check(
         request: str | None = None,
         support: list[str] | None = None,
         topic: CostTopic | None = None,
-        field: Literal["expires_on"] | None = None,
     ) -> None:
         excerpts = support or findings.excerpts.get(code, [])
-        if code == "expired" and findings.expires_on != valid_through:
-            excerpts = []
         issues.append(
             Issue(
                 code=code,
@@ -339,18 +336,9 @@ def _check(
                 request=request,
                 excerpts=excerpts,
                 topic=topic,
-                input=field,
             )
         )
 
-    valid_through = min(
-        (
-            value
-            for value in (quote.expires_on, findings.expires_on)
-            if value is not None
-        ),
-        default=None,
-    )
     if require_source and not quote.source:
         issue(
             "missing_source",
@@ -365,49 +353,9 @@ def _check(
             "Could you itemize all charges and mark which are included in the price?",
             missing_amounts,
         )
-    if valid_through is not None and valid_through < today:
-        basis = "Written" if findings.expires_on == valid_through else "Buyer-entered"
-        issue(
-            "expired",
-            f"{basis} end date {valid_through} is before the comparison date "
-            f"{today} (UTC). Check the dealer’s local cutoff before ruling this offer out.",
-            "Is the same total still available? Please confirm the end date, cutoff time and time zone.",
-        )
-    elif findings.starts_on and today < findings.starts_on:
-        issue(
-            "not_started",
-            f"The written price starts on {findings.starts_on.isoformat()}.",
-            "Does this price apply today, or only during the stated offer period?",
-        )
-    elif findings.unclear_start:
-        issue(
-            "deadline",
-            "The written start date is unclear. Ask for a dated offer before comparing.",
-            "What are the exact start and end dates for this price?",
-        )
-    elif findings.timed_start and findings.starts_on == today:
-        issue(
-            "deadline",
-            f"The dealer gave a start time for {today}. "
-            "We check by UTC date. Ask if the price is available yet.",
-            "Is this offer already available? Please confirm the start time and time zone.",
-            findings.excerpts.get("not_started"),
-        )
-    elif findings.timed_end and findings.expires_on == today:
-        issue(
-            "deadline",
-            f"The dealer gave a cutoff time for {today}. "
-            "We check by UTC date. Ask if the price still stands.",
-            "Is this quote still available? Please confirm the end date, cutoff time and time zone.",
-            findings.excerpts.get("expired"),
-        )
-    elif findings.unclear_deadline and quote.expires_on is None:
-        issue(
-            "deadline",
-            "The text mentions a deadline. Confirm the date and enter it under Valid through.",
-            "Through which calendar date is this offer valid?",
-            field="expires_on",
-        )
+    valid_through, deadline = check_validity(findings.window, quote.expires_on, today)
+    if deadline:
+        issues.append(deadline)
     if findings.partial_total:
         issue(
             "partial_total",

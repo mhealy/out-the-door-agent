@@ -67,8 +67,11 @@ Paste the reply, scan a photo or import a document, review the text and
 choose **Check quote**. Inspect any flagged conditions and copy questions
 for the dealer. For “Through Friday at 5,” ask for the exact date, cutoff
 time and time zone. The app uses the earlier of a recognized written end
-date and a date you enter. It can miss a deadline or rely on your entry
-when the wording is incomplete. Check the original before relying on a price.
+date and a date you enter. A confirmed day needs to match any weekday,
+month or day the app recognizes. If it recognizes a time, it puts the offer
+on hold during the last UTC day. Ask for fresh written terms if the price
+has expired. The app can miss a deadline or rely on your entry when the
+wording is incomplete. Check the original before relying on a price.
 Closing discards this temporary check. **Save to garage**
 lets you add an offer or review a revision against the earlier quote.
 

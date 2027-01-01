@@ -78,6 +78,23 @@ def test_omitted_price_is_a_question_even_when_the_worksheet_balances(footer):
     assert checked(auto).finance_price is None
 
 
+def test_unrecognized_text_is_a_reader_limit_even_when_the_page_shows_the_price():
+    source = (
+        "Stock TB7201\nSeling price 29,000.00\nDoc fee 246.00\n"
+        "Title 40.00\nSales tax 1,670.75\nRegistration 115.25\n"
+        "Out the door 31,072.00\nNo required add-ons, financing or trade required."
+    )
+    quote = read_local(source).quote
+    quote.reviewed = True
+    result = checked(quote)
+    assert result.rank is result.budget_remaining is result.difference is None
+    issue = next(i for i in result.issues if i.code == "unassigned")
+    assert issue.excerpts == ["Seling price 29,000.00"]
+    assert "We couldn’t match $29,000.00 to a price or item" in issue.detail
+    assert "leaves out" not in issue.detail and "difference" not in issue.detail
+    assert issue.request and "29,000" not in issue.request
+
+
 def test_recognized_fee_has_the_specific_fee_warning_instead():
     q = written("Additional processing $250.")
     row = checked(q)

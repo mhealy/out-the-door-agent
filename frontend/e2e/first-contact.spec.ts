@@ -120,7 +120,7 @@ test("edit, recheck and re-read keep prices attached to their own source", async
   await f(page, "Item 1 amount").fill("170");
   await b(page, "Check figures").click();
   await expect(panel(page)).not.toContainText("Left out amounts");
-  await expect(panel(page)).not.toContainText("worksheet leaves out");
+  await expect(panel(page)).not.toContainText(/worksheet leaves out|couldn’t match/i);
   await b(page, "Save to garage").click();
   const row = await store(page, "Hill", "Civic");
   await expect(row).toContainText("Selling");

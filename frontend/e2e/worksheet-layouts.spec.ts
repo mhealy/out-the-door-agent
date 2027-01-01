@@ -257,7 +257,7 @@ test("a port option without a dollar sign blocks the low offer until the seller 
   await paste(page, itemized + "\nPort-installed option\n500");
   const board = page.locator(".mail-comparison");
   const focus = page.locator(".mail-focus");
-  await expect(focus).toContainText("worksheet leaves out $500.00");
+  await expect(focus).toContainText("We couldn’t match $500.00 to a price or item");
   await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
   await expect(board).toContainText("East Mazda");
   await expect(board).not.toContainText("West Mazda");

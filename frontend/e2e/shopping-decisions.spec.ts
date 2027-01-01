@@ -936,7 +936,7 @@ test("an inspection charge in a pasted chat holds an incomplete price and a fals
   ].join("\n");
   await paste(page, reply);
   const focus = page.locator(".mail-focus");
-  await expect(focus).toContainText("The worksheet leaves out $240.00, $22.00");
+  await expect(focus).toContainText("We couldn’t match $240.00, $22.00 to a price or item");
   await expect(focus).not.toContainText("The amounts differ");
   await click(page, "Review follow-up");
   await expect(message(page)).toHaveValue(/label each|each amount/i);
@@ -945,7 +945,7 @@ test("an inspection charge in a pasted chat holds an incomplete price and a fals
   await click(page, "Keep current terms");
   await click(page, "No change to the offer");
   await paste(page, reply.replace("$21,862", "$21,600"));
-  await expect(focus).toContainText("The worksheet leaves out $240.00, $22.00");
+  await expect(focus).toContainText("We couldn’t match $240.00, $22.00 to a price or item");
   await expect(focus.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
   await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
   await focus.getByText("Read the original reply").click();
@@ -970,7 +970,7 @@ test("leaving a checked but unsaved correction keeps the original reply pending"
   await page.reload();
   expect(warning).toBe("beforeunload");
   await expect(page.locator(".mail-comparison")).toContainText("No current cash");
-  await expect(page.locator(".mail-focus")).toContainText("The worksheet leaves out $175.00");
+  await expect(page.locator(".mail-focus")).toContainText("We couldn’t match $175.00 to a price or item");
   await click(page, "Correct figures");
   await expect(dialog(page).getByRole("button", { name: "Add County permit fee · $175" })).toBeEnabled();
   await expect(dialog(page).getByLabel("Item 4 type")).toHaveCount(0);
@@ -1052,7 +1052,7 @@ test("correct a missing fee on the original reply, recheck the evidence, then ex
   await sheet.getByLabel("Item 4 type").selectOption("government");
   await sheet.getByLabel("Item 4 amount").fill("174");
   await click(page, "Check my figures");
-  await expect(sheet).toContainText(/leaves out \$175|missing or conflict/i);
+  await expect(sheet).toContainText(/couldn’t match \$175|missing or conflict/i);
   await expect(sheet.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
   await sheet.getByLabel("Item 4 amount").fill("175");
   await expectAccessible(page);

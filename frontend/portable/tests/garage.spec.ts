@@ -1254,7 +1254,7 @@ test("offline prices stay separate from equipment and option codes", async ({ pa
   await button("Check a quote").click();
   await field("Dealer text").fill(text + "\nDealer port option 500");
   await button("Check quote").click();
-  await expect(dialog).toContainText("worksheet leaves out $500.00");
+  await expect(dialog).toContainText("We couldn’t match $500.00 to a price or item");
   await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|difference|\$/i);
   await button("Back to text").click();
   await field("Dealer text").fill(text.replace("Selling price $28,320", "Dealer ID 28320"));

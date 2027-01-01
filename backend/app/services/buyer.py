@@ -282,7 +282,7 @@ def _unassigned(
     )
     return Issue(
         code="unassigned",
-        detail=f"The worksheet leaves out {values}. Check what each amount covers and whether it’s required.",
+        detail=f"We couldn’t match {values} to a price or item. Check what each amount covers and whether it’s required.",
         request="Is the film optional? Please show the total without it and identify any required items."
         if film
         else "Could you label each amount and confirm which items are required, optional or already included in the price?",

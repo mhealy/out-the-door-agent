@@ -4,7 +4,7 @@ import type { Check } from "./api";
 import type { Quote } from "./model";
 import { focusNode, type Proof, QuoteFigures, WrittenSource } from "./QuoteFigures";
 import { anchors } from "./source";
-import { citedTerms, supportingText } from "./reviewTerms";
+import { citedTerms, reviewHighlights } from "./reviewTerms";
 import { money } from "./ui";
 import { WrittenRows } from "./WrittenRows";
 
@@ -18,9 +18,8 @@ export function Excerpts({ excerpts }: { excerpts?: string[] }) {
 export function ReviewTerms({ source, check }: { source: string; check?: Check }) {
   const id = useId();
   const warnings = citedTerms(source, check?.issues);
-  const lines = warnings.length ? [] : supportingText(source);
-  if (!warnings.length && !lines.length) return null;
-  const more = lines.slice(5);
+  const { visible, more } = warnings.length ? { visible: [], more: [] } : reviewHighlights(source);
+  if (!warnings.length && !visible.length && !more.length) return null;
   return <section aria-labelledby={id} className="review-terms">
     <h3 id={id}>Check the dealer’s terms</h3>
     {warnings.length ? <>
@@ -28,11 +27,11 @@ export function ReviewTerms({ source, check }: { source: string; check?: Check }
       <Excerpts excerpts={warnings}/>
     </> : <>
       <p>Check availability, deadlines and conditions. The reader can miss them even when the figures add up.</p>
-      <div className="clause-excerpts other-terms">
-        {lines.slice(0, 5).map((line) => <blockquote key={line}>{line}</blockquote>)}
-      </div>
+      {!!visible.length && <div className="clause-excerpts other-terms">
+        {visible.map((line) => <blockquote key={line}>{line}</blockquote>)}
+      </div>}
       {!!more.length && <details>
-        <summary>Show {more.length} more {more.length === 1 ? "line" : "lines"}</summary>
+        <summary>Show {more.length} {visible.length ? "more " : ""}{more.length === 1 ? "excerpt" : "excerpts"}</summary>
         <div className="clause-excerpts other-terms">
           {more.map((line) => <blockquote key={line}>{line}</blockquote>)}
         </div>

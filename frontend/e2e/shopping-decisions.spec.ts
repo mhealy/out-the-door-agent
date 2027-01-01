@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible, printedCashVisit } from "./inspection";
+import { priceHeadings } from "./firstMessages";
 import { add, click, dialog, message, open, paste, review, start } from "./shoppingInbox";
 
 async function twoReviewedOffers(page: Page) {
@@ -2488,4 +2489,35 @@ test("an earlier price in a single reply needs the dealer's own current offer", 
   await page.reload();
   await expect(board).toContainText("$31,400");
   await expect(board).not.toContainText("$33,400");
+});
+
+test("the approval shows the answers and a late exception before duplicate price headings", async ({ page }) => {
+  await start(page);
+  await add(page, "West Mazda", "2027 Mazda CX-5", "QT-17");
+  const sentence = "The ski rack stays with the owner.";
+  const text = [
+    "Hi Morgan,", "Thank you for choosing West Mazda!", "*VEHICLE*", priceHeadings, sentence,
+  ].join("\n");
+  await paste(page, text);
+  const terms = dialog(page).getByRole("region", { name: "Check the dealer’s terms" });
+  const visible = terms.locator("blockquote:visible");
+  await click(page, "Review price");
+  await expect(visible.filter({ hasText: "No dealer financing or trade-in required." })).toHaveCount(1);
+  await expect(visible.filter({ hasText: "No required add-ons." })).toHaveCount(1);
+  await expect(visible.filter({ hasText: /PRICE VALID THROUGH.*January 8, 2097/s })).toHaveCount(1);
+  await expect(visible.filter({ hasText: sentence })).toHaveCount(1);
+  await expect(visible.filter({ hasText: "PRICE DETAILS" })).toHaveCount(0);
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+  await expectAccessible(page);
+  await terms.locator("summary").click();
+  await expect(visible.filter({ hasText: "PRICE DETAILS" })).toHaveCount(1);
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+  await click(page, "Close");
+  await review(page);
+  await paste(page, text + "\nLet me know.");
+  await click(page, "Review before setting aside");
+  await expect(visible.filter({ hasText: sentence })).toHaveCount(1);
+  await expect(visible.filter({ hasText: "No dealer financing or trade-in required." })).toHaveCount(1);
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+  await expect(dialog(page).getByRole("button", { name: "No change to the offer" })).toBeDisabled();
 });

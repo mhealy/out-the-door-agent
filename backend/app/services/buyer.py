@@ -33,6 +33,7 @@ from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_prompts import deposit_request, payment_pitch
 from app.services.quote_text import Occurrence, SourceFacts, scan_source
+from app.services.registration_tax import registration_tax
 from app.services.vehicle_reference import find_references
 
 _COST_QUESTIONS: dict[CostTopic, str] = {
@@ -287,6 +288,7 @@ def _check(
     source: SourceFacts | None,
     *,
     require_source: bool,
+    registration_state: str | None,
 ) -> CheckedOffer:
     quote = offer.quote
     if not quote:
@@ -480,14 +482,18 @@ def _check(
             "Dealer fees are missing or incomplete.",
             "Please itemize all dealer and documentation fees, even if the amount is zero.",
         )
-    if subtotals.government is None:
+    registration = registration_tax(quote.source, registration_state, source.charges)
+    if registration.question:
+        issues.append(registration.question)
+    elif subtotals.government is None:
         issue(
             "government",
             "Tax and registration costs are missing or incomplete.",
             "Please itemize sales tax, title, registration and other government charges.",
         )
     elif (
-        not findings.partial_total
+        not registration.none_due
+        and not findings.partial_total
         and not any(item.code == "tax_calculation" for item in findings.scope)
         and (
             uncovered := missing_tax(
@@ -779,6 +785,7 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
                 today,
                 source,
                 require_source=request.require_source,
+                registration_state=request.registration_state,
             )
         )
         if source is None:
@@ -792,7 +799,12 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
             )
             second = scan_source(item.dealer_option.source)
             dealer = _check(
-                alternate, None, today, second, require_source=request.require_source
+                alternate,
+                None,
+                today,
+                second,
+                require_source=request.require_source,
+                registration_state=request.registration_state,
             )
             options.append((item, rows[-1], dealer, source, second))
             vins |= second.identity.vins

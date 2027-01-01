@@ -33,11 +33,20 @@ _TAX_LINE = rf"{TAX_CHARGE}\b{GOVERNMENT_RATE}"
 _TAX_AMOUNT = rf"(?:(?: (?:of|is))? *(?:[:=]|[.·]{{2,}})? *{_AMOUNT})"
 _TAX_CAVEAT = re.compile(
     rf"\b{_TAX_LINE}{_TAX_AMOUNT}?"
-    r" *[-,:;(]? *(?:is |will be )?(?:extra|on top|excluded|"
+    r" *[-,:;(]? *(?:is |are |will be )?(?:extra|on top|excluded|"
+    r"(?:due|payable|collected|paid) (?:later|when you (?:register|title))|still owed|not due until|"
+    r"(?:vary|varies) by (?:registration )?(?:address|zip)|"
     r"not included(?! in (?:the )?(?:selling|sale|vehicle|base|advertised) price)|"
     r"you(?:'ll| will| must)? pay it (?:at|to) (?:the )?(?:dmv|state|county|registration)|"
     r"due (?:on|at|to) (?:the )?(?:registration|signing|state|dmv|county)|"
     r"(?:(?:paid|charged|collected|payable) )?separately)\b",
+    re.IGNORECASE,
+)
+_QUALIFIED_TAX = re.compile(
+    rf"\b(?:(?:{_PRICE} (?:already )?includes? (?:all )?{_TAX_LINE})|"
+    rf"{_TAX_LINE} (?:(?:is|are) )?(?:already )?"
+    r"(?:included|exempt|waived|not applicable|zero|does not apply|not owed|not due))"
+    r" *,? *(?:if|unless|provided|only|subject to|for (?:eligible|qualified|in[ -]state|out[ -]of[ -]state))\b",
     re.IGNORECASE,
 )
 _CHARGE = (
@@ -93,7 +102,7 @@ _DEFERRED = re.compile(
     r"(?:must be )?purchased separately|in addition to|not included in (?:the )?(?:total|otd)|"
     r"handled (?:directly )?(?:by|in)|at (?:your |the )?(?:local )?dmv|"
     r"(?:your|(?:the )?(?:customer|buyer)(?:'s)?) responsibility))|"
-    rf"(?:buyers?|customers?|you)(?:'ll| will| must| (?:still )?(?:have|need) to)? (?:also )?pay(?:s)? (?:for )?(?:your state's )?{_CHARGE}(?: separately)?|"
+    rf"(?:buyers?|customers?|you)(?:'ll| will| must| (?:still )?(?:have|need) to)? (?:also )?pay(?:s)? (?:for )?(?:your (?:state's )?)?{_CHARGE}(?: separately)?|"
     rf"you (?:take (?:the )?paperwork|go) to (?:the )?(?:license office|dmv) and pay {_CHARGE}|"
     rf"(?:you|buyers?|customers?) take(?:s)? care of {_CHARGE}|"
     rf"(?:buyer|customer|you) (?:(?:is |are )?responsible for|must cover) {_CHARGE}|"
@@ -165,9 +174,7 @@ _TITLE_ONLY = re.compile(
 )
 _TAX = r"(?:(?:(?:state|local) )?(?:sales|use) )?tax(?:es)?"
 _TAX_ACCOUNTED_FOR = re.compile(
-    rf"\b(?:no {_TAX} (?:is due|applies|owed|due)|"
-    rf"(?:vehicle|purchase|sale|customer|buyer) (?:is )?(?:tax[ -]exempt|exempt from {_TAX})|"
-    rf"(?:price|total|otd|registration (?:fee|charges)) (?:already )?includes? (?:all )?{_TAX})\b|"
+    rf"\b(?:price|total|otd|registration (?:fee|charges)) (?:already )?includes? (?:all )?{_TAX}\b|"
     rf"(?:^|[.!?;:\r\n])\s*(?:all )?{_TAX} (?:(?:is|are) )?(?:already )?"
     r"(?:included|exempt|waived|not applicable|zero|does not apply|not owed|not due)\b",
     re.IGNORECASE,
@@ -195,6 +202,7 @@ def coverage_questions(
         _MISSING,
         _DEFERRED,
         _TAX_CAVEAT,
+        _QUALIFIED_TAX,
         _EXTRA,
         _ESTIMATE,
         _RECURRING,

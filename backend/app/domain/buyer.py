@@ -14,6 +14,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.domain.registration import RegistrationState
+
 
 class BuyerModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -86,6 +88,9 @@ class CompareRequest(BuyerModel):
     # A shopping purchase cannot substitute a reviewed transcription for
     # written terms. Standalone manual comparisons keep their review policy.
     require_source: StrictBool = False
+    # Only the buyer's registration area can support a state-specific claim.
+    # Omission means unknown, including ZIP areas crossing a state boundary.
+    registration_state: RegistrationState | None = None
     budget: Price | None = None
     # The browser can spot likely revisions using private dealer and vehicle
     # names. Send just the affected quote IDs, never the names themselves.

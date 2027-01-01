@@ -27,6 +27,7 @@ WHEELS = (
 SOURCES = (
     "app/portable.py",
     "app/domain/buyer.py",
+    "app/domain/registration.py",
     "app/domain/contract.py",
     "app/domain/financing.py",
     "app/domain/trade.py",
@@ -48,6 +49,7 @@ SOURCES = (
     "app/services/quote_fragments.py",
     "app/services/quote_labels.py",
     "app/services/quote_tax.py",
+    "app/services/registration_tax.py",
     "app/services/quote_products.py",
     "app/services/quote_text.py",
     "app/services/vehicle_reference.py",
@@ -83,7 +85,10 @@ def portable_sources() -> dict[str, str]:
             target.write_text(content, encoding="utf8")
         subprocess.run(
             [
-                sys.executable, "-I", "-B", "-c",
+                sys.executable,
+                "-I",
+                "-B",
+                "-c",
                 "import sys\nsys.path.insert(0, sys.argv[1])\nfrom app.portable import dispatch",
                 folder,
             ],
@@ -104,9 +109,17 @@ def main():
         from app.domain.buyer import CompareRequest
         from app.services.buyer import compare
 
-        request = CompareRequest(offers=[item.offer for item in sample.listings], budget=sample.budget)
+        request = CompareRequest(
+            offers=[item.offer for item in sample.listings], budget=sample.budget
+        )
         report = compare(request, today=datetime.now(UTC).date())
-        json.dump({"example": sample.model_dump(mode="json"), "report": report.model_dump(mode="json")}, sys.stdout)
+        json.dump(
+            {
+                "example": sample.model_dump(mode="json"),
+                "report": report.model_dump(mode="json"),
+            },
+            sys.stdout,
+        )
         return
 
     modules = portable_sources()

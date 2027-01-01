@@ -71,6 +71,8 @@ def _reason(
             for hit in hits
         ):
             return "costs"
+    if "tax_registration" in codes:
+        return "costs"
     if "trade" in row.restrictions:
         return "costs"
     if (

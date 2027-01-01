@@ -345,3 +345,51 @@ def test_partial_assurances_still_require_tax_evidence(note):
         and any(fragment in west_source(query) for fragment in issue.excerpts)
         for issue in west.issues
     )
+
+
+@pytest.mark.parametrize("terms", [CASH, LOAN])
+@pytest.mark.parametrize("reviewed", [True, False])
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Sales tax $1,770 (your rate in 85040)",
+        "Sales tax $1,770 [state rate in 85040]",
+        "Sales tax $1,770\nTax rate for 85040",
+        "Sales tax $1,770\nRegistration in 85040-9999",
+        "Sales tax $1,770\nRegistration ZIP:85040",
+        "Sales tax $1,770\nTax rate for ZIP 85040",
+    ],
+)
+def test_an_explicit_conflicting_area_in_one_source_holds_cash_and_loan(
+    terms, reviewed, note
+):
+    text = EAST.replace("Sales tax $1,770", note) + terms + "\nRegistration ZIP 85004."
+    quote = checked(text, reviewed)
+    offer = Offer(id="east", quote=quote)
+    result = compare(CompareRequest(offers=[offer], budget="31000"), today=DAY).results[
+        0
+    ]
+    assert result.rank is result.finance_price is result.budget_remaining is None
+    assert not result.finance_review
+    issue = next(i for i in result.issues if i.code == "tax_registration")
+    assert "ZIP" in issue.detail and "registration" in issue.request
+    assert all(part in text for part in issue.excerpts)
+    assert all(
+        any(zip_code in part for part in issue.excerpts)
+        for zip_code in ("85004", "85040")
+    )
+
+
+@pytest.mark.parametrize("area", ["85004", "85004-4321"])
+def test_a_matching_area_and_the_dealers_footer_do_not_create_an_extra_charge(area):
+    text = (
+        EAST.replace("Sales tax $1,770", "Sales tax $1,770 (your rate in 85004)") + CASH
+    )
+    text += (
+        "\nRegistration ZIP "
+        + area
+        + ".\nWest Mazda | 1200 W Example Ave | Tempe AZ | ZIP: 85281"
+    )
+    offer = Offer(id="east", quote=checked(text))
+    result = compare(CompareRequest(offers=[offer]), today=DAY).results[0]
+    assert result.rank == 1 and result.calculated_total == 31000

@@ -1,5 +1,6 @@
 import { currentSource, changedApproval } from "./evidence";
 import { cheaperUnresolved, productQuestion, registrationQuestion, requiredProducts, taxReversal } from "../garage/decision";
+import { differentArea } from "../garage/registrationZip";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { usedMessages, waitingInGarage } from "../garage/outreach";
 import { cents, type Plan } from "../garage/model";
@@ -91,6 +92,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (changedApproval(box, thread, car)) return "Check saved price";
   if (!pending(thread) && car.needsNewQuote) return "New quote needed";
   if (!pending(thread) && vehicleConflict(car)) return "Check car";
+  if (!pending(thread) && differentArea(car, box.zip)) return "Check ZIP";
   if (waitingInGarage(car, thread) || awaiting(thread)) return "Waiting for reply";
   if (filedReply(thread) && !pending(thread) && !declined(thread)) {
     return thread.draft ? "Draft saved" : "Reply set aside";

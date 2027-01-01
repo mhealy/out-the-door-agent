@@ -4,6 +4,7 @@ import {
   Plus, Search, X,
 } from "lucide-react";
 
+import { differentArea } from "./registrationZip";
 import { vehicleConflict } from "./vehicleConflict";
 import { onDemand } from "./onDemand";
 import { garageBlock } from "./outreach";
@@ -35,7 +36,8 @@ function OfferRow({ entry }: { entry: Entry }) {
   const unconfirmed = total && (check.status !== "ready" || pending);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
     .filter(Boolean).join(" · ");
-  const status = pending ? <span className="status status-conditional">{entry.needsNewQuote ? "New quote needed" : vehicleConflict(entry) ? "Check car" : "Check reply"}</span> : <Status check={check} />;
+  const status = pending ? <span className="status status-conditional">{entry.needsNewQuote ? "New quote needed" : vehicleConflict(entry) ? "Check car" :
+    differentArea(entry, plan.shopping?.zip) ? "Check ZIP" : "Check reply"}</span> : <Status check={check} />;
   return <li>
     <button className="offer-row row-grid" onClick={() => show({ kind: "details", entry, original: plan })}>
       <span className="dealer-name">

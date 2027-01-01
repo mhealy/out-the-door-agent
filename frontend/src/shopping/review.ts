@@ -1,4 +1,5 @@
-import { registration, requestsDecision, type ReplyPurpose } from "./buyerReply";
+import { checkZip } from "../garage/registrationZip";
+import { requestsDecision, type ReplyPurpose } from "./buyerReply";
 import { evidence, replyBody } from "./evidence";
 import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
 import { printedChoice, printedQuestion } from "../garage/printedChoice";
@@ -87,7 +88,7 @@ export async function inspectCurrent(plan: Plan, thread: Thread, mail: IncomingM
     const car = matchingCar(plan, thread);
     if (car && quote && namesStock(thread.messages[1].body, referenceKey(thread.reference)) &&
       !unverifiedHistory(thread.messages[1], thread, mailbox(plan).address) &&
-      [...sheet.quote.source.matchAll(registration)].some((m) => m[1] === zip)) {
+      checkZip(sheet.quote.source, zip, thread.dealer).match) {
       const result = await checkFigures(zip, thread, quote, signal);
       // Cache only the evidence. The decision always uses current mailbox
       // holds, even when a batch or a sender review finishes afterwards.
@@ -249,8 +250,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
   }
-  if ([...quote.source.matchAll(registration)]
-    .some((m) => m[1] !== box.zip)) {
+  if (checkZip(quote.source, box.zip, thread.dealer).conflict) {
     return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.", "zip");
   }
   if (codes.includes("split_amount")) return hold("Check the original amount", mail.fileReview
@@ -358,7 +358,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     kind: "clarify", title: "Request a current quote", reason: ownership.detail,
     question: questionForRows(quote, check, key, box.zip, exact),
   };
-  const cash = exact && termsToCheck(quote, check, key, box.zip, [...body.matchAll(registration)].some((m) => m[1] === box.zip));
+  const cash = exact && termsToCheck(quote, check, key, box.zip, checkZip(body, box.zip, thread.dealer).match);
   if (cash) return { kind: "clarify", ...cash };
   const focused = questionForRows(quote, check, key, box.zip, exact);
   const delivery = focused && issues.every((issue) => issue.topic === "delivery");

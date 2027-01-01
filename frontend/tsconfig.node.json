@@ -13,7 +13,7 @@
     "assistant/**/*.ts", "inventory/**/*.ts", "mailbox/**/*.ts",
     "portable/playwright.config.ts", "portable/tests/**/*.ts",
     "src/garage/financeReport.ts", "src/garage/loanProof.ts", "src/garage/model.ts", "src/garage/paymentOptions.ts",
-    "src/garage/identity.ts", "src/garage/vehicleReference.ts", "src/garage/vehicleConflict.ts",
+    "src/garage/identity.ts", "src/garage/registrationZip.ts", "src/garage/vehicleReference.ts", "src/garage/vehicleConflict.ts",
     "src/shopping/schema.ts", "src/shopping/priceHolds.ts", "src/shopping/writtenIdentifiers.ts", "src/shopping/versions.ts",
     "src/garage/money.ts", "src/shopping/confirmation.ts", "src/shopping/confirmationAnswers.ts",
     "src/shopping/contactLimits.ts", "src/shopping/restrictions.ts",

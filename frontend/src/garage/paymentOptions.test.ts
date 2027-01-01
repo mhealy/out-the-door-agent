@@ -28,6 +28,24 @@ const plan = { ...blankPlan(), name: "New Civic", listings: [car], revision: 1 }
 const keep = () => keepBothPrices(plan, "car", incoming, "dealer", false);
 
 describe("different payment methods on one selected vehicle", () => {
+  it.each(["dealer", "outside"])("rejects a different tax area on the %s sheet even after omitting mail", (side) => {
+    const saved = structuredClone(keep());
+    saved.shopping = { mode: "manual", address: "buyer@car.example", zip: "85004", threads: [], held: [], phase: "active" };
+    const row = saved.listings[0];
+    activeOption(row)!.quote.reviewed = true;
+    const sheet = side === "dealer" ? activeOption(row)!.quote : row.offer.quote!;
+    sheet.source += "\nSales tax: $1,875 (your rate in 85004).";
+    expect(reviewOffers(saved)[0].dealer_option?.reviewed).toBe(true);
+    sheet.source = sheet.source.replace("85004", "90047");
+    expect(reviewOffers(saved)[0].dealer_option).toBeUndefined();
+    expect(reviewOffers(saved)[0].quote?.reviewed).toBe(false);
+    const copy = restoreSelection(saved, { excluded: [], omitBudget: false, omitMail: true, text: new Map() });
+    expect(copy.listings[0].needsNewQuote).toBe(true);
+    expect(reviewOffers(copy)[0].dealer_option).toBeUndefined();
+    expect(reviewOffers(copy)[0].quote?.reviewed).toBe(false);
+    expect(sheet.reviewed).toBe(true);
+  });
+
   it("detaches an unsupported dealer option when restoring a shopping purchase without mail", () => {
     const saved = keep();
     saved.shopping = { mode: "manual", address: "buyer@car.example", zip: "85004", threads: [], held: [], phase: "active" };

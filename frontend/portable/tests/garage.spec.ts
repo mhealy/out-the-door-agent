@@ -6,7 +6,7 @@ import { loanExamples, restoredPair } from "../../e2e/pairedPrice";
 import { savedInline } from "../../e2e/inlineEvidence";
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
+import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoredZip, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -916,6 +916,12 @@ for (const step of losePair) test("filing or removing the financing message · "
 for (const kind of loanExamples) test("restored linked prices · " + kind, async ({ page }) => {
   const verify = await openFile(page);
   await restoredPair(page, true, kind);
+  await verify();
+});
+
+for (const omit of [false, true]) test("restored wrong tax ZIP" + (omit ? " without mail" : ""), async ({ page }) => {
+  const verify = await openFile(page);
+  await restoredZip(page, true, omit);
   await verify();
 });
 

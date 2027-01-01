@@ -1,3 +1,4 @@
+import { areaWarning, differentArea } from "./registrationZip";
 import { vehicleConflict, vehicleWarning } from "./vehicleConflict";
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
@@ -34,6 +35,14 @@ export default function ReplyReminder() {
     <div>
       <h2>Check the car at {entry.dealer}</h2>
       <p>{vehicleWarning(entry, mismatch)} This quote is out of the ranking.</p>
+      <button className="text-btn screen-only" onClick={() => show({ kind: "details", entry, original: plan })}>Check saved quote</button>
+    </div>
+  </section>;
+  if (differentArea(entry, plan.shopping?.zip)) return <section className="reply-reminder" aria-label="Check registration">
+    <Inbox size={24}/>
+    <div>
+      <h2>Check the ZIP for {entry.dealer}</h2>
+      <p>{areaWarning}</p>
       <button className="text-btn screen-only" onClick={() => show({ kind: "details", entry, original: plan })}>Check saved quote</button>
     </div>
   </section>;

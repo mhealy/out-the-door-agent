@@ -1,0 +1,44 @@
+import type { Listing } from "./model";
+
+const registration = /\b(?:ZIP(?:\s+code)?|postal\s+code|regist(?:ration|ered|ering)\s+(?:in|for))(?:\s*(?:of|is|[:#-]))?\s*(\d{5})\b/gi;
+const rate = /\b(?:your|(?:sales\s+)?tax|local|city|county|state)\s+rate\s+(?:in|for)\s+(\d{5})\b(?![.,]\d)/gi;
+
+// A full, separate contact line naming the saved seller is different
+// from "Registration ZIP". A partial address is not enough to tell.
+function contactLine(source: string, at: number, end: number, dealer: string) {
+  if (!dealer) return false;
+  const before = source.slice(Math.max(0, at - 250), at);
+  const start = before.lastIndexOf("\n");
+  if (start < 0 && at > before.length) return false;
+  const parts = before.slice(start + 1).split("|").map((s) => s.trim());
+  return parts.length === 4 && parts[0].toLowerCase() === dealer.trim().toLowerCase() &&
+    /^\d{1,6} [a-z0-9 .'-]{1,65} (?:st|street|rd|road|ln|lane|ave|avenue|blvd|boulevard|dr|drive)\.?$/i.test(parts[1]) &&
+    /^[a-z .'-]{1,45},? [A-Z]{2}$/i.test(parts[2]) && !parts[3] &&
+    !/\b(?:tax|rate|registration|title|fees?|price|offer|quote|valid|delivery|buyer|customer)\b/i.test(parts.slice(1).join(" ")) &&
+    /^(?:-\d{4})?[ \t]{0,15}\r?(?:\n|$)/.test(source.slice(end, end + 24));
+}
+
+export function checkZip(source: string, zip: string, dealer = "") {
+  let match = false;
+  let conflict = false;
+  let address = false;
+  for (const hit of source.matchAll(registration)) {
+    if (contactLine(source, hit.index, hit.index + hit[0].length, dealer)) {
+      if (hit[1] !== zip) address = true;
+    } else if (hit[1] === zip) match = true;
+    else conflict = true;
+  }
+  // A tax rate can contradict the registration. It cannot establish it.
+  for (const hit of source.matchAll(rate)) if (hit[1] !== zip) conflict = true;
+  return { match, conflict: conflict || (address && !match) };
+}
+
+export function differentArea(car: Listing, zip?: string) {
+  if (!zip) return false;
+  const option = car.dealerOption;
+  const current = option && !option.detached && option.basis === (car.quoteAt ?? car.updated);
+  return checkZip(car.offer.quote?.source ?? "", zip, car.dealer).conflict ||
+    !!(current && checkZip(option.quote.source, zip, car.dealer).conflict);
+}
+
+export const areaWarning = "The written terms mention a different ZIP. Get a new itemized total for your registration ZIP before comparing.";

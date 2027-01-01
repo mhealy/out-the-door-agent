@@ -296,6 +296,38 @@ export async function mismatchedVehicle(page: Page, offline: boolean) {
   expect(print).not.toMatch(/QT-17|West|30,500|Alder Hill/);
 }
 
+export async function restoredZip(page: Page, offline: boolean, omit: boolean) {
+  const backup = JSON.parse(revisedPrice(10));
+  const plan = backup.plan;
+  const quote = plan.listings[0].offer.quote;
+  const thread = plan.shopping.threads[0];
+  const body = quote.source.replace("Sales tax $1,770", "Sales tax $1,770 (your rate in 90047)");
+  thread.messages = [{ ...thread.messages[1], body }];
+  quote.source = approvedText(thread.messages[0]);
+  const modal = page.getByRole("dialog").last();
+  await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
+  await modal.locator("input[type=file]").setInputFiles({
+    name: "rates.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  if (omit) await modal.getByRole("checkbox", { name: /Include shopping inbox/ }).uncheck();
+  await modal.getByRole("button", { name: "Restore a copy" }).click();
+  const west = page.getByRole("button", { name: /^Review West/ });
+  await expect(west).toContainText(omit ? "New quote needed" : "Check ZIP");
+  if (!offline) await page.reload();
+  await expect(west).toContainText(omit ? "New quote needed" : "Check ZIP");
+  await expect(page.getByRole("region", { name: omit ? "Missing dealer update" : "Check registration" })).toContainText("West");
+  await west.click();
+  if (!omit) await expect(modal).toContainText("different ZIP");
+  await expect(modal.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+  await expect(modal.getByRole("button", { name: /Review and confirm|Draft message/ })).toHaveCount(0);
+  await modal.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: /^Review East/ }).click();
+  await modal.getByRole("link", { name: "Dealer visit sheet" }).click();
+  const sheet = await printedCashVisit(page, "QT-22");
+  expect(sheet).toContain("31,000");
+  expect(sheet).not.toMatch(/West|QT-17|30,500|90047/);
+}
+
 export async function restoredTax(page: Page, offline: boolean, kind: "same" | "different" | "omit" | "unavailable") {
   const modal = page.getByRole("dialog").last();
   const backup = JSON.parse(revisedPrice(10));
@@ -311,6 +343,9 @@ export async function restoredTax(page: Page, offline: boolean, kind: "same" | "
   thread.messages = [{ ...thread.messages[1], body: quote.source }];
   quote.source = approvedText(thread.messages[0]);
   plan.shopping.zip = kind === "different" ? "85004" : "97205";
+  // Keep the independent comparison car registered in the buyer’s area.
+  const east = plan.listings[1].offer.quote;
+  east.source = east.source.replace("85004", plan.shopping.zip);
   // A free-form location and a previous approval do not establish a match.
   plan.location = "Portland, OR 97205";
   let blocked = false;

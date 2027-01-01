@@ -1,3 +1,4 @@
+import { areaWarning, differentArea } from "./registrationZip";
 import { vehicleConflict, vehicleWarning } from "./vehicleConflict";
 import { useState } from "react";
 import { garageBlock } from "./outreach";
@@ -130,6 +131,7 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
     <div className="modal-body stack offer-detail">
       {entry.needsNewQuote ? <section className="inset"><MissingReply plan={original} entry={entry} show={show}/></section> :
         mismatch ? <p className="example-note"><strong>Check the car.</strong> {vehicleWarning(entry, mismatch)}</p> :
+        differentArea(entry, original.shopping?.zip) ? <p className="example-note"><strong>Check the ZIP.</strong> {areaWarning}</p> :
         pendingReply && <p className="example-note"><strong>Check recent replies.</strong> A reply may refer to this car. Check the original before relying on the saved price.</p>}
       <div className="split">
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>

@@ -6,6 +6,7 @@ import { dateOfPrice, priceAge } from "../garage/priceDate";
 import { referenceKey } from "../garage/vehicleReference";
 import type { Entry } from "../garage/workspace";
 import { dateText, dateTimeText, money } from "../garage/ui";
+import { areaWarning, differentArea } from "../garage/registrationZip";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
@@ -144,6 +145,7 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     detail: "A dealer update is missing. Get new written terms before comparing." };
   if (vehicleConflict(current)) return { focus: "check", action: "Check the car",
     detail: "The written quote appears to describe a different car. Check the original worksheet." };
+  if (differentArea(current, box.zip)) return { focus: "check", action: "Check the ZIP", detail: areaWarning };
   const timing = cash.timing.get(thread.listingId);
   if (timing) return timingLine(timing.end);
   const saved = cash.ranked.find((entry) => entry.offer.id === thread.listingId);

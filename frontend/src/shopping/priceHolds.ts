@@ -1,4 +1,5 @@
 import type { Listing, Plan } from "../garage/model";
+import { differentArea } from "../garage/registrationZip";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { sameDealer } from "../garage/identity";
 import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
@@ -172,7 +173,7 @@ export function ownPriceHold(box: Shopping, thread: Thread, car: Listing | undef
 
 export function holdPrice(plan: Plan, id: string) {
   const car = savedCars(plan).find((item) => item.offer.id === id);
-  if (car && (car.needsNewQuote || vehicleConflict(car))) return true;
+  if (car && (car.needsNewQuote || vehicleConflict(car) || differentArea(car, plan.shopping?.zip))) return true;
   const box = plan.shopping;
   if (!box) return false;
   const thread = box.threads.find((item) => item.listingId === id);

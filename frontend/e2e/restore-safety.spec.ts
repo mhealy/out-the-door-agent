@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { losePair, lostPair } from "./lostPair";
 import { loanExamples, restoredPair } from "./pairedPrice";
-import { mismatchedVehicle, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoreStopped } from "./restoredPrice";
+import { mismatchedVehicle, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoredZip, restoreStopped } from "./restoredPrice";
 
 test("omitted revision allows a newly confirmed cash total for this stock", async ({ page }) => {
   await page.goto("/");
@@ -62,6 +62,11 @@ for (const step of losePair) test("filing or removing the financing message · "
 for (const kind of loanExamples) test("restored linked prices · " + kind, async ({ page }) => {
   await page.goto("/");
   await restoredPair(page, false, kind);
+});
+
+for (const omit of [false, true]) test("restored wrong tax ZIP" + (omit ? " without mail" : ""), async ({ page }) => {
+  await page.goto("/");
+  await restoredZip(page, false, omit);
 });
 
 for (const kind of priceExamples) test("restored price evidence · " + kind, async ({ page }) => {

@@ -11,6 +11,15 @@ from app.services.quote_tax import TAX_LABEL
 _NAMES = {name.lower(): code for code, name in STATES.items()}
 # Match codes in uppercase only. "or", "me" and "in" are also common words.
 _AREA = "(?:" + "|".join(_NAMES) + "|(?-i:" + "|".join(STATES) + r"))\b"
+# Scope only explicit registration/rate statements. A bare ZIP in a
+# signature, an asking price and a stock number are not registration.
+_POSTAL = r"(?:zip|postal)(?: code)?"
+_ZIP = re.compile(
+    rf"\b(?:registration {_POSTAL}|(?:regist(?:ration|ered|ering)|"
+    rf"(?:your|(?:sales )?tax|local|city|county|state) rate) (?:in|for)(?: {_POSTAL})?)"
+    r"(?: (?:of|is))? ?[:#-]? ?(?P<zip>[0-9]{5})(?:-[0-9]{4})?(?![\w-]|[.,]\d)",
+    re.IGNORECASE,
+)
 _TAX = r"(?:(?:state|local) )?(?:(?:sales|use|sales and use) )?tax(?:es)?"
 _NONE = rf"no {_TAX}(?: (?:is |are )?(?:due|owed|applies|payable))?"
 _PLACE = r"(?:in|for|to) (?:the state of )?"
@@ -57,6 +66,19 @@ def registration_tax(
     if "tax" not in source.lower():
         return RegistrationTax()
     text = DealerText(source)
+    areas: dict[str, re.Match[str]] = {}
+    for location in _ZIP.finditer(text.normal):
+        areas[location["zip"]] = location
+        if len(areas) > 1:
+            return RegistrationTax(
+                question=Issue(
+                    code="tax_registration",
+                    topic="tax",
+                    detail="The quote names different ZIP codes for tax or registration. Confirm the total for your address.",
+                    request="Could you confirm the itemized cash total including all tax for my registration ZIP?",
+                    excerpts=[text.excerpt(item) for item in areas.values()],
+                )
+            )
     supported = False
     for hit in _STATEMENT.finditer(text.normal):
         place = next(

@@ -36,6 +36,7 @@ import { SetAside } from "./SetAside";
 import { PriceNotices } from "./PriceNotices";
 import { PriceReview } from "./PriceReview";
 import { aiPreview, checkEdits, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
+import { areaWarning, differentArea } from "../garage/registrationZip";
 import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
 import { otherConversation, uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { AddressEdit } from "./AddressEdit";
@@ -464,6 +465,8 @@ export function Conversation(props: Props) {
       </section> : current && mismatch ? <section className="mail-focus stack is-held">
         <h3>Check the car</h3><p>{vehicleWarning(current, mismatch)}</p>
         <p>Check the original in My garage or import the correct worksheet.</p>
+      </section> : current && differentArea(current, box.zip) ? <section className="mail-focus stack is-held">
+        <h3>Check the ZIP</h3><p>{areaWarning}</p>
       </section> : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
       : timing ? <section className="mail-focus stack is-held">
         <h3>Confirm the deadline</h3>

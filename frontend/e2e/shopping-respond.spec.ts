@@ -29,6 +29,12 @@ async function receive(page: Page, body: string) {
   await paste(page, body);
 }
 
+test("a matching quote can have a different ZIP in the seller's full address", async ({ page }) => {
+  await receive(page, quote + "\nWest | 1200 W Example Ave | Tempe AZ | ZIP: 85281");
+  await expect(button(page, "Review price")).toBeVisible();
+  await expect(page.locator(".mail-focus")).not.toContainText("Different ZIP");
+});
+
 const cases = [
   ["phone", phone, "Insert a polite decline", /email/i],
   ["documents", "Happy to help with QT-17. I need a copy of your driver’s license and your street address before I can send numbers.",
@@ -40,6 +46,8 @@ const cases = [
   ["deposit", quote + "\nWe require a $500 refundable deposit to hold the car.", "Insert a polite decline", /deposit/i],
   ["substitute", "QT-17 is a demo. I have stock QT-18 in the same trim for $29,900 out the door.",
     "Insert a stock question", /availab/i],
+  ["tax ZIP", quote.replace("Sales tax $1,770", "Sales tax $1,770 (your rate in 85201)"),
+    "Insert a ZIP question", /85004.*tax|tax.*85004/i],
   ["ZIP", quote.replace("85004", "85201"), "Insert a ZIP question", /85004.*tax|tax.*85004/i],
 ] as const;
 

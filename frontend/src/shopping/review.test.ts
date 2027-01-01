@@ -705,7 +705,7 @@ it("examines the subject for location and protects personal information, money a
     }
   }
   for (const subject of ["Re: Registration ZIP 84102", "Quote for ZIP code 90210-1234", "Postal code: 98101",
-    "For registration in 90047", "Offer using zip of 95501"]) {
+    "For registration in 90047", "Offer using zip of 95501", "Sales tax: $1,770 (your rate in 90047)"]) {
     const message = { ...mail, subject };
     const seller = { ...thread, messages: [message] };
     expect(decide(plan, seller, reading(seller, message)).title, subject).toBe("Different ZIP code");

@@ -1,3 +1,4 @@
+import { checkZip } from "../garage/registrationZip";
 import { findDetails } from "../garage/privacy";
 import { referenceMentions } from "../garage/vehicleReference";
 import { contactRequest } from "./restrictions";
@@ -7,7 +8,6 @@ import type { Draft, IncomingMail, Shopping, Thread } from "./schema";
 
 const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
 const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
-export const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;
 
 export function requestsDecision(text: string) {
   const words = text.replaceAll("’", "'");
@@ -51,7 +51,7 @@ export function personalReply(mail: IncomingMail, thread: Thread, zip: string): 
   const source = mail.subject + "\n" + mail.body;
   if (contactRequest(mail)) return;
   if (requestsDecision(source) || /\bdeposit\b[^.!?\n]{0,32}\b(?:hold|reserve|required)\b/i.test(source)) return "decline";
-  if ([...source.matchAll(registration)].some((m) => m[1] !== zip)) return "zip";
+  if (checkZip(source, zip, thread.dealer).conflict) return "zip";
   if (referenceMentions(source).some(({ key, kind }) => kind === "stock" && key !== thread.reference)) return "stock";
 }
 

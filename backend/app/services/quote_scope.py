@@ -25,9 +25,19 @@ _DESCRIPTION = (
     r"a spare(?: tire| wheel| key)?)|"
     r"new|subject to prior sale)(?=[.!?;]|$)"
 )
+_CANNOT = (
+    r"(?:can(?:not|'t| not| no longer)|(?:won't|will not|wouldn't|would not|couldn't|could not)(?: be able to)?|"
+    r"unable to|(?:not|aren't|isn't) able to|didn't|did not|no way (?:we|i) (?:can|could|would))"
+)
+_DESK = r"(?:manager|boss|desk|management|gm|owner)(?: just)?"
 _REFUSAL = re.compile(
-    rf"\b(?:(?:can(?:not|'t| not| no longer)|won't|will not|unable to|couldn't|not able to|didn't|did not) "
-    rf"(?:do|take|match|accept|honou?r|offer|sell|approve|agree to) {_OBJECT}|"
+    rf"\b(?:{_CANNOT} (?:do|take|match|meet|accept|honou?r|offer|sell|approve|agree to|go for|"
+    rf"get (?:to|down to)|go (?:down )?to|get there (?:on|at|for)) (?:{_OBJECT}|{_PRICE_TERMS})|"
+    rf"{_DESK} (?:(?:said|says) no to|turned down) {_OBJECT}|"
+    rf"(?:have|had|need) to (?:decline|reject|turn down) {_OBJECT}|"
+    rf"too far apart on {_PRICE_TERMS}|"
+    rf"(?:{_PRICE}|that|this|it|\$ *\d[\d,.]*)(?:'s| is| was) "
+    r"(?:too low|(?:below|under) (?:our |my )?cost|outside (?:our|my) range)\b|"
     rf"{_NOT_YET}(?:approved|signed off on) {_PRICE_TERMS}|"
     rf"{_TERMS} {_NOT_YET}been (?:approved|signed off)|"
     rf"(?<!not )(?<!n't )(?<!never )(?:rescinded|retracted|withdrew) {_OBJECT}|"
@@ -52,6 +62,15 @@ _IDENTIFIER = (
 _VEHICLE = r"(?:vehicle|car|truck|unit|suv|van|this one|that one)"
 _OTHER_BUYER = r"(?:(?:another|a different) (?:buyer|customer|client|family|couple)|some(?:one|body) else)"
 _UNIT = rf"(?:{_IDENTIFIER}|(?:this|that|the) {_VEHICLE}|this one|that one|it)"
+# Short answers can refer to the price in a different sentence. Only
+# infer a refusal for a complete clause. A dealer may still say "no
+# extra fees" or "can't get there until noon" on an approved offer.
+_SHORT_REFUSAL = re.compile(
+    rf"\b(?:{_CANNOT} (?:get there(?: (?:on|for) {_IDENTIFIER})?|make (?:it|that|{_PRICE_TERMS}) work|"
+    rf"match it|go that low|(?:do|sell) {_UNIT} (?:that low|(?:at|for) {_OBJECT}))|"
+    rf"{_DESK} (?:(?:said|says) no|turned (?:it|that) down|passed on {_PRICE_TERMS}))\b",
+    re.IGNORECASE,
+)
 # Tie the action to the offered unit. A question about a deposit, pickup
 # by the shop or a reservation for the buyer is not a competing claim.
 _TRANSFER = re.compile(
@@ -138,6 +157,14 @@ def scope_issues(source: DealerText) -> list[Issue]:
             None,
         )
         or _REFUSAL.search(source.normal)
+        or next(
+            (
+                match
+                for match in _SHORT_REFUSAL.finditer(source.normal)
+                if source.at_clause_end(match.end())
+            ),
+            None,
+        )
         or next(
             (
                 match

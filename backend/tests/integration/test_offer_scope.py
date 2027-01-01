@@ -57,6 +57,21 @@ def assert_blocked(body, code, cue):
 @pytest.mark.parametrize(
     "line,cue",
     [
+        (
+            "I talked to my manager about $30,100 out the door on BB210 and we can’t get there.",
+            "can’t get there",
+        ),
+        ("We can't get there. OTD $30,100.", "can't get there"),
+        ("OTD $30,100. We can't go that low.", "can't go that low"),
+        ("We cannot get to $30,100 out the door on that unit.", "cannot get to"),
+        ("OTD $30,100. We couldn't make that work.", "couldn't make that work"),
+        ("OTD $30,100. Our manager said no.", "manager said no"),
+        ("The sales desk said no to $30,100 OTD.", "said no"),
+        ("At $30,100 OTD? My GM turned it down.", "turned it down"),
+        ("$30,100 OTD is too low.", "too low"),
+        ("OTD $30,100. That’s below our cost.", "below our cost"),
+        ("OTD $30,100. That's not a price we can do.", "not a price"),
+        ("OTD $30,100. That is outside our range.", "outside our range"),
         ("We can't do $30,100 out the door.", "can't do"),
         ("Sorry, we can’t offer $30,100 out-the-door.", "can’t offer"),
         ("Cannot honor OTD $30,100.", "cannot honor"),
@@ -103,6 +118,8 @@ def test_a_request_withdrawal_or_pending_bid_is_not_a_written_price(line, cue):
     "reply",
     [
         "Sorry, we can't do that price.",
+        "We can't get there on stock P812.",
+        "We can’t get there for stock P812. Sorry about that.",
         "I can no longer honor the quote below.",
         "Your request was declined.",
         "Sorry, this vehicle has sold.",
@@ -118,6 +135,47 @@ def test_an_old_quote_forwarded_below_a_rejection_does_not_get_revived(reply):
         "unconfirmed",
         reply[:10],
     )
+
+
+@pytest.mark.parametrize(
+    "refusal,control",
+    [
+        ("My manager won't go for this price.", "My manager went for this price."),
+        ("We can't get there on price.", "We can't get there until 10 tomorrow."),
+        ("Can't get there on QT-17.", "We can't get there on Saturday."),
+        (
+            "We can’t get there for stock P812.",
+            "We can't get there for the 10 am pickup.",
+        ),
+        ("My boss just said no.", "My boss just said no deposits."),
+        ("The desk said no to that number.", "The desk said no surprise fees."),
+        ("There’s no way I can make that work.", "It works for us."),
+        ("We're too far apart on the total.", "No reduction is possible."),
+        ("We are unable to meet your price.", "We can meet your price."),
+        ("Sorry, we won’t match it.", "We won't raise that price."),
+        ("The desk turned down that number.", "We turned down a different offer."),
+        ("No way we can sell it for that.", "Yes, we can do this."),
+        ("This is under our cost.", "We're charging less than MSRP."),
+        ("I can't do it at that price.", "I can't go any lower on this price."),
+        ("Your total is too low for us.", "Rates are too low for us."),
+        ("They wouldn't approve these numbers.", "They did approve these numbers."),
+        ("We aren't able to make this deal work.", "We can't deliver this week."),
+        (
+            "The sales manager passed on that price.",
+            "The desk passed on your price to me.",
+        ),
+        ("We won't be able to match that.", "We won't be able to drop it off."),
+        ("We had to decline your offer.", "They declined some optional extras."),
+        ("We can't sell QT-17 that low.", "We can't discount the price any further."),
+    ],
+)
+def test_a_refusal_can_follow_a_complete_price_without_repeating_it(refusal, control):
+    # Compare the very same typed numbers. A manager can turn down a
+    # request for a further discount and still honor this worksheet.
+    assert_blocked(BASE + TOTAL + " " + refusal, "unconfirmed", refusal)
+    clean = BASE + TOTAL + " " + control
+    assert comparison(clean).best_ids == ["candidate"]
+    assert read_local(clean).quote.claimed_otd == 30100
 
 
 @pytest.mark.parametrize(
@@ -214,6 +272,16 @@ def test_local_us_dollar_policy_cannot_rank_a_foreign_currency_as_usd(line):
         "OTD $30,100. Sold as-is.",
         "OTD $30,100. We have already sold 100 cars this year.",
         "OTD $30,100. No approval pending.",
+        "OTD $30,100. We can't get there until noon.",
+        "OTD $30,100. Our driver can't get there by 5 p.m.",
+        "OTD $30,100. We can't get to the store until Tuesday.",
+        "OTD $30,100. That's below MSRP.",
+        "OTD $30,100. My manager said no extra fees.",
+        "OTD $30,100. My manager said no to a deposit.",
+        "OTD $30,100. Can't go any lower.",
+        "OTD $30,100. The manager said yes.",
+        "The desk accepted $30,100 out the door.",
+        "We can make that work. OTD $30,100.",
         "OTD $30,100. Financing available with credit approval pending.",
         "OTD $30,100. Currency: USD. Prices shown in U.S. dollars.",
         "OTD $30,100. Stock #CAD. CAD software included.",

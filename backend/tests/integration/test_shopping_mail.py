@@ -478,6 +478,97 @@ def test_offline_owner_controls_need_no_browser_or_live_mailbox(mailbox, capsys)
     assert len(provider.accepted) == 1
 
 
+@pytest.mark.parametrize("action,phase", [("pause", "paused"), ("stop", "stopped")])
+def test_outreach_must_be_active_to_request_a_new_preview(mailbox, action, phase):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    # No prior preview, pinned recipient, send, unseen mail or pending outcome.
+    state = client.post("/shopping/control", json={**ACCOUNT, "action": action})
+    assert state.json()["phase"] == phase
+    reads = provider.connected
+    restarted = fresh()
+    answer = restarted.post("/shopping/prepare", json=MAIL)
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": phase}
+    assert restarted.post("/shopping/status", json=ACCOUNT).json() == state.json()
+    assert provider.connected == reads
+    assert not provider.calls
+
+
+def test_discarding_a_preview_cannot_clear_a_possible_submission(mailbox):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+    draft = preview(client)
+    discard = {**ACCOUNT, "id": draft["id"], "decision": "discard"}
+    assert (
+        client.post("/shopping/resolve", json=discard).json()["status"] == "discarded"
+    )
+    ticket = preview(client)
+    provider.problem = "timeout"
+    receipt = approve(client, ticket).json()
+    assert receipt["status"] == "unknown"
+    restarted = fresh()
+    lookup = {**ACCOUNT, "id": ticket["id"]}
+    answer = restarted.post("/shopping/resolve", json={**lookup, "decision": "discard"})
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": "stale_preview"}
+    assert restarted.post("/shopping/receipt", json=lookup).json() == receipt
+    retry = restarted.post("/shopping/prepare", json=MAIL)
+    assert retry.status_code == 409
+    assert retry.json() == {"detail": "unknown"}
+    assert len(provider.calls) == len(provider.accepted) == 1
+
+
+def test_contact_limit_applies_to_a_new_request_on_the_26th_dealer(mailbox):
+    client, provider, _, _, fresh = mailbox
+    bind(client)
+
+    def contact(index):
+        return {
+            **MAIL,
+            "listing_id": f"car-{index}",
+            "recipient": f"sales{index}@dealer.example",
+        }
+
+    for index in range(1, 26):
+        preview(client, contact(index))
+    before = client.post("/shopping/status", json=ACCOUNT).json()
+    assert set(before["pinned"]) == {f"car-{index}" for index in range(1, 26)}
+    restarted = fresh()
+    answer = restarted.post("/shopping/prepare", json=contact(26))
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": "contact_limit"}
+    assert restarted.post("/shopping/status", json=ACCOUNT).json() == before
+    assert not provider.calls
+
+
+def test_active_settled_history_cannot_be_erased(mailbox, capsys):
+    from app.shopping_admin import main
+
+    client, provider, settings, sessions, _ = mailbox
+    bind(client)
+    receipt = approve(client, preview(client)).json()
+    assert receipt["status"] == "submitted"
+    settings.shopping_enabled = False
+    reads = provider.connected
+
+    def command(*args):
+        return main(list(args), config=settings, sessions=sessions)
+
+    erase = ("erase", "--confirm-purchase", ACCOUNT["purchase_id"])
+    assert command(*erase) == 1
+    assert "End outreach" in capsys.readouterr().err
+    assert command("status") == 0
+    saved = json.loads(capsys.readouterr().out)
+    assert saved["phase"] == "active"
+    assert [row["id"] for row in saved["receipts"]] == [receipt["id"]]
+    assert command("stop") == 0
+    assert command(*erase) == 0
+    assert command("status") == 1
+    assert provider.connected == reads
+    assert len(provider.calls) == 1
+
+
 def test_erasure_cannot_clear_a_live_or_unconfirmed_delivery(mailbox):
     from app.shopping_admin import main
 

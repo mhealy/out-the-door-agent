@@ -210,7 +210,7 @@ class ShoppingService(MailLedger):
 
     def check_contact(self, account: ShoppingAccount, mail: Letter) -> None:
         if account.phase != "active":
-            raise MailConflict("paused")
+            raise MailConflict("stopped" if account.phase == "stopped" else "paused")
         if (account.validity, account.uid) != (mail.cursor.validity, mail.cursor.uid):
             raise MailConflict("check_mail")
         self.store.contact(mail.listing_id, fingerprint(mail.recipient.casefold()))

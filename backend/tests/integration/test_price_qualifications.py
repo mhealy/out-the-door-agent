@@ -556,3 +556,74 @@ def test_mandatory_borrowing_is_a_price_condition_even_with_an_earlier_denial(fo
     for basis in (BASE, FINANCE):
         first = withheld(basis, footer, "finance_terms")
         assert "finance" in first.restrictions
+
+
+@pytest.mark.parametrize(
+    "removed",
+    [
+        "We took our online coupon off the table.",
+        "The coupon is no longer available.",
+        "Our coupon expired.",
+        "That coupon has been withdrawn.",
+    ],
+)
+@pytest.mark.parametrize(
+    "assurance",
+    [
+        "Anyone can buy at this figure, even without the coupon.",
+        "Anyone can buy at this price without a coupon.",
+        "All buyers get this price without the coupon.",
+        "This price still applies without the coupon.",
+    ],
+)
+def test_an_explicitly_unnecessary_coupon_does_not_change_the_price(removed, assurance):
+    text = removed + " " + assurance
+    result = decision(BASE, text)
+    assert result.best_ids == ["a"] and result.savings == 500
+    draft = read_local(BASE + "\n" + text)
+    assert draft.quote.terms == "cash" and not draft.restrictions
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "The coupon is no longer available.",
+        "The coupon expired. You can buy without it.",
+        "We took our coupon off the table. Anyone can still buy a car without a coupon.",
+        "Our coupon expired. Anyone can buy at the list price without the coupon.",
+        "Our coupon expired. Anyone can buy at this price with the coupon.",
+        "Our coupon expired. Anyone can buy at this price without the coupon if they bring $500.",
+        "Our coupon expired. Anyone can buy at this price without the coupon, but only today.",
+        "Our coupon expired. Anyone can buy at this price without the coupon?",
+        "Our coupon expired. Can anyone buy at this price without the coupon?",
+        "This price assumes a coupon. Our coupon expired. Anyone can buy at this price without a coupon.",
+        "Your $500 coupon expired. Anyone can buy at this price without a coupon.",
+        "The internet discount expired. Anyone can buy at this price without the coupon.",
+        "The coupon code must be presented at signing. Our coupon expired. This price still applies without the coupon.",
+        "The coupon expired. This price still applies without the coupon. A second discount is pending.",
+    ],
+)
+def test_a_lost_or_required_benefit_must_still_be_clarified(comment):
+    withheld(BASE, comment, "conditional")
+
+
+def test_declining_the_coupon_does_not_waive_separate_financing_terms():
+    assurance = "Our coupon expired. This price still applies without the coupon."
+    required = "You must finance with us. " + assurance
+    for start, comment in [(FINANCE, assurance), (BASE, required)]:
+        report = decision(start, comment)
+        candidate = report.results[0]
+        assert report.best_ids == ["b"]
+        assert candidate.rank is candidate.budget_remaining is None
+        assert candidate.finance_price == 30100
+        assert candidate.restrictions == ["finance"]
+    # Conflicting instructions in separate messages still need clarification.
+    withheld(BASE, "\n" + required, "conditional")
+
+
+def test_a_benefit_already_in_the_calculation_needs_fresh_confirmation():
+    withheld(
+        CREDIT,
+        "Our coupon expired. This price still applies without the coupon.",
+        "conditional",
+    )

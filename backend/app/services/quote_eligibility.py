@@ -126,10 +126,35 @@ _QUALIFIED = re.compile(
 )
 
 
+# Withdrawing an unused coupon doesn't withdraw the price. Require
+# an explicit final assurance about this same price, no coupon amount
+# and no other benefit that could have funded the total.
+_COUPON_SUBJECT = re.compile(
+    r"(?:^|[.!;]) *(?:(?:we|i) (?:took|have taken) )?"
+    r"(?:(?:our|the|this|that|an?) )?(?:(?:online|internet|store) )?$",
+    re.IGNORECASE,
+)
+_SAME_WITHOUT = re.compile(
+    r"[.!] +(?:(?:anyone|everyone) can buy at this (?:price|figure)|"
+    r"all buyers get this price|this price (?:still )?applies)"
+    r",? (?:even )?without (?:a|the|that|this) coupon[.!]?$",
+    re.IGNORECASE,
+)
+
+
 def disputed_benefit(text: str) -> re.Match[str] | None:
-    return (
-        _DISPUTED_BENEFIT.search(text) or _LOST.search(text) or _QUALIFIED.search(text)
-    )
+    if condition := _DISPUTED_BENEFIT.search(text):
+        return condition
+    lost = _LOST.search(text)
+    if (
+        lost
+        and lost[0].casefold().startswith("coupon ")
+        and _SAME_WITHOUT.match(text, lost.end())
+        and _COUPON_SUBJECT.search(text, 0, lost.start())
+        and not re.search(rf"\b{_BENEFIT}\b", text[: lost.start()], re.IGNORECASE)
+    ):
+        lost = None
+    return lost or _QUALIFIED.search(text)
 
 
 # Require an applied benefit or an explicit qualification. An optional

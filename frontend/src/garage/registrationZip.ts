@@ -47,10 +47,14 @@ export const areaWarning = "The written terms mention a different ZIP. Get a new
 // The one exception for a positive state charge on a standalone sheet
 // (registration_tax.py) must not start applying when the buyer omits
 // their inbox. A copy can retain the hold without retaining the ZIP.
+const taxLabel = "(?:['’‘]s|:|\\s+[-–—]|\\s+\\(state\\))?\\s+(?:no\\s+)?" +
+  "(?:tavt|(?:(?:state|local)\\s+)?(?:(?:sales\\s+(?:and|&)\\s+use|sales|use)\\s+)?tax(?:es)?|" +
+  "(?:(?:motor\\s+)?vehicle|registration|government|auto\\s+sales|highway\\s+use|" +
+  "title\\s+ad\\s+valorem|excise)\\s+tax(?:es)?)\\b";
+export const startsTaxLabel = new RegExp("^" + taxLabel, "i");
 const taxedIn = new RegExp(
-  "\\b(" + Object.values(states).join("|").replaceAll(" ", "\\s+") + "|[a-z]{2})" +
-  "(?:['’‘]s|:)?\\s+(?:no\\s+)?(?:(?:state|local)\\s+)?" +
-  "(?:(?:sales\\s+and\\s+use|sales|use)\\s+)?tax(?:es)?\\b" +
+  "\\b(" + Object.values(states).join("|").replaceAll(" ", "\\s+") + "|[a-z]{2})" + taxLabel +
+  "(?:[ \\t]+\\(\\d{1,2}(?:\\.\\d{1,5})? *%\\))?" +
   "[ \\t]*(?:[:=][ \\t]*)?\\$?(\\d[\\d,]{0,10}(?:\\.\\d{1,2})?)\\.?[ \\t]*\\r?$",
   "gim",
 );
@@ -65,7 +69,7 @@ function sellerLine(source: string, start: number, area: string) {
 }
 
 export function itemizedStateTax(source?: string) {
-  if (!source || !/tax/i.test(source)) return false;
+  if (!source || !/tax|tavt/i.test(source)) return false;
   for (const hit of source.matchAll(taxedIn)) {
     const [, area, amount] = hit;
     if ((area.length > 2 || Object.hasOwn(states, area)) && /[1-9]/.test(amount) &&

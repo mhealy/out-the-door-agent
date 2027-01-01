@@ -44,9 +44,15 @@ test("a different vehicle on a restored worksheet cannot supply a price or visit
 });
 
 for (const kind of ["same", "different", "omit", "unavailable"] as const)
+  test("a rate after the tax amount needs matching evidence — " + kind, async ({ page }) => {
+    await page.goto("/");
+    await restoredTax(page, false, kind, "rate");
+  });
+
+for (const kind of ["same", "different", "omit", "unavailable"] as const)
   test("a positive state tax needs registration evidence — " + kind, async ({ page }) => {
     await page.goto("/");
-    await restoredTax(page, false, kind, true);
+    await restoredTax(page, false, kind, "itemized");
   });
 
 for (const kind of ["same", "different", "omit", "unavailable"] as const)

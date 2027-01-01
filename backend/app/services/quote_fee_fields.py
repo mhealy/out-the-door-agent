@@ -10,6 +10,7 @@ from typing import Literal
 
 from app.domain.buyer import ChargeKind
 from app.services.quote_context import DOLLAR_DIGITS, DOLLAR_NUMBER
+from app.services.quote_tax import TAX_RATE
 
 # No signs, estimates, other products, or extra costs inside the note.
 # The fee has to be money even when the main reader accepts bare integers.
@@ -30,7 +31,7 @@ _RECYCLING = re.compile(
     re.IGNORECASE,
 )
 _TAX = re.compile(
-    r"(?:(?:your|local|county|state|city|sales tax) rate(?: in [0-9]{5})?|"
+    rf"(?:{TAX_RATE}|"
     r"goes to (?:the )?(?:state|county|city)(?:,? not us)?)",
     re.IGNORECASE,
 )

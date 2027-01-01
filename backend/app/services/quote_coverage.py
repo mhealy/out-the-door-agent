@@ -8,7 +8,13 @@ from app.services.quote_arithmetic import named_chat_turn
 from app.services.quote_balance import BALANCE_DUE, PAYMENT_TIME
 from app.services.quote_context import NON_PRICE_ESTIMATE, OTD_LABEL, PRINTED_TOTAL
 from app.services.quote_excerpts import DealerText
-from app.services.quote_tax import TAX_LABEL, explicit_tax_base, taxable_amount
+from app.services.quote_tax import (
+    TAX_LABEL,
+    TAX_RATE,
+    TAX_STATE,
+    explicit_tax_base,
+    taxable_amount,
+)
 
 _AMOUNT = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?"
 _PERCENT = r"\d{1,3}(?:\.\d{1,4})? *%"
@@ -33,7 +39,12 @@ GOVERNMENT_RATE = (
 # Keep an amount and any local exclusion together, even when a percentage,
 # punctuation or explicit jurisdiction separates the tax label and amount.
 _TAX_LINE = rf"{TAX_CHARGE}\b{GOVERNMENT_RATE}"
-_TAX_AMOUNT = rf"(?:(?: (?:of|is))? *(?:[:=]|[.·]{{2,}})? *{_AMOUNT})"
+# Preserve exclusions both after a rate note and *inside* it. Do not
+# skip arbitrary text or another charge to find the qualification.
+_LOCATION = rf"(?:(?: *[(\[] *| ){TAX_RATE}(?: *[)\]])?| (?:in|for|at) (?:the )?{TAX_STATE}(?: rate)?)"
+_TAX_AMOUNT = (
+    rf"(?:(?: (?:of|is))? *(?:[:=]|[.·]{{2,}})? *(?:only )?{_AMOUNT},?{_LOCATION}?)"
+)
 _TAX_CAVEAT = re.compile(
     rf"\b{_TAX_LINE}{_TAX_AMOUNT}?"
     r" *[-,:;(]? *(?:is |are |will be )?(?:extra|on top|excluded|in addition|"

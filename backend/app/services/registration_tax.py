@@ -5,13 +5,12 @@ from dataclasses import dataclass
 
 from app.domain.buyer import Issue
 from app.domain.registration import STATES
+from app.services.quote_coverage import GOVERNMENT_RATE
 from app.services.quote_excerpts import DealerText
-from app.services.quote_tax import TAX_LABEL
+from app.services.quote_tax import TAX_LABEL, TAX_RATE, TAX_STATE
 from app.services.quote_text import SourceFacts
 
 _NAMES = {name.lower(): code for code, name in STATES.items()}
-# Match codes in uppercase only. "or", "me" and "in" are also common words.
-_AREA = "(?:" + "|".join(_NAMES) + "|(?-i:" + "|".join(STATES) + r"))\b"
 # Scope only explicit registration/rate statements. A bare ZIP in a
 # signature, an asking price and a stock number are not registration.
 _POSTAL = r"(?:zip|postal)(?: code)?"
@@ -22,6 +21,28 @@ _ZIP = re.compile(
     re.IGNORECASE,
 )
 _TAX = r"(?:(?:state|local) )?(?:(?:sales|use|sales and use) )?tax(?:es)?"
+# Additional written tax *labels* affect the address check. They do not
+# extend the set of assurances that can replace a missing sales tax.
+_LABEL = (
+    rf"(?:{_TAX}|tavt|(?:(?:motor )?vehicle|registration|government|auto sales|"
+    r"highway use|title ad valorem|excise|sales & use) tax(?:es)?)"
+)
+# A second place may follow the same amount. Scan separately so an
+# earlier, matching state on the label cannot hide a conflicting rate.
+_RATE = re.compile(
+    rf"\b(?:tax(?:es)?|tavt)\b{GOVERNMENT_RATE}"
+    r" *(?:[:=]|is|of)? *(?:only )?\$? *\d[\d,]{0,10}(?:\.\d{1,2})?,? *"
+    r"(?P<scope>[(\[] *(?:based on (?:the )?)?|(?:based on|for|in|at) (?:the )?)?"
+    rf"(?P<rate>{TAX_STATE})(?! (?:county|city|parish|borough|cty|township|total)\b)",
+    re.IGNORECASE | re.ASCII,
+)
+_RATE_CONTINUED = re.compile(r" (?:rate\b|\d{1,2}(?:\.\d{1,4})? *%)", re.IGNORECASE)
+_RATE_NOTE = re.compile(
+    rf"(?:\( *{TAX_RATE} *\)|\[ *{TAX_RATE} *\])", re.IGNORECASE | re.ASCII
+)
+_ALTERNATIVE = re.compile(
+    r" *,? (?:or|if|unless|depending|pending|subject to)\b", re.IGNORECASE
+)
 _NONE = rf"no {_TAX}(?: (?:is |are )?(?:due|owed|applies|payable))?"
 _PLACE = r"(?:in|for|to) (?:the state of )?"
 # Unlike a price row, the *whole* assurance must be unqualified. Otherwise
@@ -33,19 +54,20 @@ _ASSURANCE = (
 # Recognizing a place is weaker than recognizing a complete statement.
 # Detect the scope even on a question or an offer subject to conditions.
 _STATEMENT = re.compile(
-    rf"\b(?:(?P<negative>(?:there (?:is|are) )?{_NONE} {_PLACE}(?P<after>{_AREA})"
-    rf"(?: registration| for this purchase)?|(?P<before>{_AREA}) has {_NONE}|"
-    rf"in (?P<first>{_AREA}),? (?:there (?:is|are) )?{_NONE}|"
-    rf"there is no (?P<adjective>{_AREA}) {_TAX}|"
-    rf"(?P<zero>{_AREA}) {_TAX} (?:is )?zero)|"
-    rf"(?P<label>{_AREA})(?:'s|:)? (?:no )?{_TAX}\b|"
+    rf"\b(?:(?P<negative>(?:there (?:is|are) )?{_NONE} {_PLACE}(?P<after>{TAX_STATE})"
+    rf"(?: registration| for this purchase)?|(?P<before>{TAX_STATE}) has {_NONE}|"
+    rf"in (?P<first>{TAX_STATE}),? (?:there (?:is|are) )?{_NONE}|"
+    rf"there is no (?P<adjective>{TAX_STATE}) {_TAX}|"
+    rf"(?P<zero>{TAX_STATE}) {_TAX} (?:is )?zero)|"
+    rf"(?P<label>{TAX_STATE})(?:'s|:| -| \(state\))? (?:no )?{_LABEL}\b|"
     rf"{_TAX}(?: (?:is |are )?(?:included|exempt|waived|zero|not due|not applicable|"
-    rf"does not apply|not owed|due|owed|applies|\$?0(?:\.00)?))? {_PLACE}(?P<area>{_AREA})|"
-    rf"(?:in|for) (?P<prefix>{_AREA}),? (?:there (?:is|are) )?(?:no )?{_TAX}\b|"
+    rf"does not apply|not owed|due|owed|applies|\$?0(?:\.00)?))? {_PLACE}(?P<area>{TAX_STATE})|"
+    rf"(?:in|for) (?P<prefix>{TAX_STATE}),? (?:there (?:is|are) )?(?:no )?{_TAX}\b|"
     rf"(?P<general>{_ASSURANCE})\b)",
     re.IGNORECASE | re.ASCII,
 )
 _CHARGE = re.compile(
+    r"(?:[ \t]+\([0-9]{1,2}(?:\.[0-9]{1,5})? *%\))?"
     r"[ \t]*(?:[:=][ \t]*)?(?P<amount>\$?[0-9][0-9,]{0,10}(?:\.[0-9]{1,2})?)\.?[ \t]*\r?$",
     re.MULTILINE,
 )
@@ -82,6 +104,53 @@ class RegistrationTax:
     question: Issue | None = None
 
 
+def _question(detail: str, excerpt: str) -> RegistrationTax:
+    return RegistrationTax(
+        question=Issue(
+            code="tax_registration",
+            topic="tax",
+            detail=detail,
+            request="Does this total include all sales and use tax for my registration address? Please show the amount or confirm why none is due.",
+            excerpts=[excerpt],
+        )
+    )
+
+
+def _check_place(code: str) -> str:
+    return (
+        f"The tax statement names {STATES[code]}. "
+        "Confirm it applies to your registration address."
+    )
+
+
+def _rate_question(text: DealerText, state: str | None) -> RegistrationTax | None:
+    for hit in _RATE.finditer(text.normal):
+        tail = _RATE_CONTINUED.match(text.normal, hit.end())
+        scope = hit["scope"]
+        if not scope and not text.at_clause_end(hit.end()) and not tail:
+            # “Texas Motors” can follow a charge without describing it.
+            continue
+        code = _NAMES.get(hit["rate"].lower(), hit["rate"])
+        if code != state:
+            return _question(_check_place(code), text.excerpt(hit))
+        if scope and scope.startswith(("(", "[")):
+            # Only consume a complete rate note. The rest of a compound
+            # annotation could change the area, amount or eligibility.
+            note = _RATE_NOTE.match(text.normal, hit.start("scope"))
+            if not note:
+                return _question(
+                    "Check the conditions on the tax rate for your registration address.",
+                    text.excerpt(hit),
+                )
+            tail = note
+        if _ALTERNATIVE.match(text.normal, (tail or hit).end()):
+            return _question(
+                "Confirm which tax amount applies to your registration address.",
+                text.excerpt(hit),
+            )
+    return None
+
+
 def registration_tax(
     source: str,
     state: str | None,
@@ -90,7 +159,7 @@ def registration_tax(
     require_source: bool,
 ) -> RegistrationTax:
     """Only a complete, matching statement can supply missing tax evidence."""
-    if "tax" not in source.lower():
+    if not re.search(r"tax|tavt", source, flags=re.IGNORECASE):
         return RegistrationTax()
     text = DealerText(source)
     areas: dict[str, re.Match[str]] = {}
@@ -115,6 +184,8 @@ def registration_tax(
         for entry in entries
         if TAX_LABEL.search(entry.name)
     }
+    if question := _rate_question(text, state):
+        return question
     supported = False
     for hit in _STATEMENT.finditer(text.normal):
         place = next(
@@ -137,10 +208,7 @@ def registration_tax(
                 charge = _CHARGE.match(source, end)
                 if charge and charge.start("amount") in positive_tax:
                     continue
-            detail = (
-                f"The tax statement names {STATES[code]}. "
-                "Confirm it applies to your registration address."
-            )
+            detail = _check_place(code)
         elif hit["negative"] or hit["general"]:
             # A qualifier after the place can change who is exempt. A bare
             # question or a quoted hypothetical is not an assurance either.
@@ -161,13 +229,5 @@ def registration_tax(
         else:
             # Retain the normal safeguards for named charges and estimates.
             continue
-        return RegistrationTax(
-            question=Issue(
-                code="tax_registration",
-                topic="tax",
-                detail=detail,
-                request="Does this total include all sales and use tax for my registration address? Please show the amount or confirm why none is due.",
-                excerpts=[text.excerpt(hit)],
-            )
-        )
+        return _question(detail, text.excerpt(hit))
     return RegistrationTax(none_due=supported)

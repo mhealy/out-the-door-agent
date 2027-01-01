@@ -329,7 +329,8 @@ export async function restoredZip(page: Page, offline: boolean, omit: boolean) {
 }
 
 export async function restoredTax(
-  page: Page, offline: boolean, kind: "same" | "different" | "omit" | "unavailable", charge = false,
+  page: Page, offline: boolean, kind: "same" | "different" | "omit" | "unavailable",
+  charge?: "itemized" | "rate",
 ) {
   const modal = page.getByRole("dialog").last();
   const backup = JSON.parse(revisedPrice(10));
@@ -339,7 +340,8 @@ export async function restoredTax(
   const westPrice = charge ? "30,500" : "28,730";
   quote.source = quote.source.replace(" Registration ZIP 85004.", "");
   if (charge) {
-    quote.source = quote.source.replace("Sales tax $1,770", "Texas sales tax: $1,770.");
+    quote.source = quote.source.replace("Sales tax $1,770", charge === "rate"
+      ? "Sales tax:\n$1,770.00 (TX rate)" : "Texas sales tax: $1,770.");
   } else {
     quote.charges.splice(1, 1);
     quote.claimed_otd = "28730";
@@ -366,7 +368,7 @@ export async function restoredTax(
   if (kind === "omit") await modal.getByRole("checkbox", { name: /Include shopping inbox/ }).uncheck();
   await modal.getByRole("button", { name: "Restore a copy" }).click();
   const west = page.getByRole("button", { name: /^Review West/ });
-  const lost = charge && kind === "omit";
+  const lost = charge === "itemized" && kind === "omit";
   if (lost) {
     await expect(west).toContainText("New quote needed");
     await expect(page.getByRole("region", { name: "Missing registration evidence" })).toContainText("registration address");

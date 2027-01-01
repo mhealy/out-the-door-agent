@@ -9,8 +9,18 @@ from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.domain.buyer import Issue
+from app.domain.registration import STATES
 from app.services.quote_context import DOLLAR_NUMBER
 from app.services.quote_excerpts import DealerText, excerpt_at
+
+# Labels may identify a rate without proving the rate itself. All users
+# of these expressions must recognize the same names. “in” and “or”
+# are words unless the dealer used an uppercase postal abbreviation.
+TAX_STATE = "(?:" + "|".join(STATES.values()) + "|(?-i:" + "|".join(STATES) + r"))\b"
+TAX_RATE = (
+    r"(?:(?:your|local|county|state|city|sales tax) rate(?: in [0-9]{5})?|"
+    rf"(?:based on (?:the )?)?{TAX_STATE}(?: rate| \d{{1,2}}(?:\.\d{{1,4}})? *%)?)"
+)
 
 _MONEY = rf"(?:\$ ?)?{DOLLAR_NUMBER}"
 _RATE = r"(?P<rate>\d{1,2}(?:\.\d{1,5})?) ?(?:%|per ?cent)"

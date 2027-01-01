@@ -293,14 +293,12 @@ def scan_source(text: str) -> SourceFacts:
         # An explicit item beneath a form heading can supply a missing
         # fee label. Retain any existing role, exclusion or other warning.
         item = facts.fee_items.get(token.start())
-        if (
-            item
-            and item.kind == "dealer"
-            and (
-                label.group == "unlabeled"
-                or label.group == "dealer"
-                and label.name.casefold() == "dealer fees"
-            )
+        if item and (
+            label.group == "unlabeled"
+            and (item.kind == "dealer" or item.name == "Sales tax")
+            or item.kind == "dealer"
+            and label.group == "dealer"
+            and label.name.casefold() == "dealer fees"
         ):
             start = label.start if label.group == "dealer" else item.start
             label = Label(item.kind, item.name, start, item.end, item.kind)

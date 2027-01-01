@@ -857,9 +857,16 @@ test("an older attachment price stays readable but cannot win or print offline",
 });
 
 for (const kind of ["same", "different", "omit"] as const)
+  test("a rate after the tax amount needs matching evidence offline — " + kind, async ({ page }) => {
+    const verify = await openFile(page);
+    await restoredTax(page, true, kind, "rate");
+    await verify();
+  });
+
+for (const kind of ["same", "different", "omit"] as const)
   test("a positive state tax needs registration evidence offline — " + kind, async ({ page }) => {
     const verify = await openFile(page);
-    await restoredTax(page, true, kind, true);
+    await restoredTax(page, true, kind, "itemized");
     await verify();
   });
 

@@ -379,13 +379,22 @@ export function checkPriceNotice(plan: Plan, id: string, mailId: string, reviewe
   });
 }
 
-export function markAside(plan: Plan, id: string, source: string, checked: string[] = []) {
+// Setting a reply aside can restore a saved price. Require an explicit
+// choice of the affected cars, tied to the version the buyer inspected.
+export function markAside(plan: Plan, id: string, source: string, review?: { revision: number; prices: string[] }) {
   const thread = getThread(plan, id);
+  const car = matchingCar(plan, thread);
   const mail = pending(thread);
-  if (!mail || mail.id !== source || mail.fileReview?.recheckingPrice ||
-    (missingFile(mail) && !mail.fileReview?.checkedPages) ||
-    checked.some((other) => !otherPrices(plan, thread, mail).some((item) => item.listingId === other))) {
+  if (!car || thread.withdrawn || !mail || mail.id !== source || mail.fileReview?.recheckingPrice ||
+    (missingFile(mail) && !mail.fileReview?.checkedPages)) {
     throw new Error("Check the latest reply first.");
+  }
+  const checked = review?.prices ?? [];
+  const others = otherPrices(plan, thread, mail);
+  if (review && review.revision !== plan.revision ||
+    car.offer.quote?.claimed_otd && !checked.includes(id) ||
+    checked.some((other) => other !== id && !others.some((item) => item.listingId === other))) {
+    throw new Error("Check which saved prices still apply before setting this reply aside.");
   }
   return changeThread(plan, id, {
     messages: thread.messages.map((item) => item.id === source ? { ...item, decision: "ignored",

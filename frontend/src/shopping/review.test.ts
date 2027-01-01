@@ -665,7 +665,7 @@ it("keeps both prices out of the brief when a known dealer reports the other sto
   expect(decide(sent, east, fresh).kind).toBe("hold");
   expect(() => approvePrice(sent, east.listingId, fresh)).toThrow();
   expect(holdPrice(markAside(sent, thread.listingId, mail.id), other.listingId)).toBe(true);
-  const cleared = markAside(sent, thread.listingId, mail.id, [other.listingId]);
+  const cleared = markAside(sent, thread.listingId, mail.id, { revision: sent.revision, prices: [other.listingId] });
   expect(decide(cleared, getThread(cleared, east.listingId), fresh).kind).toBe("review");
 });
 

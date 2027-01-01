@@ -329,7 +329,7 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await dialog(phone).getByRole("checkbox", { name: /same worksheet/ }).check();
   await button(phone, "Add to Compare").click();
   await expect(phone.locator(".mail-comparison")).toContainText("$29,100");
-  // Keeping a price unchanged doesn't answer the dealer's question.
+  // Setting the first reply aside doesn't answer the dealer's question.
   // Approve one new reply to that precise Message-ID, never a second one.
   await add(phone, "Pine", "PN662");
   await prepare(phone);
@@ -337,8 +337,9 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await expect(thread(phone, "Pine")).toContainText("Waiting for reply");
   await button(phone, "Check mail").click();
   await expect(phone.locator(".mail-focus")).toContainText("Your decision is needed");
-  await button(phone, "Keep current terms").click();
-  await button(phone, "No change to the offer").click();
+  await button(phone, "Review before setting aside").click();
+  await expect(dialog(phone)).toContainText("No price will be added to Compare");
+  await button(phone, "Set reply aside").click();
   await expect(thread(phone, "Pine")).toContainText("Reply set aside");
   await button(phone, "Write to dealer").click();
   const response = dialog(phone).getByRole("textbox", { name: "Message", exact: true });

@@ -81,11 +81,18 @@ test("a held stock reference pauses a garage car without a contact and opens the
   await expect(page.locator(".mail-focus")).toContainText("Check the car");
   await expect(summary).toContainText("No current cash offers");
   await expect(page.locator(".mail-thread")).toContainText("Sunrise Motors · CS423");
-  await button(page, "Keep current terms").click();
+  await button(page, "Review before setting aside").click();
   await expect(dialog(page)).toContainText("Sunrise Motors · CS423");
-  await expect(button(page, "No changes to these offers")).toBeVisible();
+  await expect(button(page, "No changes to these offers")).toBeDisabled();
+  await expect(button(page, "Set aside for CS4237 only")).toBeEnabled();
   await button(page, "Back").click();
   await expect(summary).toContainText("No current cash offers");
+  await button(page, "Review before setting aside").click();
+  await button(page, "Set aside for CS4237 only").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await expect(summary).toContainText("No current cash offers");
+  await expect(page.locator(".mail-thread")).toContainText("Sunrise Motors · CS423");
 });
 
 test("a manually confirmed price needs its written terms before it can lead a shopping purchase", async ({ page }) => {

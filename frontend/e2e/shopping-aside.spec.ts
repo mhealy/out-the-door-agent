@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+import { answeredQuestions } from "./firstMessages";
+import { expectAccessible } from "./inspection";
+import { add, click, dialog, open, paste, review, start } from "./shoppingInbox";
+
+test("setting aside a first reply saves no price and can be reversed after reopening", async ({ page }) => {
+  await start(page);
+  await add(page, "West Mazda", "2027 Mazda CX-5 Select AWD", "QT-17", "west@dealer.example");
+  await paste(page, answeredQuestions);
+  const card = page.locator(".mail-focus");
+  const board = page.locator(".mail-comparison");
+  const setAside = "Review before setting aside";
+  await expect(card).toContainText("Ready for your review");
+  await expect(card).not.toContainText("Keep current terms");
+  await click(page, setAside);
+  const form = dialog(page);
+  await expect(form).toContainText("No written total saved");
+  await expect(form).toContainText("No price will be added to Compare");
+  await expect(form).toContainText("west@dealer.example");
+  await expect(form).toContainText("$30,500.00");
+  await expect(form.getByRole("checkbox")).toHaveCount(0);
+  await expect(form).not.toContainText(/Keep current terms|No change to|Check the saved price/);
+  await expectAccessible(page);
+  await click(page, "Back");
+  await expect(card).toContainText("Ready for your review");
+  await click(page, setAside);
+  await click(page, "Set reply aside");
+  await expect(open(page, "West")).toContainText("Reply set aside");
+  await page.reload();
+  await expect(board).not.toContainText("$30,500");
+  await click(page, "Review the last reply again");
+  await expect(board).not.toContainText("$30,500");
+  await review(page);
+  await expect(board).toContainText("$30,500");
+});

@@ -112,8 +112,8 @@ test("a price-ready reply can be questioned before the buyer approves any figure
 
 test("setting a request aside keeps one opportunity to respond, even after reopening", async ({ page }) => {
   await receive(page, phone);
-  await click(page, "Keep current terms");
-  await click(page, "No change to the offer");
+  await click(page, "Review before setting aside");
+  await click(page, "Set reply aside");
   await expect(open(page, "West")).toContainText("Reply set aside");
   await page.reload();
   await expect(page.locator(".mail-focus")).not.toContainText("Waiting for the dealer");
@@ -171,8 +171,8 @@ test("a high-risk instruction cannot be answered by setting the message aside", 
   await expect(box).toContainText("Check this request with the dealer independently");
   const write = box.getByRole("button", { name: /Write to dealer|Review follow-up|Review saved draft|Review request/ });
   await expect(write).toHaveCount(0);
-  await click(page, "Keep current terms");
-  await click(page, "No change to the offer");
+  await click(page, "Review before setting aside");
+  await click(page, "Set reply aside");
   await expect(open(page, "West")).toContainText("Reply set aside");
   await expect(write).toHaveCount(0);
   await page.reload();

@@ -837,7 +837,7 @@ for (const extra of [true, false]) test("a price saved by an older PDF reader ne
   await expect(summary).toContainText("$31,000");
   await expect(summary).not.toContainText("$30,500");
   await expect(focus).toContainText("Recheck the original");
-  await expect(focus.getByRole("button", { name: /Review price|Keep current terms|Review follow-up/ })).toHaveCount(0);
+  await expect(focus.getByRole("button", { name: /Review price|Review before setting aside|Review follow-up/ })).toHaveCount(0);
   await page.reload();
   await click(page, "Recheck attachments");
   await expect(panel).toContainText("earlier reader");
@@ -846,13 +846,13 @@ for (const extra of [true, false]) test("a price saved by an older PDF reader ne
   if (extra) await field.fill(mail.fileReview.text + "\n+ $900 theft package, already on the car");
   await panel.getByRole("checkbox", { name: /I checked every/ }).check();
   await click(page, "Save checked text");
-  await expect(focus.getByRole("button", { name: "Keep current terms" })).toHaveCount(0);
+  await expect(focus.getByRole("button", { name: "Review before setting aside" })).toHaveCount(0);
   if (extra) {
     await expect(focus).toContainText("theft package");
     await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
     await page.reload();
     await expect(summary).toContainText("$31,000");
-    await expect(focus.getByRole("button", { name: "Keep current terms" })).toHaveCount(0);
+    await expect(focus.getByRole("button", { name: "Review before setting aside" })).toHaveCount(0);
   } else {
     await click(page, "Review price");
     await panel.getByRole("checkbox").check();
@@ -910,7 +910,7 @@ test("a worksheet missing from a saved email needs the full file before this pri
   await page.reload();
   await expect(focus).toContainText("No file arrived");
   await expect(focus).not.toContainText(/Attachments to check|Ready for your review/);
-  await expect(focus.getByRole("button", { name: /Review price|Review follow-up|Keep current terms/ })).toHaveCount(0);
+  await expect(focus.getByRole("button", { name: /Review price|Review follow-up|Review before setting aside/ })).toHaveCount(0);
   await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
   expect(posted.join(" ")).not.toContain("$32,400");
   await click(page, "Review attachments");

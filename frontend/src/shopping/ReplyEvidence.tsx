@@ -11,6 +11,12 @@ import { fileSections } from "./fileSections";
 import { versionCandidate } from "./versions";
 import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
 
+export function AsideButton({ disabled, open }: { disabled: boolean; open: () => void }) {
+  return <button type="button" disabled={disabled} className="text-btn" onClick={open}>
+    Review before setting aside
+  </button>;
+}
+
 export function Original({ mail }: { mail: IncomingMail }) {
   const parts = fileSections(mail);
   return <>
@@ -51,7 +57,7 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
     <p>This price is on hold. Check your mailbox, then add a new reply with the complete current terms in plain text.</p>
     <b>{mail.subject || "No subject"} · {mail.sender}</b>
     <Original mail={mail}/>
-    {!missingFile(mail) && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
+    {!missingFile(mail) && <AsideButton disabled={busy} open={aside}/>}
   </section>;
   return <section className="mail-focus stack is-held">
     <h3>Check both versions</h3>
@@ -81,7 +87,7 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
     </> : <p>Verify the terms in the original mailbox. If they disagree, get one complete quote from the dealer.
       Add it as a new reply before relying on a price.</p>}
     {error && <Alert>{error}</Alert>}
-    {!missingFile(mail) && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
+    {!missingFile(mail) && <AsideButton disabled={busy} open={aside}/>}
   </section>;
 }
 

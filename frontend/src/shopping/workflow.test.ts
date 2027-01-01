@@ -77,8 +77,8 @@ it("checks unreadable messages and exact stock references for a car with no emai
     } else {
       expect(sendBlock(batch.plan, thread(batch.plan))).toMatch(/stock number/);
       expect(() => send(batch.plan)).toThrow(/stock number/);
-      expect(holdPrice(markAside(batch.plan, "west", mail.id), "east")).toBe(true);
-      expect(holdPrice(markAside(batch.plan, "west", mail.id, ["east"]), "east")).toBe(false);
+      expect(holdPrice(markAside(batch.plan, "west", mail.id, { revision: batch.plan.revision, prices: ["west"] }), "east")).toBe(true);
+      expect(holdPrice(markAside(batch.plan, "west", mail.id, { revision: batch.plan.revision, prices: ["west", "east"] }), "east")).toBe(false);
       const removed = removeOffer(batch.plan, "west");
       expect(removed.listings[0].offer.quote?.reviewed).toBe(false);
       expect(removed.listings[1].offer.quote?.reviewed).toBe(true);
@@ -273,7 +273,7 @@ describe("one purchase, one dedicated mailbox", () => {
     expect(reviewOffers(incoming)[0].quote?.reviewed).toBe(false);
     expect(incoming.listings[0]).toEqual(listing);
     expect(reviewOffers(send(incoming))[0].quote?.reviewed).toBe(false);
-    const aside = markAside(incoming, "west", email.id);
+    const aside = markAside(incoming, "west", email.id, { revision: incoming.revision, prices: ["west"] });
     expect(holdPrice(aside, "west")).toBe(false);
     expect(reviewOffers(aside)[0].quote?.reviewed).toBe(true);
     const withdrawn = markWithdrawn(incoming, "west", email.id);
@@ -355,8 +355,8 @@ it("holds prices until the last mailbox batch and clearance of any unreadable it
       expect(getThread(plan, "east").recipient).toBe("east@dealer.example");
       expect(holdPrice(readBackup(backup(plan)), "east")).toBe(true);
       expect(removeOffer(plan, "west").listings[0].offer.quote?.reviewed).toBe(false);
-      expect(holdPrice(markAside(plan, "west", mail.id), "east")).toBe(true);
-      expect(holdPrice(markAside(plan, "west", mail.id, ["east"]), "east")).toBe(false);
+      expect(holdPrice(markAside(plan, "west", mail.id, { revision: plan.revision, prices: ["west"] }), "east")).toBe(true);
+      expect(holdPrice(markAside(plan, "west", mail.id, { revision: plan.revision, prices: ["west", "east"] }), "east")).toBe(false);
     }
     // A partial reference, a different unrelated code or the same stock
     // number used by two dealers is not evidence of a mix-up.

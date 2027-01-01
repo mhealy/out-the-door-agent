@@ -637,7 +637,7 @@ export async function missingWorksheet(page: Page, offline: boolean) {
     await page.reload();
     await expect(page.locator(".mail-focus")).toContainText("Check the missing attachment");
     await expect(page.locator(".mail-focus")).toContainText("No file arrived");
-    await expect(page.getByRole("button", { name: /Review price|Keep current terms|Review follow-up/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Review price|Review before setting aside|Review follow-up/ })).toHaveCount(0);
     await expect(page.locator(".mail-comparison")).toContainText("$31,000");
     await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
   }
@@ -682,7 +682,7 @@ export async function changedAnswer(page: Page, offline: boolean, changed: boole
       await expect(focus).toContainText("$31,500");
       await expect(page.locator(".mail-history")).toContainText("Previously reviewed");
       await expect(page.locator(".mail-history")).not.toContainText("Used for comparison");
-      await expect(focus.getByRole("button", { name: /Review price|Keep current terms|Review follow-up/ })).toHaveCount(0);
+      await expect(focus.getByRole("button", { name: /Review price|Review before setting aside|Review follow-up/ })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Add reply", exact: true })).toBeVisible();
     } else {
       await expect(board).toContainText("$30,500");

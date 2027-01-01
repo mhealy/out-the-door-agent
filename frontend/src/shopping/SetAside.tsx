@@ -25,16 +25,19 @@ export function SetAside({ plan, thread, car, mail, reading, vinChange, save, cl
   const included = otherPrices(plan, thread, mail).map((item) => item.listingId);
   const others = plan.listings.filter((item) => included.includes(item.offer.id));
   const change = reading && priceChange(plan, thread, reading);
-  const confirm = [car, ...others].some((item) => !!item.offer.quote?.claimed_otd);
-  const disabled = busy || stale || (confirm && !verified);
-  function keep(checked: string[]) {
-    if (disabled) return;
+  const ownPrice = !!car.offer.quote?.claimed_otd;
+  const confirm = ownPrice || others.some((item) => !!item.offer.quote?.claimed_otd);
+  const disabled = (all: boolean) => busy || stale || (!verified && (all ? confirm : ownPrice));
+  function keep(all: boolean) {
+    if (disabled(all)) return;
+    const prices = ownPrice ? [thread.listingId] : [];
+    if (all) prices.push(...included);
     void run(async () => {
-      await save(markAside(plan, thread.listingId, id, checked));
+      await save(markAside(plan, thread.listingId, id, prices.length ? { revision, prices } : undefined));
       close();
     });
   }
-  return <Modal title="Set this reply aside?" eyebrow="Check the saved price" busy={busy} onClose={close}>
+  return <Modal title="Set this reply aside?" eyebrow={confirm ? "Check the saved price" : "Review the reply"} busy={busy} onClose={close}>
     <div className="modal-body stack">
       <div className="mail-warning stack">
         <SavedTerms car={car}/>
@@ -43,7 +46,8 @@ export function SetAside({ plan, thread, car, mail, reading, vinChange, save, cl
           <p>New written total <strong>{money(reading.quote.claimed_otd)}</strong></p>
           <strong>{change.cents === 0 ? "Same total. Check the terms." :
             money(Math.abs(change.cents) / 100) + (change.cents > 0 ? " higher" : " lower")}</strong>
-        </div> : <p>Check the full reply for changes to the price, availability or conditions.</p>}
+        </div> : ownPrice ? <p>Check the full reply for changes to the price, availability or conditions.</p>
+          : <p>No price will be added to Compare for {thread.reference}. The reply stays in this conversation.</p>}
         {others.map((item) => <SavedTerms key={item.offer.id} car={item}/>)}
       </div>
       <div className="mail-prior">
@@ -53,6 +57,9 @@ export function SetAside({ plan, thread, car, mail, reading, vinChange, save, cl
       <Original mail={mail}/>
       {confirm && <ReviewTerms source={reading?.quote.source ?? mail.body} check={reading?.check}/>}
       {confirm && <p>Setting this reply aside can put the saved price back in Compare. Leave this reply open if the offer changed or you’re unsure.</p>}
+      {!!others.length && <p>Choose <b>{thread.reference} only</b> to leave the other {others.length === 1 ? "car" : "cars"} on hold.</p>}
+      {thread.draft && !thread.closed && <p>Your unsent message moves to <b>Earlier draft</b> for reference.</p>}
+      {!confirm && mail.id === thread.messages[0]?.id && <p>You can reopen this decision while this is the latest reply.</p>}
       {confirm && <label className="check-field">
         <input type="checkbox" checked={verified} disabled={busy || stale} onChange={(e) => verify(e.target.checked)}/>
         <span>I verified that the saved price, availability and conditions still apply to {others.length
@@ -63,11 +70,12 @@ export function SetAside({ plan, thread, car, mail, reading, vinChange, save, cl
     </div>
     <footer className="modal-actions">
       <button disabled={busy} className="btn ghost" onClick={close}>Back</button>
-      {!!others.length && <button disabled={disabled} className="btn ghost" onClick={() => keep([])}>
-        No change to {thread.reference} only
+      {!!others.length && <button disabled={disabled(false)} className="btn ghost" onClick={() => keep(false)}>
+        {ownPrice ? "No change to " : "Set aside for "}{thread.reference} only
       </button>}
-      <button disabled={disabled} className="btn primary" onClick={() => keep(included)}>
-        {others.length ? "No changes to these offers" : "No change to the offer"}
+      <button disabled={disabled(true)} className="btn primary" onClick={() => keep(true)}>
+        {!confirm ? others.length ? "Set aside for all" : "Set reply aside"
+          : others.length ? "No changes to these offers" : "No change to the offer"}
       </button>
     </footer>
   </Modal>;

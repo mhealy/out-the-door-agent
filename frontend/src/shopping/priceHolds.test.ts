@@ -98,13 +98,13 @@ it("setting one reply aside cannot clear a different car unless explicitly inclu
   const first = pasteMail(west, "Stock QT-170 is sold.");
   const second = pasteMail(west, "New terms for stock QT-19.");
   const next = capture(purchase(), [first, second]).plan;
-  const own = markAside(next, "West", second.id);
+  const own = markAside(next, "West", second.id, { revision: next.revision, prices: ["West"] });
   expect(holdPrice(own, "North")).toBe(true);
-  const included = markAside(next, "West", second.id, ["North"]);
+  const included = markAside(next, "West", second.id, { revision: next.revision, prices: ["West", "North"] });
   expect(holdPrice(included, "North")).toBe(false);
   expect(current(included)).toEqual(["North"]);
-  expect(() => markAside(next, "West", second.id, ["East"])).toThrow();
-  expect(holdPrice(markAside(own, "West", first.id, ["East"]), "North")).toBe(true);
+  expect(() => markAside(next, "West", second.id, { revision: next.revision, prices: ["West", "East"] })).toThrow();
+  expect(holdPrice(markAside(own, "West", first.id, { revision: own.revision, prices: ["West", "East"] }), "North")).toBe(true);
 });
 
 function fromColleague(body: string, changes: Partial<ReturnType<typeof pasteMail>> = {}) {
@@ -213,7 +213,7 @@ it("uses both identifiers from an attached dealer listing, never a detached iden
 it("prior manual filing protects a later answer with no reference without learning a recipient", () => {
   const first = fromColleague("Stock QT-17, please call.", { messageId: "<first@dealer.example>" });
   const matched = matchHeld(capture(purchase(), [first]).plan, first.id, "West");
-  const checked = reload(markAside(matched, "West", first.id));
+  const checked = reload(markAside(matched, "West", first.id, { revision: matched.revision, prices: ["West"] }));
   expect(holdPrice(checked, "West")).toBe(false);
   for (const change of [{}, { sender: "desk@dealer.example", inReplyTo: first.messageId }]) {
     const mail = fromColleague("Rebate ended yesterday. Now $31,900.", change);
@@ -251,7 +251,8 @@ it("reopening the latest dismissal rechecks earlier messages and invalidates the
   const first = pasteMail(west, "Stock QT-17 now $30,800.");
   const later = pasteMail(west, "Stock QT-17 now $31,900.");
   const batch = capture(purchase(), [first, later]).plan;
-  const both = markAside(markAside(batch, "West", later.id), "West", first.id);
+  const kept = markAside(batch, "West", later.id, { revision: batch.revision, prices: ["West"] });
+  const both = markAside(kept, "West", first.id, { revision: kept.revision, prices: ["West"] });
   const drafted = recordDraft(both, "West", draftFor(both, "West"));
   expect(() => reopenAside(drafted, "West", first.id)).toThrow();
   const reopened = reload(reopenAside(drafted, "West", later.id));
@@ -261,7 +262,8 @@ it("reopening the latest dismissal rechecks earlier messages and invalidates the
   expect(getThread(reopened, "West").messages.map((m) => m.decision)).toEqual(["pending", "ignored"]);
   expect(() => reopenAside(reopened, "West", later.id)).toThrow();
   const optOut = pasteMail(west, "Stop emailing me.");
-  const stopped = markAside(capture(purchase(), [optOut]).plan, "West", optOut.id);
+  const notified = capture(purchase(), [optOut]).plan;
+  const stopped = markAside(notified, "West", optOut.id, { revision: notified.revision, prices: ["West"] });
   const back = reopenAside(stopped, "West", optOut.id);
   expect(getThread(back, "West")).toMatchObject({ closed: true, optedOut: true });
   expect(sendBlock(back, getThread(back, "West"))).toMatch(/dealer asked/);
@@ -312,8 +314,33 @@ it("accepts a fresh manual copy of a mismatched dealer answer once for review, n
   expect({ added, duplicates }).toEqual({ added: 1, duplicates: 1 });
   expect(getThread(plan, "West").messages.map((mail) => mail.decision)).toEqual(["pending", "applied"]);
   expect(holdPrice(plan, "West")).toBe(true);
-  expect(holdPrice(markAside(plan, "West", fresh.id), "West")).toBe(true);
+  expect(holdPrice(markAside(plan, "West", fresh.id, { revision: plan.revision, prices: ["West"] }), "West")).toBe(true);
   const consistent = structuredClone(saved);
   consistent.listings[0].offer.quote!.source = body;
   expect(capture(consistent, [fresh])).toMatchObject({ added: 0, duplicates: 1 });
+});
+
+it("never restores a saved price on dismissal without a current decision about that car", () => {
+  const mail = pasteMail(west, "Stock QT-17 now $32,000. QT-170 sold.");
+  const plan = capture(purchase(), [mail]).plan;
+  const review = { revision: plan.revision, prices: ["West"] };
+  expect(() => markAside(plan, "West", mail.id)).toThrow();
+  expect(() => markAside(plan, "West", mail.id, { ...review, prices: ["East"] })).toThrow();
+  expect(() => markAside({ ...plan, revision: plan.revision + 1 }, "West", mail.id, review)).toThrow();
+  expect(() => markAside(plan, "West", mail.id, { ...review, prices: ["West", "North"] })).toThrow();
+  const verified = markAside(plan, "West", mail.id, review);
+  expect(current(reload(verified))).toEqual(["West", "North"]);
+  expect(current(reload(reopenAside(verified, "West", mail.id)))).toEqual(["North"]);
+});
+
+it("setting aside a dealer’s first reply leaves another saved price paused", () => {
+  const empty = purchase();
+  empty.listings.find((car) => car.offer.id === "West")!.offer.quote = null;
+  const mail = pasteMail(west, "Stock QT-170 sold.");
+  const plan = capture(empty, [mail]).plan;
+  const own = markAside(plan, "West", mail.id);
+  expect(current(reload(own))).toEqual(["North"]);
+  expect(holdPrice(own, "East")).toBe(true);
+  const all = markAside(plan, "West", mail.id, { revision: plan.revision, prices: ["East"] });
+  expect(current(reload(all))).toEqual(["East", "North"]);
 });

@@ -52,13 +52,13 @@ test("a crossed stock number pauses both sellers and opens the actual reply befo
   await expect(page.locator(".mail-party h2")).toBeFocused();
   await expect(page.locator(".mail-party")).toContainText("QT-17@dealer.example");
   await expect(page.locator(".mail-thread")).toContainText("East Motors · QT-170");
-  await click(page, "Keep current terms");
+  await click(page, "Review before setting aside");
   await expect(dialog(page)).toContainText("East Motors · QT-170");
   await expect(dialog(page)).toContainText("Stock QT-170 sold.");
   await expectAccessible(page);
   await click(page, "Back");
   await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
-  await click(page, "Keep current terms");
+  await click(page, "Review before setting aside");
   await expect(dialog(page).getByRole("button", { name: "No changes to these offers" })).toBeDisabled();
   await dialog(page).getByRole("checkbox").check();
   await click(page, "No changes to these offers");
@@ -470,8 +470,8 @@ test("a new quote cannot quietly replace a separate eligibility condition from t
   await expect(dialog(page)).toContainText(condition);
   await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
   await click(page, "Close");
-  await click(page, "Keep current terms");
-  await click(page, "No change to the offer");
+  await click(page, "Review before setting aside");
+  await click(page, "Set reply aside");
   await expect(page.locator(".mail-focus")).not.toContainText("Ready for your review");
   await expect(page.locator(".mail-comparison")).toContainText("No current cash");
   await expect(page.locator(".mail-event")).toHaveCount(2);
@@ -942,8 +942,8 @@ test("an inspection charge in a pasted chat holds an incomplete price and a fals
   await expect(message(page)).toHaveValue(/label each|each amount/i);
   await expect(message(page)).not.toHaveValue(/\$262|add up|discrepancy|difference/i);
   await click(page, "Close");
-  await click(page, "Keep current terms");
-  await click(page, "No change to the offer");
+  await click(page, "Review before setting aside");
+  await click(page, "Set reply aside");
   await paste(page, reply.replace("$21,862", "$21,600"));
   await expect(focus).toContainText("We couldn’t match $240.00, $22.00 to a price or item");
   await expect(focus.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
@@ -1604,7 +1604,7 @@ test("a pasted return to an earlier price pauses the latest quote and an acciden
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
   await paste(page, first);
   await expect(page.locator(".mail-comparison")).toContainText("No current cash offers");
-  await click(page, "Keep current terms");
+  await click(page, "Review before setting aside");
   const reviewBox = dialog(page);
   await expect(reviewBox).toContainText("West Motors · QT-17");
   await expect(reviewBox).toContainText("QT-17@dealer.example");
@@ -1739,8 +1739,8 @@ test("a garage request holds the inbox first draft and stays out of the queue af
   await expect(page.getByRole("button", { name: "Review request" })).toHaveCount(0);
   await paste(page, "Please stop emailing me.");
   await expect(open(page, "West")).toContainText("Contact stopped");
-  await click(page, "Keep current terms");
-  await click(page, "No change to the offer");
+  await click(page, "Review before setting aside");
+  await click(page, "Set reply aside");
   await expect(dialog(page)).toHaveCount(0);
   await overview(page);
   await expect(page.getByRole("region", { name: "Follow-ups" })).toHaveCount(0);
@@ -1794,8 +1794,8 @@ test("a dealer time restriction needs explicit review, survives a price decision
   await paste(page, instruction);
   const pick = open(page, "West");
   await expect(pick).toContainText("Contact paused");
-  await click(page, "Keep current terms");
-  await click(page, "No change to the offer");
+  await click(page, "Review before setting aside");
+  await click(page, "Set reply aside");
   await expect(dialog(page)).toHaveCount(0);
   await page.reload();
   await expect(pick).toContainText("Contact paused");
@@ -1956,7 +1956,7 @@ for (const [label, sentence] of [
   await expect(card.getByRole("button", { name: "Review price" })).toHaveCount(0);
   await expect(card.locator("blockquote:visible").filter({ hasText: sentence })).toHaveCount(1);
   await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
-  await click(page, "Keep current terms");
+  await click(page, "Review before setting aside");
   const box = dialog(page).getByRole("checkbox");
   await expect(box).not.toBeChecked();
   await expect(box).toHaveAccessibleName(/saved price, availability and conditions still apply/);

@@ -31,7 +31,7 @@ import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { pendingRestriction, quotedHold, replyPosition } from "./replyHistory";
-import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
+import { AsideButton, Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { ContactPause } from "./ContactPause";
 import { SetAside } from "./SetAside";
 import { PriceNotices } from "./PriceNotices";
@@ -241,9 +241,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
         <button disabled={busy} className="btn ghost" onClick={confirmCash}>I confirmed cash terms</button>}
       {canCorrect && !editFirst &&
         <button disabled={busy} className={result.confirmCash ? "text-btn" : "btn ghost"} onClick={correct}>Correct figures</button>}
-      {!mail.fileReview?.recheckingPrice && <button disabled={busy} className="text-btn" onClick={aside}>
-        {result.vinChange || reason?.topic === "quote_source" ? "Review before setting aside" : "Keep current terms"}
-      </button>}
+      {!mail.fileReview?.recheckingPrice && <AsideButton disabled={busy} open={aside}/>}
     </div>
     {!result.inline && original}
     {!ready && reading.check.issues.length > 0 && <details className="mail-proof">
@@ -391,7 +389,7 @@ export function Conversation(props: Props) {
         <p>Check the complete email in your mailbox. Add a new reply with the full current offer before comparing.</p>
         {quoted.subject && <b>{quoted.subject}</b>}
         <Original mail={quoted}/>
-        {mail && !missingFile(mail) && !mail.fileReview?.recheckingPrice && <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
+        {mail && !missingFile(mail) && !mail.fileReview?.recheckingPrice && <AsideButton disabled={wait} open={() => show("aside")}/>}
       </section> : incomplete ? <section className="mail-focus stack is-held">
         <h3>Check saved price</h3>
         <p>{current.offer.quote?.claimed_otd ? <>The saved price of <b>{money(current.offer.quote.claimed_otd)}</b></>
@@ -431,7 +429,7 @@ export function Conversation(props: Props) {
         <div className="button-line">
           {fileButton}
           {!missingFile(mail) && !mail.fileReview?.recheckingPrice &&
-            <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
+            <AsideButton disabled={wait} open={() => show("aside")}/>}
         </div>
       </section> : mail ? result && reading ?
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
@@ -458,7 +456,7 @@ export function Conversation(props: Props) {
           <Alert>Couldn’t verify this reading. The original is saved. This price stays out of Compare.</Alert>
           <button className="text-btn" onClick={() => void local.refetch()}>Check again</button>
           {!mail.fileReview?.recheckingPrice &&
-            <button className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
+            <AsideButton disabled={wait} open={() => show("aside")}/>}
         </div> : <Pending>Checking this reply…</Pending>
       : needsCheck || held ? <section className="mail-focus stack is-held">
         <h3>{needsCheck ? "Check remaining mail" : "Price on hold"}</h3>

@@ -172,3 +172,12 @@ def test_a_fee_component_or_an_optional_trade_is_not_a_new_condition(statement):
     for prefix in ("", "Dealer: "):
         checked = row(BASE + "\n" + prefix + statement)
         assert checked.rank == 1 and checked.budget_remaining == 1000, checked.issues
+
+
+def test_delivery_warning_names_the_missing_cost_and_asks_for_both_prices():
+    statement = "Dealer: Delivery is extra."
+    checked = row(BASE + "\n" + statement)
+    issue = next(i for i in checked.issues if i.topic == "delivery")
+    assert "delivery" in issue.detail.lower()
+    assert "pickup" in issue.request.lower() and "total" in issue.request.lower()
+    assert issue.excerpts == [statement]

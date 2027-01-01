@@ -82,7 +82,7 @@ export function withDeposit(reply: string) {
 
 type Topic = Check["issues"][number]["topic"];
 export const costQuestion: Record<NonNullable<Topic>, string> = {
-  delivery: "Is delivery required? Please include freight, shipping and handling, and show the pickup price if different.",
+  delivery: "Is delivery required? Please show freight and the full cash totals for pickup and delivery.",
   deposit_basis: "Please show the total before any deposit or down payment, then each credit and the balance due.",
   inspection: "Is the inspection required? Please include its cost and show any charges due later.",
   membership: "What would I pay without a membership or any conditional discounts?",
@@ -145,6 +145,8 @@ export function shortReply(
     : codes.has("price_conflict") ? " Which total applies? Please reconcile the amount due with the itemized price."
     : topic === "optional_products" ? " " + costQuestion.optional_products
     : codes.has("math") ? " Please reconcile the listed items with the written total."
+    : topic === "delivery" && codes.has("conditional") ? " " + costQuestion.delivery +
+      " Are both available without dealer financing, a trade or incentives?"
     : topic ? " " + costQuestion[topic]
     : codes.has("partial_total") ? " Please include all tax, title and registration, plus any costs due later, before any deposit, trade or down payment."
     : codes.has("finance_terms") ? " Please list the minimum amount financed, APR and term required for any discount separately."

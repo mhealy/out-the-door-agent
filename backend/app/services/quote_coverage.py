@@ -380,5 +380,7 @@ def coverage_questions(
                 re.IGNORECASE,
             ):
                 topic = "delivery"
+                if pattern is not _ESTIMATE:
+                    detail = "Delivery or freight may cost extra. Confirm the full price before comparing."
             yield detail, source.excerpt(match), topic, pattern is _ESTIMATE
             break

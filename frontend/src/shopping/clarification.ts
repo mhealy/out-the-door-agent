@@ -52,15 +52,19 @@ export function questionForRows(quote: Quote, check: Check, stock: string, zip: 
   const questions: string[] = [];
   if (topic && !(topic === "tax" && has("tax_calculation"))) questions.push(costQuestion[topic]);
   if (has("tax_calculation")) questions.push("Please show the taxable amount, rate and dollar amount of tax included.");
-  if (has("conditional") && (!topic || topic === "tax")) {
+  if (has("conditional") && topic === "delivery") {
+    questions.push(check.restrictions?.length === 1 && check.restrictions[0] === "trade"
+      ? "Are both available without a trade-in?"
+      : "Are both available without dealer financing, a trade or incentives?");
+  } else if (has("conditional") && (!topic || topic === "tax")) {
     questions.push("What is the cash total without dealer financing, a trade-in or special incentives?");
   } else if (has("terms") && !has("conditional")) {
     questions.push("Can I pay this price in cash without dealer financing, a trade-in or special eligibility?");
   }
   if (has("credit")) questions.push("Which discounts are already included and which are deducted separately?");
-  const products = has("addons") && !topic;
+  const products = has("addons") && (!topic || topic === "delivery");
   if (!has("tax_calculation") && topic !== "tax" &&
-    (has("partial_total") || has("total") || has("government") || has("dealer"))) {
+    (has("partial_total") && topic !== "delivery" || has("total") || has("government") || has("dealer"))) {
     questions.push(products
       ? "Are any required products, fees, taxes or registration costs extra?"
       : "Which figure covers all required fees, taxes and registration, and is anything due later?");
@@ -71,6 +75,9 @@ export function questionForRows(quote: Quote, check: Check, stock: string, zip: 
   }
   if (!questions.length) return;
   if (has("deadline") || !check.valid_through) questions.push("When does this price expire?");
+  if (exact && topic === "delivery") {
+    return "Thanks. I’m checking stock " + stock + " for ZIP " + zip + ". " + questions.join(" ");
+  }
   const lead = exact ? "Thanks for the figures. I’m checking stock " + stock + " for registration in ZIP " + zip + "." :
     "Do these figures apply to stock " + stock + " for registration ZIP " + zip + "?";
   return lead + " " + questions.join(" ");

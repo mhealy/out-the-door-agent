@@ -357,3 +357,20 @@ for (const [reason, condition, question] of [
     await expect(message(page)).not.toHaveValue(/difference|reconcile|\$|you:|dealer:/i);
   });
 }
+
+for (const trade of [false, true]) test("request full pickup and delivery costs " + (trade ? "without a trade" : "alone"), async ({ page }) => {
+  const text = "Dealer: Delivery is extra.";
+  const focus = await prepare(page, [chat, text, ...(trade ? ["Dealer: Only if you have a trade."] : [])].join("\n"));
+  if (!trade) {
+    await expect(focus).toContainText("Check delivery costs");
+    await expect(focus).toContainText("Delivery or freight may cost extra.");
+    await expect(focus).toContainText(text);
+  }
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toMatch(/QT-17.*85004.*full cash totals.*pickup and delivery/);
+  expect(draft).toMatch(/expire/);
+  expect(/without a trade/i.test(draft)).toBe(trade);
+  expect(draft).not.toMatch(/dealer financing|which figure|\$|dealer:|you:/i);
+});

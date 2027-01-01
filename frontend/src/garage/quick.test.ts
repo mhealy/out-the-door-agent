@@ -250,3 +250,14 @@ it("requests the gross price and balance before assuming how a deposit is credit
     expect(reply).not.toMatch(/reconcile|difference|before I pay|\$/i);
   }
 });
+
+
+it("keeps a delivery charge and separate cash conditions in the same request", () => {
+  const reply = shortReply("P812", ["partial_total", "conditional"], undefined, "delivery");
+  expect(reply).toMatch(/pickup/i);
+  expect(reply).toMatch(/without.*trade/i);
+  for (const issue of ["math", "price_conflict", "expired", "history"]) {
+    const priority = shortReply("P812", [issue, "partial_total", "conditional"], undefined, "delivery");
+    expect(priority).not.toMatch(/are both|pickup/i);
+  }
+});

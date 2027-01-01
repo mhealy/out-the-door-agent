@@ -1496,3 +1496,48 @@ it("asks how to price a conditional fee without guessing eligibility or repeatin
     expect(() => approvePrice(plan, thread.listingId, pending)).toThrow();
   }
 });
+
+
+it("asks for the complete pickup and delivered prices without losing an independent trade requirement", () => {
+  const { plan, thread, mail } = exercise();
+  const terms = "Dealer: Delivery is extra.";
+  const detail = "Delivery or freight may cost extra.";
+  mail.body += "\n" + terms + "\nCall for DOOR99.";
+  for (const trade of [false, true, undefined]) {
+    const issues: Check["issues"] = [
+      { code: "partial_total", topic: "delivery", detail, request: null, excerpts: [terms] },
+    ];
+    if (trade !== false) issues.push({ code: "conditional", detail: "Check the terms.", request: null });
+    const pending = reading(thread, mail, { issues, valid_through: trade ? "2099-01-31" : null,
+      restrictions: trade === undefined ? undefined : trade ? ["trade"] : [], effective_terms: trade ? "trade" : "cash" });
+    const choice = decide(plan, thread, pending);
+    expect(choice.kind).toBe("clarify");
+    if (trade === false) expect(choice).toMatchObject({ title: "Check delivery costs", reason: detail });
+    expect(choice.question).toContain(thread.reference);
+    expect(choice.question).toContain(plan.shopping!.zip);
+    expect(choice.question).toMatch(/full cash total|cash out-the-door/i);
+    expect(choice.question).toMatch(/delivery|delivered/i);
+    expect(choice.question).toMatch(/pickup/i);
+    expect(choice.question!.includes("expire")).toBe(!trade);
+    if (trade === undefined) expect(choice.question).toMatch(/without dealer financing, a trade/);
+    else {
+      expect(/without a trade/i.test(choice.question!)).toBe(trade);
+      expect(choice.question).not.toMatch(/financing|trade-in or/i);
+    }
+    expect(choice.question).not.toMatch(/DOOR99|\$|which figure|reconcile|difference/i);
+    expect(choice.question!.length).toBeLessThan(250);
+    expect(() => approvePrice(plan, thread.listingId, pending)).toThrow();
+  }
+});
+
+it("keeps the request for current terms ahead of an earlier delivery issue", () => {
+  const { plan, thread, mail } = exercise();
+  const detail = "There are several versions of this price.";
+  const pending = reading(thread, mail, { issues: [
+    { code: "history", detail, request: null },
+    { code: "partial_total", topic: "delivery", detail: "Freight is extra.", request: null },
+  ] });
+  const choice = decide(plan, thread, pending);
+  expect(choice).toMatchObject({ kind: "clarify", reason: detail });
+  expect(choice.question).not.toMatch(/pickup|delivery/i);
+});

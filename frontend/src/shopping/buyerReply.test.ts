@@ -188,3 +188,36 @@ it("a price-ready question gets the same protection at save and approval as it d
     "Could you explain the $250 documentation fee?",
   ]) expect(() => recordDraft(plan, id, { ...draftFor(plan, id), body }), body).not.toThrow();
 });
+
+it.each([
+  ["Call or text my cell 602-555-0143 with any questions.", "Please reply with your legal name.", /personal details private/, /deposit|credit/],
+  ["I can confirm the price includes tax, title and license.", "What's a good # to reach you?", /email/, /private|documents|credit/],
+  ["We don't require a deposit.", "Can I have your mobile number?", /email/, /deposit|credit/],
+  ["No trade-in or dealer financing is required.", "Please send your paystub.", /private/, /credit/],
+  ["No credit application required.", "I need your DOB.", /private/, /credit/],
+  ["No deposit is required.", "Can we run your credit?", /credit/, /deposit/],
+  ["No credit check required.", "Please put down $500.", /deposit/, /credit/],
+] as const)("declines what was asked without copying unrelated terms · %s", (note, request, include, exclude) => {
+  for (const mail of [{ subject: request, body: note }, { body: note + "\n" + request }]) {
+    const plan = ask(mail);
+    expect(draftFor(plan, id).body).toBe("");
+    const body = optionalReply("decline", thread(plan), "85004")!.body;
+    expect(body).toMatch(include);
+    expect(body).not.toMatch(exclude);
+    expect(body).not.toMatch(/602|555|DOB|legal name|paystub|mobile|\$/);
+  }
+});
+
+it.each([
+  "Click here to unsubscribe.", "We don't require any deposit.", "I can confirm the price includes tax, title and license.",
+  "Call or text my cell 602-555-0143 with any questions.",
+])("a price courtesy does not relax filing or routing checks · %s", (body) => {
+  for (const change of [{ replyTo: "other@dealer.example" }, { matchedAt: later, byHand: undefined }]) {
+    const plan = ask({ body });
+    for (const state of [plan, aside(plan)]) {
+      Object.assign(thread(state).messages[0], change);
+      expect(sendBlock(state, thread(state))).toMatch(/verify/i);
+      expect(() => tell(state)).toThrow();
+    }
+  }
+});

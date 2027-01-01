@@ -1,3 +1,4 @@
+import { decisionRequest, declineTopics } from "./buyerDecision";
 import { checkZip } from "../garage/registrationZip";
 import { findDetails } from "../garage/privacy";
 import { referenceMentions } from "../garage/vehicleReference";
@@ -5,14 +6,6 @@ import { contactRequest } from "./restrictions";
 import { submitted, unverifiedHistory } from "./replyHistory";
 import { sameAddress } from "./requests";
 import type { Draft, IncomingMail, Shopping, Thread } from "./schema";
-
-const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
-const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
-
-export function requestsDecision(text: string) {
-  const words = text.replaceAll("’", "'");
-  return personal.test(words) || commitment.test(words);
-}
 
 export type ReplyPurpose = "decline" | "zip" | "stock" | "question";
 
@@ -30,13 +23,12 @@ export function optionalReply(purpose: ReplyPurpose, thread: Thread, zip: string
     label: "Insert a stock question",
     body: "I’m only considering stock " + stock + ". Is that vehicle available? If so, please send its written cash price and VIN.",
   };
-  const request = thread.messages[0].body;
+  const mail = thread.messages[0];
+  const topics = declineTopics(mail.subject + "\n" + mail.body);
   const answer = ["Thank you. I’d prefer to keep this by email."];
-  if (/\b(?:licen[cs]e|documents?|address|birth|income|pay stubs?)\b/i.test(request)) {
-    answer.push("I’m keeping my documents and personal details private.");
-  }
-  if (/\b(?:credit|financ\w*|loan)\b/i.test(request)) answer.push("I’m not applying for credit.");
-  if (/\b(?:deposit|put down)\b/i.test(request)) answer.push("I’m not ready to make a deposit.");
+  if (topics.documents) answer.push("I’m keeping my documents and personal details private.");
+  if (topics.credit) answer.push("I’m not applying for credit.");
+  if (topics.payment) answer.push("I’m not ready to make a deposit.");
   answer.push("Could you send the written cash price for stock " + stock + "?");
   return { label: "Insert a polite decline", body: answer.join(" ") };
 }
@@ -50,7 +42,7 @@ const risky = /\b(?:ssn|social security|bank (?:info(?:rmation)?|details|account
 export function personalReply(mail: IncomingMail, thread: Thread, zip: string): ReplyPurpose | undefined {
   const source = mail.subject + "\n" + mail.body;
   if (contactRequest(mail)) return;
-  if (requestsDecision(source) || /\bdeposit\b[^.!?\n]{0,32}\b(?:hold|reserve|required)\b/i.test(source)) return "decline";
+  if (decisionRequest(source)) return "decline";
   if (checkZip(source, zip, thread.dealer).conflict) return "zip";
   if (referenceMentions(source).some(({ key, kind }) => kind === "stock" && key !== thread.reference)) return "stock";
 }

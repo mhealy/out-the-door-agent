@@ -1,5 +1,6 @@
 import { checkZip } from "../garage/registrationZip";
-import { requestsDecision, type ReplyPurpose } from "./buyerReply";
+import { decisionRequest } from "./buyerDecision";
+import type { ReplyPurpose } from "./buyerReply";
 import { evidence, replyBody } from "./evidence";
 import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
 import { printedChoice, printedQuestion } from "../garage/printedChoice";
@@ -244,8 +245,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
       : "The reply appears " + (replyPosition(mail) === "bottom" ? "below" : "above") + " a copy of your sent message. " +
       "Check that this excerpt includes all current terms before leaving the older lines out.",
   };
-  if (requestsDecision(quote.source) || check.deposit_request) {
-    return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.", "decline");
+  const request = check.deposit_request ? "a payment" : decisionRequest(quote.source);
+  if (request) {
+    return hold("Your decision is needed", "The seller may be asking for " + request +
+      ". Check the original reply first. No automatic reply is prepared.", "decline");
   }
   if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");

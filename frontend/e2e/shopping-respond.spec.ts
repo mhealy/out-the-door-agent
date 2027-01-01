@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./inspection";
-import { add, click, dialog, message, open, paste, start } from "./shoppingInbox";
+import { add, click, dialog, message, open, paste, review, start } from "./shoppingInbox";
 
 const phone = "Happy to help with QT-17. What is the best phone number to reach you?";
 const quote = [
@@ -198,4 +198,53 @@ test("a buyer reply stays out of draft review and yields to later dealer instruc
   await open(page, "West").click();
   await expect(page.locator(".mail-thread")).not.toContainText("Please keep this by email.");
   await expect(button(page, "Write to dealer")).toHaveCount(0);
+});
+
+for (const courtesy of [
+  "Call or text my cell 602-555-0143 with any questions.",
+  "I can confirm the price includes tax, title and license.",
+  "We do not require any deposit.",
+  "Click here to unsubscribe.",
+  "We don’t need a credit check.",
+]) test("a courtesy line leaves an itemized price reviewable · " + courtesy, async ({ page }) => {
+  await receive(page, quote + "\n" + courtesy);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Written cash total");
+  await expect(focus).toContainText("$30,500");
+  await review(page);
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+});
+
+for (const [request, warning] of [
+  ["If you would like to go ahead, please reply with the full name that should be on the title and I will get the paperwork ready.", "personal details"],
+  ["Send your pay stubs to hold it.", "personal details"],
+  ["We do not require a deposit\nunless you want to reserve it.", "payment"],
+  ["We need to pull your credit.", "credit"],
+] as const) test("stop a new quote for a real decision · " + request.slice(0, 36), async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    if (/shopping\/(prepare|approve)|\/openai\//.test(r.url()) || /"provider":"openai"/.test(r.postData() ?? "")) requests.push(r.url());
+  });
+  await receive(page, quote);
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  const updated = quote.replace("28,320", "27,720").replace("30,500", "29,900");
+  await paste(page, [updated, "Call or text my cell 602-555-0143 with any questions.", request].join("\n"));
+  const focus = page.locator(".mail-focus");
+  for (const restored of [false, true]) {
+    if (restored) await page.reload();
+    await expect(focus).toContainText("Your decision is needed");
+    await expect(focus).toContainText(warning);
+    await expect(board).not.toContainText(/\$30,500|\$29,900/);
+    await expect(page.getByRole("button", { name: /Review price|Review follow-up|Review saved draft|Ask AI/ })).toHaveCount(0);
+  }
+  await click(page, "Write to dealer");
+  await expect(message(page)).toBeEmpty();
+  await click(page, "Insert a polite decline");
+  const body = await message(page).inputValue();
+  expect(body).toMatch(/keep this by email/);
+  if (warning === "personal details") expect(body).toContain("personal details private");
+  expect(body).not.toMatch(/\$|pay stub|full name|602|title/i);
+  expect(requests).toEqual([]);
 });

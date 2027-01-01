@@ -1,3 +1,4 @@
+import { checkBeforeWriting } from "./buyerDecision";
 import { personalReply, privateReplyBlock, unsafeReply } from "./buyerReply";
 import { changedApproval, sameListing } from "./evidence";
 import { filedReply, latest, sameAddress, sourceId, suggestedDraft } from "./requests";
@@ -491,7 +492,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
   if (declined(thread)) return "You set this draft aside.";
   const purpose = incoming && personalReply(incoming, thread, box.zip);
-  if (incoming && (filed && submitted(thread).length || purpose)) {
+  if (incoming && (filed && submitted(thread).length || purpose || checkBeforeWriting(incoming.subject + "\n" + incoming.body))) {
     if (uncheckedMail(box)) return "Finish checking the inbox before writing.";
     const reason = privateReplyBlock(box, thread, incoming);
     if (reason) return reason;

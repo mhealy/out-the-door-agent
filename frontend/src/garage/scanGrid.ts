@@ -25,7 +25,10 @@ export function findRules({ width, height, data }: Raster) {
   const counts = new Uint16Array(height);
   const minimum = Math.ceil(0.6 * width / step);
   let best: { radians: number; rows: number[]; score: number } | null = null;
-  for (let tick = -80; tick <= 80; tick++) {
+  // Search up to eight degrees either way. A wider canvas keeps every
+  // corner in view. The same gutter and cell checks still apply.
+  const limit = 8 * 20; // 20 samples per degree
+  for (let tick = -limit; tick <= limit; tick++) {
     const radians = tick * Math.PI / 3600;
     const slope = Math.tan(radians);
     counts.fill(0);

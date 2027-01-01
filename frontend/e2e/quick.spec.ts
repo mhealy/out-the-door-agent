@@ -482,3 +482,45 @@ test("an unchecked save keeps the withdrawal in view at confirmation and when ed
   await expect(dialog(page).locator(".issues")).toContainText(line);
   await expect(page.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
 });
+
+test("a photo at six degrees keeps the discount, the separate title fee and the financing condition", async ({ page, context }) => {
+  const source = await context.newPage();
+  const size = { width: 1440, height: 1660 };
+  await source.setViewportSize(size);
+  const rows = [
+    ["MSRP", "29,500.00"], ["Dealer discount", "-500.00"], ["Selling price", "29,000.00"],
+    ["Doc fee", "246.00"], ["Title", "40.00"], ["Sales tax", "1,670.75"],
+    ["Registration", "115.25"], ["Out the door", "31,072.00"],
+  ];
+  const condition = "Requires dealer financing and a trade-in.";
+  await source.setContent('<style>body{margin:0}main{font:30px Arial;margin:252px 94px;transform:rotate(6deg)}' +
+    'table{border-collapse:collapse;width:100%;font:inherit;margin:40px 0}td{border:3px solid black;padding:20px}' +
+    'td:nth-child(2){text-align:right}</style><main>Retail price for stock TB7201 &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; 2026 Alder Canyon' +
+    '<table>' + rows.map(([label, value]) =>
+      '<tr><td style="width:68%">' + label + '</td><td><span>' + value + '</span></td></tr>').join("") +
+    '</table>' + condition + '</main>');
+  const printed = (await source.getByText("40.00", { exact: true }).boundingBox())!;
+  const image = await source.screenshot();
+  await source.close();
+  await open(page);
+  await dialog(page).locator("input[accept*=jpeg]").setInputFiles({
+    name: "tilted.png", mimeType: "image/png", buffer: image,
+  });
+  await expect(dialog(page)).toContainText("Matched 8 price rows", { timeout: 25_000 });
+  await expect(dialog(page)).toContainText("8 dollar amounts found");
+  const text = await field(page, "Dealer text").inputValue();
+  for (const row of rows) expect(text).toContain(row.join(" "));
+  expect(text).toContain(condition);
+  await button(page, "Inspect 40.00").click();
+  const proof = dialog(page).locator(".scan-highlight");
+  await expect(proof).toBeInViewport();
+  const box = (await proof.boundingBox())!;
+  const sheet = (await dialog(page).getByRole("img", { name: "Original quote photo" }).boundingBox())!;
+  const x = (box.x + box.width / 2 - sheet.x) * size.width / sheet.width;
+  const y = (box.y + box.height / 2 - sheet.y) * size.height / sheet.height;
+  expect(Math.abs(x - printed.x - printed.width / 2)).toBeLessThan(printed.width / 2);
+  expect(Math.abs(y - printed.y - printed.height / 2)).toBeLessThan(printed.height / 2);
+  await button(page, "Check quote").click();
+  await expect(dialog(page)).toContainText("$31,072");
+  await expect(dialog(page)).toContainText(condition);
+});

@@ -33,7 +33,7 @@ const words = [
 ];
 
 describe("ruled price scans", () => {
-  it.each([0, 2, -2, 1.35, -3.5])("detects repeated long rules at %s degrees", (angle) => {
+  it.each([0, 2, -2, 1.35, -3.5, -5.25, 6.1, 7, -8, 8])("detects repeated long rules at %s degrees", (angle) => {
     const found = findRules(sample(angle, table));
     expect(found).toBeDefined();
     expect(found!.radians * 180 / Math.PI).toBeCloseTo(angle, 1);

@@ -11,6 +11,7 @@ import { PriceDifference } from "./PriceDifference";
 import { LeadNotice } from "./DecisionNotice";
 import { unresolvedLead } from "./decision";
 import { dateText, money, Status } from "./ui";
+import { dateOfPrice, priceAge } from "./priceDate";
 import { eligibleTotal, sortedEntries, useGarage, type Entry } from "./workspace";
 import { useNarrowScreen } from "./useNarrowScreen";
 import { visitPath } from "./visit";
@@ -45,7 +46,7 @@ function csv(entries: Entry[]) {
 }
 
 function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: boolean }) {
-  const { show, plan, report, replies } = useGarage();
+  const { show, plan, report, replies, sample } = useGarage();
   const rows = (printing ? exportPrices : prices).filter((r) => r.style === "written" || r.style === "calculated" || entries.some((entry) => r.value(entry) != null));
   const best = (e: Entry) => !replies.affected.length && e.check.rank === 1 && report.savings !== null && (printing || Number(e.check.budget_remaining) >= 0);
   return <table className="price-table">
@@ -71,6 +72,11 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
       <tr><th scope="row">Conditions</th>
         {entries.map((e) => <td key={e.offer.id}>{e.offer.quote ? termsText(e.check.effective_terms, e.check.restrictions) : "—"}</td>)}
       </tr>
+      {!sample && entries.some((e) => e.offer.quote?.claimed_otd && !e.check.valid_through) &&
+        <tr className="price-dates"><th scope="row">Price source</th>
+          {entries.map((e) => <td key={e.offer.id}>{e.offer.quote?.claimed_otd
+            ? priceAge(dateOfPrice(plan, e), printing ? undefined : report.as_of) : "—"}</td>)}
+        </tr>}
       <tr><th scope="row">Valid through</th>
         {entries.map((e) => <td key={e.offer.id}>{e.check.valid_through ? dateText(e.check.valid_through) : "—"}</td>)}
       </tr>

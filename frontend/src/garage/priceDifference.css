@@ -5,6 +5,9 @@
 .gap-summary h2 { font-size: clamp(25px, 2.3vw, 34px); line-height: 1.2; letter-spacing: -.04em; margin-block: 10px 17px; }
 .gap-summary h2 em { color: #daf4a4; font-style: normal; }
 .gap-summary dl { display: grid; gap: 8px; color: #e3f4ec; font-size: 15px; }
+.gap-price { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; }
+.gap-price dt { overflow-wrap: anywhere; }
+.gap-summary dd.quote-age { grid-column: 1 / -1; font-size: 13px; font-weight: 450; line-height: 1.45; color: #d0eae0; text-wrap: pretty; }
 .gap-summary dd { font-weight: 680; font-variant-numeric: tabular-nums; }
 .gap-summary .button-line { margin-top: 23px; gap: 10px 19px; }
 .gap-summary .btn { background: #e3f6b6; color: #143c35; text-align: left; overflow-wrap: anywhere; }

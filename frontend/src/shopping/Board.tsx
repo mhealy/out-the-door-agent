@@ -18,6 +18,7 @@ import { BackupPanel } from "./BackupPanel";
 import { DraftReview } from "./DraftReview";
 import { DealerBrief } from "./DealerBrief";
 import { buildBrief } from "./brief";
+import { dateOfPrice, priceAge } from "../garage/priceDate";
 import { useReadings } from "./useReadings";
 import {
   actionableHolds, awaiting, closeSeller, mailbox, markWithdrawn, matchingCar, needsDealerText,
@@ -68,9 +69,9 @@ function DealerButton({ thread, plan, active, open, decision, error, summary }: 
   </button>;
 }
 
-function ComparisonLink({ plan, summary, loading, retry, children }: {
+function ComparisonLink({ plan, summary, asOf, loading, retry, children }: {
   children?: ReactNode;
-  plan: Plan; summary: CashSummary; loading: boolean; retry?: () => void;
+  plan: Plan; summary: CashSummary; asOf?: string; loading: boolean; retry?: () => void;
 }) {
   const { best, ranked, gap } = summary;
   return <div className="mail-comparison">
@@ -81,8 +82,9 @@ function ComparisonLink({ plan, summary, loading, retry, children }: {
         <button className="text-btn" onClick={retry}>Retry comparison</button>
       </> : best ? <>
         <strong>{money(best.check.calculated_total)}</strong>
-        <p>{ranked.length === 1 ? "One current price" : gap?.difference === 0 ? "Tied for lowest" :
+        <p>{ranked.length === 1 ? "One reviewed price" : gap?.difference === 0 ? "Tied for lowest" :
           "Lowest of " + ranked.length} · {best.dealer}</p>
+        {!best.check.valid_through && <p>{priceAge(dateOfPrice(plan, best), asOf)}. Check expiry.</p>}
         {gap && !!gap.difference && <p>{gap.caution ? "Check the vehicles before comparing totals." :
           money(gap.difference / 100) + " below " + gap.higher.dealer + "."}</p>}
       </> : <p>{loading ? "Checking saved prices…" : "No current cash offers yet. Check a written price to add it here."}</p>}
@@ -362,7 +364,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
               active={thread === open} plan={plan} open={() => visit(thread.listingId)}/>)}
           </div>
         </section>
-        <ComparisonLink plan={plan} summary={summary} loading={!report} retry={retryCompare}>
+        <ComparisonLink plan={plan} summary={summary} asOf={report?.as_of} loading={!report} retry={retryCompare}>
           <MissingText plan={plan} affected={affected} addText={addText} disabled={busy}/>
         </ComparisonLink>
       </div>

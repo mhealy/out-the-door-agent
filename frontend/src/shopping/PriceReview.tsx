@@ -7,6 +7,7 @@ import { printedChoice } from "../garage/printedChoice";
 import { QuoteFields } from "../garage/QuoteFields";
 import { QuoteBreakdown, ReviewIssues, ReviewTerms } from "../garage/QuoteReview";
 import { Alert, Modal, money } from "../garage/ui";
+import { dateOfReply, priceAge } from "../garage/priceDate";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import type { Save } from "./connector";
 import { checkEdits, correctable, decide, keepPrice, omissionNotice, unfiledCharges, type Reading } from "./review";
@@ -64,7 +65,12 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
   const change = (patch: Partial<Quote>) => { setDraft({ ...draft, ...patch }); setError(""); };
   const eyebrow = thread.dealer + " · " + thread.reference;
   const heading = <>
-    <p><strong>{thread.vehicle}</strong> · Registration ZIP {mailbox(plan).zip}</p>
+    <p><strong>{thread.vehicle}</strong> · <span className="mail-registration">Registration ZIP {mailbox(plan).zip}</span></p>
+    {mail && !reading.check.valid_through && <p className="mail-warning">
+      <b>{priceAge(dateOfReply(thread, mail, reading.confirmation?.sheet), day)}</b><br/>
+      {reading.confirmation ? "The date above is for the earlier worksheet. " : ""}
+      Confirm the dealer will still honor this price and ask when it expires.
+    </p>}
     {mail?.matchedAt && <p className="mail-warning">You filed this reply from {mail.sender}.
       Check the original terms at the dealership before relying on the price.</p>}
     {mail?.versionsCheckedAt && <p className="mail-warning">You checked two email versions. Confirm that the text below includes all the current terms.</p>}

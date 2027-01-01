@@ -612,7 +612,7 @@ test("a higher amount due survives a cash edit and reload without changing the o
   await page.reload();
   await open(page, "West").click();
   await expect(focus).toContainText("$500.00 difference");
-  await expect(page.locator(".mail-comparison")).toContainText("One current price");
+  await expect(page.locator(".mail-comparison")).toContainText("One reviewed price");
   await expect(page.locator(".mail-comparison")).toContainText("$31,000");
   await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
@@ -1299,7 +1299,7 @@ test("a lower incomplete revision stays visible next to the current cash price w
   await paste(page, "My manager signed off on $34,690 out the door on CV2093.");
   await expect(page.locator("main")).toContainText("$476.60 below Northgate Subaru");
   await expect(page.locator(".mail-comparison")).toContainText("$35,166.60");
-  await expect(page.locator(".mail-comparison")).toContainText("One current price");
+  await expect(page.locator(".mail-comparison")).toContainText("One reviewed price");
   await expect(page.locator(".mail-focus")).toContainText("$34,690");
   await expect(page.locator(".mail-focus")).toContainText(/selling price|breakdown|itemiz/i);
   await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
@@ -1473,7 +1473,7 @@ test("a bare exact reference in the subject or body only holds that car and neve
     });
     await expect(dialog(page)).toHaveCount(0);
     await page.reload();
-    await expect(summary).toContainText(paused ? "One current price" : "Lowest of 2");
+    await expect(summary).toContainText(paused ? "One reviewed price" : "Lowest of 2");
     await expect(summary).toContainText(paused ? "$33,400" : "$32,400");
     await expect(open(page, "West")).toContainText("Price saved");
     await expect(open(page, "East")).toContainText(paused ? "Review held mail" : "Price saved");
@@ -1505,7 +1505,7 @@ test("two contacts for the same dealer stock cannot leave a sold car ahead of an
   await click(page, "Retire offer");
   await click(page, "Retire and stop");
   await page.reload();
-  await expect(page.locator(".mail-comparison")).toContainText("One current price");
+  await expect(page.locator(".mail-comparison")).toContainText("One reviewed price");
   await expect(page.locator(".mail-comparison")).toContainText("$33,400");
   await open(page, "East").filter({ hasText: "Check stock number" }).click();
   await expect(page.locator(".mail-party")).toContainText("QT-170@dealer.example");
@@ -2234,4 +2234,52 @@ test("a bare revised total holds a cheaper quote on reload and asks a neutral qu
   const draft = await message(page).inputValue();
   expect(draft).toContain("Which total applies?");
   expect(draft).not.toMatch(/85,004|115,504|54,504|itemize the .*difference|overcharg/i);
+});
+
+test("a price without an end date keeps the original email date through approval and Compare", async ({ page }) => {
+  await start(page);
+  await add(page, "East Motors", "2027 Alder Cove", "QT-170");
+  const source = zipSheet.replace("Total $30,500", "Out the door $30,500");
+  await paste(page, source.replace("QT-17", "QT-170").replace("28,320", "28,820").replace("30,500", "31,000"));
+  await click(page, "Review price");
+  await expect(dialog(page)).toContainText("Dealer date unknown");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(dialog(page)).toHaveCount(0);
+
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await click(page, "Add reply");
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "price.eml", mimeType: "message/rfc822", buffer: Buffer.from([
+      "From: QT-17@dealer.example", "To: buyer@inbox.example", "Subject: Written price QT-17",
+      "Date: Thu, 1 Oct 2026 10:15:00 -0700", "Content-Type: text/plain; charset=utf-8", "", source,
+    ].join("\r\n")),
+  });
+  await click(page, "Review price");
+  const original = "Email dated Oct 1, 2026";
+  await expect(dialog(page)).toContainText(original);
+  await expect(dialog(page)).toContainText("No expiry recorded");
+  await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
+  await expect(dialog(page).getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  const comparison = page.locator(".mail-comparison");
+  await expect(comparison).toContainText("Lowest of 2 · West Motors");
+  await page.reload();
+  await expect(comparison).toContainText(original);
+  await page.getByRole("link", { name: "Compare offers" }).click();
+  const summary = page.getByRole("region", { name: "Price difference" });
+  await expect(summary).toContainText(original);
+  await expect(summary).toContainText("Dealer date unknown");
+  const positions = await summary.locator("dl > div").evaluateAll((rows) => rows.map((row) => {
+    const name = row.querySelector("dt")!.getBoundingClientRect();
+    const price = row.querySelector("dd")!.getBoundingClientRect();
+    return { top: Math.abs(name.top - price.top), edge: price.right };
+  }));
+  expect(positions).toHaveLength(2);
+  expect(positions.every(({ top }) => top < 3)).toBe(true);
+  expect(Math.abs(positions[0].edge - positions[1].edge)).toBeLessThan(2);
+  await expect(page.locator(".price-table").first()).toContainText(original);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await expectAccessible(page);
 });

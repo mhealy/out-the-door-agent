@@ -1,5 +1,6 @@
 import { ChevronDown, Download, RefreshCw } from "lucide-react";
 import { garageBlock } from "./outreach";
+import { dateOfPrice, priceAge } from "./priceDate";
 
 import { holdPrice } from "../shopping/schema";
 import { backup, download } from "./library";
@@ -100,6 +101,8 @@ export function SavedOffers({ plan, retry, loading }: { plan: Plan; retry: () =>
           {held && <Alert>Saved terms are for reference only. {item.needsNewQuote ?
             "An update is missing. Get a new written quote before comparing." :
             "Check the latest dealer reply before relying on this price."}</Alert>}
+          {item.offer.quote?.claimed_otd && !item.offer.quote.expires_on &&
+            <p className="hint">{priceAge(dateOfPrice(plan, item))}. Check expiry against the original.</p>}
           <SavedDetails item={item} paused={held || !!garageBlock(plan, item)}/>
         </div>
       </details>;

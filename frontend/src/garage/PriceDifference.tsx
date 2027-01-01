@@ -7,7 +7,8 @@ import { currentDraft, currentRequest } from "./contact";
 import { TaxNotice } from "./DecisionNotice";
 import { cents } from "./model";
 import { cautionText, matchingTarget, sameDealer, type Gap } from "./priceGap";
-import { money } from "./ui";
+import { dateText, money } from "./ui";
+import { dateOfPrice, priceAge } from "./priceDate";
 import { eligibleTotal, useGarage, type Entry } from "./workspace";
 import "./priceDifference.css";
 
@@ -30,10 +31,11 @@ export function PriceDifference({ gap }: { gap: Gap }) {
   const { lower, higher, rows, difference, caution } = gap;
   const [checked, confirm] = useState(false);
   const target = matchingTarget(gap, checked);
-  const { show, plan, link, replies } = useGarage();
+  const { show, plan, link, replies, report, sample } = useGarage();
   const provisional = [lower, higher].some((entry) => replies.affected.includes(entry.offer.id));
   const [open, select] = useState<Part["kind"] | null>(null);
   const sharedDealer = sameDealer(lower, higher);
+  const showDates = !sample && (!lower.check.valid_through || !higher.check.valid_through);
   function name(entry: Entry) {
     if (!sharedDealer) return entry.dealer;
     return entry.dealer + " · " + (entry.offer.reference || entry.color || entry.vehicle);
@@ -54,10 +56,15 @@ export function PriceDifference({ gap }: { gap: Gap }) {
         <><em>{money(difference / 100)}</em> less at {name(lower)}</>
         : <>Tied at <em>{money(lower.check.calculated_total)}</em></>}</h2>
       <dl>
-        {[lower, higher].map((entry) => <div className="split" key={entry.offer.id}>
+        {[lower, higher].map((entry) => <div className="gap-price" key={entry.offer.id}>
           <dt>{name(entry)}</dt><dd>{money(entry.check.calculated_total)}</dd>
+          {showDates && <dd className="quote-age screen-only">
+            {entry.check.valid_through ? "Valid through " + dateText(entry.check.valid_through)
+              : priceAge(dateOfPrice(plan, entry), report.as_of)}
+          </dd>}
         </div>)}
       </dl>
+      {showDates && <p className="gap-warning screen-only">Confirm prices that have no end date.</p>}
       {caution && <p className="gap-warning">{cautionText[caution]}</p>}
       {!provisional && <TaxNotice gap={gap}/>}
       {over && <p className="gap-warning screen-only">Both prices exceed your budget. Even the lower price is <strong>{money(-remaining / 100)} over budget</strong>.</p>}

@@ -131,7 +131,7 @@ test("a manually confirmed price needs its written terms before it can lead a sh
   await expect(summary).toContainText("$27,125");
   await expect(summary.getByRole("button", { name: /Add dealer text/ })).toHaveCount(0);
   await page.reload();
-  await expect(summary).toContainText("One current price");
+  await expect(summary).toContainText("One reviewed price");
   const inbox = page.url();
   await summary.getByRole("link", { name: "Compare offers" }).click();
   await expect(page.locator("main")).toContainText("$27,125");

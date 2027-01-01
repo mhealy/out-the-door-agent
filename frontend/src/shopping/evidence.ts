@@ -37,6 +37,13 @@ function approvedSources(thread: Thread, mail: IncomingMail) {
   return replyBody(mail) ? [evidence(mail)] : [];
 }
 
+// Date attribution only. A newer pending reply can put this exact
+// worksheet on hold without changing which message supplied it.
+export function savedPriceMail(thread: Thread, source: string) {
+  const applied = thread.messages.find((item) => item.decision === "applied");
+  return applied && approvedSources(thread, applied).includes(source) ? applied : undefined;
+}
+
 export function currentSource(thread: Thread, source: string) {
   const mail = latest(thread);
   return mail ? approvedSources(thread, mail).includes(source) : !!source.trim();

@@ -18,6 +18,7 @@ import { citedTerms } from "../garage/reviewTerms";
 import { WrittenRows } from "../garage/WrittenRows";
 import { Alert, dateText, dateTimeText, Modal, money, Pending } from "../garage/ui";
 import { useCalendarDay } from "../garage/useCalendarDay";
+import { dateOfPrice, dateOfReply, priceAge } from "../garage/priceDate";
 import { Composer, EarlierDraft } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
@@ -184,6 +185,9 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
       <button className="text-btn" disabled={busy} onClick={complete}>Check the whole email</button>
     </div>}
     {showAmount && <WrittenRows data={reading.check.written_lines}/>}
+    {ready && !reading.check.valid_through && <p className="hint">
+      {priceAge(dateOfReply(thread, mail, reading.confirmation?.sheet), reading.day)} · Check expiry
+    </p>}
     {reading.check.valid_through && showAmount && !result.timing && <p className="hint">Price dated through {dateText(reading.check.valid_through)}</p>}
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
     {earlier}
@@ -425,8 +429,9 @@ export function Conversation(props: Props) {
       </section> : saved ? <section className="mail-focus stack is-ready">
         <span className="mail-eyebrow"><Check size={16}/>{previous ? "Reviewed in garage" : "Reviewed by you"}</span>
         <div className="mail-amount"><strong>{money(saved.entry.check.calculated_total)}</strong><span>Saved cash total</span></div>
-        {saved.entry.check.valid_through && <p className="hint">Valid through {dateText(saved.entry.check.valid_through)} · Checked by UTC day.
-          Confirm the dealer’s local cutoff.</p>}
+        {saved.entry.check.valid_through ? <p className="hint">Valid through {dateText(saved.entry.check.valid_through)} · Checked by UTC day.
+          Confirm the dealer’s local cutoff.</p> :
+          <p className="hint">{priceAge(dateOfPrice(plan, saved.entry), day)}. Confirm when this price expires.</p>}
         <TaxNotice gap={saved.tax}/>
         <ProductsNotice products={saved.products}/>
         {last?.confirmationOf && <details className="mail-proof">

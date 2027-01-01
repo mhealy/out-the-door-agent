@@ -186,6 +186,7 @@
 .mail-amount { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; margin-top: 9px; }
 .mail-amount strong { font-size: clamp(29px, 3vw, 38px); line-height: 1.28; letter-spacing: -.042em; }
 .mail-amount span { font-size: 14px; color: #48645d; }
+.mail-registration { display: inline-block; }
 .mail-warning { padding: 16px 19px; background: #fffaef; border: 1px solid #ebcf94; border-radius: 13px; color: #633f14; }
 .mail-warning summary { font-weight: 700; }
 .mail-warning details p { margin-block: 10px; }

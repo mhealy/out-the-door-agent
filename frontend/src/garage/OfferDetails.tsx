@@ -14,6 +14,7 @@ import { QuoteFigures, WrittenSource } from "./QuoteFigures";
 import { ConfirmQuote } from "./ConfirmQuote";
 import { needsOnlyReview } from "./review";
 import { RevisionReview } from "./RevisionReview";
+import { dateOfPrice, priceAge } from "./priceDate";
 import { Alert, dateText, dateTimeText, Modal, money, Pending, Status } from "./ui";
 import { eligibleTotal, type Entry, type Panel } from "./workspace";
 import { DealerReply } from "./DealerReply";
@@ -134,6 +135,9 @@ export default function OfferDetails({ panel, show, commit, stale, entries, asOf
         <div><h3>{entry.vehicle}</h3>{meta.length > 0 && <p className="hint">{meta.join(" · ")}</p>}</div>
         <Status check={check} />
       </div>
+      {!sample && quote?.claimed_otd && !check.valid_through && <p className="hint">
+        {priceAge(dateOfPrice(original, entry), asOf)}. Confirm when this price expires.
+      </p>}
       {restriction && <p className="hint"><strong>{restriction}.</strong> {portable ?
         "Check the original purchase and its contact history." : "Check the conversation in Shopping inbox."}</p>}
       {(entry.url || !sample) && <div className="button-line">

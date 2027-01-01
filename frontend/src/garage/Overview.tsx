@@ -9,6 +9,7 @@ import {
 import { onDemand } from "./onDemand";
 import { PossibleRevisions } from "./PossibleRevisions";
 import { OfferList } from "./OfferList";
+import { dateOfPrice, priceAge } from "./priceDate";
 import { deadline, nextOffers, offerName } from "./discovery";
 import { adOnly, offerLimit } from "./model";
 import { availablePair, optionCaution, pairLink } from "./pairedLoans";
@@ -111,7 +112,7 @@ function pendingAds(entries: Entry[]) {
 }
 
 function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
-  const { entries, report, show, link, plan } = useGarage();
+  const { entries, report, show, link, plan, sample } = useGarage();
   const [first, second] = sortedEntries(entries).filter((entry) => entry.check.rank);
   const tied = report.best_ids.length > 1;
   const forReview = entries.find((e) => !e.check.rank);
@@ -165,7 +166,7 @@ function BuyingBrief({ onlyAds }: { onlyAds: boolean }) {
         {remaining != null && <strong>{Number(remaining) ? money(remaining) + " under budget" : "Exactly at your budget"}</strong>}
         {!tied && <span>{first.check.valid_through
           ? "End date " + dateText(first.check.valid_through) + ". We check by UTC day. Confirm the local cutoff."
-          : "Confirm when this price expires."}</span>}
+          : (sample ? "" : priceAge(dateOfPrice(plan, first), report.as_of) + ". ") + "Confirm when this price expires."}</span>}
       </p>}
       {focus ? <div className="brief-actions">
         <Link className="brief-link" to={pairLink(plan.id, focus.dealerOption!.id)}>Compare both prices <ArrowRight/></Link>

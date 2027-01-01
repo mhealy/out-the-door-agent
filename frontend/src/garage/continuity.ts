@@ -5,6 +5,10 @@ import type { Listing, Plan, ReviewOffer } from "./model";
 
 type ReviewBasis = Pick<Plan, "id" | "revision" | "budget"> & { offers: ReviewOffer[]; conflicts: string[]; requireSource: boolean };
 
+// A different registration area can change tax coverage. Keep the ZIP
+// private, including when serializing the review or inspecting a cache key.
+const registration = new WeakMap<ReviewBasis, string | undefined>();
+
 // The revision is a cache key, not a reason to send the same private
 // correspondence again. Compare exactly the ordered inputs to /compare,
 // including source text, even when another tab has reloaded the objects.
@@ -17,9 +21,12 @@ export function reviewBasis(plan?: Plan, previous?: ReviewBasis): ReviewBasis | 
   const conflicts = possibleRevisions(plan.listings);
   const requireSource = !!plan.shopping;
   if (previous?.id === id && previous.budget === budget && previous.requireSource === requireSource &&
+      registration.get(previous) === plan.shopping?.zip &&
       replaceEqualDeep(previous.conflicts, conflicts) === previous.conflicts &&
       replaceEqualDeep(previous.offers, offers) === previous.offers) return previous;
-  return { id, revision, budget, offers, conflicts, requireSource };
+  const next = { id, revision, budget, offers, conflicts, requireSource };
+  registration.set(next, plan.shopping?.zip);
+  return next;
 }
 
 // A form belongs to one revision of one vehicle's written quote. A new

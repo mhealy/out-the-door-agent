@@ -6,11 +6,11 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const open = (page: Page, dealer: string) => page.getByRole("button", { name: new RegExp("^Open " + dealer) });
 const message = (page: Page) => dialog(page).getByRole("textbox", { name: "Message", exact: true });
 
-async function start(page: Page) {
+async function start(page: Page, zip = "85004") {
   await page.goto("/inbox");
   await page.getByLabel("Purchase name", { exact: true }).fill("Cash comparison");
   await page.getByLabel("Shopping email", { exact: true }).fill("buyer@inbox.example");
-  await page.getByLabel("Registration ZIP", { exact: true }).fill("85004");
+  await page.getByLabel("Registration ZIP", { exact: true }).fill(zip);
   await click(page, "Start shopping inbox");
 }
 
@@ -1755,3 +1755,63 @@ test("a dealer time restriction needs explicit review, survives a price decision
   await expect(request).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Review contact limit" })).toHaveCount(0);
 });
+
+for (const [zip, matches] of [["85004", false], ["97205", true], ["02861", false]] as const) {
+  test("state-specific tax evidence uses registration area " + zip + " through a buyer correction", async ({ page }) => {
+    const requests: Record<string, unknown>[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/buyer/compare") && r.postData()?.includes("QT-17")) requests.push(r.postDataJSON());
+    });
+    await start(page, zip);
+    await add(page, "West", "2027 Alder Cove", "QT-17");
+    const claim = zip === "02861" ? "No sales tax is due in Rhode Island." :
+      matches ? "There is no sales tax in Oregon." : "No sales tax is due in Oregon.";
+    await paste(page, [
+      "Stock QT-17", "Selling price $28,320", "Doc fee $225", "Title and registration $185",
+      "Out the door $28,730", "No required add-ons. No dealer financing or trade-in required.", claim,
+    ].join("\n"));
+    const panel = dialog(page);
+    const focus = page.locator(".mail-focus");
+    const summary = page.locator(".mail-comparison");
+    if (matches) {
+      await click(page, "Review price");
+      await expect(panel).toContainText("Registration ZIP " + zip);
+      await click(page, "Edit figures");
+    } else {
+      await expect(focus).toContainText("Check tax for your address");
+      await expect(focus).toContainText("Registration ZIP " + zip);
+      await expect(focus.locator("blockquote").first()).toContainText(claim);
+      await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+      await expect(summary).not.toContainText("$28,730");
+      await click(page, "Correct figures");
+    }
+    await panel.getByLabel("Selling price", { exact: true }).fill("28320.00");
+    await click(page, "Check my figures");
+    if (matches) {
+      await panel.getByRole("checkbox").check();
+      await click(page, "Add to Compare");
+      await expect(summary).toContainText("$28,730");
+      await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+      await page.reload();
+      await expect(summary).toContainText("$28,730");
+    } else {
+      await expect(panel).toContainText("registration address");
+      await expect(panel.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+      await click(page, "Discard edits");
+      await click(page, "Review follow-up");
+      const draft = await message(page).inputValue();
+      expect(draft).toContain(zip);
+      expect(draft).toMatch(/sales.*tax/i);
+      expect(draft).not.toMatch(/Rhode Island|Oregon|28,730/);
+      await page.reload();
+      await expect(focus).toContainText("Check tax for your address");
+      await expect(summary).not.toContainText("$28,730");
+    }
+    const checks = requests.filter((r) => JSON.stringify(r).includes(claim));
+    expect(checks.length).toBeGreaterThanOrEqual(3);
+    for (const request of checks) {
+      expect(request.registration_state).toBe(matches ? "OR" : undefined);
+      expect(JSON.stringify(request)).not.toMatch(/85004|97205|02861|@inbox\.example|@dealer\.example/);
+    }
+  });
+}

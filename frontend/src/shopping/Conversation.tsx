@@ -141,7 +141,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
   const lead = result.kind === "clarify" ? leadFor(plan, thread, reading, summary.best) : null;
   const change = ready ? priceChange(plan, thread, reading) : null;
   const reason = result.kind === "clarify" ? reading.check.issues.find((issue) =>
-    issue.detail === result.reason && (issue.code === "price_conflict" || mail.fileReview?.text)) : undefined;
+    issue.detail === result.reason && (issue.code === "price_conflict" || issue.code === "tax_registration" || mail.fileReview?.text)) : undefined;
   const excerpt = result.timing?.excerpt || reason?.excerpts?.find((text) =>
     text.trim() && reading.quote.source.includes(text));
   const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
@@ -164,6 +164,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
         ? "Same total as the last quote. Check the terms for changes."
         : <><b>{money(Math.abs(change.cents) / 100)} {change.cents > 0 ? "higher" : "lower"}</b>
           {" "}than this dealer’s previous {money(change.prior)} cash quote.</>}</p>}
+      {reason?.code === "tax_registration" && <p><b>Registration ZIP {mailbox(plan).zip}</b></p>}
       <p>{result.reason}</p>
       {excerpt && <blockquote className="quote-text">{excerpt}</blockquote>}
     </div>
@@ -356,7 +357,7 @@ export function Conversation(props: Props) {
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
           complete={() => { setModel(undefined); setSection(undefined); }}
           ai={!practice && !!capabilities.data?.ai_available} askAI={(shared) => void run(async () => {
-            setModel(await inspect(thread, mail, new AbortController().signal, isolated, shared));
+            setModel(await inspect(box.zip, thread, mail, new AbortController().signal, isolated, shared));
           })}/>
         : local.error ? <div className="stack">
           <Alert>Couldn’t verify this reading. The original is saved. This price stays out of Compare.</Alert>

@@ -20,6 +20,9 @@ describe("keeping the current review across private edits", () => {
     expect(enabled).not.toBe(original);
     expect(reviewBasis({ ...plan, revision: 3, shopping: { ...shopping, address: "b@owner.example" } }, enabled)).toBe(enabled);
     expect(reviewBasis({ ...plan, revision: 3 }, enabled)).not.toBe(enabled);
+    const elsewhere = reviewBasis({ ...plan, revision: 3, shopping: { ...shopping, zip: "97205" } }, enabled);
+    expect(elsewhere).not.toBe(enabled);
+    expect(JSON.stringify(elsewhere)).not.toMatch(/97205|85004/);
     expect(JSON.stringify(enabled)).not.toMatch(/owner\.example|85004/);
   });
   it("reuses a check when another tab changes private details or saves a scenario", () => {

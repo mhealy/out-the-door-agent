@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { legacyAttachment, mismatchedVehicle, omittedPrice, restoreStopped } from "../../e2e/restoredPrice";
+import { legacyAttachment, mismatchedVehicle, omittedPrice, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -814,3 +814,10 @@ test("an older attachment price stays readable but cannot win or print offline",
   await expect(notice).toContainText(/original.*attachments/i);
   await verify();
 });
+
+for (const kind of ["same", "different", "omit"] as const)
+  test("a restored state exemption needs registration evidence offline — " + kind, async ({ page }) => {
+    const verify = await openFile(page);
+    await restoredTax(page, true, kind);
+    await verify();
+  });

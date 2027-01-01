@@ -175,6 +175,7 @@ function matchesLenders(offer: ReviewOffer, row: Check, asOf: string) {
       (option.expires_on && (!expires || expires > option.expires_on)) ||
       (quote.expires_on && quote.expires_on < asOf)) return false;
   if (row.restrictions?.length || row.status === "conditional" || row.status === "mismatch" || row.status === "expired") return false;
+  if (row.issues.some((i) => i.code === "tax_registration") || dealer_issues.some((i) => i.code === "tax_registration")) return false;
   if (dealer_issues.some(({ code }) => ["duplicate", "identity", "math", "source", "expired", "not_started"].includes(code))) return false;
   if (!rate) return true;
   if (!option.source.includes(rate.evidence)) return false;

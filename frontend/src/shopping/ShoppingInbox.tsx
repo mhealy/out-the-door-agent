@@ -119,6 +119,8 @@ function Setup({ plan, disabled, start }: {
         </div>
         <p className="hint">Use an address you own. If you plan to connect a dedicated mailbox later, enter that mailbox’s address now.
           You can start with pasted replies or saved emails.</p>
+        <p className="hint">This device checks the ZIP against dealer tax statements. A price check can share
+          a matching state abbreviation with the app server.</p>
         {error && <Alert>{error}</Alert>}
         <button className="btn primary" type="submit">Start shopping inbox <ArrowRight/></button>
       </fieldset>

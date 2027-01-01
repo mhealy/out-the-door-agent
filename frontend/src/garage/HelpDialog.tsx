@@ -19,6 +19,8 @@ export default function HelpDialog({ close }: { close: () => void }) {
         The tray icon opens temporary imports for saved emails and assistant updates.</p>}
       <h3>Where your information goes</h3>
       {!portable && <p>The app server checks new dealer reply text, including subjects and attachment transcripts you confirm, against pricing rules.
+        If a tax statement names the state matching your registration ZIP, the browser can include that state
+        abbreviation in the check. The ZIP lookup runs on this device.
         Locking a connection leaves the messages
         already saved in this browser available to anyone with access to it.</p>}
       {!portable && <p>Find cars sends your filters to OutTheDoor. Only a search you run with Auto.dev shares a ZIP, radius, condition and supported make and model with that service. Saved searches stay in this browser, separate from purchase backups. Opening a listing visits an outside site.</p>}

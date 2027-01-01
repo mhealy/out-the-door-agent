@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { mismatchedVehicle, omittedPrice, restoreStopped } from "./restoredPrice";
+import { mismatchedVehicle, omittedPrice, restoredTax, restoreStopped } from "./restoredPrice";
 
 for (const version of [10, 11]) test("omitted v" + version + " revision requires fresh terms across two restores", async ({ page }) => {
   await page.goto("/");
@@ -15,3 +15,9 @@ test("a different vehicle on a restored worksheet cannot supply a price or visit
   await page.goto("/");
   await mismatchedVehicle(page, false);
 });
+
+for (const kind of ["same", "different", "omit", "unavailable"] as const)
+  test("a restored state exemption needs registration evidence — " + kind, async ({ page }) => {
+    await page.goto("/");
+    await restoredTax(page, false, kind);
+  });

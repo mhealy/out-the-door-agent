@@ -322,6 +322,7 @@ describe("a lender comparison belongs to one specific written price pair", () =>
       { dealer_valid_through: "2026-09-07" }, { dealer_valid_through: "2026-10-02" }, { dealer_valid_through: null },
       { dealer_issues: [{ code: "addons", request: null, detail: "Check", excerpts: ["Protection"] }] },
       { dealer_issues: [{ code: "identity", request: null, detail: "Wrong vehicle" }] },
+      { dealer_issues: [{ code: "tax_registration", request: null, detail: "Check the registration address" }] },
     ]) expect(() => check({ ...response, ...bad })).toThrow(/verify/);
   });
   it("rejects a linked payment comparison with no text on one side when required", () => {

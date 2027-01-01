@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseExample, type Plan } from "./model";
+import { parseExample, type Plan, type ReviewOffer } from "./model";
 import { request } from "./transport";
 import { reviewBasis } from "./continuity";
 import { readReport } from "./review";
@@ -16,10 +16,22 @@ export async function getExample() {
 }
 
 export async function compare(plan: Plan, signal?: AbortSignal) {
-  // Limit the request to current figures and their written source. Personal notes,
-  // bookmarks, quote history, dealer names and location stay in this browser.
-  const { offers, conflicts, requireSource, budget } = reviewBasis(plan);
+  const { offers, conflicts, budget } = reviewBasis(plan);
+  return checkOffers(offers, plan.shopping?.zip, signal, budget, conflicts);
+}
+
+// Manual edits, saved offers and inbox readings use the same registration
+// evidence. Keep the ZIP and the free-form purchase location on the device.
+export async function checkOffers(
+  offers: ReviewOffer[], zip?: string, signal?: AbortSignal, budget: string | null = null, conflicts: string[] = [],
+) {
+  let state: string | undefined;
+  if (zip && offers.some((offer) => offer.quote)) {
+    // Missing assets can only remove support for a state-specific claim.
+    const areas = await import("./registration").catch(() => undefined);
+    state = areas?.taxArea(zip, offers);
+  }
   const body = { offers, budget, possible_revisions: conflicts.length ? conflicts : undefined,
-    require_source: requireSource || undefined };
-  return readReport(await request("/buyer/compare", body, signal), offers, budget, conflicts, requireSource);
+    require_source: zip ? true : undefined, registration_state: state };
+  return readReport(await request("/buyer/compare", body, signal), offers, budget, conflicts, !!zip);
 }

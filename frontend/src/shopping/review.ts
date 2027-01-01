@@ -5,8 +5,8 @@ import { matchesWrittenLines } from "../garage/writtenLines";
 import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
 import { findDetails, removeDetails } from "../garage/privacy";
 import { readQuote, type OmittedField } from "../garage/quoteReader";
-import { needsOnlyReview, readReport, type Check } from "../garage/review";
-import { request } from "../garage/transport";
+import { needsOnlyReview, type Check } from "../garage/review";
+import { checkOffers } from "../garage/api";
 import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
@@ -55,7 +55,7 @@ export function aiPreview(source: string) {
   }
 }
 
-export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, shared?: string): Promise<Reading> {
+export async function inspect(zip: string, thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, shared?: string): Promise<Reading> {
   const source = evidence(mail, section, thread);
   const ai = shared !== undefined;
   if (ai && (!shared || shared !== aiPreview(source)?.text)) {
@@ -64,7 +64,7 @@ export async function inspect(thread: Thread, mail: IncomingMail, signal: AbortS
   const draft = await readQuote(shared ?? source, ai ? "openai" : "local", signal, { keepSupportedFields: ai });
   // A model can suggest figures from the approved excerpt only. Re-run the
   // normal comparison against the complete source for this selected reply.
-  const result = await checkFigures(thread, { ...draft.quote, source }, signal);
+  const result = await checkFigures(zip, thread, { ...draft.quote, source }, signal);
   return { id: mail.id, reference: draft.reference, section, ai, omitted: draft.omitted_fields, ...result };
 }
 
@@ -74,13 +74,13 @@ export async function inspectCurrent(plan: Plan, thread: Thread, mail: IncomingM
   const zip = mailbox(plan).zip;
   const confirmation = confirmationFor(thread, zip, section);
   if (confirmation && mail.id === thread.messages[0].id) {
-    const sheet = await inspect(thread, thread.messages[1], signal);
+    const sheet = await inspect(zip, thread, thread.messages[1], signal);
     const printed = printedChoice(sheet.quote, sheet.check);
     const car = matchingCar(plan, thread);
     if (car && printed?.kind === "total" && cents(printed.amount) === cents(confirmation.amount) &&
       namesStock(thread.messages[1].body, referenceKey(thread.reference)) &&
       [...sheet.quote.source.matchAll(registration)].some((m) => m[1] === zip)) {
-      const result = await checkFigures(thread, { ...sheet.quote, claimed_otd: printed.amount }, signal);
+      const result = await checkFigures(zip, thread, { ...sheet.quote, claimed_otd: printed.amount }, signal);
       // Cache only the evidence. The decision always uses current mailbox
       // holds, even when a batch or a sender review finishes afterwards.
       if (needsOnlyReview({ ...car.offer, quote: result.quote }, result.check)) {
@@ -88,15 +88,14 @@ export async function inspectCurrent(plan: Plan, thread: Thread, mail: IncomingM
       }
     }
   }
-  return inspect(thread, mail, signal, section);
+  return inspect(zip, thread, mail, signal, section);
 }
 
-async function checkFigures(thread: Thread, quote: Quote, signal?: AbortSignal) {
+async function checkFigures(zip: string, thread: Thread, quote: Quote, signal?: AbortSignal) {
   // Keep the clock for this tab separate from the server's eligibility date.
   const day = new Date().toISOString().slice(0, 10);
   const offers = [{ id: thread.listingId, advertised_price: null, reference: thread.reference, quote }];
-  const data = await request("/buyer/compare", { offers }, signal);
-  const check = readReport(data, offers).results[0];
+  const check = (await checkOffers(offers, zip, signal)).results[0];
   return { day, quote, check };
 }
 
@@ -280,6 +279,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   };
   const conflict = issues.find((item) => item.code === "price_conflict");
   if (conflict) return { kind: "clarify", title: "Confirm which total applies", reason: conflict.detail, question };
+  const registrationIssue = issues.find((item) => item.code === "tax_registration");
+  if (registrationIssue) return { kind: "clarify", title: "Check tax for your address", reason: registrationIssue.detail,
+    question: "For stock " + key + ", could you send the itemized cash out-the-door price for registration ZIP " +
+      box.zip + "? Please show all sales and use tax or confirm why none is due at registration." };
   const candidate = printedChoice(quote, check);
   if (candidate?.kind === "total" && exact) {
     return { kind: "clarify", title: "Confirm the printed total",
@@ -364,7 +367,7 @@ export async function checkEdits(plan: Plan, thread: Thread, original: Reading, 
   // No source, identity or approval fields can be supplied by the editor.
   const quote = quoteSchema.safeParse({ ...draft, reviewed: false, source: original.quote.source });
   if (!quote.success) throw new Error("Check each item name, date and dollar amount.");
-  return { ...original, omitted: undefined, ...await checkFigures(thread, quote.data) };
+  return { ...original, omitted: undefined, ...await checkFigures(mailbox(plan).zip, thread, quote.data) };
 }
 
 

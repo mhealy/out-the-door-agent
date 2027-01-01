@@ -202,3 +202,55 @@ export async function mismatchedVehicle(page: Page, offline: boolean) {
   expect(print).toContain("31,000");
   expect(print).not.toMatch(/QT-17|West|30,500|Alder Hill/);
 }
+
+export async function restoredTax(page: Page, offline: boolean, kind: "same" | "different" | "omit" | "unavailable") {
+  const modal = page.getByRole("dialog").last();
+  const backup = JSON.parse(revisedPrice(10));
+  const plan = backup.plan;
+  const quote = plan.listings[0].offer.quote;
+  const matching = kind === "same";
+  const claim = "No sales tax is due in Oregon.";
+  quote.charges.splice(1, 1);
+  quote.claimed_otd = "28730";
+  quote.source = quote.source.replace(" Registration ZIP 85004.", "")
+    .replace("Sales tax $1,770\n", "").replace("30,500", "28,730") + "\n" + claim;
+  const thread = plan.shopping.threads[0];
+  thread.messages = [{ ...thread.messages[1], body: quote.source }];
+  plan.shopping.zip = kind === "different" ? "85004" : "97205";
+  // A free-form location and a previous approval do not establish a match.
+  plan.location = "Portland, OR 97205";
+  let blocked = false;
+  if (kind === "unavailable") await page.route(/\/assets\/registration-[\w-]+\.js$/, (route) => {
+    blocked = true;
+    return route.abort();
+  });
+  await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
+  await modal.locator("input[type=file]").setInputFiles({
+    name: "purchase.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  if (kind === "omit") await modal.getByRole("checkbox", { name: /Include shopping inbox/ }).uncheck();
+  await modal.getByRole("button", { name: "Restore a copy" }).click();
+  const west = page.getByRole("button", { name: /^Review West/ });
+  await west.click();
+  if (!matching) {
+    await expect(modal).toContainText("registration address");
+    await expect(modal.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+    await expect(modal.getByRole("button", { name: "Review and confirm" })).toHaveCount(0);
+    await modal.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: /^Review East/ }).click();
+  }
+  expect(blocked).toBe(kind === "unavailable");
+  await modal.getByRole("link", { name: "Dealer visit sheet" }).click();
+  const sheet = await printedCashVisit(page, matching ? "QT-17" : "QT-22");
+  expect(sheet).toContain(matching ? "28,730" : "31,000");
+  if (!matching) expect(sheet).not.toMatch(/QT-17|West|28,730/);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Compare", exact: true }).click();
+  const gap = page.getByRole("region", { name: "Price difference" });
+  if (matching) {
+    await expect(gap).toContainText("$2,270 less at West");
+    await expect(gap).toContainText("$28,730");
+  } else {
+    await expect(page.getByRole("heading", { name: /East · \$31,000/ })).toBeVisible();
+    await expect(gap).toHaveCount(0);
+  }
+}

@@ -240,11 +240,22 @@ a quote manually without attaching the original. Manual entries rely on that
 buyer's confirmation in the standalone garage. For a purchase with a shopping
 inbox, the comparison request carries `require_source: true`. A missing
 source keeps that offer out of cash and financing recommendations. The rule
-also applies to the alternate price for dealer financing. The Boolean and
-current quote are enough for this check. The server receives no new mailbox
-details. The application cannot prove that a dealer wrote or will honor an
-offer. OCR, source highlights, condition detection and name matching
-all need human review.
+also applies to the alternate price for dealer financing. The application
+cannot prove that a dealer wrote or will honor an offer. OCR, source
+highlights, condition detection and name matching all need human review.
+
+A dealer's state-specific tax exemption needs support from the registration
+area the buyer entered in the shopping inbox. `garage/registration.ts`
+uses a [local Census table](../backend/app/data/README.md#registration-areas-for-tax-statements).
+The comparison request can include the matching two-letter
+`registration_state` when the area is named in a quote containing tax
+language. It never adds the buyer's full ZIP or free-form purchase location.
+The quote itself can already contain either. No state is inferred from mail.
+A missing table, an area crossing state lines or an omitted inbox supplies
+no match. Readings, corrections and both lender worksheets use the same
+rule in FastAPI and the standalone Python runtime. A positive itemized tax
+charge on a standalone worksheet can still be counted without a ZIP.
+No rates or tax laws are encoded.
 
 `quote_labels.py` checks the text on either side of a number. A prefix
 label can wrap onto the next line. A label after a dollar amount must be on

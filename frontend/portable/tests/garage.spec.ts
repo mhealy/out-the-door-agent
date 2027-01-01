@@ -952,11 +952,12 @@ test("the standalone save decision cites unapproved numbers before review", asyn
   await verify();
 });
 
-test("a restored review with a later date cannot revive expired figures", async ({ page }) => {
-  const verify = await openFile(page);
-  await restoredExpiration(page, true);
-  await verify();
-});
+for (const form of ["lapsed", "heading"] as const)
+  test("a restored review with a later date cannot revive expired figures — " + form, async ({ page }) => {
+    const verify = await openFile(page);
+    await restoredExpiration(page, true, form);
+    await verify();
+  });
 
 test("UTC midnight changes the winner in a restored garage with no connection", async ({ page }) => {
   const before = new Date("2027-01-16T23:57:00Z");

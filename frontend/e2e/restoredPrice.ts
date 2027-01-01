@@ -412,13 +412,14 @@ export async function restoredTax(
   }
 }
 
-export async function restoredExpiration(page: Page, offline: boolean, crossMidnight?: () => Promise<void>) {
+export async function restoredExpiration(page: Page, offline: boolean, scenario: "lapsed" | "heading" | (() => Promise<void>)) {
+  const crossMidnight = typeof scenario === "function" ? scenario : undefined;
   const modal = page.getByRole("dialog").last();
   const backup = JSON.parse(revisedPrice(10));
   const west = backup.plan.listings[0].offer.quote;
   const expired = crossMidnight
     ? "I can do this figure through January 16, 2027."
-    : "These figures expired on December 20, 2001.";
+    : scenario === "heading" ? "*PRICE VALID THROUGH*\nDecember 20, 2001" : "These figures expired on December 20, 2001.";
   west.source += "\n" + expired;
   west.expires_on = "2099-01-08";
   const thread = backup.plan.shopping.threads[0];

@@ -79,10 +79,11 @@ for (const kind of ["same", "different", "omit", "unavailable"] as const)
     await restoredTax(page, false, kind);
   });
 
-test("a restored review with a later date cannot revive expired figures", async ({ page }) => {
-  await page.goto("/");
-  await restoredExpiration(page, false);
-});
+for (const form of ["lapsed", "heading"] as const)
+  test("a restored review with a later date cannot revive expired figures — " + form, async ({ page }) => {
+    await page.goto("/");
+    await restoredExpiration(page, false, form);
+  });
 
 for (const step of losePair) test("filing or removing the financing message · " + step, async ({ page }) => {
   await page.goto("/");

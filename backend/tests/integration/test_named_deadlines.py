@@ -40,6 +40,15 @@ def on(footer, today, finance=False, entered=LATER):
     [
         ("Price good until:\n4 January 2027", False),
         ("Valid through 4th Jan. 2027.", False),
+        ("*PRICE VALID THROUGH*\nJanuary 4, 2027", False),
+        ("*PRICE VALID THROUGH*\nJanuary 4,\r\n  2027.", False),
+        ("Offer expires 4 Jan\n2027 at 5pm", True),
+        # A leading bullet alone never interrupted the date.
+        ("*PRICE VALID THROUGH\nJanuary 4, 2027", False),
+        ("**Cash price good until**\r\n  4 January 2027", False),
+        ("**Offer ends:**\nMonday January 4, 2027 at 5pm", True),
+        (" *Expires*  \n5pm, Monday January 4, 2027", True),
+        ("*Price valid thru*\nJanuary 4, 2027\nGood until January 10, 2027", False),
         ("Price good until? 4 JAN 2027", False),
         ("Offer good until Monday, 4 January, 2027", False),
         ("Quote valid to: 04 Jan 2027", False),
@@ -96,6 +105,10 @@ def test_the_earliest_explicit_deadline_limits_a_later_review(footer, timed, fin
     "footer",
     [
         "Good through Tuesday 4 January 2027",
+        "**Price valid through**\nTuesday January 4, 2027",
+        "*Price good until*\nFebruary 31, 2027",
+        "**Price expires**\nJanuary 4",
+        "*Price valid through*\nMonday",
         "Price expires:\n31 February 2027",
         "Good until 10:00 PST on 29 Feb 2027",
         "Good through 4th Foo 2027",
@@ -116,6 +129,7 @@ def test_a_partial_or_conflicting_written_day_cannot_move_to_december(footer):
         "Warranty good until 4th Jan 2027.",
         "Registration expires: 5pm on 4 Jan 2027.",
         "Inspection valid through 4 January 2027.",
+        "*Warranty good until*\nJanuary 4, 2027",
     ],
 )
 def test_a_product_deadline_is_not_a_price_cutoff(footer):
@@ -123,9 +137,69 @@ def test_a_product_deadline_is_not_a_price_cutoff(footer):
     assert result.rank == 1 and result.valid_through is None, result.issues
 
 
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "PRICE VALID THROUGH*\nJanuary 4, 2027",
+        "**PRICE VALID THROUGH*\nJanuary 4, 2027",
+        "*PRICE VALID THROUGH*\nPickup dates\nJanuary 4, 2027",
+        "*PRICE VALID THROUGH* (see note)\nJanuary 4, 2027",
+    ],
+)
+def test_unpaired_marks_or_intervening_words_cannot_supply_a_date(footer):
+    assert read_local(BASE + "\n" + footer).quote.expires_on is None
+    assert on(footer, BEFORE, entered=None).rank is None
+    # A possible written cutoff behind a footnote isn't a blank date.
+    for financed in (True, False):
+        result = on(footer, AFTER, financed, entered=LATER)
+        assert result.rank is result.finance_price is None
+        assert any(i.code == "deadline" for i in result.issues)
+
+
+def test_expiry_evidence_keeps_the_whole_marked_heading_and_value():
+    cutoff = "**Price valid through**\r\nJanuary 4, 2027"
+    issue = next(i for i in on(cutoff, AFTER).issues if i.code == "expired")
+    assert issue.excerpts == [cutoff]
+    assert cutoff in read_local(BASE + "\n" + cutoff).fine_print
+
+
 def test_an_earlier_typed_day_still_limits_the_written_date():
     row = on(PROMPT + " 4 January 2027", LAST, entered=BEFORE)
     assert row.valid_through == BEFORE and row.status == "expired"
+
+
+@pytest.mark.parametrize(
+    "cutoff",
+    [
+        "Valid through January 4\n2028 Mazda CX-5",
+        "*Price valid through*\nJan 4,\r\n2028 Alder Ridge",
+        "Price expires January 4\n2028 due at signing",
+        "Offer ends 4 Jan.\n2028 for delivery",
+        "Good through Jan 4\n2028 - title and registration",
+        "Good through Jan 4\n\n2028",
+        "Cash offer through 4 Jan,\n2028 Mazda CX-5",
+    ],
+)
+@pytest.mark.parametrize("finance", [True, False])
+def test_a_different_row_cannot_extend_the_year(cutoff, finance):
+    draft = read_local(BASE + "\n" + cutoff)
+    assert draft.quote.expires_on is None
+    for entered in (None, date(2029, 1, 4)):
+        result = on(cutoff, AFTER, finance, entered=entered)
+        assert result.rank is result.finance_price is None
+        problem = next(issue for issue in result.issues if issue.code == "deadline")
+        assert any("2028" in line and line in cutoff for line in problem.excerpts)
+
+
+@pytest.mark.parametrize("finance", [True, False])
+def test_both_emphasized_price_dates_bound_the_offer(finance):
+    footer = "**Valid from**\nJanuary 4, 2027\n\n*Price valid through*\nJanuary 5, 2027"
+    for day in (BEFORE, date(2027, 1, 6)):
+        invalid = on(footer, day, finance)
+        assert invalid.rank is invalid.finance_price is None
+    valid = on(footer, LAST, finance, entered=None)
+    assert valid.valid_through == AFTER
+    assert valid.finance_price == 30500 if finance else valid.rank == 1
 
 
 def test_start_and_end_of_a_day_first_range():

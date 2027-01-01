@@ -141,6 +141,56 @@ _PRODUCT_DATE = re.compile(
 )
 
 
+_NEXT_ROW = re.compile(r"[ \t]*\r?\n[ \t]*\S")
+_CLOSING = re.compile(r":?(?P<stars>\*+)")
+_SUBJECT = re.compile(
+    r"(?:cash )?(?:price|offer|quotation|quote|pricing|deal|sale)", re.IGNORECASE
+)
+
+
+def _date_start(source: DealerText, cue: re.Match[str]) -> int | None:
+    """Skip paired emphasis only on a whole heading with a value below it."""
+    close = _CLOSING.match(source.normal, cue.end())
+    if not close:
+        return cue.end()
+    stars = close["stars"]
+    left = source.original_at(cue.start())
+    right = source.original_at(close.end() - 1) + 1
+    line = source.original[max(0, left - 60) : left].rsplit("\n", 1)[-1].strip()
+    subject = line.removeprefix(stars).strip()
+    if (
+        len(stars) <= 2
+        and line.startswith(stars)
+        and (not subject or _SUBJECT.fullmatch(subject))
+        and _NEXT_ROW.match(source.original, right)
+    ):
+        return close.end()
+    # A trailing footnote or an interrupted field cannot be treated
+    # as a blank that accepts any buyer-entered day.
+    return None
+
+
+def _detached_year(source: DealerText, match: re.Match[str]) -> bool:
+    """A vehicle or payment on another row may start with four digits."""
+    day = match["day"]
+    space = day.rfind(" ")
+    if space < 0:
+        return False
+    gap = match.start("day") + space
+    before = source.original_at(gap - 1) + 1
+    after = source.original_at(gap + 1)
+    separator = source.original[before:after]
+    if "\n" not in separator and "\r" not in separator:
+        return False
+    return not (
+        re.fullmatch(r"[ \t]*\r?\n[ \t]*", separator)
+        and (
+            source.at_clause_end(match.end("day"))
+            or _CLOCK_AFTER.match(source.normal, match.end("day"))
+        )
+    )
+
+
 def _day(raw: str) -> date | None:
     if re.match(r"^\d+[-/]", raw):
         formats = (
@@ -230,7 +280,7 @@ def price_window(source: DealerText) -> PriceWindow:
         )
 
     def calendar(match: re.Match[str], excerpt: str) -> date | None:
-        day = _day(match["day"])
+        day = None if _detached_year(source, match) else _day(match["day"])
         weekday = _weekday(match["weekday"])
         if not day or (weekday is not None and day.weekday() != weekday):
             window.inconsistent = excerpt
@@ -238,10 +288,15 @@ def price_window(source: DealerText) -> PriceWindow:
         return day
 
     def end(cue: re.Match[str], *, short: bool = False) -> str:
-        full = _CALENDAR.match(source.normal, cue.end())
-        if short and not full and not _RELATIVE.match(source.normal, cue.end()):
+        start = _date_start(source, cue)
+        if start is None:
+            window.inconsistent = source.excerpt(cue)
+            window.ends(None, window.inconsistent)
+            return window.inconsistent
+        full = _CALENDAR.match(source.normal, start)
+        if short and not full and not _RELATIVE.match(source.normal, start):
             return ""
-        partial = None if full else _PARTIAL.match(source.normal, cue.end())
+        partial = None if full else _PARTIAL.match(source.normal, start)
         match = full or partial
         excerpt = source.excerpt(cue, match.end() if match else None)
         wording = cue[0].lower()
@@ -260,6 +315,8 @@ def price_window(source: DealerText) -> PriceWindow:
         # A partial date can be confirmed by a buyer. It must still
         # agree with every printed component on each subsequent check.
         window.ends(None, excerpt)
+        if start != cue.end() and not (partial and partial.lastgroup):
+            window.inconsistent = excerpt
         if not partial:
             return excerpt
         weekday = _weekday(partial["weekday"])
@@ -292,7 +349,7 @@ def price_window(source: DealerText) -> PriceWindow:
         timed = bool(
             partial["time"]
             or _CLOCK_AFTER.match(source.normal, stop)
-            or _UNDATED_TIME.match(source.normal, cue.end())
+            or _UNDATED_TIME.match(source.normal, start)
             or wording.endswith(("by eod", "by close of business"))
         )
         if month_day or weekday is not None or timed:
@@ -325,7 +382,8 @@ def price_window(source: DealerText) -> PriceWindow:
     for cue in _START.finditer(source.normal):
         if product(cue):
             continue
-        match = _CALENDAR.match(source.normal, cue.end())
+        start = _date_start(source, cue)
+        match = _CALENDAR.match(source.normal, start) if start is not None else None
         excerpt = source.excerpt(cue, match.end() if match else None)
         window.begins(
             calendar(match, excerpt) if match else None, excerpt, timed=has_time(match)

@@ -78,4 +78,8 @@ def excerpt_at(text: str, start: int, stop: int) -> str:
     boundary = _END.search(text, stop, right)
     if boundary:
         right = boundary.end()
-    return text[left:right].strip().lstrip("*•- ").strip()
+    excerpt = text[left:right].strip()
+    # A paired heading is part of the source, not a leading list bullet.
+    if re.match(r"(\*{1,2})[^*\r\n]+\1(?=[ \t]*(?:\r?\n|$))", excerpt):
+        return excerpt
+    return excerpt.lstrip("*•- ").strip()

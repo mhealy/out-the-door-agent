@@ -1,7 +1,8 @@
 import type { Listing, Plan } from "../garage/model";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { sameDealer } from "../garage/identity";
-import { mentionedReferences, referenceKey, referenceMentions } from "../garage/vehicleReference";
+import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
+import { pairedKeys } from "./writtenIdentifiers";
 import { changedApproval } from "./evidence";
 import { missingApprovedFile } from "./fileHint";
 import { unverifiedHistory } from "./replyHistory";
@@ -54,22 +55,6 @@ export function savedCars(plan: Plan) {
 }
 
 const vin = /^[A-HJ-NPR-Z0-9]{17}$/;
-const pairs = new WeakMap<Listing, { text: string; keys: string[] }>();
-
-// Only one VIN and one stock number, tied to this reviewed worksheet.
-// Competing cars in correspondence cannot create persistent aliases.
-function pairedKeys(car: Listing) {
-  const text = car.offer.quote?.reviewed && car.offer.quote.source;
-  if (!text) return [];
-  const cached = pairs.get(car);
-  if (cached?.text === text) return cached.keys;
-  const labels = referenceMentions(text);
-  const stocks = new Set(labels.filter((item) => item.kind === "stock").map((item) => item.key));
-  const vins = new Set(labels.filter((item) => item.kind === "vin").map((item) => item.key));
-  const keys = stocks.size === 1 && vins.size === 1 && vin.test([...vins][0]) ? [...stocks, ...vins] : [];
-  pairs.set(car, { text, keys });
-  return keys;
-}
 
 function target(plan: Plan, car: Listing) {
   const { offer, inventory } = car;
@@ -77,8 +62,7 @@ function target(plan: Plan, car: Listing) {
   const reference = referenceKey(offer.reference);
   const keys = new Set([reference]);
   if (thread) keys.add(thread.reference);
-  const pair = pairedKeys(car);
-  if (pair.includes(reference)) pair.forEach((code) => keys.add(code));
+  for (const code of pairedKeys(car)) keys.add(code);
   if (inventory && (inventory.vin ?? inventory.stock) === offer.reference && inventory.stock) {
     keys.add(inventory.stock.toUpperCase());
   }

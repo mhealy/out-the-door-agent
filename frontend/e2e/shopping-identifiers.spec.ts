@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+import { add, click, dialog, open, paste, start } from "./shoppingInbox";
+
+const car = "2027 Mazda CX-5 Select AWD";
+const vin = "JM3KFBCM9V0123456";
+const quote = [
+  "Stock QT-17. VIN " + vin + ". Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+  "Sales tax $1,770", "Title and registration $185", "Out the door $30,500",
+  "No required add-ons. No dealer financing or trade-in required.",
+].join("\n");
+
+for (const saved of ["QT-17", vin]) {
+  test("confirm both identifiers for " + saved + " and stop a changed VIN", async ({ page }) => {
+    await start(page);
+    const west = () => add(page, "West Mazda", car, saved);
+    const east = () => add(page, "East Mazda", car, "QT-22");
+    if (saved === vin) {
+      await east();
+      await west();
+    } else {
+      await west();
+      await east();
+      await open(page, "West Mazda").click();
+    }
+    await paste(page, quote);
+    const focus = page.locator(".mail-focus");
+    await expect(focus).toContainText("Ready for your review");
+    await click(page, "Review price");
+    const form = dialog(page);
+    const save = form.getByRole("button", { name: "Add to Compare" });
+    await expect(save).toBeDisabled();
+    const consent = form.getByRole("checkbox", { name: /stock QT-17 and VIN JM3KFBCM9V0123456.*2027 Mazda CX-5/i });
+    await consent.check();
+    await click(page, "Edit figures");
+    await click(page, "Check my figures");
+    await expect(consent).not.toBeChecked();
+    await expect(save).toBeDisabled();
+    await consent.check();
+    await save.click();
+    await expect(form).toHaveCount(0);
+    await page.reload();
+    const comparison = page.locator(".mail-comparison");
+    await expect(comparison).toContainText("$30,500");
+    await open(page, "West Mazda").click();
+    await paste(page, quote.replace(vin, "JM3KFBCM0V0123457"));
+    await expect(focus).toContainText("Check the car");
+    await expect(comparison).not.toContainText("$30,500");
+    await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+    await expect(focus.getByRole("button", { name: "Correct figures" })).toHaveCount(0);
+  });
+}

@@ -145,11 +145,13 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       <ReviewTerms source={reading.quote.source} check={reading.check}/>
       <label className="check-field">
         <input type="checkbox" checked={checked} disabled={busy || stale} onChange={(e) => confirm(e.target.checked)}/>
-        {reading.confirmation ? <span>I checked that the dealer confirmed this same worksheet for this car and ZIP.
-          The figures, conditions and dates still apply. This is the current cash quote.</span> :
-        <span>I checked the car, ZIP, figures, conditions and dates against the latest reply.
+        <span>{result.vehicleCheck && <>I checked that stock <strong>{result.vehicleCheck.stock}</strong> and VIN{" "}
+          <strong>{result.vehicleCheck.vin}</strong> both identify my {thread.vehicle}. </>}
+        {reading.confirmation ? <>I checked that the dealer confirmed this same worksheet for this car and ZIP.
+          The figures, conditions and dates still apply. This is the current cash quote.</> :
+        <>I checked the car, ZIP, figures, conditions and dates against the latest reply.
           {thread.messages.filter((m) => m.decision === "pending").length > 1 && " It replaces the earlier terms."}
-          {" "}This is the current cash quote.</span>}
+          {" "}This is the current cash quote.</>}</span>
       </label>
       {warning}
       {error && <Alert>{error}</Alert>}
@@ -159,7 +161,7 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
         onClick={() => { confirm(false); setError(""); edit(true); }}>Edit figures</button> :
         <button className="btn ghost" disabled={busy} onClick={leave}>Back</button>}
       <button className="btn primary" disabled={busy || !checked || stale || result.kind !== "review"} onClick={() => void run(async () => {
-        await save(keepPrice(plan, thread.listingId, reading));
+        await save(keepPrice(plan, thread.listingId, reading, result.vehicleCheck));
         close();
         notice("Price saved. Compare will recheck it against your other offers.");
       })}><Check/>{busy ? "Saving price…" : "Add to Compare"}</button>

@@ -12,6 +12,7 @@ import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
+import { checkIdentifiers, type VehicleCheck } from "./quoteIdentity";
 import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
@@ -29,6 +30,7 @@ export type Reading = {
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string;
+  vehicleCheck?: VehicleCheck;
 };
 
 export { newestSection } from "./versions";
@@ -197,9 +199,9 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (mismatch) return hold("Check the car", vehicleWarning(car, mismatch));
   const ids = mentionedReferences(quote.source);
   const other = otherConversation(plan, thread);
-  if (namesAnotherCar(plan, thread, mail) || ids.some((id) => id !== key) ||
-    (reading.reference && referenceKey(reading.reference) !== key)) {
-    return hold("Check the car", "The reply names a different stock number or VIN. Verify which car it’s about before retiring any offer.");
+  const vehicleCheck = checkIdentifiers(plan, car, document, quote.source, body, reading.reference);
+  if (namesAnotherCar(plan, thread, mail) || vehicleCheck === "conflict") {
+    return hold("Check the car", "Check the stock number and full VIN against " + key + ". Ask for both on the same worksheet if they don’t clearly identify this car.");
   }
   // An explicit sale of this car can retire this conversation only.
   // The other listing keeps its own independent decision.
@@ -264,10 +266,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (omitted) return { kind: "correction", title: "Check the partial AI reading", reason: omitted };
   const exact = namesStock(body, key);
   if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
-    if (proof) return { kind: "review", title: "Check the dealer’s confirmation",
+    if (proof) return { kind: "review", vehicleCheck, title: "Check the dealer’s confirmation",
       reason: "The answer matches the printed total. Verify that it confirms this worksheet and all its terms." };
-    return { kind: "review", title: "Ready for your review",
-      reason: "The line items match the cash total. Check the vehicle, ZIP and terms before comparing." };
+    return { kind: "review", vehicleCheck, title: "Ready for your review",
+      reason: vehicleCheck ? "Check that stock " + vehicleCheck.stock + " and VIN " + vehicleCheck.vin +
+        " identify your " + car.vehicle + "." : "The line items match the cash total. Check the vehicle, ZIP and terms before comparing." };
   }
   if (!exact && !issues.length) return {
     kind: "clarify", title: "Confirm the stock number", reason: "The reply doesn’t identify the saved car in its text.",
@@ -382,10 +385,15 @@ export async function checkEdits(plan: Plan, thread: Thread, original: Reading, 
 }
 
 
-export function keepPrice(plan: Plan, id: string, reading: Reading) {
+export function keepPrice(plan: Plan, id: string, reading: Reading, checked?: VehicleCheck) {
   const thread = getThread(plan, id);
   const listing = matchingCar(plan, thread);
-  if (!listing || decide(plan, thread, reading).kind !== "review") throw new Error("Review the latest written terms first.");
+  const result = decide(plan, thread, reading);
+  if (!listing || result.kind !== "review") throw new Error("Review the latest written terms first.");
+  const expected = result.vehicleCheck;
+  if (expected && (checked?.kind !== expected.kind || checked.stock !== expected.stock || checked.vin !== expected.vin)) {
+    throw new Error("Check that both identifiers belong to this vehicle.");
+  }
   const item = { ...listing, offer: { ...listing.offer, quote: reading.quote } };
   // Manual outreach in the older offer log may be a different conversation.
   // Keep its follow-up open until the buyer explicitly closes it.

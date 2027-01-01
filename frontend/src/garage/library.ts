@@ -113,21 +113,21 @@ export async function readRecovery(): Promise<Recovery[]> {
   });
 }
 
-async function persist(plan: Plan, remove: boolean): Promise<Plan> {
+async function persist(plan: Plan, remove: boolean, independent?: readonly string[]): Promise<Plan> {
   const valid = planSchema.parse(plan);
   const db = await openGarage();
   const tx = db.transaction("purchases", "readwrite");
   const current = z.optional(planSchema).safeParse(await tx.store.get(valid.id));
   if (!current.success) throw new ConflictError("This purchase needs recovery. Open My garage to review your options.");
-  const next = nextRevision(valid, current.data, remove);
+  const next = nextRevision(valid, current.data, remove, independent);
   if (remove) await tx.store.delete(valid.id);
   else await tx.store.put(next);
   await tx.done;
   return next;
 }
 
-export async function save(plan: Plan) {
-  return tab ? tab.save(plan) : persist(plan, false);
+export async function save(plan: Plan, independent?: readonly string[]) {
+  return tab ? tab.save(plan, independent) : persist(plan, false, independent);
 }
 
 export const backupCheckKey = (id: string) => "otd:backup-check:" + id;

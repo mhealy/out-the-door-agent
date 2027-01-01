@@ -8,6 +8,7 @@ import {
 
 import { onDemand } from "./garage/onDemand";
 import { compare, getExample } from "./garage/api";
+import { independentLoans } from "./garage/linkedChanges";
 import { reviewBasis } from "./garage/continuity";
 import { useReplyReview } from "./garage/useReplyReview";
 import { savedFromInbox } from "./garage/pendingReplies";
@@ -223,7 +224,9 @@ function Workspace() {
   }
 
   async function storePlan(input: Plan) {
-    const next = await save(input);
+    const same = personal?.id === input.id && personal.revision === input.revision;
+    const checked = same && report.data && !report.error ? independentLoans(personal, report.data) : undefined;
+    const next = await save(input, checked);
     cache.setQueryData<Library>(libraryKey, (current) => ({
       plans: [next, ...(current?.plans ?? []).filter((p) => p.id !== next.id)],
       unreadable: current?.unreadable ?? 0,

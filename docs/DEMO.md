@@ -103,6 +103,12 @@ You still have one car, two written prices and zero comparable cash offers.
 
 Save both options. A later revision pauses the link and marks these
 estimates as earlier. Review the changed terms before comparing again.
+If the financing message still names a different bank total or says the
+car sold, open the offer and check **Both prices on hold**. Read the
+highlighted words and open **Check both messages**. Filing that warning
+in history leaves the old price out. Use **Add current quote** when the
+dealer sends new written terms for this car. A change to just the loan
+rate does not cancel an independently reviewed cash offer.
 
 ### When two $500 figures mean different things
 

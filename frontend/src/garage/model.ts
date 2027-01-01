@@ -1,5 +1,6 @@
 import { cents } from "./money";
 import { z } from "zod/mini";
+import { retainPairChecks } from "./paymentOptions";
 import { retainPriceChecks } from "../shopping/priceHolds";
 import { shoppingSchema } from "../shopping/schema";
 
@@ -215,7 +216,7 @@ const storedPlan = z.object({
 }, "Duplicate offer IDs"));
 
 export type Plan = z.infer<typeof storedPlan>;
-export const planSchema = storedPlan.check(z.overwrite(retainPriceChecks)).check(z.overwrite((plan) => {
+export const planSchema = storedPlan.check(z.overwrite(retainPairChecks)).check(z.overwrite(retainPriceChecks)).check(z.overwrite((plan) => {
   // Recover counts for older files and contacts added to a saved car.
   if (plan.shopping) {
     const cars = [...plan.listings, ...plan.archive?.map((a) => a.listing) ?? []];

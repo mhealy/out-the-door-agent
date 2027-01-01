@@ -88,13 +88,17 @@ export function ChangeOption({ plan, entry, commit, retire, stale, back }: {
   const { pending, error, run } = useAction();
   const [checked, confirm] = useState(false);
   const full = retire && entry.history.length >= 20;
+  const missing = !!activeOption(entry)?.quote.source && (!entry.check.lender_comparison ||
+    entry.check.issues.some(({ topic }) => topic === "linked_price"));
   return <Modal title={retire ? "Move financing price to history?" : "Do both prices still apply?"}
     eyebrow={entry.dealer} busy={pending} onClose={back}>
     <div className="modal-body stack">
       <strong>{[entry.vehicle, entry.color, entry.offer.reference].filter(Boolean).join(" · ")}</strong>
       {retire ? <>
         <p>The {money(entry.dealerOption?.quote.claimed_otd)} financing price will leave this comparison.
-          The main offer stays unchanged. You can read the financing message in Previous quotes.</p>
+          You can read the financing message in Previous quotes.</p>
+        {missing ? <p className="example-note">{entry.dealer} will still need a new written quote.
+          Filing the financing message won’t confirm the cash price.</p> : <p>The main offer stays unchanged.</p>}
         {full && <Alert>Quote history is full. Keep a backup before changing prices.</Alert>}
       </> : <>
         <PairedSources entry={entry}/>

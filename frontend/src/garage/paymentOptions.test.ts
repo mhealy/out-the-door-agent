@@ -271,3 +271,122 @@ it("prevents a quote for a different model from backing a paired loan", () => {
   expect(reviewOffers(restored)[0].quote?.reviewed).toBe(true);
   expect(restored.listings[0].dealerOption?.quote.source).toContain("Accord");
 });
+
+describe("when one message affects both prices", () => {
+  const sale = "That car has already sold.";
+  function pair() {
+    const plan = keep();
+    plan.listings[0].dealerOption!.quote.source += "\n" + sale;
+    plan.listings[0].offer.quote!.source = "Stock P812. Outside OK. Cash OTD $27,966.";
+    return plan;
+  }
+
+  it.each(["", option.source, "Contact details removed"])("keeps a missing second message private and holds the unchanged price", (text) => {
+    const original = pair();
+    const copy = restoreSelection(original, { excluded: [], omitBudget: false, text: new Map([["car:dealer", text]]) });
+    const current = copy.listings[0];
+    expect(current.needsNewQuote).toBe(true);
+    expect(current.dealerOption).toMatchObject({ detached: true, needsNewQuote: true, quote: { source: text, reviewed: false } });
+    expect(backup(copy)).not.toContain(sale);
+    expect(JSON.parse(backup(copy)).version).toBe(12);
+    expect(reviewOffers(copy)[0].quote?.reviewed).toBe(false);
+    expect(reviewOffers(copy)[0].dealer_option).toBeUndefined();
+    const next = readBackup(backup(copy));
+    expect(reviewOffers(next)[0].quote?.reviewed).toBe(false);
+    expect(() => recheckOption(next, "car")).toThrow();
+    expect(() => keepRevision(next, "car", current, true)).toThrow(/new written quote/);
+    const filed = fileDealerOption(next, "car");
+    expect(reviewOffers(filed)[0].quote?.reviewed).toBe(false);
+    const updated = { ...current, offer: { ...current.offer, quote: { ...quote, claimed_otd: "28500",
+      source: "Stock P812. New quote. Cash OTD $28,500." } } };
+    const fresh = keepRevision(next, "car", updated, true);
+    expect(fresh.listings[0].needsNewQuote).toBeUndefined();
+    expect(reviewOffers(fresh)[0].quote?.reviewed).toBe(true);
+    expect(() => recheckOption(fresh, "car")).toThrow();
+    expect(reviewOffers(original)[0].dealer_option?.source).toContain(sale);
+    expect(reviewOffers(original)[0].quote?.reviewed).toBe(true);
+  });
+
+  it("cannot discard an unseen financing message by redacting only the primary text", () => {
+    const original = pair();
+    const source = original.listings[0].offer.quote!.source;
+    const restore = (text: string) => restoreSelection(original, {
+      excluded: [], omitBudget: false, text: new Map([["car", text]]),
+    });
+    const undone = restore(source);
+    expect(undone.listings[0].needsNewQuote).toBeUndefined();
+    expect(reviewOffers(undone)[0].dealer_option?.source).toContain(sale);
+    const changed = restore(source.replace("Outside OK.", "Edited."));
+    expect(changed.listings[0].needsNewQuote).toBe(true);
+    expect(backup(changed)).not.toContain(source);
+    expect(JSON.stringify(reviewOffers(changed))).not.toContain(sale);
+    expect(() => keepRevision(changed, "car", changed.listings[0], true)).toThrow(/new written quote/);
+  });
+
+  it.each(["edited", "erased", "equal", "replaced"] as const)("protects the same worksheet in an old %s pair", (kind) => {
+    const old = pair();
+    const alt = old.listings[0].dealerOption!;
+    if (kind === "edited" || kind === "erased") {
+      alt.detached = true;
+      if (kind === "erased") alt.quote.source = "";
+    } else if (kind === "equal") alt.quote.claimed_otd = "27966";
+    else alt.quote.source = "This replaces the previous offer.\n" + alt.quote.source;
+    const json = JSON.stringify({ format: "out-the-door", version: 8, plan: old });
+    for (const candidate of [readBackup(json), planSchema.parse(old)]) {
+      expect(candidate.listings[0].needsNewQuote).toBe(true);
+      expect(reviewOffers(candidate)[0].quote?.reviewed).toBe(false);
+      expect(reviewOffers(candidate)[0].dealer_option).toBeUndefined();
+      expect(() => recheckOption(candidate, "car")).toThrow();
+    }
+  });
+
+  it("distinguishes a past loan for a different revision from a withheld message for this one", () => {
+    const saved = pair();
+    const row = saved.listings[0];
+    const current = keepRevision(saved, "car", { ...row, offer: { ...row.offer, quote: { ...quote,
+      claimed_otd: "28400", source: "P812 is available after all. OTD $28,400." } } }, true);
+    const restored = readBackup(backup(current));
+    expect(restored.listings[0].needsNewQuote).toBeUndefined();
+    expect(reviewOffers(restored)[0].quote?.reviewed).toBe(true);
+    expect(activeOption(restored.listings[0])).toBeUndefined();
+  });
+});
+
+it("keeps the outside price on hold across filing, editing or replacing a loan that conflicts", async () => {
+  const { TabLibrary } = await import("./tabLibrary");
+  const { holdPrice } = await import("../shopping/priceHolds");
+  const start = keep();
+  start.revision = 0;
+  const old = start.listings[0];
+  old.offer.quote!.source = "Stock P812. Outside OK. OTD $27,966.";
+  old.dealerOption!.quote.source += "\nIt sold last night.";
+  const edits = [
+    fileDealerOption(start, "car"),
+    withMessage(start, updateListing(old, { ...old, color: "Black" })),
+    withMessage(start, updateListing(old, { ...old, offer: { ...old.offer,
+      quote: { ...old.offer.quote!, expires_on: "2031-01-01" } } })),
+    keepBothPrices(start, "car", incoming, "dealer", true),
+  ];
+  for (const edit of edits) {
+    const db = new TabLibrary();
+    const original = db.save(start);
+    const saved = db.save({ ...edit, revision: original.revision });
+    expect(holdPrice(saved, "car")).toBe(true);
+    expect(saved.listings[0].needsNewQuote).toBe(true);
+    expect(reviewOffers(saved)[0].quote?.reviewed).toBe(false);
+    expect(reviewOffers(saved)[0].dealer_option).toBeUndefined();
+    expect(() => keepRevision(saved, "car", old, true)).toThrow(/new written quote/);
+    expect(holdPrice(db.all()[0], "car")).toBe(true);
+    expect(holdPrice(readBackup(backup(saved)), "car")).toBe(true);
+    expect(holdPrice(original, "car")).toBe(false);
+  }
+  const db = new TabLibrary();
+  const original = db.save(start);
+  const changed = db.save(withMessage(original, updateListing(old, { ...old, notes: "Private" })));
+  expect(activeOption(changed.listings[0])).toBeDefined();
+  const fresh = keepRevision(changed, "car", { ...incoming, offer: { ...car.offer,
+    quote: { ...quote, source: "Stock P812 is available. New terms. OTD $27,966." } } }, true);
+  const saved = db.save(fresh);
+  expect(saved.listings[0].needsNewQuote).toBeUndefined();
+  expect(reviewOffers(saved)[0].quote?.reviewed).toBe(true);
+});

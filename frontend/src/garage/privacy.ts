@@ -1,5 +1,5 @@
 import { forgetConversations, protectRemovedEvidence } from "./archive";
-import { activeOption } from "./paymentOptions";
+import { activeOption, missingOption } from "./paymentOptions";
 import { updateListing, type Listing, type Plan, type Scenario } from "./model";
 
 export type Detail = {
@@ -103,10 +103,12 @@ export function restoreSelection(plan: Plan, edits: ImportEdits): Plan {
     } : item;
     const source = edits.text.get(offer.id);
     if (next !== item || (source != null && source !== offer.quote?.source)) removed.add(offer.id);
-    if (source == null || !offer.quote || source === offer.quote.source) return next;
+    if (source == null || !offer.quote || source === offer.quote.source) {
+      return next === item ? item : missingOption(next);
+    }
     const edited = { ...offer, quote: { ...offer.quote, source, reviewed: false } };
     const updated = updateListing(item, { ...next, offer: edited });
-    return { ...updated, history: item.history };
+    return { ...(dealerOption ? missingOption(updated) : updated), history: item.history };
   });
   const scenarios = plan.scenarios.filter((item) => estimateChoice(plan, edits, item).include);
   const copy: Plan = { ...plan, budget: edits.omitBudget ? null : plan.budget, listings, scenarios };

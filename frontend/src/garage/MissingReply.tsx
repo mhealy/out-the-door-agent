@@ -9,7 +9,7 @@ export function MissingReply({ plan, entry, show }: {
 }) {
   return <div className="stack">
     <h3>New written quote needed</h3>
-    <p>This copy is missing a dealer update for <strong>{entry.dealer} · {entry.offer.reference || entry.vehicle}</strong>.
+    <p>We can’t verify a dealer update for <strong>{entry.dealer} · {entry.offer.reference || entry.vehicle}</strong>.
       The saved price is for reference only. Get the latest itemized terms before comparing.</p>
     <div><button type="button" className="btn primary screen-only" onClick={() => show({
       kind: "offer", original: plan, listing: entry, quote: true, revision: true, sourceFirst: true,

@@ -72,6 +72,14 @@ stays in the purchase and its next backup. Use the web app to read those
 conversations. A restored connected inbox cannot send or reconnect.
 Browser-only saved search filters stay on their original device.
 
+A financing message may change the cash offer too. If you edit either
+of two linked quotes before restoring a copy, the app keeps the earlier
+price for reference and asks for a new written quote for that car.
+The same applies to a disconnected message still tied to that exact
+worksheet in an older file. You can undo edits before restoring.
+The original file is unchanged. Check the remaining text, including
+earlier quotes and messages, for personal details before sharing a copy.
+
 ## Build and verify
 
 Use the Python and frontend dependencies from the [host setup](../README.md#develop-on-the-host).

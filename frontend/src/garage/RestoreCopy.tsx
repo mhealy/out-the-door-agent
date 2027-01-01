@@ -41,6 +41,8 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
   const { id, reference, quote, advertised_price } = item.offer;
   const included = !edits.excluded.includes(id);
   const option = activeOption(item);
+  const changedPair = option && ((edits.text.get(id + ":dealer") ?? option.quote.source) !== option.quote.source ||
+    (edits.text.get(id) ?? quote?.source) !== quote?.source);
   return <div className="restore-item stack">
     <label className="check-field">
       <input type="checkbox" checked={included} onChange={() => setEdits({
@@ -56,7 +58,10 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
         <strong>Dealer financing · {money(option.quote.claimed_otd)}</strong>
         <ReviewText original={option.quote.source} edits={edits} setEdits={setEdits} id={id + ":dealer"}
           label={"Financing text for " + item.dealer}/>
-        <p className="hint">Editing either message pauses the linked loan comparison.</p>
+        {changedPair ? <p className="example-note" role="status">
+          {item.dealer} will need a new written quote in this copy. Either message could change the cash price.
+          Undo your edits to check both originals.
+        </p> : <p className="hint">Editing either message pauses both prices. This copy will need a new written quote.</p>}
         <details className="disclosure"><summary>Financing figures and fee labels<ChevronDown size={16}/></summary>
           <div><p>Selling price · {money(option.quote.selling_price)}</p>
             {option.quote.charges.map((line, i) => <p key={i}>{line.name} · {money(line.amount)}</p>)}

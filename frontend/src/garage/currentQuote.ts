@@ -29,16 +29,21 @@ function differentSource(prior: Listing, text: string) {
     .some((quote) => quote?.source && normalized(quote.source) === key);
 }
 
+export function hasNewWrittenTerms(previous: Listing, next: Listing) {
+  const { quote } = next.offer;
+  const key = referenceKey(previous.offer.reference || next.offer.reference);
+  const sameCar = key && previous.dealer === next.dealer && previous.vehicle === next.vehicle &&
+    key === referenceKey(next.offer.reference);
+  return !!(quote?.reviewed && sameCar && supportsAmount(quote) && differentSource(previous, quote.source) &&
+    identifiesCar(quote.source, key));
+}
+
 // Only call when the buyer is filing a new written revision. Editing a
 // price, changing a note or checking the original worksheet cannot do this.
 export function saveRevision(previous: Listing, next: Listing): Listing {
   if (!previous.needsNewQuote) return updateListing(previous, next);
   const { quote } = next.offer;
-  const key = referenceKey(previous.offer.reference || next.offer.reference);
-  const sameCar = key && previous.dealer === next.dealer && previous.vehicle === next.vehicle &&
-    key === referenceKey(next.offer.reference);
-  if (!quote?.reviewed || !sameCar || !supportsAmount(quote) || !differentSource(previous, quote.source) ||
-    !identifiesCar(quote.source, key)) {
+  if (!hasNewWrittenTerms(previous, next)) {
     throw new Error("Use a new written quote for this car. Include its stock number or VIN and a labeled out-the-door total, then review the dealer’s current terms.");
   }
   const { needsNewQuote, ...updated } = updateListing(previous, next);

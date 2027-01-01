@@ -5,6 +5,7 @@ import { type Commit, useAction } from "./actions";
 import { compare, type Check } from "./api";
 import { saveRevision } from "./currentQuote";
 import { closeRequest, currentRequest } from "./contact";
+import { retainLinkedHolds } from "./linkedChanges";
 import { backup, download } from "./library";
 import { blankListing, blankQuote, hasQuotePrice, listingSchema, updateListing, type Listing, type Plan, type Quote } from "./model";
 import { PaymentChoice, type PairChoice } from "./PaymentChoice";
@@ -187,7 +188,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
     try {
       await commit(copy, message);
     } catch (reason) {
-      setUnsaved(copy);
+      setUnsaved(retainLinkedHolds(original, copy));
       throw reason;
     }
   }

@@ -6,6 +6,7 @@ import { hasReplyTarget, linkRevision, type ReplyTarget } from "./inboxMatch";
 import { currentRequest } from "./contact";
 import { possibleRevision, revisionChoices } from "./identity";
 import { portable } from "./edition";
+import { retainLinkedHolds } from "./linkedChanges";
 import { backup, download } from "./library";
 import { adOnly, blankPlan, hasQuotePrice, offerLimit, writtenPrice, type Listing, type Plan, type Quote } from "./model";
 import { fileEarlierQuote, keepQuote, keepRevision, otherDealer } from "./quick";
@@ -155,7 +156,7 @@ export function QuickSave({ item, check, original, plans, back, commit, setBusy,
           : reply ? "Dealer reply saved. Follow-up completed." : prior ? "Revision saved." : "Offer saved.");
         if (transfer) setVisits((current) => updateVisits(current, transfer));
       } catch (reason) {
-        setCopy(saved);
+        setCopy(retainLinkedHolds(plan, saved));
         throw reason;
       } finally { setBusy(false); }
     });

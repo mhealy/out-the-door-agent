@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { blankListing, blankQuote, type Listing } from "./model";
+import { independentLoans, retainLinkedHolds } from "./linkedChanges";
+import { blankListing, blankPlan, blankQuote, type Listing } from "./model";
 import { needsOnlyReview, readReport, type Check } from "./review";
 
 const quote = {
@@ -302,6 +303,12 @@ describe("a lender comparison belongs to one specific written price pair", () =>
     expires_on: "2026-10-01", terms: "finance" as const,
   };
   const car = { ...offers[0], dealer_option: credit };
+  function saved(option = credit) {
+    const row = { ...blankListing(), dealer: "East", vehicle: "Civic", offer: offers[0] };
+    const loan = { id: crypto.randomUUID(), dealer: row.dealer, vehicle: row.vehicle,
+      color: row.color, reference: row.offer.reference, at: row.updated, basis: row.updated, quote: option };
+    return { ...blankPlan(), listings: [{ ...row, dealerOption: loan }] };
+  }
   const rate = { percent: "7.9", months: 60, evidence: "7.9% for 60 months" };
   const response = {
     reason: null, dealer_price: "21800.00", outside_price: "22200.50", rate,
@@ -311,6 +318,16 @@ describe("a lender comparison belongs to one specific written price pair", () =>
   const check = (lender_comparison: unknown, supplied: typeof car | typeof offers[number] = car) => readReport(
     { ...review, results: [{ ...verified, lender_comparison }, listing] }, [supplied, offers[1]],
   );
+  it("clears only the option checked on this car, never a later loan or a missing check", () => {
+    const plan = saved();
+    const filed = { ...plan, listings: [{ ...plan.listings[0], dealerOption: undefined }] };
+    const allowed = independentLoans(plan, check(response));
+    expect(allowed).toEqual([plan.listings[0].dealerOption.id]);
+    expect(retainLinkedHolds(plan, filed, allowed).listings[0].needsNewQuote).toBeUndefined();
+    expect(retainLinkedHolds(saved(), filed, allowed).listings[0].needsNewQuote).toBe(true);
+    expect(independentLoans(plan, readReport(review, offers))).toEqual([]);
+    expect(retainLinkedHolds(plan, filed).listings[0].needsNewQuote).toBe(true);
+  });
   it("verifies both prices and the cited rate and term independently of ranking", () => {
     expect(check(response).results[0].lender_comparison).toEqual(response);
     expect(() => check(response, offers[0])).toThrow();
@@ -336,6 +353,7 @@ describe("a lender comparison belongs to one specific written price pair", () =>
     const read = (changes = {}) => readReport({ ...review, best_ids: [], results: [{ ...held, ...changes }, listing] },
       [supplied, offers[1]]);
     expect(read().results[0].lender_comparison?.dealer_issues[0].excerpts).toEqual([line]);
+    expect(independentLoans(saved(supplied.dealer_option), read())).toEqual([]);
     expect(() => read({ delta_from_listing: "-799.50" })).toThrow(/verify/);
     expect(() => read({ budget_remaining: "200" })).toThrow(/verify/);
     expect(() => read({ calculated_total: "22200.50", difference: "0" })).toThrow(/verify/);
@@ -358,6 +376,7 @@ describe("a lender comparison belongs to one specific written price pair", () =>
     const blocked = { ...response, reason: "expiry", dealer_price: null, outside_price: null,
       dealer_valid_through: "2026-09-07", rate: null };
     expect(check(blocked).best_ids).toEqual(["east"]);
+    expect(independentLoans(saved(), check(blocked))).toHaveLength(1);
     expect(check(blocked).results[0].lender_comparison).toEqual(blocked);
     expect(() => check({ ...blocked, rate })).toThrow();
     expect(() => check({ ...blocked, reason: "arbitrary" })).toThrow();

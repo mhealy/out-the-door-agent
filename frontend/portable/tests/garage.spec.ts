@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
+import { losePair, lostPair } from "../../e2e/lostPair";
 import { loanExamples, restoredPair } from "../../e2e/pairedPrice";
 import { savedInline } from "../../e2e/inlineEvidence";
 import { searchableSheet } from "../../e2e/documentProof";
@@ -891,6 +892,12 @@ test("UTC midnight changes the winner in a restored garage with no connection", 
     await at(before.getTime() + 190_000);
     await page.clock.fastForward(190_000);
   });
+  await verify();
+});
+
+for (const step of losePair) test("filing or removing the financing message · " + step, async ({ page }) => {
+  const verify = await openFile(page);
+  await lostPair(page, true, step);
   await verify();
 });
 

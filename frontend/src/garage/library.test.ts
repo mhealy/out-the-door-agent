@@ -57,6 +57,31 @@ describe("local purchases", () => {
     }
   });
 
+  it("recovering an unreadable file cannot make a car win by disconnecting its other price", async () => {
+    const car = vehicle();
+    const written = { ...blankQuote(), source: "Stock ABC. OTD $30,000", reviewed: true, claimed_otd: "30000" };
+    const row = { ...car, offer: { ...car.offer, quote: written }, dealerOption: {
+      id: crypto.randomUUID(), dealer: car.dealer, color: car.color, vehicle: car.vehicle, reference: "ABC",
+      basis: car.updated, at: car.updated,
+      quote: { ...written, source: "Dealer financing only. OTD $29,500. It sold.", claimed_otd: "29500" },
+    } };
+    const bad = { ...blankPlan(), name: "Damaged", revision: 3, budget: "-1", listings: [row] };
+    const db = await openDB("out-the-door");
+    try {
+      await db.put("purchases", bad);
+      const [record] = await readRecovery();
+      const recovered = record.candidate!.listings[0];
+      expect(recovered.needsNewQuote).toBe(true);
+      expect(recovered.dealerOption).toMatchObject({ needsNewQuote: true, detached: true });
+      expect(recovered.dealerOption?.quote.reviewed).toBe(false);
+      expect(recovered.offer.quote?.reviewed).toBe(false);
+      expect(readBackup(backup(record.candidate!)).listings[0].needsNewQuote).toBe(true);
+    } finally {
+      await db.delete("purchases", bad.id);
+      db.close();
+    }
+  });
+
   it("only recovers intact offers into a separate unreviewed copy and keeps raw exports private", async () => {
     const good = await save({ ...blankPlan(), name: "Other buyer", listings: [vehicle()] });
     const item = vehicle();

@@ -1,4 +1,5 @@
 import { test } from "@playwright/test";
+import { losePair, lostPair } from "./lostPair";
 import { loanExamples, restoredPair } from "./pairedPrice";
 import { mismatchedVehicle, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoreStopped } from "./restoredPrice";
 
@@ -41,6 +42,11 @@ for (const kind of ["same", "different", "omit", "unavailable"] as const)
 test("a restored review with a later date cannot revive expired figures", async ({ page }) => {
   await page.goto("/");
   await restoredExpiration(page, false);
+});
+
+for (const step of losePair) test("filing or removing the financing message · " + step, async ({ page }) => {
+  await page.goto("/");
+  await lostPair(page, false, step);
 });
 
 for (const kind of loanExamples) test("restored linked prices · " + kind, async ({ page }) => {

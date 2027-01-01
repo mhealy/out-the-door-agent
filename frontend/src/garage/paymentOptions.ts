@@ -1,6 +1,7 @@
 import { vehicleConflict } from "./vehicleConflict";
-import { holdPrice } from "../shopping/schema";
-import { cents, type Listing, type Plan, type Quote, type ReviewOffer } from "./model";
+import { holdPrice } from "../shopping/priceHolds";
+import type { Listing, Plan, Quote, ReviewOffer } from "./model";
+import { cents } from "./money";
 
 export type PaymentMethod = "outside" | "dealer";
 
@@ -31,6 +32,31 @@ function sameVehicle(row: Listing) {
 export function activeOption(row: Listing) {
   const option = row.dealerOption;
   if (option && !option.detached && option.basis === (row.quoteAt ?? row.updated) && sameVehicle(row)) return option;
+}
+
+// Keep the transcription and any remaining text for the buyer. Never
+// reconstruct omitted words or send a detached message to get a decision.
+export function missingOption(row: Listing): Listing {
+  const option = row.dealerOption;
+  const held: Listing = { ...row, needsNewQuote: true };
+  if (option) held.dealerOption = {
+    ...option, detached: true, needsNewQuote: true, quote: { ...option.quote, reviewed: false },
+  };
+  return held;
+}
+
+// Old files can have an edited or disconnected option still referring
+// to this exact revision. A new written revision has a different basis.
+// A price for a different vehicle is never evidence about this one.
+export function retainPairChecks(plan: Plan) {
+  for (const row of [...plan.listings, ...plan.archive?.map(({ listing }) => listing) ?? []]) {
+    const option = row.dealerOption;
+    if (!option || option.basis !== (row.quoteAt ?? row.updated) || activeOption(row) ||
+        option.dealer !== row.dealer || option.vehicle !== row.vehicle || option.reference !== row.offer.reference ||
+        vehicleConflict(row, option.quote.source)) continue;
+    Object.assign(row, missingOption(row));
+  }
+  return plan;
 }
 
 export function mayRecheck(row: Listing) {

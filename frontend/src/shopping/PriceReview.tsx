@@ -12,6 +12,7 @@ import { dateOfReply, priceAge } from "../garage/priceDate";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import type { Save } from "./connector";
 import { checkEdits, correctable, decide, keepPrice, omissionNotice, unfiledCharges, type Decision, type Reading } from "./review";
+import { feeSentence } from "./unassigned";
 import { replyPosition } from "./replyHistory";
 import { EarlierTerms } from "./ReplyEvidence";
 import type { Thread } from "./schema";
@@ -23,8 +24,8 @@ type Props = {
   original: Reading; correct: boolean; confirmedCash: boolean; close: () => void;
 };
 
-function MissingCharges({ original, draft, add }: {
-  original: Reading; draft: Quote; add: (patch: Partial<Quote>) => void;
+function MissingCharges({ original, draft, excerpt, add }: {
+  original: Reading; draft: Quote; excerpt?: string; add: (patch: Partial<Quote>) => void;
 }) {
   const items = unfiledCharges(original, draft.charges);
   const [last, setLast] = useState<{ index: number }>();
@@ -37,9 +38,12 @@ function MissingCharges({ original, draft, add }: {
   if (!items.length && !last) return null;
   return <section className="mail-omissions stack">
     <p ref={status} role="status">{!items.length ? "Check the type of each added charge below." :
-      original.check.written_lines ? "Written charges missing from the first reading" :
+      excerpt ? "Is this a separate fee?" : original.check.written_lines ? "Written charges missing from the first reading" :
         "Unclassified amounts in this reply"}</p>
-    {!original.check.written_lines && <p className="hint">Copy only items that belong on this quote. Check with the dealer if you’re unsure what’s required.</p>}
+    {excerpt && <blockquote className="quote-text">{excerpt}</blockquote>}
+    {!original.check.written_lines && <p className="hint">{excerpt
+      ? "Check whether another line already includes this fee. Ask the dealer if you’re unsure."
+      : "Copy only items that belong on this quote. Check with the dealer if you’re unsure what’s required."}</p>}
     {items.map((item) => <button key={item.name} type="button" disabled={draft.charges.length >= 32} className="btn ghost" onClick={() => {
       setLast({ index: draft.charges.length });
       add({ charges: [...draft.charges, item] });
@@ -113,6 +117,11 @@ export function PriceReview({ plan, thread, original, correct, confirmedCash, cl
     if (error || issues) feedback.current?.focus();
   }, [error, issues, reading]);
 
+  const fee = editing ? feeSentence(original.quote, original.check) : undefined;
+  const source = <details className="mail-proof" open>
+    <summary>Original text being checked</summary>
+    <MailText label="Price evidence">{original.quote.source}</MailText>
+  </details>;
   if (editing) return <Modal key="correct" title="Correct figures" eyebrow={eyebrow} wide
     onClose={leave} busy={busy} dirty={dirty}>
     <form className="modal-body stack offer-detail" id={id} onSubmit={(event) => {
@@ -127,14 +136,12 @@ export function PriceReview({ plan, thread, original, correct, confirmedCash, cl
     }}>
       {heading}
       <p className="hint">Use only figures and terms the dealer confirmed. The original reply stays unchanged. Edits are saved only when added to Compare.</p>
-      {!issues && <ReviewTerms source={original.quote.source} check={original.check}/>}
-      <details className="mail-proof" open>
-        <summary>Original text being checked</summary>
-        <MailText label="Price evidence">{original.quote.source}</MailText>
-      </details>
+      {!issues && !fee && <ReviewTerms source={original.quote.source} check={original.check}/>}
+      {!fee && source}
       <fieldset className="stack" disabled={busy || stale}>
         <ConfirmPrinted row={printedChoice(original.quote, original.check, draft)} confirm={change}/>
-        <MissingCharges original={original} draft={draft} add={change}/>
+        <MissingCharges original={original} draft={draft} excerpt={fee?.text} add={change}/>
+        {fee && source}
         <QuoteFields quote={draft} change={change} review={false}/>
       </fieldset>
       <div tabIndex={-1} ref={feedback} className="stack">

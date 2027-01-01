@@ -2,6 +2,7 @@ import type { Quote } from "../garage/model";
 import { money } from "../garage/money";
 import { costQuestion, firstQuestion } from "../garage/quick";
 import { reconciledCosts, type Check } from "../garage/review";
+import { feeSentence } from "./unassigned";
 import { cashQuestion } from "./requests";
 
 // This affects the wording and which button comes first, never a figure,
@@ -56,7 +57,8 @@ export function termsToCheck(quote: Quote, check: Check, stock: string, zip: str
 
 // Construct the follow-up from the missing facts. No descriptions,
 // unverified totals or excerpts from a seller belong in the buyer's draft.
-export function questionForRows(quote: Quote, check: Check, stock: string, zip: string, exact: boolean) {
+export function questionForRows(quote: Quote, check: Check, stock: string, zip: string, exact: boolean,
+  fee = exact ? feeSentence(quote, check) : undefined) {
   const open = check.issues.filter((i) => i.code !== "review");
   const has = (code: string) => open.some((i) => i.code === code);
   if (open.some((i) => i.code === "history" && i.topic === "quote_source")) {
@@ -89,7 +91,8 @@ export function questionForRows(quote: Quote, check: Check, stock: string, zip: 
   } else if (products) {
     questions.push("Which products are required, and what would I pay without optional products?");
   } else if (!questions.length && (has("unassigned") || has("price"))) {
-    questions.push(has("unassigned")
+    questions.push(fee ? "Is the " + fee.item.name + " a dealer charge or a government fee? Does the total include it in full?"
+      : has("unassigned")
       ? "Could you label each amount and show which charges are required, which are optional and which are included in the total?"
       : "Could you label each amount and confirm which charges are included in the total?");
   }

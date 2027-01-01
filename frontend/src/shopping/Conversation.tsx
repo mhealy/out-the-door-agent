@@ -175,6 +175,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
       issue.topic === "quote_source" || mail.fileReview?.text)) : undefined;
   const excerpts = citedTerms(reading.quote.source, [
     { excerpts: result.timing?.excerpt ? [result.timing.excerpt] : reason?.excerpts },
+    { excerpts: result.feeExcerpt ? [result.feeExcerpt] : undefined },
     ...reading.check.issues.filter((issue) =>
       ["unconfirmed", "conditional", "expired", "validity", "partial_total", "charge_label", "charge_overlap", "subtotal", "credit"].includes(issue.code)),
   ]);

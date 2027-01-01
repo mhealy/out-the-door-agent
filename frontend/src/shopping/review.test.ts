@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { questionForRows } from "./clarification";
+import { unassignedRows } from "./unassigned";
 import { draftSnapshot, logSent } from "../garage/contact";
 import { blankQuote, type Plan } from "../garage/model";
 import { backup, readBackup } from "../garage/library";
@@ -1619,4 +1621,70 @@ it("a new comparison can put the saved dealer price back on hold without repeati
   expect(cashSummary(changed, [report], []).unconfirmed.size).toBe(0);
   expect(cashSummary(old, [{ ...report, issues: [{ ...report.issues[1], excerpts: ["another price"] }] }], [])
     .unconfirmed.get(id)?.excerpt).toBeUndefined();
+});
+
+it("can copy a cited fee from its own complete sentence while leaving the type to the buyer", () => {
+  const { thread, mail } = exercise();
+  const answer = (sentence: string, extra = "", excerpt = sentence) => {
+    const body = "🚘 Selling price $28,320.\nDoc fee $225. Tax and registration $1,955. " + sentence + "\nOTD $30,500." + extra;
+    const { quote, check } = reading(thread, { ...mail, body }, {
+      calculated_total: null, difference: null,
+      issues: [{ code: "unassigned", request: null, detail: "Check amount", excerpts: [excerpt] }],
+    });
+    const pairs = [["selling_price", "$28,320"], ["claimed_otd", "$30,500"], ["charges.0", "$225"], ["charges.1", "$1,955"]];
+    check.evidence = Object.fromEntries(pairs);
+    check.evidence_locations = Object.fromEntries(pairs.map(([field, text]) => [field, {
+      start: Array.from(quote.source.slice(0, quote.source.indexOf(text))).length, labeled: true,
+    }]));
+    return { quote, check };
+  };
+  const note = "There is also a tire and battery fee of $37.50 which you did not ask about, but it belongs in the total.";
+  const example = answer(note);
+  const options = (reply = example, rows = reply.quote.charges) => unassignedRows(reply.quote, reply.check, rows);
+  const question = ({ quote, check } = example) => questionForRows(quote, check, thread.reference, "85004", true);
+  expect(options()).toEqual([{ name: "tire and battery fee", amount: "37.50", kind: "unknown" }]);
+  expect(options(answer("The tire recycling fee is $12, included in the total.")))
+    .toEqual([{ name: "tire recycling fee", amount: "12", kind: "unknown" }]);
+  expect(options(answer("There is an inspection fee of $50.00."))).toHaveLength(1);
+  expect(question()).toMatch(/tire and battery fee/i);
+  expect(question()).not.toMatch(/\$|37|difference|each amount|you did not ask/i);
+  expect(options(example, [...example.quote.charges, { kind: "dealer", name: "Other", amount: "37.5" }])).toEqual([]);
+  expect(options(example, [{ kind: "government", name: "TIRE AND BATTERY FEE", amount: "55" }])).toEqual([]);
+  for (const variant of [
+    answer(note, "\nAnother fee $37.5."),
+    answer(note, "\nAnother fee 37.50."),
+    answer(note, "\n" + note),
+    answer(note, "\nTIRE AND BATTERY FEE $30."),
+    answer("You can decline this. " + note),
+    answer(note + " Or you can avoid it.", "", note),
+    answer(note, "", note.split(" which")[0]),
+    answer("Only if you register here, there is an inspection fee of $50."),
+    answer("There is an optional inspection fee of $50."),
+    answer("The inspection fee is $225."),
+    answer("There is an inspection fee of $40 or $50."),
+    answer("The tire fee is $37.50 per month."),
+    answer("The tire fee is $37.50, included in the doc fee."),
+    answer("The tire fee is $37.50 if your loan isn't through us."),
+    answer("There is a discount of $37.50."),
+    answer("There is a call dealer now fee of $37.50."),
+    answer("There is an inspection fee of $37.501."),
+    answer("There is an inspection fee of $3,7500."),
+    answer("There is an inspection fee of $3,75."),
+    answer("There is an inspection fee of $37.50, added to the total later."),
+    answer("There is an inspection fee of $0."),
+    answer("There is an inspection fee of 2027."),
+  ]) {
+    expect(options(variant), variant.quote.source).toEqual([]);
+    expect(question(variant)).toMatch(/each amount/);
+  }
+  for (const code of ["partial_total", "history", "unconfirmed", "conditional", "expired", "identity", "math", "split_amount"]) {
+    const variant = answer(note);
+    variant.check.issues.push({ code, detail: "Check", request: null });
+    expect(options(variant), code).toEqual([]);
+    expect(question(variant) ?? "").not.toMatch(/tire and battery fee/i);
+  }
+  const changed = answer(note);
+  changed.quote.source = "extra " + changed.quote.source;
+  expect(options(changed)).toEqual([]);
+  expect(options({ ...example, check: { ...example.check, evidence_locations: undefined } })).toEqual([]);
 });

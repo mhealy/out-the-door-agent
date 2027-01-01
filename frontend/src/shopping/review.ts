@@ -24,7 +24,7 @@ import { priceSubject } from "./requests";
 import { repeatsBuyerBid } from "./counteroffer";
 import { hasBreakdown, mayHavePrice, onlyCashTerms, questionForRows, termsToCheck } from "./clarification";
 import { confirmationFor, confirmsQuote, type Confirmation } from "./confirmation";
-import { unassignedRows } from "./unassigned";
+import { feeSentence, unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
 
 export type Reading = {
@@ -36,6 +36,7 @@ export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string; inline?: InlineAnswer[];
   vinChange?: ReturnType<typeof changedVin>;
+  feeExcerpt?: string;
   vehicleCheck?: VehicleCheck; confirmCash?: boolean; checkRows?: boolean; reply?: ReplyPurpose;
 };
 
@@ -375,7 +376,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   };
   const cash = exact && termsToCheck(quote, check, key, box.zip, checkZip(body, box.zip, thread.dealer).match);
   if (cash) return { kind: "clarify", ...cash };
-  const focused = questionForRows(quote, check, key, box.zip, exact);
+  const fee = exact ? feeSentence(quote, check) : undefined;
+  const focused = questionForRows(quote, check, key, box.zip, exact, fee);
+  if (fee && focused) return {
+    kind: "clarify", title: "Check one fee", checkRows: true, feeExcerpt: fee.text, question: focused,
+    reason: "This fee isn’t in the breakdown yet. If it’s a separate charge, add it once and check the total.",
+  };
   const added = issues.find((issue) => issue.topic === "added_charge");
   const delivery = focused && issues.every((issue) => issue.topic === "delivery");
   const checkRows = !!focused && hasBreakdown(quote) && (!quote.claimed_otd || !quote.selling_price ||

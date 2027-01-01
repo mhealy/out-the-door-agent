@@ -4,6 +4,7 @@ import type { Check } from "../garage/review";
 import { cashSummary } from "./attention";
 import { buildBrief, savedBrief } from "./brief";
 import { practicePurchase } from "./practice";
+import { retiredReply } from "./priceLabels";
 
 const asOf = "2026-12-31";
 const now = asOf + "T18:45:00.000Z";
@@ -141,4 +142,51 @@ it("shows the date of an applied email rather than today's export time or privat
   const html = savedBrief(brief, now);
   expect(html).toContain("Email dated Oct 1, 2026");
   expect(html).not.toMatch(/Fictional private|days ago|@hawthorn|@shopping/);
+});
+
+it.each([
+  ["Stock #AP-90", "AP-90"],
+  ["VIN 1HGCM82633A004352", "VIN · 004352"],
+  ["VIN 1HG CM82633A 004352", "VIN · 004352"],
+  ["note to sales@example.org", "Check vehicle ID"],
+  ["", "Check vehicle ID"],
+])("distinguishes two cars from the same dealer without copying raw text to the brief title (%s)", (reference, suffix) => {
+  const { first, other, build } = comparison();
+  first.dealer = other.dealer.toUpperCase();
+  first.offer.reference = reference;
+  const brief = build();
+  const expected = "$29,500 · " + first.dealer + " · " + suffix;
+  expect(brief.headline).toBe(expected);
+  const file = new DOMParser().parseFromString(savedBrief(brief, now), "text/html");
+  expect(file.querySelector("h1")?.textContent).toBe(expected);
+  expect(file.body.textContent).not.toContain("sales@example.org");
+});
+
+it("names the car when an old thread is the only other mention of the dealer", () => {
+  const { box, plan, first, checks, build } = comparison();
+  const old = box.threads[0];
+  plan.listings = [first];
+  checks.shift();
+  first.dealer = old.dealer;
+  expect(build().headline).toBe("$29,500 · " + old.dealer + " · AP-90");
+});
+
+it("distinguishes a partial check from a completed one when new mail reaches a retired contact", () => {
+  const { plan, first, other } = comparison();
+  const a = { listingId: first.offer.id, reviewed: true };
+  const b = { listingId: other.offer.id, reviewed: false };
+  const mail = { priceChecks: [a, b] };
+  expect(retiredReply(plan, mail)).toBe("1 of 2 cars checked");
+  b.reviewed = true;
+  expect(retiredReply(plan, mail)).toBe("2 of 2 cars checked");
+  a.reviewed = false;
+  plan.listings = [first];
+  expect(retiredReply(plan, mail)).toBe("Check AP-90");
+  first.offer.reference = "VIN 1HGCM82633A004352";
+  a.reviewed = true;
+  expect(retiredReply(plan, mail)).toBe("Checked for VIN · 004352");
+  first.offer.reference = "tell sales@example.org";
+  expect(retiredReply(plan, mail)).toBe("Checked for other car");
+  plan.listings = [];
+  expect(retiredReply(plan, mail)).toBe("After retirement");
 });

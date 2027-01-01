@@ -20,7 +20,8 @@ export async function add(page: Page, dealer: string, vehicle: string, reference
   await dialog(page).getByLabel("Stock number or VIN", { exact: true }).fill(reference);
   await dialog(page).getByLabel("Dealer email", { exact: true }).fill(address);
   await click(page, "Save contact");
-  await expect(open(page, dealer)).toHaveAttribute("aria-pressed", "true");
+  const contact = open(page, dealer).filter({ has: page.getByText(reference, { exact: true }) });
+  await expect(contact).toHaveAttribute("aria-pressed", "true");
 }
 
 export async function paste(page: Page, body: string) {

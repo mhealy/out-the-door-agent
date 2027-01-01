@@ -1,9 +1,9 @@
+import { comparisonName, shoppingReference } from "./priceLabels";
 import { filedReply } from "./requests";
 import { requiredProducts, taxReversal } from "../garage/decision";
 import { waitingInGarage } from "../garage/outreach";
 import type { Plan } from "../garage/model";
 import { dateOfPrice, priceAge } from "../garage/priceDate";
-import { referenceKey } from "../garage/vehicleReference";
 import type { Entry } from "../garage/workspace";
 import { dateText, dateTimeText, money } from "../garage/ui";
 import { areaWarning, differentArea, missingTerms } from "../garage/registrationZip";
@@ -15,7 +15,7 @@ import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { pendingRestriction, quotedHold } from "./replyHistory";
-import { otherConversation, referenceSchema, uncheckedMail, type Thread } from "./schema";
+import { otherConversation, uncheckedMail, type Thread } from "./schema";
 import {
   actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, latest, mailbox, matchingCar, needsDealerText, pending, sendBlock, unresolved,
 } from "./workflow";
@@ -192,11 +192,8 @@ export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading 
       id, dealer: label(thread.dealer), vehicle: label(thread.vehicle), reference: thread.reference };
   });
   for (const [id, entry] of remaining) {
-    // Offer references in the garage may contain arbitrary prose. Only
-    // take an identifier that would be allowed in a shopping thread.
-    const reference = referenceSchema.safeParse(referenceKey(entry.offer.reference));
     rows.push({ ...reviewedLine(plan, cash, entry), garage: true, id, dealer: label(entry.dealer),
-      vehicle: label(entry.vehicle), reference: reference.success ? reference.data : "Check vehicle ID" });
+      vehicle: label(entry.vehicle), reference: shoppingReference(entry) || "Check vehicle ID" });
   }
   const order = (row: Row) => row.action === "Verify submission" ? 0 : priority[row.focus];
   rows.sort((a, b) => order(a) - order(b) || (a.rank ?? rows.length + 1) - (b.rank ?? rows.length + 1));
@@ -205,7 +202,7 @@ export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading 
   return {
     practice: box.mode === "practice", rows, asOf, checkedAt: box.checkedAt, more: uncheckedMail(box),
     held: actionableHolds(box).length, decisions: rows.filter((row) => row.focus === "check").length,
-    headline: best ? money(best.check.calculated_total) + " · " + label(best.dealer) :
+    headline: best ? money(best.check.calculated_total) + " · " + label(comparisonName(plan, best)) :
       asOf ? "No verified cash prices yet" : "Recheck prices in Compare",
     caption: best ? title + (gap?.caution ? ". Check vehicle differences." : "") :
       "Review the written terms before choosing a dealer.",

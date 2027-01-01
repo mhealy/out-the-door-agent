@@ -19,6 +19,7 @@ import { BackupPanel } from "./BackupPanel";
 import { DraftReview } from "./DraftReview";
 import { DealerBrief } from "./DealerBrief";
 import { buildBrief } from "./brief";
+import { comparisonName } from "./priceLabels";
 import { dateOfPrice, priceAge } from "../garage/priceDate";
 import { useReadings } from "./useReadings";
 import {
@@ -86,10 +87,10 @@ function ComparisonLink({ plan, summary, asOf, loading, retry, children }: {
       </> : best ? <>
         <strong>{money(best.check.calculated_total)}</strong>
         <p>{ranked.length === 1 ? "One reviewed price" : gap?.difference === 0 ? "Tied for lowest" :
-          "Lowest of " + ranked.length} · {best.dealer}</p>
+          "Lowest of " + ranked.length} · {comparisonName(plan, best)}</p>
         {!best.check.valid_through && <p>{priceAge(dateOfPrice(plan, best), asOf)}. Check expiry.</p>}
         {gap && !!gap.difference && <p>{gap.caution ? "Check the vehicles before comparing totals." :
-          money(gap.difference / 100) + " below " + gap.higher.dealer + "."}</p>}
+          money(gap.difference / 100) + " below " + comparisonName(plan, gap.higher) + "."}</p>}
       </> : <p>{loading ? "Checking saved prices…" : "No current cash offers yet. Check a written price to add it here."}</p>}
     </div>
     {children}

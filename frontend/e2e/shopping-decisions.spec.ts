@@ -1452,6 +1452,8 @@ test("a car saved in the garage after a sale can be checked without reopening th
     "Sales tax $1,770", "Title and registration $185", "Out the door $30,500", noConditions,
   ].join("\n");
   await paste(page, fresh);
+  const update = page.locator(".mail-event").filter({ hasText: "Stock QT-22." }).locator("summary");
+  await expect(update).toContainText("After retirement");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
   await click(page, "Check a quote");
   await dialog(page).getByRole("textbox", { name: "Dealer text", exact: true }).fill(fresh);
@@ -1464,6 +1466,7 @@ test("a car saved in the garage after a sale can be checked without reopening th
   const warning = page.getByRole("region", { name: "Shopping inbox update" });
   await expect(warning).toContainText("QT-22");
   await warning.getByRole("link", { name: "Open shopping inbox" }).click();
+  await expect(update).toContainText("Check QT-22");
   await click(page, "Review update for QT-22");
   await expect(dialog(page)).toContainText("QT-17@dealer.example");
   await expect(dialog(page)).toContainText(fresh.split("\n")[0]);
@@ -1474,6 +1477,33 @@ test("a car saved in the garage after a sale can be checked without reopening th
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
   await expect(open(page, "West")).toHaveCount(1);
+  await expect(page.locator(".mail-comparison")).toContainText("One reviewed price · West Motors · QT-22");
+  await expect(page.locator(".mail-comparison")).not.toContainText("QT-17");
+  await click(page, "View brief");
+  await expect(dialog(page).locator(".digest-head")).toContainText("$30,500 · West Motors · QT-22");
+  await click(page, "Back to inbox");
+  await expect(update).toContainText("Checked for QT-22");
+  await expect(update).not.toContainText("Needs review");
+  await click(page, "Reopen update for QT-22");
+  await expect(update).toContainText("Check QT-22");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await expect(open(page, "West")).toContainText("Retired");
+});
+
+test("identify both cars when one dealer quotes two stocks", async ({ page }) => {
+  await start(page);
+  for (const [stock, price, total] of [["QT-170", "28,320", "30,500"], ["QT-17", "29,320", "31,500"]]) {
+    await add(page, "West Motors", "2027 Alder Cove", stock);
+    await paste(page, [
+      "Stock " + stock + ". Registration ZIP 85004.", "Selling price $" + price, "Doc fee $225",
+      "Sales tax $1,770", "Title and registration $185", "Out the door $" + total, noConditions,
+    ].join("\n"));
+    await review(page);
+  }
+  const summary = page.locator(".mail-comparison");
+  await expect(summary).toContainText("Lowest of 2 · West Motors · QT-170");
+  await expect(summary).toContainText("$1,000 below West Motors · QT-17.");
+  await expectAccessible(page);
 });
 
 test("a bare exact reference in the subject or body only holds that car and never offers to file", async ({ page }) => {

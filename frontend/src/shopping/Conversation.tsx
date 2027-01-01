@@ -34,6 +34,7 @@ import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { ContactPause } from "./ContactPause";
 import { SetAside } from "./SetAside";
 import { PriceNotices } from "./PriceNotices";
+import { retiredReply } from "./priceLabels";
 import { PriceReview } from "./PriceReview";
 import { aiPreview, checkEdits, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
 import { areaWarning, differentArea, missingTerms } from "../garage/registrationZip";
@@ -59,8 +60,13 @@ const decisionText: Record<IncomingMail["decision"], string> = {
   superseded: "Earlier reply", withdrawn: "Offer retired",
 };
 
-function HistoryList({ thread }: { thread: Thread }) {
+function HistoryList({ plan, thread }: { plan: Plan; thread: Thread }) {
   const answered = new Set(submitted(thread).map((item) => item.source));
+  function status(mail: IncomingMail) {
+    if (mail.decision !== "pending") return decisionText[mail.decision];
+    if (answered.has(mail.id)) return "Answered";
+    return thread.withdrawn ? retiredReply(plan, mail) : decisionText.pending;
+  }
   const entries = [
     ...thread.messages.map((item) => ({ at: item.receivedAt, mail: item, out: null })),
     ...thread.outgoing.map((item) => ({ at: item.at, mail: null, out: item })),
@@ -74,8 +80,7 @@ function HistoryList({ thread }: { thread: Thread }) {
         <summary>
           {mail ? <ArrowDownLeft size={17}/> : <ArrowUpRight size={17}/>}
           <span><b>{mail ? thread.dealer : "You"}</b>
-            {mail ? mail.decision === "pending" && answered.has(mail.id) ? "Answered" : decisionText[mail.decision]
-              : statusText[out.status]}</span>
+            {mail ? status(mail) : statusText[out.status]}</span>
           <time dateTime={at}>{dateText(at)}</time>
         </summary>
         <div className="stack">
@@ -561,7 +566,7 @@ export function Conversation(props: Props) {
         notice("Reply reopened. Check the terms before comparing.");
       })}>Review the last reply again</button>
     </div>}
-    <HistoryList thread={thread}/>
+    <HistoryList plan={plan} thread={thread}/>
     {documents && <FileReview {...props} original={documents} close={close}
       exit={{ dialog: true, label: "Back to email", back: close }}/>}
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}

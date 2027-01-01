@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
+import { savedInline } from "../../e2e/inlineEvidence";
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
 import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredConfirmation, restoredExpiration, restoredPayment, restoredSale, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
@@ -923,6 +924,12 @@ test("a crossed-out email and a missing picture remain reference only offline", 
   await expect(messages.nth(1)).toContainText("picture");
   await expect(dialog).not.toContainText(/dealer\.example|Add \$300/);
   await expect(messages.getByRole("button", { name: /Review|Keep|Log/ })).toHaveCount(0);
+  await verify();
+});
+
+for (const changed of [true, false]) test("saved inline answers " + (changed ? "changed" : "intact"), async ({ page }) => {
+  const verify = await openFile(page);
+  await savedInline(page, true, changed);
   await verify();
 });
 

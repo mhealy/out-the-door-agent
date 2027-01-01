@@ -150,7 +150,15 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
     !/[@$€£\n<>]|\d|https?:|www\./i.test(mail.body.replaceAll(thread.reference, ""));
   const canCorrect = !ready && correctable(plan, thread, reading);
   const editFirst = canCorrect && (result.checkRows || result.kind === "correction");
-  const position = (reading.section || result.top) && replyPosition(mail) === "bottom" ? "bottom" : "top";
+  const position = reading.section || result.top ? replyPosition(mail) : "top";
+  const inline = position === "inline";
+  const original = <details className="mail-proof">
+    <summary>Read the original reply</summary>
+    <div className="stack">
+      {mail.subject && <b>{mail.subject}</b>}
+      <Original mail={mail}/>
+    </div>
+  </details>;
   const canShare = ai && !reading.ai && result.kind === "clarify";
   const preview = canShare && aiPreview(reading.quote.source);
   const lead = result.kind === "clarify" ? leadFor(plan, thread, reading, summary.best) : null;
@@ -193,9 +201,17 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
         <p>Leave this reply open while you wait for a current offer. Use <b>Add reply</b> when it arrives.</p>}
     </div>
     {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
-    {result.top && <MailText label={position === "bottom" ? "Bottom reply to check" : "Top reply to check"}>{result.top}</MailText>}
+    {result.inline ? <>
+      <section className="mail-letter mail-inline" aria-label="Inline answers to check">
+        {mail.subject && <div className="mail-inline-subject"><span>Email subject</span>{mail.subject}</div>}
+        {result.inline.map(({ field, answer }, i) => field
+          ? <dl key={i}><dt>{field}</dt><dd>{answer}</dd></dl> : <div key={i}>{answer}</div>)}
+      </section>
+      {result.inline.some((row) => row.field) && <p className="hint">The field labels are from your request. The answers are from the reply.</p>}
+      {original}
+    </> : result.top && <MailText label={position === "bottom" ? "Bottom reply to check" : "Top reply to check"}>{result.top}</MailText>}
     {reading.section && <div className="mail-warning stack">
-      <b>Checking the {position} reply only</b>
+      <b>{inline ? "Checking the inline answers" : "Checking the " + position + " reply only"}</b>
       <button className="text-btn" disabled={busy} onClick={complete}>Check the whole email</button>
     </div>}
     {showAmount && <WrittenRows data={reading.check.written_lines}/>}
@@ -206,7 +222,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
     {earlier}
     <div className="button-line">
-      {result.top && <button disabled={busy} className="btn primary" onClick={isolate}>Check only the {position} reply</button>}
+      {result.top && <button disabled={busy} className="btn primary" onClick={isolate}>{inline ? "Check inline answers" : "Check only the " + position + " reply"}</button>}
       {ready && <button disabled={busy} className="btn primary" onClick={review}><FileText/>Review price</button>}
       {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
       {editFirst && <button disabled={busy} className="btn primary" onClick={correct}>Correct figures</button>}
@@ -217,13 +233,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
         <button disabled={busy} className={result.confirmCash ? "text-btn" : "btn ghost"} onClick={correct}>Correct figures</button>}
       {!mail.fileReview?.recheckingPrice && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
     </div>
-    <details className="mail-proof">
-      <summary>Read the original reply</summary>
-      <div className="stack">
-        {mail.subject && <b>{mail.subject}</b>}
-        <Original mail={mail}/>
-      </div>
-    </details>
+    {!result.inline && original}
     {!ready && reading.check.issues.length > 0 && <details className="mail-proof">
       <summary>See all price checks</summary>
       <ReviewIssues check={reading.check}/>

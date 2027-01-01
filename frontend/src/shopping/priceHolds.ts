@@ -2,7 +2,7 @@ import type { Listing, Plan } from "../garage/model";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { sameDealer } from "../garage/identity";
 import { mentionedReferences, referenceKey } from "../garage/vehicleReference";
-import { pairedKeys } from "./writtenIdentifiers";
+import { formStocks, pairedKeys } from "./writtenIdentifiers";
 import { changedApproval } from "./evidence";
 import { missingApprovedFile } from "./fileHint";
 import { unverifiedHistory } from "./replyHistory";
@@ -26,6 +26,9 @@ function clues(message: IncomingMail) {
   const text = parts.join("\n");
   const labeled = mentionedReferences(text);
   const codes = new Set(labeled);
+  for (const part of parts) if (part) {
+    for (const stock of formStocks(part)) codes.add(stock);
+  }
   for (const token of text.toUpperCase().replace(/[‑‐–—−]/g, "-").split(/[^\p{L}\p{N}._@/-]+/u)) {
     const code = token.replace(/\.$/, "");
     if (code.length >= 4 && code.length <= 40 && /[A-Z]/.test(code) && /\d/.test(code) && !code.includes("@")) {

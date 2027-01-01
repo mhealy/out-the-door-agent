@@ -17,7 +17,7 @@ import { checkIdentifiers, confirmsVehicle, subjectCheck, type VehicleCheck } fr
 import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
-import { replyPosition, topReply, unverifiedHistory } from "./replyHistory";
+import { replyPosition, topReply, unverifiedHistory, type InlineAnswer } from "./replyHistory";
 import { priceSubject } from "./requests";
 import { repeatsBuyerBid } from "./counteroffer";
 import { hasBreakdown, onlyCashTerms, questionForRows, termsToCheck } from "./clarification";
@@ -32,7 +32,7 @@ export type Reading = {
 };
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
-  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string;
+  title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string; inline?: InlineAnswer[];
   vehicleCheck?: VehicleCheck; confirmCash?: boolean; checkRows?: boolean; reply?: ReplyPurpose;
 };
 
@@ -237,8 +237,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (concerns(box, thread).length) return hold("Review held mail", "Check the address and the newest terms first.");
   const top = !reading.section && topReply(mail, thread);
   if (top && !needsEarlierCheck(thread)) return {
-    kind: "hold", title: "Check the latest reply", top: evidence(mail, true, thread),
-    reason: "The reply appears " + (replyPosition(mail) === "bottom" ? "below" : "above") + " a copy of your sent message. " +
+    kind: "hold", title: "Check the latest reply", top: evidence(mail, true, thread), inline: top.inline,
+    reason: top.inline
+      ? "The dealer replied between lines of your request. Check these answers against the original email before using them."
+      : "The reply appears " + (replyPosition(mail) === "bottom" ? "below" : "above") + " a copy of your sent message. " +
       "Check that this excerpt includes all current terms before leaving the older lines out.",
   };
   if (requestsDecision(quote.source) || check.deposit_request) {

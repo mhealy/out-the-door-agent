@@ -113,7 +113,7 @@ function unmarkedCopy(body: string, thread: Thread) {
 }
 
 // A bottom answer needs an attribution followed by a contiguous, explicitly
-// quoted block. Never join pieces of an inline answer or trim a second quote.
+// quoted block. An interleaved answer has a separate proof below.
 function bottomAnswer(body: string, thread: Thread, buyer?: string) {
   const lines = body.split("\n");
   const author = byline.exec(flat(lines[0]));
@@ -126,24 +126,108 @@ function bottomAnswer(body: string, thread: Thread, buyer?: string) {
   if (blocks?.length === 1) return { text, blocks };
 }
 
+// Do not discard a single unmarked line. An answer must sit between
+// *nonempty* marked runs. Whitespace inside each response stays intact.
+function interleaved(body: string) {
+  const cut = quoteStart.exec(body)?.index;
+  if (cut === undefined) return;
+  const [header, ...lines] = body.slice(cut).split("\n");
+  const author = byline.exec(flat(header));
+  if (!author || !/\b\d{4}\b/.test(header)) return;
+  const pairs: { request: string[]; answer: string[] }[] = [];
+  for (const line of lines) {
+    const current = pairs.at(-1);
+    if (!line.trim()) {
+      if (current?.answer.length) current.answer.push(line);
+      continue;
+    }
+    const marked = /^[ \t]*>(?:[ \t]|$)(.*)$/.exec(line);
+    if (marked) {
+      const text = marked[1].trim();
+      if (!text) continue;
+      if (text.startsWith(">")) return;
+      if (current && !current.answer.length) current.request.push(text);
+      else pairs.push({ request: [text], answer: [] });
+    } else if (!current || quoteStart.test(line) || otherHeader.test(line)) return;
+    else current.answer.push(line);
+  }
+  const answers = pairs.map((part) => part.answer.join("\n").trim());
+  if (answers.filter(Boolean).length < 2) return;
+  return { author: author[1], pairs, answers, above: body.slice(0, cut).trim() };
+}
+
+// A blank heading is useful context only if it is an entire line on
+// the saved form and immediately precedes its own answer. Never take a
+// value, an edited heading or the stock or ZIP in the buyer's opening.
+const headings = [
+  "Stock number:", "Selling price:", "Dealer fees:", "Required add-ons:", "Sales tax:", "Title and registration:",
+  "Cash out-the-door total:", "Price good until:", "Dealer financing, trade-in or special eligibility required (yes or no):",
+];
+
+export type InlineAnswer = { field?: string; answer: string };
+
+function checkedAnswers(inline: NonNullable<ReturnType<typeof interleaved>>, original: string) {
+  const rows = original.split("\n").map(flat).filter((line) => headings.includes(line));
+  const { above, answers, pairs } = inline;
+  const replies: InlineAnswer[] = answers.map((answer) => ({ answer }));
+  if (!rows.length) {
+    if (!requestParagraphs(original).length) return;
+  } else {
+    if (rows.length !== headings.length || rows.some((row, i) => row !== headings[i])) return;
+    let count = 0;
+    for (const [index, pair] of pairs.entries()) {
+      const question = flat(pair.request.join(" "));
+      const next = headings[count];
+      if (!next || !question.endsWith(next)) continue;
+      if (!answers[index] || pair.request.at(-1) !== next) return;
+      replies[index].field = next;
+      count++;
+    }
+    if (count !== rows.length) return;
+  }
+  const parts: InlineAnswer[] = [{ answer: above }, ...replies].filter((part) => part.answer);
+  // The buyer sees every part, in the same order as the price reader.
+  const text = parts.map(({ answer, field }) => field ? field + "\n" + answer : answer).join("\n\n");
+  return { text, inline: parts };
+}
+
 export function replyPosition(mail: IncomingMail) {
+  if (interleaved(mail.body)) return "inline";
   return quoteStart.exec(mail.body)?.index === 0 ? "bottom" : "top";
 }
 
 export function needsLayoutCheck(mail: IncomingMail, thread: Thread) {
-  return !!mail.copiedRequest || replyPosition(mail) === "bottom" || !hasHistory(mail) &&
+  return !!mail.copiedRequest || replyPosition(mail) !== "top" || !hasHistory(mail) &&
     (possibleLetter(mail.body, thread) || !!mail.alternative && possibleLetter(mail.alternative, thread));
 }
 
-function separateCopy(body: string, mail: IncomingMail, thread: Thread, buyer?: string) {
+type Section = { text: string; blocks: Copy[]; link: boolean; inline?: InlineAnswer[] };
+
+function separateCopy(body: string, mail: IncomingMail, thread: Thread, buyer?: string): Section | undefined {
+  const linked = !mail.matchedAt && !mail.ambiguous && mail.sender.toLowerCase() === thread.recipient.toLowerCase() &&
+    (!mail.replyTo || mail.replyTo.toLowerCase() === mail.sender.toLowerCase());
+  const inline = interleaved(body);
+  if (inline) {
+    // Only the first written request, with both its exact parent and
+    // the complete marked copy. Never infer a thread from a stock code.
+    if (!linked || !mail.messageId || !mail.inReplyTo || mail.byHand || mail.autoReply || mail.large || mail.incomplete ||
+      mail.alternative || mail.htmlWarning || fileEvidence(mail) || !participant(inline.author, buyer)) return;
+    const sent = submitted(thread);
+    const original = sent.filter((item) => item.messageId === mail.inReplyTo);
+    if (original.length !== 1 || original[0].source || sent.some((item) =>
+      item !== original[0] && Date.parse(item.at) <= Date.parse(mail.receivedAt))) return;
+    const request = flat(inline.pairs.flatMap((part) => part.request).join(" "));
+    const result = checkedAnswers(inline, original[0].body);
+    if (!result || otherHeader.test(result.text) || possibleLetter(result.text, thread)) return;
+    return { ...result, blocks: [{ text: request, subject: mail.subject.replace(/^re: /i, "") }], link: true };
+  }
   const cut = quoteStart.exec(body)?.index;
   if (cut) {
     const blocks = copies(body.slice(cut), thread.recipient, buyer);
     if (blocks?.length) return { text: body.slice(0, cut).trim(), blocks, link: false };
     return;
   }
-  if (mail.matchedAt || mail.ambiguous || mail.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
-    mail.replyTo && mail.replyTo.toLowerCase() !== mail.sender.toLowerCase()) return;
+  if (!linked) return;
   const answer = cut === 0 ? bottomAnswer(body, thread, buyer) : unmarkedCopy(body, thread);
   if (answer) return { ...answer, link: true };
 }
@@ -160,7 +244,7 @@ function recordedCopy(body: string, mail: IncomingMail, thread: Thread, buyer?: 
   for (let i = 0; i < blocks.length; i += 2) {
     const linked = parent && (link || sent.some((item) => item.messageId));
     const eligible = (item: Thread["outgoing"][number]) => (!linked || parent === item.messageId) &&
-      item.at <= mail.receivedAt && blocks[i].text.length >= 24 && matches(blocks[i], item);
+      Date.parse(item.at) <= Date.parse(mail.receivedAt) && blocks[i].text.length >= 24 && matches(blocks[i], item);
     const index = sent.findIndex(eligible);
     if (index < 0 || link && sent.slice(index + 1).some(eligible)) return;
     const request = sent[index];
@@ -176,7 +260,7 @@ function recordedCopy(body: string, mail: IncomingMail, thread: Thread, buyer?: 
     parent = previous.inReplyTo;
     sent = sent.slice(index + 1);
   }
-  return { text, chain: chain.join("/"), copiedRequest: link ? chain[0] : undefined };
+  return { text, inline: section.inline, chain: chain.join("/"), copiedRequest: link ? chain[0] : undefined };
 }
 
 function hasHistory(mail: IncomingMail) {
@@ -205,7 +289,7 @@ export function quotedHold(thread: Thread, buyer: string) {
   if (mail && !mail.htmlWarning && unverifiedHistory(mail, thread, buyer)) return mail;
 }
 
-type Reply = { text: string; own: boolean; copiedRequest?: string };
+type Reply = { text: string; own: boolean; copiedRequest?: string; inline?: InlineAnswer[] };
 
 export function topReply(mail: IncomingMail, thread?: Thread): Reply | undefined {
   if (mail.htmlWarning || mail.alternative && (!mail.versionsCheckedAt || versionCandidate(mail)?.kind !== "wrapped")) return;
@@ -217,5 +301,5 @@ export function topReply(mail: IncomingMail, thread?: Thread): Reply | undefined
   }
   const section = recordedCopy(mail.body, mail, thread);
   if (!section?.text) return;
-  return { text: section.text, own: true, copiedRequest: section.copiedRequest };
+  return { text: section.text, own: true, copiedRequest: section.copiedRequest, inline: section.inline };
 }

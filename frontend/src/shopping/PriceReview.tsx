@@ -99,7 +99,10 @@ export function PriceReview({ plan, thread, original, correct, confirmedCash, cl
       <MailText label="Dealer confirmation">{reading.confirmation.answer}</MailText>
       <p className="hint">The checked figures below come entirely from the earlier worksheet.</p>
     </> : <EarlierTerms thread={thread}/>}
-    {reading.section && mail && <p className="mail-warning">You selected the {replyPosition(mail)} reply. Review the rest of the conversation for terms that still apply.</p>}
+    {reading.section && mail && <p className="mail-warning">
+      {replyPosition(mail) === "inline" ? "You selected the inline answers." : "You selected the " + replyPosition(mail) + " reply."}
+      {" "}Review the rest of the conversation for terms that still apply.
+    </p>}
   </>;
   const warning = stale && <Alert>Time or purchase details changed. Close this view and review the latest reply.</Alert>;
   const result = decide(plan, thread, reading);

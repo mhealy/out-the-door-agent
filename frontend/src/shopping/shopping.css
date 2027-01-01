@@ -222,6 +222,11 @@
   background: white; padding: 16px 18px; color: #304942; border: 1px solid var(--line); border-radius: 12px;
   white-space: pre-wrap; font-size: 14.5px; line-height: 1.58; overflow-wrap: anywhere; max-height: 24rem; overflow: auto;
 }
+/* A condition after the last field should precede the action in the page scroll. */
+.mail-inline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; max-height: none; overflow: visible; }
+.mail-inline-subject, .mail-inline dl { margin: 0; padding-bottom: 10px; border-bottom: 1px solid #e5ebe7; }
+.mail-inline-subject span, .mail-inline dt { display: block; color: #47635d; font-size: 13px; font-weight: 680; }
+.mail-inline dd { margin: 2px 0 0; color: var(--ink); }
 .mail-foot { color: var(--subtle); font-size: 13px; gap: 6px 22px; }
 .mail-foot > span { margin-right: auto; gap: 6px; }
 .mail-history { border-top: 1px solid var(--line); padding-top: 20px; }

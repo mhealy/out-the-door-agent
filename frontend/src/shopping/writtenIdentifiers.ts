@@ -8,8 +8,20 @@ const fullVin = /^[A-HJ-NPR-Z0-9]{17}$/;
 const available = /(?:^|[\s,:])([A-Z0-9][A-Z0-9./_-]{3,31})[ \t]+IS[ \t]+(?:(?:STILL|ALSO)[ \t]+)?(?:HERE|AVAILABLE|IN STOCK|WITH US)\b/g;
 const answer = /\bVIN[ \t]*(?:-[ \t]*|\?[ \t]*\r?\n[ \t]*)([A-Z0-9]{17})\b/g;
 
+// A field answer can be on the next line. Reuse the same stock syntax
+// as a single line. Only consider the first token of that answer.
+export function formStocks(text: string) {
+  const codes: string[] = [];
+  const field = /^[ \t]*(?:>[ \t]+)?STOCK NUMBER:[ \t]*\r?\n[ \t]*(\S+)/gim;
+  for (const [, token] of text.matchAll(field)) {
+    const [match] = referenceMentions("Stock number: " + token);
+    if (match?.kind === "stock") codes.push(match.key);
+  }
+  return codes;
+}
+
 export function writtenIdentifiers(text: string) {
-  const stocks = new Set<string>(), vins = new Set<string>(), loose = new Set<string>();
+  const stocks = new Set(formStocks(text)), vins = new Set<string>(), loose = new Set<string>();
   for (const { kind, key } of referenceMentions(text)) (kind === "vin" ? vins : stocks).add(key);
   const upper = text.toUpperCase();
   for (const [, code] of upper.matchAll(answer)) vins.add(code);

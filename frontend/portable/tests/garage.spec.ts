@@ -856,6 +856,27 @@ test("an older attachment price stays readable but cannot win or print offline",
   await verify();
 });
 
+for (const kind of ["same", "omit"] as const)
+  test("a wrapped county tax still needs evidence offline — " + kind, async ({ page }) => {
+    const verify = await openFile(page);
+    await restoredTax(page, true, kind, "wrapped");
+    await verify();
+  });
+
+for (const kind of ["same", "different", "omit"] as const)
+  test("a percentage and county need the registration area offline — " + kind, async ({ page }) => {
+    const verify = await openFile(page);
+    await restoredTax(page, true, kind, "countyRate");
+    await verify();
+  });
+
+for (const kind of ["same", "different", "omit"] as const)
+  test("a local tax needs one matching county offline — " + kind, async ({ page }) => {
+    const verify = await openFile(page);
+    await restoredTax(page, true, kind, "county");
+    await verify();
+  });
+
 for (const kind of ["same", "different", "omit"] as const)
   test("a rate after the tax amount needs matching evidence offline — " + kind, async ({ page }) => {
     const verify = await openFile(page);

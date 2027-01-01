@@ -1,4 +1,4 @@
-import { areaWarning, differentArea, includesStateTax } from "./registrationZip";
+import { areaWarning, differentArea, includesAreaTax } from "./registrationZip";
 import { vehicleConflict, vehicleWarning } from "./vehicleConflict";
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
@@ -26,7 +26,7 @@ export default function ReplyReminder() {
     <button className="text-btn" onClick={open}><Inbox/>{replies.messages} {replies.messages === 1 ? "message" : "messages"} to review</button>
   </div> : null;
   const waiting = replies.waiting.includes(id);
-  if (entry.needsNewQuote) return <section className="reply-reminder" aria-label={includesStateTax(entry) ? "Missing registration evidence" : "Missing dealer update"}>
+  if (entry.needsNewQuote) return <section className="reply-reminder" aria-label={includesAreaTax(entry) ? "Missing registration evidence" : "Missing dealer update"}>
     <Inbox size={24}/><MissingReply plan={plan} entry={entry} show={show}/>
   </section>;
   const mismatch = vehicleConflict(entry);

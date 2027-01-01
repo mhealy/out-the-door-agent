@@ -298,6 +298,23 @@ A missing table, an area crossing state lines or an omitted inbox supplies
 no match. Readings, corrections and both lender worksheets use the same
 rule in FastAPI and the standalone Python runtime. A positive itemized tax
 charge on a standalone worksheet can still be counted without a ZIP.
+
+For a named local charge, the client may add `tax_place_matches` to
+`/buyer/compare`. Each entry contains an offer ID, a flag selecting its
+dealer loan or primary quote, and a zero-based Unicode code point offset
+into that quote's trimmed source. Nothing is saved or sent about a place
+absent from the quote. The client recomputes offsets using the on-demand
+county table for every check. An offset is buyer input. It has no authority
+outside that one quote and does not prove residence. `quote_places.py` and
+`registration_tax.py` recheck the phrase at that position, the public name,
+the charge's classification, the positive amount and any detected
+conditions. No match can supply a missing amount or waive a tax. A city or
+tax district may have different boundaries even if the names match.
+
+A standalone worksheet can still count a positive tax under an explicit
+itemized county or parish label. A shorthand rate note or bare place name
+needs a match even on a standalone worksheet.
+
 Dropping an inbox cannot turn its price into that kind of standalone
 worksheet. If either current payment option has such a row, the restored
 copy needs a new written quote. It keeps the hold without adding a

@@ -43,6 +43,24 @@ test("a different vehicle on a restored worksheet cannot supply a price or visit
   await mismatchedVehicle(page, false);
 });
 
+for (const kind of ["same", "omit"] as const)
+  test("a wrapped county tax still needs evidence — " + kind, async ({ page }) => {
+    await page.goto("/");
+    await restoredTax(page, false, kind, "wrapped");
+  });
+
+for (const kind of ["same", "different", "omit", "unavailable"] as const)
+  test("a percentage and county need the registration area — " + kind, async ({ page }) => {
+    await page.goto("/");
+    await restoredTax(page, false, kind, "countyRate");
+  });
+
+for (const kind of ["same", "different", "omit", "unavailable"] as const)
+  test("a local tax needs one matching county — " + kind, async ({ page }) => {
+    await page.goto("/");
+    await restoredTax(page, false, kind, "county");
+  });
+
 for (const kind of ["same", "different", "omit", "unavailable"] as const)
   test("a rate after the tax amount needs matching evidence — " + kind, async ({ page }) => {
     await page.goto("/");

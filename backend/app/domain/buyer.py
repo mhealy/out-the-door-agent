@@ -83,6 +83,14 @@ class Offer(BuyerModel):
         return self
 
 
+class TaxPlaceMatch(BuyerModel):
+    """The buyer's area matches a name in this source at this code-point offset."""
+
+    id: Identifier
+    dealer: StrictBool = False
+    start: int = Field(ge=0, lt=20_000, strict=True)
+
+
 class CompareRequest(BuyerModel):
     offers: list[Offer] = Field(max_length=25)
     # A shopping purchase cannot substitute a reviewed transcription for
@@ -91,6 +99,7 @@ class CompareRequest(BuyerModel):
     # Only the buyer's registration area can support a state-specific claim.
     # Omission means unknown, including ZIP areas crossing a state boundary.
     registration_state: RegistrationState | None = None
+    tax_place_matches: list[TaxPlaceMatch] = Field(default_factory=list, max_length=100)
     budget: Price | None = None
     # The browser can spot likely revisions using private dealer and vehicle
     # names. Send just the affected quote IDs, never the names themselves.
@@ -108,6 +117,18 @@ class CompareRequest(BuyerModel):
             or not revisions <= quoted
         ):
             raise ValueError("Possible revisions must be distinct current quote IDs.")
+        options = {item.id for item in self.offers if item.dealer_option}
+        positions = set()
+        for entry in self.tax_place_matches:
+            key = (entry.id, entry.dealer, entry.start)
+            if (
+                entry.id not in (options if entry.dealer else quoted)
+                or key in positions
+            ):
+                raise ValueError(
+                    "Tax references must point to distinct places in current quotes."
+                )
+            positions.add(key)
         return self
 
 

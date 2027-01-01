@@ -157,6 +157,7 @@ def registration_tax(
     facts: SourceFacts,
     *,
     require_source: bool,
+    place_starts: set[int],
 ) -> RegistrationTax:
     """Only a complete, matching statement can supply missing tax evidence."""
     if not re.search(r"tax|tavt", source, flags=re.IGNORECASE):
@@ -184,6 +185,18 @@ def registration_tax(
         for entry in entries
         if TAX_LABEL.search(entry.name)
     }
+    for amount, place in facts.places.items():
+        if not require_source and place.itemized and amount in positive_tax:
+            continue
+        if (
+            not place.complete
+            or place.place not in place_starts
+            or amount not in positive_tax
+        ):
+            return _question(
+                "Confirm the written tax amount and any conditions for your registration address.",
+                place.excerpt,
+            )
     if question := _rate_question(text, state):
         return question
     supported = False

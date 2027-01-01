@@ -45,3 +45,62 @@ export function taxArea(zip: string, offers: ReviewOffer[]) {
     }
   }
 }
+
+// Point to a phrase already present in this quote. Do not send a ZIP,
+// county name, area identifier or approval for the other lender's price.
+export type TaxPlaceMatch = { id: string; dealer: boolean; start: number };
+// Index only the place named on a tax line. The server independently
+// checks the wording, amount and conditions at that exact offset.
+const namedCharge = /\btax\b(?=.{0,90}\brate\b|\s+for\b|[\s\S]{0,84}[(\[]|[\s\S]{0,55}\b(?:for|in)\b)|\b(?:county|cty|parish)\s+(?:(?:sales|use)\s+)?tax\b/i;
+const charge = "\\btax(?:,? *(?:@ *|at |\\( *)?\\d{1,2}(?:\\.\\d{1,5})? *%\\)?)?" +
+  " *(?:[:=] *)?(?:only )?\\$? *\\d[\\d,]{0,10}(?:\\.\\d{1,2})?";
+const noteStart = new RegExp(charge + " *[(\\[] *$", "i");
+const afterCharge = new RegExp(charge + " (?:for |in )?$", "i");
+
+function inTaxClaim(text: string, at: number, name: string, full: boolean): boolean {
+  const left = text.slice(Math.max(0, at - 104), at).replace(/\s+/g, " ");
+  const tail = text.slice(at + name.length, at + name.length + 84);
+  const right = tail.replace(/\s+/g, " ");
+  if (/\btax for $/i.test(left)) return /^(?: (?:comes to|is) | *: | )\$? *\d/i.test(right);
+  if (noteStart.test(left)) return /^(?: rate)? *[)\]]/i.test(right);
+  if (afterCharge.test(left)) {
+    const end = /^[ \t]*(?:[.?!,;\r\n]|$)/.test(tail);
+    return /^ rate\b/i.test(right) || end && /\b(?:for|in) $/i.test(left);
+  }
+  if (!full) return false;
+  if (/\btax \( *\d{1,2}(?:\.\d{1,5})? *%,? $/i.test(left)) return /^ *\)/.test(right);
+  const start = text.slice(Math.max(0, at - 104), at);
+  return /(?:^|[\r\n.!?;])[ \t]*$/.test(start) && /^ (?:(?:sales|use) )?tax\b/i.test(right);
+}
+
+export async function taxPlaces(zip: string, offers: ReviewOffer[]): Promise<TaxPlaceMatch[]> {
+  if (!registeredArea(zip)) return [];
+  const claims = offers.flatMap(({ id, quote, dealer_option }) =>
+    [quote, dealer_option].flatMap((item, side) => {
+      const text = item?.source?.trim();
+      return text && namedCharge.test(text) ? [{ id, dealer: side === 1, text }] : [];
+    }));
+  if (!claims.length) return [];
+  const counties = await import("./registrationCounties.json").then(m => m.default).catch(() => undefined);
+  if (!counties) return [];
+  const prefixes: Record<string, number[]> = counties.prefixes;
+  const index = prefixes[zip.slice(0, 3)]?.[Number(zip.slice(3))];
+  const county = index && counties.names[index - 1];
+  if (!county) return [];
+  const short = county.slice(0, county.lastIndexOf(" "));
+  // Public names use letters, apostrophes, spaces, hyphens and periods.
+  const escaped = short.replaceAll(".", "\\.").replaceAll(" ", "\\s+").replaceAll("'", "['’‘]");
+  const suffix = county.endsWith(" parish") ? "parish" : "county|cty";
+  const placeClaim = new RegExp("\\b(" + escaped + ")(?:\\s+(" + suffix + "))?\\b", "gi");
+  const matches: TaxPlaceMatch[] = [];
+  for (const { id, dealer, text } of claims) {
+    for (const hit of text.matchAll(placeClaim)) {
+      if (!inTaxClaim(text, hit.index, hit[0], !!hit[2])) continue;
+      // Python indexes Unicode code points, JS indexes UTF-16 code units.
+      const start = Array.from(text.slice(0, hit.index)).length;
+      matches.push({ id, dealer, start });
+      if (matches.length > 100) return [];
+    }
+  }
+  return matches;
+}

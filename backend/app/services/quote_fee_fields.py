@@ -68,7 +68,7 @@ def _note(value: str) -> str:
     return " ".join(value.split())
 
 
-def fee_items(text: str) -> dict[int, FeeItem]:
+def fee_items(text: str, named_tax: set[int]) -> dict[int, FeeItem]:
     """Index by character position, never by amount or order of entry."""
     items = {}
     offset = 0
@@ -95,7 +95,7 @@ def fee_items(text: str) -> dict[int, FeeItem]:
             continue
         pos = start + amount.start("amount")
         note = _note(amount["note"])
-        if heading == "sales tax:" and _TAX.fullmatch(note):
+        if heading == "sales tax:" and (_TAX.fullmatch(note) or pos in named_tax):
             items[pos] = FeeItem(number, "government", "Sales tax", start, end)
         elif heading == "title and registration:" and _DMV.fullmatch(note):
             items[pos] = FeeItem(

@@ -330,7 +330,7 @@ export async function restoredZip(page: Page, offline: boolean, omit: boolean) {
 
 export async function restoredTax(
   page: Page, offline: boolean, kind: "same" | "different" | "omit" | "unavailable",
-  charge?: "itemized" | "rate",
+  charge?: "itemized" | "rate" | "county" | "countyRate" | "wrapped",
 ) {
   const modal = page.getByRole("dialog").last();
   const backup = JSON.parse(revisedPrice(10));
@@ -340,8 +340,13 @@ export async function restoredTax(
   const westPrice = charge ? "30,500" : "28,730";
   quote.source = quote.source.replace(" Registration ZIP 85004.", "");
   if (charge) {
-    quote.source = quote.source.replace("Sales tax $1,770", charge === "rate"
-      ? "Sales tax:\n$1,770.00 (TX rate)" : "Texas sales tax: $1,770.");
+    const charges = {
+      rate: "Sales tax:\n$1,770.00 (TX rate)", itemized: "Texas sales tax: $1,770.",
+      county: "Sales tax for Denver comes to $1,770.00",
+      countyRate: "Sales tax (7% Denver County) $1,770",
+      wrapped: "Denver\nCounty sales tax $1,770",
+    };
+    quote.source = quote.source.replace("Sales tax $1,770", charges[charge]);
   } else {
     quote.charges.splice(1, 1);
     quote.claimed_otd = "28730";
@@ -350,14 +355,17 @@ export async function restoredTax(
   const thread = plan.shopping.threads[0];
   thread.messages = [{ ...thread.messages[1], body: quote.source }];
   quote.source = approvedText(thread.messages[0]);
-  plan.shopping.zip = kind === "different" ? "85004" : charge ? "75201" : "97205";
+  const county = charge === "county" || charge === "countyRate" || charge === "wrapped";
+  plan.shopping.zip = county ? kind === "different" ? "80903" : "80202"
+    : kind === "different" ? "85004" : charge ? "75201" : "97205";
   // Keep the independent comparison car registered in the buyer’s area.
   const east = plan.listings[1].offer.quote;
   east.source = east.source.replace("85004", plan.shopping.zip);
   // A free-form location and a previous approval do not establish a match.
-  plan.location = charge ? "Dallas, TX 75201" : "Portland, OR 97205";
+  plan.location = county ? "Denver, CO 80202" : charge ? "Dallas, TX 75201" : "Portland, OR 97205";
   let blocked = false;
-  if (kind === "unavailable") await page.route(/\/assets\/registration-[\w-]+\.js$/, (route) => {
+  const lookup = county ? /\/assets\/registrationCounties-[\w-]+\.js$/ : /\/assets\/registration-[\w-]+\.js$/;
+  if (kind === "unavailable") await page.route(lookup, (route) => {
     blocked = true;
     return route.abort();
   });
@@ -368,7 +376,7 @@ export async function restoredTax(
   if (kind === "omit") await modal.getByRole("checkbox", { name: /Include shopping inbox/ }).uncheck();
   await modal.getByRole("button", { name: "Restore a copy" }).click();
   const west = page.getByRole("button", { name: /^Review West/ });
-  const lost = charge === "itemized" && kind === "omit";
+  const lost = (charge === "itemized" || charge === "countyRate" || charge === "wrapped") && kind === "omit";
   if (lost) {
     await expect(west).toContainText("New quote needed");
     await expect(page.getByRole("region", { name: "Missing registration evidence" })).toContainText("registration address");

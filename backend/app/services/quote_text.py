@@ -31,6 +31,7 @@ from app.services.quote_excerpts import excerpt_at
 from app.services.quote_fee_fields import FeeItem, fee_items
 from app.services.quote_fragments import split_amounts
 from app.services.quote_labels import Label, label_amount, listed_role
+from app.services.quote_places import NamedTax, named_taxes
 from app.services.quote_tax import rate_without_charge, tax_calculations
 from app.services.quote_terms import FinePrint, fine_print
 from app.services.vehicle_reference import VehicleReferences, find_references
@@ -134,6 +135,7 @@ class SourceFacts:
     components: list[Component] = field(default_factory=list)
     payments: list[Payment] = field(default_factory=list)
     fee_items: dict[int, FeeItem] = field(default_factory=dict)
+    places: dict[int, NamedTax] = field(default_factory=dict)
     too_long: bool = False
 
     def record(
@@ -192,12 +194,16 @@ def scan_source(text: str) -> SourceFacts:
     references, discounts = reference_rows(text)
     summaries = [row for row in references if row.kind != "list"]
     pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
+    places = named_taxes(text)
     facts = SourceFacts(
+        places=places,
         fine_print=fine_print(text, pretax=pretax),
         summaries=summaries,
         discounts=discounts,
         identity=find_references(text),
-        fee_items=fee_items(text),
+        fee_items=fee_items(
+            text, {pos for pos, place in places.items() if place.complete}
+        ),
     )
     excluded, split = split_amounts(text)
     excluded.update(non_price_positions(text))
@@ -290,6 +296,21 @@ def scan_source(text: str) -> SourceFacts:
             column_dash=token.start() in separators,
             addend=term.name if term else None,
         )
+        place = places.get(token.start())
+        if (
+            place
+            and place.complete
+            and (
+                label.group == "unlabeled"
+                or label.group == "government"
+                and label.name.casefold() in {"tax", "sales tax"}
+                and not label.included
+                and not label.conflicting
+            )
+        ):
+            label = Label(
+                "government", "Sales tax", place.start, place.end, "government"
+            )
         # An explicit item beneath a form heading can supply a missing
         # fee label. Retain any existing role, exclusion or other warning.
         item = facts.fee_items.get(token.start())

@@ -26,12 +26,15 @@ export async function checkOffers(
   offers: ReviewOffer[], zip?: string, signal?: AbortSignal, budget: string | null = null, conflicts: string[] = [],
 ) {
   let state: string | undefined;
+  let places: import("./registration").TaxPlaceMatch[] | undefined;
   if (zip && offers.some((offer) => offer.quote)) {
-    // Missing assets can only remove support for a state-specific claim.
+    // A missing lookup leaves the area unconfirmed.
     const areas = await import("./registration").catch(() => undefined);
     state = areas?.taxArea(zip, offers);
+    places = await areas?.taxPlaces(zip, offers);
   }
   const body = { offers, budget, possible_revisions: conflicts.length ? conflicts : undefined,
-    require_source: zip ? true : undefined, registration_state: state };
+    require_source: zip ? true : undefined, registration_state: state,
+    tax_place_matches: places?.length ? places : undefined };
   return readReport(await request("/buyer/compare", body, signal), offers, budget, conflicts, !!zip);
 }

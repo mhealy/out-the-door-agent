@@ -453,6 +453,7 @@ def _check(
     *,
     require_source: bool,
     registration_state: str | None,
+    place_starts: set[int],
     linked: Issue | None = None,
 ) -> CheckedOffer:
     quote = offer.quote
@@ -578,7 +579,11 @@ def _check(
             "Please itemize all dealer and documentation fees, even if the amount is zero.",
         )
     registration = registration_tax(
-        quote.source, registration_state, source, require_source=require_source
+        quote.source,
+        registration_state,
+        source,
+        require_source=require_source,
+        place_starts=place_starts,
     )
     if registration.question:
         issues.append(registration.question)
@@ -947,6 +952,10 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
     rows: list[CheckedOffer] = []
     first_seen: dict[str, str] = {}
     conflicts = set(request.possible_revisions)
+    places: dict[tuple[str, bool], set[int]] = {}
+    if request.require_source:
+        for proof in request.tax_place_matches:
+            places.setdefault((proof.id, proof.dealer), set()).add(proof.start)
     options: list[
         tuple[Offer, CheckedOffer, CheckedOffer, SourceFacts, SourceFacts]
     ] = []
@@ -960,6 +969,7 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
                 today,
                 source,
                 linked=linked,
+                place_starts=places.get((item.id, False), set()),
                 require_source=request.require_source,
                 registration_state=request.registration_state,
             )
@@ -979,6 +989,7 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
                 None,
                 today,
                 second,
+                place_starts=places.get((item.id, True), set()),
                 require_source=request.require_source,
                 registration_state=request.registration_state,
             )

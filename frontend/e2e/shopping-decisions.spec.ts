@@ -1796,19 +1796,24 @@ test("a dealer time restriction needs explicit review, survives a price decision
   await expect(page.getByRole("button", { name: "Review contact limit" })).toHaveCount(0);
 });
 
-for (const [zip, matches] of [["85004", false], ["97205", true], ["02861", false]] as const) {
-  test("state-specific tax evidence uses registration area " + zip + " through a buyer correction", async ({ page }) => {
+for (const [zip, matches, local] of [
+  ["85004", false], ["97205", true], ["02861", false],
+  ["80202", true, true], ["80903", false, true], ["80123", false, true],
+] as const) {
+  test((local ? "local" : "state-specific") + " tax evidence uses registration area " + zip + " through a buyer correction", async ({ page }) => {
     const requests: Record<string, unknown>[] = [];
     page.on("request", (r) => {
       if (r.url().endsWith("/buyer/compare") && r.postData()?.includes("QT-17")) requests.push(r.postDataJSON());
     });
     await start(page, zip);
     await add(page, "West", "2027 Alder Cove", "QT-17");
-    const claim = zip === "02861" ? "No sales tax is due in Rhode Island." :
+    const total = local ? "$30,500" : "$28,730";
+    const claim = local ? "Sales tax for Denver comes to $1,770.00" :
+      zip === "02861" ? "No sales tax is due in Rhode Island." :
       matches ? "There is no sales tax in Oregon." : "No sales tax is due in Oregon.";
     await paste(page, [
       "Stock QT-17", "Selling price $28,320", "Doc fee $225", "Title and registration $185",
-      "Out the door $28,730", "No required add-ons. No dealer financing or trade-in required.", claim,
+      "Out the door " + total, "No required add-ons. No dealer financing or trade-in required.", claim,
     ].join("\n"));
     const panel = dialog(page);
     const focus = page.locator(".mail-focus");
@@ -1822,7 +1827,7 @@ for (const [zip, matches] of [["85004", false], ["97205", true], ["02861", false
       await expect(focus).toContainText("Registration ZIP " + zip);
       await expect(focus.locator("blockquote").first()).toContainText(claim);
       await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
-      await expect(summary).not.toContainText("$28,730");
+      await expect(summary).not.toContainText(total);
       await click(page, "Correct figures");
     }
     await panel.getByLabel("Selling price", { exact: true }).fill("28320.00");
@@ -1830,10 +1835,10 @@ for (const [zip, matches] of [["85004", false], ["97205", true], ["02861", false
     if (matches) {
       await panel.getByRole("checkbox").check();
       await click(page, "Add to Compare");
-      await expect(summary).toContainText("$28,730");
+      await expect(summary).toContainText(total);
       await expect(page.locator(".mail-toast")).toContainText("Price saved.");
       await page.reload();
-      await expect(summary).toContainText("$28,730");
+      await expect(summary).toContainText(total);
     } else {
       await expect(panel).toContainText("registration address");
       await expect(panel.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
@@ -1842,16 +1847,24 @@ for (const [zip, matches] of [["85004", false], ["97205", true], ["02861", false
       const draft = await message(page).inputValue();
       expect(draft).toContain(zip);
       expect(draft).toMatch(/sales.*tax/i);
-      expect(draft).not.toMatch(/Rhode Island|Oregon|28,730/);
+      expect(draft).not.toMatch(/Rhode Island|Oregon|Denver|28,730|30,500/);
       await page.reload();
       await expect(focus).toContainText("Check tax for your address");
-      await expect(summary).not.toContainText("$28,730");
+      await expect(summary).not.toContainText(total);
     }
     const checks = requests.filter((r) => JSON.stringify(r).includes(claim));
     expect(checks.length).toBeGreaterThanOrEqual(3);
     for (const request of checks) {
-      expect(request.registration_state).toBe(matches ? "OR" : undefined);
-      expect(JSON.stringify(request)).not.toMatch(/85004|97205|02861|@inbox\.example|@dealer\.example/);
+      expect(request.registration_state).toBe(matches && !local ? "OR" : undefined);
+      const offers = request.offers as { id: string; quote: { source: string } }[];
+      const dealer = offers.find((offer) => offer.quote?.source.includes(claim))!;
+      const source = dealer.quote.source;
+      expect(request.tax_place_matches).toEqual(matches && local ? [{
+        id: dealer.id, dealer: false, start: Array.from(source.slice(0, source.indexOf("Denver"))).length,
+      }] : undefined);
+      // A random ID can contain the same digits. Inspect the actual fields.
+      const rest = { ...request, offers: offers.map(({ id: _, ...body }) => body), tax_place_matches: undefined };
+      expect(JSON.stringify(rest)).not.toMatch(/85004|97205|02861|80202|80903|80123|@inbox\.example|@dealer\.example/);
     }
   });
 }

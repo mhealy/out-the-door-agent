@@ -31,7 +31,23 @@ postal codes and interstate areas cannot establish a match. Even a
 single-state area is an approximation. It cannot determine the buyer's
 residence, tax district, rate or liability.
 
-To reproduce the table, use the project root and a scratch Python environment
+A second browser table, `registrationCounties.json`, loads on demand for
+local tax statements. It holds just the public labels and ZIP-area lookups.
+A zero means no match. Nonzero entries are one-based indices into `names`.
+The corresponding server and standalone reader table
+`registration_counties.json` has the names and unresolved names only.
+
+For all 33,791 areas, count distinct county codes before filtering. Among
+the 23,605 areas associated with one county or equivalent, 23,128 have a
+county or parish label. An area also has to lie within one state. A name
+can support a charge only when it identifies one county or parish code in
+the entire source, even with the suffix removed. For instance, a ZIP in
+Rutherford County could belong to Tennessee or North Carolina. The two
+checks leave 11,160 areas and 1,250 names. The reader can recognize and
+hold a charge with another county name. It cannot verify a city, residence,
+rate or correct legal liability from a match.
+
+To reproduce the tables, use the project root and a scratch Python environment
 with `pyreadr==0.5.4`, pandas and pydantic. The app and CI use the generated
 file directly. Review the source coverage before changing the pinned hashes.
 
@@ -48,7 +64,10 @@ table = pyreadr.read_r(str(directory / "areas.rda"))["zcta_crosswalk"]
 columns = ["zcta", "state_usps"]
 rows = table[columns].drop_duplicates().sort_values(columns)
 rows.to_csv(directory / "areas.csv", index=False, lineterminator="\n")
+columns = ["zcta", "county_name", "county_fips"]
+rows = table[columns].drop_duplicates().sort_values(columns)
+rows.to_csv(directory / "counties.csv", index=False, lineterminator="\n")
 PY
-PYTHONPATH=backend python tools/registration_areas.py "$artifacts/areas.csv"
-git diff --exit-code -- frontend/src/garage/registrationAreas.json frontend/src/garage/registrationNames.json
+PYTHONPATH=backend python tools/registration_areas.py "$artifacts/areas.csv" "$artifacts/counties.csv"
+git diff --exit-code -- frontend/src/garage/registration*.json backend/app/data/registration_counties.json
 ```

@@ -53,7 +53,9 @@ describe("different payment methods on one selected vehicle", () => {
     activeOption(row)!.quote.reviewed = true;
     const sheet = side === "dealer" ? activeOption(row)!.quote : row.offer.quote!;
     const original = sheet.source;
-    for (const label of ["Arizona sales tax", "TX tax", "New\nMexico use tax", "Virginia’s state sales tax", "DC: Tax",
+    for (const label of ["Tax for Denver County", "Sales tax (7% Denver County)", "Maricopa County sales tax",
+      "Denver\nCounty sales tax", "St. Mary\r\nParish sales tax", "Denver County\nsales tax",
+      "Arizona sales tax", "TX tax", "New\nMexico use tax", "Virginia’s state sales tax", "DC: Tax",
       "Buyer address: Austin, TX\nSales tax", "Dealer address: Austin, TX Sales tax", "For registration in Texas\nSales tax"]) {
       sheet.source = original + "\n" + label + ": $1,770.\nTitle $50";
       for (const archive of [true, false]) {
@@ -68,7 +70,8 @@ describe("different payment methods on one selected vehicle", () => {
         expect(sheet.reviewed).toBe(true);
       }
     }
-    for (const line of ["West Texas Motors.\nSales tax $1,770", "Sales tax in writing $1,770",
+    for (const line of ["County sales tax $1,770", "$125 county tax", "Denver County Motors.\nSales tax $1,770",
+      "West Texas Motors.\nSales tax $1,770", "Sales tax in writing $1,770",
       "Dealer address: Austin, TX\nSales tax $1,770.", "Our location: New Braunfels, Texas\r\nSales tax: $1,770.",
       "No trade or sales tax $1,770", "Texas has no sales tax.", "Texas sales tax $0.", "Tax $1770", "No sales tax is due in Oregon."]) {
       sheet.source = original + "\n" + line;

@@ -61,6 +61,8 @@ SOURCES = (
     "app/services/quote_headlines.py",
     "app/services/quote_labels.py",
     "app/services/quote_tax.py",
+    "app/services/quote_places.py",
+    "app/data/registration_counties.json",
     "app/services/registration_tax.py",
     "app/services/quote_products.py",
     "app/services/quote_text.py",

@@ -44,9 +44,9 @@ export function differentArea(car: Listing, zip?: string) {
 
 export const areaWarning = "The written terms mention a different ZIP. Get a new itemized total for your registration ZIP before comparing.";
 
-// The one exception for a positive state charge on a standalone sheet
-// (registration_tax.py) must not start applying when the buyer omits
-// their inbox. A copy can retain the hold without retaining the ZIP.
+// The exception for standalone itemized charges in registration_tax.py
+// must not start applying when the buyer omits their inbox. A copy
+// can retain the hold without retaining the ZIP.
 const taxLabel = "(?:['’‘]s|:|\\s+[-–—]|\\s+\\(state\\))?\\s+(?:no\\s+)?" +
   "(?:tavt|(?:(?:state|local)\\s+)?(?:(?:sales\\s+(?:and|&)\\s+use|sales|use)\\s+)?tax(?:es)?|" +
   "(?:(?:motor\\s+)?vehicle|registration|government|auto\\s+sales|highway\\s+use|" +
@@ -68,8 +68,16 @@ function sellerLine(source: string, start: number, area: string) {
   return !!city && !/\b(?:tax|rate|registration|buyer|title|fees?|price|customer|for|in|use)\b/i.test(city[1]);
 }
 
-export function itemizedStateTax(source?: string) {
+// Full county labels can be used on standalone worksheets. Keep the
+// restriction when a shopping copy loses the inbox and registration ZIP.
+const afterTaxLabel = /\btax\s+(?:for\s+|\(\s*\d{1,2}(?:\.\d{1,5})?\s*%,?\s+)[\p{L}.'’‘‐‑–—−\s-]{1,154}\b(?:county|cty|parish)\b/iu;
+// A name can wrap above its suffix. A generic "your county tax" or
+// "County tax" on a new line after a sentence is not a named area.
+const beforeTaxLabel = /\b(?!(?:a|an|the|our|your|local|and|additional|required|includes?)\b)[\p{L}'’‘‐‑–—−-]+\s+(?:county|cty|parish)\s+(?:(?:sales|use)\s+)?tax\b/iu;
+
+export function itemizedAreaTax(source?: string) {
   if (!source || !/tax|tavt/i.test(source)) return false;
+  if (beforeTaxLabel.test(source) || afterTaxLabel.test(source)) return true;
   for (const hit of source.matchAll(taxedIn)) {
     const [, area, amount] = hit;
     if ((area.length > 2 || Object.hasOwn(states, area)) && /[1-9]/.test(amount) &&
@@ -78,12 +86,12 @@ export function itemizedStateTax(source?: string) {
   return false;
 }
 
-export function includesStateTax(car: Listing) {
-  return itemizedStateTax(car.offer.quote?.source) || itemizedStateTax(car.dealerOption?.quote.source);
+export function includesAreaTax(car: Listing) {
+  return itemizedAreaTax(car.offer.quote?.source) || itemizedAreaTax(car.dealerOption?.quote.source);
 }
 
 export function missingTerms(car: Listing) {
-  return includesStateTax(car)
-    ? "We can’t verify the state tax for your registration address."
+  return includesAreaTax(car)
+    ? "We can’t verify the tax for your registration address."
     : "A dealer update is missing.";
 }

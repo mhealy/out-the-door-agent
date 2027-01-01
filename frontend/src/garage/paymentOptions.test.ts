@@ -362,6 +362,8 @@ it("keeps the outside price on hold across filing, editing or replacing a loan t
   old.dealerOption!.quote.source += "\nIt sold last night.";
   const edits = [
     fileDealerOption(start, "car"),
+    withMessage(start, updateListing(old, { ...old, offer: { ...old.offer,
+      quote: { ...old.offer.quote!, source: "Hello!\n" + old.offer.quote!.source } } })),
     withMessage(start, updateListing(old, { ...old, color: "Black" })),
     withMessage(start, updateListing(old, { ...old, offer: { ...old.offer,
       quote: { ...old.offer.quote!, expires_on: "2031-01-01" } } })),

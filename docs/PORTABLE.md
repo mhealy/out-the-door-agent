@@ -80,6 +80,13 @@ worksheet in an older file. You can undo edits before restoring.
 The original file is unchanged. Check the remaining text, including
 earlier quotes and messages, for personal details before sharing a copy.
 
+If an update is missing, use **Add current quote** with a new written
+price for the same car. Removing the subject or adding a greeting to
+an earlier worksheet cannot renew it. If the price is unchanged, ask
+the dealer to reaffirm the cash price on the out-the-door line and
+include the stock number or VIN. Check the date and conditions yourself.
+A pasted quote cannot prove when the dealer sent it.
+
 ## Build and verify
 
 Use the Python and frontend dependencies from the [host setup](../README.md#develop-on-the-host).

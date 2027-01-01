@@ -126,7 +126,15 @@ export async function restoredConfirmation(page: Page, offline: boolean, changed
   }
 }
 
-export async function omittedPrice(page: Page, version: number | "answer" | "terms", offline: boolean) {
+function subjectPrice() {
+  const backup = JSON.parse(revisedPrice(10));
+  const previous = backup.plan.shopping.threads[0].messages[1];
+  previous.subject = "Requested worksheet for QT-17";
+  backup.plan.listings[0].offer.quote.source = approvedText(previous);
+  return JSON.stringify(backup);
+}
+
+export async function omittedPrice(page: Page, version: number | "answer" | "terms" | "subject" | "renewed", offline: boolean) {
   const modal = page.getByRole("dialog").last();
   const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
   const offer = (name: string) => page.getByRole("button", { name: new RegExp("^Review " + name) });
@@ -150,7 +158,9 @@ export async function omittedPrice(page: Page, version: number | "answer" | "ter
     await expect(modal).not.toContainText(/31,500|Private revision|Review and confirm|Draft message|Dealer visit sheet/);
     await modal.getByRole("button", { name: "Close", exact: true }).click();
   }
-  await restore(typeof version === "string" ? confirmedPrice(version) : revisedPrice(version), true);
+  const original = version === "subject" || version === "renewed" ? subjectPrice()
+    : typeof version === "string" ? confirmedPrice(version) : revisedPrice(version);
+  await restore(original, true);
   if (!offline) {
     await page.reload();
     await expect(west).toContainText("New quote needed");
@@ -177,19 +187,25 @@ export async function omittedPrice(page: Page, version: number | "answer" | "ter
   await page.getByRole("region", { name: "Missing dealer update" }).getByRole("button", { name: "Add current quote" }).click();
   const text = modal.getByRole("textbox", { name: "Dealer text", exact: true });
   await expect(text).toBeEmpty();
-  for (const amount of typeof version === "string" ? [31500] : [30500, 31500]) {
-    await text.fill(dealerText("QT-17", amount));
+  const old = dealerText("QT-17", 30500);
+  const reused = version === "subject" ? [old, "Hello!\n" + old + "\nThanks, Sam"] :
+    typeof version === "number" ? [old] : [];
+  const current = version === "renewed" ? old.replace("Out the door", "We confirm the cash out-the-door price is")
+    : dealerText("QT-17", 31500);
+  for (const worksheet of [...reused, current]) {
+    await text.fill(worksheet);
     await button("Find figures").click();
     await button("Use these figures").click();
     await expect(button("Save revision")).toBeDisabled();
     await modal.getByRole("checkbox", { name: /after the missing update/ }).check();
     await button("Save revision").click();
-    if (amount === 30500) await expect(modal.getByRole("alert")).toContainText("new written quote");
+    if (worksheet !== current) await expect(modal.getByRole("alert")).toContainText("new written quote");
   }
   await expect(modal).toHaveCount(0);
-  await expect(difference).toContainText("$500 less at East");
+  const gap = version === "renewed" ? "$500 less at West" : "$500 less at East";
+  await expect(difference).toContainText(gap);
   if (!offline) await page.reload();
-  await expect(difference).toContainText("$500 less at East");
+  await expect(difference).toContainText(gap);
   await expect(page.getByRole("region", { name: "Missing dealer update" })).toHaveCount(0);
 }
 

@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { openDB } from "idb";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { pasteMail } from "../shopping/email";
 import { sendBlock, addContact, beginShopping, capture, holdPrice, markWithdrawn } from "../shopping/workflow";
 import { archiveOffer, removeOffer, restoreOffer } from "./archive";
@@ -199,4 +199,68 @@ it("leaves older dealer financing prices as evidence without offering a relink",
   expect(activeOption(accepted.listings[0])).toBeUndefined();
   expect(() => recheckOption(accepted, "West")).toThrow();
   expect(backup(accepted)).toContain("29800");
+});
+
+describe("a repeated price after losing a dealer update", () => {
+  const body = "Stock QT-17. Registration ZIP 85004.\nSelling price $28,320\nDoc fee $225\nSales tax $1,770\nTitle $185\nOut the door $30,500";
+  function held(source = "Requested quote for QT-17\n\n" + body) {
+    const current = purchase();
+    current.listings[0].offer.quote!.source = source;
+    return copy(restoreSelection(capture(current, [revision()]).plan, omit));
+  }
+  function apply(text: string, plan = held(), total = "30500") {
+    const update = car("West", "QT-17", total);
+    update.offer.quote!.source = text;
+    return keepRevision(plan, "West", update, true);
+  }
+
+  it.each([
+    body, "Good morning!\n" + body, body + "\nThanks, Sam", "Fwd: Price for QT-17\n\n" + body,
+    "New quote\n\n" + body, body.replace("Out the door", "OTD").replace("30,500", "30500.00"),
+    body.replace("QT-17.", "QT-17. Hi!"), body.replace("Doc fee", "Documentation charge"),
+    "Stock QT-17. OTD $30500.", "Stock QT-17. OTD $30500.\nAvailable today.",
+    "Stock QT-17. OTD $30500.\nYou received a new email.",
+    "Stock QT-17. Not confirmed OTD $30500.", "Stock QT-17. Can you confirm OTD $30500?",
+    "Stock QT-17. Confirm OTD $30500.", "Stock QT-17. Reconfirm the cash OTD $30500.",
+    "Stock QT-17. Confirmed OTD $30500?", "Stock QT-17. Subject to approval. New quote: OTD $30500?",
+    "Stock QT-17. OTD $30,500 is not confirmed.", "Stock QT-17. OTD $30,500.\nConfirmed appointment for tomorrow.",
+    "Stock QT-17. OTD $30,500.\nYour email address is confirmed.",
+  ])("keeps the missing price on hold for a reused worksheet %s", (text) => {
+    expect(() => apply(text)).toThrow(/new written quote/);
+  });
+
+  it.each([
+    "We confirm the cash out-the-door price is $30,500.", "Our current cash OTD is $30500.",
+    "Confirmed OTD $30,500.00.", "The cash OTD $30,500 still stands.",
+    "OTD $30,500 is still valid.", "The updated out the door total is $30,500.",
+  ])("allows a reviewed written reaffirmation for this car %s", (text) => {
+    const actual = body.replace("Out the door $30,500", text);
+    const current = copy(apply(actual));
+    expect(reviewed(current)).toEqual(["West", "East"]);
+    expect(current.listings[0].offer.quote!.source).toBe(actual);
+    expect(() => apply("Hello!\n" + actual, held("Last week\n\n" + actual))).toThrow(/new written quote/);
+    expect(() => apply(actual.replace("QT-17", "QT-18"))).toThrow(/new written quote/);
+  });
+
+  it("does not treat an earlier subject line as a newly confirmed amount", () => {
+    const old = held("Re: Confirmed OTD $30,500.\n\n" + body);
+    expect(() => apply("Stock QT-17. Confirmed OTD $30,500.", old)).toThrow(/new written quote/);
+    expect(() => apply("Stock QT-17. Confirmed OTD $30,500.", held("Not confirmed OTD $30,500.\n" + body)))
+      .toThrow(/new written quote/);
+  });
+
+  it("checks the amount in the original text even after the saved figure was changed", () => {
+    const plan = held();
+    plan.listings[0].offer.quote!.claimed_otd = "29800";
+    expect(() => apply("Thanks!\n" + body, copy(plan))).toThrow(/new written quote/);
+  });
+
+  it("checks prior quotes, protects the older amount but permits a new total even by one cent", () => {
+    const earlier = car("West", "QT-17", "28500");
+    earlier.offer.quote!.source = "Yesterday\n\nStock QT-17. OTD $28,500.";
+    const plan = fileEarlierQuote(held(), "West", earlier);
+    expect(() => apply("Stock QT-17. OTD $28500.", plan, "28500")).toThrow(/new written quote/);
+    const result = apply(body.replace("30,500", "30,500.01"), plan, "30500.01");
+    expect(reviewed(result)).toEqual(["West", "East"]);
+  });
 });

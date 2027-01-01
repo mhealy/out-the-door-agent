@@ -3,6 +3,16 @@ import { losePair, lostPair } from "./lostPair";
 import { loanExamples, restoredPair } from "./pairedPrice";
 import { mismatchedVehicle, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoreStopped } from "./restoredPrice";
 
+test("omitted revision allows a newly confirmed cash total for this stock", async ({ page }) => {
+  await page.goto("/");
+  await omittedPrice(page, "renewed", false);
+});
+
+test("omitted revision blocks the same old email without its subject", async ({ page }) => {
+  await page.goto("/");
+  await omittedPrice(page, "subject", false);
+});
+
 for (const version of [10, 11]) test("omitted v" + version + " revision requires fresh terms across two restores", async ({ page }) => {
   await page.goto("/");
   await omittedPrice(page, version, false);

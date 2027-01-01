@@ -701,6 +701,18 @@ for (const version of [10, 11]) test("a connected v" + version + " backup keeps 
   await verify();
 });
 
+test("omitted revision allows a newly confirmed cash total for this stock", async ({ page }) => {
+  const verify = await openFile(page);
+  await omittedPrice(page, "renewed", true);
+  await verify();
+});
+
+test("omitted revision blocks the same old email without its subject", async ({ page }) => {
+  const verify = await openFile(page);
+  await omittedPrice(page, "subject", true);
+  await verify();
+});
+
 for (const version of [10, 11]) test("omitted v" + version + " revision cannot win offline", async ({ page }) => {
   const verify = await openFile(page);
   await omittedPrice(page, version, true);

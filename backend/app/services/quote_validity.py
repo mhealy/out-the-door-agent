@@ -11,9 +11,10 @@ _DAY = (
     r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-/]\d{1,2}[-/](?:\d{4}|\d{2})|"
     r"[a-z]{3,9}\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}"
 )
+_UNTIL = r"(?:until|'?till?)"
 _WINDOW = re.compile(
     rf"\b(?:valid|effective|good|(?:offer|quote|price|sale) runs) (?:from )?"
-    rf"(?P<first>{_DAY}|\d{{1,2}}/\d{{1,2}}) *(?:-|to\b|through\b|thru\b|until\b)",
+    rf"(?P<first>{_DAY}|\d{{1,2}}/\d{{1,2}}) *(?:-|to\b|through\b|thru\b|{_UNTIL}\b)",
     re.IGNORECASE,
 )
 _ONE_DAY = re.compile(rf"\b({_DAY}) only\b", re.IGNORECASE)
@@ -44,7 +45,7 @@ _DEADLINE = re.compile(
     rf"(?:{_OFFER}|contract) had to be signed|"
     r"(?:delivery|purchase|contract) must (?:occur|be taken|be completed|be signed)) "
     r"(?:by|before|no later than|on or before)|"
-    r"valid to|(?:valid|good|guaranteed|available) (?:only )?(?:until|till|through|thru)|"
+    rf"valid to|(?:valid|good|guaranteed|available) (?:only )?(?:{_UNTIL}|through|thru)|"
     r"(?:valid|good|guaranteed) (?:only )?(?:today|tonight|by (?:eod|tonight|today|close of business)|"
     r"for (?:the next )?(?:\d+|one|two|three|today|tonight))|(?:today|tonight) only)\b",
     re.IGNORECASE,
@@ -52,7 +53,7 @@ _DEADLINE = re.compile(
 # Dealers often put a cutoff by itself after the total. Require both a
 # time expression and a price context so "finance through ...", dealer
 # hours and product expiration dates do not create a price condition.
-_SHORT_END = re.compile(r"\b(?:only )?(?:until|till|through|thru)\b", re.IGNORECASE)
+_SHORT_END = re.compile(rf"(?<!\w)(?:only )?(?:{_UNTIL}|through|thru)\b", re.IGNORECASE)
 _END_CONTEXT = re.compile(
     rf"\b(?:{_OFFER}|(?:this|that|the|these|those) (?:figures?|numbers?))(?: (?:is )?(?:held|honou?red|locked(?: in)?|firm))? *$|"
     r"\$\s*\d[\d,]*(?:\.\d\d)? *(?:otd|out the door)? *$|"
@@ -70,17 +71,8 @@ _RELATIVE = re.compile(
 # Keep the clock attached to the date in the same price clause. Never
 # borrow hours from a different sentence or infer a dealer time zone.
 _CLOCK = (
-    r"(?:noon|midnight|close(?: of business)?|eod|"
+    r"(?:noon|midnight|close(?: of business)?|end of (?:the )?day|eod|"
     r"\d{1,2}(?::\d\d)? ?[ap]\.?m\.?|\d{1,2}:\d\d)"
-)
-_ZONE = rf"(?:(?!(?:{_WEEKDAY}|on|by)\b)[a-z]{{2,4}}|(?:eastern|central|mountain|pacific)(?: (?:standard|daylight))? time)"
-_WHEN = (
-    rf"\s*(?P<time>(?:at )?{_CLOCK}(?: {_ZONE})? )?"
-    r"(?:(?:on or before\b|on\b|by\b|is\b|as of\b|[:=-])\s*)?"
-)
-_CALENDAR = re.compile(
-    rf"{_WHEN}(?:(?P<weekday>(?a:{_WEEKDAY}))\.?,? )?(?P<day>{_DAY})\b",
-    re.IGNORECASE,
 )
 _MONTHS = (
     "jan",
@@ -95,6 +87,20 @@ _MONTHS = (
     "oct",
     "nov",
     "dec",
+)
+# Keep short month names and weekdays for the date immediately after a
+# clock. Treating "Jan" as a zone would let a later buyer date override it.
+_ZONE = (
+    rf"(?:(?!(?:{_WEEKDAY}|{'|'.join(_MONTHS)}|sept|on|by)\b)[a-z]{{2,4}}|"
+    r"(?:eastern|central|mountain|pacific)(?: (?:standard|daylight))? time)"
+)
+_WHEN = (
+    rf"\s*(?P<time>(?:at )?{_CLOCK}(?: {_ZONE})? )?"
+    r"(?:(?:on or before\b|on\b|by\b|is\b|as of\b|[:=-])\s*)?"
+)
+_CALENDAR = re.compile(
+    rf"{_WHEN}(?:(?P<weekday>(?a:{_WEEKDAY}))\.?,? )?(?P<day>{_DAY})\b",
+    re.IGNORECASE,
 )
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _SHORT_DAY = (
@@ -111,7 +117,7 @@ _CLOCK_AFTER = re.compile(
 # A clock without a calendar day can belong to a relative cue ("today
 # until 5pm") or stand alone ("until noon"). Keep the cutoff at review.
 _UNDATED_TIME = re.compile(
-    rf"\s+(?:(?:today|tonight|tomorrow) )?(?:(?:until|till|by|at) )?{_CLOCK}\b",
+    rf"\s+(?:(?:today|tonight|tomorrow) )?(?:(?:{_UNTIL}|by|at) )?{_CLOCK}\b",
     re.IGNORECASE,
 )
 _PRODUCT_DATE = re.compile(
@@ -282,7 +288,9 @@ def price_window(source: DealerText) -> PriceWindow:
             continue
         day, excerpt = _day(dates[1]), source.excerpt(dates)
         if not re.search(
-            r"\b(?:through|thru|until|by|before|to|expires?) *$", prefix, re.IGNORECASE
+            rf"(?<!\w)(?:through|thru|{_UNTIL}|by|before|to|expires?) *$",
+            prefix,
+            re.IGNORECASE,
         ):
             window.begins(day, excerpt)
         window.ends(day, excerpt)

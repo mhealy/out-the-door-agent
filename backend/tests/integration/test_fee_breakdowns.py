@@ -24,6 +24,8 @@ MANUAL = TEXT.replace(DOC, "Doc fee $205\nElectronic filing fee $20").replace(
 
 def review(text: str, typed: bool = False, edit=None):
     quote = read_local(MANUAL if typed else text).quote
+    if typed and "tire" in text:
+        quote.charges[1].name = "Tire and battery fee"
     quote.source = text
     quote.reviewed = True
     if edit:
@@ -43,6 +45,27 @@ def review(text: str, typed: bool = False, edit=None):
     [
         SPLIT,
         SPLIT.upper(),
+        SPLIT.replace(DEALER, "Dealer fees: 205 doc + 20.00 e-file"),
+        SPLIT.replace(DEALER, "Dealer fees: $205 doc fee + $20 electronic filing fee"),
+        SPLIT.replace(DEALER, "Dealer fees:\n205 doc + $20 tire/battery"),
+        SPLIT.replace(DEALER, "Dealer fees: 205.00 doc + 20 e-file."),
+        SPLIT.replace(TITLE, "Title and registration: 65 title + $120 plates"),
+        SPLIT.replace(TITLE, "Title and registration:\r\n$65 title + 120 reg"),
+        SPLIT.replace(DEALER, "Dealer fees: 225.00 (205 doc and 20 tire/battery)"),
+        SPLIT.replace(DEALER, "Dealer fees: $225 (205 doc, 20 e-file)"),
+        SPLIT.replace(
+            DEALER, "Dealer fees: 225.00 (205 doc fee, 20 tire and battery fee)"
+        ),
+        SPLIT.replace(
+            TITLE, "Title and registration: 185.00 (65 title, 120 reg and plates)"
+        ),
+        SPLIT.replace(TITLE, "Title and registration: 185.00 (65 title, 120 plates)"),
+        SPLIT.replace(
+            TITLE, "Title and registration:\n$185 (65 title and 120 for registration)"
+        ),
+        SPLIT.replace(DEALER, "Dealer fees: 225.00 (205 doc + 20.00 e-file)").replace(
+            TITLE, "Title and registration: $185.00 (65 title + 120 plates)"
+        ),
         SPLIT.replace("Dealer fees", "- Dealer fees:"),
         SPLIT.replace("Dealer fees ", "Dealer fees:\n").replace(
             "registration: ", "registration:\n"
@@ -105,6 +128,21 @@ def test_exact_parts_are_each_charged_once_and_a_real_gap_is_still_visible(text)
         DEALER.replace(")", ", required package $299)"),
         DEALER.replace("documentation", "optional documentation"),
         DEALER.replace("documentation", "estimated documentation"),
+        "Dealer fees: 225.00 (205 doc and 20 tires)",
+        "Dealer fees: 225.00 (205 doc or 20 e-file)",
+        "Dealer fees: 225.00 (205 doc, -20 e-file)",
+        "Dealer fees: 225.00 (205 doc + 20 tire/battery if required)",
+        "Dealer fees: 225.01 (205 doc + 20 tire/battery)",
+        "Dealer fees: 225.00 (205 doc + 20 tire/battery + 20 plates)",
+        "Dealer fees: 225.00 (205 doc and 20 doc)",
+        "Dealer fees: 225.00 (205 battery and 20 e-file)",
+        "Dealer fees: 225.00 (205 doc and 20 protection)",
+        "Dealer fees: 225.00 (205 doc 20 e-file)",
+        "Title and registration: 185.01 (65 title, 120 plates)",
+        "Title and registration: 185.00 (65 title + 120 plates waived)",
+        "Title and registration: 185.00 (65 title and 120 dealer plates)",
+        "Title and registration: 185.00 (65 title and 120 plates) plus license $90",
+        "Title and registration: 185.00 (65 title, 120 plates, dealer incentive)",
         TITLE.replace("$185.00", "$185.01"),
         TITLE.replace("$65.00", "$64.99"),
         TITLE.replace("registration and plates", "sales tax"),
@@ -219,6 +257,10 @@ def test_an_independent_disclosed_charge_is_still_included():
         DEALER.replace("Dealer fees", "Dealer charges"),
         DEALER.replace("(", " = ")[:-1],
         TITLE.replace("$185.00", "185"),
+        "Title and registration: 185 (65 title, 120 plates)",
+        "Title and registration: 185.00 (00065 title, 120 plates)",
+        "Dealer fees: 225.00 (205 doc, 020 e-file)",
+        "Dealer fees: $2,045 (2025 doc and 20 e-file)",
         TITLE.replace("(", " - ")[:-1],
         TITLE.replace(" and ", " / "),
         TITLE + " - subject to approval",
@@ -244,4 +286,78 @@ def test_incomplete_or_unfamiliar_grouping_cannot_provoke_a_dollar_challenge(sus
 )
 def test_a_note_without_any_itemized_costs_is_not_a_second_fee(note):
     row = review(TEXT.replace(DOC, note))
+    assert row.rank == 1 and row.difference == 0
+
+
+@pytest.mark.parametrize(
+    "fee",
+    [
+        "205 doc + 20 e-file",
+        "205 doc + 20.00 loan fee",
+        "$205 doc + $20 doc",
+        "205 doc + 20.00 e-file, if required",
+        "205 doc + 20.00 e-file waived",
+        "205 doc + 20.00 e-file or $20 registration",
+        "205 doc + -20.00 filing fee",
+        "205 doc + 20.00 e-file +",
+        "205 doc + 20.00 e-file + 55 tire/battery",
+        "205 doc + 20.00 e-file for members",
+        "205 doc + 20.000 e-file",
+        "205 doc + 20.00% e-file",
+        "205 doc + 2027 plates",
+        "205 doc + 20.00 e-file for stock QT-17",
+        "205 doc + $20 delivery",
+        "225 doc + tax",
+    ],
+)
+def test_an_unexplained_operand_prevents_both_a_price_and_a_false_gap(fee):
+    for join in (" ", "\n"):
+        text = SPLIT.replace(DEALER, "Dealer fees:" + join + fee)
+        for typed in (False, True):
+            result = review(text, typed)
+            assert result.rank is result.budget_remaining is result.difference is None
+            assert any(i.code == "unpriced_line" for i in result.issues), result.issues
+
+
+@pytest.mark.parametrize(
+    "fee",
+    [
+        "225.00 (205 doc + 20 tire/battery)",
+        "225.00 (205 doc and 20 e-file)",
+        "205 doc + 20.00 e-file",
+    ],
+)
+def test_fee_roles_cannot_be_swapped_during_review(fee):
+    text = SPLIT.replace(DEALER, "Dealer fees: " + fee)
+    for typed in (False, True):
+        result = review(text, typed, lambda q: setattr(q.charges[1], "name", "Doc fee"))
+        assert result.rank is result.calculated_total is None
+        assert any(i.code == "charge_label" for i in result.issues)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_a_dropped_part_of_a_printed_sum_stays_unresolved(index):
+    text = SPLIT.replace(DEALER, "Dealer fees: 205 doc + 20.00 e-file")
+    for typed in (False, True):
+        result = review(text, typed, lambda q: q.charges.pop(index))
+        assert result.rank is result.calculated_total is None
+        assert any(i.code == "unpriced_line" for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    ("heading", "answer", "labels"),
+    [
+        ("Dealer fees", "205 doc + 20.00 e-file", ("doc", "e-file")),
+        ("Dealer fees", "$20 tire/battery + $205 doc", ("tire/battery", "doc")),
+        ("Title and registration", "65 title + $120 plates", ("title", "plates")),
+        ("Title and registration", "$120 reg + $65 title", ("reg", "title")),
+    ],
+)
+def test_reversing_a_printed_pair_preserves_the_exact_labels(heading, answer, labels):
+    dealer = heading == "Dealer fees"
+    text = SPLIT.replace(DEALER if dealer else TITLE, heading + ": " + answer)
+    charges = read_local(text).quote.charges
+    pair = charges[:2] if dealer else charges[-2:]
+    assert tuple(item.name for item in pair) == labels
+    row = review(text)
     assert row.rank == 1 and row.difference == 0

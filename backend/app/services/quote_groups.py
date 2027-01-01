@@ -12,7 +12,7 @@ from app.services.quote_tax import TAX_ONLY
 from app.services.quote_text import Occurrence, SourceFacts
 
 _COMPONENT = re.compile(
-    r"((?:sales )?tax|title|registration|(?:license )?plates?|tags?|license)(?: fees?)?"
+    r"((?:sales )?tax|title|reg(?:istration)?|(?:license )?plates?|tags?|license)(?: fees?)?"
 )
 
 
@@ -43,8 +43,12 @@ def _fee_roles(name: str, kind: str) -> set[str]:
             label,
         ):
             return {"documents"}
+        if re.fullmatch(r"(?:electronic filing|e-fil(?:e|ing))(?: fee)?", label):
+            return {"filing"}
         if re.fullmatch(
-            r"(?:tire|battery|tire (?:and|&) battery)(?: recycling)? fee", label
+            r"(?:(?:tire|battery)(?: recycling)? fee|"
+            r"tire(?:/| (?:and|&) )battery(?: (?:recycling )?fee)?)",
+            label,
         ):
             return {"recycling"}
     if kind != "government":

@@ -650,6 +650,15 @@ def _priced_dealer_item(line: str) -> bool:
     )
 
 
+# A written addition in a fee field needs *both* amounts supported.
+# The form reader supplies the exact locations of a fully parsed pair.
+FEE_SUM = re.compile(
+    r"[ \t]*(?:[-•] +)?(?:(?P<dealer>dealer fees)|title (?:and|&) registration)"
+    r"[ \t]*:[ \t]*(?:\r?\n[ \t]*)?(?P<body>[^+\n]*\+.*)",
+    re.IGNORECASE,
+)
+
+
 def unpriced_rows(source: str, *, filled: set[int] | None = None) -> list[str]:
     """An isolated fee label can be the only trace of a lost invoice cell."""
     missing = []
@@ -662,6 +671,11 @@ def unpriced_rows(source: str, *, filled: set[int] | None = None) -> list[str]:
             and number < len(lines)
             and _priced_dealer_item(lines[number])
         ):
+            continue
+        if "+" in text and FEE_SUM.fullmatch(text):
+            missing.append(text)
+            if len(missing) == 3:
+                break
             continue
         if len(text) > 90 or "\n" in text:
             continue

@@ -9,7 +9,7 @@ import { budgetIsPrivate, differentTerms, quotedEstimate } from "../../e2e/finan
 import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoredZip, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
-import { ad, answeredQuestions, cash, paymentOnly, pineAlternative, pineReply, priceHeadings, splitFees } from "../../e2e/firstMessages";
+import { ad, addedFees, answeredQuestions, cash, paymentOnly, pineAlternative, pineReply, priceHeadings, splitFees } from "../../e2e/firstMessages";
 import { pricingCase } from "../../e2e/pricingCases";
 
 const quote = [
@@ -435,11 +435,18 @@ test("offline itemized fees still have to match each printed subtotal", async ({
   const verify = await openFile(page);
   const { button, field, dialog } = controls(page);
   await button("Check a quote").click();
-  await field("Dealer text").fill(splitFees);
+  for (const text of [splitFees, addedFees]) {
+    await field("Dealer text").fill(text);
+    await button("Check quote").click();
+    await expect(dialog).toContainText("Figures add up");
+    await expect(dialog).toContainText("$30,500");
+    await expect(button("Check buyer’s order")).toBeVisible();
+    await button("Back to text").click();
+  }
+  await field("Dealer text").fill(addedFees.replace("e-file", "e-file if required"));
   await button("Check quote").click();
-  await expect(dialog).toContainText("Figures add up");
-  await expect(dialog).toContainText("$30,500");
-  await expect(button("Check buyer’s order")).toBeVisible();
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await expect(dialog).not.toContainText("$30,480");
   await button("Back to text").click();
   await field("Dealer text").fill(splitFees.replace("$120.00", "$121.00"));
   await button("Check quote").click();

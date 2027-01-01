@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answeredQuestions, priceHeadings, splitFees } from "./firstMessages";
+import { addedFees, answeredQuestions, priceHeadings, splitFees } from "./firstMessages";
 import { add, cashConversation, click, dialog, message, paste, review, start } from "./shoppingInbox";
 
 const car = "2027 Mazda CX-5 Select AWD";
@@ -726,4 +726,19 @@ test("a real gap survives a fee breakdown without adding its two subtotals", asy
   expect(draft).toContain("$30,500");
   expect(draft).toContain("$31,000");
   expect(draft).not.toMatch(/\$30,910|\$410|\$90\b/);
+});
+
+test("a fee after a plus sign counts once and an unclear replacement holds the saved offer", async ({ page }) => {
+  const focus = await prepare(page, addedFees);
+  await expect(focus).toContainText("Ready for your review");
+  await expect(focus).not.toContainText(/difference|30,480/);
+  await review(page);
+  await page.reload();
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await paste(page, addedFees.replace("e-file", "e-file if required"));
+  await expect(board).toContainText("No current cash offers");
+  await expect(focus).not.toContainText(/difference|30,480|Ready for your review/);
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).not.toMatch(/difference|reconcile|30,480/);
 });

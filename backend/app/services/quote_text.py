@@ -342,9 +342,13 @@ def scan_source(text: str) -> SourceFacts:
                 or item.kind == "dealer"
                 and label.group == "dealer"
                 and label.name.casefold() == "dealer fees"
+                or item.part
+                and label.group == item.kind == "government"
+                and label.name.casefold()
+                in {"title and registration", "title & registration"}
             )
         ):
-            start = label.start if label.group == "dealer" else item.start
+            start = item.start if label.group == "unlabeled" else label.start
             label = Label(item.kind, item.name, start, item.end, item.kind)
         consumed = label.end
         group = label.group

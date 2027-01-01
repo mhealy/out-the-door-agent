@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Literal
 
 from app.domain.buyer import ChargeKind
-from app.services.quote_arithmetic import WorksheetRow
+from app.services.quote_arithmetic import FEE_SUM, WorksheetRow
 from app.services.quote_context import DOLLAR_DIGITS, DOLLAR_NUMBER, TOTAL_HEADING
 from app.services.quote_tax import TAX_RATE
 
@@ -81,32 +81,39 @@ _BREAKDOWN = re.compile(
 _POSSIBLE_ITEM = re.compile(
     rf"(?<![\w./])(?:\$[ \t]*)?{DOLLAR_NUMBER}(?![\w%/]|[.,]\d)"
 )
+# A small whole number can also be an amount directly before a named
+# component. Require the complete pair and a currency or cents anchor.
+_COMPONENT = rf"(?:{_CASH}|[1-9][0-9]{{0,2}})"
 _PART = re.compile(
-    rf"(?:(?P<before>{_CASH}) +(?:for +)?)?"
+    rf"(?:(?P<before>{_COMPONENT}) +(?:for +)?)?"
     r"(?P<name>(?P<doc>(?:doc(?:umentation)?|processing)(?: fee)?)|"
-    r"(?P<filing>(?:electronic filing|e-filing)(?: fee)?)|"
-    r"(?P<title>title(?: fee)?)|(?P<registration>registration(?: (?:and|&) plates)?|plates (?:and|&) reg))"
+    r"(?P<other>(?:electronic filing|e-fil(?:e|ing)|tire(?:/| (?:and|&) )battery)(?: fee)?)|"
+    r"(?P<title>title(?: fee)?)|(?P<registration>(?:registration|reg)(?: (?:and|&) plates)?|"
+    r"plates(?: (?:and|&) reg)?))"
     rf"(?(before)|(?: +(?:is |are )?|: *)(?P<after>{_CASH}))",
     re.IGNORECASE,
 )
-_DIVIDER = re.compile(r" *(?:, *| and +)", re.IGNORECASE)
+_DIVIDER = re.compile(r" *(?:[,+] *| and +)", re.IGNORECASE)
 
 
 def _parts(group: re.Match[str], start: int, number: int) -> dict[int, FeeItem]:
     body = group["body"].rstrip().removesuffix(".")
-    if (
-        group["open"] != "("
-        or not body.endswith(")")
-        or not re.fullmatch(_CASH, group["total"])
-        or group["label"].casefold()
-        not in {"dealer fees", "title and registration", "title & registration"}
-    ):
-        return {}
-    body = body[:-1]
+    subtotal = group.re is _BREAKDOWN
+    if subtotal:
+        if (
+            group["open"] != "("
+            or not body.endswith(")")
+            or not re.fullmatch(_CASH, group["total"])
+            or group["label"].casefold()
+            not in {"dealer fees", "title and registration", "title & registration"}
+        ):
+            return {}
+        body = body[:-1]
+    anchored = subtotal
     kind: Literal["dealer", "government"] = (
         "dealer" if group["dealer"] else "government"
     )
-    required = {"doc", "filing"} if group["dealer"] else {"title", "registration"}
+    required = {"doc", "other"} if group["dealer"] else {"title", "registration"}
     base = start + group.start("body")
     items = {}
     pos = 0
@@ -121,11 +128,12 @@ def _parts(group: re.Match[str], start: int, number: int) -> dict[int, FeeItem]:
             return {}
         required = {key for key in required if not part[key]}
         amount = "before" if part["before"] else "after"
+        anchored |= bool(re.fullmatch(_CASH, part[amount]))
         items[base + part.start(amount)] = FeeItem(
             number, kind, part["name"], base + pos, base + part.end(), part=True
         )
         pos = part.end()
-    return items if not required and pos == len(body) else {}
+    return items if anchored and not required and pos == len(body) else {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,7 +156,11 @@ class FormFields:
         if len(row) > 180 or not any(c.isdigit() for c in row):
             return
         group = _BREAKDOWN.fullmatch(row)
-        if not group or len(_POSSIBLE_ITEM.findall(group["body"])) < 2:
+        if not group:
+            if "+" in row and (addition := FEE_SUM.fullmatch(row)):
+                self.fees.update(_parts(addition, start, number))
+            return
+        if len(_POSSIBLE_ITEM.findall(group["body"])) < 2:
             return
         parts = _parts(group, start, number)
         self.fees.update(parts)
@@ -271,7 +283,9 @@ def form_fields(text: str, named_tax: set[int]) -> FormFields:
     for number, raw in enumerate(lines, 1):
         following = lines[number] if number < len(lines) else ""
         fields.index_total(raw, offset, following)
-        combined = raw.strip().casefold() in _FEES and "(" in following
+        combined = raw.strip().casefold() in _FEES and (
+            "(" in following or "+" in following
+        )
         fields.index_breakdown(
             raw + "\n" + following if combined else raw, offset, number
         )

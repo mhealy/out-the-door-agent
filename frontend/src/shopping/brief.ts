@@ -146,6 +146,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   if (vehicleConflict(current)) return { focus: "check", action: "Check the car",
     detail: "The written quote appears to describe a different car. Check the original worksheet." };
   if (differentArea(current, box.zip)) return { focus: "check", action: "Check the ZIP", detail: areaWarning };
+  if (cash.unconfirmed.has(thread.listingId)) return { focus: "check", action: "Check saved price",
+    detail: "The saved price is on hold. Get a current written offer from the dealer." };
   const timing = cash.timing.get(thread.listingId);
   if (timing) return timingLine(timing.end);
   const saved = cash.ranked.find((entry) => entry.offer.id === thread.listingId);
@@ -174,7 +176,7 @@ function label(value: string) {
 
 export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading | undefined)[], asOf?: string) {
   const box = mailbox(plan);
-  const cash: CashSummary = asOf ? summary : { best: undefined, ranked: [], gap: null, timing: new Map() };
+  const cash: CashSummary = asOf ? summary : { best: undefined, ranked: [], gap: null, timing: new Map(), unconfirmed: new Map() };
   const { best, ranked, gap } = cash;
   // The headline covers the whole garage. Match each eligible price
   // once, preserving any separate advice about contacting its dealer.

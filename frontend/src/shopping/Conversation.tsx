@@ -284,6 +284,7 @@ export function Conversation(props: Props) {
   const previous = garageQuote(plan, thread);
   const ready = !mail && (last?.decision === "applied" || !!previous);
   const saved = ready ? savedPrice(thread, props.summary) : undefined;
+  const unconfirmed = ready ? props.summary.unconfirmed.get(id) : undefined;
   const timing = ready ? props.summary.timing.get(id) : undefined;
   const needsCheck = uncheckedMail(box);
   const held = concerns(box, thread).length > 0;
@@ -318,12 +319,13 @@ export function Conversation(props: Props) {
     !awaiting(thread) && !unresolved(thread) && !thread.withdrawn && !!current;
   const fileButton = canCheckFiles && <button disabled={wait} className={mail.fileReview ? "text-btn" : "btn primary"}
     onClick={() => reviewDocuments(mail)}>{mail.fileReview ? "Recheck attachments" : "Review attachments"}</button>;
-  const question = result?.question ?? timing?.question ?? saved?.question;
+  const question = result?.question ?? unconfirmed?.question ?? timing?.question ?? saved?.question;
   const asked = !filed && !block && !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
     alreadyAsked(thread, draftFor(plan, id, question).body);
   function composeLabel() {
     if (direct && target) return thread.draft?.source === target.id ? "Review saved draft" : "Write to dealer";
     if (asked) return "Write a new question";
+    if (unconfirmed) return thread.draft ? "Review saved draft" : "Review quote request";
     if (timing) return "Review deadline question";
     if (saved?.tax) return "Review tax question";
     if (saved?.products) return "Ask about products";
@@ -468,7 +470,16 @@ export function Conversation(props: Props) {
       </section> : current && differentArea(current, box.zip) ? <section className="mail-focus stack is-held">
         <h3>Check the ZIP</h3><p>{areaWarning}</p>
       </section> : ready && props.checking ? <Pending>Rechecking your saved price…</Pending>
-      : timing ? <section className="mail-focus stack is-held">
+      : unconfirmed ? <section className="mail-focus stack is-held">
+        <h3>Check saved price</h3>
+        <p>{unconfirmed.detail}</p>
+        {unconfirmed.excerpt && <blockquote className="quote-text">{unconfirmed.excerpt}</blockquote>}
+        <p>{awaiting(thread) ? "Waiting for the dealer. The price is still on hold."
+          : "This price stays out of Compare until you have a current written offer."}</p>
+        {asked && <p>You already asked for an updated quote. Check the conversation before writing again.</p>}
+        {compose}
+        <Link className="text-btn" to={"/compare?plan=" + plan.id}>Check in Compare <ArrowRight/></Link>
+      </section> : timing ? <section className="mail-focus stack is-held">
         <h3>Confirm the deadline</h3>
         <p>{timing.detail}</p>
         {timing.excerpt && <blockquote className="quote-text">{timing.excerpt}</blockquote>}

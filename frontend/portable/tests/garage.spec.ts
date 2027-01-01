@@ -1014,7 +1014,13 @@ for (const changed of [true, false]) test("saved inline answers " + (changed ? "
 
 for (const changed of [true, false]) test("annotated price in an offline copy · " + (changed ? "final" : "selling"), async ({ page }) => {
   const verify = await openFile(page);
-  await savedInline(page, true, changed, true);
+  await savedInline(page, true, changed, "annotated");
+  await verify();
+});
+
+for (const changed of [true, false]) test("repeated fields in an offline copy · " + (changed ? "example" : "confirmed"), async ({ page }) => {
+  const verify = await openFile(page);
+  await savedInline(page, true, changed, "repeated");
   await verify();
 });
 

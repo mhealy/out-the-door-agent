@@ -20,11 +20,25 @@ import {
 
 export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: string[]) {
   const timing = new Map<string, Timing>();
+  const unconfirmed = new Map<string, { detail: string; excerpt?: string; question: string }>();
   for (const check of checks ?? []) {
     if (!check.issues.length || affected.includes(check.id) || holdPrice(plan, check.id)) continue;
     const thread = plan.shopping?.threads.find((t) => t.listingId === check.id);
     const quote = thread && matchingCar(plan, thread)?.offer.quote;
     if (!thread || !quote?.reviewed || !currentSource(thread, quote.source)) continue;
+    // An old approval proves which text was saved. It does not prove
+    // that the dealer actually offered those terms. Check this before
+    // the deadline, and keep the dealer's text out of the question.
+    const issue = check.issues.find((i) => i.code === "unconfirmed");
+    if (issue) {
+      unconfirmed.set(check.id, {
+        detail: issue.detail,
+        excerpt: issue.excerpts?.find((s) => s.trim() && quote.source.includes(s)),
+        question: "Is stock " + thread.reference + " still available? If so, please send your approved, itemized cash " +
+          "out-the-door price for registration ZIP " + mailbox(plan).zip + ", including all required charges, conditions and the expiration date.",
+      });
+      continue;
+    }
     const reminder = checkTiming(thread, check, quote.source);
     if (reminder) timing.set(check.id, reminder);
   }
@@ -37,7 +51,7 @@ export function cashSummary(plan: Plan, checks: Check[] | undefined, affected: s
   }).sort((a, b) => a.check.rank! - b.check.rank!);
   const best = ranked.find((entry) => entry.check.rank === 1);
   const gap = best ? priceGap(best, ranked[1]) : null;
-  return { best, ranked, gap, timing };
+  return { best, ranked, gap, timing, unconfirmed };
 }
 export type CashSummary = ReturnType<typeof cashSummary>;
 
@@ -101,6 +115,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (decision?.kind === "sequence") return "Check replies";
   if (decision?.top) return "Check latest reply";
   if (decision?.kind === "hold") return "Check terms";
+  if (summary?.unconfirmed.has(thread.listingId)) return "Check saved price";
   if (decision?.timing || summary?.timing.has(thread.listingId)) return "Confirm deadline";
   if (decision?.kind === "review") return "Review price";
   if (decision?.cashNeeded) return "Cash price needed";
@@ -124,10 +139,11 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
 }
 
 export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
-  const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
+  const recheck = (summary?.timing.has(thread.listingId) || summary?.unconfirmed.has(thread.listingId)) &&
+    !thread.closed && !declined(thread);
   return !!unresolved(thread) || !!(!thread.closed && !thread.readOnly && pendingRestriction(plan, thread)) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
     (otherConversation(plan, thread) || missingApprovedFile(thread) || quotedHold(thread, mailbox(plan).address) ||
-      changedApproval(mailbox(plan), thread, matchingCar(plan, thread)) || (pending(thread) || timed) && !awaiting(thread)));
+      changedApproval(mailbox(plan), thread, matchingCar(plan, thread)) || (pending(thread) || recheck) && !awaiting(thread)));
 }
 
 export type DraftItem = {

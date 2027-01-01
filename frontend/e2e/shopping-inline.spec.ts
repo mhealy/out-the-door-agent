@@ -120,3 +120,41 @@ for (const example of ["annotated", "annotated total", "annotated exception"])
     await expect(board).toContainText("$31,000");
     await expect(board).not.toContainText(/\$30,500|\$29,900/);
   });
+
+for (const example of ["repeated", "repeated title", "repeated example", "repeated conflict"])
+  test("verify the whole reply even when the seller echoes the form · " + example, async ({ page }) => {
+    const { board, focus } = await receive(page, example, true);
+    const answers = focus.getByRole("region", { name: "Inline answers to check" });
+    await expect(answers).toContainText("Dealer fees? $225.00");
+    await expect(answers).toContainText("Cash out-the-door total? $29,900");
+    await expect(answers).toContainText("Special eligibility required? No.");
+    await click(page, "Check inline answers");
+    await expect(board).not.toContainText(/\$30,500|\$29,900/);
+    if (example === "repeated") {
+      await review(page);
+      await expect(board).toContainText("$29,900");
+      await page.reload();
+      await expect(board).toContainText("$29,900");
+      await expect(board).not.toContainText("$30,500");
+      return;
+    }
+    if (example === "repeated title") {
+      await expect(focus).toContainText("personal details");
+      await expect(button(page, "Review follow-up")).toHaveCount(0);
+    } else if (example === "repeated example") {
+      await expect(focus).toContainText("Check what was offered");
+      await expect(focus.locator("blockquote:visible")).toContainText("Only an example.");
+    } else {
+      await expect(focus).toContainText("Dealer financing required? Yes.");
+      await expect(focus).toContainText("Dealer financing required? No.");
+    }
+    await expect(button(page, "Review price")).toHaveCount(0);
+    await page.reload();
+    await expect(board).toContainText("$31,000");
+    await expect(board).not.toContainText(/\$30,500|\$29,900/);
+  });
+
+for (const changed of [false, true]) test("repeated answers saved · " + (changed ? "example" : "confirmed"), async ({ page }) => {
+  await page.goto("/inbox");
+  await savedInline(page, false, changed, "repeated");
+});

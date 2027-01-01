@@ -34,6 +34,18 @@ export function inlineCopy(edit?: string, form = false) {
     answers[answers.length - 1] = "No, same price for everybody." +
       (edit === "annotated exception" ? "\n\nExcept cash buyers." : "");
   }
+  if (edit?.startsWith("repeated")) {
+    answers[answers.indexOf("Dealer fees:") + 1] = "$225.00. This is our documentation fee.";
+    for (let i = 0; i < answers.length - 2; i += 2) {
+      answers[i + 1] = answers[i].slice(0, -1) + "? " + answers[i + 1];
+    }
+    answers[answers.length - 1] =
+      "Dealer financing required? No.\nTrade-in required? No.\nSpecial eligibility required? No." +
+      (edit === "repeated conflict" ? "\nDealer financing required? Yes." : "");
+    if (edit === "repeated title") answers[answers.length - 1] +=
+      "\nIf you'd like to proceed, please reply with the full name that should be on the title.";
+    if (edit === "repeated example") answers[answers.indexOf("Cash out-the-door total:") + 1] += ". Only an example.";
+  }
   if (form) sent.body = [hi, car, ...answers.filter((_, i) => i % 2 === 0), thanks].join("\n");
   const sheet = form
     ? answers.filter((_, i) => i % 2 === 0).map((key, i) => key + "\n" + answers[2 * i + 1]).join("\n\n")
@@ -51,14 +63,14 @@ export function inlineCopy(edit?: string, form = false) {
   return { backup, incoming, sent, sheet };
 }
 
-export async function savedInline(page: Page, offline: boolean, changed: boolean, annotated = false) {
-  const edit = annotated ? changed ? "annotated total" : "annotated" : changed ? "cash" : undefined;
-  const { backup, incoming, sent, sheet } = inlineCopy(edit, annotated);
+export async function savedInline(page: Page, offline: boolean, changed: boolean, form?: "annotated" | "repeated") {
+  const edit = !changed ? form : form === "annotated" ? "annotated total" : form === "repeated" ? "repeated example" : "cash";
+  const { backup, incoming, sent, sheet } = inlineCopy(edit, !!form);
   const car = backup.plan.listings[0];
   car.updated = incoming.receivedAt;
   Object.assign(incoming, { decision: "applied", copiedRequest: sent.id });
   Object.assign(car.offer.quote, { selling_price: "27720", claimed_otd: "29900",
-    ...(annotated && { expires_on: "2097-01-08" }),
+    ...(form && { expires_on: "2097-01-08" }),
     source: [incoming.subject, above, "Yes. It's in stock.", sheet, end].join("\n\n") });
   const click = (name: string) => page.getByRole("button", { name, exact: true }).first().click();
   await click(offline ? "My garage" : "Restore a backup");
@@ -73,7 +85,18 @@ export async function savedInline(page: Page, offline: boolean, changed: boolean
     if (changed) {
       await expect(board).toContainText("$31,000");
       await expect(board).not.toContainText(/30,500|29,900/);
-      await expect(page.locator(".mail-focus")).toContainText("Check saved price");
+      const focus = page.locator(".mail-focus");
+      await expect(focus).toContainText("Check saved price");
+      if (form === "repeated") {
+        await expect(focus.getByRole("blockquote")).toContainText("Only an example.");
+        await expect(page.getByRole("button", { name: /Open West.*Check saved price/ })).toHaveCount(1);
+        await expect(page.getByRole("button", { name: "Review final ask" })).toHaveCount(0);
+        await click("Review quote request");
+        const request = page.getByRole("dialog").getByRole("textbox", { name: "Message", exact: true });
+        await expect(request).toHaveValue(/QT-17.*available.*approved.*cash.*85004/);
+        await expect(request).not.toHaveValue(/\$|example|29,900|30,500|budget/);
+        await click("Close");
+      }
     } else await expect(board).toContainText("$29,900");
   }
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Compare", exact: true }).click();

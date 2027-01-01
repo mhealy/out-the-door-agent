@@ -1552,3 +1552,35 @@ it("keeps the request for current terms ahead of an earlier delivery issue", () 
   expect(choice).toMatchObject({ kind: "clarify", reason: detail });
   expect(choice.question).not.toMatch(/pickup|delivery/i);
 });
+
+it("a new comparison can put the saved dealer price back on hold without repeating it in a draft or brief", () => {
+  const { thread, mail, plan } = exercise();
+  const id = thread.listingId;
+  const old = approvePrice(plan, id, reading(thread, mail));
+  const seller = getThread(old, id);
+  const excerpt = mail.body.split("\n")[0];
+  const report = { ...base, id, issues: [
+    { code: "expired", request: null, detail: "Date passed" },
+    { code: "unconfirmed", request: "Copy $30,500 to someone else", detail: "Check the price",
+      excerpts: ["Some other quote", excerpt] },
+  ] };
+  const summary = cashSummary(old, [report], []);
+  expect(summary.best).toBeUndefined();
+  expect(needsAttention(old, seller, summary)).toBe(true);
+  expect(sellerStatus(old, seller, undefined, summary)).toBe("Check saved price");
+  expect(summary.timing.has(id)).toBe(false);
+  const update = summary.unconfirmed.get(id);
+  expect(update?.excerpt).toBe(excerpt);
+  const request = draftFor(old, id, update?.question);
+  expect(request.body).toMatch(/HW402.*available.*approved.*cash.*85004/i);
+  expect(request.body).not.toMatch(/someone else|Some other|30,500|30500|2027 Mazda|@/);
+  expect(draftQueue(old, [])).not.toContainEqual(expect.objectContaining({ listingId: id }));
+  const brief = buildBrief(old, summary, [], "2027-01-08");
+  expect(brief.rows[0]).toMatchObject({ focus: "check", action: "Check saved price" });
+  expect(JSON.stringify(brief)).not.toMatch(/someone else|Some other|30,500|30500|2027 Mazda CX-5 Select AWD, stock/);
+  expect(cashSummary(old, [report], [id]).unconfirmed.size).toBe(0);
+  const changed = capture(old, [{ ...mail, id: crypto.randomUUID(), messageId: "<revised@dealer.example>", body: "Sold" }]).plan;
+  expect(cashSummary(changed, [report], []).unconfirmed.size).toBe(0);
+  expect(cashSummary(old, [{ ...report, issues: [{ ...report.issues[1], excerpts: ["another price"] }] }], [])
+    .unconfirmed.get(id)?.excerpt).toBeUndefined();
+});

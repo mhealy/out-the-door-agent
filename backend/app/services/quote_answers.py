@@ -53,6 +53,25 @@ _CONTINUED = re.compile(
 )
 
 
+# A separate invitation is not an exception to the preceding answer.
+# Match the complete sentence. "If you'd like to visit, bring your trade"
+# and even "let me know if you qualify" must stay visible as conditions.
+_INVITE = (
+    r"(?: have (?:any )?questions|(?: would|'d) like (?:a test drive|"
+    r"to (?:see (?:it|the car)(?: in person)?|come in|go ahead|take a test drive)))"
+)
+_ARRANGE = (
+    r"(?:set (?:it|the car) aside|have (?:it|the car|the papers) (?:ready|warmed up)"
+    r"(?: and waiting)?)(?: for you| by the door| when you arrive)?"
+)
+_INVITATION = re.compile(
+    rf"[.!] if you{_INVITE}, (?:please |simply )?(?:let me know"
+    r"(?: what (?:day|time) (?:works|is good) for you)?|(?:answer|reply to) this e-?mail)"
+    rf"(?: and i(?: will|'ll) {_ARRANGE}(?: and {_ARRANGE})?)?[.!](?= |$)",
+    re.IGNORECASE,
+)
+
+
 def complete_answer(source: DealerText, start: int, end: int) -> bool:
     """Reject a question, a fragment or a qualification running onto the next line."""
     if not source.at_clause_start(start):
@@ -61,7 +80,10 @@ def complete_answer(source: DealerText, start: int, end: int) -> bool:
     # exception out of view. Consult the original for actual line breaks.
     after = source.normal[end : end + 100]
     if _CONTINUED.match(after):
-        return False
+        invitation = _INVITATION.match(source.normal, end)
+        return bool(
+            invitation and not _CONTINUED.match(source.normal[invitation.end() :])
+        )
     if not after or after.lstrip(" ").startswith((".", "!", ";")):
         return True
     if after[0] != " ":

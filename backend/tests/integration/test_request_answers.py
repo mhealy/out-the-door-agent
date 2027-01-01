@@ -389,3 +389,35 @@ def test_a_wide_column_or_long_indentation_cannot_hide_an_exception(separator, a
         "unless you pay cash" in e for issue in row.issues for e in issue.excerpts
     )
     assert all(e in text for issue in row.issues for e in issue.excerpts)
+
+
+@pytest.mark.parametrize(
+    "invitation",
+    [
+        "If you'd like to see it, let me know.",
+        "If you would like to see it in person, let me know what day is good for you and I will have it warmed up and waiting by the door.",
+        "If you'd like a test drive, let me know what time works for you!",
+        "If you would like to go ahead, simply answer this e-mail and I will set the car aside and have the papers ready when you arrive.",
+        "If you have any questions, please let me know.",
+    ],
+)
+def test_an_independent_invitation_does_not_qualify_the_answer(invitation):
+    for answer in (DENIAL, FIELD + "No."):
+        accepted(SHEET + answer + "\n\n" + invitation)
+
+
+@pytest.mark.parametrize(
+    "caveat",
+    [
+        "If you pay cash, please let me know.",
+        "If you would like to see it in person, you need to trade in a car.",
+        "If you'd like a test drive, let me know if you qualify.",
+        "If you have any questions, please let me know. Dealer financing: Yes.",
+        "If you have questions, let me know. Unless you pay cash.",
+        "If you have questions, let me know. **If you qualify.",
+        "If you would like to see it, let me know and buy the warranty.",
+        "If you have any questions, please let me know unless you need a loan.",
+    ],
+)
+def test_an_invitation_cannot_mask_a_condition(caveat):
+    held(SHEET + CASH + "\n" + DENIAL + "\n\n" + caveat, "conditional")

@@ -21,7 +21,7 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     const option = item.dealerOption;
     // Dropping the entire inbox also drops its requirement for written terms.
     // Never turn that into approval of a typed price, even on an unlinked car.
-    const noOutreach = removed.some((t) => t.listingId === id && removedLimit(t));
+    const noOutreach = removed.some((t) => t.listingId === id && removedLimit(original, t));
     const lost = holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
       removed.some((t) => t.listingId === id && ownPriceHold(original.shopping!, t)) ||
       dropped.some(({ message, reason }) => reason === "unreadable" || affectsCar(original, message, item)) ||

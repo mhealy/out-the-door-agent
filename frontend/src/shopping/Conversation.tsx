@@ -24,10 +24,9 @@ import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
-import { quotedHold } from "./replyHistory";
+import { pendingRestriction, quotedHold } from "./replyHistory";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { ContactPause } from "./ContactPause";
-import { pendingRestriction } from "./restrictions";
 import { SetAside } from "./SetAside";
 import { PriceNotices } from "./PriceNotices";
 import { PriceReview } from "./PriceReview";
@@ -260,7 +259,7 @@ export function Conversation(props: Props) {
     <p>A reply here mentions another car. Verify which car it’s about and save changes to the right offer first.</p>
   </div> : null;
   const restricted = thread.closed || thread.readOnly || box.phase !== "active";
-  const pause = !restricted && pendingRestriction(thread);
+  const pause = !restricted && pendingRestriction(plan, thread);
   const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
   const current = matchingCar(plan, thread);
   const mismatch = current && vehicleConflict(current);

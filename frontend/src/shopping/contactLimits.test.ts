@@ -11,7 +11,7 @@ import { garageBlock } from "../garage/outreach";
 import { pasteMail } from "./email";
 import { prepareContacts } from "./shortlist";
 import {
-  addContact, beginShopping, capture, closeSeller, draftFor, getThread, logOutgoing, pause,
+  addContact, beginShopping, capture, closeSeller, dismissHeld, draftFor, getThread, holdPrice, logOutgoing, pause,
   markAside, recordDraft, resume, resumeContact, reviewFiles, sendBlock, stop, updateReceipt,
 } from "./workflow";
 
@@ -197,6 +197,44 @@ it("holds qualified instructions for a buyer, including time, topic, address and
     expect(sendBlock(opened, getThread(opened, "AA17")), line).toBe("");
     expect(getThread(opened, "AA17").outgoing).toEqual([]);
     expect(() => resumeContact(opened, "AA17", mail.id)).toThrow();
+  }
+});
+
+it.each([
+  ["Please stop contacting me.", "Contact stopped"],
+  ["Please do not contact me until Monday.", "Contact paused"],
+  ["Thank you for shopping.", ""],
+])("a delayed reply stays out of pricing but retains contact instructions — %s", (text, status) => {
+  const current = { ...pasteMail(west, "Current $33,000"), date: "2027-01-03T12:00:00Z" };
+  const older = { ...pasteMail(west, "$28,000. " + text), date: "2027-01-02T12:00:00Z" };
+  const paired = addContact(setup(), "BB22", east);
+  const late = capture(paired, [current, older]).plan;
+  expect(late.shopping!.held[0].reason).toBe("older");
+  expect(getThread(late, "AA17").messages).toMatchObject([{ id: current.id }]);
+  expect(holdPrice(late, "AA17")).toBe(true);
+  const copy = readBackup(backup(dismissHeld(late, older.id)));
+  const thread = getThread(copy, "AA17");
+  expect(sendBlock(copy, getThread(copy, "BB22"))).toBe("");
+  if (!status) {
+    expect(garageBlock(copy, copy.listings[0])).toBe("Review reply");
+    return;
+  }
+  expect(sellerStatus(copy, thread)).toBe(status);
+  expect(garageBlock(copy, copy.listings[0])).toBe(status);
+  expect(() => send(copy, "AA17")).toThrow();
+  for (const noHistory of [removeOffer(copy, "AA17"), restoreSelection(copy, omit)]) {
+    const again = readd(noHistory);
+    expect(() => send(again, "AA19")).toThrow();
+  }
+  if (status === "Contact stopped") {
+    expect(thread.optedOut).toBe(true);
+    expect(() => resumeContact(copy, "AA17", older.id)).toThrow();
+  } else {
+    expect(() => resumeContact(copy, "AA17", current.id)).toThrow();
+    const resumed = resumeContact(copy, "AA17", older.id);
+    expect(garageBlock(resumed, resumed.listings[0])).toBe("Review reply");
+    expect(holdPrice(resumed, "AA17")).toBe(true);
+    expect(resumed.shopping!.held[0].dismissed).toBe(true);
   }
 });
 

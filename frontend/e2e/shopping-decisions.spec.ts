@@ -1941,3 +1941,48 @@ for (const [kind, sentence, question] of [
   await click(page, "Review follow-up");
   await expect(message(page)).toHaveValue(edited);
 });
+
+for (const kind of ["stop", "pause"] as const)
+  test("a delayed price cannot replace a current reply or lose a " + kind, async ({ page }) => {
+    await start(page);
+    await add(page, "East", "2027 Alder Cove", "BE41");
+    await add(page, "West", "2027 Alder Cove", "QA31", "west@dealer.example");
+    const newer = "Stock QA31. ZIP 85004.\r\nSelling price $30,000\r\nDoc fee $350\r\nSales tax $1,875\r\n" +
+      "Title and registration $175\r\nOut the door $32,400\r\nNo required add-ons. No dealer financing or trade-in required.";
+    const instruction = kind === "stop" ? "Do not email me again." : "Do not email me until Monday.";
+    const receive = async (when: string, body: string) => {
+      await click(page, "Add reply");
+      const header = "From: west@dealer.example\r\nTo: buyer@inbox.example\r\nDate: " + when +
+        " Jan 2027 12:00:00 +0000\r\nSubject: West offer\r\n\r\n";
+      await dialog(page).locator("input[type=file]").setInputFiles({ name: "reply.eml", mimeType: "message/rfc822",
+        buffer: Buffer.from(header + body) });
+      await expect(dialog(page)).toHaveCount(0);
+    };
+    await receive("Tue, 05", newer);
+    await review(page);
+    const summary = page.locator(".mail-comparison");
+    await expect(summary).toContainText("$32,400");
+    await receive("Mon, 04", "Price was $27,000. " + instruction);
+    await expect(summary).not.toContainText("$27,000");
+    await click(page, "Review held mail");
+    await expect(dialog(page)).toContainText(instruction);
+    await click(page, "Keep aside");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(summary).toContainText("$32,400");
+    await expect(summary).not.toContainText("$27,000");
+    await page.reload();
+    await open(page, "West").click();
+    await expect(summary).toContainText("$32,400");
+    await expect(open(page, "West")).toContainText(kind === "stop" ? "Contact stopped" : "Contact paused");
+    await expect(page.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+    if (kind === "pause") {
+      await click(page, "Review contact limit");
+      await expect(dialog(page)).toContainText(instruction);
+      await dialog(page).getByRole("checkbox").check();
+      await click(page, "Resume this contact");
+      await expect(open(page, "West")).not.toContainText("Contact paused");
+      await expect(summary).toContainText("$32,400");
+    }
+    await open(page, "East").click();
+    await expect(page.getByRole("button", { name: "Review request" })).toBeVisible();
+  });

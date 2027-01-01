@@ -1,5 +1,14 @@
+import type { Plan } from "../garage/model";
 import type { IncomingMail, Thread } from "./schema";
 import { byline, newestSection, quoteStart, sentDate, versionCandidate } from "./versions";
+
+// A dated reply can be held away from newer prices without granting
+// permission to contact that sender. Dismissing the price is independent.
+export function pendingRestriction(plan: Plan, thread: Thread) {
+  return thread.messages.find((message) => message.contactPause) ??
+    plan.shopping?.held.find(({ message }) => message.contactPause &&
+      message.sender.toLowerCase() === thread.recipient.toLowerCase())?.message;
+}
 
 export const submitted = (thread: Thread) => thread.outgoing.filter((item) =>
   ["submitted", "recorded", "simulated", "verified_sent"].includes(item.status));

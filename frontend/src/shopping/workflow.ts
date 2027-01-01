@@ -1,11 +1,11 @@
 import { capacityError, clearedMatch } from "./mailSpace";
 import { vehicleConflict } from "../garage/vehicleConflict";
-import { contactRequest, pendingRestriction } from "./restrictions";
+import { contactRequest } from "./restrictions";
 import { contactLimit, openSubmission } from "./contactLimits";
 import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
-import { quotedHold, submitted } from "./replyHistory";
+import { pendingRestriction, quotedHold, submitted } from "./replyHistory";
 import { usedMessages, waitingInGarage } from "../garage/outreach";
 import { archiveOffer } from "../garage/archive";
 import { pastedReply } from "../garage/incoming";
@@ -162,15 +162,20 @@ export function forgetDraftText(plan: Plan, id: string) {
   return changeThread(plan, id, { previousDraft: undefined });
 }
 
-function addMail(thread: Thread, mail: IncomingMail) {
+function limitContact(thread: Thread, mail: IncomingMail) {
   const request = contactRequest(mail);
-  // Both the batch duplicate check and the conversation use this detached copy.
   if (request === "pause") mail.contactPause = true;
-  thread.messages.unshift(mail);
   if (request === "stop") {
     thread.closed = true;
     thread.optedOut = true;
   }
+  return request;
+}
+
+function addMail(thread: Thread, mail: IncomingMail) {
+  // Both the batch duplicate check and the conversation use this detached copy.
+  limitContact(thread, mail);
+  thread.messages.unshift(mail);
   Object.assign(thread, retireDraft(thread));
 }
 
@@ -201,6 +206,9 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     }
     const conflict = prior === "conflict" || mail.messageId && known.some((m) => m.messageId === mail.messageId);
     if (!thread || reason || conflict) {
+      // The sender passed the normal identity checks. Chronology
+      // disqualifies the price but cannot cancel a contact instruction.
+      if (thread && reason === "older" && limitContact(thread, mail)) Object.assign(thread, retireDraft(thread));
       box.held.push({ reason: reason ?? (conflict ? "conflict" : "stranger"), message: mail });
       held++;
     } else {
@@ -429,7 +437,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   const box = mailbox(plan);
   if (thread.optedOut) return "The dealer asked for no more emails. Outreach is closed.";
   if (thread.closed || thread.withdrawn) return "Contact with this dealer has ended.";
-  if (pendingRestriction(thread)) return "Contact paused. Review the dealer’s limits before writing.";
+  if (pendingRestriction(plan, thread)) return "Contact paused. Review the dealer’s limits before writing.";
   if (box.phase !== "active") return box.phase === "paused" ? "Outreach is paused." : "Outreach has ended.";
   const car = matchingCar(plan, thread);
   if (!car) return "The saved car or dealer has changed. Check the original listing.";
@@ -552,11 +560,15 @@ export function stop(plan: Plan) {
 export function resumeContact(plan: Plan, id: string, source: string) {
   const thread = getThread(plan, id);
   const box = mailbox(plan);
-  const mail = pendingRestriction(thread);
+  const mail = pendingRestriction(plan, thread);
   if (!mail || mail.id !== source || thread.closed || thread.optedOut || thread.readOnly || thread.withdrawn ||
     box.phase !== "active" || !matchingCar(plan, thread) || unresolved(thread) || uncheckedMail(box) ||
     !["connected", "manual"].includes(box.mode)) {
     throw new Error("Reopen this conversation to check its current contact restrictions.");
+  }
+  if (box.held.some((item) => item.message === mail)) {
+    return changeBox(plan, { held: box.held.map((item) => item.message === mail
+      ? { ...item, message: { ...mail, contactPause: undefined } } : item) });
   }
   return changeThread(plan, id, {
     messages: thread.messages.map((m) => m !== mail ? m : { ...mail, contactPause: undefined }),

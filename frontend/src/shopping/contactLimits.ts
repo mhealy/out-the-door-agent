@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import type { Plan } from "../garage/model";
-import { submitted } from "./replyHistory";
+import { pendingRestriction, submitted } from "./replyHistory";
 import type { Thread } from "./schema";
 
 // Compare like the mailbox, without preserving the address or a reusable
@@ -22,22 +22,22 @@ export function contactLimit(plan: Plan, address: string) {
   if (limits.limited.includes(key) || limits.stopped.length + limits.limited.length >= 500) return "limited";
 }
 
-export function removedLimit(thread: Thread) {
+export function removedLimit(plan: Plan, thread: Thread) {
   if (thread.closed || thread.optedOut || thread.withdrawn) return "stopped";
   if (thread.readOnly || thread.garageCount || openSubmission(thread) || submitted(thread).length ||
-    thread.messages.some((m) => m.contactPause)) return "limited";
+    pendingRestriction(plan, thread)) return "limited";
 }
 
 // Keep only addresses with an actual restriction. Never evict an earlier
 // restriction to make room. At capacity all newly added contacts are read-only.
 export function keepContactLimits(plan: Plan, removed: Thread[]) {
   const previous = plan.contactLimits;
-  if (!removed.some(removedLimit)) return previous;
+  if (!removed.some((thread) => removedLimit(plan, thread))) return previous;
   const salt = previous?.salt ?? crypto.randomUUID();
   const stopped = new Set(previous?.stopped);
   const limited = new Set(previous?.limited);
   for (const thread of removed) {
-    const restriction = removedLimit(thread);
+    const restriction = removedLimit(plan, thread);
     if (!restriction) continue;
     const key = marker(salt, thread.recipient);
     if (stopped.has(key) || (!limited.has(key) && stopped.size + limited.size >= 500)) continue;
@@ -57,7 +57,7 @@ export function removalNotice(plan: Plan, id: string) {
   if (plan.shopping?.mode === "connected" && openSubmission(thread)) {
     return "Check the pending submission in Shopping inbox before deleting this offer.";
   }
-  const limit = removedLimit(thread);
+  const limit = removedLimit(plan, thread);
   if (!limit) return;
   return (limit === "stopped" ? "Contact stays stopped for this address. " :
     "Adding this address again will allow review only. Archive instead to keep its history. ") + markerPrivacy;

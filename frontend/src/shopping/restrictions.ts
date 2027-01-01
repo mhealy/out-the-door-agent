@@ -1,8 +1,4 @@
-import type { IncomingMail, Thread } from "./schema";
-
-export function pendingRestriction(thread: Thread) {
-  return thread.messages.find((message) => message.contactPause);
-}
+import type { IncomingMail } from "./schema";
 
 // Only direct instructions, never a footer offering an unsubscribe link.
 // A limitation narrows an instruction. It does not grant permission to send.

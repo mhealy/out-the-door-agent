@@ -150,7 +150,7 @@ export function backup(original: Plan) {
   const checks = plan.shopping?.cleared || plan.contactLimits || plan.outreach || items.some((item) => item.noOutreach) ||
     plan.shopping?.threads.some((t) => t.readOnly || t.garageCount) || plan.scenarios.some((s) => s.priceFrom) ||
     items.some((row) => row.needsNewQuote || row.dealerOption?.needsNewQuote) ||
-    plan.shopping?.held.some(({ message }) => message.priceChecks?.length) ||
+    plan.shopping?.held.some(({ message }) => message.priceChecks?.length || message.contactPause) ||
     plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length || m.contactPause || m.fileReview));
   const version: typeof backupVersions[number] = checks ? 12 : protectedMail ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :

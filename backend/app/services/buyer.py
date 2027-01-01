@@ -33,7 +33,13 @@ from app.services.quote_components import component_issue
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
-from app.services.quote_groups import check_summaries, overlapping_charges
+from app.services.quote_fee_fields import filled_headings
+from app.services.quote_groups import (
+    check_summaries,
+    compatible_label,
+    conflicting_labels,
+    overlapping_charges,
+)
 from app.services.quote_pair import linked_conflict
 from app.services.quote_prompts import deposit_request, payment_pitch
 from app.services.quote_terms import FinePrint
@@ -80,7 +86,17 @@ def amount_evidence(
             if line and {hit.kind, line.kind} == {"addon", "optional"}:
                 continue
             exact = not line or hit.name.casefold() == line.name.casefold()
-            priority = -1 if hit.start in additions else 0 if exact else 1
+            if hit.start in additions:
+                priority = -1
+            elif exact:
+                priority = 0
+            else:
+                compatible = compatible_label(line, hit) if line else None
+                # Keep misplaced amounts visible for manual correction.
+                # A model may never cite a conflicting row as support.
+                if compatible is False and citations is not None:
+                    continue
+                priority = {True: 1, None: 2, False: 3}[compatible]
             candidates.append((priority, name, hit))
         for hit in source.amounts.get(("unlabeled", amount), []):
             if hit.role == "required" and line and line.kind == "optional":
@@ -93,7 +109,7 @@ def amount_evidence(
                 or line is not None
                 and unassigned_cell(quote.source, hit.start, hit.text)
             ):
-                candidates.append((2 if hit.role else 3, name, hit))
+                candidates.append((4 if hit.role else 5, name, hit))
     # Reserve exact label matches across the entire quote first. An earlier
     # renamed fee must not take the citation for a later, equal-priced fee.
     used: set[int] = set()
@@ -482,7 +498,12 @@ def _check(
             "Add the dealer text to check the price and conditions. Figures alone stay out of this purchase’s comparison.",
             "Please send a complete written quote including all charges and conditions.",
         )
-    missing_amounts = unpriced_rows(quote.source)
+    evidence = amount_evidence(quote, source)
+    filled = filled_headings(
+        source.fee_items,
+        {hit.start: hit.kind for hit in evidence.values() if hit.labeled},
+    )
+    missing_amounts = unpriced_rows(quote.source, filled=filled)
     if missing_amounts:
         issue(
             "unpriced_line",
@@ -587,7 +608,6 @@ def _check(
             [uncovered],
             topic="tax",
         )
-    evidence = amount_evidence(quote, source)
     required = Counter(
         (c.kind, c.amount) for c, _ in source.charges if c.kind == "addon"
     )
@@ -638,6 +658,8 @@ def _check(
     if quote.source:
         if summary := check_summaries(quote, source.summaries, evidence):
             issues.append(summary)
+        if labels := conflicting_labels(quote, evidence):
+            issues.append(labels)
         if overlap := overlapping_charges(quote, evidence, source.components):
             issues.append(overlap)
         # A typed replacement or a choice among several figures cannot
@@ -759,6 +781,7 @@ def _check(
             in {
                 "split_amount",
                 "tax_calculation",
+                "charge_label",
                 "charge_overlap",
                 "subtotal",
                 "optional_total",
@@ -839,6 +862,7 @@ def _check(
         "tax_calculation",
         "unpriced_line",
         "optional_total",
+        "charge_label",
         "charge_overlap",
     }
     if (

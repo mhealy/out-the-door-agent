@@ -4,6 +4,10 @@ import re
 
 from app.domain.registration import STATES
 
+# Keep the whole grouped number together in price, tax and fee fields.
+DOLLAR_DIGITS = r"(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})"
+DOLLAR_NUMBER = rf"{DOLLAR_DIGITS}(?:\.[0-9]{{1,2}})?"
+
 _ZIP = r"[0-9]{5}(?:-[0-9]{4})?(?![\w-]|[.,]\d)"
 _NAMED = r"(?:zip|postal)(?:[ \t]+code)?[ \t]*[:#]?[ \t]*"
 _WORD = r"(?:-|\s+)"
@@ -22,16 +26,16 @@ _BEFORE_PRICE = re.compile(
     rf"\b{OTD_LABEL}\s+for\s+(?P<zip>{_ZIP})(?={PRICE_JOIN}\s*(?:\$\s*)?[0-9])",
     re.IGNORECASE,
 )
-_STATES = "(?-i:" + "|".join(STATES) + ")"
+STATE_CODE = "(?-i:" + "|".join(STATES) + ")"
 _AREA = (
     rf"(?:\b(?:registration|registered|registering)[ \t]+(?:in|for)[ \t]+|"
-    rf"(?:\b(?:in|for|to)[ \t]+|,[ \t]*){_STATES}[ \t]+)"
+    rf"(?:\b(?:in|for|to)[ \t]+|,[ \t]*){STATE_CODE}[ \t]+)"
 )
 _ADDRESS = re.compile(rf"(?:\b{_NAMED}|{_AREA})(?P<zip>{_ZIP})", re.IGNORECASE)
 _ADDRESS_LINE = re.compile(
     rf"(?:(?:registration )?{_NAMED}|{_AREA}|"
     r"(?:sales )?tax(?:es)? (?:(?:is |are )?(?:calculated|shown) )?(?:for|based on) "
-    rf"(?:{_NAMED}|{_AREA}|(?:[a-z][a-z .'-]{{0,45}}, )?{_STATES} ))"
+    rf"(?:{_NAMED}|{_AREA}|(?:[a-z][a-z .'-]{{0,45}}, )?{STATE_CODE} ))"
     rf"{_ZIP}\.?",
     re.IGNORECASE,
 )

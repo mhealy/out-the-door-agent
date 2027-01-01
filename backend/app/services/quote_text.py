@@ -25,10 +25,12 @@ from app.services.quote_arithmetic import (
 from app.services.quote_attribution import OUTSIDE_REFERENCE
 from app.services.quote_balance import DOWN_ROW, Payment, payment_row
 from app.services.quote_components import Component, included_cost
+from app.services.quote_context import DOLLAR_NUMBER
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
+from app.services.quote_fee_fields import FeeItem, fee_items
 from app.services.quote_fragments import split_amounts
-from app.services.quote_labels import label_amount, listed_role
+from app.services.quote_labels import Label, label_amount, listed_role
 from app.services.quote_tax import rate_without_charge, tax_calculations
 from app.services.quote_terms import FinePrint, fine_print
 from app.services.vehicle_reference import VehicleReferences, find_references
@@ -37,7 +39,7 @@ from app.services.vehicle_reference import VehicleReferences, find_references
 # excess precision or a percent. Keep exact spans for the review UI.
 AMOUNT = re.compile(
     r"(?<![\w$])(?<!\d[.,])(?:\$\s*)?"
-    r"(?P<number>(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?)"
+    rf"(?P<number>{DOLLAR_NUMBER})"
     r"(?P<thousands>[Kk])?(?![\w%]|[.,]\d)"
 )
 # An attached minus, or one at the end of a cell, differs from a
@@ -131,6 +133,7 @@ class SourceFacts:
     summaries: list[WorksheetRow] = field(default_factory=list)
     components: list[Component] = field(default_factory=list)
     payments: list[Payment] = field(default_factory=list)
+    fee_items: dict[int, FeeItem] = field(default_factory=dict)
     too_long: bool = False
 
     def record(
@@ -194,6 +197,7 @@ def scan_source(text: str) -> SourceFacts:
         summaries=summaries,
         discounts=discounts,
         identity=find_references(text),
+        fee_items=fee_items(text),
     )
     excluded, split = split_amounts(text)
     excluded.update(non_price_positions(text))
@@ -286,6 +290,20 @@ def scan_source(text: str) -> SourceFacts:
             column_dash=token.start() in separators,
             addend=term.name if term else None,
         )
+        # An explicit item beneath a form heading can supply a missing
+        # fee label. Retain any existing role, exclusion or other warning.
+        item = facts.fee_items.get(token.start())
+        if (
+            item
+            and item.kind == "dealer"
+            and (
+                label.group == "unlabeled"
+                or label.group == "dealer"
+                and label.name.casefold() == "dealer fees"
+            )
+        ):
+            start = label.start if label.group == "dealer" else item.start
+            label = Label(item.kind, item.name, start, item.end, item.kind)
         consumed = label.end
         group = label.group
         # An explicitly removed product is not an unresolved positive

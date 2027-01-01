@@ -471,9 +471,23 @@ export const priceExamples = [
   "stock as credit", "extra as credit", "denied credit", "real credit",
   "seller confirms", "buyer cent", "seller freight", "seller trade",
   "printed discount", "printed discount error", "signed fee",
+  "filled fees", "switched names", "empty heading",
 ] as const;
 
 export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
+  if (kind === "filled fees" || kind === "switched names" || kind === "empty heading") {
+    const note = kind === "switched names" ? "Match each fee to its original line" : "Dealer fees:";
+    return restoredCondition(page, offline, note, kind === "filled fees", (source, quote) => {
+      if (kind === "switched names") {
+        const [, tax, title] = quote.charges;
+        [tax.name, title.name] = [title.name, tax.name];
+      }
+      return source.replace("Doc fee $225", "Dealer fees:\nOnly $225, documentation fee")
+        .replace("Sales tax $1,770", "Sales tax:\n$1,770.00 (your rate in 85004)")
+        .replace("Title and registration $185", "Title and registration:\n$185 (that's DMV, not us)") +
+        (kind === "empty heading" ? "\nDealer fees:" : "");
+    });
+  }
   if (kind === "printed discount" || kind === "printed discount error" || kind === "signed fee") {
     const exact = kind === "printed discount";
     const label = kind === "signed fee" ? "Doc fee $225-" : "Dealer discount 1,750." + (exact ? "00" : "01") + "-";

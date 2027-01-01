@@ -374,3 +374,38 @@ for (const trade of [false, true]) test("request full pickup and delivery costs 
   expect(/without a trade/i.test(draft)).toBe(trade);
   expect(draft).not.toMatch(/dealer financing|which figure|\$|dealer:|you:/i);
 });
+
+test("correct fee names under a filled heading before saving a balanced total", async ({ page }) => {
+  const text = itemized
+    .replace("Doc fee $225", "Dealer fees:\n$175.00 (documentation fee)\n$50.00 (tire recycling fee)")
+    .replace("Sales tax $1,770", "Sales tax:\n$1,770 (your rate in 85004)")
+    .replace("Title and registration $185", "Title and registration:\nTitle is $40. Registration and plates are $145.");
+  const focus = await prepare(page, text);
+  await click(page, "Review price");
+  await click(page, "Edit figures");
+  const form = dialog(page);
+  const tax = form.getByLabel("Item 3 name");
+  const title = form.getByLabel("Item 4 name");
+  await expect(tax).toHaveValue(/sales tax/i);
+  await expect(title).toHaveValue(/title/i);
+  await tax.fill("Title");
+  await title.fill("Sales tax");
+  await click(page, "Check my figures");
+  await expect(form).toContainText("Check the charge names");
+  await expect(form).toContainText("Title is $40");
+  await expect(form).not.toContainText(/difference|missing fee|follow-up/i);
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await tax.fill("Sales tax");
+  await title.fill("Title fee");
+  await click(page, "Check my figures");
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toBeDisabled();
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(page.getByText("Reviewed by you", { exact: true })).toBeVisible();
+  await page.reload();
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await paste(page, text + "\nRegistration fees are extra.");
+  await expect(board).not.toContainText("$30,500");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+});

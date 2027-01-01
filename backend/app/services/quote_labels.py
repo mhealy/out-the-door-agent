@@ -12,10 +12,13 @@ from app.services.quote_adjustments import (
 )
 from app.services.quote_balance import ZERO_CONTRIBUTION
 from app.services.quote_context import (
+    DOLLAR_DIGITS,
+    DOLLAR_NUMBER,
     NON_PRICE_ESTIMATE,
     OTD_LABEL,
     PRICE_JOIN,
     REFERENCE_LABEL,
+    STATE_CODE,
     TOTAL_AREA,
     record_line,
 )
@@ -85,11 +88,12 @@ _MARKERS = (
     (
         "government",
         (
-            rf"(?:{TAX_PREFIX}|vehicle |government ){TAX_CHARGE}"
+            rf"{STATE_CODE} sales tax|(?:{TAX_PREFIX}|vehicle |government ){TAX_CHARGE}"
             r"(?:[, ]+title[, ]+(?:and |& )?(?:license|registration)|"
             r"(?: and | & | */ *)(?:registration|title|license))?|"
             r"title, transfer,? (?:and|&) filing fees?|"
-            r"(?:title|dmv)(?: and | & | */ *)(?:(?:license )?plates?|license|registration|tags?)|"
+            r"(?:title|dmv)(?: and | & | */ *)(?:(?:new )?(?:license )?plates?|license|registration|tags?)|"
+            r"registration (?:and|&) (?:new )?(?:license )?plates?|"
             r"(?:registration|tags?)(?: and | & | */ *)title|tags?(?: fees?)?|"
             r"tt&?l|t&l|title|registration|license|dmv|government fees?|"
             r"(?:license )?plates?(?: filing| fees?)?"
@@ -240,7 +244,11 @@ _PREFIX = [
             + r"(?: fee| fees| cost| total)?"
             + (BEFORE_COST if kind in _FEES else "")
             + (r"(?P<pause>,)?" if kind == "addon" else "")
-            + r"(?: is| of| at| for| comes to)?"
+            + (
+                r"(?: is| are| of| at| for| comes to)?"
+                if kind == "government"
+                else r"(?: is| of| at| for| comes to)?"
+            )
             + (
                 r" *(?:[:=•|]| -|[.·]{2,}|…+)? *\(?$"
                 if kind in _FEES
@@ -480,6 +488,20 @@ def _removal(prefix: str, suffix: str, start: int, end: int) -> Label | None:
     return Label("unresolved" if negated else "cancelled", "", start, end)
 
 
+_PRICED_ROW = re.compile(
+    rf"[ \t]*(?:\$[ \t]*{DOLLAR_NUMBER}|{DOLLAR_DIGITS}\.[0-9]{{2}})(?=[ \t])"
+)
+
+
+def _already_priced(text: str, edge: int, start: int) -> bool:
+    # An unfamiliar modifier can prevent the previous amount from getting
+    # a name. Never carry the tail of a priced row onto the next amount.
+    if not _WRAPPED.search(text[edge:start]):
+        return False
+    first = text.rfind("\n", 0, edge) + 1
+    return bool(_PRICED_ROW.match(text, first, edge))
+
+
 def label_amount(
     text: str,
     token: re.Match[str],
@@ -555,6 +577,8 @@ def label_amount(
             # No other amount bound this location to a price. Keep it
             # out of the worksheet, but don't ignore a possible revision.
             return Label("possible_zip", "", edge, end)
+        if kind in _FEES and _already_priced(text, edge, start):
+            continue
         if _WRAPPED.search(text[edge:start]) and _DETACHED_NEXT.match(after):
             return Label("unlabeled", "", start, end)
         if kind in _FEES:

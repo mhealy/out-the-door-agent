@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
 from app.services.quote_context import (
+    DOLLAR_NUMBER,
     OTD_LABEL,
     PRINTED_TOTAL,
     address_line,
@@ -22,7 +23,7 @@ from app.services.quote_discounts import WrittenDiscount
 from app.services.quote_headlines import headline_role
 from app.services.quote_tax import verified_tax_row
 
-_VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
+_VALUE = rf"(?:\$[ \t]*)?{DOLLAR_NUMBER}"
 _SEPARATOR = r"(?:\s+[-–—]\s+|\s*(?:[:=·…]|[.·…]{2,70})\s*|\s+)"
 _AMOUNT = rf"(?P<sign>[-−(])?(?P<token>{_VALUE})(?P<close>\))?"
 _LEFT = re.compile(rf"{_AMOUNT}{_SEPARATOR}(?P<label>.+)")
@@ -639,11 +640,13 @@ def _priced_dealer_item(line: str) -> bool:
     )
 
 
-def unpriced_rows(source: str) -> list[str]:
+def unpriced_rows(source: str, *, filled: set[int] | None = None) -> list[str]:
     """An isolated fee label can be the only trace of a lost invoice cell."""
     missing = []
     lines = source.split("\n")
     for number, text in _physical_rows(source):
+        if filled and number in filled:
+            continue
         if (
             text.casefold() == "dealer fees:"
             and number < len(lines)

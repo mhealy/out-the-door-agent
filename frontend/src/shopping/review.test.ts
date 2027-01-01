@@ -730,6 +730,17 @@ it("asks about conditions and the exact itemized gap without pasting dealer inst
   expect(decide(plan, thread, gap).question).toContain("$300");
 });
 
+it("asks the buyer to fix switched fee labels before involving the dealer", () => {
+  const { thread, plan, mail } = exercise();
+  const result = reading(thread, mail, { calculated_total: null, difference: null, issues: [
+    { code: "charge_label", detail: "Match the original fee names.", request: null },
+  ] });
+  const action = decide(plan, thread, result);
+  expect(action).toMatchObject({ kind: "correction", title: "Check the charge names" });
+  expect(action.question).toBeUndefined();
+  expect(holdPrice(plan, thread.listingId)).toBe(true);
+});
+
 function counteroffer(answer: string, request = "Can you beat $29,900 out the door on stock LV761?") {
   const { plan, thread, mail } = exercise();
   const saved = approvePrice(plan, thread.listingId, reading(thread, mail));

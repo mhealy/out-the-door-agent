@@ -9,12 +9,10 @@ from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.domain.buyer import Issue
+from app.services.quote_context import DOLLAR_NUMBER
 from app.services.quote_excerpts import DealerText, excerpt_at
 
-_NUMBER = (
-    r"(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
-)
-_MONEY = rf"(?:\$ ?)?{_NUMBER}"
+_MONEY = rf"(?:\$ ?)?{DOLLAR_NUMBER}"
 _RATE = r"(?P<rate>\d{1,2}(?:\.\d{1,5})?) ?(?:%|per ?cent)"
 _BASE = rf"(?P<base>{_MONEY})"
 _EXPRESSIONS = (

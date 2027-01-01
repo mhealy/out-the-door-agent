@@ -1,11 +1,12 @@
-"""Check whether the worksheet counts the same written cost twice."""
+"""Check each fee against its printed role and the rest of the worksheet."""
 
 import re
 from decimal import Decimal
 
-from app.domain.buyer import Issue, Quote
+from app.domain.buyer import Charge, Issue, Quote
 from app.services.quote_arithmetic import WorksheetRow
 from app.services.quote_components import Component, component_issue
+from app.services.quote_context import STATE_CODE
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_tax import TAX_ONLY
 from app.services.quote_text import Occurrence
@@ -29,8 +30,72 @@ def _parts(label: str) -> set[str]:
     return {
         _PART_NAMES.get(match[1], match[1])
         for part in re.split(r"\band\b|[,/&]", label.casefold())
-        if (match := _COMPONENT.fullmatch(part.strip()))
+        if (match := _COMPONENT.fullmatch(part.strip().removeprefix("new ")))
     }
+
+
+def _fee_roles(name: str, kind: str) -> set[str]:
+    """Use distinct meanings only. Generic names may be buyer shorthand."""
+    label = " ".join(name.casefold().split())
+    if kind == "dealer":
+        if re.fullmatch(
+            r"(?:dealer )?(?:doc(?:ument|umentation|umentary)?|processing)(?: fee)?",
+            label,
+        ):
+            return {"documents"}
+        if re.fullmatch(
+            r"(?:tire|battery|tire (?:and|&) battery)(?: recycling)? fee", label
+        ):
+            return {"recycling"}
+    if kind != "government":
+        return set()
+    if re.fullmatch(rf"{STATE_CODE} sales tax", name, re.IGNORECASE):
+        return {"tax"}
+    if TAX_ONLY.fullmatch(label) or label in {
+        "highway use tax",
+        "title ad valorem tax",
+        "tavt",
+    }:
+        return {"tax"}
+    if label in {"ttl", "tt&l", "tax title and registration", "tax title and plates"}:
+        return {"tax", "title", "registration"}
+    return {
+        "tax" if "tax" in part else "title" if part == "title" else "registration"
+        for part in _parts(label)
+    }
+
+
+def compatible_label(line: Charge, hit: Occurrence) -> bool | None:
+    """True for shared roles, False for a contradiction, None if unclear."""
+    if line.kind not in {"dealer", "government"} or not hit.labeled:
+        return None
+    entered = _fee_roles(line.name, line.kind)
+    written = _fee_roles(hit.name, line.kind)
+    if not entered or not written:
+        return None
+    # Only a separate sales tax line can support a tax-only comparison.
+    if entered == {"tax"}:
+        return written == entered
+    return not entered.isdisjoint(written)
+
+
+def conflicting_labels(quote: Quote, evidence: dict[str, Occurrence]) -> Issue | None:
+    conflicts = [
+        hit
+        for index, line in enumerate(quote.charges)
+        if (hit := evidence.get(f"charges.{index}"))
+        and compatible_label(line, hit) is False
+    ]
+    if not conflicts:
+        return None
+    return Issue(
+        code="charge_label",
+        detail="Some amounts are listed under different charge names in the quote. Match each fee to its original line before comparing.",
+        excerpts=[
+            excerpt_at(quote.source, hit.start, hit.start + len(hit.text))
+            for hit in conflicts[:3]
+        ],
+    )
 
 
 def overlapping_charges(

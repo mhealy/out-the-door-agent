@@ -11,10 +11,10 @@ from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Issue, Quote, SuggestedQuote
 from app.services.quote_arithmetic import (
-    SummaryRow,
+    WorksheetRow,
     non_price_positions,
     printed_role,
-    summary_rows,
+    reference_rows,
     unassigned_cell,
 )
 from app.services.quote_discounts import WrittenDiscount, read_discount
@@ -97,7 +97,7 @@ class SourceFacts:
     advertised: dict[Decimal, str] = field(default_factory=dict)
     other_totals: list[OtherTotal] = field(default_factory=list)
     discounts: list[WrittenDiscount] = field(default_factory=list)
-    summaries: list[SummaryRow] = field(default_factory=list)
+    summaries: list[WorksheetRow] = field(default_factory=list)
     too_long: bool = False
 
     def record(
@@ -115,11 +115,12 @@ class SourceFacts:
 
 
 def scan_source(text: str) -> SourceFacts:
-    summaries = summary_rows(text)
+    summaries, discounts = reference_rows(text)
     pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
     facts = SourceFacts(
         fine_print=fine_print(text, pretax=pretax),
         summaries=summaries,
+        discounts=discounts,
         identity=find_references(text),
     )
     excluded, split = split_amounts(text)
@@ -127,6 +128,7 @@ def scan_source(text: str) -> SourceFacts:
     # A reference total can never supply a price, a fee or a credit,
     # even if a buyer types its value into a worksheet field.
     excluded.update(row.start for row in summaries)
+    excluded.update(row.start for row in discounts)
     bases, taxes, uncertain_tax = tax_calculations(text)
     excluded.update(bases)
     if split:
@@ -233,13 +235,15 @@ def scan_source(text: str) -> SourceFacts:
             )
             facts.fine_print.conflicting_product |= label.conflicting
         if group in ("unlabeled", "credit", "excluded") and (
-            discount := read_discount(text, token, amount)
+            discount := read_discount(
+                text, token, amount, after_sale=bool(facts.prices["selling_price"])
+            )
         ):
-            if group == "excluded" and discount.treatment != "included":
-                continue
+            if discount.can_back_credit:
+                if group == "excluded":
+                    continue
+                facts.record("credit", amount, token, "Dealer discount", "credit")
             facts.discounts.append(discount)
-            bucket = "included" if discount.treatment == "included" else "credit"
-            facts.record(bucket, amount, token, "Dealer discount", "credit")
             continue
         if group == "excluded":
             if printed_role(text, token.start()) in {"charge", "required"}:

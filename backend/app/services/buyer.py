@@ -423,6 +423,8 @@ def _check(
             if findings.finance_conflict
             else "Paying cash or using your own lender may increase this price."
             if findings.surcharge and restrictions == ["finance"]
+            else "A discount may not apply. Check which reductions you can use at this price."
+            if restrictions == ["other"] and not topic and "credit" in findings.excerpts
             else f"This price depends on {condition}.",
             "What is the full itemized price if I pay cash or use my own lender, including any surcharge?"
             if findings.surcharge
@@ -538,10 +540,11 @@ def _check(
             support,
         )
     credit = credit_issue(source.discounts, quote.charges)
-    if "credit" in findings.excerpts and (
-        any(d.treatment == "additional" for d in source.discounts)
+    disputed_discount = "credit" in findings.excerpts and (
+        any(d.treatment in {"included", "additional"} for d in source.discounts)
         or any(c.kind == "credit" for c in quote.charges)
-    ):
+    )
+    if disputed_discount:
         credit = Issue(
             code="credit",
             detail="A written discount may not apply. Check the cash price before subtracting it.",
@@ -693,7 +696,9 @@ def _check(
 
     codes = {item.code for item in issues}
     printed = None
-    if (calculated is None or total is None or "unassigned" in codes) and not codes & {
+    # If a discount in the written calculation no longer applies, the
+    # difference itself may be explained. Ask about the discount first.
+    unreliable_rows = {
         "price_conflict",
         "currency",
         "history",
@@ -705,7 +710,12 @@ def _check(
         "tax_calculation",
         "unpriced_line",
         "charge_overlap",
-    }:
+    }
+    if (
+        not disputed_discount
+        and codes.isdisjoint(unreliable_rows)
+        and (calculated is None or total is None or "unassigned" in codes)
+    ):
         printed = written_lines(quote)
         if printed:
             # A partial worksheet may balance precisely because it missed a

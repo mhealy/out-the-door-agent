@@ -141,7 +141,7 @@ export function shortReply(
     : topic ? " " + costQuestion[topic]
     : codes.has("partial_total") ? " Please include all tax, title and registration, plus any costs due later, before any deposit, trade or down payment."
     : codes.has("finance_terms") ? " Please list the minimum amount financed, APR and term required for any discount separately."
-    : codes.has("credit") ? " What would I pay without conditional credits? Please list eligible discounts separately."
+    : codes.has("credit") ? " Which discounts are in the selling price and which come off separately? Please show the total without conditional credits."
     : codes.has("conditional") ? " What would I pay without dealer financing, trade-in or special incentives, including any surcharge?"
     : codes.has("unassigned") ? " Please label each charge and separate optional products from required costs."
     : " Please show the selling price, fees, required add-ons, tax, title and registration.";

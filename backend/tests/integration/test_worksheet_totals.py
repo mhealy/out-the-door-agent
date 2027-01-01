@@ -7,6 +7,7 @@ import pytest
 
 from app.domain.buyer import CompareRequest, Offer
 from app.services.buyer import compare
+from app.services.quote_arithmetic import written_lines
 from app.services.quote_text import read_local
 
 DAY = date(2026, 12, 31)
@@ -276,3 +277,230 @@ def test_a_separate_price_exclusion_wins_over_a_balanced_subtotal(line):
 )
 def test_an_exclusion_from_the_selling_price_is_not_an_exclusion_from_otd(line):
     assert checked(BASE + "\n" + line).rank == 1
+
+
+DEALER_CUT = "Less dealer discount $1,300"
+ONLINE_CUT = "Less internet discount $500"
+
+
+def from_list(*discounts, sticker="MSRP $30,120"):
+    return add_row("\n".join((sticker, *discounts)), "Selling price")
+
+
+@pytest.mark.parametrize(
+    "discounts",
+    [
+        [DEALER_CUT, ONLINE_CUT],
+        [ONLINE_CUT, DEALER_CUT],
+        ["Dealer savings: $1,300", "Internet discount: ($500)"],
+        ["Less dealer discount 1300", "Less internet discount 500"],
+        ["Dealer discount -$1,300.00", "Customer cash ($500.00)"],
+        ["Dealer discount $300", "Store savings $1,000", ONLINE_CUT],
+        ["Less dealer discount\n$1,300", "Less internet discount\n$500"],
+        ["-$1,300 Dealer discount", "($500) Internet discount"],
+        ["Less dealer discount $900", "Less internet discount $900"],
+    ],
+)
+def test_all_discounts_in_the_price_column_must_explain_the_selling_price(discounts):
+    text = from_list(*discounts)
+    draft = read_local(text)
+    assert not draft.quote.reviewed
+    assert not any(line.kind == "credit" for line in draft.quote.charges)
+    for typed in [None, BASE]:
+        result = checked(text, typed=typed)
+        assert result.rank == 1, result.issues
+        assert result.difference == 0
+        assert result.calculated_total == 30500
+        assert len(result.evidence_locations) == 5
+        assert result.evidence["selling_price"] == "$28,320"
+    assert any("hasn't been subtracted again" in note for note in draft.notes)
+
+
+def test_an_actual_error_in_the_otd_still_matters_when_all_discounts_are_included():
+    text = from_list(DEALER_CUT, ONLINE_CUT).replace("30,500", "31,000")
+    result = checked(text)
+    assert result.rank is None and result.difference == -500
+    proof = written_lines(read_local(text).quote)
+    assert proof.sum == result.calculated_total == 30500
+    assert [line.kind for line in proof.lines][:4] == [
+        "list",
+        "discount",
+        "discount",
+        "price",
+    ]
+    assert "discount" not in next(i.detail for i in result.issues if i.code == "math")
+
+
+@pytest.mark.parametrize(
+    "amount, total",
+    [("1,300", "29,200"), ("500", "30,000")],
+)
+def test_even_a_balanced_manual_worksheet_cannot_reuse_a_discount(amount, total):
+    text = from_list(DEALER_CUT, ONLINE_CUT).replace("30,500", total)
+    typed = add_row("Additional discount $" + amount).replace("30,500", total)
+    result = checked(text, typed=typed)
+    assert result.rank is result.calculated_total is result.budget_remaining is None
+    credit = next(i for i in result.issues if i.code == "credit")
+    assert "already" in credit.detail
+    assert any(amount in phrase and phrase in text for phrase in credit.excerpts)
+
+
+@pytest.mark.parametrize(
+    "discounts",
+    [
+        [DEALER_CUT, "Less internet discount $499.99"],
+        [DEALER_CUT, "Internet discount -$500.01"],
+        [DEALER_CUT, "Additional charge $225", ONLINE_CUT],
+        [DEALER_CUT, "Less loyalty discount $500"],
+        [DEALER_CUT, "Less internet discount $500 (if eligible)"],
+        [DEALER_CUT, "Subject to approval.", ONLINE_CUT],
+    ],
+)
+def test_unverified_discount_breakdowns_do_not_create_a_cash_price_or_a_false_gap(
+    discounts,
+):
+    text = from_list(*discounts)
+    for typed in [None, BASE]:
+        result = checked(text, typed=typed)
+        assert result.rank is result.budget_remaining is result.finance_price is None
+        assert result.difference is None
+        assert not any(i.code == "math" for i in result.issues)
+        assert any(
+            i.code == "credit" and i.excerpts and i.request for i in result.issues
+        )
+
+
+def test_a_separate_discount_can_match_an_amount_already_included():
+    text = from_list(DEALER_CUT, ONLINE_CUT)
+    text = text.replace("Doc fee", "Additional discount $500\nDoc fee").replace(
+        "30,500", "30,000"
+    )
+    result = checked(text)
+    assert result.rank == 1 and result.subtotals.credit == 500
+    saved = next(k for k, v in result.evidence.items() if v == "$500")
+    assert result.evidence_locations[saved].start == text.rindex("$500")
+    assert checked(text.replace("30,000", "30,500"), typed=BASE).rank is None
+
+
+def test_two_separate_published_reductions_below_the_price_still_come_off_once():
+    text = add_row(f"{DEALER_CUT}\n{ONLINE_CUT}", "Doc fee").replace("30,500", "28,700")
+    result = checked(text)
+    assert result.rank == 1 and result.subtotals.credit == 1800
+    assert result.calculated_total == 28700
+    assert checked(text.replace("28,700", "30,500"), typed=BASE).rank is None
+
+
+def test_recognizing_stock_and_zip_together_cannot_discard_a_charge():
+    text = from_list(DEALER_CUT, ONLINE_CUT).replace(
+        "Registration ZIP 85004.", "Registration ZIP 85004. Filing fee $100"
+    )
+    assert written_lines(read_local(text).quote) is None
+    assert checked(text, typed=BASE).rank is None
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "Only if you qualify for these discounts.",
+        "This price is valid only if you qualify.",
+        "Price assumes you qualify for everything.",
+        "The $500 discount was withdrawn yesterday.",
+        "The dealer discount has been withdrawn.",
+        "Internet discount is no longer available.",
+        "Can't honor either discount.",
+        "Both discounts have expired.",
+        "With a cash purchase you lose the internet discount.",
+        "If paying cash you forfeit both discounts.",
+        "You lose your dealer discount with your own lender.",
+    ],
+)
+def test_a_balanced_discount_calculation_cannot_resolve_eligibility(clause):
+    text = from_list(DEALER_CUT, ONLINE_CUT) + "\n" + clause
+    for typed in [None, BASE]:
+        result = checked(text, typed=typed)
+        assert result.rank is result.finance_price is result.budget_remaining is None
+        issue = next(i for i in result.issues if i.code == "conditional")
+        assert issue.request and clause in issue.excerpts
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "You qualify for both of these discounts.",
+        "The price does not assume you qualify for anything.",
+        "The dealer discount was not withdrawn.",
+        "The discounts have not expired.",
+        "The factory warranty expired yesterday.",
+        "You don't lose the internet discount paying cash.",
+        "You won't lose your dealer discount with your own lender.",
+        "You may lose the parking space if you arrive late.",
+        "The discount is included in the price.",
+    ],
+)
+def test_an_unconditional_price_can_include_more_than_one_discount(clause):
+    assert checked(from_list(DEALER_CUT, ONLINE_CUT) + "\n" + clause).rank == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        add_row(f"{DEALER_CUT}\n{ONLINE_CUT}", "Selling price"),
+        from_list(DEALER_CUT, ONLINE_CUT).replace("MSRP", "MSRP including delivery"),
+        from_list(DEALER_CUT, ONLINE_CUT).replace("$28,320", "$28,320 if approved"),
+    ],
+)
+def test_less_before_the_price_without_a_verified_calculation_needs_clarification(text):
+    for source in [text, text.replace("30,500", "28,700")]:
+        result = checked(source)
+        assert result.rank is result.calculated_total is result.difference is None
+        assert "credit" in {i.code for i in result.issues}
+        assert not any(c.kind == "credit" for c in read_local(source).quote.charges)
+
+
+def test_losing_one_of_the_reductions_holds_the_earlier_discounted_price():
+    text = from_list(DEALER_CUT, ONLINE_CUT)
+    for line in [
+        "If you pay cash you lose the first discount.",
+        "You lose your second discount if you pay cash.",
+        "I can't honor the second internet discount.",
+        "You won't get the dealer discount with cash.",
+    ]:
+        result = checked(text + "\n" + line)
+        assert result.rank is result.finance_price is None
+        assert "conditional" in {i.code for i in result.issues}
+
+
+def test_a_withdrawn_included_discount_can_explain_a_higher_total():
+    text = from_list(DEALER_CUT, ONLINE_CUT).replace("30,500", "31,000")
+    line = "The $500 internet discount was withdrawn."
+    result = checked(text + "\n" + line)
+    assert result.rank is result.calculated_total is result.difference is None
+    assert result.written_lines is None
+    assert not any(issue.code == "math" for issue in result.issues)
+    warning = next(i for i in result.issues if i.code == "conditional")
+    assert line in warning.excerpts and "discount" in warning.detail.lower()
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Less dealer discount $500 (if eligible)",
+        "Less dealer discount $500 (if approved)",
+        "Internet discount ($500) (if you qualify)",
+        "Dealer discount: -$500.00 – subject to approval",
+        "Dealer savings $500 - subject to verification",
+        "Dealer discount $500 (available only to returning buyers)",
+    ],
+)
+def test_a_qualifier_attached_to_just_one_discount_still_applies(label):
+    text = from_list(label, sticker="MSRP $28,820")
+    result = checked(text, typed=BASE)
+    assert result.rank is result.budget_remaining is None
+    issue = next(i for i in result.issues if i.code == "conditional")
+    assert label in issue.excerpts
+
+
+@pytest.mark.parametrize("suffix", [" (approved)", " (included)", " (no conditions)"])
+def test_an_included_discount_can_also_be_confirmed_in_parentheses(suffix):
+    text = from_list(ONLINE_CUT + suffix, sticker="MSRP $28,820")
+    assert checked(text).rank == 1

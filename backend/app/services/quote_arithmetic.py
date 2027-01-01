@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from app.domain.buyer import Quote, WrittenLine, WrittenLines
 from app.services.quote_context import address_line, context_positions, without_address
+from app.services.quote_discounts import WrittenDiscount
 from app.services.quote_tax import verified_tax_row
 
 _VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
@@ -62,7 +63,7 @@ _ITEM = re.compile(
 )
 _LIST = {"msrp", "m.s.r.p.", "list price", "sticker price", "retail list price"}
 _DISCOUNT = re.compile(
-    r"(?:(?:dealer |store |manufacturer |factory )?(?:discount|savings|rebate)|"
+    r"(?:less:? )?(?:(?:dealer |store |internet |online |manufacturer |factory )?(?:discount|savings|rebate)|"
     r"(?:retail |manufacturer )?(?:customer |bonus )cash)"
 )
 _CREDIT = re.compile(r"additional (?:dealer )?(?:credit|discount)")
@@ -277,6 +278,12 @@ def _possible_fee(label: str) -> bool:
     )
 
 
+def _net_price(listed: Decimal, discounts: list[Decimal], price: Decimal) -> bool:
+    return bool(
+        listed and price and all(discounts) and listed - sum(discounts) == price
+    )
+
+
 def _sum_items(rows: list[WrittenLine]) -> Decimal | None:
     """Check each reference equation before adding the final priced items.
 
@@ -292,9 +299,9 @@ def _sum_items(rows: list[WrittenLine]) -> Decimal | None:
             or kinds[:price] != ["list"] + ["discount"] * (price - 1)
             or kinds.count("list") != 1
             or kinds.count("discount") != price - 1
-            or any(not row.amount for row in rows[:price])
-            or rows[0].amount - sum(row.amount for row in rows[1:price])
-            != rows[price].amount
+            or not _net_price(
+                rows[0].amount, [r.amount for r in rows[1:price]], rows[price].amount
+            )
         ):
             return None
 
@@ -346,7 +353,7 @@ def _physical_rows(source: str):
 
 
 @dataclass(frozen=True, slots=True)
-class SummaryRow:
+class WorksheetRow:
     text: str
     kind: str
     amount: Decimal
@@ -371,38 +378,77 @@ _SUMMARY = {
 }
 
 
-def summary_rows(source: str) -> list[SummaryRow]:
-    """Reserve only a complete, single-purpose row for reconciliation.
+def _reference_row(source: str, line_start: int, text: str) -> WorksheetRow | None:
+    """Only accept a complete row with a known, unqualified label."""
+    if len(text) > 180:
+        return None
+    numbered = _NUMBERED.match(text)
+    offset = numbered.end() if numbered else 0
+    body = text.removesuffix(".")
+    match = _RIGHT.fullmatch(body, offset) or _LEFT.fullmatch(body, offset)
+    if not match or bool(match["close"]) != (match["sign"] == "("):
+        return None
+    label = " ".join(match["label"].casefold().split())
+    signed = bool(match["sign"])
+    kind = _kind(label, signed)
+    if kind not in {"list", "price", "discount"}:
+        if signed or not (summary := _SUMMARY.get(label)):
+            return None
+        kind = summary
+    base = source.index(text, line_start)
+    return WorksheetRow(
+        text,
+        kind,
+        Decimal(match["token"].lstrip("$").strip().replace(",", "")),
+        base + match.start("token"),
+        base + match.start("label"),
+    )
 
-    Extra wording like "due at pickup" changes the meaning. Leave it
-    for the ordinary checks even when the number happens to match.
+
+def reference_rows(source: str) -> tuple[list[WorksheetRow], list[WrittenDiscount]]:
+    """Reconcile the path from list price to selling price once, in order.
+
+    A separate fee or a condition between the two ends prevents using
+    any part of this breakdown as a second deduction. A later credit
+    still needs separate evidence, even if the amount matches.
     """
-    if not re.search(r"(?i)\b(?:sub ?total|total|fees)\b", source):
-        return []
+    if not re.search(
+        r"(?i)\b(?:sub ?total|total|fees|msrp|m\.s\.r\.p|list|sticker)\b", source
+    ):
+        return [], []
     starts = [0, *(m.end() for m in re.finditer("\n", source))]
-    rows = []
+    summaries = []
+    discounts = []
+    listed: Decimal | None = None
+    reductions: list[WorksheetRow] = []
+    interrupted = False
     for line, text in _physical_rows(source):
-        if len(text) > 180:
+        row = _reference_row(source, starts[line - 1], text)
+        if row and row.kind in _SUMMARY.values():
+            summaries.append(row)
+        if row and row.kind == "list":
+            listed, reductions, interrupted = row.amount, [], False
+        elif listed is None:
             continue
-        numbered = _NUMBERED.match(text)
-        offset = numbered.end() if numbered else 0
-        match = _RIGHT.fullmatch(text, offset) or _LEFT.fullmatch(text, offset)
-        if not match or match["sign"] or match["close"]:
-            continue
-        kind = _SUMMARY.get(" ".join(match["label"].casefold().split()))
-        if not kind:
-            continue
-        base = source.index(text, starts[line - 1])
-        rows.append(
-            SummaryRow(
-                text,
-                kind,
-                Decimal(match["token"].lstrip("$").strip().replace(",", "")),
-                base + match.start("token"),
-                base + match.start("label"),
+        elif row and row.kind == "discount":
+            reductions.append(row)
+        elif row and row.kind == "price":
+            verified = not interrupted and _net_price(
+                listed, [r.amount for r in reductions], row.amount
             )
-        )
-    return rows
+            for cut in reductions:
+                discounts.append(
+                    WrittenDiscount(
+                        cut.amount,
+                        cut.start,
+                        cut.text,
+                        "included" if verified else "unverified",
+                    )
+                )
+            listed = None
+        else:
+            interrupted = True
+    return summaries, discounts
 
 
 _CHARGE_LABEL = re.compile(
@@ -514,6 +560,13 @@ def non_price_positions(text: str) -> set[int]:
 def _metadata(text: str) -> bool:
     if len(text) <= 220:
         header = " ".join(text.split())
+        stock, _, area = header.partition(". ")
+        if (
+            _STOCK_HEADER.fullmatch(stock)
+            and not _CHARGE.search(stock.casefold())
+            and address_line(area)
+        ):
+            return True
         if (
             address_line(header)
             or _DATED_RECORD.fullmatch(header)

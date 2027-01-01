@@ -80,3 +80,36 @@ test("pre-tax subtotal explains this quote, while a later exclusion or wrong sum
   await expect(focus).not.toContainText(/59,230|difference/);
   await expect(page.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
 });
+
+test("verify both discounts before using the price or asking the dealer to explain it", async ({ page }) => {
+  const text = sheet.replace("Selling price", [
+    "MSRP $30,120", "Less dealer discount $1,300", "Less internet discount $500", "Selling price",
+  ].join("\n"));
+  const focus = await quote(page, text);
+  await expect(focus).toContainText("Ready for your review");
+  await expect(focus).not.toContainText(/29,200|difference/);
+  await click(page, "Review price");
+  await expect(dialog(page)).toContainText("Less internet discount $500");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$30,500");
+
+  await paste(page, text.replace("30,500", "31,000") + "\nWith a cash purchase you lose the internet discount.");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await expect(focus).toContainText("you lose the internet discount");
+  await expect(focus).not.toContainText(/difference/);
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).toMatch(/discounts/i);
+  expect(await message(page).inputValue()).not.toMatch(/difference/);
+  await page.keyboard.press("Escape");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+
+  await add(page, "South Mazda", car, "QT-24");
+  await paste(page, text.replace("QT-17", "QT-24").replace("30,120", "30,120.01"));
+  await expect(focus).toContainText("Less dealer discount $1,300");
+  await expect(focus).not.toContainText(/29,200|difference/);
+  await click(page, "Review follow-up");
+  expect(await message(page).inputValue()).toMatch(/discounts.*selling price.*separately/i);
+  expect(await message(page).inputValue()).not.toMatch(/1,300|29,200|difference/i);
+});

@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 
 from app.domain.buyer import Issue, Quote
-from app.services.quote_arithmetic import SummaryRow
+from app.services.quote_arithmetic import WorksheetRow
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_text import Occurrence
 
@@ -72,7 +72,7 @@ def overlapping_charges(quote: Quote, evidence: dict[str, Occurrence]) -> Issue 
 
 
 def check_summaries(
-    quote: Quote, rows: list[SummaryRow], evidence: dict[str, Occurrence]
+    quote: Quote, rows: list[WorksheetRow], evidence: dict[str, Occurrence]
 ) -> Issue | None:
     """Check the printed grouping directly. Never fit a subset to a sum."""
     if not rows:
@@ -96,7 +96,7 @@ def check_summaries(
             ):
                 taxes += amount
 
-    def verified(row: SummaryRow) -> bool:
+    def verified(row: WorksheetRow) -> bool:
         if not sale or not price or not row.amount:
             return False
         if row.kind == "fees":

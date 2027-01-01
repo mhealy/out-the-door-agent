@@ -186,6 +186,7 @@ it("addresses deposits, excluded costs and borrowing conditions without copying 
   expect(payment).toMatch(/cash/);
   expect(shortReply("", ["partial_total"])).toMatch(/tax, title and registration/);
   expect(shortReply("", ["credit"])).toMatch(/without.*credit/);
+  expect(shortReply("QT-17", ["credit"])).toMatch(/discounts.*selling price.*separately/i);
   expect(shortReply("", ["conditional", "finance_terms"])).toMatch(/minimum.*APR.*term/);
 });
 

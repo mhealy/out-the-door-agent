@@ -76,8 +76,11 @@ def loan_commitment(text: str) -> re.Match[str] | None:
 # A benefit can be qualified in a later sentence, beyond the range of an
 # amount's label. Don't assume the reduction applies or infer a loan price.
 _DISPUTED_BENEFIT = re.compile(
-    r"\b(?:discounts?|credits?|rebates?|incentives?|bonuses|bonus|savings) "
-    r"(?:(?:of )?\$?[\d,.]+ )?(?:(?:is|are) )?"
+    r"\b(?:discounts?|credits?|rebates?|incentives?|bonuses|bonus|savings)\b"
+    # Keep a condition attached across a signed or parenthesized amount
+    # and common worksheet separators, including a PDF line break.
+    rf" *(?:(?:of |[:=] *)?[-(]? *{TERM_VALUE}\)?[.,]? *)?"
+    r"(?:[-,:(] *)?(?:(?:is|are) )?"
     r"(?:not (?:available|valid|applicable|offered) (?:to|for|on|with|if)|"
     r"do(?:es)?(?: not|n't) apply|"
     r"(?:requires?|needs?) (?=\w)(?!no\b|neither\b)|"
@@ -87,6 +90,22 @@ _DISPUTED_BENEFIT = re.compile(
 )
 
 _BENEFIT = r"(?:discounts?|rebates?|credits?|incentives?|bonus(?:es)?|savings|coupon(?: code)?)"
+_NAMED_BENEFIT = (
+    rf"(?:(?:this|that|the|your|both|either|these|those) )?(?:{TERM_VALUE} )?"
+    r"(?:(?:first|second|third|last|extra|additional|other) )?"
+    rf"(?:(?:dealer|store|internet|online|factory|manufacturer|cash) )?{_BENEFIT}"
+)
+# A later sentence can take back a discount that explains the entire
+# price calculation. Do not add it back or infer a replacement price.
+_LOST = re.compile(
+    rf"\b(?:{_BENEFIT} (?:(?:is|are|was|were|has been|have been|has|have) )?"
+    r"(?:just |now |already )?(?:withdrawn|revoked|rescinded|expired|cancelled|canceled|"
+    r"off the table|no longer (?:applies|valid|available|offered))|"
+    rf"(?:can't|cannot|can no longer|won't|will not|don't|do not) "
+    rf"(?:honou?r|apply|give you|get|receive|keep|qualify for) {_NAMED_BENEFIT}|"
+    rf"(?<!not )(?<!won't )(?<!never )(?<!n't )(?:forfeits?|loses?) {_NAMED_BENEFIT})\b",
+    re.IGNORECASE,
+)
 _QUALIFIED = re.compile(
     rf"\b(?:{_BENEFIT}(?: amount)?[,:]? (?:(?:is|are|was|were|would be|will be) )?(?:"
     r"lost|excluded|denied|conditional|provisional|tentative|pending|subject to|"
@@ -95,7 +114,8 @@ _QUALIFIED = re.compile(
     r"for (?:recent |active |financ\w* |(?:our |\w+ ){0,3}(?:buyers|customers|members) only))|"
     rf"(?:(?:to|don't|do not) (?:receive|get|qualify for|keep) (?:this|that|the) {_BENEFIT}[\s,]+"
     r"(?:(?:you )?(?:must|need|have to)|the full)|"
-    rf"(?<!not )(?<!won't )(?<!never )(?:forfeits?|loses?) (?:this|that|the|your) {_BENEFIT}|"
+    r"(?:price|pricing|quote|otd|amount) assumes? (?:that )?you qualify|"
+    rf"only if you qualify(?: for (?:{_NAMED_BENEFIT}|(?:the |this )?(?:internet )?pric(?:e|ing))|(?=[.!;,]|$))|"
     rf"(?<!no )proof of (?:current )?[\w-]+ (?:is )?(?:required|needed) (?:for|to get) (?:that|this|the) {_BENEFIT}|"
     rf"(?:returning customer|tentative|unapproved|provisional) {_BENEFIT}|"
     r"only financ(?:ing|ed) (?:customers|buyers)|"
@@ -107,7 +127,9 @@ _QUALIFIED = re.compile(
 
 
 def disputed_benefit(text: str) -> re.Match[str] | None:
-    return _DISPUTED_BENEFIT.search(text) or _QUALIFIED.search(text)
+    return (
+        _DISPUTED_BENEFIT.search(text) or _LOST.search(text) or _QUALIFIED.search(text)
+    )
 
 
 # Require an applied benefit or an explicit qualification. An optional

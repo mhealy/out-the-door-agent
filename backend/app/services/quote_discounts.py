@@ -9,16 +9,26 @@ from typing import Literal
 from app.domain.buyer import Charge, Issue
 from app.services.quote_excerpts import DealerText, excerpt_at
 
+DiscountTreatment = Literal["additional", "included", "unclear", "unverified"]
+
 
 @dataclass(frozen=True, slots=True)
 class WrittenDiscount:
     amount: Decimal
     start: int
     excerpt: str
-    treatment: Literal["additional", "included", "unclear"]
+    treatment: DiscountTreatment
+
+    @property
+    def can_back_credit(self) -> bool:
+        # A standalone ambiguous discount may be itemized by the buyer.
+        # An embedded discount or a broken calculation cannot.
+        return self.treatment in {"additional", "unclear"}
 
 
-_LABEL = r"(?:additional\s+)?(?:dealer\s+)?(?:discount|credit|savings)"
+_LABEL = (
+    r"(?:additional\s+)?(?:(?:dealer|internet|online)\s+)?(?:discount|credit|savings)"
+)
 # Only a signed, standalone abbreviation between a list and a matching
 # selling price can identify an already applied dealer discount.
 _SHORT = re.compile(
@@ -77,7 +87,7 @@ _END = re.compile(
 
 
 def read_discount(
-    text: str, token: re.Match[str], amount: Decimal
+    text: str, token: re.Match[str], amount: Decimal, *, after_sale: bool
 ) -> WrittenDiscount | None:
     """Keep the numeric offset for cent-identical credits in different rows."""
     if amount <= 0:
@@ -110,7 +120,7 @@ def read_discount(
     included = _IN_SALE_AFTER.match(rest.normal)
     sticker = _STICKER.search(head)
     selling = _SELLING.match(rest.normal)
-    treatment: Literal["additional", "included", "unclear"]
+    treatment: DiscountTreatment
     if short and not (sticker and selling):
         return None
     if sticker and selling:
@@ -139,7 +149,14 @@ def read_discount(
             and _END.match(tail)
             and not _CONDITIONAL_HEADING.search(head)
         )
-        treatment = "additional" if explicit else "unclear"
+        if not explicit:
+            treatment = "unclear"
+        elif not after_sale and not separate and cue and cue["instruction"]:
+            # "Less" may still be explaining the upcoming selling price.
+            # Without a complete calculation, don't deduct it again.
+            treatment = "unverified"
+        else:
+            treatment = "additional"
     excerpt = excerpt_at(text, max(first, start - 90), min(last, stop + 90))
     return WrittenDiscount(amount, start, excerpt, treatment)
 
@@ -149,10 +166,14 @@ def credit_issue(
 ) -> Issue | None:
     """Explicit reductions need a line. Included discounts cannot back a line."""
     entered = Counter(c.amount for c in charges if c.kind == "credit")
-    available = Counter(d.amount for d in discounts if d.treatment != "included")
+    available = Counter(d.amount for d in discounts if d.can_back_credit)
     for row in discounts:
         price = f"${row.amount:,.2f}"
-        if row.treatment == "included" and entered[row.amount] > available[row.amount]:
+        if row.treatment == "unverified":
+            detail = "Check which discounts are already in the selling price. The written rows don’t establish a separate reduction."
+        elif (
+            row.treatment == "included" and entered[row.amount] > available[row.amount]
+        ):
             detail = f"The selling price appears to include {price} already. Check for a second deduction."
         elif row.treatment == "additional" and not entered[row.amount]:
             detail = f"The text describes a separate {price} discount missing from this worksheet."

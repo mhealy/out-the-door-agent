@@ -19,6 +19,7 @@ from app.services.quote_context import (
     without_address,
 )
 from app.services.quote_discounts import WrittenDiscount
+from app.services.quote_headlines import headline_role
 from app.services.quote_tax import verified_tax_row
 
 _VALUE = r"(?:\$[ \t]*)?(?:[0-9]{1,2}(?:,[0-9]{3}){2}|[0-9]{1,3},[0-9]{3}|[0-9]{1,8})(?:\.[0-9]{1,2})?"
@@ -42,11 +43,13 @@ _RATE = re.compile(r"(?:@\s*)?\(?[0-9]{1,2}(?:\.[0-9]{1,4})?\s*%\)?$")
 _YEARS = re.compile(r"\b[1-9]\s*(?:yrs?|years?)\b")
 _PRICE = re.compile(
     r"(?:(?:net |agreed |cash )?(?:sale|sales|selling|vehicle|purchase|unit|car) price|"
-    r"(?:cash )?price of (?:the )?(?:unit|(?:motor )?vehicle|car)|price|your price|agreed value|cash price)"
+    r"(?:cash )?price of (?:the )?(?:unit|(?:motor )?vehicle|car)|price|your price|agreed value|cash price|"
+    r"our price(?: on the (?:car|vehicle))?|price on it(?: is)?|"
+    r"selling price \(destination (?:included|is in there)\))"
 )
 _TOTAL = re.compile(
     r"(?:(?:total |cash )?(?:out the door|otd|drive away|drive out|all in)(?: price| total| amount)?|"
-    rf"{PRINTED_TOTAL})"
+    rf"quoted total|{PRINTED_TOTAL})"
 )
 _PARTIAL = re.compile(
     r"(?:(?:vehicle |taxable |cash |sales? )?sub ?total|"
@@ -217,10 +220,18 @@ def added_cells(source: str) -> dict[int, Addend]:
 
 
 def unassigned_cell(text: str, start: int, token: str) -> bool:
-    """An unlabeled cents column can still be missing from the calculation."""
+    """An explicit currency or cents cell can be money without a known label."""
+    if token.startswith("$"):
+        return True
+    end = start + len(token)
+    if re.search(
+        r"\bUSD[ \t]*:?[ \t]*$", text[max(0, start - 20) : start], re.IGNORECASE
+    ):
+        return True
+    if re.match(r"[ \t]+(?:USD|dollars?)\b", text[end : end + 20], re.IGNORECASE):
+        return True
     if not re.fullmatch(r"[\d,]+\.\d\d", token):
         return False
-    end = start + len(token)
     left = text[max(start - 160, 0) : start].rsplit("\n", 1)[-1]
     right = text[end : end + 160].split("\n", 1)[0]
     # Treat only a cell at the start or end of a row as a possible amount.
@@ -334,6 +345,31 @@ def _cell_label(text: str, start: int) -> tuple[str, bool]:
         "mandatory",
     }
     return without_address(match["label"]).casefold(), required
+
+
+def statement_role(token: re.Match[str]) -> str | None:
+    """Limit a worded price to one untruncated line from the seller."""
+    text = token.string
+    start = token.start()
+    left = text.rfind("\n", max(0, start - 240), start) + 1
+    if start - left > 240:
+        return None
+    before = text[left:start].lstrip()
+    # Restore a line break inside "out the door" only. Keep the
+    # attribution and never bridge a blank line or a different label.
+    if left and re.match(r"(?:the[ \t]+)?door\b", before, re.IGNORECASE):
+        prior = text.rfind("\n", max(0, left - 240), left - 1) + 1
+        if left - prior <= 240:
+            previous = text[prior : left - 1].strip()
+            if re.search(r"\bout(?: the)?$", previous, re.IGNORECASE):
+                before = previous + " " + before
+    if stamp := _CHAT_START.match(before):
+        before = before[stamp.end() :]
+        if speaker := _speaker(before):
+            if re.match(r"(?:you|buyer|me|customer)\b", speaker[0], re.IGNORECASE):
+                return None
+            before = before[speaker.end() :]
+    return headline_role(token, before)
 
 
 def printed_role(text: str, start: int) -> str | None:

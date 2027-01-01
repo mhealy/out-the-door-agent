@@ -56,7 +56,9 @@ _COST_QUESTIONS: dict[CostTopic, str] = {
 }
 
 
-def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
+def amount_evidence(
+    quote: Quote, source: SourceFacts, *, citations: dict[str, str] | None = None
+) -> dict[str, Occurrence]:
     """Require one occurrence per amount and honor explicitly labeled prices."""
     lines = {f"charges.{i}": item for i, item in enumerate(quote.charges)}
     additions = {d.start for d in source.discounts if d.treatment == "additional"}
@@ -82,16 +84,26 @@ def amount_evidence(quote: Quote, source: SourceFacts) -> dict[str, Occurrence]:
         for hit in source.amounts.get(("unlabeled", amount), []):
             if hit.role == "required" and line and line.kind == "optional":
                 continue
-            if hit.supports(group):
+            # A matching integer in free text might be a phone extension
+            # or a count. Require a price cue in the full reply even if a
+            # shorter citation contains exactly the digits we expected.
+            if hit.supports(group) and (
+                hit.role
+                or line is not None
+                and unassigned_cell(quote.source, hit.start, hit.text)
+            ):
                 candidates.append((2 if hit.role else 3, name, hit))
     # Reserve exact label matches across the entire quote first. An earlier
     # renamed fee must not take the citation for a later, equal-priced fee.
     used: set[int] = set()
     evidence = {}
     for _, name, hit in sorted(candidates, key=lambda item: item[0]):
-        if name not in evidence and hit.start not in used:
-            evidence[name] = hit
-            used.add(hit.start)
+        if name in evidence or hit.start in used:
+            continue
+        if citations is not None and not hit.in_excerpt(quote.source, citations[name]):
+            continue
+        evidence[name] = hit
+        used.add(hit.start)
     return evidence
 
 
@@ -220,8 +232,7 @@ def _unassigned(
                     # figure below. Never treat its repeat as a missing fee.
                     and hit.role not in evidence
                     and (
-                        hit.text.startswith("$")
-                        or hit.charge_row
+                        hit.charge_row
                         or unassigned_cell(quote.source, hit.start, hit.text)
                     )
                 )

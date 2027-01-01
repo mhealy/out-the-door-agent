@@ -21,6 +21,7 @@ from app.services.quote_context import (
 )
 from app.services.quote_coverage import GOVERNMENT_RATE, TAX_CHARGE
 from app.services.quote_excerpts import DealerText
+from app.services.quote_headlines import asking_price
 from app.services.quote_products import (
     BEFORE_COST,
     CANCELLED,
@@ -49,9 +50,11 @@ _EXCLUSIONS = re.compile(
 _OTHER_PRICE = re.compile(
     r"\b(?:msrp|sticker price|list price|advertised price|monthly payment|amount financed|"
     r"payment|cash down|total due (?:today|at signing)|deposit|loan balance|"
-    r"trade(?:[ -]?in)? (?:value|allowance|payoff)|value of (?:your |the )?trade|interest charge|"
+    r"trade(?:[ -]?in)? (?:value|allowance|payoff|appraisal|(?:is )?worth)|"
+    r"value of (?:your |the )?trade|interest charge|budget|customer offered|"
+    r"(?:you (?:are|were)|you['’]re) asking(?: for)?|"
     r"(?:blue book|insurance|market|resale|appraised) value|starting bid|target(?: price)?|"
-    r"payoff|loan amount|balance due|(?:would|could|will) finance|sticker)\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
+    r"payoff|loan amount|balance due|(?:would|could|will) finance|sticker)\s*(?:will be|is|was|of)?\s*[#:=-]?\s*$",
     re.IGNORECASE,
 )
 _IDENTIFIER = re.compile(
@@ -265,6 +268,69 @@ _SUFFIX = [
     )
     for kind, pattern in _MARKERS
 ]
+# A printed amount can keep its own label inside a sentence or sum,
+# without treating a number in free text as a price. Use the same names
+# as the worksheet reader. The buyer still has to enter these figures.
+_LIST_START = re.compile(
+    r"(?:^[ \t]*|(?:[,;.!?+]| and)[ \t]+)"
+    r"(?:(?:(?P<intro>that['’]?s|that is|how i get there:)|(?:then )?we have(?: a)?|a|"
+    r"(?P<car>car|vehicle))[ \t]+)?\Z",
+    re.IGNORECASE | re.MULTILINE,
+)
+_LIST_END = re.compile(
+    r"(?=[ \t]*(?:$|[\r\n]|[;!?+]|[.,](?!\d)|and[ \t]+(?:a[ \t]+)?[$0-9]))",
+    re.IGNORECASE,
+)
+_FIRST_COST = r"(?:(?:dealer )?doc(?:umentation)?(?: fee)?|(?:sales )?tax)"
+_CAR_COST = re.compile(
+    rf",[ \t]+(?:{_FIRST_COST}[ \t]+[$0-9]|"
+    rf"\$?\d[\d,]{{0,8}}(?:\.\d{{1,2}})?[ \t]+{_FIRST_COST}\b)",
+    re.IGNORECASE,
+)
+_FOR_CAR = re.compile(r"for the (?:car|vehicle)\b", re.IGNORECASE)
+_JOINT_TAX = re.compile(
+    r"(?:for )?(?:tax,? )?(?:title,? )?(?:registration|title) and (?:reg|tags?|plates?|registration)\b",
+    re.IGNORECASE,
+)
+
+
+def listed_role(token: re.Match[str]) -> str | None:
+    """Constrain a correction to the role printed beside this exact number."""
+    text = token.string
+    start, end = token.span()
+    lead = _LIST_START.search(text, max(start - 90, 0), start)
+    if not lead:
+        return None
+    tail = text[end : end + 140]
+    if lead["car"]:
+        # “Car 1234” could be a stock number. Require money formatting
+        # and a second, named cost in the same breakdown.
+        money = token[0].startswith("$") or "." in token[0]
+        return "selling_price" if money and _CAR_COST.match(tail) else None
+    after = tail.lstrip(" \t")
+    if not after or len(after) == len(tail):
+        return None
+    if (
+        lead["intro"]
+        and (car := _FOR_CAR.match(after))
+        and _CAR_COST.match(after, car.end())
+    ):
+        return "selling_price"
+    if (tax := _JOINT_TAX.match(after)) and _LIST_END.match(after, tax.end()):
+        return "government"
+    for kind, pattern in _SUFFIX:
+        if kind not in {"selling_price", "government", "dealer"}:
+            continue
+        match = pattern.match(after)
+        if (
+            match
+            and _LIST_END.match(after, match.end())
+            and match["name"].casefold() != "dealer"
+        ):
+            return kind
+    return None
+
+
 _END_OF_FEE = re.compile(r"^\s*(?:$|[.,;!?|•+]|(?:and|plus|with)\b)", re.IGNORECASE)
 
 # Require a price context. "My trade-in car $4,000" and a bare amount
@@ -547,6 +613,7 @@ def label_amount(
         or (
             re.fullmatch(r"(?:19|20)\d{2}", token[0])
             and re.match(r" [A-Za-z]{2,}", after)
+            and not asking_price(before.original, after)
         )
     ):
         return excluded

@@ -17,6 +17,7 @@ from app.domain.quote import QuoteExtraction
 from app.providers.quote_extraction import QuoteExtractorOutput
 from app.services.buyer import amount_evidence, amount_fields
 from app.services.evidence_validation import EvidenceValidationError, validate_evidence
+from app.services.quote_arithmetic import unassigned_cell
 from app.services.quote_recovery import recover_excerpts, remove_conflicts
 from app.services.quote_terms import fine_print
 from app.services.quote_text import (
@@ -194,12 +195,31 @@ def from_extraction(
     # borrow the same number twice. Check against the whole reply as well.
     observed = scan_source(message.body)
     _supported_terms(quote, observed, citations, warnings)
-    supported = amount_evidence(quote, observed)
+    supported = amount_evidence(quote, observed, citations=evidence)
+    # An ambiguous monetary figure can be shown in a warning without
+    # granting it a role. Do not reuse a charge or suppress a conflict
+    # with a different total explicitly printed in the full message.
+    if (
+        quote.claimed_otd is not None
+        and "claimed_otd" not in supported
+        and not observed.prices["claimed_otd"]
+        and any(
+            hit.role is None
+            and hit.in_excerpt(quote.source, evidence["claimed_otd"])
+            and hit not in supported.values()
+            and unassigned_cell(quote.source, hit.start, hit.text)
+            for hit in observed.amounts.get(("unlabeled", quote.claimed_otd), [])
+        )
+    ):
+        warnings["The cited amount is not identified as a full price."] = [
+            evidence.pop("claimed_otd")
+        ]
+        quote.claimed_otd = None
     if keep_supported_fields and (
         conflicts := amount_fields(quote).keys() - supported.keys()
     ):
         remove_conflicts(quote, evidence, groups, conflicts, omitted)
-        supported = amount_evidence(quote, observed)
+        supported = amount_evidence(quote, observed, citations=evidence)
     if amount_fields(quote).keys() - supported.keys():
         raise EvidenceValidationError("A number conflicts with the surrounding text.")
     # Even a precisely cited "Grand total" may exclude taxes and registration.

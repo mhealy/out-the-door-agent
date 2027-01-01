@@ -19,6 +19,7 @@ from app.services.quote_arithmetic import (
     non_price_positions,
     printed_role,
     reference_rows,
+    statement_role,
     unassigned_cell,
 )
 from app.services.quote_balance import DOWN_ROW, Payment, payment_row
@@ -26,7 +27,7 @@ from app.services.quote_components import Component, included_cost
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_fragments import split_amounts
-from app.services.quote_labels import label_amount
+from app.services.quote_labels import label_amount, listed_role
 from app.services.quote_tax import rate_without_charge, tax_calculations
 from app.services.quote_terms import FinePrint, fine_print
 from app.services.vehicle_reference import VehicleReferences, find_references
@@ -72,12 +73,26 @@ class Occurrence:
     kind: ChargeKind | None
     role: str | None = None
 
+    def in_excerpt(self, source: str, excerpt: str) -> bool:
+        """Require the cited span to cover this occurrence's entire number.
+
+        It can omit the dollar sign. Check all possible placements around
+        the token, including a repeated label elsewhere in the same email.
+        """
+        first = self.start
+        if self.text.startswith("$"):
+            first += len(self.text) - len(self.text[1:].lstrip())
+        last = self.start + len(self.text)
+        return (
+            source.find(excerpt, max(0, last - len(excerpt)), first + len(excerpt)) >= 0
+        )
+
     @property
     def charge_row(self) -> bool:
-        return self.role in {"charge", "required"}
+        return self.role in {"charge", "required", "government", "dealer"}
 
     def supports(self, group: str) -> bool:
-        if self.charge_row:
+        if self.role in {"charge", "required"}:
             return group in {"government", "dealer", "addon"}
         return not self.role or self.role == group
 
@@ -122,6 +137,8 @@ class SourceFacts:
             return
         labeled = group != "unlabeled"
         role = None if labeled else printed_role(token.string, token.start())
+        if not labeled and role in {None, "charge"}:
+            role = listed_role(token) or role or statement_role(token)
         hit = Occurrence(token[0], token.start(), labeled, name, kind, role)
         self.amounts.setdefault((group, amount), []).append(hit)
 
@@ -516,8 +533,7 @@ def read_local(text: str) -> SuggestedQuote:
         for (group, _), tokens in facts.amounts.items()
         if group in {"unlabeled", "unresolved"}
         for token in tokens
-        if token.text.startswith("$")
-        or group == "unresolved"
+        if group == "unresolved"
         or token.charge_row
         or unassigned_cell(text, token.start, token.text)
     ]

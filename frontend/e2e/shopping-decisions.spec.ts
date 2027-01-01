@@ -797,6 +797,8 @@ for (const [description, source] of [
   ["a dealer identifier", "Dealer ID: 30000"],
   ["a wrapped option code", "Port option code\n30000"],
   ["a wrapped recording of the odometer", "Odometer reading:\n30000"],
+  ["a number without monetary context", "Office extension 30000"],
+  ["a trade appraisal in dollars", "Your trade is worth $30,000."],
 ]) test(description + " cannot stand in for a missing selling price during correction", async ({ page }) => {
   await start(page);
   await add(page, "Valley", "2024 Alder Cove", "AJ543");

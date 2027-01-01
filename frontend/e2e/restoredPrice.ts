@@ -412,6 +412,21 @@ export async function restoredRecord(page: Page, offline: boolean, hasFee: boole
     source.replace("Doc fee $225", hasFee ? code + "\nDoc fee $225" : code));
 }
 
+export const priceExamples = ["extension", "trade", "sentence", "swapped"] as const;
+
+export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
+  const sentence = kind === "swapped" || kind === "sentence";
+  const text = {
+    extension: "Office extension 225",
+    trade: "Your trade is worth $28,320.",
+    sentence: "That's 28,320.00 for the car, 225 doc, 1,770 tax and 185 title and plates.",
+    swapped: "That's 28,320.00 for the car, 1,770 doc, 225 tax and 185 title and plates.",
+  }[kind];
+  await restoredCondition(page, offline, text, kind === "sentence", (source) =>
+    sentence ? [source.split("\n")[0], text, ...source.split("\n").slice(-2)].join("\n")
+      : source.replace(kind === "trade" ? "Selling price $28,320" : "Doc fee $225", text));
+}
+
 async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, edit: (body: string) => string) {
   const backup = JSON.parse(revisedPrice(10));
   const west = backup.plan.listings[0].offer.quote;

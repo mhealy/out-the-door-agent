@@ -696,6 +696,12 @@ for (const version of [10, 11]) test("omitted v" + version + " revision cannot w
   await verify();
 });
 
+test("omitting the dealer confirmation takes the printed price out of comparison offline", async ({ page }) => {
+  const verify = await openFile(page);
+  await omittedPrice(page, "answer", true);
+  await verify();
+});
+
 test("offline budget privacy preserves an explicit estimate with the same digits", async ({ page }) => {
   const verify = await openFile(page);
   await budgetIsPrivate(page, true);

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
+import { printedQuestion, suggestedDraft } from "../src/shopping/requests";
 import { printedCashVisit } from "./inspection";
 
 function dealerText(reference: string, total: number) {
@@ -57,7 +58,25 @@ export function legacyAttachment() {
   return { backup, mail };
 }
 
-export async function omittedPrice(page: Page, version: number, offline: boolean) {
+function confirmedPrice() {
+  const backup = JSON.parse(revisedPrice(10));
+  const thread = backup.plan.shopping.threads[0];
+  const [answer, sheet] = thread.messages;
+  const quote = backup.plan.listings[0].offer.quote;
+  sheet.subject = "";
+  sheet.byHand = true;
+  quote.source = sheet.body = sheet.body.replace("Out the door", "Grand total");
+  const question = printedQuestion("$30,500", thread.reference, backup.plan.shopping.zip);
+  const draft = suggestedDraft({ ...thread, messages: [sheet] }, backup.plan.shopping.zip, question);
+  thread.outgoing.push({ ...draft, id: crypto.randomUUID(), status: "recorded", at: "2026-12-31T12:06:00Z" });
+  thread.messages[0] = {
+    ...answer, subject: "", byHand: true, receivedAt: "2026-12-31T12:09:00Z", decision: "applied",
+    confirmationOf: sheet.id, body: "Yes, $30,500 is the cash out-the-door price for stock QT-17. All fees included.",
+  };
+  return JSON.stringify(backup);
+}
+
+export async function omittedPrice(page: Page, version: number | "answer", offline: boolean) {
   const modal = page.getByRole("dialog").last();
   const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
   const offer = (name: string) => page.getByRole("button", { name: new RegExp("^Review " + name) });
@@ -81,7 +100,7 @@ export async function omittedPrice(page: Page, version: number, offline: boolean
     await expect(modal).not.toContainText(/31,500|Private revision|Review and confirm|Draft message|Dealer visit sheet/);
     await modal.getByRole("button", { name: "Close", exact: true }).click();
   }
-  await restore(revisedPrice(version), true);
+  await restore(version === "answer" ? confirmedPrice() : revisedPrice(version), true);
   if (!offline) {
     await page.reload();
     await expect(west).toContainText("New quote needed");
@@ -92,7 +111,7 @@ export async function omittedPrice(page: Page, version: number, offline: boolean
   else await modal.getByRole("button", { name: /^Download backup for / }).first().click();
   const file = await readFile(await (await download).path(), "utf8");
   expect(JSON.parse(file).version).toBe(12);
-  expect(file).not.toMatch(/@|31,500|31500|Private revision|shopping/);
+  expect(file).not.toMatch(/@|31,500|31500|Private revision|shopping|All fees included|Does the printed/);
   await page.reload();
   await restore(file, false);
   await offer("East").click();
@@ -108,7 +127,7 @@ export async function omittedPrice(page: Page, version: number, offline: boolean
   await page.getByRole("region", { name: "Missing dealer update" }).getByRole("button", { name: "Add current quote" }).click();
   const text = modal.getByRole("textbox", { name: "Dealer text", exact: true });
   await expect(text).toBeEmpty();
-  for (const amount of [30500, 31500]) {
+  for (const amount of version === "answer" ? [31500] : [30500, 31500]) {
     await text.fill(dealerText("QT-17", amount));
     await button("Find figures").click();
     await button("Use these figures").click();

@@ -6,6 +6,11 @@ for (const version of [10, 11]) test("omitted v" + version + " revision requires
   await omittedPrice(page, version, false);
 });
 
+test("omitting the dealer confirmation takes the printed price out of comparison", async ({ page }) => {
+  await page.goto("/");
+  await omittedPrice(page, "answer", false);
+});
+
 test("a stopped email stays blocked on another car when restoring without the inbox", async ({ page }) => {
   await page.goto("/");
   await restoreStopped(page, false);

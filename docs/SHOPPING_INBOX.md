@@ -77,7 +77,7 @@ A worksheet can balance even if its last line just says “Grand total.” Revie
 - **Review price** shows your question, the answer and the price breakdown. Check all three against the original correspondence before approving. The only change allowed here is confirming what the earlier total covers. Every amount in Compare comes from that single worksheet.
 - The app needs the unedited recorded question, the same dealer, stock and total, a matching registration ZIP in the worksheet and explicit cash out-the-door wording. It checks the whole answer against a small set of phrases. A pasted answer works with **I sent it myself**. An app submission needs a matching reply ID and subject. If the reply quotes your exact question, review the full email before deciding whether to check the top reply.
 - A bare “yes”, additional terms, attachments, other open replies, a changed price, uncertain delivery or a worksheet that still needs corrections can’t use this shortcut. Ask for an updated itemized quote if anything is unclear. A matching sender or reply ID does not verify a dealer’s identity.
-- After saving, **Dealer confirmation** shows the supporting reply in the inbox. Both originals remain in the conversation. A further reply puts the price back on hold.
+- After saving, **Dealer confirmation** shows the supporting reply in the inbox. Both originals remain in the conversation. A further reply puts the price back on hold. A copy that leaves out the conversation loses the confirmation. That price needs a fresh written quote in the copy.
 
 ### When only part of an AI reading checks out
 

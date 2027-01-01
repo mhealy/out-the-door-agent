@@ -1,4 +1,5 @@
 import { keepContactLimits, openSubmission, removedLimit } from "../shopping/contactLimits";
+import { savedPriceMail } from "../shopping/evidence";
 import { affectsCar, noticesFor, ownPriceHold, savedCars } from "../shopping/priceHolds";
 import { holdPrice } from "../shopping/schema";
 import { offerLimit, type Listing, type Plan } from "./model";
@@ -23,7 +24,11 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     // Never turn that into approval of a typed price, even on an unlinked car.
     const noOutreach = removed.some((t) => t.listingId === id && removedLimit(original, t));
     const previous = savedCars(original).find((car) => car.offer.id === id);
-    const lost = holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
+    // A reviewed price can depend on two messages. Removing the answer
+    // leaves a plausible worksheet that cannot stand on its own.
+    const source = previous?.offer.quote?.source;
+    const lostAnswer = !!source && removed.some((t) => t.listingId === id && savedPriceMail(t, source)?.confirmationOf);
+    const lost = lostAnswer || holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
       removed.some((t) => t.listingId === id && ownPriceHold(original.shopping!, t, previous)) ||
       dropped.some(({ message, reason }) => reason === "unreadable" || affectsCar(original, message, item)) ||
       noticesFor(original, id).some(({ source, reviewed }) => !reviewed && removed.includes(source)));

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { restoreSelection } from "../garage/privacy";
 import { backup, readBackup } from "../garage/library";
 import { blankListing, blankPlan, blankQuote } from "../garage/model";
 import { printedQuestion } from "../garage/printedChoice";
@@ -185,4 +186,40 @@ it.each([false, true])("restores only a still-linked cash confirmation (connecte
     body: "Thanks, are you open tomorrow?", at: "2027-03-22T14:02:00.000Z", status: "recorded" });
   current.messages.unshift({ ...pasteMail(dealer, "Yes."), receivedAt: "2027-03-22T15:06:00.000Z", decision: "ignored" });
   expect(holdPrice(readBackup(backup(later)), thread.listingId)).toBe(false);
+});
+
+it("losing the second half of a confirmed price requires fresh evidence, even in a second copy", () => {
+  const thread = letters();
+  const [reply, sheet] = thread.messages;
+  reply.decision = sheet.decision = "applied";
+  reply.confirmationOf = sheet.id;
+  const listing = { ...blankListing(), dealer: thread.dealer, vehicle: thread.vehicle };
+  const quote = { ...blankQuote(), source: sheet.body, claimed_otd: "32400", reviewed: true };
+  listing.offer = { ...listing.offer, id: thread.listingId, reference: stock, quote };
+  const shopping = shoppingSchema.parse({ mode: "manual", address: "buyer@inbox.example", zip,
+    phase: "active", threads: [thread], held: [] });
+  const original = readBackup(backup({ ...blankPlan(), name: "New car", shopping, listings: [listing] }));
+  const edits = { excluded: [], omitBudget: false, text: new Map<string, string>() };
+  expect(holdPrice(restoreSelection(original, edits), thread.listingId)).toBe(false);
+
+  const without = restoreSelection(original, { ...edits, omitMail: true });
+  const replaced = restoreSelection(original, { ...edits, text: new Map([[thread.listingId, "Price still valid"]]) });
+  for (const copy of [without, replaced, readBackup(backup(without)), readBackup(backup(replaced))]) {
+    expect(copy.shopping?.threads.length ?? 0).toBe(0);
+    expect(copy.listings[0].offer.quote?.reviewed).toBe(false);
+    expect(copy.listings[0].needsNewQuote).toBe(true);
+    copy.listings[0].offer.quote!.reviewed = true;
+    expect(holdPrice(copy, thread.listingId)).toBe(true);
+  }
+  expect(holdPrice(original, thread.listingId)).toBe(false);
+  expect(original.listings[0].offer.quote?.reviewed).toBe(true);
+
+  // A newer independent worksheet saved outside the inbox remains intact.
+  original.listings[0].history = [{
+    dealer: thread.dealer, vehicle: thread.vehicle, reference: stock, quote, at: now(),
+  }];
+  original.listings[0].offer.quote = { ...quote, source: "Independent current quote. OTD $33,000.", claimed_otd: "33000" };
+  const independent = restoreSelection(original, { ...edits, omitMail: true });
+  expect(holdPrice(independent, thread.listingId)).toBe(false);
+  expect(independent.listings[0].offer.quote?.reviewed).toBe(true);
 });

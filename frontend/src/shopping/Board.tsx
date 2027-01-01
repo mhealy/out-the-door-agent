@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Alert, dateTimeText, Modal, money } from "../garage/ui";
 import { pendingRestriction } from "./replyHistory";
+import { sameDealer } from "../garage/identity";
 import { waitingInGarage } from "../garage/outreach";
 import type { Listing, Plan } from "../garage/model";
 import type { Report } from "../garage/api";
@@ -42,8 +43,8 @@ type Props = {
 
 type Panel = "space" | "dealer" | "several" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts" | "brief";
 
-function DealerButton({ thread, plan, active, open, decision, error, summary }: {
-  summary: CashSummary;
+function DealerButton({ thread, plan, active, open, decision, error, summary, showAddress }: {
+  summary: CashSummary; showAddress: boolean;
   thread: Thread; plan: Plan; active: boolean; open: () => void; decision?: Decision; error: boolean;
 }) {
   const status = error && !thread.closed && !thread.readOnly && !pendingRestriction(plan, thread) ? "Retry check" : sellerStatus(plan, thread, decision, summary);
@@ -65,6 +66,7 @@ function DealerButton({ thread, plan, active, open, decision, error, summary }: 
     <span><b><span className="sr-only">Open </span>{thread.dealer}</b>
       <small>{active && <ArrowRight className="mail-selected" size={14} strokeWidth={3} aria-hidden/>}
         {thread.reference}</small>
+      {showAddress && <small><bdi>{thread.recipient}</bdi></small>}
       <span className={"mail-state" + (flag ? " attention" : "")}>{status}</span>
     </span><ChevronRight size={17} aria-hidden/>
   </button>;
@@ -133,6 +135,8 @@ function MissingText({ plan, affected, addText, disabled }: Pick<Props, "plan" |
 export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit: select, addText, reviewPrice }: Props) {
   const box = mailbox(plan);
   const { threads } = box;
+  const duplicates = threads.map((thread) => threads.some((other) => other !== thread &&
+    other.reference === thread.reference && sameDealer(other, thread)));
   const readings = useReadings(plan);
   const summary = cashSummary(plan, report?.results, affected);
   const practice = box.mode === "practice";
@@ -359,9 +363,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
                 Review {drafts.length} drafts <ArrowRight/>
               </button> : drafts.length + (drafts.length === 1 ? " draft ready" : " drafts ready")}
           </div>
-          <div className={"mail-rail" + (threads.length <= 3 ? " compact" : "")}>
+          <div className={"mail-rail" + (threads.length <= 3 && !duplicates.some(Boolean) ? " compact" : "")}>
             {threads.map((thread, i) => <DealerButton key={thread.listingId} thread={thread} summary={summary}
-              decision={readings[i].decision} error={!!readings[i].error}
+              showAddress={duplicates[i]} decision={readings[i].decision} error={!!readings[i].error}
               active={thread === open} plan={plan} open={() => visit(thread.listingId)}/>)}
           </div>
         </section>
@@ -401,6 +405,9 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     {confirmPanel && <Modal title={panel === "stop" ? "End all outreach?" : panel === "retire" ? "Retire this offer?" : "Stop contacting this seller?"}
       eyebrow={panel === "stop" ? plan.name : open.dealer} busy={busy} onClose={close}>
       <div className="modal-body stack">
+        {panel !== "stop" && <p className="mail-target">
+          <b>{open.vehicle} · {open.reference}</b><br/><bdi>{open.recipient}</bdi>
+        </p>}
         <p>{panel === "stop" ? "This permanently ends new drafts and submissions for this purchase. To take a break, use Pause instead."
           : panel === "retire" ? "This closes contact and moves the offer to Archived offers in My garage. Its price stays out of comparison, even if you restore it."
           : "This permanently stops new requests to this address for this purchase. You’ll keep the price and correspondence. To take a break from all dealers, use Pause outreach."}</p>

@@ -40,6 +40,7 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   context.on("request", (request) => {
     if (request.url().includes("/api/shopping/approve")) requests.push(request.method());
     if (request.url().endsWith("/shopping/reopen")) reopened++;
+    if (request.postData()?.includes("602-555-0123")) offsite.push("unsent phone number");
     if (request.postData()?.includes("private-buyer-worksheet")) offsite.push("private filename");
     if (request.url().includes(key) || request.postData()?.includes(key) ||
       /^https?:/.test(request.url()) && !request.url().startsWith("http://127.0.0.1:5182/")) offsite.push("unexpected request");
@@ -328,6 +329,41 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await dialog(phone).getByRole("checkbox", { name: /same worksheet/ }).check();
   await button(phone, "Add to Compare").click();
   await expect(phone.locator(".mail-comparison")).toContainText("$29,100");
+  // Keeping a price unchanged doesn't answer the dealer's question.
+  // Approve one new reply to that precise Message-ID, never a second one.
+  await add(phone, "Pine", "PN662");
+  await prepare(phone);
+  await button(phone, "Approve and send").click();
+  await expect(thread(phone, "Pine")).toContainText("Waiting for reply");
+  await button(phone, "Check mail").click();
+  await expect(phone.locator(".mail-focus")).toContainText("Your decision is needed");
+  await button(phone, "Keep current terms").click();
+  await button(phone, "No change to the offer").click();
+  await expect(thread(phone, "Pine")).toContainText("Reply set aside");
+  await button(phone, "Write to dealer").click();
+  const response = dialog(phone).getByRole("textbox", { name: "Message", exact: true });
+  await expect(response).toBeEmpty();
+  await expect(button(phone, "Check before sending")).toBeDisabled();
+  await response.fill("Please call me at 602-555-0123.");
+  await expect(button(phone, "Check before sending")).toBeDisabled();
+  await response.clear();
+  await button(phone, "Insert a polite decline").click();
+  const decline = await response.inputValue();
+  await button(phone, "Check before sending").click();
+  await expect(dialog(phone)).toContainText("pine@dealer.example");
+  await expect(dialog(phone)).toContainText(decline);
+  await expect(dialog(phone)).not.toContainText("602-555");
+  await expect(button(phone, "Approve and send")).toBeDisabled();
+  expect(requests).toHaveLength(11);
+  await dialog(phone).getByRole("checkbox").check();
+  await button(phone, "Approve and send").click();
+  await expect(thread(phone, "Pine")).toContainText("Waiting for reply");
+  await expect(button(phone, "Write to dealer")).toHaveCount(0);
+  await button(phone, "Check mail").click();
+  await expect(phone.locator(".mail-focus")).toContainText("Ready for your review");
+  await expect(phone.locator(".mail-focus")).toContainText("$29,000");
+  await expect(phone.locator(".mail-comparison")).toContainText("$29,100");
+  await expect(phone.locator(".mail-comparison")).not.toContainText("$29,000");
   // The address remains pinned to its earlier submission. Closing a new
   // listing for West must close both IDs and leave the other dealers usable.
   await phone.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
@@ -362,6 +398,6 @@ test("the buyer can approve a message, check IMAP, recover a closed tab and reso
   await button(phone, "End outreach").click();
   await button(phone, "End all outreach").click();
   await expect(phone.getByText("Outreach ended", { exact: true })).toBeVisible();
-  expect(requests).toHaveLength(10);
+  expect(requests).toHaveLength(12);
   expect(offsite).toEqual([]);
 });

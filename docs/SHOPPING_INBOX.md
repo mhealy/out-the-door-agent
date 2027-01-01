@@ -62,6 +62,16 @@ If this car already has a written quote from the garage, the inbox leaves it out
 - Before you accept an offer or set a change aside, read **Check the dealer’s terms**. A warning quotes the dealer’s words. Otherwise the dialog separates additional text from common price rows, including language the reader might have missed. Read the full original too. If the dealer has not approved the price, the car may be gone, or the deadline is unclear, leave the reply open until you have current written terms. Setting it aside can bring the saved offer back into Compare.
 - Use **Next decision** to move between dealers who need you. A possible withdrawal or request for money, credit or personal details needs human judgment. Do not rely on the reader to catch every request or condition.
 
+### Answering a request without accepting a price
+
+Choose **Write to dealer** to respond to a short request for a phone number, documents, credit or a deposit. You may also see it for the wrong registration ZIP, a substitute stock number or a price you want to question before review. The message starts blank. Open **Read the reply behind this draft** and check the saved address.
+
+- Write your own question or choose the optional button to insert an editable decline, ZIP question or stock question. These use your saved details. A different stock number, price or destination in the dealer’s reply stays out of the draft.
+- Keep sensitive information and commitments out of the subject and message. The app blocks some recognizable phone numbers, financial details, links and agreements. It can miss others. Verify the contact independently. Never use this for a payment, credit authorization or identification documents.
+- These replies stay out of **Review drafts**. **Save draft** keeps your edits locally. You still need to review the exact letter and approve any submission. In manual mode, **I sent it myself** records a message you already sent elsewhere.
+- Writing leaves the price decision unchanged. A pending quote remains out of Compare. **Keep current terms** is a separate decision about the offer. Setting the reply aside can leave the option to answer the same request once. Reopening it gives no extra send. The limit remains three messages to the dealer.
+- The option can be unavailable when the original sender, reply order, attachments or earlier messages need checking, the request looks unsafe, or contact is restricted. Check the original conversation and any holds. A verified price or matching sender alone gives no permission to write.
+
 ### When the price depends on how you pay
 
 A loan requirement can make the lowest number unavailable for cash. If the dealer says “financed purchases only,” ask which lenders qualify. If the cash price or the price with your bank is higher, get the itemized total for each method, including any surcharge. A conflicting email and attachment need clarification even if the worksheet adds up.
@@ -140,7 +150,7 @@ A link identifies a purchase stored in the original browser profile at that site
 
 A restored history with an incomplete mail check cannot refresh its prices. Finish checking mail in the original browser before exporting a new copy.
 
-Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update, contact restrictions or a saved financing price source need v12. A short answer linked to a worksheet requires v13 on export. A request copied without markers or above an answer, matching email formatting or a saved price that disagrees with the recorded reply can also require v13. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
+Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update, contact restrictions or a saved financing price source need v12. A short answer linked to a worksheet or an outgoing draft or decision linked to a set-aside reply requires v13 on export. A request copied without markers or above an answer, matching email formatting or a saved price that disagrees with the recorded reply can also require v13. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
 
 ### Contact restrictions and removal
 

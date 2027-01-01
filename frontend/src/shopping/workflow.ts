@@ -1,5 +1,6 @@
+import { personalReply, privateReplyBlock, unsafeReply } from "./buyerReply";
 import { changedApproval, sameListing } from "./evidence";
-import { latest, sameAddress, sourceId, suggestedDraft } from "./requests";
+import { filedReply, latest, sameAddress, sourceId, suggestedDraft } from "./requests";
 import { capacityError, clearedMatch } from "./mailSpace";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { contactRequest } from "./restrictions";
@@ -468,7 +469,9 @@ export function sendBlock(plan: Plan, thread: Thread) {
   const other = otherConversation(plan, thread);
   if (other) return "Check the reference to this car in the reply from " + other.dealer + ".";
   if (otherPrices(plan, thread).length) return "Check the other stock number in this conversation.";
-  const incoming = pending(thread);
+  const filed = filedReply(thread);
+  const incoming = filed ?? pending(thread);
+  if (filed && pending(thread)) return "Check the other open replies before writing.";
   if (incoming?.htmlWarning) return "Check the original email for formatting or pictures before replying.";
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";
@@ -487,6 +490,13 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (usedMessages(thread) >= 3) return "You’ve reached the limit of three messages to this dealer.";
   if (awaiting(thread)) return "Waiting for a new reply from this dealer.";
   if (declined(thread)) return "You set this draft aside.";
+  const purpose = incoming && personalReply(incoming, thread, box.zip);
+  if (incoming && (filed && submitted(thread).length || purpose)) {
+    if (uncheckedMail(box)) return "Finish checking the inbox before writing.";
+    const reason = privateReplyBlock(box, thread, incoming);
+    if (reason) return reason;
+    if (filed && !purpose) return "Review the last reply again before writing.";
+  }
   return "";
 }
 
@@ -502,7 +512,14 @@ export function draftFor(plan: Plan, id: string, question?: string): Draft {
   const thread = getThread(plan, id);
   const source = sourceId(thread);
   if (thread.draft && thread.draft.source === source) return thread.draft;
-  return suggestedDraft(thread, mailbox(plan).zip, question, !!garageQuote(plan, thread));
+  const { zip } = mailbox(plan);
+  const draft = suggestedDraft(thread, zip, question, !!garageQuote(plan, thread));
+  const mail = filedReply(thread) ?? pending(thread);
+  if (mail && !question) {
+    const purpose = personalReply(mail, thread, zip);
+    if (purpose && (mail.decision === "ignored" || purpose === "decline")) return { ...draft, body: "" };
+  }
+  return draft;
 }
 
 function assertCurrent(plan: Plan, id: string, draft: Draft) {
@@ -511,6 +528,12 @@ function assertCurrent(plan: Plan, id: string, draft: Draft) {
   if (reason) throw new Error(reason);
   if (draft.source !== sourceId(thread)) throw new Error("A newer reply arrived. Review it before continuing.");
   if (!draftSchema.safeParse(draft).success) throw new Error("Use a short subject and plain text without hidden characters.");
+  // Recheck every answer to an open reply, including a question about
+  // a price that's otherwise ready. A saved draft is not permission.
+  if (filedReply(thread) || pending(thread)) {
+    const warning = unsafeReply(draft);
+    if (warning) throw new Error(warning);
+  }
   return thread;
 }
 

@@ -108,6 +108,26 @@ def reply_to(accepted, imap, smtp):
             )
         imap.messages[number + 24] = response.as_bytes()
         return
+    elif number in (10, 11):
+        assert sent["To"] == "pine@dealer.example"
+        assert "PN662" in sent.get_content()
+        if number == 10:
+            response.set_content(
+                "Happy to help with PN662. What is the best phone number to reach you?"
+            )
+        else:
+            assert sent["In-Reply-To"] == "<reply10@dealer.example>"
+            assert "email" in sent.get_content()
+            assert "phone number" not in sent.get_content()
+            assert "555" not in sent.get_content()
+            response.set_content(
+                "Stock PN662. Registration ZIP 85004.\nSelling price $26,800\n"
+                "Doc fee $350\nSales tax $1,675\nTitle and registration $175\n"
+                "Out the door $29,000\nNo required add-ons. "
+                f"No dealer financing or trade-in required. Valid through {expiry}."
+            )
+        imap.messages[number + 24] = response.as_bytes()
+        return
     else:
         text = f"Accepted message {number}. Please allow one day."
         if number == 3:

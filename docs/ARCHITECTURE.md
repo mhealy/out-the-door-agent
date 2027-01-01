@@ -40,6 +40,15 @@ current reply. The buyer resolves holds and explicitly applies any revision.
 Pending evidence removes rank and loan eligibility from the old offer without
 overwriting it. The local assistant import in the tray stays temporary.
 
+Filing a price and answering a seller are separate decisions. The app can
+use a prior price after a review, but a new letter can answer only the
+latest arrival. An eligible set-aside request keeps its own identifier,
+including after reopening. A buyer-written response to a hold starts
+empty, stays out of batch review and uses the saved recipient. The app
+rechecks the sender, active contact limits, reply source, content and any
+earlier open mail. The outgoing proposal names that exact source and uses
+its Message-ID if available. These local checks cannot verify a sender.
+
 Only a private installation with separate configuration accepts
 `/shopping/*` operations beyond the capability check. FastAPI validates a
 single envelope, serializes the approval in SQLite, and rechecks the mailbox

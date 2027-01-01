@@ -1,9 +1,17 @@
+import { contactRequest } from "./restrictions";
 import type { Draft, Thread } from "./schema";
 
 export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const latest = (thread: Thread) => thread.messages.find((item) => item.decision !== "ignored");
 export const priceSubject = (reference: string) => "Written cash price · " + reference;
-export const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
+// Filing a request does not answer it. An automatic receipt or a
+// contact instruction, though, never earns another round of outreach.
+export function filedReply(thread: Thread) {
+  const mail = thread.messages[0];
+  return mail?.decision === "ignored" && !mail.autoReply && !contactRequest(mail) ? mail : undefined;
+}
+
+export const sourceId = (thread: Thread) => (filedReply(thread) ?? latest(thread))?.id ?? null;
 
 export function suggestedDraft(thread: Thread, zip: string, question?: string, fromGarage = false): Draft {
   const source = sourceId(thread);

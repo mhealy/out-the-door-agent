@@ -1,3 +1,4 @@
+import { filedReply } from "./requests";
 import { requiredProducts, taxReversal } from "../garage/decision";
 import { waitingInGarage } from "../garage/outreach";
 import type { Plan } from "../garage/model";
@@ -157,6 +158,9 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   if (waitingInGarage(current, thread) || awaiting(thread)) return { focus: "waiting", action: "Waiting for a reply", detail: "Submission does not confirm delivery." };
   if (declined(thread)) return { focus: "waiting", action: "Draft set aside", detail: "No new message was sent." };
   if (sendBlock(plan, thread)) return { focus: "waiting", action: "Outreach on hold", detail: "Check the conversation before writing." };
+  if (filedReply(thread)) return {
+    focus: "check", action: "Reply set aside", detail: "Review the latest reply in your inbox before deciding whether to respond.",
+  };
   return { focus: "write", action: "Review request", detail: "Check the address and request an itemized cash quote." };
 }
 

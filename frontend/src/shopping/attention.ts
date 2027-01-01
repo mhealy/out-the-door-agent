@@ -3,6 +3,7 @@ import { cheaperUnresolved, productQuestion, registrationQuestion, requiredProdu
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { usedMessages, waitingInGarage } from "../garage/outreach";
 import { cents, type Plan } from "../garage/model";
+import { filedReply } from "./requests";
 import { priceGap } from "../garage/priceGap";
 import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
@@ -91,6 +92,9 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (!pending(thread) && car.needsNewQuote) return "New quote needed";
   if (!pending(thread) && vehicleConflict(car)) return "Check car";
   if (waitingInGarage(car, thread) || awaiting(thread)) return "Waiting for reply";
+  if (filedReply(thread) && !pending(thread) && !declined(thread)) {
+    return thread.draft ? "Draft saved" : "Reply set aside";
+  }
   if (decision?.kind === "withdrawn") return "Check availability";
   if (decision?.kind === "sequence") return "Check replies";
   if (decision?.top) return "Check latest reply";
@@ -135,7 +139,7 @@ export function draftQueue(plan: Plan, readings: (Reading | undefined)[]): Draft
   if (uncheckedMail(box) || box.threads.some(unresolved)) return [];
   return box.threads.flatMap((thread): DraftItem[] => {
     const { listingId } = thread;
-    if (sendBlock(plan, thread)) return [];
+    if (thread.messages[0]?.decision === "ignored" || sendBlock(plan, thread)) return [];
     const message = latest(thread);
     if (!message) return garageQuote(plan, thread) ? [] : [{ listingId, source: null }];
     if (message.decision !== "pending") return [];

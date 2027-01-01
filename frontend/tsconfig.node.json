@@ -16,7 +16,7 @@
     "src/garage/identity.ts", "src/garage/vehicleReference.ts", "src/garage/vehicleConflict.ts",
     "src/shopping/schema.ts", "src/shopping/priceHolds.ts", "src/shopping/writtenIdentifiers.ts", "src/shopping/versions.ts",
     "src/garage/money.ts", "src/shopping/confirmation.ts", "src/shopping/confirmationAnswers.ts",
-    "src/shopping/contactLimits.ts",
+    "src/shopping/contactLimits.ts", "src/shopping/restrictions.ts",
     "src/shopping/requests.ts", "src/shopping/evidence.ts",
     "src/shopping/fileHint.ts", "src/shopping/fileSections.ts", "src/shopping/replyHistory.ts"
   ]

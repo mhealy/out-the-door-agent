@@ -3,7 +3,7 @@ import { blankListing, blankPlan, planSchema, type Plan } from "../garage/model"
 import { backup, readBackup } from "../garage/library";
 import { clearAside } from "./mailSpace";
 import { checkBatches, privateMailbox, refreshMailbox, MailError } from "./connector";
-import { addContact, beginShopping, capture, dismissHeld, draftFor, getThread, holdPrice, matchHeld, pause, recordDraft } from "./workflow";
+import { addContact, beginShopping, capture, dismissHeld, draftFor, getThread, holdPrice, markAside, matchHeld, pause, recordDraft } from "./workflow";
 import { buildBrief } from "./brief";
 import { cashSummary } from "./attention";
 
@@ -540,6 +540,33 @@ it("keeps previous saved wording out of the price brief and the exact connected 
   expect(preview.mail).toMatchObject({ recipient: seller, in_reply_to: reply.messageId, source_id: reply.id, body: draft.body });
   const brief = buildBrief(plan, cashSummary(plan, [], []), []);
   expect(JSON.stringify([preview, mock.mock.calls[0][1].body, brief])).not.toMatch(/Old wording|Private note/);
+});
+
+it("answers the exact set-aside question once and rechecks the source on approval", async () => {
+  const received = { id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: seller, messageId: "<questions@dealer.example>", subject: "Phone?", attachments: 0,
+    body: "What is the best phone number to reach you?" };
+  const plan = markAside(capture(setup(), [received]).plan, id, received.id);
+  const api = privateMailbox(plan, key);
+  const draft = { ...draftFor(plan, id), body: "Please keep this by email." };
+  const mock = vi.fn().mockResolvedValueOnce(ok(ticket)).mockResolvedValueOnce(ok(receipt));
+  vi.stubGlobal("fetch", mock);
+  for (const body of ["602-555-0123", "I agree to the deposit.", "SSN 000-00-0000"]) {
+    await expect(api.prepare(plan, id, { ...draft, body })).rejects.toThrow();
+  }
+  expect(mock).not.toHaveBeenCalled();
+  const preview = await api.prepare(plan, id, draft);
+  expect(preview.mail).toMatchObject({ recipient: seller, in_reply_to: received.messageId, source_id: received.id });
+  expect(JSON.stringify(preview.mail)).not.toMatch(/Phone|number|602-555-0123/);
+  const newer = { ...received, body: "What is your address?", id: crypto.randomUUID(), messageId: "<follow@dealer.example>" };
+  for (const stale of [pause(plan), capture(plan, [newer]).plan]) {
+    await expect(api.submit(stale, preview, async (next) => next)).rejects.toThrow();
+  }
+  expect(mock).toHaveBeenCalledTimes(1);
+  const sent = await api.submit(plan, preview, async (next) => next);
+  expect(getThread(sent, id).outgoing[0].status).toBe("submitted");
+  await expect(api.prepare(sent, id, draft)).rejects.toThrow(/Waiting/);
+  expect(mock).toHaveBeenCalledTimes(2);
 });
 
 it("never follows a new sender, Reply-To or Message-ID after a manual match", async () => {

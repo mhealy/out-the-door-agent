@@ -1,3 +1,4 @@
+import { registration, requestsDecision, type ReplyPurpose } from "./buyerReply";
 import { evidence, replyBody } from "./evidence";
 import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, type Quote } from "../garage/model";
 import { printedChoice, printedQuestion } from "../garage/printedChoice";
@@ -32,7 +33,7 @@ export type Reading = {
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string;
-  vehicleCheck?: VehicleCheck; confirmCash?: boolean; checkRows?: boolean;
+  vehicleCheck?: VehicleCheck; confirmCash?: boolean; checkRows?: boolean; reply?: ReplyPurpose;
 };
 
 export { newestSection } from "./versions";
@@ -114,11 +115,7 @@ const description = String.raw`(?<=\bis sold) (?:with (?:a (?:full |factory )?wa
 const sold = String.raw`sold\b(?! as[ -]is| separately|${description})`;
 const withdrawal = new RegExp(String.raw`\b(?:${sold}|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|withdrew|rescinded|retracted|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b`, "i");
 const soldCar = new RegExp(String.raw`\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}${sold}`, "i");
-const personal = /\b(?:send|share|reply with|provide|confirm|need|upload|email|give|drop|text|what(?:'s| is)|(?:can|could|may) (?:we|i) (?:get|have))\b[^.!?\n]{0,55}\b(?:ssn|social security|phone|cell|address|birth|card|licen[cs]e|pay stubs?|income|bank (?:information|info|details|account)|(?:your|contact) number)\b/i;
-const commitment = /\b(?:(?<!no )credit (?:check|application|pull)|(?:loan|financ(?:e|ing)) application|wire transfer|sign here|(?:reply|text) (?:yes|agree|i accept)|authori[sz]e|click (?:here|this link)|(?:place|leave|pay|send|put down|require|need)\b[^.!?\n]{0,28}\bdeposit|put down \$\s*\d+)\b/i;
-const registration = /\b(?:ZIP(?: code)?|postal code|registration (?:in|for))\s*(?:of|is|[:#-])?\s*(\d{5})\b/gi;
-
-const hold = (title: string, reason: string): Decision => ({ kind: "hold", title, reason });
+const hold = (title: string, reason: string, reply?: ReplyPurpose): Decision => ({ kind: "hold", title, reason, reply });
 
 // Avoid chasing a dealer who just confirmed receipt or an appointment.
 // This changes the proposed action only. No reply can dismiss itself.
@@ -218,7 +215,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const other = otherConversation(plan, thread);
   const vehicleCheck = checkIdentifiers(plan, car, document, quote.source, body, reading.reference);
   if (namesAnotherCar(plan, thread, mail) || vehicleCheck === "conflict") {
-    return hold("Check the car", "Check the stock number and full VIN against " + key + ". Ask for both on the same worksheet if they don’t clearly identify this car.");
+    return hold("Check the car", "Check the stock number and full VIN against " + key +
+      ". Ask for both on the same worksheet if they don’t clearly identify this car.", "stock");
   }
   // An explicit sale of this car can retire this conversation only.
   // The other listing keeps its own independent decision.
@@ -241,16 +239,15 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     reason: "The reply appears " + (replyPosition(mail) === "bottom" ? "below" : "above") + " a copy of your sent message. " +
       "Check that this excerpt includes all current terms before leaving the older lines out.",
   };
-  const words = quote.source.replaceAll("’", "'");
-  if (personal.test(words) || commitment.test(words) || check.deposit_request) {
-    return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.");
+  if (requestsDecision(quote.source) || check.deposit_request) {
+    return hold("Your decision is needed", "The seller may be asking for personal details, money or a commitment. No automatic reply is prepared.", "decline");
   }
   if (codes.includes("identity") || vinWarning(key, thread.vehicle)) {
     return hold("Check the car", "The dealer’s vehicle or stock number needs checking. Never carry this price onto a different car.");
   }
   if ([...quote.source.matchAll(registration)]
     .some((m) => m[1] !== box.zip)) {
-    return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.");
+    return hold("Different ZIP code", "Ask for the total for your registration ZIP before comparing.", "zip");
   }
   if (codes.includes("split_amount")) return hold("Check the original amount", mail.fileReview
     ? "Some digits are separated. Recheck attachments and correct the full amount against the original file."

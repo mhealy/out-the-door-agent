@@ -196,6 +196,8 @@ it("holds qualified instructions for a buyer, including time, topic, address and
     const opened = resumeContact(aside, "AA17", mail.id);
     expect(sendBlock(opened, getThread(opened, "AA17")), line).toBe("");
     expect(getThread(opened, "AA17").outgoing).toEqual([]);
+    expect(draftFor(opened, "AA17").source, line).toBeNull();
+    expect(draftFor(opened, "AA17").body, line).toContain("Is stock AA17 still available?");
     expect(() => resumeContact(opened, "AA17", mail.id)).toThrow();
   }
 });

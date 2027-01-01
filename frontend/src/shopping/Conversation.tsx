@@ -21,6 +21,8 @@ import { useCalendarDay } from "../garage/useCalendarDay";
 import { dateOfPrice, dateOfReply, priceAge } from "../garage/priceDate";
 import { Composer, EarlierDraft } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
+import { filedReply } from "./requests";
+import { personalReply, privateReplyBlock, type ReplyPurpose } from "./buyerReply";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
 import { changedApproval } from "./evidence";
@@ -57,6 +59,7 @@ const decisionText: Record<IncomingMail["decision"], string> = {
 };
 
 function HistoryList({ thread }: { thread: Thread }) {
+  const answered = new Set(submitted(thread).map((item) => item.source));
   const entries = [
     ...thread.messages.map((item) => ({ at: item.receivedAt, mail: item, out: null })),
     ...thread.outgoing.map((item) => ({ at: item.at, mail: null, out: item })),
@@ -70,7 +73,8 @@ function HistoryList({ thread }: { thread: Thread }) {
         <summary>
           {mail ? <ArrowDownLeft size={17}/> : <ArrowUpRight size={17}/>}
           <span><b>{mail ? thread.dealer : "You"}</b>
-            {mail ? decisionText[mail.decision] : statusText[out.status]}</span>
+            {mail ? mail.decision === "pending" && answered.has(mail.id) ? "Answered" : decisionText[mail.decision]
+              : statusText[out.status]}</span>
           <time dateTime={at}>{dateText(at)}</time>
         </summary>
         <div className="stack">
@@ -139,6 +143,11 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
   ai: boolean; askAI: (shared: string) => void; busy: boolean;
 }) {
   const ready = result.kind === "review";
+  const waiting = !!result.reply && awaiting(thread);
+  // Only a short, plain request gets a preview. Leave personal numbers,
+  // price claims, links and longer messages inside the original.
+  const request = !!action && result.reply === "decline" && mail.body.length <= 180 &&
+    !/[@$€£\n<>]|\d|https?:|www\./i.test(mail.body.replaceAll(thread.reference, ""));
   const canCorrect = !ready && correctable(plan, thread, reading);
   const editFirst = canCorrect && (result.checkRows || result.kind === "correction");
   const position = (reading.section || result.top) && replyPosition(mail) === "bottom" ? "bottom" : "top";
@@ -155,13 +164,15 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
   ]);
   const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
     ["history", "unconfirmed", "identity", "currency"].includes(i.code));
-  return <div className={"mail-focus stack " + (ready ? "is-ready" : "is-held")}>
-    <span className="mail-eyebrow">{ready ? <ShieldCheck size={16}/> : <CircleAlert size={16}/>}
-      {reading.ai ? "AI reading · Check the original" : "Dealer reply"}</span>
+  return <div className={"mail-focus stack " + (waiting ? "" : ready ? "is-ready" : "is-held")}>
+    <span className="mail-eyebrow">{waiting ? <MailPlus size={16}/> : ready ? <ShieldCheck size={16}/> : <CircleAlert size={16}/>}
+      {waiting ? "Message on record" : reading.ai ? "AI reading · Check the original" : "Dealer reply"}</span>
     {mail.versionsCheckedAt && <p className="hint">Email versions checked by you</p>}
     {mail.matchedAt && <p className="hint">Filed by you from <b>{mail.sender}</b>. The saved dealer address is unchanged.</p>}
     <div>
-      <h3>{result.kind === "clarify" && !action && /^Ask /.test(result.title) ? "Check the current price" : result.title}</h3>
+      <h3>{waiting ? "Waiting for a reply" : result.kind === "clarify" && !action && /^Ask /.test(result.title)
+        ? "Check the current price" : result.title}</h3>
+      {request && <blockquote className="quote-text">{mail.body}</blockquote>}
       {ready && reading.confirmation && <blockquote className="quote-text">{reading.confirmation.answer}</blockquote>}
       {showAmount && reason?.code !== "price_conflict" && !reading.check.written_lines && reading.quote.claimed_otd && <div className="mail-amount">
         <strong>{money(reading.quote.claimed_otd)}</strong>
@@ -174,7 +185,8 @@ function DecisionCard({ result, reading, mail, action, earlier, review, confirmC
         : <><b>{money(Math.abs(change.cents) / 100)} {change.cents > 0 ? "higher" : "lower"}</b>
           {" "}than this dealer’s previous {money(change.prior)} cash quote.</>}</p>}
       {reason?.code === "tax_registration" && <p><b>Registration ZIP {mailbox(plan).zip}</b></p>}
-      <p>{result.reason}</p>
+      <p>{waiting ? "The price stays out of Compare while you wait. Check the dealer’s next reply for updated terms."
+        : request ? "You can decline by email and still ask for the written price." : result.reason}</p>
       {excerpts.map((line) => <blockquote className="quote-text" key={line}>{line}</blockquote>)}
       {result.kind === "hold" && reading.check.issues.some((item) =>
         item.code === "unconfirmed" && item.detail === result.reason) &&
@@ -273,7 +285,13 @@ export function Conversation(props: Props) {
   </div> : null;
   const restricted = thread.closed || thread.readOnly || box.phase !== "active";
   const pause = !restricted && pendingRestriction(plan, thread);
-  const canWrite = !block && !done && !locked && !needsCheck && (!mail || result?.kind === "clarify");
+  const filed = !mail && filedReply(thread);
+  const target = mail || filed;
+  const purpose: ReplyPurpose | undefined = filed ? personalReply(filed, thread, box.zip)
+    : result?.kind === "review" ? "question" : result?.reply;
+  const direct = purpose && !practice && target && !privateReplyBlock(box, thread, target) ? purpose : undefined;
+  const canWrite = !block && !done && !locked && !needsCheck &&
+    (direct || !filed && (!mail || result?.kind === "clarify"));
   const current = matchingCar(plan, thread);
   const incomplete = changedApproval(box, thread, current);
   const mismatch = current && vehicleConflict(current);
@@ -287,9 +305,10 @@ export function Conversation(props: Props) {
   const fileButton = canCheckFiles && <button disabled={wait} className={mail.fileReview ? "text-btn" : "btn primary"}
     onClick={() => reviewDocuments(mail)}>{mail.fileReview ? "Recheck attachments" : "Review attachments"}</button>;
   const question = result?.question ?? timing?.question ?? saved?.question;
-  const asked = !block && !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
+  const asked = !filed && !block && !done && !awaiting(thread) && (ready || result?.kind === "clarify") &&
     alreadyAsked(thread, draftFor(plan, id, question).body);
   function composeLabel() {
+    if (direct && target) return thread.draft?.source === target.id ? "Review saved draft" : "Write to dealer";
     if (asked) return "Write a new question";
     if (timing) return "Review deadline question";
     if (saved?.tax) return "Review tax question";
@@ -299,7 +318,7 @@ export function Conversation(props: Props) {
     if (ready) return "Review final ask";
     return mail ? "Review follow-up" : "Review request";
   }
-  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" :
+  const compose = canWrite && <button disabled={wait} className={asked || direct && result?.kind === "review" ? "text-btn" :
     result?.checkRows && reading && correctable(plan, thread, reading) ? "btn ghost" : "btn primary"}
     onClick={() => show("compose")}>{composeLabel()}<ArrowRight/></button>;
   const failed = thread.outgoing[0]?.status === "refused";
@@ -394,6 +413,7 @@ export function Conversation(props: Props) {
         <DecisionCard result={result} reading={reading} mail={mail} action={compose} busy={wait}
           plan={plan} thread={thread} summary={props.summary}
           earlier={result.kind === "sequence" ? <CheckReplies key={plan.revision} plan={plan} thread={thread} save={save}/>
+            : !result.reply && awaiting(thread) ? <p className="hint">Waiting for a reply. This message was already answered.</p>
             : asked && <p>You already asked this question. The latest reply still leaves the price on hold.</p>}
           review={() => { setProof(reading); show("price"); }}
           confirmCash={() => void run(async () => {
@@ -479,6 +499,10 @@ export function Conversation(props: Props) {
         <h3>Waiting for the dealer</h3>
         <p>{sent[0].status === "submitted" ? "The server accepted your message. Delivery isn’t confirmed. " : ""}
           {box.mode === "connected" ? "Check mail for a reply." : "Paste the reply or add a saved email when it arrives."}</p>
+      </section> : filed ? <section className="mail-focus stack">
+        <h3>Reply set aside</h3>
+        <p>This reply didn’t change the price. You can reopen it to check the terms.</p>
+        {compose}
       </section> : thread.garageCount ? null : <section className="mail-focus stack">
         <span className="mail-eyebrow"><FileText size={16}/>{thread.draft ? "Saved draft" : "First request"}</span>
         <h3>Get a written cash price</h3>
@@ -514,7 +538,7 @@ export function Conversation(props: Props) {
     {documents && <FileReview {...props} original={documents} close={close}
       exit={{ dialog: true, label: "Back to email", back: close }}/>}
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
-      question={question} api={api} canSend={props.canSend}/>}
+      question={direct ? undefined : question} purpose={direct} api={api} canSend={props.canSend}/>}
     {(modal === "price" || modal === "edit" || modal === "cash") && proof &&
       <PriceReview {...props} original={proof} correct={modal === "edit"} confirmedCash={modal === "cash"} close={close}/>}
     {modal === "aside" && mail && current && <SetAside plan={plan} thread={thread} car={current}

@@ -2,18 +2,15 @@
 
 import base64
 import email
-import shutil
 import ssl
 from email import policy
 from uuid import uuid4
 
 import pytest
 
-from app.config import Settings
 from app.domain.shopping import Cursor, Letter
 from app.providers.shopping import MailboxChanged, MailRefused
 from app.providers.shopping_mailbox import DedicatedMailbox
-from tests.loopback_mail import mail_peers
 
 REPLY = b"From: west@dealer.example\r\nSubject: QT-17\r\n\r\nYour cash offer is attached.\r\n"
 PARENT = "<receipt.12@dealer.example>"
@@ -21,34 +18,10 @@ MESSAGE_ID = "<otd.fictional@shop.example>"
 POSITION = Cursor(validity=7, uid=43)
 
 
-@pytest.fixture(scope="module")
-def peers(tmp_path_factory):
-    if not shutil.which("openssl"):
-        pytest.skip("The local TLS test requires the OpenSSL CLI.")
-    with mail_peers(tmp_path_factory.mktemp("shopping-mail")) as peers:
-        yield peers
-
-
 @pytest.fixture
-def local_mail(peers, monkeypatch):
-    imap, smtp, cert = peers
+def local_mail(loopback_inbox):
+    settings, imap, smtp = loopback_inbox
     imap.messages = {42: REPLY, 43: None}
-    for peer in (imap, smtp):
-        peer.commands.clear()
-        peer.received.clear()
-        peer.mode = "normal"
-    settings = Settings(
-        _env_file=None,
-        shopping_address="mycar@shop.example",
-        shopping_password="fictional",
-        shopping_imap_host="127.0.0.1",
-        shopping_imap_port=imap.server_address[1],
-        shopping_smtp_host="127.0.0.1",
-        shopping_smtp_port=smtp.server_address[1],
-        shopping_enabled=True,
-        shopping_send_enabled=True,
-    )
-    monkeypatch.setenv("SSL_CERT_FILE", str(cert))
     return DedicatedMailbox(settings), imap, smtp
 
 

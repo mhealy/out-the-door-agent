@@ -310,6 +310,7 @@ class DedicatedMailbox:
                 client = smtplib.SMTP_SSL(
                     config.shopping_smtp_host,
                     config.shopping_smtp_port,
+                    local_hostname="[127.0.0.1]",
                     context=ssl.create_default_context(),
                     timeout=_TIMEOUT,
                 )

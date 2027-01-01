@@ -145,7 +145,7 @@ Use a current browser on HTTPS or localhost. Plain HTTP over a local network may
 
 This option is for **one trusted owner on one private installation**. Set up a separate email account used only for one car purchase. An alias on a personal account is unsuitable. **Check mail** can read the entire Inbox, including unrelated messages and password resets. Avoid forwarding personal mail to it.
 
-The provider must support IMAP over implicit TLS with password authentication. Optional sending uses SMTP over implicit TLS with the same account. The login name must be the full email address. Prefer a revocable app-specific password. OAuth-only providers, STARTTLS-only services, shared mailboxes and different SMTP credentials are unsupported. Never enter your mail password or OpenAI key into the inbox form.
+The provider must support IMAP over implicit TLS with password authentication. Optional sending uses SMTP over implicit TLS with the same account. The SMTP greeting uses a fixed address literal (`[127.0.0.1]`) to avoid disclosing your device name. Your provider can still see your network address and account. The login name must be the full email address. Prefer a revocable app-specific password. OAuth-only providers, STARTTLS-only services, shared mailboxes and different SMTP credentials are unsupported. Never enter your mail password or OpenAI key into the inbox form.
 
 ### Server settings
 
@@ -271,7 +271,11 @@ The report lists the purchase ID, phase, number of closed contacts and receipt I
 1. Save any private copies you need, end outreach and resolve uncertain submissions with your provider. Record the exact purchase ID from `status`.
 2. Stop the application server. Disable `OTD_SHOPPING_ENABLED` and `OTD_SHOPPING_SEND_ENABLED`, keep the shopping address and database location configured, and revoke the app password at the provider.
 3. Only if you intend to delete this account's pairing, stops and submission history, run `python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` from the backend. For Compose use `docker compose -f docker-compose.yml -f docker-compose.mail.yml run --rm --no-deps backend python -m app.shopping_admin erase --confirm-purchase PURCHASE_ID` with the existing project and volume. This command refuses active pairings and unresolved submissions.
-4. Remove the remaining mailbox settings. The `erase` command deletes the active rows. Depending on the SQLite build and storage, address fingerprints can remain in unused database space. Treat the database and its journal files as private even after deletion. Backups, local browser purchases, provider mail and copies received by others remain. Remove them separately where appropriate. Use a fresh address for a future purchase.
+4. Remove the remaining mailbox settings. Use a fresh address for a future purchase.
+
+The `erase` command deletes the selected pairing, contacts and receipts from the active database. Treat this as irreversible. On every application database connection the app asks SQLite to overwrite deleted row data (`secure_delete=ON`). Supported builds do extra writes. This reduces remnants from new changes. It does not rebuild existing files, clear already unused space from earlier versions or wipe physical storage.
+
+Protect the database, journal files, backups and logs. Old copies can retain private data. Erase leaves browser purchases, saved exports, mail at your provider and recipients’ copies intact. Manage those separately.
 
 ## Verification
 
@@ -280,7 +284,7 @@ From the backend virtual environment, with the development dependencies installe
 ```sh
 cd backend
 python -m pytest -qs tests/test_inbox_scorecard.py
-python -m pytest tests/integration/test_shopping_mail.py tests/integration/test_mail_transport.py
+python -m pytest tests/integration/test_shopping_mail.py tests/integration/test_mail_transport.py tests/integration/test_shopping_tls.py
 cd ../frontend
 npm test -- src/shopping
 npm run test:e2e -- shopping

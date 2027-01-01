@@ -149,7 +149,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
   const excerpts = citedTerms(reading.quote.source, [
     { excerpts: result.timing?.excerpt ? [result.timing.excerpt] : reason?.excerpts },
     ...reading.check.issues.filter((issue) =>
-      ["unconfirmed", "conditional", "expired", "validity", "partial_total"].includes(issue.code)),
+      ["unconfirmed", "conditional", "expired", "validity", "partial_total", "charge_overlap"].includes(issue.code)),
   ]);
   const showAmount = (ready || result.kind === "clarify") && !reading.check.issues.some((i) =>
     ["history", "unconfirmed", "identity", "currency"].includes(i.code));

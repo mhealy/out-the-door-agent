@@ -38,6 +38,7 @@ function replyLine(plan: Plan, thread: Thread, reading: Reading | undefined, cas
   }
   if (result.timing) return timingLine(result.timing.end);
   if (result.kind === "withdrawn") return check("Check availability", "The vehicle may be sold or the price withdrawn.");
+  if (result.kind === "correction") return check(result.title, "Check the figures against the original before writing back.");
   if (result.kind === "sequence") return check(result.title, "Verify all outstanding terms before using the latest reply.");
   if (result.kind === "hold") return check(result.title, "Read the original before responding. Price on hold.");
   if (result.kind === "note") return check("Check the update", "Verify that the terms are unchanged. No follow-up drafted.");

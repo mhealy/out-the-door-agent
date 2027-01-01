@@ -256,6 +256,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   };
   if (mail.fileReview?.text && codes.includes("unpriced_line")) return hold("Check for missing amounts",
     "Some line items have no clear amount. Recheck attachments against the original before relying on this total.");
+  const overlap = issues.find((issue) => issue.code === "charge_overlap");
+  if (overlap) return { kind: "correction", title: "Check repeated charges", reason: overlap.detail };
   const omitted = omissionNotice(reading);
   if (omitted) return { kind: "correction", title: "Check the partial AI reading", reason: omitted };
   const exact = namesStock(body, key);

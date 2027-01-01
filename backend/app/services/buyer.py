@@ -30,6 +30,7 @@ from app.services.quote_arithmetic import (
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
+from app.services.quote_groups import overlapping_charges
 from app.services.quote_prompts import deposit_request, payment_pitch
 from app.services.quote_text import Occurrence, OtherTotal, SourceFacts, scan_source
 from app.services.quote_validity import check_validity
@@ -551,6 +552,8 @@ def _check(
         issues.append(credit)
 
     if quote.source:
+        if overlap := overlapping_charges(quote, evidence):
+            issues.append(overlap)
         if conflict := _price_conflict(source, quote, evidence):
             issues.append(conflict)
         if unassigned := _unassigned(quote, source, evidence):
@@ -640,7 +643,10 @@ def _check(
     if (
         not separate
         and not missing_amounts
-        and not any(i.code in {"split_amount", "tax_calculation"} for i in issues)
+        and not any(
+            i.code in {"split_amount", "tax_calculation", "charge_overlap"}
+            for i in issues
+        )
         and not (multiple_totals and total is None)
         and quote.selling_price is not None
         and subtotals.dealer is not None
@@ -696,6 +702,7 @@ def _check(
         "split_amount",
         "tax_calculation",
         "unpriced_line",
+        "charge_overlap",
     }:
         printed = written_lines(quote)
         if printed:

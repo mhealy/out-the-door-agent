@@ -143,3 +143,23 @@ for (const [name, answer] of [
   await expect(page.getByRole("button", { name: "Review price", exact: true })).toHaveCount(0);
   await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
 });
+
+test("a complete three-part answer can be reviewed until the dealer adds a bank condition", async ({ page }) => {
+  const answer = cashSheet.replace("This is our cash price.", "Does it require dealer financing, a trade-in or special eligibility?\nNo to all three.");
+  await quote(page, answer);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Ready for your review");
+  await click(page, "Review price");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  const current = page.locator(".mail-comparison");
+  await expect(current).toContainText("$30,500");
+  await paste(page, answer + "\nTo get this price you have to use our bank.");
+  await expect(focus).toContainText("you have to use our bank");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await page.reload();
+  await expect(current).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/lender|financ/i);
+  await expect(message(page)).not.toHaveValue(/difference|\$30,500|we have to use/i);
+});

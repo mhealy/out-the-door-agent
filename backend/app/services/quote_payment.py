@@ -106,10 +106,12 @@ def cash_surcharge(text: str, source: DealerText) -> re.Match[str] | None:
     return None
 
 
+_DEALER_LENDER = (
+    r"(?:our (?:preferred |participating )?(?:bank|lender|credit union|finance department)|"
+    r"one of our (?:banks|lenders|credit unions))"
+)
 _THROUGH_SELLER = (
-    r"(?:through|from|with) (?:us|(?:the|this|our) dealer(?:ship)?|"
-    r"our (?:preferred |participating )?(?:bank|lender|credit union|finance department)|"
-    r"one of our (?:banks|lenders))"
+    rf"(?:through|from|with) (?:us|(?:the|this|our) dealer(?:ship)?|{_DEALER_LENDER})"
 )
 _SELLER_LOAN = rf"(?:(?:a |the |your )?(?:dealer(?:[ -]arranged)? loan|loan (?:{_THROUGH_SELLER}|here))|our loan)"
 _BUYER_LOAN = rf"(?:do|get|take(?: out)?|use|obtain) {_SELLER_LOAN}"
@@ -129,6 +131,7 @@ _LOAN_CONDITION = re.compile(
     rf"{_USING_LOAN},? (?:that|this)(?:'s| is) {_FIGURE}|"
     rf"(?:includes?|with) (?:a )?discount for taking {_SELLER_LOAN}|"
     rf"(?:must|have to|need to) (?:borrow {_THROUGH_SELLER}|{_BUYER_LOAN}|"
+    rf"(?:use|go through) {_DEALER_LENDER}|"
     rf"{_SELLER_ACTION} for {_FIGURE}|finance (?:(?:this|that|the) amount )?{_THROUGH_SELLER}))\b",
     re.IGNORECASE,
 )

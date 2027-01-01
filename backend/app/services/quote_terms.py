@@ -224,8 +224,8 @@ _FINANCE_REQUIRED = re.compile(
 )
 _SPECIAL = re.compile(
     r"\b(?:rebates?|incentives?|loyalty|military|college grad(?:uate)?s?|eligibility|special (?:qualifications?|programs?)|"
-    r"(?:only (?:valid |available )?(?:for|to)|limited to) (?:local buyers|residents)|"
-    r"(?:residents|local buyers|fleet customers|active duty (?:personnel|members)|"
+    r"(?:only (?:valid |available )?(?:for|to)|limited to) (?:local buyers|residents|(?:recent )?graduates)|"
+    r"(?:residents|local buyers|(?:recent )?graduates|fleet customers|active duty (?:personnel|members)|"
     r"(?:well[ -])?qualified (?:buyers|customers)) only|"
     r"must (?:own|lease) [^.;]{1,60} to qualify)\b",
     re.IGNORECASE,

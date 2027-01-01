@@ -392,7 +392,15 @@ test("a balanced price still needs a current car, a complete total and unconditi
   const { button, field, dialog } = controls(page);
   await button("Check a quote").click();
   const text = "Stock AB321\n" + quote;
+  const answer = text.replace("No financing or trade-in required.",
+    "Does it require dealer financing, a trade-in or special eligibility?\nNo to all three.");
+  await field("Dealer text").fill(answer);
+  await button("Check quote").click();
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await button("Back to text").click();
   for (const [reply, cue] of [
+    [answer + "\nYou have to use our lender.", "You have to use our lender."],
+    ["Our price last week:\n" + answer, "Our price last week:"],
     [text + "\nTotal due at signing $27,625", "$500.00 difference"],
     [text + "\nTheft recovery 795 (required)", "$795.00"],
     [text.replace("27,125.", "27,125, but registration is extra."), "registration is extra"],

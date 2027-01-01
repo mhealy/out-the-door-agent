@@ -37,7 +37,7 @@ _PROPOSAL = r"(?:(?:buyer|customer)(?:'s)?|your) (?:request|offer|bid|proposal|c
 # label has no other text on its line. A chat question is not a heading.
 _HEADING = re.compile(
     rf"(?:here(?:'s| is| was) )?(?:(?P<past>(?:our |the |my |your )?"
-    rf"(?:{_OFFER}|{_SHEET} from {_DATE})(?: (?:for|on) (?:stock )?[\w-]{{1,25}})?)|"
+    rf"(?:{_OFFER}|{_SHEET} (?:from )?{_DATE})(?: (?:for|on) (?:stock )?[\w-]{{1,25}})?)|"
     rf"(?P<buyer>{_PROPOSAL}(?: was)?|requested(?=:)|as you wrote|these are the numbers you sent (?:me|us))|"
     rf"(?P<other>(?:the )?{_SELLER}(?:'s)? {_SHEET}|(?:for|on) {_OTHER}))"
     r"(?: \(for reference only\)| (?:below|for reference))?(?: *[:.-])?",

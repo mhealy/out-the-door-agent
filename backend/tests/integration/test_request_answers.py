@@ -421,3 +421,137 @@ def test_an_independent_invitation_does_not_qualify_the_answer(invitation):
 )
 def test_an_invitation_cannot_mask_a_condition(caveat):
     held(SHEET + CASH + "\n" + DENIAL + "\n\n" + caveat, "conditional")
+
+
+ASK_THREE = "Does it require dealer financing, a trade-in or special eligibility?"
+CHECK_BACK = (
+    "If I left something out please let me know and I will answer by email, "
+    "no need to call."
+)
+
+
+@pytest.mark.parametrize(
+    "negative", ["No to all three.", "No to all 3!", "NO TO ALL THREE"]
+)
+@pytest.mark.parametrize(
+    "prompt", [ASK_THREE, FIELD, ASK_THREE.replace("it", "this price", 1)]
+)
+def test_one_negative_answer_refers_to_all_three_named_conditions(prompt, negative):
+    accepted(SHEET + prompt + "\n" + negative)
+
+
+@pytest.mark.parametrize(
+    "last",
+    [
+        CHECK_BACK,
+        "If I missed anything, please let me know.",
+        "If you have questions, let me know.",
+    ],
+)
+def test_complete_offer_to_answer_questions_after_no_to_all_three(last):
+    accepted(SHEET + ASK_THREE + "\r\nNo to all three.\r\n\r\n" + last)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Yes to all three.",
+        "No to the first two.",
+        "No to all three?",
+        "No to all three except financing.",
+        "No to all 3, if you qualify.",
+        "No to all three.\nExcept for our credit union.",
+        "No to all three.\nIf I left something out, please let me know if you qualify.",
+        "No to all three.\n" + CHECK_BACK + "\nUnless you pay cash.",
+        "No to all three. You have to finance with us.",
+        "No to all 3. Requires a trade-in.",
+        "No to all three. Requires loyalty eligibility.",
+    ],
+)
+def test_partial_and_qualified_denials_are_not_cash_clearance(answer):
+    held(SHEET + ASK_THREE + "\n" + answer, "conditional")
+
+
+def test_the_same_three_conditions_in_a_later_buyer_request_are_not_dealer_terms():
+    text = SHEET + CASH + "\nBuyer: " + ASK_THREE + "\nNo to all three."
+    for typed in (False, True):
+        result = comparison(text, typed=typed)
+        assert result.best_ids == ["east"]
+        assert result.results[0].rank is result.results[0].finance_price is None
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        "To get this price you have to use our bank.",
+        "You’ll have to use our lender.",
+        "You need to use our preferred credit union.",
+        "You must use one of our banks.",
+        "You will need to use one of our lenders.",
+        "You have to go through our finance department.",
+        "This price is only for graduates.",
+        "Recent graduates only.",
+    ],
+)
+def test_a_list_denial_cannot_cancel_a_purchase_requirement(requirement, reverse):
+    terms = [ASK_THREE + "\nNo to all three.", requirement]
+    if reverse:
+        terms.reverse()
+    text = SHEET + "\n".join(terms)
+    held(text, "conditional", requirement)
+    for typed in (False, True):
+        assert comparison(text, typed=typed).results[0].finance_price is None
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "You don’t have to use our bank.",
+        "You do not need to use one of our lenders.",
+        "No need to use our preferred lender.",
+        "You won't have to use our bank.",
+        "You can use our credit union.",
+        "You don't have to go through our finance department.",
+        "We have a brochure for graduates.",
+        "Actually, yes, we’re open on Sunday.",
+    ],
+)
+def test_a_denied_or_optional_loan_does_not_invalidate_a_complete_answer(note):
+    accepted(SHEET + ASK_THREE + "\nNo to all three. " + note)
+
+
+@pytest.mark.parametrize(
+    "correction",
+    [
+        "Correction, yes to the first one.",
+        "Actually, yes.",
+        "Sorry, yes to financing.",
+        "Correction: you do.",
+        "I meant yes.",
+        "But you need a loan for that price.",
+    ],
+)
+def test_a_correction_invalidates_a_denial_even_without_a_second_question(correction):
+    held(SHEET + ASK_THREE + "\nNo to all three.\n" + correction, "conditional")
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Our price last week:",
+        "Our offer yesterday",
+        "The quote last month:",
+        "Our offer from last week:",
+    ],
+)
+@pytest.mark.parametrize("heading", [True, False])
+def test_a_past_heading_cannot_supply_an_answer_about_todays_eligibility(
+    label, heading
+):
+    answer = ASK_THREE + "\nNo to all three."
+    if heading:
+        text = label + "\n" + SHEET + answer
+    else:
+        text = SHEET + "\n" + label + "\n" + answer
+    held(text, "history", label)

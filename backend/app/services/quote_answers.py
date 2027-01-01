@@ -38,7 +38,9 @@ _ALL = (
     rf"no {_LIST} (?:(?:is|are) )?{_NEED}|"
     rf"{_PRICE} (?:does(?: not|n't) require|is not (?:tied to|contingent on)) {_LIST}|"
     rf"{_LIST} (?:(?:is|are) not|isn't|aren't) {_NEED}|"
-    rf"{_LIST} {_NEED}{_NO}{_SAME_PRICE}|"
+    # "All three" has meaning only immediately after the full list.
+    rf"does {_PRICE} require {_LIST} *\? *no to all (?:three|3)|"
+    rf"{_LIST} {_NEED}{_NO}(?: to all (?:three|3))?{_SAME_PRICE}|"
     rf"neither (?:{_LOAN} nor {_TRADE}|{_TRADE} nor {_LOAN}) (?:is|are) {_NEED}|"
     rf"{_LOAN} */ *{_TRADE} {_NEED}{_NO}|"
     rf"{_LOAN} is not {_NEED}, {_TRADE} (?:is )?also not|"
@@ -67,6 +69,7 @@ _FINANCE_QUESTION = re.compile(
 )
 _CONTINUED = re.compile(
     r"^[\s.!;*#•†‡:–—-]*(?:[+(]|(?:unless|except|apart from|provided|if|plus|with|subject|excluding|save for|"
+    r"correction|(?:actually,? |sorry,? |i meant )yes(?=[.!?;]| to\b|$)|"
     r"only (?:when|if|with|for|while|on)|but|however|other than)\b)",
     re.IGNORECASE,
 )
@@ -84,9 +87,11 @@ _ARRANGE = (
     r"(?: and waiting)?)(?: for you| by the door| when you arrive)?"
 )
 _INVITATION = re.compile(
-    rf"[.!] if you{_INVITE}, (?:please |simply )?(?:let me know"
+    r"[.!] if (?:i (?:left something out|missed anything),? (?:please )?let me know"
+    r"(?: and i(?: will|'ll) answer by e-?mail(?:, no need to call)?)?|"
+    rf"you{_INVITE}, (?:please |simply )?(?:let me know"
     r"(?: what (?:day|time) (?:works|is good) for you)?|(?:answer|reply to) this e-?mail)"
-    rf"(?: and i(?: will|'ll) {_ARRANGE}(?: and {_ARRANGE})?)?[.!](?= |$)",
+    rf"(?: and i(?: will|'ll) {_ARRANGE}(?: and {_ARRANGE})?)?)[.!](?= |$)",
     re.IGNORECASE,
 )
 

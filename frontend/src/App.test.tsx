@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RouterProvider } from "react-router";
@@ -189,7 +189,7 @@ function callsTo(
 
 const routers: ReturnType<typeof createAppRouter>[] = [];
 
-function renderApp() {
+async function renderApp() {
   if (!window.location.search) window.history.replaceState({}, "", "/agent");
   const router = createAppRouter();
   routers.push(router);
@@ -199,11 +199,14 @@ function renderApp() {
       mutations: { retry: false },
     },
   });
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  // The first visit to /agent loads the optional screen. Wait for that
+  // module, then use the same UI and request assertions on every route.
+  await act(() => vi.dynamicImportSettled());
 }
 
 afterEach(() => {
@@ -230,7 +233,7 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
     fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
@@ -284,7 +287,7 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
     fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
@@ -335,7 +338,7 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
     fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
@@ -393,7 +396,7 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
     fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
@@ -440,7 +443,7 @@ describe("durable purchase workspace routing", () => {
       }
       throw new Error(`Unexpected request: ${String(input)}`);
     });
-    renderApp();
+    await renderApp();
 
     fireEvent.click(await screen.findByRole("button", { name: "Search inventory" }));
     expect(await screen.findByText("3 qualified candidates")).toBeVisible();
@@ -483,7 +486,7 @@ describe("durable purchase workspace routing", () => {
       throw new Error(`Unexpected request: ${String(input)}`);
     });
 
-    renderApp();
+    await renderApp();
 
     expect(await screen.findByRole("heading", { name: "Buying agent" })).toBeVisible();
     expect(screen.getByText(exampleGoal)).toBeVisible();

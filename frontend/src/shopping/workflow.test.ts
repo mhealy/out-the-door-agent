@@ -93,9 +93,10 @@ it("checks unreadable messages and exact stock references for a car with no emai
 
 it("new dealer mail cannot claim to have confirmed an earlier worksheet", () => {
   const current = setup();
-  const received = capture(current, [letter({ confirmationOf: crypto.randomUUID() })]);
+  const received = capture(current, [letter({ confirmationOf: crypto.randomUUID(), copiedRequest: crypto.randomUUID() })]);
   expect(received.added).toBe(1);
   expect(thread(received.plan).messages[0].confirmationOf).toBeUndefined();
+  expect(thread(received.plan).messages[0].copiedRequest).toBeUndefined();
 });
 
 function thread(plan: Plan) {

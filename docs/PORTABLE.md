@@ -60,9 +60,11 @@ The app checks deadlines against your device's UTC date. Check the date and
 confirm any time-of-day deadline directly. Saved listing links open external
 websites only if you choose them. The portable app has no model connection,
 account, inventory connection, agent simulation, message delivery or automatic sync.
-It can open authorized listing snapshots in v9 through v11 backups. A v10 or
-v11 backup can include a saved shopping inbox. Quoted conversations, automatic
-reply indicators and warnings about crossed-out text or pictures require v11.
+It can open authorized listing snapshots in v9 through v13 backups. A v10
+or newer backup can include a saved shopping inbox. Quoted conversations,
+automatic replies and warnings about crossed-out text or pictures need v11.
+Price holds, contact restrictions and checked files can require v12. Replies
+linked to an unmarked or preceding copy of a request require v13.
 If you keep that history on import, it
 stays in the purchase and its next backup. Use the web app to read those
 conversations. A restored connected inbox cannot send or reconnect.

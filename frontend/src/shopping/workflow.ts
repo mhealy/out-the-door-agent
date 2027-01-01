@@ -199,6 +199,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     delete mail.priceChecks;
     delete mail.matchedAt;
     delete mail.confirmationOf;
+    delete mail.copiedRequest;
     delete mail.contactPause;
     delete mail.earlierCheckedAt;
     delete mail.versionsCheckedAt;

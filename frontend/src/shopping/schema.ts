@@ -41,6 +41,9 @@ export const incomingSchema = z.object({
   // Only the earlier worksheet supplies amounts. Keep the confirming
   // reply linked to that exact message across reload and restore.
   confirmationOf: z.optional(z.uuid()),
+  // An answer below the request or above an unmarked copy is valid
+  // only while that exact outgoing record still explains the omission.
+  copiedRequest: z.optional(z.uuid()),
   contactPause: z.optional(z.literal(true)),
   versionsCheckedAt: z.optional(z.iso.datetime()),
   alternative: z.optional(z.string().check(z.maxLength(20_000))),

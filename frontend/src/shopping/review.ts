@@ -14,7 +14,7 @@ import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
 import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionsPending } from "./versions";
-import { topReply, unverifiedHistory } from "./replyHistory";
+import { replyPosition, topReply, unverifiedHistory } from "./replyHistory";
 import { confirmationFor, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
@@ -22,7 +22,7 @@ import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCh
 export type Reading = {
   id: string; quote: Quote; check: Check; reference: string; day: string;
   section?: boolean; ai?: boolean; omitted?: OmittedField[];
-  confirmation?: Confirmation;
+  confirmation?: Confirmation; copiedRequest?: string;
 };
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
@@ -57,6 +57,7 @@ export function aiPreview(source: string) {
 
 export async function inspect(zip: string, thread: Thread, mail: IncomingMail, signal: AbortSignal, section = false, shared?: string): Promise<Reading> {
   const source = evidence(mail, section, thread);
+  const copiedRequest = section ? topReply(mail, thread)?.copiedRequest : undefined;
   const ai = shared !== undefined;
   if (ai && (!shared || shared !== aiPreview(source)?.text)) {
     throw new Error("The reply changed. Check the text again before sharing.");
@@ -65,7 +66,7 @@ export async function inspect(zip: string, thread: Thread, mail: IncomingMail, s
   // A model can suggest figures from the approved excerpt only. Re-run the
   // normal comparison against the complete source for this selected reply.
   const result = await checkFigures(zip, thread, { ...draft.quote, source }, signal);
-  return { id: mail.id, reference: draft.reference, section, ai, omitted: draft.omitted_fields, ...result };
+  return { id: mail.id, reference: draft.reference, section, copiedRequest, ai, omitted: draft.omitted_fields, ...result };
 }
 
 // Only the unchanged worksheet can supply the price. Check that it is still
@@ -84,7 +85,8 @@ export async function inspectCurrent(plan: Plan, thread: Thread, mail: IncomingM
       // Cache only the evidence. The decision always uses current mailbox
       // holds, even when a batch or a sender review finishes afterwards.
       if (needsOnlyReview({ ...car.offer, quote: result.quote }, result.check)) {
-        return { ...sheet, ...result, id: mail.id, section, confirmation };
+        return { ...sheet, ...result, id: mail.id, section, confirmation,
+          copiedRequest: section ? topReply(mail, thread)?.copiedRequest : undefined };
       }
     }
   }
@@ -191,8 +193,9 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   }
   const document = proof ? thread.messages[1] : mail;
   const isolate = !proof && reading.section;
+  const selected = mail && reading.section ? topReply(mail, thread) : undefined;
   if (!mail || mail.id !== reading.id || !car || thread.withdrawn || !document ||
-    (reading.section && !topReply(mail, thread)) ||
+    (reading.section && !selected) || reading.copiedRequest !== selected?.copiedRequest ||
     quote.source !== evidence(document, isolate, thread) || check.id !== thread.listingId) {
     return hold("Check the conversation", "The latest reply or the original listing has changed.");
   }
@@ -226,8 +229,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const top = !reading.section && topReply(mail, thread);
   if (top && !needsEarlierCheck(thread)) return {
     kind: "hold", title: "Check the latest reply", top: evidence(mail, true, thread),
-    reason: (top.own ? "The lower part matches your sent message." : "This email includes quoted messages.") +
-      " Check that the text below includes all current terms before leaving the older lines out.",
+    reason: "The reply appears " + (replyPosition(mail) === "bottom" ? "below" : "above") + " a copy of your sent message. " +
+      "Check that this excerpt includes all current terms before leaving the older lines out.",
   };
   const words = quote.source.replaceAll("’", "'");
   if (personal.test(words) || commitment.test(words) || check.deposit_request) {
@@ -381,7 +384,8 @@ export function keepPrice(plan: Plan, id: string, reading: Reading) {
   const updated = keepRevision(plan, id, item, true);
   return planSchema.parse(changeThread(updated, id, {
     messages: thread.messages.map((mail) => mail.decision !== "pending" ? mail :
-      mail.id === reading.id ? { ...mail, decision: "applied", confirmationOf: reading.confirmation?.sheet } :
+      mail.id === reading.id ? { ...mail, decision: "applied", copiedRequest: reading.copiedRequest,
+        confirmationOf: reading.confirmation?.sheet } :
         { ...mail, decision: mail.id === reading.confirmation?.sheet ? "applied" : "superseded" }),
     ...retireDraft(thread),
   }));

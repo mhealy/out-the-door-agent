@@ -947,3 +947,122 @@ it.each([
   const { plan, thread, reviewed } = attachmentFor(description + "\n");
   expect(decide(plan, thread, reviewed).kind).toBe("review");
 });
+
+it("requires a separate check of the answer below an exact request or above a complete unmarked copy", () => {
+  const { plan, thread, mail } = exercise();
+  const buyer = plan.shopping!.address;
+  const request = thread.outgoing[0].body;
+  const header = "On Tue, Dec 29, 2026 at 10:12 AM <" + buyer + "> wrote:";
+  const copy = request.replace("Please itemize", "Please\nitemize");
+  const bottom = header + "\n\n" + copy.replace(/^/gm, "> ") + "\n\n";
+  const price = reading(thread, mail);
+  const current = mail.body;
+  for (const [layout, body] of [
+    ["below", bottom + current],
+    ["above", current + "\n\n" + copy],
+    ["above", current + "\n" + request.replace(/\n\n/g, "\n")],
+  ]) {
+    mail.body = body;
+    const before = reading(thread, mail);
+    expect(unverifiedHistory(mail, thread, buyer)).toBe(false);
+    expect(topReply(mail, thread)?.text).toBe(current);
+    expect(decide(plan, thread, before)).toMatchObject({ kind: "hold", title: "Check the latest reply",
+      top: price.quote.source, reason: expect.stringContaining(layout) });
+    expect(() => keepPrice(plan, thread.listingId, before)).toThrow();
+    const stale = { ...price, section: true };
+    expect(decide(plan, thread, stale).kind).toBe("hold");
+    expect(() => keepPrice(plan, thread.listingId, { ...stale, copiedRequest: crypto.randomUUID() })).toThrow();
+    const selected = { ...stale, copiedRequest: thread.outgoing[0].id };
+    expect(decide(plan, thread, selected).kind).toBe("review");
+    const saved = keepPrice(plan, thread.listingId, selected);
+    const exported = backup(saved);
+    expect(JSON.parse(exported).version).toBe(13);
+    const restored = readBackup(exported);
+    expect(restored.listings[0].offer.quote?.source).toBe(price.quote.source);
+    expect(latest(getThread(restored, thread.listingId))?.body).toBe(body);
+    expect(holdPrice(restored, thread.listingId)).toBe(false);
+    expect(latest(getThread(restored, thread.listingId))?.copiedRequest).toBe(selected.copiedRequest);
+    for (const mutation of ["missing", "changed", "refused", "unlinked"]) {
+      const changed = readBackup(exported);
+      const conversation = getThread(changed, thread.listingId);
+      if (mutation === "missing") conversation.outgoing = [];
+      if (mutation === "refused") conversation.outgoing[0].status = "refused";
+      if (mutation === "changed") conversation.outgoing[0].id = crypto.randomUUID();
+      if (mutation === "unlinked") delete conversation.messages[0].copiedRequest;
+      expect(holdPrice(changed, thread.listingId), mutation).toBe(true);
+    }
+    const condition = "Plus $600 for a required product.";
+    const added = { ...mail, body: body.replace(current, current + "\n" + condition) };
+    expect(topReply(added, thread)?.text).toBe(current + "\n" + condition);
+    expect(decide(plan, { ...thread, messages: [added] }, selected).kind).toBe("hold");
+    const edited = body.replace("in 85004.", "in 85004. Dealer financing required.");
+    const inserted = body.replace("selling price", "selling price plus $900");
+    for (const change of [
+      body.replace("whether", "only if"), inserted, body.replace("in 85004.", "in 97205."),
+      body.replace("Thank you!", "Thank you! Fee 900."), body.replace("itemize", "item-ize"), edited,
+    ]) {
+      const altered = { ...mail, body: change };
+      expect(unverifiedHistory(altered, thread, buyer)).toBe(true);
+      expect(decide(plan, { ...thread, messages: [altered] }, selected).kind).toBe("hold");
+      const old = structuredClone(saved);
+      latest(getThread(old, thread.listingId))!.body = change;
+      expect(holdPrice(readBackup(backup(old)), thread.listingId)).toBe(true);
+    }
+    for (const wrong of [{ inReplyTo: "<unknown@shop.example>" }, { sender: "other@site.example" },
+      { receivedAt: "2016-01-01T00:00:00.000Z" }, { matchedAt: now() }, { ambiguous: true as const },
+      { replyTo: "other@site.example" }, { date: "2016-01-01T00:00:00.000Z" }]) {
+      expect(unverifiedHistory({ ...mail, ...wrong }, thread, buyer), JSON.stringify(wrong)).toBe(true);
+    }
+    const duplicate = { ...thread.outgoing[0], id: crypto.randomUUID(), messageId: "<another@shop.example>" };
+    const repeated = { ...thread, outgoing: [duplicate, ...thread.outgoing] };
+    expect(unverifiedHistory({ ...mail, inReplyTo: undefined }, repeated, buyer)).toBe(true);
+    expect(unverifiedHistory(mail, { ...thread, outgoing: [{ ...duplicate, messageId: undefined }] }, buyer)).toBe(true);
+    for (const status of ["refused", "discarded", "unknown", "verified_not_sent"] as const) {
+      const wrong = { ...thread, outgoing: [{ ...thread.outgoing[0], status }] };
+      expect(topReply(mail, wrong)).toBeUndefined();
+    }
+  }
+});
+
+it("will not take a short echo, a buried answer, a second quotation or a changed author as a clean copy", () => {
+  const { plan, thread, mail } = exercise();
+  const buyer = plan.shopping!.address;
+  const request = thread.outgoing[0];
+  const header = "On Tue, Dec 29, 2026 at 10:12 AM <" + buyer + "> wrote:\n";
+  const block = request.body.replace(/^/gm, "> ");
+  const both = header + block + "\n" + mail.body;
+  for (const body of [
+    both.replace(buyer, "someone@different.example"), both.replace("Please", "Add $700\n> Please"),
+    both.replace("<" + buyer + ">", "Price Withdrawn"), both.replace("<" + buyer + ">", "Alex"),
+    both.replace("On Tue", "On approval the manager"), both + "\n> Dealer financing required.",
+    both + "\n" + header + block, both.replace("Please", "Answer below\nPlease"),
+    mail.body + "\n" + request.body + "\nRequired package 795", mail.body + "\n" + request.body + "\n" + request.body,
+    mail.body + " " + request.body, mail.body + "\n" + request.body.replace("Hello,", "Hello, also fees."),
+    mail.body + "\nTo: Another Customer <another@shop.example>\n" + request.body,
+    mail.body + "\nFrom: Other Dealer <sales@another.example>\n" + request.body,
+    mail.body + "\nForwarded message:\n" + request.body,
+  ]) {
+    const other = { ...mail, body };
+    expect(unverifiedHistory(other, thread, buyer), body).toBe(true);
+    expect(decide(plan, { ...thread, messages: [other] }, reading(thread, other)).top).toBeUndefined();
+  }
+  const echo = "Is this stock still available today?";
+  expect(topReply({ ...mail, body: mail.body + "\n" + echo },
+    { ...thread, outgoing: [{ ...request, body: echo }] })).toBeUndefined();
+  const alternative = both.replace("itemize", "add a fee and itemize");
+  expect(unverifiedHistory({ ...mail, body: both, alternative, versionsCheckedAt: now() }, thread, buyer)).toBe(true);
+});
+
+it("keeps a dealer's filled answer to a long form label in the complete reading", () => {
+  const { plan, thread, mail } = exercise();
+  const request = thread.outgoing[0];
+  const label = "Does this price require a particular credit score, trade-in or dealer loan (yes or no):";
+  request.body += "\n\n" + label;
+  for (const terms of [" No.", "\nYes. With a loan from our dealer."]) {
+    const response = { ...mail, body: [mail.body, label + terms].join("\n") };
+    const conversation = { ...thread, messages: [response] };
+    expect(unverifiedHistory(response, conversation, plan.shopping!.address)).toBe(false);
+    expect(topReply(response, conversation)).toBeUndefined();
+    expect(evidence(response, false, conversation)).toContain(label + terms);
+  }
+});

@@ -139,7 +139,11 @@ next action too, particularly opening the quote reader.
   shopping inboxes v10 and inboxes with quoted history, HTML warnings or
   an automatic reply indicator v11. Per-car message decisions, missing-update
   holds, contact restrictions, attachment reviews and saved loan sources require
-  v12. The browser database version is the highest supported backup version,
+  v12. Answers below quoted requests and complete unmarked request copies
+  can require v13. Approval links the exact outgoing record. Reading the
+  purchase checks the copy against that record again. Missing, modified or
+  unsubmitted requests keep the price out of comparison.
+  The browser database version is the highest supported backup version,
   including for a simple purchase.
   This includes archived offers and unmatched mail. Readers reject
   unknown versions to guard against silent loss during a downgrade.

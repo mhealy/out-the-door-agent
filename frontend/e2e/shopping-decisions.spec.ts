@@ -2135,3 +2135,50 @@ test("a blocked preview preserves edits, requires a fresh check and holds a refu
   expect(calls.filter((op) => op === "approve")).toHaveLength(1);
   expect(calls.filter((op) => op === "receipt")).toHaveLength(1);
 });
+
+for (const position of ["top", "bottom"] as const) {
+  test("a complete request copy leaves the " + position + " answer available for a separate review", async ({ page }) => {
+    await start(page);
+    await add(page, "Porter Motors", "2027 Alder Cove", "AJ543");
+    await click(page, "Review request");
+    const request = await message(page).inputValue();
+    await click(page, "I sent it myself");
+    await dialog(page).getByRole("checkbox").check();
+    await click(page, "Record sent");
+    const reply = [
+      "Stock AJ543. ZIP 85004.", "Selling price $30,000", "Doc fee $350", "Sales tax $1,875",
+      "Title and registration $175", "Out the door $32,400", "No required add-ons. No dealer financing or trade-in required.",
+    ].join("\n");
+    const header = "On Tue, Dec 29, 2026 at 10:12 AM <buyer@inbox.example> wrote:\n";
+    const layout = (copy: string) => position === "bottom" ? header + copy.replace(/^/gm, "> ") + "\n\n" + reply
+      : reply + "\n\n" + copy;
+    await paste(page, layout(request));
+    const focus = page.locator(".mail-focus");
+    await expect(focus).toContainText("Check the latest reply");
+    const button = "Check only the " + position + " reply";
+    const excerpt = focus.getByRole("region", { name: new RegExp(position + " reply to check", "i") });
+    await expect(excerpt).toContainText(reply);
+    await expect(excerpt).not.toContainText("Please itemize");
+    await expect(focus.getByRole("button", { name: /Review price|Review follow-up/ })).toHaveCount(0);
+    await click(page, button);
+    await expect(focus).toContainText("Checking the " + position + " reply only");
+    await click(page, "Check the whole email");
+    await expect(focus).toContainText("Check the latest reply");
+    await click(page, button);
+    await click(page, "Review price");
+    await expect(dialog(page)).toContainText("You selected the " + position + " reply");
+    await dialog(page).getByRole("checkbox").check();
+    await click(page, "Add to Compare");
+    await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+    await page.reload();
+    await expect(page.locator(".mail-comparison")).toContainText("$32,400");
+    const history = page.locator(".mail-event").first();
+    await history.locator("summary").click();
+    await expect(history).toContainText("Please itemize");
+    await paste(page, layout(request.replace("Please itemize", "Add $900 for a required package. Please itemize")));
+    await expect(focus).toContainText("Check the quoted text");
+    await expect(focus.getByRole("button", { name: /Check only|Review price|Review follow-up/ })).toHaveCount(0);
+    await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+    await expectAccessible(page);
+  });
+}

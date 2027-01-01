@@ -25,7 +25,7 @@ import type { PrivateMailbox, Resolution, Save } from "./connector";
 import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
-import { pendingRestriction, quotedHold } from "./replyHistory";
+import { pendingRestriction, quotedHold, replyPosition } from "./replyHistory";
 import { Original, CheckReplies, CheckVersions } from "./ReplyEvidence";
 import { ContactPause } from "./ContactPause";
 import { SetAside } from "./SetAside";
@@ -137,6 +137,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
   ai: boolean; askAI: (shared: string) => void; busy: boolean;
 }) {
   const ready = result.kind === "review";
+  const position = (reading.section || result.top) && replyPosition(mail) === "bottom" ? "bottom" : "top";
   const canShare = ai && !reading.ai && result.kind === "clarify";
   const preview = canShare && aiPreview(reading.quote.source);
   const lead = result.kind === "clarify" ? leadFor(plan, thread, reading, summary.best) : null;
@@ -176,9 +177,9 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
         <p>Leave this reply open while you wait for a current offer. Use <b>Add reply</b> when it arrives.</p>}
     </div>
     {ready && <ProductsNotice products={requiredProducts(reading.quote, reading.check)}/>}
-    {result.top && <MailText label="Top reply to check">{result.top}</MailText>}
+    {result.top && <MailText label={position === "bottom" ? "Bottom reply to check" : "Top reply to check"}>{result.top}</MailText>}
     {reading.section && <div className="mail-warning stack">
-      <b>Checking the top reply only</b>
+      <b>Checking the {position} reply only</b>
       <button className="text-btn" disabled={busy} onClick={complete}>Check the whole email</button>
     </div>}
     {showAmount && <WrittenRows data={reading.check.written_lines}/>}
@@ -186,7 +187,7 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
     {result.kind === "withdrawn" && <p className="mail-warning">No replacement, deposit or personal details have been authorized.</p>}
     {earlier}
     <div className="button-line">
-      {result.top && <button disabled={busy} className="btn primary" onClick={isolate}>Check only the top reply</button>}
+      {result.top && <button disabled={busy} className="btn primary" onClick={isolate}>Check only the {position} reply</button>}
       {ready && <button disabled={busy} className="btn primary" onClick={review}><FileText/>Review price</button>}
       {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
       {action}

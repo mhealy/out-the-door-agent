@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { cashQuestion, printedQuestion, suggestedDraft } from "../src/shopping/requests";
+import type { Quote } from "../src/garage/model";
 import { printedCashVisit } from "./inspection";
 
 function dealerText(reference: string, total: number) {
@@ -431,9 +432,21 @@ export async function restoredRecord(page: Page, offline: boolean, hasFee: boole
 export const priceExamples = [
   "extension", "trade", "sentence", "swapped", "last week", "counteroffer",
   "other car", "former fee", "current answer", "waiver", "waived",
+  "stock as credit", "extra as credit", "denied credit", "real credit",
 ] as const;
 
 export async function restoredEvidence(page: Page, offline: boolean, kind: typeof priceExamples[number]) {
+  if (kind === "stock as credit" || kind === "extra as credit" || kind === "real credit" || kind === "denied credit") {
+    const code = "Written price for QT-17";
+    const extra = kind === "extra as credit" ? "Miscellaneous $17" : kind === "denied credit" ? "No dealer discount $17." : "";
+    const clear = kind === "real credit";
+    return restoredCondition(page, offline, extra || code, clear, (body, quote) => {
+      quote.selling_price = "28337";
+      quote.charges.push({ kind: "credit", name: "Dealer discount", amount: "17" });
+      return [code, body.replace("28,320", "28,337"), clear ? "Additional dealer discount -$17" : extra]
+        .filter(Boolean).join("\n");
+    });
+  }
   if (kind === "waiver" || kind === "waived") {
     const note = "Required wheel locks $499 " + (kind === "waived" ? "waived." : "waived.\nOnly if approved.");
     return restoredCondition(page, offline, note, kind === "waived", (body) => body + "\n" + note);
@@ -456,14 +469,14 @@ export async function restoredEvidence(page: Page, offline: boolean, kind: typeo
       : source.replace(fee ? "Doc fee $225" : "Selling price $28,320", text));
 }
 
-async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, edit: (body: string) => string) {
+async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, edit: (body: string, quote: Quote) => string) {
   const backup = JSON.parse(revisedPrice(10));
   const west = backup.plan.listings[0].offer.quote;
   const thread = backup.plan.shopping.threads[0];
   // The held offer may still have a sticker price. It must never show
   // a discount from that ad, or prevent checking the other dealer.
   backup.plan.listings[0].offer.advertised_price = "32000";
-  thread.messages = [{ ...thread.messages[1], body: edit(west.source) }];
+  thread.messages = [{ ...thread.messages[1], body: edit(west.source, west) }];
   west.source = approvedText(thread.messages[0]);
   const modal = page.getByRole("dialog").last();
   await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();

@@ -276,3 +276,126 @@ def test_restored_net_discount_cannot_win_twice_against_the_cash_alternative(dup
     else:
         assert report.best_ids == ["west"] and report.savings == 500
         assert lower.rank == 1 and lower.budget_remaining == 375 and not lower.issues
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Re: Written price for QT-500",
+        "Re: 2027 Trail BX-500",
+        "Written offer · C3-0500",
+        "Price for C3–500",
+        "Receipt QF − 500",
+        "Price list 1208-500",
+        "Discount code: QT-500",
+        "Processing-500",
+        "Trade-in -500",
+        "Rebate -500",
+        "Required mats -500",
+        "Delivery-500",
+        "Detailing: $500",
+        "Dealer note: -500",
+        "Miscellaneous $500",
+        "500.00",
+        "$500",
+        "Optional $500",
+        "($500)",
+        "-$500",
+    ],
+)
+def test_a_reference_or_spare_amount_cannot_be_typed_as_a_discount(line):
+    body = line + "\n\n" + written("")
+    quote = manual(body)
+    key = f"charges.{len(quote.charges) - 1}"
+    assert not any(c.kind == "credit" for c in read_local(body).quote.charges)
+    row = check(quote)
+    assert row.calculated_total == quote.claimed_otd == 26625
+    assert key not in row.evidence
+    assert row.rank is row.budget_remaining is row.finance_price is None
+    assert any(i.code == "source" for i in row.issues)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Dealer discount-500",
+        "Dealer discount − $500",
+        "Credit: 500",
+        "500 dealer discount",
+    ],
+)
+def test_only_the_disclosed_credit_can_back_a_deduction(line):
+    body = "Re: Written price for QT-500\n\n" + written(line)
+    quote = manual(body)
+    key = f"charges.{len(quote.charges) - 1}"
+    accepted = check(quote)
+    assert accepted.rank == 1 and accepted.budget_remaining == 875, accepted.issues
+    assert accepted.evidence_locations[key].start == body.index(line) + line.index(
+        "$" if "$" in line else "500"
+    )
+    repeated = manual(body.replace("26,625", "26,125"), 2, total=26125)
+    assert check(repeated).rank is None
+
+
+@pytest.mark.parametrize(
+    "line", ["Re: Written price for QT-500", "Re: 2027 Trail BX-500"]
+)
+def test_a_vehicle_code_does_not_create_a_spurious_fee_or_discount(line):
+    body = line + "\n\n" + written("", "27,125")
+    row = check(read_local(body).quote)
+    assert row.rank == 1 and row.subtotals.credit is None
+    assert all(
+        location.start >= len(line) for location in row.evidence_locations.values()
+    )
+
+
+@pytest.mark.parametrize(
+    "mention",
+    [
+        "Re: Written price for QT-500\nCredit check complete.",
+        "QJ-500\nDiscount - $100",
+        "C3-500 discount",
+        "Service credit $500.",
+        "Paid with a $500 credit card.",
+        "No dealer discount $500.",
+        "Dealer discount $500 is not available.",
+        "Potential additional dealer discount $500.",
+        "We cannot offer an additional dealer discount $500.",
+        "A dealer discount of $500 may apply.",
+        "This discount of $500 might apply.",
+        "Optional:\nAdditional dealer credit $500.",
+        "Discount of $500 off MSRP.",
+        "Dealer discount $500/mo.",
+        "Dealer discount $500 if buying today.",
+        "Dealer discount $500.\nOnly if you qualify.",
+        "Dealer discount $500.\nPending approval.",
+        "Discount $500 after a down payment.",
+        "Dealer credit $500 when you trade.",
+        "Ask about a $500 dealer discount.",
+    ],
+)
+def test_a_mentioned_amount_cannot_substitute_for_a_standalone_discount(mention):
+    body = written(mention)
+    quote = manual(body)
+    row = check(quote)
+    assert row.rank is row.budget_remaining is row.finance_price is None, row.evidence
+    assert f"charges.{len(quote.charges) - 1}" not in row.evidence
+    assert any(i.code in {"credit", "source", "history"} for i in row.issues)
+    assert not any(c.kind == "credit" for c in read_local(body).quote.charges)
+
+
+def test_a_fee_next_to_a_discount_remains_a_separate_amount():
+    body = written("Vinyl wrap $800\nDealer discount -$500.")
+    row = check(manual(body))
+    assert row.rank is None
+    assert any(i.code == "unassigned" and "800" in i.detail for i in row.issues)
+    assert row.evidence_locations["charges.2"].start == body.index("$500")
+
+
+def test_the_heading_above_a_discount_is_not_part_of_the_reduction():
+    body = written("Re: Written price for QT-500\nDealer discount -$500.")
+    row = check(manual(body))
+    assert row.rank == 1 and row.evidence_locations["charges.2"].start == body.index(
+        "$500"
+    )
+    assert check(manual(body.replace("26,625", "26,125"), 2, total=26125)).rank is None

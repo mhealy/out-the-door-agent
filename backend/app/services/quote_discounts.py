@@ -9,7 +9,9 @@ from typing import Literal
 from app.domain.buyer import Charge, Issue
 from app.services.quote_excerpts import DealerText, excerpt_at
 
-DiscountTreatment = Literal["additional", "included", "unclear", "unverified"]
+DiscountTreatment = Literal[
+    "additional", "included", "unclear", "unverified", "mentioned"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +41,7 @@ _PREFIX = re.compile(
     re.IGNORECASE,
 )
 _SUFFIX = re.compile(
-    rf"^\s+(?P<label>{_LABEL}|off\s+the\s+selling\s+price)\b", re.IGNORECASE
+    rf"^[^\S\r\n]+(?P<label>{_LABEL}|off\s+the\s+selling\s+price)\b", re.IGNORECASE
 )
 _IN_SALE = re.compile(
     r"\b(?:selling |vehicle |sale )?price(?: (?:is )?\$?[\d,.]+)? "
@@ -128,7 +130,7 @@ def read_discount(
         # mismatched path is unclear and still does not justify subtracting.
         original = Decimal(sticker["amount"].replace(",", ""))
         reduced = Decimal(selling["amount"].replace(",", ""))
-        treatment = "included" if original - amount == reduced else "unclear"
+        treatment = "included" if original - amount == reduced else "mentioned"
         if short and treatment != "included":
             return None
         first = left + previous.original_at(sticker.start())
@@ -143,15 +145,14 @@ def read_discount(
         if separate:
             last += rest.original_at(separate.end() - 1) + 1
             tail = text[last : last + 160]
-        explicit = (
-            cue
-            and (extra or separate)
-            and _END.match(tail)
-            and not _CONDITIONAL_HEADING.search(head)
-        )
-        if not explicit:
+        # A mention can explain a price but it cannot authorize a
+        # deduction. Even a manually entered reduction needs a complete
+        # line, free of a different purpose, denial or qualification.
+        if not cue or not _END.match(tail) or _CONDITIONAL_HEADING.search(head):
+            treatment = "mentioned"
+        elif not (extra or separate):
             treatment = "unclear"
-        elif not after_sale and not separate and cue and cue["instruction"]:
+        elif not after_sale and not separate and cue["instruction"]:
             # "Less" may still be explaining the upcoming selling price.
             # Without a complete calculation, don't deduct it again.
             treatment = "unverified"

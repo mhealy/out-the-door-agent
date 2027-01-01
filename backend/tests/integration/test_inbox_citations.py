@@ -188,3 +188,19 @@ def test_chat_inspection_cannot_be_cited_as_a_price(field, cropped):
     assert draft.omitted_fields == [field]
     assert getattr(draft.quote, field) is None
     assert check(draft.quote).rank is None
+
+
+@pytest.mark.parametrize("cropped", [False, True])
+@pytest.mark.parametrize("line", ["Re: Quote QT-225", "Re: BX-225\nCredit check done."])
+def test_a_dealer_fee_cannot_be_proved_by_a_matching_reference(line, cropped):
+    message, output = worksheet("Selling price {}", "Cash OTD {}")
+    message = message.model_copy(
+        update={"body": message.body.replace("Doc Fee 225.00", line)}
+    )
+    output.evidence[1].excerpt = "225" if cropped else line
+    with pytest.raises(EvidenceValidationError):
+        from_extraction(message, output)
+    draft = from_extraction(message, output, keep_supported_fields=True)
+    assert draft.omitted_fields == ["dealer_fees"]
+    assert len(draft.quote.charges) == 2 and draft.quote.claimed_otd == 29400
+    assert check(draft.quote).rank is None

@@ -93,6 +93,10 @@ class Occurrence:
         return self.role in {"charge", "required", "government", "dealer"}
 
     def supports(self, group: str) -> bool:
+        # A spare amount might be a fee. Only a written reduction can
+        # support subtracting it, even when the numbers otherwise add up.
+        if group == "credit":
+            return False
         if self.role in {"charge", "required"}:
             return group in {"government", "dealer", "addon"}
         return not self.role or self.role == group
@@ -353,21 +357,20 @@ def scan_source(text: str) -> SourceFacts:
         # A dash can be a column separator, minus sign or bullet. An
         # unexplained signed amount is neither a supported credit nor
         # evidence for another field with coincidentally matching digits.
-        if (
-            group == "credit"
-            and (
+        if group == "credit":
+            if re.search(
+                r"[-−–—‐‑]\s*$", text[max(0, token.start() - 12) : token.start()]
+            ) and (
                 token[0].startswith("$")
                 or re.fullmatch(r"[\d,]+\.\d{2}", token[0])
                 or printed_role(text, token.start()) in {"charge", "required"}
-            )
-            and re.search(
-                r"[-−–—]\s*$", text[max(0, token.start() - 12) : token.start()]
-            )
-        ):
-            facts.record("unresolved", amount, token, "", None)
+            ):
+                facts.record("unresolved", amount, token, "", None)
+            # The suffix of a model or stock code (e.g. CX-5) is neither
+            # a missing dollar amount nor a reduction in the price.
             continue
         facts.record(group, amount, token, label.name, label.charge)
-        if group in ("unlabeled", "credit"):
+        if group == "unlabeled":
             continue
         if group == "advertised_price":
             if amount > 0:

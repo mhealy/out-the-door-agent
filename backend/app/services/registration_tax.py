@@ -163,6 +163,49 @@ def _rate_question(text: DealerText, state: str | None) -> RegistrationTax | Non
     return None
 
 
+def _check_areas(text: DealerText, facts: SourceFacts) -> RegistrationTax | None:
+    # A note under a price does not establish where the buyer lives.
+    # Only an explicit registration can disambiguate an unnamed number.
+    areas: dict[str, str] = {}
+    registered: str | None = None
+    for location in chain(
+        _ZIP.finditer(text.normal), _PRICED_AREA.finditer(text.normal)
+    ):
+        code = location["zip"]
+        if location[0].casefold().startswith("regist"):
+            registered = code
+        if code not in areas:
+            areas[code] = text.excerpt(location)
+        if len(areas) > 1:
+            break
+    unconfirmed = None
+    for area in facts.heading_areas:
+        if len(areas) > 1:
+            break
+        code = area.code[:5]
+        areas.setdefault(code, area.excerpt)
+        if not area.named and registered != code:
+            unconfirmed = area.excerpt
+    if len(areas) > 1:
+        return RegistrationTax(
+            question=Issue(
+                code="tax_registration",
+                topic="tax",
+                detail="The quote names different ZIP codes for tax or registration. Confirm the total for your address."
+                if not unconfirmed
+                else "The number in the price heading differs from the tax or registration ZIP. Confirm the total for your address.",
+                request="Could you confirm the itemized cash total including all tax for my registration ZIP?",
+                excerpts=list(areas.values()),
+            )
+        )
+    if unconfirmed:
+        return _question(
+            "Check whether the five digits in the price heading refer to your registration ZIP.",
+            unconfirmed,
+        )
+    return None
+
+
 def registration_tax(
     source: str,
     state: str | None,
@@ -172,24 +215,13 @@ def registration_tax(
     place_starts: set[int],
 ) -> RegistrationTax:
     """Only a complete, matching statement can supply missing tax evidence."""
-    if not re.search(r"tax|tavt", source, flags=re.IGNORECASE):
+    if not facts.heading_areas and not re.search(
+        r"tax|tavt", source, flags=re.IGNORECASE
+    ):
         return RegistrationTax()
     text = DealerText(source)
-    areas: dict[str, re.Match[str]] = {}
-    for location in chain(
-        _ZIP.finditer(text.normal), _PRICED_AREA.finditer(text.normal)
-    ):
-        areas[location["zip"]] = location
-        if len(areas) > 1:
-            return RegistrationTax(
-                question=Issue(
-                    code="tax_registration",
-                    topic="tax",
-                    detail="The quote names different ZIP codes for tax or registration. Confirm the total for your address.",
-                    request="Could you confirm the itemized cash total including all tax for my registration ZIP?",
-                    excerpts=[text.excerpt(item) for item in areas.values()],
-                )
-            )
+    if question := _check_areas(text, facts):
+        return question
     # Two different tax charges can share a sentence. A positive local
     # amount is not evidence for a zero or missing state tax beside it.
     positive_tax = {

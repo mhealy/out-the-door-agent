@@ -334,8 +334,8 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   };
   const registrationIssue = issues.find((item) => item.code === "tax_registration");
   if (registrationIssue) return { kind: "clarify", title: "Check tax for your address", reason: registrationIssue.detail,
-    question: "For stock " + key + " and registration ZIP " + box.zip +
-      ", what sales or use tax is included? Please confirm anything due at registration or why no tax is due." };
+    question: "For stock " + key + ", please confirm the total for registration ZIP " + box.zip +
+      ". What sales or use tax is included or due when I register? If none, please explain why." };
   const waiver = issues.find((issue) => issue.topic === "waiver");
   if (waiver && exact && codes.every((code) => ["partial_total", "conditional", "addons", "unassigned"].includes(code))) {
     return { kind: "clarify", title: "Check the waiver", reason: waiver.detail,

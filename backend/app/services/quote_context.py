@@ -32,6 +32,14 @@ _BEFORE_PRICE = re.compile(
     rf"\b{OTD_LABEL}\s+for\s+(?P<zip>{_ZIP})(?={PRICE_JOIN}\s*(?:\$\s*)?[0-9])",
     re.IGNORECASE,
 )
+# The amount still has to be a firm dollar answer on the following
+# line. A number in parentheses alone proves neither a price nor a ZIP.
+TOTAL_HEADING = re.compile(
+    rf"[ \t]*(?P<mark>\*{{0,2}})(?P<label>(?:cash[ \t]+)?{OTD_ROW})"
+    rf"(?:[ \t]*\((?P<named>(?:registration[ \t]+)?{_NAMED})?(?P<zip>{_ZIP})\))?"
+    r":?(?P=mark)[ \t]*\r?",
+    re.IGNORECASE,
+)
 STATE_CODE = "(?-i:" + "|".join(STATES) + ")"
 _AREA = (
     rf"(?:\b(?:registration|registered|registering)[ \t]+(?:in|for)[ \t]+|"

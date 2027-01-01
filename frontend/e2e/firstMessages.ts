@@ -23,3 +23,10 @@ export const answeredQuestions = [
   "Does it require dealer financing, a trade-in or special eligibility?", "No to all three.",
   "Price valid through January 8, 2097.",
 ].join("\n");
+
+export const priceHeadings = [
+  "Stock QT-17. Registration ZIP 85004.", "*CASH OUT THE DOOR PRICE (85004)*", "$30,500.00",
+  "*PRICE DETAILS*", "Selling price $28,320.00", "Doc fee $225.00", "Sales tax $1,770.00",
+  "Title and registration $185.00", "*PRICE VALID THROUGH*", "January 8, 2097",
+  "No required add-ons. No dealer financing or trade-in required.",
+].join("\n");

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answeredQuestions } from "./firstMessages";
+import { answeredQuestions, priceHeadings } from "./firstMessages";
 import { add, cashConversation, click, dialog, message, paste, review, start } from "./shoppingInbox";
 
 const car = "2027 Mazda CX-5 Select AWD";
@@ -657,4 +657,29 @@ test("place one fee from the dealer’s own sentence and pause the price if it c
   await click(page, "Check my figures");
   await expect(form).toContainText("$25.00");
   await expect(form.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+});
+
+test("review a price and cutoff on separate lines, then check an uncertain location on a later heading", async ({ page }) => {
+  const focus = await prepare(page, priceHeadings);
+  await expect(focus).toContainText("Ready for your review");
+  await click(page, "Review price");
+  const form = dialog(page);
+  await expect(form).toContainText("30,500");
+  await expect(form).toContainText("2097");
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(form).toHaveCount(0);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await paste(page, priceHeadings.replace(" Registration ZIP 85004.", "").replace("(85004)", "(06103)"));
+  await expect(focus).toContainText("Check tax for your address");
+  await expect(focus).toContainText("06103");
+  await expect(focus).toContainText("85004");
+  await expect(focus).not.toContainText(/\$6,103|difference|Ready for your review/);
+  await expect(board).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/stock QT-17.*confirm the total for registration ZIP 85004.*sales or use tax/i);
+  await expect(message(page)).not.toHaveValue(/difference|reconcile|\$|06103/);
 });

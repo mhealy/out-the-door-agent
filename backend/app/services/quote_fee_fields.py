@@ -5,11 +5,11 @@ is satisfied only by using all of these occurrences with the right role.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from app.domain.buyer import ChargeKind
-from app.services.quote_context import DOLLAR_DIGITS, DOLLAR_NUMBER
+from app.services.quote_context import DOLLAR_DIGITS, DOLLAR_NUMBER, TOTAL_HEADING
 from app.services.quote_tax import TAX_RATE
 
 # No signs, estimates, other products, or extra costs inside the note.
@@ -63,6 +63,44 @@ class FeeItem:
     name: str
     start: int
     end: int
+
+
+@dataclass(frozen=True, slots=True)
+class HeadingArea:
+    start: int
+    code: str
+    named: bool
+    excerpt: str
+
+
+@dataclass(slots=True)
+class FormFields:
+    answers: dict[int, int]
+    fees: dict[int, FeeItem] = field(default_factory=dict)
+    areas: list[HeadingArea] = field(default_factory=list)
+    missing_total: str | None = None
+
+    def index_total(self, raw: str, start: int, answer: str) -> None:
+        """Keep the printed label and a single dollar answer on the next line."""
+        if len(raw) > 120 or not ("*" in raw or "(" in raw):
+            return
+        total = TOTAL_HEADING.fullmatch(raw)
+        if not total:
+            return
+        if len(answer) > 80 or not re.fullmatch(
+            rf"\$[ \t]*{DOLLAR_NUMBER}\.?", answer.strip()
+        ):
+            # A new, unfinished total must not silently reuse an earlier one.
+            self.missing_total = raw.strip()
+            return
+        pos = start + len(raw) + 1 + len(answer) - len(answer.lstrip())
+        self.answers[pos] = start + total.end("label")
+        if area := total["zip"]:
+            self.areas.append(
+                HeadingArea(
+                    start + total.start("zip"), area, bool(total["named"]), raw.strip()
+                )
+            )
 
 
 def _note(value: str) -> str:
@@ -142,15 +180,15 @@ def field_question(prefix: str) -> bool:
     )
 
 
-def form_fields(
-    text: str, named_tax: set[int]
-) -> tuple[dict[int, FeeItem], dict[int, int]]:
+def form_fields(text: str, named_tax: set[int]) -> FormFields:
     """Index fees and answered questions by original amount position."""
-    items = {}
     offset = 0
     lines = text.split("\n")
-    answered = _answers(text, lines)
-    for number, raw in enumerate(lines[:-1], 1):
+    fields = FormFields(_answers(text, lines))
+    for number, raw in enumerate(lines, 1):
+        fields.index_total(raw, offset, lines[number] if number < len(lines) else "")
+        if number == len(lines):
+            break
         offset += len(raw) + 1
         heading = raw.strip().casefold()
         if heading not in _FIELDS:
@@ -164,9 +202,9 @@ def form_fields(
         echo = _REPEATED.fullmatch(body)
         if echo and echo["field"].casefold() + ":" == heading:
             pos = start + echo.start("amount")
-            answered[pos] = start + echo.end("field")
+            fields.answers[pos] = start + echo.end("field")
             if heading in _FEES:
-                items[pos] = FeeItem(
+                fields.fees[pos] = FeeItem(
                     number,
                     "dealer" if heading == "dealer fees:" else "government",
                     echo["field"],
@@ -176,7 +214,7 @@ def form_fields(
             continue
         if heading == "title and registration:" and (pair := _SPLIT.fullmatch(body)):
             for group in ("title", "registration"):
-                items[start + pair.start(group)] = FeeItem(
+                fields.fees[start + pair.start(group)] = FeeItem(
                     number, "government", group.capitalize(), start, end
                 )
             continue
@@ -186,14 +224,14 @@ def form_fields(
         pos = start + amount.start("amount")
         note = _note(amount["note"])
         if heading == "sales tax:" and (_TAX.fullmatch(note) or pos in named_tax):
-            items[pos] = FeeItem(number, "government", "Sales tax", start, end)
+            fields.fees[pos] = FeeItem(number, "government", "Sales tax", start, end)
         elif heading == "title and registration:" and _DMV.fullmatch(note):
-            items[pos] = FeeItem(
+            fields.fees[pos] = FeeItem(
                 number, "government", "Title and registration", start, end
             )
         elif heading == "dealer fees:" and (item := _DOC.fullmatch(note)):
             name = item["name"] or "Documentation fee"
-            items[pos] = FeeItem(number, "dealer", name, start, end)
+            fields.fees[pos] = FeeItem(number, "dealer", name, start, end)
             # A separately priced recycling fee on the very next row is
             # another charge. No inheritance across blanks or other items.
             if number + 1 < len(lines) and len(lines[number + 1]) <= 140:
@@ -201,14 +239,14 @@ def form_fields(
                 other = _AMOUNT.fullmatch(extra.strip())
                 if other and _RECYCLING.fullmatch(label := _note(other["note"])):
                     at = offset + len(line) + 1 + len(extra) - len(extra.lstrip())
-                    items[at + other.start("amount")] = FeeItem(
+                    fields.fees[at + other.start("amount")] = FeeItem(
                         number,
                         "dealer",
                         label.partition(",")[0],
                         at,
                         at + len(extra.strip()),
                     )
-    return items, answered
+    return fields
 
 
 def filled_headings(

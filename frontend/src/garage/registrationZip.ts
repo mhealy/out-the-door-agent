@@ -16,6 +16,10 @@ const pricedArea = new RegExp(
   "gi",
 );
 
+// The full "ZIP" and "postal code" labels above are already explicit.
+// A short "(postal 12345)" note on a price can flag a contradiction.
+const postalNote = /\((?:registration[ \t]+)?postal[ \t]*[:#]?[ \t]*(\d{5})(?:-\d{4})?\)/gi;
+
 // A full, separate contact line naming the saved seller is different
 // from "Registration ZIP". A partial address is not enough to tell.
 function contactLine(source: string, at: number, end: number, dealer: string) {
@@ -43,6 +47,7 @@ export function checkZip(source: string, zip: string, dealer = "") {
   }
   // A tax rate can contradict the registration. It cannot establish it.
   for (const hit of source.matchAll(rate)) if (hit[1] !== zip) other ??= hit[1];
+  for (const hit of source.matchAll(postalNote)) if (hit[1] !== zip) other ??= hit[1];
   for (const [, before, postal, area, after] of source.matchAll(pricedArea)) {
     if ((before || postal || after) && area !== zip) other ??= area;
   }

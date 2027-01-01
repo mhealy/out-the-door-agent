@@ -28,7 +28,7 @@ from app.services.quote_components import Component, included_cost
 from app.services.quote_context import DOLLAR_NUMBER
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
-from app.services.quote_fee_fields import FeeItem, form_fields
+from app.services.quote_fee_fields import FeeItem, HeadingArea, form_fields
 from app.services.quote_fragments import split_amounts
 from app.services.quote_labels import Label, label_amount, listed_role
 from app.services.quote_places import NamedTax, named_taxes
@@ -136,6 +136,7 @@ class SourceFacts:
     payments: list[Payment] = field(default_factory=list)
     fee_items: dict[int, FeeItem] = field(default_factory=dict)
     places: dict[int, NamedTax] = field(default_factory=dict)
+    heading_areas: list[HeadingArea] = field(default_factory=list)
     too_long: bool = False
 
     def record(
@@ -195,19 +196,31 @@ def scan_source(text: str) -> SourceFacts:
     summaries = [row for row in references if row.kind != "list"]
     pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
     places = named_taxes(text)
-    fees, answered = form_fields(
-        text, {pos for pos, place in places.items() if place.complete}
-    )
+    fields = form_fields(text, {pos for pos, place in places.items() if place.complete})
     facts = SourceFacts(
         places=places,
         fine_print=fine_print(text, pretax=pretax),
         summaries=summaries,
         discounts=discounts,
         identity=find_references(text),
-        fee_items=fees,
+        fee_items=fields.fees,
+        heading_areas=fields.areas,
     )
+    if fields.missing_total:
+        facts.fine_print.scope.append(
+            Issue(
+                code="unconfirmed",
+                detail="A price heading has no clear dollar amount below it. Confirm the current total.",
+                request="Could you confirm the current itemized cash out-the-door price for this vehicle?",
+                excerpts=[fields.missing_total],
+            )
+        )
     excluded, split = split_amounts(text)
     excluded.update(non_price_positions(text))
+    for area in fields.areas:
+        excluded.add(area.start)
+        if len(area.code) > 5:
+            excluded.add(area.start + 6)
     excluded.update(facts.fine_print.buyer_question)
     # A reference total can never supply a price, a fee or a credit,
     # even if a buyer types its value into a worksheet field.
@@ -298,7 +311,7 @@ def scan_source(text: str) -> SourceFacts:
             token,
             consumed,
             column_dash=token.start() in separators,
-            answer_end=answered.get(token.start()),
+            answer_end=fields.answers.get(token.start()),
             addend=term.name if term else None,
         )
         place = places.get(token.start())
@@ -321,7 +334,7 @@ def scan_source(text: str) -> SourceFacts:
         item = facts.fee_items.get(token.start())
         if (
             item
-            and token.start() not in answered
+            and token.start() not in fields.answers
             and (
                 label.group == "unlabeled"
                 and (item.kind == "dealer" or item.name == "Sales tax")

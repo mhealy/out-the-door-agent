@@ -148,6 +148,17 @@ _NOT_OFFERED = re.compile(
     rf"(?:we|i) {_NOT_YET}confirmed {_PRICE_TERMS}|{_PRICE_TERMS} {_NOT_YET}been confirmed)\b",
     re.IGNORECASE,
 )
+# A form heading can stand between a warning and its dollar answer.
+# Match the warning and the actual price label together. A word like
+# "Sample" by itself can also be a surname or part of a signature.
+_UNCONFIRMED_HEADING = re.compile(
+    r"\b(?:approx(?:imate|imately)?|est(?:imate|imated)?|projected|proposed|"
+    r"target|hypothetical|sample|illustration|example|previous|old|"
+    r"would you (?:take|accept)|if you qualify|not available|not a firm|"
+    r"only if you buy the package|your (?:requested|proposed))"
+    rf"[.!:* ]{{1,12}}(?:cash )?{OTD_ROW}\b",
+    re.IGNORECASE,
+)
 _PRICE_EDGE = re.compile(
     rf"\b(?:{OTD_LABEL}|{PRINTED_TOTAL}|selling price|sale price) *(?:[?:=]|is)? *"
     rf"\$? *{DOLLAR_NUMBER} *(?:[-(\[] *)?$",
@@ -234,6 +245,7 @@ def scope_issues(source: DealerText, answered: int | None = None) -> list[Issue]
     disputed = (
         unavailable
         or _not_offered(source)
+        or _UNCONFIRMED_HEADING.search(source.normal)
         or _refusal(source.normal)
         or _MANAGER_REVIEW.search(source.normal)
         or next(
@@ -259,7 +271,7 @@ def scope_issues(source: DealerText, answered: int | None = None) -> list[Issue]
         request = "Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?"
         if unavailable:
             detail = "This vehicle may have gone to another buyer or be on hold. Confirm availability before using this price."
-        elif disputed.re is _NOT_OFFERED:
+        elif disputed.re in (_NOT_OFFERED, _UNCONFIRMED_HEADING):
             detail = "These figures may be an example or an unconfirmed price. Get the dealer’s actual offer in writing."
         elif disputed.re is _MANAGER_REVIEW:
             detail = "The price may still need approval. Get the approved offer in writing before comparing."

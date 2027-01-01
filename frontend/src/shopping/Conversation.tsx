@@ -33,7 +33,7 @@ import { ContactPause } from "./ContactPause";
 import { SetAside } from "./SetAside";
 import { PriceNotices } from "./PriceNotices";
 import { PriceReview } from "./PriceReview";
-import { aiPreview, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
+import { aiPreview, checkEdits, correctable, decide, evidence, inspect, type Decision, type Reading } from "./review";
 import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
 import { otherConversation, uncheckedMail, type IncomingMail, type Outgoing, type Thread } from "./schema";
 import { AddressEdit } from "./AddressEdit";
@@ -132,13 +132,15 @@ function VerifySubmission({ api, thread, save, plan, notice, busy: updating }: P
   </section>;
 }
 
-function DecisionCard({ result, reading, mail, action, earlier, review, correct, retire, aside, isolate, complete, ai, askAI, busy, plan, thread, summary }: {
+function DecisionCard({ result, reading, mail, action, earlier, review, confirmCash, correct, retire, aside, isolate, complete, ai, askAI, busy, plan, thread, summary }: {
   plan: Plan; thread: Thread; summary: CashSummary;
   result: Decision; reading: Reading; mail: IncomingMail; action: React.ReactNode; earlier: React.ReactNode;
-  review: () => void; correct: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
+  review: () => void; confirmCash: () => void; correct: () => void; retire: () => void; aside: () => void; isolate: () => void; complete: () => void;
   ai: boolean; askAI: (shared: string) => void; busy: boolean;
 }) {
   const ready = result.kind === "review";
+  const canCorrect = !ready && correctable(plan, thread, reading);
+  const editFirst = canCorrect && (result.checkRows || result.kind === "correction");
   const position = (reading.section || result.top) && replyPosition(mail) === "bottom" ? "bottom" : "top";
   const canShare = ai && !reading.ai && result.kind === "clarify";
   const preview = canShare && aiPreview(reading.quote.source);
@@ -195,9 +197,12 @@ function DecisionCard({ result, reading, mail, action, earlier, review, correct,
       {result.top && <button disabled={busy} className="btn primary" onClick={isolate}>Check only the {position} reply</button>}
       {ready && <button disabled={busy} className="btn primary" onClick={review}><FileText/>Review price</button>}
       {result.kind === "withdrawn" && <button disabled={busy} className="btn primary" onClick={retire}>Retire offer</button>}
+      {editFirst && <button disabled={busy} className="btn primary" onClick={correct}>Correct figures</button>}
       {action}
-      {!ready && correctable(plan, thread, reading) &&
-        <button disabled={busy} className={result.kind === "correction" ? "btn primary" : "btn ghost"} onClick={correct}>Correct figures</button>}
+      {result.confirmCash && canCorrect &&
+        <button disabled={busy} className="btn ghost" onClick={confirmCash}>I confirmed cash terms</button>}
+      {canCorrect && !editFirst &&
+        <button disabled={busy} className={result.confirmCash ? "text-btn" : "btn ghost"} onClick={correct}>Correct figures</button>}
       {!mail.fileReview?.recheckingPrice && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
     </div>
     <details className="mail-proof">
@@ -231,7 +236,7 @@ export function Conversation(props: Props) {
   const box = mailbox(plan);
   const practice = box.mode === "practice";
   const locked = box.mode === "connected" && !api;
-  const [modal, show] = useState<"compose" | "price" | "edit" | "aside">();
+  const [modal, show] = useState<"compose" | "price" | "edit" | "aside" | "cash">();
   const [section, setSection] = useState<string>();
   const [model, setModel] = useState<Reading>();
   const { run, busy, error } = useMailTask();
@@ -294,7 +299,8 @@ export function Conversation(props: Props) {
     if (ready) return "Review final ask";
     return mail ? "Review follow-up" : "Review request";
   }
-  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" : "btn primary"}
+  const compose = canWrite && <button disabled={wait} className={asked ? "text-btn" :
+    result?.checkRows && reading && correctable(plan, thread, reading) ? "btn ghost" : "btn primary"}
     onClick={() => show("compose")}>{composeLabel()}<ArrowRight/></button>;
   const failed = thread.outgoing[0]?.status === "refused";
   const cancelled = thread.outgoing[0]?.status === "discarded";
@@ -390,6 +396,14 @@ export function Conversation(props: Props) {
           earlier={result.kind === "sequence" ? <CheckReplies key={plan.revision} plan={plan} thread={thread} save={save}/>
             : asked && <p>You already asked this question. The latest reply still leaves the price on hold.</p>}
           review={() => { setProof(reading); show("price"); }}
+          confirmCash={() => void run(async () => {
+            const checked = await checkEdits(plan, thread, reading, { ...reading.quote, terms: "cash" });
+            if (decide(plan, thread, checked).kind !== "review") {
+              throw new Error("The quote still needs checking. Open Correct figures to review all terms.");
+            }
+            setProof(checked);
+            show("cash");
+          })}
           correct={() => { setProof(reading); show("edit"); }} retire={() => props.end(true)}
           aside={() => show("aside")} isolate={() => { setModel(undefined); setSection(mail.id); }}
           complete={() => { setModel(undefined); setSection(undefined); }}
@@ -501,7 +515,8 @@ export function Conversation(props: Props) {
       exit={{ dialog: true, label: "Back to email", back: close }}/>}
     {modal === "compose" && <Composer plan={plan} thread={thread} save={save} notice={notice} close={close}
       question={question} api={api} canSend={props.canSend}/>}
-    {(modal === "price" || modal === "edit") && proof && <PriceReview {...props} original={proof} correct={modal === "edit"} close={close}/>}
+    {(modal === "price" || modal === "edit" || modal === "cash") && proof &&
+      <PriceReview {...props} original={proof} correct={modal === "edit"} confirmedCash={modal === "cash"} close={close}/>}
     {modal === "aside" && mail && current && <SetAside plan={plan} thread={thread} car={current}
       mail={mail} reading={reading} save={save} close={close}/>}
   </article>;

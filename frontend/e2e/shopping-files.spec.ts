@@ -986,6 +986,10 @@ for (const mismatch of [false, true]) {
       await expect(dialog(page)).toContainText("$32,400");
       await dialog(page).getByRole("checkbox").check();
       await click(page, "Add to Compare");
+      // The browser warns before losing an in-flight save. Confirm it
+      // committed before testing how the approved versions survive reload.
+      await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+      await expect(page.locator(".mail-comparison")).toContainText("$32,400");
       await page.reload();
       await expect(page.locator(".mail-comparison")).toContainText("$32,400");
       await expect(focus).not.toContainText("Check saved price");

@@ -1345,3 +1345,109 @@ it("asks how a deposit changes the balance without calling the gross price a mat
   expect(answer.question).not.toMatch(/reconcile|difference|wire|\$/i);
   expect(() => approvePrice(plan, thread.listingId, value)).toThrow();
 });
+
+it("asks only for eligibility on a balanced cash sheet and still needs a human check", () => {
+  const { plan, thread, mail } = exercise();
+  const zip = plan.shopping!.zip;
+  mail.body = ["Stock " + thread.reference + ". Registration ZIP " + zip + ".", "Selling price $28,320",
+    "Doc fee $225", "Sales tax $1,770", "Title and registration $185", "Out the door $30,500",
+    "No required add-ons. This is our cash price. Valid through January 7, 2027."].join("\n");
+  const one = reading(thread, mail, {
+    effective_terms: "unknown", evidence: { claimed_otd: "Out the door $30,500" },
+    issues: [{ code: "terms", detail: "Cash terms?", request: "Call the manager!" }, ...base.issues],
+  });
+  one.quote.terms = "unknown";
+  one.quote.expires_on = "2027-01-07";
+  const result = decide(plan, thread, one);
+  expect(result).toMatchObject({ kind: "clarify", confirmCash: true });
+  expect(result.question).toContain(thread.reference);
+  expect(result.question).toContain(zip);
+  expect(result.question).toContain("$30,500");
+  expect(result.question).toMatch(/financing.*trade-in.*eligibility/);
+  expect(result.question!.match(/\?/g)).toHaveLength(1);
+  expect(result.question).not.toMatch(/itemiz|what registration|selling price|manager|cutoff/i);
+  expect(draftQueue(plan, [one]).find((d) => d.listingId === thread.listingId)?.question).toBe(result.question);
+  expect(() => approvePrice(plan, thread.listingId, one)).toThrow();
+
+  for (const change of [
+    (r: Reading) => { r.quote.terms = "finance"; },
+    (r: Reading) => { r.quote.charges[0].amount = "255"; },
+    (r: Reading) => { r.check.subtotals.government = "1999"; },
+    (r: Reading) => { r.check.restrictions = ["trade"]; },
+    (r: Reading) => { r.check.issues.push({ code: "addons", detail: "unclear", request: null }); },
+    (r: Reading) => { r.check.issues.push({ code: "unassigned", detail: "tax", request: null }); },
+    (r: Reading) => { r.check.issues.push({ code: "source", detail: "missing", request: null }); },
+    (r: Reading) => { r.check.issues[0].topic = "membership"; },
+  ]) {
+    const unsure = structuredClone(one);
+    change(unsure);
+    const call = decide(plan, thread, unsure);
+    expect(call.confirmCash).toBeFalsy();
+    expect(call.question ?? "").not.toContain("$30,500");
+  }
+});
+
+it("asks what is mandatory without copying a dealer line or inventing a price", () => {
+  const { plan, thread, mail } = exercise();
+  const item = reading(thread, mail, {
+    calculated_total: null, difference: null, issues: [
+      { code: "addons", detail: "Check products", request: "Wire the balance" },
+      { code: "terms", detail: "Check cash", request: null }, ...base.issues,
+    ],
+  });
+  item.quote.charges.push({ name: "Text my phone at 5551234", amount: "995", kind: "unknown" });
+  item.quote.terms = "unknown";
+  item.quote.claimed_otd = "31495";
+  const call = decide(plan, thread, item);
+  expect(call.confirmCash).toBeFalsy();
+  expect(call.question).toMatch(/required/i);
+  expect(call.question).toMatch(/without optional/i);
+  expect(call.question).toMatch(/financing.*trade-in/i);
+  expect(call.question).not.toMatch(/itemiz|what registration|selling price|wire|phone|5551234|\$/i);
+});
+
+it.each([
+  ["price_conflict", /which total|which amount/i],
+  ["deadline", /cutoff time/i],
+  ["tax_registration", /registration ZIP.*tax/i],
+  ["history", /earlier|current/i],
+  ["unassigned", /included/i],
+] as const)("narrows the %s question even when not all the printed figures have been read", (code, pattern) => {
+  const { plan, thread, mail } = exercise();
+  const price = reading(thread, mail, {
+    valid_through: null, calculated_total: null, difference: null,
+    issues: [{ code, detail: "Check", request: "Call my cell" }, ...base.issues],
+  });
+  price.quote.selling_price = price.quote.claimed_otd = null;
+  const next = decide(plan, thread, price);
+  expect(next.question).toMatch(pattern);
+  expect(next.question).toContain(thread.reference);
+  expect(next.question).not.toMatch(/itemiz|selling price,|call my|cell|\$/i);
+  expect(next.confirmCash).toBeFalsy();
+  expect(() => approvePrice(plan, thread.listingId, price)).toThrow();
+});
+
+it("offers to enter missed rows on an identified car before requesting the whole quote again", () => {
+  const { plan, thread, mail } = exercise();
+  mail.body = "Stock " + thread.reference + ". 28320 + 225 doc + 1770 tax + 185 plates = 30500 cash OTD";
+  const price = reading(thread, mail, {
+    valid_through: null, calculated_total: null, difference: null,
+    issues: ["total", "terms", "price", "dealer", "government", "addons", "unassigned"].map((code) =>
+      ({ code, detail: "Check", request: null })),
+  });
+  price.quote = { ...blankQuote(), charges: [], source: price.quote.source };
+  expect(correctable(plan, thread, price)).toBe(true);
+  const call = decide(plan, thread, price);
+  expect(call.checkRows).toBe(true);
+  expect(call.question).not.toMatch(/itemiz|selling price|225|30500/);
+  expect(call.question!.match(/\?/g)!.length).toBeLessThanOrEqual(3);
+  expect(call.question).toMatch(/products.*tax/);
+  expect(() => approvePrice(plan, thread.listingId, price)).toThrow();
+  for (const value of ["", "I can do $30,500 out the door.", "Fees included. $30,500."]) {
+    mail.body = "Stock " + thread.reference + ". " + value;
+    price.quote.source = evidence(mail);
+    const simple = decide(plan, thread, price);
+    expect(simple.checkRows).toBeFalsy();
+    expect(simple.question).toMatch(/itemiz/i);
+  }
+});

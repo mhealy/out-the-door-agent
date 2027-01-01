@@ -3,7 +3,7 @@ import { amountSchema, cents, planSchema, quoteSchema, type Charge, type Plan, t
 import { printedChoice, printedQuestion } from "../garage/printedChoice";
 import { anchors } from "../garage/source";
 import { matchesWrittenLines } from "../garage/writtenLines";
-import { firstQuestion, keepRevision, shortReply } from "../garage/quick";
+import { costQuestion, firstQuestion, keepRevision, shortReply } from "../garage/quick";
 import { findDetails, removeDetails } from "../garage/privacy";
 import { readQuote, type OmittedField } from "../garage/quoteReader";
 import { needsOnlyReview, type Check } from "../garage/review";
@@ -19,6 +19,7 @@ import { versionsPending } from "./versions";
 import { replyPosition, topReply, unverifiedHistory } from "./replyHistory";
 import { priceSubject } from "./requests";
 import { repeatsBuyerBid } from "./counteroffer";
+import { hasBreakdown, questionForRows, termsToCheck } from "./clarification";
 import { confirmationFor, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
@@ -31,7 +32,7 @@ export type Reading = {
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string;
-  vehicleCheck?: VehicleCheck;
+  vehicleCheck?: VehicleCheck; confirmCash?: boolean; checkRows?: boolean;
 };
 
 export { newestSection } from "./versions";
@@ -148,9 +149,9 @@ export function checkTiming(thread: Thread, check: Check, source: string): Timin
   return {
     detail: issue.detail, end: check.valid_through,
     excerpt: issue.excerpts?.find((text) => text.trim() && source.includes(text)),
-    question: "Is your itemized cash out-the-door price for stock " + thread.reference +
-      " available now without dealer financing or a trade-in? Please confirm the current total, " +
-      "effective dates, cutoff time and time zone in writing.",
+    question: "Is your cash out-the-door price for stock " + thread.reference +
+      " available now without dealer financing or a trade-in? Please confirm the " +
+      (issue.code === "expired" ? "current total, " : "") + "effective dates, cutoff time and time zone in writing.",
   };
 }
 
@@ -293,12 +294,14 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   if (conflict) return {
     kind: "clarify",
     title: conflict.topic === "deposit_basis" ? "Check the balance due" : "Confirm which total applies",
-    reason: conflict.detail, question,
+    reason: conflict.detail,
+    question: "I’m checking stock " + key + " for registration in ZIP " + box.zip + ". " +
+      (conflict.topic ? costQuestion[conflict.topic] : "Which total applies? How does the amount due relate to the full cash price?"),
   };
   const registrationIssue = issues.find((item) => item.code === "tax_registration");
   if (registrationIssue) return { kind: "clarify", title: "Check tax for your address", reason: registrationIssue.detail,
-    question: "For stock " + key + ", could you send the itemized cash out-the-door price for registration ZIP " +
-      box.zip + "? Please show all sales and use tax or confirm why none is due at registration." };
+    question: "For stock " + key + " and registration ZIP " + box.zip +
+      ", what sales or use tax is included? Please confirm anything due at registration or why no tax is due." };
   const optional = issues.find((issue) => issue.topic === "optional_products");
   if (optional && exact && codes.every((code) => ["math", "optional_total"].includes(code))) {
     return { kind: "clarify", title: "Check optional products", reason: optional.detail,
@@ -327,13 +330,18 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
         " and the written total is " + money(quote.claimed_otd) + ". Could you itemize the " +
         money(Math.abs(Number(check.difference))) + " difference and confirm the full cash price for ZIP " + box.zip + "?" };
   }
+  const cash = exact && termsToCheck(quote, check, key, box.zip, [...body.matchAll(registration)].some((m) => m[1] === box.zip));
+  if (cash) return { kind: "clarify", ...cash };
+  const focused = questionForRows(quote, check, key, box.zip, exact);
+  const checkRows = !!focused && hasBreakdown(quote) && (!quote.claimed_otd || !quote.selling_price ||
+    codes.includes("unassigned") || codes.includes("source"));
   return {
-    kind: "clarify", cashNeeded: codes.includes("conditional"),
+    kind: "clarify", cashNeeded: codes.includes("conditional"), checkRows,
     title: codes.includes("conditional") ? "This price has conditions" : codes.includes("expired") ? "Ask for a current price"
       : codes.includes("history") ? "Separate the latest reply" : "A few details are missing",
     reason: issues.find((item) => item.code === "conditional")?.detail || issues[0]?.detail ||
       "Confirm the current itemized cash quote in writing.",
-    question,
+    question: focused ?? question,
   };
 }
 
@@ -347,7 +355,7 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
   if (!car || !body || (!namesStock(body, thread.reference) && !subjectCheck(car, thread, mail, body))) return false;
   const { kind } = decide(plan, thread, reading);
   return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||
-    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length);
+    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length || hasBreakdown(reading.quote));
 }
 
 // Only propose an amount that starts on a different source line from

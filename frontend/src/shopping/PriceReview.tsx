@@ -19,7 +19,7 @@ import { mailbox, matchingCar, pending } from "./workflow";
 
 type Props = {
   plan: Plan; thread: Thread; save: Save; notice: (text: string) => void;
-  original: Reading; correct: boolean; close: () => void;
+  original: Reading; correct: boolean; confirmedCash: boolean; close: () => void;
 };
 
 function MissingCharges({ original, draft, add }: {
@@ -60,7 +60,7 @@ function approvalText(thread: Thread, reading: Reading, { vehicleCheck }: Decisi
     {" "}This is the current cash quote.</>;
 }
 
-export function PriceReview({ plan, thread, original, correct, close, save, notice }: Props) {
+export function PriceReview({ plan, thread, original, correct, confirmedCash, close, save, notice }: Props) {
   const [checked, confirm] = useState(false);
   const [editing, edit] = useState(correct);
   const [draft, setDraft] = useState(original.quote);
@@ -154,6 +154,8 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       {heading}
       {current?.needsNewQuote && <p className="mail-warning">A dealer update is missing. Only use a new written quote received after that update.</p>}
       {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
+      {confirmedCash && !dirty && <p className="mail-warning">You confirmed the cash terms. Check the dealer’s words below.
+        If you’re unsure about financing, a trade-in or eligibility, close this review and ask the dealer.</p>}
       {dirty && <p className="hint">Edited by you · These figures were checked against the original reply.</p>}
       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
       <ReviewTerms source={reading.quote.source} check={reading.check}/>

@@ -28,3 +28,15 @@ export function printedQuestion(amount: string, stock: string, zip?: string) {
     ", before any deposit, trade or down payment? Can I pay that cash price" + car +
     " without dealer financing or special eligibility?";
 }
+
+const day = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+
+// Bind the question to the price the buyer is asking about. A missing date
+// or registration area is an open question, never an inferred fact.
+export function cashQuestion(amount: string, stock: string, zip: string, through: string | null, hasZip = true) {
+  const valid = through ? " through " + day.format(new Date(through + "T00:00:00Z")) : "";
+  return "For stock " + stock + " and registration ZIP " + zip + ", does your " + amount +
+    " out-the-door price" + valid + " require dealer financing, a trade-in, a rebate or any special eligibility?" +
+    (hasZip ? "" : " Did you use this ZIP for tax and registration?") +
+    (through ? "" : " When does this price expire?");
+}

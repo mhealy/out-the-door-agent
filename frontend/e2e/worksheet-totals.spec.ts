@@ -141,3 +141,79 @@ test("keep the printed discount sign and withhold the old offer after a cent cha
   await expect(message(page)).toHaveValue(/discounts.*selling price.*separately/i);
   await expect(message(page)).not.toHaveValue(/1,750|28,750|difference/i);
 });
+
+// A second tab reading the purchase keeps the approval transaction queued.
+// Release it explicitly so the test observes a real in-flight save, even on
+// fast machines. The reader never changes any data.
+async function holdPurchaseRead(tab: Page) {
+  return tab.evaluateHandle(() => new Promise<() => void>((resolve, reject) => {
+    const open = indexedDB.open("out-the-door");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("purchases");
+      tx.oncomplete = () => db.close();
+      tx.onabort = () => { db.close(); reject(tx.error); };
+      let active = true;
+      const read = () => {
+        if (active) tx.objectStore("purchases").count().onsuccess = read;
+      };
+      read();
+      resolve(() => { active = false; });
+    };
+  }));
+}
+
+for (const leave of [false, true]) test("leave during a replacement save · " + (leave ? "close tab" : "cancel reload"), async ({ page, context }) => {
+  await quote(page, sheet);
+  const board = page.locator(".mail-comparison");
+  const check = async () => {
+    await click(page, "Review price");
+    await dialog(page).getByRole("checkbox").check();
+  };
+  await check();
+  await click(page, "Add to Compare");
+  await expect(board).toContainText("$30,500");
+  await paste(page, sheet.replace("28,320", "29,320").replace("30,500", "31,500"));
+  await expect(board).not.toContainText("$30,500");
+  const url = page.url();
+  await check();
+
+  const other = await context.newPage();
+  await other.goto("/");
+  const release = await holdPurchaseRead(other);
+  try {
+    await page.bringToFront();
+    await click(page, "Add to Compare");
+    await expect(dialog(page).getByRole("button", { name: "Saving price…" })).toBeDisabled();
+    await expect(board).not.toContainText(/\$30,500|\$31,500/);
+    let warning = "";
+    page.once("dialog", async (event) => {
+      warning = event.type();
+      if (leave) await event.accept();
+      else await event.dismiss();
+    });
+    if (leave) {
+      await Promise.all([page.waitForEvent("close"), page.close({ runBeforeUnload: true })]);
+    } else {
+      await page.evaluate(() => location.reload());
+      await expect(dialog(page).getByRole("button", { name: "Saving price…" })).toBeVisible();
+    }
+    await expect.poll(() => warning).toBe("beforeunload");
+  } finally {
+    await release.evaluate((finish) => finish());
+  }
+
+  if (leave) {
+    await other.goto(url);
+    await expect(other.locator(".mail-focus")).toContainText("$31,500");
+    await expect(other.getByRole("button", { name: "Review price", exact: true })).toBeVisible();
+    await expect(other.locator(".mail-comparison")).not.toContainText(/\$30,500|\$31,500/);
+  } else {
+    await expect(page.locator(".mail-toast")).toContainText("Price saved.");
+    await page.reload();
+    await expect(board).toContainText("$31,500");
+    await expect(board).not.toContainText("$30,500");
+  }
+  await other.close();
+});

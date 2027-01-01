@@ -22,7 +22,7 @@ import { versionsPending } from "./versions";
 import { replyPosition, topReply, unverifiedHistory, type InlineAnswer } from "./replyHistory";
 import { priceSubject } from "./requests";
 import { repeatsBuyerBid } from "./counteroffer";
-import { hasBreakdown, onlyCashTerms, questionForRows, termsToCheck } from "./clarification";
+import { hasBreakdown, mayHavePrice, onlyCashTerms, questionForRows, termsToCheck } from "./clarification";
 import { confirmationFor, confirmsQuote, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
@@ -389,7 +389,8 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
   if (!car || !body || (!namesStock(body, thread.reference) && !subjectCheck(car, thread, mail, body))) return false;
   const { kind } = decide(plan, thread, reading);
   return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||
-    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length || hasBreakdown(reading.quote));
+    reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length || hasBreakdown(reading.quote) ||
+    mayHavePrice(body, thread.reference, mailbox(plan).zip));
 }
 
 // Only propose an amount that starts on a different source line from

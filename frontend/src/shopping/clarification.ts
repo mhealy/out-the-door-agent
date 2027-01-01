@@ -16,6 +16,24 @@ export function hasBreakdown(quote: Quote) {
   return (quote.source.match(figures)?.length ?? 0) >= 3;
 }
 
+// A reason to show the editor, never evidence of what the number means.
+// Keep this separate from hasBreakdown so a single missed figure doesn't
+// suppress the request for itemized costs.
+export function mayHavePrice(body: string, stock: string, zip: string) {
+  const figures = /(?<![\w$#./-])(?<!\d,)(\$[ \t]*)?(\d{1,3}(?:,\d{3}){1,2}|\d{4,7})(?:\.\d\d?)?(?!\w|[.,/:-]\d)/g;
+  for (const match of body.matchAll(figures)) {
+    const after = body.slice(match.index + match[0].length, match.index + match[0].length + 32);
+    if (/^\s*(?:%|(?:miles?|mi|km|lbs?|pounds?|kg|months?)\b)/i.test(after)) continue;
+    if (!match[1]) {
+      const before = body.slice(Math.max(0, match.index - 48), match.index);
+      if (/\b(?:zip(?: code)?|stock|vin|odometer|mileage|phone|tel|ref)\s*[:#=-]?\s*$/i.test(before)) continue;
+      if (match[0] === stock || match[0] === zip || /^(?:19|20)\d\d$/.test(match[0])) continue;
+    }
+    return true;
+  }
+  return false;
+}
+
 // The dollar version is reserved for one missing fact. The buyer can
 // answer only that fact, through the ordinary checked edit and review.
 export function onlyCashTerms(quote: Quote, check: Check) {

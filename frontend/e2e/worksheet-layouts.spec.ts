@@ -447,3 +447,12 @@ test("correct fee names under a filled heading before saving a balanced total", 
   await expect(board).not.toContainText("$30,500");
   await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
 });
+
+test("offer corrections for a bare number without treating it as a written total", async ({ page }) => {
+  await prepare(page, "Stock QT-17. All included I get 30500.");
+  await click(page, "Correct figures");
+  const form = dialog(page);
+  await expect(form.getByLabel("Written out-the-door total")).toHaveValue("");
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+});

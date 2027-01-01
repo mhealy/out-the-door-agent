@@ -1467,6 +1467,36 @@ it("offers to enter missed rows on an identified car before requesting the whole
   }
 });
 
+it("lets the buyer check one missed price on the right car without assuming a breakdown", () => {
+  const { plan, thread, mail } = exercise();
+  const price = reading(thread, mail, {
+    valid_through: null, calculated_total: null, difference: null,
+    issues: ["total", "price", "dealer", "government", "addons"].map(code =>
+      ({ code, detail: "Missing", request: null })),
+  });
+  const setBody = (text: string) => {
+    mail.body = "Stock " + thread.reference + ". " + text;
+    price.quote = { ...blankQuote(), charges: [], source: evidence(mail) };
+  };
+  for (const value of ["30,500", "$30500", "30500", "30500.00", "$ 3,200", "9750", "$2025"]) {
+    setBody("Looking at " + value + ". That includes everything.");
+    expect(correctable(plan, thread, price), value).toBe(true);
+    const call = decide(plan, thread, price);
+    expect(call.checkRows, value).toBeFalsy();
+    expect(call.question, value).toMatch(/itemiz/i);
+    expect(() => approvePrice(plan, thread.listingId, price)).toThrow();
+  }
+  for (const text of ["", "Coming in 2027.", "We ship to ZIP 30500.", "Odometer: 30500.",
+    "Has 30,500 miles.", "Showing 30500 mi", "Phone (555) 123-4567", "Available 2027-01-04.",
+    "Ref ABC12345", "2.9900% APR", "Based on " + plan.shopping!.zip]) {
+    setBody(text);
+    expect(correctable(plan, thread, price), text).toBe(false);
+  }
+  setBody("Looking at 30500.");
+  price.check.issues.push({ code: "expired", detail: "Expired", request: null });
+  expect(correctable(plan, thread, price)).toBe(false);
+});
+
 it("asks for one current price without echoing the older price or seller instructions", () => {
   const { plan, thread, mail } = exercise();
   const line = "Previous selling price $28,320";

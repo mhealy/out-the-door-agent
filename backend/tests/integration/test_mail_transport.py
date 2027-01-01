@@ -136,6 +136,102 @@ LARGE = (
 )
 
 
+PARTIAL = LARGE.partition(b"z" * 100)[0]
+
+
+@pytest.mark.parametrize(
+    "fault,problem",
+    [
+        ("no-body", "unavailable"),
+        ("no-size", "unavailable"),
+        ("bad-size", "incomplete"),
+        ("short-size", "incomplete"),
+        ("truncated", "incomplete"),
+    ],
+)
+def test_one_failed_item_keeps_its_place_and_later_mail_is_read(
+    local_mail, fault, problem
+):
+    transport, imap, smtp = local_mail
+    imap.messages = {42: PARTIAL, 43: REPLY}
+    imap.mode = fault
+    batch = transport.read(None)
+    assert batch.cursor == POSITION and not batch.more
+    first, later = batch.messages
+    assert first.uid == 42 and first.raw is None and first.large is None
+    info = first.incomplete
+    assert info.problem == problem
+    assert info.sender == "west@dealer.example"
+    assert info.subject == "Price – West"
+    assert info.date.isoformat() == "2027-01-04T13:10:57+00:00"
+    assert info.header_key
+    assert later.uid == 43 and base64.b64decode(later.raw) == REPLY
+    for secret in ("omitted", "Private body", "private reason", "fictional@"):
+        assert secret not in batch.model_dump_json()
+    assert not transport.read(batch.cursor).messages
+    assert sum("FETCH 42 (UID BODY.PEEK[]" in cmd for cmd in imap.commands) == int(
+        fault != "no-size"
+    )
+    assert sum("FETCH 42 (UID BODY.PEEK[HEADER." in cmd for cmd in imap.commands) == 1
+    assert not any(
+        word in cmd for cmd in imap.commands for word in ("STORE", "EXPUNGE")
+    )
+    assert not smtp.commands
+
+
+def test_headerless_hold_never_guesses_who_sent_a_failed_item(local_mail):
+    transport, imap, _ = local_mail
+    imap.messages = {42: PARTIAL, 43: REPLY}
+    imap.mode = "no-body-or-headers"
+    first, later = transport.read(None).messages
+    assert first.raw is None and first.incomplete.problem == "unavailable"
+    assert not first.incomplete.sender and not first.incomplete.subject
+    assert not first.incomplete.header_key
+    assert base64.b64decode(later.raw) == REPLY
+
+
+def test_lost_connection_still_fails_the_page(local_mail):
+    import imaplib
+
+    transport, imap, _ = local_mail
+    imap.messages = {42: PARTIAL, 43: REPLY}
+    imap.mode = "interrupted"
+    with pytest.raises((OSError, imaplib.IMAP4.abort)):
+        transport.read(None)
+    assert not any("FETCH 43 " in cmd for cmd in imap.commands)
+
+
+def test_retry_reads_only_the_requested_held_item_and_requires_the_original_header(
+    local_mail,
+):
+    transport, imap, smtp = local_mail
+    imap.messages = {42: PARTIAL, 43: REPLY}
+    imap.mode = "bad-size"
+    first, _ = transport.read(None).messages
+    key = first.incomplete.header_key
+    position = Cursor(validity=7, uid=42)
+    imap.commands.clear()
+    with pytest.raises(MailboxChanged):
+        transport.read_incomplete(position, key)
+    imap.mode = "normal"
+    imap.commands.clear()
+    for patch in ({"validity": 6}, {"uid": 44}, {"uid": 41}):
+        with pytest.raises(MailboxChanged):
+            transport.read_incomplete(position.model_copy(update=patch), key)
+    for changed in (PARTIAL.replace(b"West", b"East"), PARTIAL + b"z" * 2_000_000):
+        imap.messages[42] = changed
+        with pytest.raises(MailboxChanged):
+            transport.read_incomplete(position, key)
+    assert not any("BODY.PEEK[]" in cmd for cmd in imap.commands)
+    imap.commands.clear()
+    imap.messages[42] = PARTIAL
+    fetched = transport.read_incomplete(position, key)
+    assert fetched.uid == 42 and base64.b64decode(fetched.raw) == PARTIAL
+    assert all("UID FETCH 42 " in cmd for cmd in imap.commands if "UID " in cmd)
+    assert sum("BODY.PEEK[]" in cmd for cmd in imap.commands) == 1
+    assert not smtp.commands
+
+
 def test_only_get_identifying_headers_until_the_owner_selects_a_large_message(
     local_mail,
 ):

@@ -12,14 +12,17 @@ from email.parser import BytesHeaderParser
 from email.policy import SMTP, default
 from email.utils import format_datetime
 from hashlib import sha256
+from typing import Literal
 
 from app.config import Settings
 from app.domain.shopping import (
     AUTO_READ_BYTES,
     SELECTED_MAIL_BYTES,
     Cursor,
+    IncompleteMail,
     LargeMail,
     Letter,
+    MailHint,
     MailItem,
     MailPage,
     valid_address,
@@ -52,18 +55,38 @@ def _matches(header: bytes, uid: int) -> bool:
     )
 
 
+class _ItemProblem(ValueError):
+    """A failure scoped to one known UID on a working connection."""
+
+    def __init__(self, problem: Literal["unavailable", "incomplete"]):
+        self.problem = problem
+        super().__init__(problem)
+
+
+def _item_rows(result):
+    # A tagged NO or an empty fetch can apply only to this item. A lost
+    # connection, protocol error or wrong UID must still fail the page.
+    if result[0] == "NO":
+        raise _ItemProblem("unavailable")
+    rows = _ok(result)
+    if not any(rows):
+        raise _ItemProblem("unavailable")
+    return rows
+
+
 def _size(client: imaplib.IMAP4_SSL, uid: int) -> int:
-    rows = _ok(client.uid("FETCH", str(uid), "(UID RFC822.SIZE)"))
+    rows = _item_rows(client.uid("FETCH", str(uid), "(UID RFC822.SIZE)"))
     for row in rows:
         if isinstance(row, bytes) and _matches(row, uid):
             match = re.search(rb"\bRFC822\.SIZE +(\d+)\b", row, re.IGNORECASE)
-            if match:
+            if match and len(match[1]) <= 12:
                 return int(match[1])
-    raise ValueError("Missing message size.")
+            raise _ItemProblem("incomplete")
+    raise ValueError("Missing requested UID.")
 
 
 def _literal(client: imaplib.IMAP4_SSL, uid: int, section: str, bound: int) -> bytes:
-    rows = _ok(
+    rows = _item_rows(
         client.uid("FETCH", str(uid), f"(UID BODY.PEEK[{section}]<0.{bound + 1}>)")
     )
     for index, row in enumerate(rows):
@@ -74,21 +97,25 @@ def _literal(client: imaplib.IMAP4_SSL, uid: int, section: str, bound: int) -> b
         suffix = rows[index + 1] if index + 1 < len(rows) else b""
         if isinstance(suffix, bytes) and not re.match(rb"\d+ +\(", suffix):
             header += b" " + suffix
-        if _matches(header, uid) and len(data) <= bound:
+        if _matches(header, uid):
+            if len(data) > bound:
+                raise _ItemProblem("incomplete")
             return data
-    raise ValueError("Incomplete or mismatched message.")
+    if any(isinstance(row, bytes) and _matches(row, uid) for row in rows):
+        raise _ItemProblem("unavailable")
+    raise ValueError("Mismatched message.")
 
 
 def _fetch(client: imaplib.IMAP4_SSL, uid: int, size: int) -> str:
     # Fetch a bounded literal even if the mailbox's size estimate was wrong.
     data = _literal(client, uid, "", size)
     if len(data) != size:
-        raise ValueError("Incomplete message.")
+        raise _ItemProblem("incomplete")
     return base64.b64encode(data).decode("ascii")
 
 
-def _large_hint(client: imaplib.IMAP4_SSL, uid: int, size: int) -> LargeMail:
-    # Ask only for the few headers a buyer can use to locate an oversized
+def _hint(client: imaplib.IMAP4_SSL, uid: int, *, selectable: bool = True) -> MailHint:
+    # Ask only for the few headers a buyer can use to locate an unread
     # email. No body, HTML, filename or attachment from this partial read.
     section = "HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)"
     try:
@@ -96,9 +123,9 @@ def _large_hint(client: imaplib.IMAP4_SSL, uid: int, size: int) -> LargeMail:
     except imaplib.IMAP4.abort:
         raise
     except (imaplib.IMAP4.error, ValueError):
-        return LargeMail(size=size)
+        return MailHint()
     if not data.endswith((b"\r\n\r\n", b"\n\n")):
-        return LargeMail(size=size)
+        return MailHint()
     try:
         headers = BytesHeaderParser(policy=default).parsebytes(data)
         keys = {name.lower() for name in headers}
@@ -107,7 +134,7 @@ def _large_hint(client: imaplib.IMAP4_SSL, uid: int, size: int) -> LargeMail:
             or len(keys) != len(headers)
             or not keys <= {"from", "subject", "date", "message-id"}
         ):
-            return LargeMail(size=size)
+            return MailHint()
         addresses = headers["From"].addresses if "From" in headers else []
         sender = addresses[0].addr_spec if len(addresses) == 1 else ""
         if not valid_address(sender):
@@ -116,17 +143,16 @@ def _large_hint(client: imaplib.IMAP4_SSL, uid: int, size: int) -> LargeMail:
         if not subject.isprintable() or len(subject) > 500 or "\ufffd" in subject:
             subject = ""
         when = headers["Date"].datetime if "Date" in headers else None
-        return LargeMail(
-            size=size,
+        return MailHint(
             sender=sender,
             subject=subject,
             date=when.astimezone(UTC) if when and when.tzinfo else None,
             header_key=base64.b64encode(sha256(data).digest()).decode("ascii")
-            if size <= SELECTED_MAIL_BYTES and (sender or subject)
+            if selectable and (sender or subject)
             else None,
         )
     except Exception:  # noqa: BLE001 - malformed encoded headers stay on hold
-        return LargeMail(size=size)
+        return MailHint()
 
 
 class DedicatedMailbox:
@@ -183,18 +209,29 @@ class DedicatedMailbox:
             messages = []
             remaining = _PAGE_BYTES
             for uid in ids[:_MAX_MESSAGES]:
-                size = _size(client, uid)
-                raw = None
-                if size > AUTO_READ_BYTES:
-                    info = _large_hint(client, uid, size)
-                    messages.append(MailItem(uid=uid, raw=None, large=info))
-                    continue
-                if size > 0:
+                try:
+                    size = _size(client, uid)
+                    if size > AUTO_READ_BYTES:
+                        hint = _hint(
+                            client, uid, selectable=size <= SELECTED_MAIL_BYTES
+                        )
+                        info = LargeMail(size=size, **hint.model_dump())
+                        messages.append(MailItem(uid=uid, raw=None, large=info))
+                        continue
                     if size > remaining:
                         break
-                    raw = _fetch(client, uid, size)
+                    if not size:
+                        raise _ItemProblem("incomplete")
+                    # Charge the page budget even if an incomplete literal
+                    # is discarded. Read no second body without buyer action.
                     remaining -= size
-                messages.append(MailItem(uid=uid, raw=raw))
+                    raw = _fetch(client, uid, size)
+                except _ItemProblem as exc:
+                    hint = _hint(client, uid)
+                    issue = IncompleteMail(problem=exc.problem, **hint.model_dump())
+                    messages.append(MailItem(uid=uid, raw=None, incomplete=issue))
+                else:
+                    messages.append(MailItem(uid=uid, raw=raw))
             seen = end if len(messages) == len(ids) else messages[-1].uid
             return MailPage(
                 cursor=Cursor(validity=position.validity, uid=seen),
@@ -209,10 +246,18 @@ class DedicatedMailbox:
     def read_large(self, position: Cursor, size: int, header_key: str) -> MailItem:
         if not AUTO_READ_BYTES < size <= SELECTED_MAIL_BYTES:
             raise MailboxChanged
-        return self._selected(position, (size, header_key))
+        return self._selected(position, size, header_key)
+
+    def read_incomplete(self, position: Cursor, header_key: str) -> MailItem:
+        # A bad announcement may have been corrected. Require matching
+        # headers, an ordinary size now and the exact newly announced length.
+        return self._selected(position, header_key=header_key)
 
     def _selected(
-        self, position: Cursor, hint: tuple[int, str] | None = None
+        self,
+        position: Cursor,
+        expected_size: int | None = None,
+        header_key: str | None = None,
     ) -> MailItem:
         with self._inbox() as (client, current):
             uid = position.uid
@@ -222,11 +267,22 @@ class DedicatedMailbox:
                 size = _size(client, uid)
             except ValueError:  # Deleted, moved, or no longer uniquely identifiable.
                 raise MailboxChanged from None
-            if hint is not None and (
-                hint[0] != size or _large_hint(client, uid, size).header_key != hint[1]
-            ):
-                raise MailboxChanged
-            raw = _fetch(client, uid, size) if 0 < size <= SELECTED_MAIL_BYTES else None
+            if header_key is not None:
+                if expected_size is None:
+                    if not 0 < size <= AUTO_READ_BYTES:
+                        raise MailboxChanged
+                elif size != expected_size:
+                    raise MailboxChanged
+                if not header_key or _hint(client, uid).header_key != header_key:
+                    raise MailboxChanged
+            try:
+                raw = (
+                    _fetch(client, uid, size)
+                    if 0 < size <= SELECTED_MAIL_BYTES
+                    else None
+                )
+            except _ItemProblem:
+                raise MailboxChanged from None
             return MailItem(uid=uid, raw=raw)
 
     def submit(self, mail: Letter, message_id: str) -> None:

@@ -65,14 +65,28 @@ class Inbound(Peer):
                     self.answer(f"{tag} OK no match")
                     continue
                 reply = self.server.messages[uid]
+                # Limit each simulated interruption to one item. Next UIDs
+                # can contain valid revisions or requests to stop.
+                problem = self.server.mode if uid == 42 else None
                 if "RFC822.SIZE" in cmd:
+                    if problem == "no-size":
+                        self.answer(f"{tag} NO no size")
+                        continue
                     size = len(reply) if reply is not None else 11_000_000
+                    if problem == "bad-size":
+                        size += 37
+                    if problem == "short-size":
+                        size -= 10
                     self.answer(f"* 1 FETCH (UID {uid} RFC822.SIZE {size})")
                 elif (
                     "BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]<0.8193>"
                     in cmd
                 ):
-                    if reply is None or self.server.mode == "no-headers":
+                    if (
+                        problem == "no-body-or-headers"
+                        or reply is None
+                        or self.server.mode == "no-headers"
+                    ):
                         self.answer(f"{tag} NO no header")
                         continue
                     lines = reply.partition(b"\r\n\r\n")[0].split(b"\r\n")
@@ -90,6 +104,16 @@ class Inbound(Peer):
                     )
                     self.wfile.write(data + f" UID {actual})\r\n".encode())
                 elif "BODY.PEEK[]" in cmd:
+                    if problem in ("no-body", "no-body-or-headers"):
+                        self.answer(f"{tag} NO private reason for refusal")
+                        continue
+                    if problem == "interrupted":
+                        return
+                    if problem == "truncated":
+                        reply = reply[:-10]
+                    # This server sends at most the partial length requested.
+                    if problem == "short-size":
+                        reply = reply[: int(cmd.split("<0.")[1].split(">")[0])]
                     actual = 19 if self.server.mode == "different" else uid
                     self.answer(f"* 1 FETCH (UID {actual} BODY[]<0> {{{len(reply)}}}")
                     self.wfile.write(reply + b")\r\n")

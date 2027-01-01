@@ -84,14 +84,27 @@ class ReadLarge(Account):
     header_key: MailKey
 
 
-class LargeMail(Record):
-    """Limited search hints only. An incomplete email never enters a conversation."""
+class RetryMail(Account):
+    position: MessagePosition
+    retry: Literal["incomplete"]
+    header_key: MailKey
 
-    size: int = Field(gt=AUTO_READ_BYTES)
+
+class MailHint(Record):
+    """A way to locate an unread message, never proof of who sent it."""
+
     header_key: MailKey | None = None
     sender: str = ""
     subject: str = ""
     date: datetime | None = None
+
+
+class LargeMail(MailHint):
+    size: int = Field(gt=AUTO_READ_BYTES)
+
+
+class IncompleteMail(MailHint):
+    problem: Literal["unavailable", "incomplete"]
 
 
 class MailItem(Record):
@@ -100,6 +113,7 @@ class MailItem(Record):
     # No remote resources or attachments are opened by the app.
     raw: str | None
     large: LargeMail | None = None
+    incomplete: IncompleteMail | None = None
 
 
 class MailPage(Record):

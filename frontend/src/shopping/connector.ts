@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Plan } from "../garage/model";
 import { apiBase } from "../garage/transport";
 import type { FileBatch } from "./documents";
-import { addressSchema, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
+import { addressSchema, controlText, cursorSchema, messageIdSchema, type Draft, type IncomingMail } from "./schema";
 import {
   alreadyAsked, capture, changeBox, getThread, latest, logOutgoing, mailbox, now, pending, recordDraft, unresolved, updateReceipt,
 } from "./workflow";
@@ -17,12 +17,15 @@ const status = z.object({
   closed: z.array(z.string()), receipts: z.array(receipt),
   pinned: z.array(z.string()).optional(), // Older servers can still read mail. Require this for edits.
 });
-const largeHint = z.object({
-  size: z.number().int().gt(2_000_000), sender: z.string().max(254), subject: z.string().max(500),
+const hint = z.object({
+  sender: z.string().max(254), subject: z.string().max(500),
   date: z.iso.datetime().nullable(), header_key: z.string().regex(/^[a-zA-Z0-9+/]{43}=$/).nullable(),
 });
+const largeHint = hint.extend({ size: z.number().int().gt(2_000_000) });
+const incompleteHint = hint.extend({ problem: z.enum(["unavailable", "incomplete"]) });
 const wireMail = z.object({
-  uid: z.number().int().positive(), raw: z.string().max(2_666_668).nullable(), large: largeHint.nullish(),
+  uid: z.number().int().positive(), raw: z.string().max(2_666_668).nullable(),
+  large: largeHint.nullish(), incomplete: incompleteHint.nullish(),
 });
 const selectedMail = wireMail.extend({ raw: z.string().max(10_666_668).nullable() });
 
@@ -158,32 +161,43 @@ export function privateMailbox(original: Plan, key: string) {
     let last = current?.uid ?? 0;
     const incoming: IncomingMail[] = [];
     const files: FileBatch = new Map();
-    const { importMail } = await import("./email");
+    const { importMail, unreadableHint } = await import("./email");
     for (const item of result.messages) {
       if (item.uid <= last || item.uid > result.cursor.uid) throw new MailError("malformed");
       last = item.uid;
       const position = { validity: result.cursor.validity, uid: item.uid };
-      if (item.large) {
-        if (item.raw) throw new MailError("malformed");
-        const { sender, subject, date, size, header_key } = item.large;
+      const partial = item.large ?? item.incomplete;
+      if (partial) {
+        if (item.raw !== null || item.large && item.incomplete) throw new MailError("malformed");
+        const sender = addressSchema.safeParse(partial.sender).success ? partial.sender : "";
+        const subject = controlText.test(partial.subject) || /[\n\t\uFFFD\uD800-\uDFFF]/u.test(partial.subject)
+          ? "" : partial.subject;
+        const headerKey = (sender || subject) && sender === partial.sender && subject === partial.subject
+          ? partial.header_key ?? undefined : undefined;
+        const date = partial.date;
         incoming.push({
           id: crypto.randomUUID(), receivedAt: now(), sender, subject, position, date: date ?? undefined,
-          large: { size, headerKey: header_key ?? undefined }, body: "", attachments: 0, decision: "pending",
+          body: "", attachments: 0, decision: "pending",
+          ...("size" in partial ? { large: { size: partial.size, headerKey } } :
+            { incomplete: { problem: partial.problem, headerKey } }),
         });
         continue;
       }
+      let data: ArrayBuffer | undefined;
       if (item.raw) {
         try {
-          const data = decoded(item.raw);
+          data = decoded(item.raw);
           if (data.byteLength > 2_000_000) throw new MailError("malformed");
           const message = await importMail(data, account.address, files);
           incoming.push({ ...message, position });
           continue;
         } catch { /* Keep a visible hold without storing unparsed email or attachments. */ }
       }
+      const header = data && await unreadableHint(data);
       incoming.push({
-        id: crypto.randomUUID(), receivedAt: now(), sender: "", body: "", attachments: 0, decision: "pending",
-        subject: "Message " + result.cursor.validity + " / " + item.uid + " · Check in your mail app",
+        id: crypto.randomUUID(), receivedAt: now(), sender: header?.sender ?? "", body: "", attachments: 0,
+        decision: "pending", position, date: header?.date, incomplete: { problem: "format" },
+        subject: header?.subject || "Message " + result.cursor.validity + " / " + item.uid + " · Check in your mail app",
       });
     }
     if (result.cursor.uid < last || (result.more && result.cursor.uid === (current?.uid ?? 0))) {
@@ -193,25 +207,28 @@ export function privateMailbox(original: Plan, key: string) {
     return { ...batch, files, plan: changeBox(batch.plan, { cursor: result.cursor, more: result.more, checkedAt: now() }) };
   }
 
-  async function readLarge(plan: Plan, source: string) {
+  async function readHeld(plan: Plan, source: string) {
     assertBound(plan);
     const box = mailbox(plan);
     const held = box.held.find((h) => !h.dismissed && h.reason === "unreadable" && h.message.id === source);
     const mail = held?.message;
     const position = mail?.position;
-    if (!mail?.large?.headerKey || mail.large.size > 8_000_000 || !position || box.more ||
+    const headerKey = mail?.large?.headerKey ?? mail?.incomplete?.headerKey;
+    const size = mail?.large?.size;
+    if (!mail || !headerKey || size && size > 8_000_000 || !position || box.more ||
       !box.cursor || position.validity !== box.cursor.validity || position.uid > box.cursor.uid) {
       throw new MailError("original_unavailable");
     }
-    const { size, headerKey } = mail.large;
-    const item = await post("reopen", { ...account, position, size, header_key: headerKey }, selectedMail);
-    if (item.large || !item.raw || item.uid !== position.uid) throw new MailError("original_unavailable");
+    const request = { ...account, position, header_key: headerKey, ...(size ? { size } : { retry: "incomplete" }) };
+    const item = await post("reopen", request, size ? selectedMail : wireMail);
+    if (item.large || item.incomplete || !item.raw || item.uid !== position.uid) throw new MailError("original_unavailable");
     const data = decoded(item.raw);
-    if (data.byteLength !== size) throw new MailError("original_unavailable");
+    if (size ? data.byteLength !== size : data.byteLength > 2_000_000) throw new MailError("original_unavailable");
     const files: FileBatch = new Map();
     const { importMail } = await import("./email");
     const full = await importMail(data, account.address, files);
-    if (mail.sender && mail.sender !== full.sender || mail.subject && mail.subject !== full.subject) {
+    if (mail.sender && mail.sender !== full.sender || mail.subject && mail.subject !== full.subject ||
+      mail.date && (!full.date || Date.parse(mail.date) !== Date.parse(full.date))) {
       throw new MailError("original_unavailable");
     }
     // Remove the placeholder only in the same save that files or re-holds
@@ -228,7 +245,7 @@ export function privateMailbox(original: Plan, key: string) {
     if (!mail?.fileKey || !mail.position || mail.id !== source || !mail.attachments || !cursor ||
       mail.position.validity !== cursor.validity || mail.position.uid > cursor.uid) throw new MailError("original_unavailable");
     const item = await post("reopen", { ...account, position: mail.position, file_key: mail.fileKey }, selectedMail);
-    if (!item.raw || item.uid !== mail.position.uid) throw new MailError("original_unavailable");
+    if (!item.raw || item.incomplete || item.large || item.uid !== mail.position.uid) throw new MailError("original_unavailable");
 
     // Parse into a temporary batch only. Re-fetching must never insert
     // messages, advance the cursor, or display bytes from another email.
@@ -318,7 +335,7 @@ export function privateMailbox(original: Plan, key: string) {
   return {
     connect: () => post("connect", account, status),
     status: () => post("status", account, status),
-    control, syncStops, check, reopen, readLarge, prepare, submit, reconcile,
+    control, syncStops, check, reopen, readHeld, prepare, submit, reconcile,
   };
 }
 

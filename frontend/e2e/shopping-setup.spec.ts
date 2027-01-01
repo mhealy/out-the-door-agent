@@ -124,3 +124,64 @@ test("return to the selected held email after unlock and leave it on hold when t
   await expect(page.getByText("2 messages need a closer look.")).toBeVisible();
   expect(reads).toEqual([4]);
 });
+
+test("a partial message survives reload, waits for an explicit retry and cannot be dismissed by accident", async ({ page }) => {
+  const hint = { sender: "bulletin@tires.example", subject: "Your revised offer", date: "2027-01-04T13:10:57Z",
+    problem: "incomplete", header_key: "B".repeat(43) + "=" };
+  const status = { address: "buyer@inbox.example", phase: "active", send_enabled: false, receipts: [], closed: [], pinned: [] };
+  let attempts = 0;
+  await page.route("**/api/shopping/*", async (route) => {
+    const op = new URL(route.request().url()).pathname.split("/").at(-1);
+    if (op === "capabilities") return route.fulfill({ json: { enabled: true } });
+    if (op === "connect" || op === "status") return route.fulfill({ json: status });
+    if (op === "check") return route.fulfill({ json: { cursor: { uid: 4, validity: 20 }, more: false,
+      messages: [{ uid: 3, raw: null, incomplete: hint }, { uid: 4, raw: null, incomplete: {
+        ...hint, subject: "", sender: "", date: null, problem: "unavailable", header_key: null,
+      } }] } });
+    if (op === "reopen") {
+      attempts++;
+      expect(route.request().postDataJSON()).toMatchObject({ position: { uid: 3, validity: 20 }, retry: "incomplete", header_key: hint.header_key });
+      if (attempts === 1) return route.fulfill({ status: 409, json: { detail: "original_unavailable" } });
+      const raw = Buffer.from("From: bulletin@tires.example\r\nTo: buyer@inbox.example\r\nSubject: Your revised offer\r\n" +
+        "Date: Mon, 04 Jan 2027 06:10:57 -0700\r\n\r\nWeekend shopping hours.").toString("base64");
+      return route.fulfill({ json: { uid: 3, raw } });
+    }
+    throw new Error("Unexpected operation " + op);
+  });
+  const modal = dialog(page);
+  const fake = "local-private-test-owner-string-only";
+  const key = modal.getByLabel("Private inbox key", { exact: true });
+  await open(page);
+  await key.fill(fake);
+  await modal.getByRole("checkbox").check();
+  await click(page, "Pair mailbox");
+  await click(page, "Check mail");
+  await expect(page.getByText("2 messages need a closer look.")).toBeVisible();
+  await page.reload();
+  await click(page, "Review held mail");
+  await expect(modal).toContainText("Your revised offer");
+  await expect(modal).toContainText("bulletin@tires.example");
+  await expect(modal).toContainText("incomplete");
+  await expect(modal.getByRole("button", { name: "Keep aside" })).toBeDisabled();
+  await click(page, "Unlock to read");
+  await key.fill(fake);
+  await modal.getByRole("button", { name: "Unlock inbox" }).click();
+  await expect(modal).toContainText("Your revised offer");
+  expect(attempts).toBe(0);
+  await expect(modal.getByRole("button", { name: "Retry this email" })).toBeInViewport();
+  await click(page, "Retry this email");
+  await expect(modal).toContainText("Couldn’t verify the original email");
+  await expectAccessible(page);
+  await click(page, "Retry this email");
+  await expect(modal).toHaveCount(0);
+  await click(page, "Review held mail");
+  await expect(modal).toContainText("couldn’t return this email");
+  await expect(modal).toContainText("20 / 4");
+  await expect(modal.getByRole("button", { name: "Retry this email" })).toHaveCount(0);
+  await expect(modal.getByRole("button", { name: "Keep aside" })).toBeDisabled();
+  await modal.getByRole("checkbox").check();
+  await click(page, "Keep aside");
+  await click(page, "Review held mail");
+  await expect(modal).toContainText("Weekend shopping hours.");
+  expect(attempts).toBe(2);
+});

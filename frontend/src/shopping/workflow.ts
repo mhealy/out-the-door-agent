@@ -132,6 +132,14 @@ function isEarlier(mail: IncomingMail, other: IncomingMail) {
 }
 
 function sameMail(a: IncomingMail, b: IncomingMail) {
+  if (a.incomplete || b.incomplete) {
+    // An empty body is never proof of a duplicate. A reset UID generation
+    // or changed header cannot inherit an earlier dismissal.
+    return !!a.incomplete && !!b.incomplete && !!a.position &&
+      a.position.validity === b.position?.validity && a.position.uid === b.position.uid &&
+      a.incomplete.headerKey === b.incomplete.headerKey &&
+      a.subject === b.subject && a.sender === b.sender && a.date === b.date;
+  }
   if (a.large || b.large) {
     // A rescan can return the header of a message already read in full.
     // Identical subjects at two different UIDs are distinct holds.

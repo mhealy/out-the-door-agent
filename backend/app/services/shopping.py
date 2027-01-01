@@ -6,6 +6,7 @@ from time import time
 from uuid import uuid4
 
 from app.domain.shopping import (
+    AUTO_READ_BYTES,
     Account,
     Approval,
     CheckMail,
@@ -18,6 +19,7 @@ from app.domain.shopping import (
     Receipt,
     ReopenMail,
     Resolution,
+    RetryMail,
     Ticket,
 )
 from app.persistence.models import ShoppingAccount, ShoppingSubmission
@@ -172,35 +174,41 @@ class ShoppingService(MailLedger):
                 account.uid = next_uid
         return page
 
-    def reopen(self, request: ReopenMail | ReadLarge) -> MailItem:
+    def reopen(self, request: ReopenMail | ReadLarge | RetryMail) -> MailItem:
         # A previously downloaded message must match the buyer's complete
-        # copy. For a first large download we have only the size and selected
-        # headers, so require a complete check and import as unreviewed mail.
+        # copy. A first download or retry needs a completed check and
+        # matching headers. No partial body can be used to verify a retry.
         position = request.position
-        large = isinstance(request, ReadLarge)
+        first_read = isinstance(request, (ReadLarge, RetryMail))
         with self.store.db.begin():
             account = self.store.account()
             if (
                 account.validity != position.validity
                 or (account.uid is not None and position.uid > account.uid)
-                or (large and account.uid is None)
+                or (first_read and account.uid is None)
             ):
                 raise MailConflict("original_unavailable")
         try:
-            item = (
-                self.provider.read_large(position, request.size, request.header_key)
-                if large
-                else self.provider.reopen(position)
-            )
+            if isinstance(request, ReadLarge):
+                item = self.provider.read_large(
+                    position, request.size, request.header_key
+                )
+            elif isinstance(request, RetryMail):
+                item = self.provider.read_incomplete(position, request.header_key)
+            else:
+                item = self.provider.reopen(position)
             data = base64.b64decode(item.raw or "", validate=True)
         except MailboxChanged:
             raise MailConflict("original_unavailable") from None
         except Exception:  # noqa: BLE001 - omit provider and message details
             raise MailUnavailable from None
-        if not data or item.uid != position.uid or item.large is not None:
+        if not data or item.uid != position.uid or item.large or item.incomplete:
             raise MailConflict("original_unavailable")
         if isinstance(request, ReadLarge):
             if len(data) != request.size:
+                raise MailConflict("original_unavailable")
+        elif isinstance(request, RetryMail):
+            if len(data) > AUTO_READ_BYTES:
                 raise MailConflict("original_unavailable")
         elif (
             base64.b64encode(sha256(data).digest()).decode("ascii") != request.file_key

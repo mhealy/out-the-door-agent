@@ -1,5 +1,5 @@
 import { mentionsFile } from "./fileHint";
-import { addressParser } from "postal-mime";
+import PostalMime, { addressParser } from "postal-mime";
 import { draftEmail, pastedReply } from "../garage/incoming";
 import { decodeMail } from "../garage/mailReader";
 import { fileKey, stageFiles, type FileBatch } from "./documents";
@@ -19,6 +19,33 @@ function safeText(input: string) {
     throw new Error("Check the original email. It contains unreadable or hidden characters.");
   }
   return value;
+}
+
+// If MIME parsing or the text checks fail, find only the short identifying
+// headers. Never render a body fragment, follow links or infer a recipient.
+export async function unreadableHint(data: ArrayBuffer) {
+  const head = new Uint8Array(data, 0, Math.min(data.byteLength, 8192));
+  const separator = /\r?\n\r?\n/.exec(String.fromCharCode(...head));
+  if (!separator) return;
+  try {
+    const mail = await PostalMime.parse(data.slice(0, separator.index + separator[0].length), {
+      maxHeadersSize: 8192, maxPartCount: 1, forceRfc822Attachments: true,
+    });
+    const fields = (name: string) => mail.headers.filter((header) => header.key === name);
+    const from = fields("from");
+    const address = mail.from?.address;
+    const sender = from.length === 1 && addressSchema.safeParse(address).success &&
+      addressParser(from[0].value).length === 1 ? address : undefined;
+    const text = mail.subject?.trim() || "";
+    let subject = "";
+    if (text.length <= 500 && !/[\n\t]/.test(text) && fields("subject").length === 1) {
+      try { subject = safeText(text); } catch { /* Never display a hidden subject. */ }
+    }
+    const stamp = fields("date").length === 1 && mail.date ? Date.parse(mail.date) : NaN;
+    return { sender, subject, date: Number.isFinite(stamp) ? new Date(stamp).toISOString() : undefined };
+  } catch {
+    return;
+  }
 }
 
 export async function importMail(data: ArrayBuffer, owner: string, files?: FileBatch): Promise<IncomingMail> {

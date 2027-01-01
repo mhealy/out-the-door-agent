@@ -210,6 +210,69 @@ def test_the_selected_large_message_must_belong_to_a_completed_mail_check(mailbo
     assert not provider.calls
 
 
+def test_an_incomplete_item_can_only_be_retried_for_a_checked_uid_and_header(mailbox):
+    from app.providers.shopping import MailboxChanged
+
+    client, provider, config, _, fresh = mailbox
+    position = {**POSITION, "uid": 12}
+    key = "D" * 43 + "="
+    payload = {
+        **ACCOUNT,
+        "position": position,
+        "header_key": key,
+        "retry": "incomplete",
+    }
+    endpoint = "/shopping/reopen"
+    raw = b"Previously unavailable email"
+    reads = []
+
+    def read(where, header_key):
+        reads.append((where.uid, header_key))
+        if header_key != key:
+            raise MailboxChanged
+        return MailItem(uid=where.uid, raw=base64.b64encode(raw).decode())
+
+    provider.read_incomplete = read
+    assert client.post(endpoint, json=payload).status_code == 409
+    bind(client)
+    config.shopping_send_enabled = False
+    for change, expected in [
+        ({"header_key": "private"}, 422),
+        ({"retry": "anything"}, 422),
+        ({"size": 100}, 422),
+        ({"file_key": key}, 422),
+        ({"position": {**position, "uid": 0}}, 422),
+        ({"position": {**position, "uid": 70}}, 409),
+        ({"position": {**position, "validity": 8}}, 409),
+        ({"purchase_id": str(uuid4())}, 409),
+        ({"address": "another@shop.example"}, 403),
+    ]:
+        result = client.post(endpoint, json={**payload, **change})
+        assert result.status_code == expected, result.text
+        assert key not in result.text
+    assert not reads
+    other = client.post(endpoint, json={**payload, "header_key": "E" * 43 + "="})
+    assert other.status_code == 409 and other.json()["detail"] == "original_unavailable"
+    approval = fresh().post(endpoint, json=payload)
+    assert approval.status_code == 200
+    assert approval.headers["Cache-Control"] == "no-store"
+    assert base64.b64decode(approval.json()["raw"]) == raw
+    assert reads[-1] == (12, key)
+    for other_uid, other_text in [(12, b""), (14, raw), (12, b"f" * 2_000_001)]:
+        provider.read_incomplete = lambda *_, uid=other_uid, data=other_text: MailItem(
+            uid=uid, raw=base64.b64encode(data).decode()
+        )
+        result = client.post(endpoint, json=payload)
+        assert result.status_code == 409
+        assert result.json()["detail"] == "original_unavailable"
+    provider.read_incomplete = read
+    provider.read = lambda _: MailPage(cursor=provider.position, more=True, messages=[])
+    assert client.post("/shopping/check", json=ACCOUNT).json()["more"]
+    assert client.post(endpoint, json=payload).status_code == 409
+    assert len(reads) == 2
+    assert not provider.calls
+
+
 def test_reopen_never_substitutes_another_message_or_returns_private_errors(mailbox):
     client, provider, _, _, _ = mailbox
     bind(client)

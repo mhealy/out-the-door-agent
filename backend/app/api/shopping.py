@@ -24,6 +24,7 @@ from app.domain.shopping import (
     Receipt,
     ReopenMail,
     Resolution,
+    RetryMail,
     Ticket,
 )
 from app.persistence.db import get_session
@@ -120,7 +121,7 @@ def check(request: CheckMail, mailbox: Private) -> MailPage:
 
 
 @router.post("/reopen")
-def reopen(request: ReopenMail | ReadLarge, mailbox: Private) -> MailItem:
+def reopen(request: ReopenMail | ReadLarge | RetryMail, mailbox: Private) -> MailItem:
     return mailbox(request).reopen(request)
 
 

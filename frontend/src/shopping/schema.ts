@@ -48,6 +48,9 @@ export const incomingSchema = z.object({
   fileKey: z.string().length(44).optional(),
   position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),
   large: z.object({ size: z.number().int().gt(2_000_000), headerKey: z.string().length(44).optional() }).optional(),
+  incomplete: z.object({
+    problem: z.enum(["unavailable", "incomplete", "format"]), headerKey: z.string().length(44).optional(),
+  }).optional(),
   fileReview: z.object({
     // Earlier readers could miss annotations or add the search layer twice.
     checkedPages: z.literal(true).optional(), recheckingPrice: z.literal(true).optional(),
@@ -109,13 +112,14 @@ export const shoppingSchema = z.object({
       (mail.attachments || list[i + 1]?.attachments ||
        mail.decision !== "applied" || list[i + 1]?.decision !== "applied" ||
         list[i + 1].id !== mail.confirmationOf || list[i + 1].confirmationOf))) return false;
-    if (thread.messages.some((mail) => mail.large || mail.ambiguous || (mail.matchedAt
+    if (thread.messages.some((mail) => mail.large || mail.incomplete || mail.ambiguous || (mail.matchedAt
       ? !!mail.byHand || !addressSchema.safeParse(mail.sender).success || box.mode === "practice"
       : mail.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
         mail.replyTo && mail.replyTo.toLowerCase() !== thread.recipient.toLowerCase()))) return false;
   }
-  if (box.held.some(({ message: m, reason }) => m.large &&
-    (reason !== "unreadable" || !m.position || m.body || m.attachments))) return false;
+  if (box.held.some(({ message: m, reason }) => (m.large || m.incomplete) &&
+    (reason !== "unreadable" || !m.position || m.body || m.attachments || m.alternative ||
+      m.large && m.incomplete || m.decision !== "pending" || m.incomplete?.problem === "format" && m.incomplete.headerKey))) return false;
   const records = [...box.held.map(({ message }) => message),
     ...box.threads.flatMap((thread) => [...thread.messages, ...thread.outgoing])];
   for (const record of records) {

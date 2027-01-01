@@ -192,33 +192,43 @@ function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, 
   const mail = item.message;
   const match = matchSuggestion(plan, item);
   const large = mail.large;
+  const issue = mail.incomplete?.problem;
+  const unreadable = item.reason === "unreadable";
+  const label = large ? "Large email · " + (large.size / 1_000_000).toFixed(1) + " MB" :
+    issue === "unavailable" ? "Your provider couldn’t return this email." :
+    issue === "incomplete" ? "Your provider returned an incomplete email." :
+    issue === "format" ? "The app couldn’t safely read this email." : heldReasons[item.reason];
   const box = mailbox(plan);
   const affected = plan.listings.filter((car) => item.reason === "unreadable" || affectsCar(plan, mail, car));
-  const available = large?.headerKey && large.size <= 8_000_000 && box.mode === "connected" &&
+  const available = (large?.headerKey && large.size <= 8_000_000 || mail.incomplete?.headerKey) &&
+    box.mode === "connected" &&
     !!mail.position && mail.position.validity === box.cursor?.validity && mail.position.uid <= box.cursor.uid;
+  const prices = affected.length > 0 && <div className="mail-warning stack">
+    <strong>{affected.length === 1 ? "Price on hold" : "Prices on hold"}</strong>
+    {affected.map((car) => <SavedTerms key={car.offer.id} car={car}/>)}
+    <p>Verify the sender and terms independently. Update any changed offer before setting this aside.</p>
+  </div>;
   return <Modal title="Check this message" eyebrow={"Held separately · " + (index + 1) + " of " + items.length}
     onClose={close} busy={busy}>
     <div className="modal-body stack">
       {items.length > 1 && <button className="text-btn" disabled={busy} onClick={next}>Next held message</button>}
-      <p><strong>{large ? "Large email · " + (large.size / 1_000_000).toFixed(1) + " MB" : heldReasons[item.reason]}</strong></p>
+      <p><strong>{label}</strong></p>
       <div className="mail-meta">
         <div><span>From</span><b>{mail.sender || "Unverified sender"}</b></div>
         {mail.replyTo && <div><span>Reply-To</span><b>{mail.replyTo}</b></div>}
         {mail.date && <div><span>Dated</span><b>{dateTimeText(mail.date)}</b></div>}
         <div><span>Subject</span><b>{mail.subject || "No subject"}</b></div>
+        {unreadable && mail.position && <div><span>Inbox ID</span><b>{mail.position.validity} / {mail.position.uid}</b></div>}
       </div>
-      {affected.length > 0 && <div className="mail-warning stack">
-        <strong>{affected.length === 1 ? "Price on hold" : "Prices on hold"}</strong>
-        {affected.map((car) => <SavedTerms key={car.offer.id} car={car}/>)}
-        <p>Verify the sender and terms independently. Update any changed offer before setting this aside.</p>
-      </div>}
+      {!unreadable && prices}
       {mail.body && <MailText label="Held email text">{mail.body}</MailText>}
       {mail.alternative && <MailText label="Other version of held mail">{mail.alternative}</MailText>}
       {!!mail.attachments && <p className="hint">{mail.attachments === 1 ? "One attachment" : mail.attachments + " attachments"}. Check the original before using this message.</p>}
-      {large ? <>
-        <p>Only the header was checked. The sender is unverified. Prices and new messages stay on hold until you review this email.</p>
-        {!available ? <p>{large.size > 8_000_000 ? "This email exceeds 8 MB. " : ""}
-          Open it in your mail app. Add any changed terms to the right conversation first.</p>
+      {unreadable ? <>
+        <p>{large ? "Only the header was checked." : "No usable copy was saved."} The sender is unverified.
+          Prices and outreach are on hold.</p>
+        {!available ? <p>{large && large.size > 8_000_000 ? "This email exceeds 8 MB. " : ""}
+          Open it in your mail app. Add any changed terms or contact instructions to the right conversation first.</p>
           : box.more ? <p>Finish checking the remaining mail first.</p>
           : !api ? <div><button type="button" className="btn primary" onClick={openUnlock}>
             <LockKeyhole/>Unlock to read
@@ -226,16 +236,19 @@ function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, 
           : <section className="inset stack">
             <p>Read just this message and its attachments. The text is saved in this browser. You choose which files to open.</p>
             <div><button type="button" className="btn primary" disabled={busy || stale} onClick={() => void run(async () => {
-              const batch = await api.readLarge(plan, mail.id);
+              setVerified(false);
+              const batch = await api.readHeld(plan, mail.id);
               await save(batch.plan, batch.files);
               close();
               notice(batchText(batch));
               if (batch.listing) visit(batch.listing);
-            })}>{busy ? "Reading…" : "Read this email"}</button></div>
+            })}>{busy ? "Reading…" : large ? "Read this email" : "Retry this email"}</button></div>
           </section>}
+        {error && <Alert>{error}</Alert>}
+        {prices}
         <label className="check-field"><input type="checkbox" disabled={busy || stale} checked={verified}
           onChange={(e) => setVerified(e.target.checked)}/>
-          <span>I checked it in my mail app. Nothing here changes my offers.</span></label>
+          <span>I checked it in my mail app. Nothing here changes my offers or who I can contact.</span></label>
       </> : match ? <section className="mail-warning stack">
         <strong>Could this be from {match.dealer}?</strong>
         <p>{match.vehicle} · {match.reference}</p>
@@ -251,13 +264,13 @@ function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, 
           visit(match.listingId);
         })}>File for review</button>
       </section> : <p>Verify this independently. If it changes an offer, paste the verified terms into the right conversation first.</p>}
-      {!large && <p className="hint">Only keep this aside if it has no effect on your offers. Previous prices can return to the comparison.</p>}
+      {!unreadable && <p className="hint">Only keep this aside if it has no effect on your offers. Previous prices can return to the comparison.</p>}
       {stale && <Alert>This inbox has changed. Close this message and check the latest copy.</Alert>}
-      {error && <Alert>{error}</Alert>}
+      {!unreadable && error && <Alert>{error}</Alert>}
     </div>
     <footer className="modal-actions">
       <button className="btn ghost" disabled={busy} onClick={close}>Decide later</button>
-      <button className="btn ghost" disabled={busy || stale || !!large && !verified} onClick={() => void run(async () => {
+      <button className="btn ghost" disabled={busy || stale || unreadable && !verified} onClick={() => void run(async () => {
         await save(dismissHeld(plan, mail.id)); close();
       })}>Keep aside</button>
     </footer>

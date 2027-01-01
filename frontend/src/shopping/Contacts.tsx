@@ -263,8 +263,11 @@ function CheckHeld({ plan, items, index, next, visit, save, close, api, notice, 
           close();
           visit(match.listingId);
         })}>File for review</button>
-      </section> : <p>Verify this independently. If it changes an offer, paste the verified terms into the right conversation first.</p>}
-      {!unreadable && <p className="hint">Only keep this aside if it has no effect on your offers. Previous prices can return to the comparison.</p>}
+      </section> : mail.decision === "superseded" ? <p>
+        This earlier message is here for reference. Check the latest original before using any price.
+      </p> : <p>Verify this independently. If it changes an offer, paste the verified terms into the right conversation first.</p>}
+      {!unreadable && <p className="hint">Only keep this aside if it has no effect on your offers.
+        {mail.decision !== "superseded" && " Previous prices can return to the comparison."}</p>}
       {stale && <Alert>This inbox has changed. Close this message and check the latest copy.</Alert>}
       {!unreadable && error && <Alert>{error}</Alert>}
     </div>

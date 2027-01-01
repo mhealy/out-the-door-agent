@@ -245,7 +245,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
 export function matchSuggestion(plan: Plan, held: Held) {
   const box = mailbox(plan);
   const mail = held.message;
-  if (held.dismissed || !["stranger", "redirect"].includes(held.reason) ||
+  if (held.dismissed || mail.decision !== "pending" || !["stranger", "redirect"].includes(held.reason) ||
     box.mode === "copy" || box.mode === "practice" || mail.matchedAt || mail.byHand || mail.ambiguous ||
     !addressSchema.safeParse(mail.sender).success || sameAddress(mail.sender, box.address) ||
     mail.replyTo && (!addressSchema.safeParse(mail.replyTo).success || sameAddress(mail.replyTo, box.address))) return;

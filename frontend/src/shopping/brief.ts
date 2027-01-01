@@ -106,6 +106,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
     detail: "Check the original car in My garage before using these messages." };
   if (thread.closed || thread.readOnly || box.phase === "stopped") {
     const action = thread.closed ? "Contact stopped" : thread.readOnly ? "Review only" : "Outreach ended";
+    if (current.needsNewQuote) return { focus: "check", action: "New quote needed",
+      detail: action + ". " + missingTerms(current) + " Price on hold." };
     return pending(thread) ? { focus: "check", action, detail: "Check the latest terms. No further outreach." } :
       { focus: "closed", action, detail: "No further outreach." };
   }

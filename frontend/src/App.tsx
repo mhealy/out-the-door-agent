@@ -17,6 +17,7 @@ import { useCalendarDay } from "./garage/useCalendarDay";
 import { markUrl, portable } from "./garage/edition";
 import { backup, download, forget, loadLibrary, remember, rememberedPlan, save, type Library } from "./garage/library";
 import { blankPlan, exampleId, type Plan } from "./garage/model";
+import type { CommitOptions } from "./garage/actions";
 import { eligibleTotal, GarageContext, useOfferView, type Garage, type Panel } from "./garage/workspace";
 import { VisitMemory } from "./garage/VisitMemory";
 import { Alert, Pending, useModalNavigation } from "./garage/ui";
@@ -223,10 +224,10 @@ function Workspace() {
     show(!revision && (name || location || budget) ? { kind: "create", seed: { name, location, budget } } : null);
   }
 
-  async function storePlan(input: Plan) {
+  async function storePlan(input: Plan, origin?: CommitOptions["restore"]) {
     const same = personal?.id === input.id && personal.revision === input.revision;
     const checked = same && report.data && !report.error ? independentLoans(personal, report.data) : undefined;
-    const next = await save(input, checked);
+    const next = await save(input, checked, origin);
     cache.setQueryData<Library>(libraryKey, (current) => ({
       plans: [next, ...(current?.plans ?? []).filter((p) => p.id !== next.id)],
       unreadable: current?.unreadable ?? 0,
@@ -235,8 +236,8 @@ function Workspace() {
     return next;
   }
 
-  async function commit(input: Plan, message: string, addFirst = false) {
-    const next = await storePlan(input);
+  async function commit(input: Plan, message: string, { addFirst, restore }: CommitOptions = {}) {
+    const next = await storePlan(input, restore);
     if (next.id !== plan?.id || isAgent || isSearch) choose(next.id, isMail && !!next.shopping);
     show(addFirst ? { kind: "offer", original: next } : null);
     notify(message);

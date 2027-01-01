@@ -30,7 +30,7 @@ export default function PurchaseForm({ panel, show, commit }: Props) {
     <form onSubmit={(event) => {
       event.preventDefault();
       const next = { ...(current ?? blankPlan()), name: name.trim(), location: location.trim(), budget: budget || null };
-      void run(() => commit(next, current ? "Purchase updated." : "", !current));
+      void run(() => commit(next, current ? "Purchase updated." : "", { addFirst: !current }));
     }}>
       <div className="modal-body stack">
         {!current && <button className="quick-start" type="button" aria-label="Check a quote first" onClick={(event) => {

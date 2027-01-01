@@ -2,16 +2,20 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 
 import { portable } from "./edition";
+import { backupStatus, forReference, pricesAtRisk } from "./backupReview";
+import type { BackupPreview } from "./library";
 import { markerPrivacy } from "../shopping/contactLimits";
 import { savedCars } from "../shopping/priceHolds";
 import type { Listing, Plan } from "./model";
 import { activeOption } from "./paymentOptions";
 import { PersonalDetails } from "./PersonalDetails";
 import { estimateChoice, findDetails, restoreSelection, type ImportEdits } from "./privacy";
-import { money } from "./ui";
+import { dateTimeText, money } from "./ui";
 
 type Props = {
   source: Plan;
+  preview?: BackupPreview;
+  openSaved?: () => void;
   pending: boolean;
   onRestore: (copy: Plan) => void;
   cancel?: () => void;
@@ -37,7 +41,7 @@ function ReviewText({ edits, setEdits, id, label, original }: Edits & { id: stri
   </>;
 }
 
-function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
+function OfferChoice({ item, edits, setEdits, affected }: Edits & { item: Listing; affected?: boolean }) {
   const { id, reference, quote, advertised_price } = item.offer;
   const included = !edits.excluded.includes(id);
   const option = activeOption(item);
@@ -50,6 +54,7 @@ function OfferChoice({ item, edits, setEdits }: Edits & { item: Listing }) {
       })}/>
       <span><strong>Include {item.dealer}</strong>
         {[item.vehicle, reference, money(quote ? quote.claimed_otd : advertised_price)].filter(Boolean).join(" · ")}
+        {included && affected && <strong>New written quote needed</strong>}
       </span>
     </label>
     {included && quote && <>
@@ -125,7 +130,7 @@ function OmittedMail({ source, copy }: { source: Plan; copy: Plan }) {
   </div>;
 }
 
-export default function RestoreCopy({ source, pending, onRestore, cancel }: Props) {
+export default function RestoreCopy({ source, preview, openSaved, pending, onRestore, cancel }: Props) {
   const [expanded, toggle] = useState(false);
   const [edits, setEdits] = useState<ImportEdits>({ excluded: [], omitBudget: false, text: new Map() });
   const alerts = useMemo(() => source.listings.reduce((count, item) => {
@@ -135,11 +140,38 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
       findDetails(edits.text.get(offer.id + ":dealer") ?? activeOption(item)?.quote.source ?? "").length;
   }, 0), [source, edits]);
   const copy = useMemo(() => restoreSelection(source, edits), [source, edits]);
+  const status = useMemo(() => preview && backupStatus(preview), [preview]);
+  const conflict = status === "older" || status === "different" || status === "unreadable";
+  const [missing, setMissing] = useState(false);
+  const protect = conflict || missing;
+  const affected = useMemo(() => preview && protect ? pricesAtRisk(preview) : null, [preview, protect]);
+  const held = affected && [...affected].filter((id) => !edits.excluded.includes(id)).length;
   const omitted = source.scenarios.length - copy.scenarios.length;
   const older = source.scenarios.some((option) => estimateChoice(source, edits, option).older);
   const count = source.listings.length - edits.excluded.length;
   const archived = source.archive?.length ?? 0;
   return <section className="restore-copy stack" aria-label={cancel ? "Review backup" : "Review recovery"}>
+    {preview && (conflict ? <div className="restore-disclosure restore-conflict">
+      <h3>{status === "older" ? "This backup is older" : status === "unreadable" ?
+        "We can’t check the saved purchase" : "This file differs from the saved purchase"}</h3>
+      <p>File revision {preview.file.revision} · {dateTimeText(source.updated)}
+        {preview.origin.current && <><br/>Saved revision {preview.origin.current.revision} · {dateTimeText(preview.origin.current.updated)}</>}</p>
+      <p>This file may miss a price change or a request to stop contact.
+        {!!held && (held === 1 ? " One car needs a new written quote." : ` ${held} cars need new written quotes.`)}
+        {" "}Outreach stays off and drafts are left out of this copy.</p>
+      {preview.origin.current && <button type="button" className="btn primary" disabled={pending}
+        onClick={openSaved}>Open saved purchase</button>}
+    </div> : <div className="hint">
+      <strong>Last change in file · {dateTimeText(source.updated)}</strong><br/>
+      {status === "unknown" ? "No original here to check against. Check for later replies and contact stops before relying on this file." :
+        status === "match" ? "This file matches the purchase saved here." :
+          "The written terms match. Check the purchase details, notes and estimates."}
+    </div>)}
+    {status === "unknown" && !!(source.listings.length || archived || source.shopping) && <label className="check-field">
+      <input type="checkbox" checked={missing} disabled={pending} onChange={(e) => setMissing(e.target.checked)}/>
+      <span><strong>I may be missing later messages</strong>
+        Hold prices, leave out drafts and keep outreach off in this copy.</span>
+    </label>}
     <div className="restore-disclosure">
       <h3><ShieldCheck size={19}/>{portable ? "Checked on this device" : "Before the server checks prices"}</h3>
       {portable ? <p>This copy stays in this tab. The portable edition sends nothing to a server or OpenAI.</p> :
@@ -149,7 +181,7 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
       {source.shopping && <label className="check-field">
         <input type="checkbox" disabled={pending} checked={!edits.omitMail} onChange={(event) =>
           setEdits({ ...edits, omitMail: !event.target.checked })}/>
-        <span>Include shopping inbox addresses{source.shopping.mode !== "copy" && ", drafts"} and messages. {portable ?
+        <span>Include shopping inbox addresses{!protect && source.shopping.mode !== "copy" && ", drafts"} and messages. {portable ?
           "This tab keeps the history but can’t show it. Open the backup in the server edition to read messages." :
           "Opening the inbox sends pending replies to the app server for price checks."}
           {" "}Editing active quote text or excluding an offer leaves its conversation out.
@@ -178,13 +210,18 @@ export default function RestoreCopy({ source, pending, onRestore, cancel }: Prop
           <span>Include my budget of {money(source.budget)}</span>
         </label>}
         <EstimateChoices source={source} edits={edits} setEdits={setEdits}/>
-        {source.listings.map((item) => <OfferChoice item={item} edits={edits} key={item.offer.id} setEdits={setEdits}/>)}
+        {source.listings.map((item) => <OfferChoice item={item} edits={edits} key={item.offer.id}
+          affected={affected?.has(item.offer.id)} setEdits={setEdits}/>)}
       </fieldset>}
     </>}
     <p>A new copy with {count} active {count === 1 ? "offer" : "offers"}{archived ? ` and ${archived} archived` : ""} will be added to this {portable ? "tab" : "browser"}.</p>
+    {protect && <p role="status" className="hint">
+      <strong>Backup copy · {held ? "Affected prices on hold · " : ""}Outreach off</strong>
+    </p>}
     <div className="button-line">
       {cancel && <button type="button" className="btn ghost" disabled={pending} onClick={cancel}>Cancel restore</button>}
-      <button type="button" className="btn primary" disabled={pending} onClick={() => onRestore(copy)}>
+      <button type="button" className={conflict ? "btn ghost" : "btn primary"} disabled={pending}
+        onClick={() => onRestore(affected ? forReference(copy, affected) : copy)}>
         {cancel ? "Restore a copy" : "Recover a copy"}
       </button>
     </div>

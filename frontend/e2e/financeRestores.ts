@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { printedText } from "./inspection";
+import { pairedBackup } from "./pairedPrice";
 import { approvedText, revisedPrice } from "./restoredPrice";
 
 function helper(page: Page, offline: boolean) {
@@ -97,6 +98,7 @@ export async function quotedEstimate(page: Page, offline: boolean) {
   await expect(selected).not.toContainText("West");
   await expect(page.getByRole("article", { name: "West private marker" })).toContainText("Earlier estimate");
   await expect(button("Use West private marker")).toHaveCount(0);
+  await expect(button("Print estimate")).toBeEnabled();
   const before = await printedText(page);
   expect(before).toContain("31,000");
   expect(before).not.toMatch(/33,017|Lowest cost|West private marker|30,500/);
@@ -124,10 +126,52 @@ export async function quotedEstimate(page: Page, offline: boolean) {
   await button("Restore a copy").click();
   await finance();
   await expect(selected).toHaveValue("East");
+  await expect(button("Print estimate")).toBeEnabled();
   const after = await printedText(page);
   expect(after).toContain("31,000");
   expect(after).not.toMatch(/West|33,017|30,500|marker/);
   const copy = await download();
   expect(copy).not.toMatch(/33017|West|30500|31,500|marker|QT-17/);
   expect(JSON.parse(copy).plan.scenarios).toEqual([]);
+}
+
+export async function differentTerms(page: Page, offline: boolean) {
+  const { button, modal, finance, open, download } = helper(page, offline);
+  const file = pairedBackup("Original $30,500 still stands with your bank.");
+  await open(JSON.stringify(file));
+  await button("Restore a copy").click();
+  await expect(page.getByRole("heading", { name: /Price gap.*500/ })).toBeVisible();
+  const current = JSON.parse(await download());
+  // An equally numbered file omits a payment option. The active cash quote
+  // alone looks usable, but cannot stand in for the complete evidence.
+  delete current.plan.listings[0].dealerOption;
+  await open(JSON.stringify(current));
+  await expect(modal).toContainText("This file differs from the saved purchase");
+  await expect(modal).toContainText("One car needs a new written quote");
+  await expect(modal).not.toContainText("Original $30,500 still stands");
+  await button("Review active offers").click();
+  await expect(modal.getByRole("checkbox", { name: /Include West/ })).toHaveAccessibleName(/New written quote needed/);
+  await expect(modal.getByRole("checkbox", { name: /Include East/ })).not.toHaveAccessibleName(/New written quote needed/);
+  await button("Restore a copy").click();
+  const west = page.getByRole("button", { name: /^Review West/ });
+  await expect(west).toContainText("New quote needed");
+  await expect(page.getByRole("button", { name: /^Review East/ })).toContainText("31,000");
+  await west.click();
+  await expect(modal).toContainText("New written quote needed");
+  await expect(modal).not.toContainText(/Review and confirm|Dealer visit sheet|Compare both prices|Request quote/);
+  await button("Close").click();
+  await finance();
+  const selected = page.getByRole("combobox", { name: "Start with a price" });
+  await expect(selected).toHaveValue("East");
+  await expect(selected).not.toContainText("West");
+  await expect(button("Print estimate")).toBeEnabled();
+  const pdf = await printedText(page);
+  expect(pdf).toContain("31,000");
+  expect(pdf).not.toMatch(/30,500|30,000|West|QT-17/);
+  const copy = JSON.parse(await download()).plan;
+  expect(copy.outreach).toBe("stopped");
+  expect(copy.listings[0].needsNewQuote).toBe(true);
+  expect(copy.listings[0].dealerOption).toBeUndefined();
+  expect(copy.listings[1].needsNewQuote).toBeUndefined();
+  expect(copy.id).not.toBe(current.plan.id);
 }

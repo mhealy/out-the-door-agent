@@ -9,7 +9,7 @@ import {
   archivedSchema, blankPlan, exampleId, listingSchema, offerLimit, planSchema, type Archived, type Listing, type Plan,
 } from "./model";
 import { portable } from "./edition";
-import { ConflictError, nextRevision, TabLibrary } from "./tabLibrary";
+import { ConflictError, checkOrigin, localRecord, nextRevision, TabLibrary, type RestoreOrigin } from "./tabLibrary";
 export { ConflictError };
 
 const tab = portable ? new TabLibrary() : undefined;
@@ -113,10 +113,13 @@ export async function readRecovery(): Promise<Recovery[]> {
   });
 }
 
-async function persist(plan: Plan, remove: boolean, independent?: readonly string[]): Promise<Plan> {
+async function persist(plan: Plan, remove: boolean, independent?: readonly string[], origin?: RestoreOrigin): Promise<Plan> {
   const valid = planSchema.parse(plan);
   const db = await openGarage();
   const tx = db.transaction("purchases", "readwrite");
+  // Check and insert in one transaction, including when the old and new
+  // records have different IDs. Another tab can update the original.
+  if (origin) checkOrigin(origin, await tx.store.get(origin.id));
   const current = z.optional(planSchema).safeParse(await tx.store.get(valid.id));
   if (!current.success) throw new ConflictError("This purchase needs recovery. Open My garage to review your options.");
   const next = nextRevision(valid, current.data, remove, independent);
@@ -126,8 +129,8 @@ async function persist(plan: Plan, remove: boolean, independent?: readonly strin
   return next;
 }
 
-export async function save(plan: Plan, independent?: readonly string[]) {
-  return tab ? tab.save(plan, independent) : persist(plan, false, independent);
+export async function save(plan: Plan, independent?: readonly string[], origin?: RestoreOrigin) {
+  return tab ? tab.save(plan, independent, origin) : persist(plan, false, independent, origin);
 }
 
 export const backupCheckKey = (id: string) => "otd:backup-check:" + id;
@@ -150,7 +153,9 @@ export function backup(original: Plan) {
   const protectedMail = plan.shopping?.held.some(({ message }) => needsCurrentReader(message)) ||
     plan.shopping?.threads.some((thread) => thread.messages.some(needsCurrentReader));
   const box = plan.shopping;
-  const requireEvidence = box && (box.held.some(({ message }) => message.copiedRequest || message.formatting) ||
+  // An earlier reader can offer to file a held historical message as new.
+  const requireEvidence = box && (box.held.some(({ message }) =>
+    message.copiedRequest || message.formatting || message.decision === "superseded") ||
     // Older readers can lose a confirmation on selective restore, or
     // answer an earlier message after a dealer request was set aside.
     box.threads.some((thread) => thread.messages.some((mail) =>
@@ -179,19 +184,28 @@ export const backupSchema = z.object({
   plan: planSchema,
 });
 
-export function readBackup(text: string): Plan {
-  const { plan } = backupSchema.parse(JSON.parse(text));
+function restoredPlan(file: Plan): Plan {
+  const plan = { ...file, id: crypto.randomUUID(), revision: 0 };
   // Restore into a fresh record, including when the original still exists.
   // A backup cannot grant mail access or carry approval into a new purchase.
   if (plan.shopping?.mode === "connected") {
-    plan.shopping.mode = "copy";
-    plan.shopping.phase = "stopped";
-    for (const thread of plan.shopping.threads) {
-      delete thread.draft;
-      delete thread.previousDraft;
-    }
+    plan.shopping = { ...plan.shopping, mode: "copy", phase: "stopped",
+      threads: plan.shopping.threads.map(({ draft, previousDraft, ...thread }) => thread) };
   }
-  return { ...plan, id: crypto.randomUUID(), revision: 0 };
+  return plan;
+}
+
+export function readBackup(text: string) {
+  return restoredPlan(backupSchema.parse(JSON.parse(text)).plan);
+}
+
+export type BackupPreview = { file: Plan; copy: Plan; origin: RestoreOrigin };
+
+export async function openBackup(text: string): Promise<BackupPreview> {
+  const { plan: file } = backupSchema.parse(JSON.parse(text));
+  const { id } = file;
+  const stored = tab ? tab.get(id) : await (await openGarage()).get("purchases", id);
+  return { file, copy: restoredPlan(file), origin: { id, current: localRecord(stored) } };
 }
 
 export const lastPlanKey = "otd:last-plan";

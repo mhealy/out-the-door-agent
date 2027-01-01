@@ -42,6 +42,12 @@ save the phone image from the dealer visit sheet before going offline.
    icon beside each purchase before switching tabs, closing or refreshing.
    Confirm that the download finished. Download another copy after edits.
 
+Only a purchase still open in this tab can be checked against its backup.
+If you may be missing later messages, use the option on the restore screen
+to keep prices on hold and outreach off. An older or conflicting file also
+keeps outreach off and requires fresh terms for affected cars. Your saved
+file stays unchanged. See [backup checks and limits](SHOPPING_INBOX.md#when-a-backup-may-be-out-of-date).
+
 The order worksheet, loan contract check and messages in the temporary importer are
 temporary. They stay out of a purchase backup. Keep the original paperwork
 and messages. Review possible corrections before relying on an older price.

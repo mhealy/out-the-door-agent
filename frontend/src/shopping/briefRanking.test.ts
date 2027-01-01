@@ -190,3 +190,21 @@ it("distinguishes a partial check from a completed one when new mail reaches a r
   plan.listings = [];
   expect(retiredReply(plan, mail)).toBe("After retirement");
 });
+
+for (const action of ["Contact stopped", "Review only", "Outreach ended"]) {
+  it("shows a missing update as well as " + action + " without reviving the price", () => {
+    const { other, plan, box, checks } = comparison();
+    other.needsNewQuote = true;
+    if (action === "Contact stopped") box.threads[0].closed = true;
+    if (action === "Review only") box.threads[0].readOnly = true;
+    if (action === "Outreach ended") box.phase = "stopped";
+    for (const date of [undefined, asOf]) {
+      const brief = buildBrief(plan, cashSummary(plan, checks, []), [], date);
+      expect(brief.decisions).toBe(1);
+      const html = savedBrief(brief, now);
+      expect(html).toContain(action);
+      expect(html).toContain("New quote needed");
+      expect(html).not.toMatch(/30,500|Fictional private|Review request/);
+    }
+  });
+}

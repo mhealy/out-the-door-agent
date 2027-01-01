@@ -3,7 +3,7 @@ import { ChevronRight, Download, FolderOpen, Pencil, Plus, Upload } from "lucide
 
 import { type Commit, useAction } from "./actions";
 import { markUrl, portable } from "./edition";
-import { download, readBackup, readRecovery, type Recovery } from "./library";
+import { download, openBackup, readRecovery, type BackupPreview, type Recovery } from "./library";
 import { exampleId, type Plan } from "./model";
 import { Alert, dateText, Modal } from "./ui";
 import { onDemand } from "./onDemand";
@@ -20,7 +20,7 @@ type Props = {
   plans: Plan[];
   selectedId: string;
   show: (panel: Panel | null) => void;
-  choose: (id: string) => void;
+  choose: (id: string, inbox?: boolean) => void;
   commit: Commit;
   discard: (original: Plan) => Promise<void>;
   exportPlan: (plan: Plan) => void;
@@ -35,7 +35,7 @@ function savedCount(plan: Plan) {
 }
 
 export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit, discard, exportPlan, needCopy, unreadable }: Props) {
-  const [restore, setRestore] = useState<Plan | null>(null);
+  const [restore, setRestore] = useState<BackupPreview | null>(null);
   const [recovery, setRecovery] = useState<Recovery[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const { run, pending, error, setError } = useAction();
@@ -50,25 +50,27 @@ export function PurchaseDialogs({ panel, show, plans, selectedId, choose, commit
       setRestore(null);
       setError("");
     }
-    if (restore) return <Modal key={restore.id} title={`Restore ${restore.name}?`} eyebrow="Review backup"
+    if (restore) return <Modal key={restore.copy.id} title={`Restore ${restore.copy.name}?`} eyebrow="Review backup"
       onClose={close} onBack={cancel} busy={pending}>
       <div className="modal-body stack">
         <RestoreCopy exit={{ label: "Cancel restore", back: cancel }}
-          source={restore} pending={pending} cancel={cancel} onRestore={(copy) =>
-          void run(() => commit(copy, "Purchase restored."))}/>
+          source={restore.copy} preview={restore}
+          openSaved={() => choose(restore.origin.id, !!restore.origin.current?.shopping && !portable)}
+          pending={pending} cancel={cancel} onRestore={(copy) =>
+            void run(() => commit(copy, "Purchase restored.", { restore: restore.origin }))}/>
         {error && <Alert>{error}</Alert>}
       </div>
     </Modal>;
-    const importFile = async (selected: File) => {
-      setError("");
+    const importFile = (selected: File) => run(async () => {
       setRestore(null);
       try {
         if (selected.size > 50 * 1024 * 1024) throw new Error();
-        setRestore(readBackup(await selected.text()));
-      } catch {
+        setRestore(await openBackup(await selected.text()));
+      } catch (problem) {
+        if (problem instanceof DOMException) throw problem;
         setError("This file isn’t a valid OutTheDoor backup. Choose a JSON purchase file up to 50 MB.");
       }
-    };
+    });
     return <Modal eyebrow={portable ? "Only in this tab" : "Saved in this browser"} title="My garage" onClose={close} busy={pending}>
       <div className="modal-body library">
         {unreadable > 0 && <section aria-label="Purchase recovery" className="inset stack recovery">

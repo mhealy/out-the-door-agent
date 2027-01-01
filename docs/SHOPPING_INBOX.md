@@ -156,7 +156,7 @@ A link identifies a purchase stored in the original browser profile at that site
 
 A restored history with an incomplete mail check cannot refresh its prices. Finish checking mail in the original browser before exporting a new copy.
 
-Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update, contact restrictions or a saved financing price source need v12. A short answer linked to a worksheet or an outgoing draft or decision linked to a set-aside reply requires v13 on export. A request copied without markers or above an answer, matching email formatting or a saved price that disagrees with the recorded reply can also require v13. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
+Use a current copy of the app. Plain inboxes need at least a v10 reader. Quoted history, automatic replies or warnings about missing pictures or strike marks need v11. Decisions about other cars, a missing update, contact restrictions or a saved financing price source need v12. A short answer linked to a worksheet or an outgoing draft or decision linked to a set-aside reply requires v13 on export. A request copied without markers or above an answer, matching email formatting or a saved price that disagrees with the recorded reply can also require v13. A held message saved as earlier history needs v13 as well. These protections also apply to held mail and archived offers. Opening this garage prevents older builds from writing to it.
 
 ### Contact restrictions and removal
 
@@ -302,6 +302,15 @@ Test older builds in a separate browser profile with fictional data.
 From the inbox choose **Back up purchase** and **Download private backup**. Make sure the file is in your downloads, then choose **Check downloaded file** and select that JSON file. The app compares the full export with this purchase on the device, without uploading it or importing a copy. A match records the time and purchase version in this browser when storage is available. A later change makes the reminder stale. It cannot tell if you subsequently move or delete that file.
 
 **Restore a backup** on a fresh home page or inbox opens **My garage**. Choose **Import backup**, review any personal information, then choose **Restore a copy**. The copy gets a new purchase ID. Restoring a connected purchase keeps its history offline from the mail provider. Use the original browser and purchase to check for new mail and send.
+
+### When a backup may be out of date
+
+Check the last change shown on the restore screen. It dates the saved purchase. A download can happen later.
+
+- If this browser has the original purchase, **Open saved purchase** takes you back to it when the records conflict. The backup may predate a changed price, sale or contact stop. A file with a matching revision number can still differ.
+- **Restore a copy** keeps the original and the file untouched. When the records conflict, the new name starts with **Backup ·**. Outreach stays off, drafts are omitted, and affected prices need new written quotes. Open **Review active offers** to see which cars. A reply held for sender verification stays available for reference. A stop alone can leave an unchanged price available.
+- On another device, or after deleting the original, the app cannot tell what arrived later. Check the latest messages and any contact stops. If in doubt, select **I may be missing later messages**. This keeps all prices on hold and outreach off in the copy. Without that choice a complete backup can still show the last reviewed terms. Keep the original file private.
+- If another tab changes the purchase during review, cancel and reopen the file. The browser checks the original again before saving. Separate copies do not stay in sync.
 
 ## If you lose access to the browser
 

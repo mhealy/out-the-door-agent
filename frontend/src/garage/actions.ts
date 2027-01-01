@@ -2,8 +2,10 @@ import { useRef, useState } from "react";
 import { $ZodError as ZodError } from "zod/v4/core";
 import type { Plan } from "./model";
 import { ConflictError } from "./library";
+import type { RestoreOrigin } from "./tabLibrary";
 
-export type Commit = (input: Plan, message: string, addFirst?: boolean) => Promise<void>;
+export type CommitOptions = { addFirst?: boolean; restore?: RestoreOrigin };
+export type Commit = (input: Plan, message: string, options?: CommitOptions) => Promise<void>;
 
 export function useAction() {
   const [pending, setPending] = useState(false);

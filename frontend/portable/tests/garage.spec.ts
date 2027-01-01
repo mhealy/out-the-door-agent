@@ -5,7 +5,7 @@ import { losePair, lostPair } from "../../e2e/lostPair";
 import { loanExamples, restoredPair } from "../../e2e/pairedPrice";
 import { savedInline } from "../../e2e/inlineEvidence";
 import { searchableSheet } from "../../e2e/documentProof";
-import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
+import { budgetIsPrivate, differentTerms, quotedEstimate } from "../../e2e/financeRestores";
 import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoredZip, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
@@ -1405,5 +1405,11 @@ test("offline review keeps a negative answer separate from a real exception", as
   await button("Check quote").click();
   await expect(field("Reply to the dealer")).toHaveValue(/without a membership/i);
   await expect(button("Check buyer’s order")).toHaveCount(0);
+  await verify();
+});
+
+test("conflicting backup holds only the affected payment pair offline", async ({ page }) => {
+  const verify = await openFile(page);
+  await differentTerms(page, true);
   await verify();
 });

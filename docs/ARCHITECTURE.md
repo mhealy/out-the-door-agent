@@ -114,7 +114,7 @@ next action too, particularly opening the quote reader.
   transaction compares the saved revision before updating or deleting a
   purchase. A broadcast invalidates other tabs. A stale offer editor can export
   its edits for recovery. Import always assigns a new purchase identifier.
-  IndexedDB opens at the highest supported backup version (currently 11).
+  IndexedDB opens at the highest supported backup version (currently 13).
   An upgrade retains the original store, closes older connections and stops
   earlier tabs from silently dropping inboxes. Revisit both formats and the
   stored-field test when adding a field. Each purchase is read separately.
@@ -122,6 +122,22 @@ next action too, particularly opening the quote reader.
   deleted through normal edits. Recovery copies only intact, unambiguous
   listings and resets quote review. Raw recovery downloads are separate
   from normal backups.
+- On import, `openBackup` reads the original by exact purchase ID in this
+  browser or portable tab. `backupReview.ts` compares the two normalized
+  records before any redactions or change to mailbox access. Only the
+  import dialog holds this context. The write transaction checks the same
+  original again, including when no original existed. The comparison and
+  mail APIs receive no copy of that context.
+- On a conflict, compare listings by ID across active and archived records.
+  Require a new written quote when a listing, its evidence or its place in
+  the archive changed, when the saved purchase has a hold, or when the
+  registration context differs. A stop alone can leave the price intact.
+  Apply holds after exclusions. A protected copy keeps outreach stopped,
+  drops drafts, and keeps earlier replies for affected cars and unfiled
+  sender matches as history. Opening the saved original creates no copy.
+  A buyer can choose these protections for all cars on a new device.
+  There is no shared identity across restored purchases and no lookup by
+  dealer, mailbox or VIN.
 - `continuity.ts` compares the budget and ordered offer payloads to decide
   when a purchase edit requires another calculation. A private note, contact
   record or saved loan alone does not trigger another quote submission.
@@ -156,8 +172,8 @@ next action too, particularly opening the quote reader.
   shopping inboxes v10 and inboxes with quoted history, HTML warnings or
   an automatic reply indicator v11. Per-car message decisions, missing-update
   holds, contact restrictions, attachment reviews and saved loan sources require
-  v12. Answers below quoted requests and complete unmarked request copies
-  can require v13. Approval links the exact outgoing record. Reading the
+  v12. Answers below quoted requests, complete unmarked request copies
+  and held messages marked as earlier history can require v13. Approval links the exact outgoing record. Reading the
   purchase checks the copy against that record again. Missing, modified or
   unsubmitted requests keep the price out of comparison.
   The browser database version is the highest supported backup version,

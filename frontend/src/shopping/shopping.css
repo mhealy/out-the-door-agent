@@ -14,13 +14,16 @@
 .mail-heading { gap: 14px; margin-block: 4px; }
 .mail-picker {
   max-width: 100%; position: relative; border: 1px solid #d8e1dc;
+  /* WebKit can include a long native option in the page's scroll width. */
+  overflow: clip;
   background: white; border-radius: 10px; color: #35534b;
 }
+.mail-picker:focus-within { outline: 3px solid #2475c6; outline-offset: 3px; }
 .mail-picker svg { position: absolute; pointer-events: none; }
 .mail-picker svg:first-child { left: 13px; }
 .mail-picker svg:last-child { right: 12px; }
 .mail-picker select {
-  font-size: 14px; font-weight: 690; padding: 9px 38px; max-width: min(310px, 100%);
+  font-size: 14px; font-weight: 690; padding: 9px 38px; min-width: 0; max-width: min(310px, 100%);
   text-overflow: ellipsis; appearance: none; background: transparent;
   border: none; color: inherit; border-radius: inherit; min-height: 42px;
 }

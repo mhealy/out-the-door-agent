@@ -1,6 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { planSchema, type Plan } from "../garage/model";
+import { fileEvidence } from "./fileHint";
 import { affectsThread, mailReferences } from "./priceHolds";
 import { contactRequest } from "./restrictions";
 import { addressSchema, clearedLimit, heldLimit, replyLimit, textLimit, type Held, type IncomingMail, type Shopping } from "./schema";
@@ -42,8 +43,8 @@ const couldBeTerms = /[$€£]|\b(?:otd|out[\s-]+the[\s-]+door|vin|stock|quote|q
 
 function eligible(box: Shopping, { dismissed, reason, message: mail }: Held) {
   if (!dismissed || reason !== "stranger" || mail.decision !== "pending" || mail.byHand ||
-    mail.large || mail.ambiguous || mail.htmlWarning || mail.attachments || mail.inReplyTo ||
-    mail.fileReview || mail.matchedAt || mail.priceChecks?.length || mail.contactPause ||
+    mail.large || mail.ambiguous || mail.htmlWarning || fileEvidence(mail) || mail.inReplyTo ||
+    mail.matchedAt || mail.priceChecks?.length || mail.contactPause ||
     !mail.body.trim() || !addressSchema.safeParse(mail.sender).success ||
     mail.sender.toLowerCase() === box.address.toLowerCase() ||
     mail.replyTo && mail.replyTo.toLowerCase() !== mail.sender.toLowerCase()) return false;

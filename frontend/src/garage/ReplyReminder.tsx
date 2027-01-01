@@ -1,6 +1,7 @@
 import { vehicleConflict, vehicleWarning } from "./vehicleConflict";
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
+import { missingApprovedFile, missingFile } from "../shopping/fileHint";
 import { noticesFor } from "../shopping/priceHolds";
 import { holdPrice, uncheckedMail } from "../shopping/schema";
 import { portable } from "./edition";
@@ -38,6 +39,8 @@ export default function ReplyReminder() {
   if (holdPrice(plan, id)) {
     const contact = plan.shopping?.threads.find((thread) => thread.listingId === id);
     const withdrawn = contact?.withdrawn;
+    const missing = contact && (missingApprovedFile(contact) || contact.messages.some((mail) =>
+      mail.decision === "pending" && !mail.fileReview && missingFile(mail)));
     const source = contact || noticesFor(plan, id).find((item) => !item.reviewed)?.source;
     return <section className="reply-reminder" aria-label="Shopping inbox update">
       <Inbox size={24}/>
@@ -46,6 +49,7 @@ export default function ReplyReminder() {
           ? "Check remaining mail" : "Check the latest dealer reply"}</h2>
         <p><strong>{entry.dealer}</strong> · {replyReference(entry)} is out of the ranking.
           {withdrawn ? " The prior price is kept for reference." : " Your saved figures haven’t changed."}</p>
+        {missing && <p>Check the missing attachment in your mailbox. Review the complete offer in the shopping inbox.</p>}
         {portable && contact?.messages.some((mail) => mail.decision === "pending" && mail.fileReview?.recheckingPrice) &&
           <p>Use the original app to check the attachments and review this price again. The offline copy keeps your transcript.</p>}
         {!portable && <Link className="text-btn screen-only" to={"/inbox?plan=" + plan.id + (source ? "&offer=" + source.listingId : "")}>

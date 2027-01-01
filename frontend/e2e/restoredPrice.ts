@@ -355,3 +355,41 @@ export async function restoredPayment(page: Page, offline: boolean, kind: Paymen
   expect(sheet).toContain(clear ? "30,500" : "31,000");
   if (!clear) expect(sheet).not.toMatch(/West|QT-17|30,500/);
 }
+
+export async function missingWorksheet(page: Page, offline: boolean) {
+  const backup = JSON.parse(revisedPrice(10));
+  const thread = backup.plan.shopping.threads[0];
+  const approved = thread.messages[1];
+  approved.body += "\nSee attached for conditions.";
+  thread.messages = [approved];
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).first().click();
+  const panel = page.getByRole("dialog").last();
+  await click(offline ? "My garage" : "Restore a backup");
+  await panel.locator("input[type=file]").setInputFiles({
+    name: "old.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await click("Restore a copy");
+  await expect(panel).toHaveCount(0);
+  if (!offline) {
+    await page.reload();
+    await expect(page.locator(".mail-focus")).toContainText("Check the missing attachment");
+    await expect(page.locator(".mail-focus")).toContainText("No file arrived");
+    await expect(page.getByRole("button", { name: /Review price|Keep current terms|Review follow-up/ })).toHaveCount(0);
+    await expect(page.locator(".mail-comparison")).toContainText("$31,000");
+    await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  }
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /East · \$31,000/ })).toBeVisible();
+  const notice = page.getByRole("region", { name: "Shopping inbox update" });
+  await expect(notice).toContainText("West");
+  await expect(notice).toContainText("missing attachment");
+  if (offline) {
+    const download = page.waitForEvent("download");
+    await click("Save copy");
+    const saved = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    expect(saved.version).toBe(12);
+    expect(saved.plan.shopping.threads[0].messages[0]).toMatchObject({
+      decision: "applied", attachments: 0, body: approved.body,
+    });
+  }
+}

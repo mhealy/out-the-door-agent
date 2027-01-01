@@ -51,6 +51,23 @@ type Props = {
   close: () => void;
 };
 
+function SourceHint({ item }: { item: Incoming }) {
+  if (item.referenceOnly || item.htmlWarning) return <p className="example-note"><span>
+    <strong>{item.referenceOnly ? "For reference only. " : "Check the original. "}</strong>
+    {item.htmlWarning && <MailWarning warning={item.htmlWarning}/>}
+    {item.missingFile ? "This message mentions an attachment. No file arrived. " :
+      !!item.attachments && "Attachments omitted in this inbox. "}
+    {!portable && (item.attachments || item.missingFile) && !item.htmlWarning
+      ? "Use Add reply in the shopping inbox to review the message and files together."
+      : item.referenceOnly ? "Ask for the complete, current terms in writing, then paste that reply."
+        : "Review the original picture before saving."}
+  </span></p>;
+  if (item.origin === "assistant") return <p className="hint">Compare the wording and all conditions with the dealer’s original.</p>;
+  if (item.origin === "email") return <p className="hint">{item.html
+    ? "HTML converted to text. Check all fine print." : "Sender and recipient headers omitted."}</p>;
+  return null;
+}
+
 function Version({ text, label, use, previous, log, waiting }: {
   text: string; label?: string; use?: () => void; previous: string | null; log?: () => void; waiting: boolean;
 }) {
@@ -183,16 +200,7 @@ export default function Inbox({ items, change, plans, save, review, close }: Pro
             {item.mailDate && <p className="hint">Email date · {dateTimeText(item.mailDate)} · Unverified</p>}
             {clues[i].repeated ? <p className="example-note">Same wording as another message. Check the date and dealer before using or removing either copy.</p> :
               clues[i].shared.length > 0 && <p className="example-note">Another message mentions {clues[i].shared.slice(0, 3).join(", ")}. Check which terms are current.</p>}
-            {item.origin === "assistant" ?
-              <p className="hint">Compare the wording and all conditions with the dealer’s original.</p> : item.origin === "email" && (!item.htmlWarning || !!item.attachments) &&
-              <p className="hint">{item.attachments ? "Attachments omitted. Check them separately." :
-                item.html ? "HTML converted to text. Check all fine print." : "Sender and recipient headers omitted."}</p>}
-            {item.htmlWarning && <p className="example-note"><span>
-              <strong>{item.referenceOnly ? "For reference only. " : "Check the original. "}</strong>
-              <MailWarning warning={item.htmlWarning}/>
-              {item.referenceOnly ? "Ask for the complete, current terms in writing, then paste that reply." :
-                "Review the original picture before saving."}
-            </span></p>}
+            <SourceHint item={item}/>
             {item.alternative ? <>
               <p className="example-note">This email contains two versions. {item.referenceOnly ? "Both are on hold." : "Check both against the original before choosing one."}</p>
               {version(item, "plain text")}

@@ -3,6 +3,7 @@ import { vehicleConflict } from "../garage/vehicleConflict";
 import { contactRequest } from "./restrictions";
 import { contactLimit, openSubmission } from "./contactLimits";
 import { affectsThread, noticesFor, retainPriceChecks } from "./priceHolds";
+import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { coverText, versionCandidate, versionsPending } from "./versions";
 import { pendingRestriction, quotedHold, submitted } from "./replyHistory";
@@ -290,7 +291,7 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
   const thread = getThread(plan, id);
   const mail = pending(thread);
   const box = mailbox(plan);
-  if (!mail || mail.id !== source || !mail.attachments || !matchingCar(plan, thread) ||
+  if (!mail || mail.id !== source || !(mail.attachments || missingFile(mail)) || !matchingCar(plan, thread) ||
     versionsPending(mail) || thread.withdrawn || unresolved(thread) || awaiting(thread) ||
     box.mode === "copy" || box.mode === "practice") {
     throw new Error("Check the latest email and any conflicting terms first.");
@@ -307,6 +308,7 @@ export function reviewFiles(plan: Plan, id: string, source: string, input: strin
   }) : undefined;
   const text = parts ? parts.filter(Boolean).join("\n\n") :
     typeof input === "string" && input.trim() ? pastedReply(input).text : "";
+  if (!mail.attachments && !text) throw new Error("Add the missing attachment text before saving.");
   if (controlText.test(text)) throw new Error("Check the attachment text and remove hidden characters.");
   if (!text && !mail.body.trim()) throw new Error("Add the missing quote text or keep the email aside.");
   if ([mail.subject, coverText(mail), text].filter(Boolean).join("\n\n").length > 20_000) {
@@ -373,6 +375,7 @@ export function markAside(plan: Plan, id: string, source: string, checked: strin
   const thread = getThread(plan, id);
   const mail = pending(thread);
   if (!mail || mail.id !== source || mail.fileReview?.recheckingPrice ||
+    (missingFile(mail) && !mail.fileReview?.checkedPages) ||
     checked.some((other) => !otherPrices(plan, thread, mail).some((item) => item.listingId === other))) {
     throw new Error("Check the latest reply first.");
   }
@@ -463,6 +466,7 @@ export function sendBlock(plan: Plan, thread: Thread) {
   if (incoming?.htmlWarning) return "Check the original email for formatting or pictures before replying.";
   if (incoming && versionsPending(incoming)) return "Check both email versions before replying.";
   if (incoming && separatePrices(incoming)) return "Multiple files may contain prices. Get one complete offer.";
+  if (missingApprovedFile(thread)) return "Get a new reply with the missing attachment before writing.";
   if (incoming && filesPending(incoming)) return "Review the attachments before replying.";
   const written = incoming ? [coverText(incoming), incoming.fileReview?.text].join("\n") : car.offer.quote?.source;
   if (vehicleConflict(car, written)) return "Check the car in the dealer’s message before writing.";

@@ -2,6 +2,7 @@ import type { Listing, Plan } from "../garage/model";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { sameDealer } from "../garage/identity";
 import { mentionedReferences, referenceKey, referenceMentions } from "../garage/vehicleReference";
+import { missingApprovedFile } from "./fileHint";
 import { unverifiedHistory } from "./replyHistory";
 import type { IncomingMail, Shopping, Thread } from "./schema";
 
@@ -177,7 +178,7 @@ export function otherConversation(plan: Plan, thread: Thread) {
 export function ownPriceHold(box: Shopping, thread: Thread) {
   const active = thread.messages.find((item) => item.decision !== "ignored");
   return !!thread.withdrawn || thread.messages.some((item) => item.decision === "pending") ||
-    !!(active?.decision === "applied" && unverifiedHistory(active, thread, box.address));
+    !!(active?.decision === "applied" && (unverifiedHistory(active, thread, box.address) || missingApprovedFile(thread)));
 }
 
 export function holdPrice(plan: Plan, id: string) {

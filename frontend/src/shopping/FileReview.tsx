@@ -75,7 +75,9 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
         {list && !original.fileReview.lengths && original.fileReview.text &&
           <MailText label="Earlier combined transcript">{original.fileReview.text}</MailText>}
       </div>}
-      {original.byHand ? <p><strong>No file came with the pasted text.</strong> Choose a saved copy,
+      {!original.attachments ? <p><strong>No file arrived with this email.</strong> Check the complete original
+        in your mailbox. Add the missing file or enter all its terms. If you don’t have it, ask the dealer for a new copy.</p> :
+        original.byHand ? <p><strong>No file came with the pasted text.</strong> Choose a saved copy,
         scan a photo or enter the complete terms. If you need to find a file first, go back and check it later.</p> :
         <p><strong>{original.attachments === 1 ? "One attachment" : original.attachments + " attachments"}.</strong> Check the sender and files before reading them.
         {staged?.length ? " Names are supplied by the sender. Match each file to the original." :
@@ -94,7 +96,7 @@ export default function FileReview({ plan, thread, api, files, original, saveInc
       {staged?.length === 0 && <p role="status">No supported files found. Check this email in your mail app.</p>}
       <p className="hint">Reading a file happens on this device. Saving checks the text together with the original email on the app server.
         File names and originals stay out of your purchase. No message is sent.</p>
-      {!list && !!cover.trim() && !text.trim() && <label className="check-field">
+      {!!original.attachments && !list && !!cover.trim() && !text.trim() && <label className="check-field">
         <input type="checkbox" disabled={working} checked={skip} onChange={(e) => { reset(); setSkip(e.target.checked); }}/>
         <span>{original.byHand ? "No file adds prices or terms to this reply" : "No prices or terms in these attachments"}</span>
       </label>}

@@ -5,6 +5,7 @@ import { dateText, dateTimeText, money } from "../garage/ui";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { leadFor, priceChange, type CashSummary } from "./attention";
 import { decide, type Reading } from "./review";
+import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { pendingRestriction, quotedHold } from "./replyHistory";
@@ -93,6 +94,8 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   const mail = pending(thread);
   if (mail?.htmlWarning) return { focus: "check", action: "Check original email",
     detail: "Formatting or a picture could change the offer. Get a complete price in plain text." };
+  if (missingApprovedFile(thread) || mail && missingFile(mail) && !mail.fileReview) return {
+    focus: "check", action: "Check missing attachment", detail: "This price is on hold. Get the complete written terms." };
   if (quotedHold(thread, box.address)) return { focus: "check", action: "Check quoted text",
     detail: "Terms inside earlier messages could affect this price. Verify the complete offer." };
   if (mail && versionsPending(mail)) return { focus: "check", action: "Check email versions",

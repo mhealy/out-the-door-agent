@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fileSections, separatePrices } from "./fileSections";
+import { missingFile } from "./fileHint";
 import { coverText } from "./versions";
 
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
@@ -117,7 +118,7 @@ export const shoppingSchema = z.object({
       thread.withdrawn || box.phase === "stopped" || !thread.messages.length)) return false;
     if (box.mode === "practice" && !thread.recipient.endsWith(".example")) return false;
     if (thread.messages.some((mail, i, list) => mail.confirmationOf &&
-      (mail.attachments || list[i + 1]?.attachments ||
+      (mail.attachments || mail.fileReview || list[i + 1]?.attachments || list[i + 1]?.fileReview ||
        mail.decision !== "applied" || list[i + 1]?.decision !== "applied" ||
         list[i + 1].id !== mail.confirmationOf || list[i + 1].confirmationOf))) return false;
     if (thread.messages.some((mail) => mail.large || mail.incomplete || mail.ambiguous || (mail.matchedAt
@@ -145,7 +146,9 @@ export const shoppingSchema = z.object({
       if (record.fileReview?.lengths && (!fileSections(record) ||
         record.decision === "applied" && record.fileReview.checkedPages && separatePrices(record))) return false;
       if (record.decision === "applied" && (record.attachments && !record.fileReview || !cover.trim() && !text.trim())) return false;
-      if (record.fileReview && (!record.attachments || !text && !cover.trim() || controlText.test(text))) return false;
+      if (record.fileReview && (!text && !cover.trim() || controlText.test(text))) return false;
+      if (record.fileReview && !record.attachments &&
+        (!missingFile(record) || !text.trim() || !record.fileReview.checkedPages || record.fileReview.lengths)) return false;
       if ([record.subject, cover, text].filter(Boolean).join("\n\n").length > 20_000) return false;
     }
   }

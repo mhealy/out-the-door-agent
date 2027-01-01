@@ -1,3 +1,4 @@
+import { missingFile } from "./fileHint";
 import type { IncomingMail } from "./schema";
 
 // Keep the checked text once. Offsets refer to the ordered MIME attachments,
@@ -50,5 +51,7 @@ export function mayContainSeparatePrices(parts: (string | null)[]) {
   return false;
 }
 
-export const filesPending = (mail: IncomingMail) =>
-  !!mail.attachments && (!mail.fileReview?.checkedPages || separatePrices(mail));
+export function filesPending(mail: IncomingMail) {
+  if (!mail.attachments) return !mail.fileReview?.checkedPages && missingFile(mail);
+  return !mail.fileReview?.checkedPages || separatePrices(mail);
+}

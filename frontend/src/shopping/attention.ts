@@ -7,6 +7,7 @@ import { reconciledCosts, type Check } from "../garage/review";
 import type { Entry } from "../garage/workspace";
 import { checkTiming, decide, evidence, namesStock, replyBody, type Decision, type Reading, type Timing } from "./review";
 import { pendingRestriction, quotedHold, topReply } from "./replyHistory";
+import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { otherConversation, uncheckedMail, type Thread } from "./schema";
@@ -96,6 +97,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (uncheckedMail(box)) return "Check remaining mail";
   if (concerns(box, thread).length) return "Review held mail";
   if (otherConversation(plan, thread)) return "Check stock number";
+  if (missingApprovedFile(thread)) return "Missing attachment";
   if (quotedHold(thread, box.address)) return "Check quoted text";
   if (!pending(thread) && car.needsNewQuote) return "New quote needed";
   if (!pending(thread) && vehicleConflict(car)) return "Check car";
@@ -111,7 +113,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
   if (mail?.htmlWarning) return "Check original email";
   if (mail && versionsPending(mail)) return "Check versions";
   if (mail && separatePrices(mail)) return "Check separate prices";
-  if (mail && filesPending(mail)) return "Check attachments";
+  if (mail && filesPending(mail)) return missingFile(mail) ? "Missing attachment" : "Check attachments";
   if (mail) return "Review reply";
   if (usedMessages(thread) >= 3) return "Message limit reached";
   if (car.draft) return "Draft in garage";
@@ -129,7 +131,7 @@ export function sellerStatus(plan: Plan, thread: Thread, decision?: Decision, su
 export function needsAttention(plan: Plan, thread: Thread, summary?: CashSummary) {
   const timed = summary?.timing.has(thread.listingId) && !thread.closed && !declined(thread);
   return !!unresolved(thread) || !!(!thread.closed && !thread.readOnly && pendingRestriction(plan, thread)) || !!(!thread.withdrawn && matchingCar(plan, thread) &&
-    (otherConversation(plan, thread) || quotedHold(thread, mailbox(plan).address) || (pending(thread) || timed) && !awaiting(thread)));
+    (otherConversation(plan, thread) || missingApprovedFile(thread) || quotedHold(thread, mailbox(plan).address) || (pending(thread) || timed) && !awaiting(thread)));
 }
 
 export type DraftItem = {

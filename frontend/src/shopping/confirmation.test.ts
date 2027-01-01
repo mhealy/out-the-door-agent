@@ -3,7 +3,7 @@ import { backup, readBackup } from "../garage/library";
 import { blankListing, blankPlan } from "../garage/model";
 import { printedQuestion } from "../garage/printedChoice";
 import { pasteMail } from "./email";
-import { shoppingSchema, type Thread } from "./schema";
+import { holdPrice, shoppingSchema, type Thread } from "./schema";
 import { now, suggestedDraft } from "./workflow";
 import { confirmationFor } from "./confirmation";
 
@@ -68,6 +68,8 @@ it("rejects a different reply address, an intervening message, an edited request
     (t: Thread) => { t.messages[1].sender = "other@dealer.example"; },
     (t: Thread) => { t.messages[0].replyTo = "other@dealer.example"; },
     (t: Thread) => { t.messages[1].attachments = 2; },
+    (t: Thread) => { t.messages[1].subject = "Please see attached"; },
+    (t: Thread) => { t.messages[1].fileReview = { text: "Fees extra.", at: now(), checkedPages: true }; },
     (t: Thread) => { t.messages[0].attachments = 1; },
     (t: Thread) => { t.messages[0].alternative = answer + " Plus fees"; },
     (t: Thread) => { t.messages[1].decision = "ignored"; },
@@ -116,11 +118,20 @@ it("a linked saved answer must point to the immediately preceding applied sheet,
   expect(restored.shopping?.mode).toBe("copy");
   expect(restored.shopping?.threads[0].messages[0].confirmationOf).toBe(sheet.id);
   expect(restored.shopping?.threads[0].messages[1].body).toBe(sheet.body);
+  const saved = { ...restored, shopping: shoppingSchema.parse(box) };
+  expect(holdPrice(saved, thread.listingId)).toBe(false);
+  saved.shopping.threads[0].messages[1].subject = "See attached for terms";
+  expect(holdPrice(readBackup(backup(saved)), thread.listingId)).toBe(true);
   for (const part of [sheet, latest]) {
     part.attachments = 1;
     part.fileReview = { at: part.receivedAt, text: "Theft package 900" };
     expect(shoppingSchema.safeParse(box).success).toBe(false);
     part.attachments = 0;
+    const saved = part.subject;
+    part.subject = "See attached.";
+    part.fileReview.checkedPages = true;
+    expect(shoppingSchema.safeParse(box).success).toBe(false);
+    part.subject = saved;
     delete part.fileReview;
   }
   latest.confirmationOf = crypto.randomUUID();

@@ -22,6 +22,7 @@ import { Composer, EarlierDraft } from "./Composer";
 import { leadFor, priceChange, savedPrice, type CashSummary } from "./attention";
 import { readingQuery } from "./useReadings";
 import type { PrivateMailbox, Resolution, Save } from "./connector";
+import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { pendingRestriction, quotedHold } from "./replyHistory";
@@ -242,6 +243,7 @@ export function Conversation(props: Props) {
   const done = practice && sent.length >= 2;
   const last = latest(thread);
   const quoted = quotedHold(thread, box.address);
+  const missing = missingApprovedFile(thread);
   const previous = garageQuote(plan, thread);
   const ready = !mail && (last?.decision === "applied" || !!previous);
   const saved = ready ? savedPrice(thread, props.summary) : undefined;
@@ -321,19 +323,27 @@ export function Conversation(props: Props) {
     {thread.withdrawn ? <div className="mail-focus stack">
         <h3>Offer retired</h3><p>This price is out of the ranking. No more outreach to this seller.</p>
       </div> : !current ? <p className="mail-warning">This listing was edited or archived. These messages stay with the original car. Check My garage before using a price.</p>
-      : quoted ? <section className="mail-focus stack is-held">
+      : missing ? <section className="mail-focus stack is-held">
+        <h3>Check the missing attachment</h3>
+        <p>This earlier price is on hold. Get the complete written terms, then use <b>Add reply</b> to review the full offer.</p>
+        {missing.subject && <b>{missing.subject}</b>}
+        <Original mail={missing}/>
+      </section> : quoted ? <section className="mail-focus stack is-held">
         <h3>Check the quoted text</h3>
         <p>This price is on hold. We couldn’t match all the quoted lines to this conversation.
           The dealer may have added terms inside an earlier message.</p>
         <p>Check the complete email in your mailbox. Add a new reply with the full current offer before comparing.</p>
         {quoted.subject && <b>{quoted.subject}</b>}
         <Original mail={quoted}/>
-        {mail && !mail.fileReview?.recheckingPrice && <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
+        {mail && !missingFile(mail) && !mail.fileReview?.recheckingPrice && <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
       </section> : mail && versionsPending(mail) ? <CheckVersions key={plan.revision} mail={mail}
         plan={plan} thread={thread} save={save} allowed={!!canCheckFiles && !wait} aside={() => show("aside")}/>
       : mail && filesPending(mail) ? <section className="mail-focus stack is-held">
         <span className="mail-eyebrow"><FileText size={16}/>Dealer reply</span>
-        {mail.fileReview && !mail.fileReview.checkedPages ? <>
+        {missingFile(mail) ? <>
+          <h3>Check the missing attachment</h3>
+          <p>This price is on hold. Find the original worksheet or ask the dealer to resend the complete terms.</p>
+        </> : mail.fileReview && !mail.fileReview.checkedPages ? <>
           <h3>Recheck the original</h3>
           <p>An earlier reading may have missed a fee or counted a page twice. Your figures are saved.
             {box.mode === "copy" ? "Use the original browser to check the files and review the price again." :
@@ -350,7 +360,7 @@ export function Conversation(props: Props) {
         <Original mail={mail}/>
         <div className="button-line">
           {fileButton}
-          {!mail.fileReview?.recheckingPrice &&
+          {!missingFile(mail) && !mail.fileReview?.recheckingPrice &&
             <button disabled={wait} className="text-btn" onClick={() => show("aside")}>Keep current terms</button>}
         </div>
       </section> : mail ? result && reading ?

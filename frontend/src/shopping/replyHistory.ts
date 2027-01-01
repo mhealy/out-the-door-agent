@@ -1,5 +1,6 @@
 import type { Plan } from "../garage/model";
 import type { IncomingMail, Thread } from "./schema";
+import { fileEvidence } from "./fileHint";
 import { byline, newestSection, quoteStart, sentDate, versionCandidate } from "./versions";
 
 // A dated reply can be held away from newer prices without granting
@@ -94,7 +95,7 @@ function recordedCopy(body: string, mail: IncomingMail, thread: Thread, buyer?: 
     if (!blocks[i + 1]) break;
     const previous = thread.messages.find((m) => m.id === request.source);
     if (!previous || previous.id === mail.id || previous.sender.toLowerCase() !== thread.recipient.toLowerCase() ||
-      previous.attachments || previous.alternative || previous.matchedAt || previous.htmlWarning ||
+      fileEvidence(previous) || previous.alternative || previous.matchedAt || previous.htmlWarning ||
       previous.receivedAt > request.at || !matches(blocks[i + 1], previous)) return;
     chain.push(previous.id);
     parent = previous.inReplyTo;

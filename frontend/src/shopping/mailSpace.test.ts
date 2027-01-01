@@ -55,6 +55,7 @@ it.each([
   { body: "Your out-the-door quote follows." }, { subject: "Cash quote", body: "Please see below." },
   { subject: "OTD" }, { body: "$40,000" }, { body: "Do not contact us until next week." },
   { alternative: "Please stop emailing me." }, { replyTo: west }, { inReplyTo: "<last@inbox.example>" },
+  { body: "See attached." }, { subject: "PFA." }, { alternative: "The breakdown is in the PDF." },
   { body: "" }, { htmlWarning: "image" as const }, { attachments: 1 }, { ambiguous: true as const },
   { sender: west, replyTo: sender }, { sender: "buyer@inbox.example" },
 ])("keeps held or potentially relevant mail intact after dismissal %#", (patch) => {

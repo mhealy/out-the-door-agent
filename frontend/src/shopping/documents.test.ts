@@ -474,3 +474,53 @@ it("requires separate reviews when a saved record claims the current multi-file 
   mail.decision = "applied";
   expect(() => readBackup(JSON.stringify(edited))).toThrow();
 });
+
+it("requires the absent worksheet mentioned by a saved email, including older approvals and either version", async () => {
+  const line = "Stock AJ543. Cash out the door $32,300.";
+  const only = await fromHTML("<p>" + line + "</p>");
+  const hint = " See attached for the required fees.";
+  const input = await fromHTML("<p>" + line + hint + "</p>");
+  const both = await fromHTML("<p>" + line + "</p><p>" + hint + "</p>", line);
+  for (const mail of [input, { ...only, subject: "See attached." }, both, { ...input, position: { validity: 12, uid: 123 } }]) {
+    expect(mail.attachments).toBe(0);
+    expect(mail.fileKey).toBeUndefined();
+    let plan = capture(base, [mail]).plan;
+    if (mail.alternative) plan = checkVersions(plan, "car", mail.id);
+    let thread = getThread(plan, "car");
+    expect(readingQuery(plan, thread, "2026-12-30").enabled).toBe(false);
+    expect(sendBlock(plan, thread)).toMatch(/attachment/i);
+    expect(() => reviewFiles(plan, "car", mail.id, "")).toThrow();
+    expect(() => reviewFiles(plan, "car", mail.id, ["Terms", ""])).toThrow();
+    expect(() => markAside(plan, "car", mail.id)).toThrow();
+    const original = "Dealer financing is required.";
+    const checked = readBackup(backup(reviewFiles(plan, "car", mail.id, original)));
+    thread = getThread(checked, "car");
+    expect(pending(thread)?.attachments).toBe(0);
+    expect(pending(thread)?.fileReview?.text).toBe(original);
+    expect(readingQuery(checked, thread, "2026-12-30").enabled).toBe(true);
+    expect(evidence(pending(thread)!)).toContain(original);
+    expect(evidence(pending(thread)!)).toContain(line);
+  }
+  const restored = JSON.parse(backup(capture(base, [input]).plan));
+  restored.version = 10;
+  restored.plan.shopping.threads[0].messages[0].decision = "applied";
+  const previous = readBackup(JSON.stringify(restored));
+  expect(holdPrice(previous, "car")).toBe(true);
+  expect(sendBlock(previous, getThread(previous, "car"))).toMatch(/attachment/i);
+  expect(JSON.parse(backup(previous)).version).toBe(12);
+  expect(holdPrice(readBackup(backup(previous)), "car")).toBe(true);
+  const corrected = capture(previous, [only]).plan;
+  expect(readingQuery(corrected, getThread(corrected, "car"), "2026-12-30").enabled).toBe(true);
+});
+
+it("keeps a bare file reference distinct from a real file and an unrelated phrase", async () => {
+  const plain = await fromHTML("<p>Stock AJ543. No strings attached. The hitch is attached to the vehicle.</p>");
+  const plan = capture(base, [plain]).plan;
+  expect(readingQuery(plan, getThread(plan, "car"), "2026-12-30").enabled).toBe(true);
+  expect(() => reviewFiles(plan, "car", plain.id, "extra text")).toThrow();
+  const actual = await importMail(message(transcript, "See attached for terms"), owner);
+  expect(actual.attachments).toBe(1);
+  expect(actual.fileKey).toBeTruthy();
+  const received = capture(base, [actual]).plan;
+  expect(readingQuery(received, getThread(received, "car"), "2026-12-30").enabled).toBe(false);
+});

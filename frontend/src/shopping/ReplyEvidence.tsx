@@ -6,6 +6,7 @@ import { Alert, dateTimeText } from "../garage/ui";
 import type { Save } from "./connector";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
+import { missingFile } from "./fileHint";
 import { fileSections } from "./fileSections";
 import { versionCandidate } from "./versions";
 import { checkEarlier, checkVersions, pendingReplies } from "./workflow";
@@ -27,8 +28,9 @@ export function Original({ mail }: { mail: IncomingMail }) {
         <b>File {index + 1}{!value && " · No terms"}</b>
         {value && <MailText label="Checked file text">{value}</MailText>}
       </div>) : mail.fileReview.text && <MailText label="Checked attachment text">{mail.fileReview.text}</MailText>}
-      <p className="hint">{mail.byHand ? "Checked with original" : mail.attachments + " checked"} · {dateTimeText(mail.fileReview.at)}</p>
-    </> : !!mail.attachments && <p className="hint">{mail.byHand
+      <p className="hint">{!mail.attachments ? "Missing file supplied by you" : mail.byHand ? "Checked with original" : mail.attachments + " checked"} · {dateTimeText(mail.fileReview.at)}</p>
+    </> : missingFile(mail) ? <p className="hint">This email mentions an attachment. No file arrived with it.</p> :
+      !!mail.attachments && <p className="hint">{mail.byHand
       ? "Check the original for files. Pasting only saved the text." : "Attachments to check · " + mail.attachments}</p>}
     {mail.matchedAt && <p className="hint">Filed by you {dateTimeText(mail.matchedAt)}
       {mail.replyTo && " · Original Reply-To " + mail.replyTo}</p>}
@@ -43,12 +45,13 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
   const [checked, confirm] = useState(false);
   const { busy, error, run } = useMailTask();
   const candidate = versionCandidate(mail);
+  const files = !!mail.attachments || missingFile(mail);
   if (mail.htmlWarning) return <section className="mail-focus stack is-held">
     <h3>Check the original email</h3>
     <p>This price is on hold. Check your mailbox, then add a new reply with the complete current terms in plain text.</p>
     <b>{mail.subject || "No subject"} · {mail.sender}</b>
     <Original mail={mail}/>
-    <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
+    {!missingFile(mail) && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
   </section>;
   return <section className="mail-focus stack is-held">
     <h3>Check both versions</h3>
@@ -69,15 +72,15 @@ export function CheckVersions({ plan, thread, mail, save, allowed, aside }: {
         <input type="checkbox" disabled={busy} checked={checked} onChange={(event) => confirm(event.target.checked)}/>
         <span>I checked both versions against the original. The selected text has all current terms from the email.</span>
       </label>
-      <p className="hint">{mail.attachments ? "You’ll check the attachments next." :
+      <p className="hint">{files ? "You’ll check the attachments next." :
         "The app server will check this text and the subject."} No message is sent.</p>
       <button className="btn primary" disabled={busy || !checked} onClick={() => void run(async () => {
         await save(checkVersions(plan, thread.listingId, mail.id));
-      })}>{mail.attachments ? "Confirm email text" : "Check complete text"}</button>
+      })}>{files ? "Confirm email text" : "Check complete text"}</button>
     </> : <p>Verify the terms in the original mailbox. If they disagree, get one complete quote from the dealer.
       Add it as a new reply before relying on a price.</p>}
     {error && <Alert>{error}</Alert>}
-    <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>
+    {!missingFile(mail) && <button disabled={busy} className="text-btn" onClick={aside}>Keep current terms</button>}
   </section>;
 }
 

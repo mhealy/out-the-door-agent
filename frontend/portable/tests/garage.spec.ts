@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { legacyAttachment, mismatchedVehicle, omittedPrice, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
+import { legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -891,5 +891,11 @@ test("a crossed-out email and a missing picture remain reference only offline", 
   await expect(messages.nth(1)).toContainText("picture");
   await expect(dialog).not.toContainText(/dealer\.example|Add \$300/);
   await expect(messages.getByRole("button", { name: /Review|Keep|Log/ })).toHaveCount(0);
+  await verify();
+});
+
+test("an older approval cannot revive a price from a missing worksheet offline", async ({ page }) => {
+  const verify = await openFile(page);
+  await missingWorksheet(page, true);
   await verify();
 });

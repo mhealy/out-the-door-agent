@@ -133,3 +133,29 @@ it("keeps lost presentation separate from either version of a local message", as
     expect(JSON.stringify(item)).not.toMatch(/\$900|private|cid:|<img|<svg/);
   }
 });
+
+it("keeps a cover note out of local review when a dealer attachment is skipped or missing", async () => {
+  const body = "Content-Type: text/plain\r\n\r\n" + quote;
+  const mixed = ["Content-type: multipart/mixed; boundary=sep", "", "--sep", body, "--sep",
+    "Content-type: text/plain", "Content-Disposition: attachment; filename=dealer.txt", "", "Add $450", "--sep--"].join("\r\n");
+  for (const raw of [mixed, "Subject: See attached.\r\n" + body, body + " See attached for details."]) {
+    const [staged] = await inboxFiles([file(raw)]);
+    expect(staged.referenceOnly).toBe(true);
+    expect(staged.text).toContain(quote);
+    expect(staged.text).not.toContain("$450");
+  }
+  const [clean] = await inboxFiles([file(body + " No strings attached.")]);
+  expect(clean.referenceOnly).toBeFalsy();
+});
+
+it("keeps missing-file warnings visible when a cover is pasted, supplied by an assistant or staged again", () => {
+  const body = quote + " See attached for mandatory charges.";
+  const packet = inboxPacket(JSON.stringify({ format: "out-the-door-inbox", version: 1,
+    messages: [body, quote + " The hitch is attached to the frame."] }));
+  const pending = mergeInbox([], [pastedReply(body), ...packet]);
+  for (const item of pending.slice(0, 2)) {
+    expect(item).toMatchObject({ missingFile: true, referenceOnly: true, text: body });
+    expect(mergeInbox([], [item])).toEqual([item]);
+  }
+  expect(pending[2].referenceOnly).toBeFalsy();
+});

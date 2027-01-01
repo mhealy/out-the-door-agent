@@ -238,6 +238,11 @@ it("separates only a nested sequence with the recorded earlier reply and matchin
   expect(topReply(reply, next)).toEqual({ text: current, own: true });
   expect(unverifiedHistory(reply, next, buyer)).toBe(false);
   expect(unverifiedHistory(reply, { ...next, messages: [reply] }, buyer)).toBe(true);
+  for (const update of [{ subject: "See attached" },
+    { fileReview: { checkedPages: true as const, at: mail.receivedAt, text: "Add $750." } }]) {
+    const withFile = { ...next, messages: [reply, { ...mail, ...update }] };
+    expect(unverifiedHistory(reply, withFile, buyer)).toBe(true);
+  }
   expect(unverifiedHistory(reply, { ...next, outgoing: [before, follow] }, buyer)).toBe(true);
   expect(unverifiedHistory(reply, { ...next, outgoing: [{ ...follow, source: null }, before] }, buyer)).toBe(true);
   for (const body of [reply.body.replace("30,500", "30,501"), reply.body.replace(mail.sender, "finance@other.example"),

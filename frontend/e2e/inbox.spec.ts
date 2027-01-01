@@ -347,3 +347,25 @@ test("local mail keeps withdrawn prices and picture terms out of every review pa
   await expectAccessible(page);
   expect(outside).toEqual([]);
 });
+
+test("a local cover with an omitted or missing worksheet stays available for reference", async ({ page }) => {
+  await page.goto("/");
+  await b(page, "Inbox").click();
+  await choose(page, "incomplete.eml", "Subject: See attached.\r\nContent-type: text/plain\r\n\r\n" + first);
+  await expect(d(page)).toContainText("No file arrived");
+  const raw = ["Content-type: multipart/mixed; boundary=sep", "", "--sep", "Content-Type: text/plain", "", first, "--sep",
+    "Content-type: text/plain", "Content-Disposition: attachment; filename=terms.txt", "", "Private $450", "--sep--"].join("\r\n");
+  await choose(page, "omitted.eml", raw);
+  await expect(d(page)).toContainText("Attachments omitted");
+  await expect(d(page)).not.toContainText(/terms\.txt|Private \$450/);
+  await b(page, "Paste reply").click();
+  await f(page, "Dealer reply").fill(first + " See attached for conditions.");
+  await b(page, "Add to inbox").click();
+  await expect(d(page)).toContainText("3 messages");
+  await choose(page, "assistant.json", payload([first + " The worksheet is attached."]));
+  await expect(d(page)).toContainText("4 messages");
+  await expect(d(page).getByRole("article").filter({ hasText: "No file arrived" })).toHaveCount(3);
+  await expect(d(page).getByRole("button", { name: /Review|Keep|Log/ })).toHaveCount(0);
+  await expect(d(page)).toContainText("29,500");
+  await expectAccessible(page);
+});

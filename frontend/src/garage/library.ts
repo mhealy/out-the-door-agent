@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { z } from "zod";
 import { holdPrice } from "../shopping/schema";
+import { missingFile } from "../shopping/fileHint";
 import { needsCurrentReader } from "../shopping/replyHistory";
 
 import {
@@ -150,8 +151,8 @@ export function backup(original: Plan) {
   const checks = plan.shopping?.checkIssue || plan.shopping?.cleared || plan.contactLimits || plan.outreach || items.some((item) => item.noOutreach) ||
     plan.shopping?.threads.some((t) => t.readOnly || t.garageCount) || plan.scenarios.some((s) => s.priceFrom) ||
     items.some((row) => row.needsNewQuote || row.dealerOption?.needsNewQuote) ||
-    plan.shopping?.held.some(({ message }) => message.incomplete || message.priceChecks?.length || message.contactPause) ||
-    plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length || m.contactPause || m.fileReview));
+    plan.shopping?.held.some(({ message }) => message.incomplete || message.priceChecks?.length || message.contactPause || missingFile(message)) ||
+    plan.shopping?.threads.some((t) => t.messages.some((m) => m.priceChecks?.length || m.contactPause || m.fileReview || missingFile(m)));
   const version: typeof backupVersions[number] = checks ? 12 : protectedMail ? 11 : plan.shopping ? 10 : items.some((item) => item.inventory) ? 9 :
     twoPrices ? 8 : items.some((item) => item.replies?.length) ? 7 : items.some((item) => item.checkLatest) ? 6 :
     items.some((item) => item.draft?.match || item.history.some((row) => row.filedEarlier)) ? 5 : responses ? 4 :

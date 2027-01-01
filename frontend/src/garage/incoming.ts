@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mentionsFile } from "../shopping/fileHint";
 
 // Inbox messages carry evidence only. A file can never set a purchase ID,
 // supply figures, mark a quote reviewed or ask the app to take an action.
@@ -13,6 +14,7 @@ export type Incoming = {
   html?: boolean;
   htmlWarning?: "image" | "struck" | "both";
   referenceOnly?: boolean;
+  missingFile?: boolean;
   attachments?: number;
 };
 
@@ -60,7 +62,9 @@ export function mergeInbox(previous: Incoming[], added: Incoming[]) {
     // A template might be used by several dealers. Only an already staged
     // occurrence (e.g. a repeated undo) has an identity we can trust here.
     if (result.some((existing) => existing.id === item.id)) continue;
-    result.push(item);
+    // The local tray cannot review files alongside a pasted cover.
+    result.push(item.origin !== "email" && mentionsFile(item.text)
+      ? { ...item, missingFile: true, referenceOnly: true } : item);
     if (result.length > inboxLimit) throw new Error("The inbox holds 8 messages. Review or remove some before adding more.");
   }
   return result;

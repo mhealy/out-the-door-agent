@@ -1,5 +1,6 @@
 import { Parser } from "htmlparser2";
 import PostalMime from "postal-mime";
+import { missingFile as referencesMissingFile } from "../shopping/fileHint";
 import type { Incoming } from "./incoming";
 
 const block = new Set(["p", "br", "div", "section", "header", "footer", "li", "table", "tr", "hr", "blockquote",
@@ -93,12 +94,15 @@ export async function readEmail(data: ArrayBuffer) {
   const { email, text, html, htmlWarning, referenceOnly } = await decodeMail(data);
   const subject = email.subject ? email.subject.trim() + "\n\n" : "";
   const timestamp = email.date ? Date.parse(email.date) : NaN;
+  const attachments = email.attachments.length;
+  const missingFile = referencesMissingFile({ attachments, subject, body: text ?? "", alternative: html });
   return {
     // Keep the unverified Date header in this tab only, separate from
     // evidence and quote terms. It never controls which price wins.
     mailDate: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined,
     text: subject + (text || html),
     alternative: text && html && text.replace(/\s+/g, " ") !== html.replace(/\s+/g, " ") ? subject + html : undefined,
-    html: !!email.html, htmlWarning, referenceOnly, attachments: email.attachments.length,
+    html: !!email.html, htmlWarning, attachments, missingFile,
+    referenceOnly: referenceOnly || !!attachments || missingFile,
   };
 }

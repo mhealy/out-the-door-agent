@@ -79,6 +79,10 @@ A printed total may include only some costs. Confirm what it covers before using
 
 Pasting a reply copies only the text. If the dealer mentions an attachment, **Files to check** starts at one. Choose the actual count, up to 12, even if the email says only “Here you go.” Save the reply and choose **Review attachments** to select a local PDF, scan a photo or transcribe each file. If the original has no extra terms, confirm that after checking it. If you’re still looking for a file, go back. The price and any follow-up stay on hold.
 
+**Check the missing attachment** means the saved email mentions a file but none came through. Check your mailbox. Choose **Review attachments** and supply the complete file or enter all its terms. The app keeps that text with the original email and records that you supplied it. If a file is missing from an older approved price, add the complete current offer as a new reply. A complete original is still needed if a note in the subject or either version of the email mentions an attachment.
+
+In the one-off **My Garage → Inbox** tray, a cover message stays available for reference. Use the shopping inbox to check it together with the files, or ask for a complete written quote in one message.
+
 **Review attachments** appears on a matched reply, even if the only attachment is a logo. Check who sent it and look at the original before opening any files. The offer stays on hold.
 
 1. Choose **Read attachment** for a PDF or text file, or **Scan attachment** for a JPEG, PNG or WebP photo. Reading and text recognition run on this device only when you choose a file. For a scanned PDF you can request an extra scan. Check any other formats in the original mailbox.

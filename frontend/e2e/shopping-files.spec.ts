@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { searchableSheet, worksheetPdf } from "./documentProof";
-import { legacyAttachment } from "./restoredPrice";
+import { legacyAttachment, missingWorksheet } from "./restoredPrice";
 import { expectAccessible, photographedQuote } from "./inspection";
 
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -890,4 +890,49 @@ for (const charge of [false, true]) test("a separate " + (charge ? "bare package
     await expect(panel).toContainText("$32,400");
     await expect(panel).toContainText("Towing capacity");
   }
+});
+
+test("a worksheet missing from a saved email needs the full file before this price can be used", async ({ page }) => {
+  await start(page);
+  const posted: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") posted.push(r.postData() ?? ""); });
+  const body = "See attached for conditions.\n" + cash;
+  await click(page, "Add reply");
+  await dialog(page).locator("input[type=file]").setInputFiles({
+    name: "offer.eml", mimeType: "message/rfc822",
+    buffer: Buffer.from(["From: sales@dealer.example", "To: buyer@inbox.example", "Subject: Price for AJ543",
+      "Content-Type: text/plain", "", body].join("\r\n")),
+  });
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("Check the missing attachment");
+  await page.reload();
+  await expect(focus).toContainText("No file arrived");
+  await expect(focus).not.toContainText(/Attachments to check|Ready for your review/);
+  await expect(focus.getByRole("button", { name: /Review price|Review follow-up|Keep current terms/ })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  expect(posted.join(" ")).not.toContain("$32,400");
+  await click(page, "Review attachments");
+  await expect(dialog(page)).toContainText("No file arrived");
+  await expect(dialog(page)).not.toContainText(/No prices or terms|No file adds|One attachment|0 attachments/);
+  await expectAccessible(page);
+  const save = dialog(page).getByRole("button", { name: "Save checked text" });
+  await expect(save).toBeDisabled();
+  const note = "This price requires dealer financing. A $900 package is mandatory.";
+  await dialog(page).getByRole("textbox", { name: "Attachment text" }).fill(note);
+  await expect(save).toBeDisabled();
+  await dialog(page).getByRole("checkbox", { name: /I checked every attachment/ }).check();
+  await save.click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(() => posted.some((entry) => entry.includes("See attached") && entry.includes(note))).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Recheck attachments" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+  await click(page, "Recheck attachments");
+  await expect(dialog(page).getByRole("textbox", { name: "Attachment text" })).toHaveValue(note);
+});
+
+test("an older approval cannot revive a price from a missing worksheet", async ({ page }) => {
+  await page.goto("/inbox");
+  await missingWorksheet(page, false);
 });

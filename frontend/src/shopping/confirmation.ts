@@ -1,3 +1,4 @@
+import { fileEvidence } from "./fileHint";
 import { printedQuestion } from "../garage/printedChoice";
 import { money } from "../garage/ui";
 import { topReply } from "./replyHistory";
@@ -44,7 +45,7 @@ export function confirmationFor(thread: Thread, zip: string, section = false): C
     // Mail dates are often only accurate to the second. An earlier
     // timestamp rules out the link, a later date never proves it.
     reply.date && reply.date.slice(0, 19) < sent.at.slice(0, 19) ||
-    [reply, sheet].some((m) => m.attachments || m.alternative || m.htmlWarning || m.matchedAt ||
+    [reply, sheet].some((m) => fileEvidence(m) || m.alternative || m.htmlWarning || m.matchedAt ||
       !sameAddress(m.sender, thread.recipient) || m.replyTo && !sameAddress(m.replyTo, thread.recipient))) return;
 
   if (sent.status === "recorded") {

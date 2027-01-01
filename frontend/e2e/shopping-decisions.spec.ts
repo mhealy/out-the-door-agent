@@ -796,6 +796,7 @@ for (const [description, source] of [
   ["matching mileage", "Odometer 30,000 miles"],
   ["a dealer identifier", "Dealer ID: 30000"],
   ["a wrapped option code", "Port option code\n30000"],
+  ["a wrapped recording of the odometer", "Odometer reading:\n30000"],
 ]) test(description + " cannot stand in for a missing selling price during correction", async ({ page }) => {
   await start(page);
   await add(page, "Valley", "2024 Alder Cove", "AJ543");
@@ -812,6 +813,24 @@ for (const [description, source] of [
   await expect(sheet).toContainText(source);
 });
 
+test("a VIN fragment cannot support a missing fee while correcting a quote", async ({ page }) => {
+  await start(page);
+  await add(page, "Valley", "2024 Alder Cove", "AJ543");
+  const code = "VIN number:\n350";
+  await paste(page, printedCash.replace("Doc fee $350", code).replace("Grand total", "Out the door"));
+  await click(page, "Correct figures");
+  const sheet = dialog(page);
+  await expect(sheet.getByLabel("Item 3 name")).toHaveCount(0);
+  await click(page, "Add line item");
+  await sheet.getByLabel("Item 3 name").fill("Doc fee");
+  await sheet.getByLabel("Item 3 type").selectOption("dealer");
+  await sheet.getByLabel("Item 3 amount").fill("350");
+  await click(page, "Check my figures");
+  await expect(sheet).toContainText("Doc fee of $350.00");
+  await expect(sheet).toContainText(code);
+  await expect(sheet.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$32,400");
+});
 
 test("an unfamiliar product keeps its exact price without assuming it is required", async ({ page }) => {
   await start(page);

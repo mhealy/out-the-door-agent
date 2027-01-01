@@ -396,22 +396,27 @@ export async function restoredPayment(page: Page, offline: boolean, kind: Paymen
     included: "Your trade-in credit is included in this total.",
     gross: "The price is before any trade-in credit.",
   }[kind];
-  await restoredCondition(page, offline, text, kind === "gross", kind === "unspecified");
+  await restoredCondition(page, offline, text, kind === "gross", kind === "unspecified"
+    ? (source) => source.replace(/\.$/, "") + "\n• " + text
+    : (source) => source + "\n" + text);
 }
 
 export async function restoredSale(page: Page, offline: boolean, sold: boolean) {
   const text = sold ? "It sold this morning." : "The other one sold. It hasn’t sold.";
-  await restoredCondition(page, offline, text, !sold);
+  await restoredCondition(page, offline, text, !sold, (source) => source + "\n" + text);
 }
 
-async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, bullet = false) {
+export async function restoredRecord(page: Page, offline: boolean, hasFee: boolean) {
+  const code = "VIN number:\n225";
+  await restoredCondition(page, offline, code, hasFee, (source) =>
+    source.replace("Doc fee $225", hasFee ? code + "\nDoc fee $225" : code));
+}
+
+async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, edit: (body: string) => string) {
   const backup = JSON.parse(revisedPrice(10));
   const west = backup.plan.listings[0].offer.quote;
   const thread = backup.plan.shopping.threads[0];
-  west.source = bullet
-    ? west.source.replace(/\.$/, "") + "\n• " + text
-    : west.source + "\n" + text;
-  thread.messages = [{ ...thread.messages[1], body: west.source }];
+  thread.messages = [{ ...thread.messages[1], body: edit(west.source) }];
   west.source = approvedText(thread.messages[0]);
   const modal = page.getByRole("dialog").last();
   await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();

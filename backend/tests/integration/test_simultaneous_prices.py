@@ -245,90 +245,94 @@ def test_unknown_price_day_is_provisional_and_an_expired_alternative_never_trans
     assert row.lender_comparison.dealer_valid_through == date(2026, 12, 20)
 
 
-@pytest.mark.parametrize(
-    ("conflict", "control"),
-    [
-        (
-            "The manager is still reviewing these numbers.",
-            "The manager has approved these numbers.",
-        ),
-        (
-            "The sales desk is reviewing our price.",
-            "The service desk is reviewing your appointment.",
-        ),
-        (
-            "These figures await manager approval.",
-            "These figures have manager approval.",
-        ),
-        (
-            "The desk has not signed off on this price.",
-            "The desk signed off on this price.",
-        ),
-        (
-            "We haven't signed off on these numbers yet.",
-            "We haven't signed off on your service appointment.",
-        ),
-        (
-            "The figures above are no longer valid.",
-            "The figures above are still valid.",
-        ),
-        ("This worksheet is no longer good.", "This worksheet is still good."),
-        ("We rescinded the offer.", "We have not rescinded this offer."),
-        (
-            "The quote below has been retracted.",
-            "The quote below hasn't been retracted.",
-        ),
-        ("We withdrew that price.", "We never withdrew that price."),
-        (
-            "The vehicle is now reserved for someone else.",
-            "The vehicle is now reserved for you.",
-        ),
-        (
-            "Stock P812 is currently on hold for another buyer.",
-            "Stock P812 isn't on hold for another buyer.",
-        ),
-        (
-            "Sold P812 this morning. We have another in blue.",
-            "We haven't sold P812. It is available.",
-        ),
-        ("Just sold stock P812.", "The last demo sold. P812 is still here."),
-        (
-            "We put this car under contract with another customer.",
-            "We put this car on display for another customer.",
-        ),
-        (
-            "The vehicle is under contract to another buyer.",
-            "The vehicle is not under contract to another buyer.",
-        ),
-        (
-            "Someone else placed a deposit on P812.",
-            "We won't ask for a deposit on P812.",
-        ),
-        (
-            "Another buyer put a deposit on this vehicle.",
-            "Another buyer asked about a deposit on this vehicle.",
-        ),
-        (
-            "Another customer left a deposit for the car.",
-            "Another customer left a deposit for a different car.",
-        ),
-        (
-            "P812 just got picked up by another buyer.",
-            "P812 just got picked up by our detailer.",
-        ),
-        (
-            "The car was picked up by someone else.",
-            "The car was picked up by our service department.",
-        ),
-        ("This car is already spoken for.", "This car is sold with a spare."),
-        ("The vehicle has been spoken for.", "The vehicle is not spoken for."),
-        ("The car was sold with a spare.", "The car is sold with a spare tire."),
-        (
-            "The car is sold with a spare to someone else.",
-            "This vehicle is sold with a spare key.",
-        ),
-    ],
-)
+# Withdrawing one loan need not change the other price. A sale or a
+# deposit from someone else concerns the car that both prices rely on.
+_ONE_PRICE = [
+    (
+        "The manager is still reviewing these numbers.",
+        "The manager has approved these numbers.",
+    ),
+    (
+        "The sales desk is reviewing our price.",
+        "The service desk is reviewing your appointment.",
+    ),
+    (
+        "These figures await manager approval.",
+        "These figures have manager approval.",
+    ),
+    (
+        "The desk has not signed off on this price.",
+        "The desk signed off on this price.",
+    ),
+    (
+        "We haven't signed off on these numbers yet.",
+        "We haven't signed off on your service appointment.",
+    ),
+    (
+        "The figures above are no longer valid.",
+        "The figures above are still valid.",
+    ),
+    ("This worksheet is no longer good.", "This worksheet is still good."),
+    ("We rescinded the offer.", "We have not rescinded this offer."),
+    (
+        "The quote below has been retracted.",
+        "The quote below hasn't been retracted.",
+    ),
+    ("We withdrew that price.", "We never withdrew that price."),
+]
+_SHARED_CAR = [
+    (
+        "The vehicle is now reserved for someone else.",
+        "The vehicle is now reserved for you.",
+    ),
+    (
+        "Stock P812 is currently on hold for another buyer.",
+        "Stock P812 isn't on hold for another buyer.",
+    ),
+    (
+        "Sold P812 this morning. We have another in blue.",
+        "We haven't sold P812. It is available.",
+    ),
+    ("Just sold stock P812.", "The last demo sold. P812 is still here."),
+    (
+        "We put this car under contract with another customer.",
+        "We put this car on display for another customer.",
+    ),
+    (
+        "The vehicle is under contract to another buyer.",
+        "The vehicle is not under contract to another buyer.",
+    ),
+    (
+        "Someone else placed a deposit on P812.",
+        "We won't ask for a deposit on P812.",
+    ),
+    (
+        "Another buyer put a deposit on this vehicle.",
+        "Another buyer asked about a deposit on this vehicle.",
+    ),
+    (
+        "Another customer left a deposit for the car.",
+        "Another customer left a deposit for a different car.",
+    ),
+    (
+        "P812 just got picked up by another buyer.",
+        "P812 just got picked up by our detailer.",
+    ),
+    (
+        "The car was picked up by someone else.",
+        "The car was picked up by our service department.",
+    ),
+    ("This car is already spoken for.", "This car is sold with a spare."),
+    ("The vehicle has been spoken for.", "The vehicle is not spoken for."),
+    ("The car was sold with a spare.", "The car is sold with a spare tire."),
+    (
+        "The car is sold with a spare to someone else.",
+        "This vehicle is sold with a spare key.",
+    ),
+]
+
+
+@pytest.mark.parametrize(("conflict", "control"), _ONE_PRICE + _SHARED_CAR)
 @pytest.mark.parametrize("field", ["quote", "dealer_option"])
 def test_unapproved_figures_and_transfers_hold_either_price_after_review(
     conflict, control, field
@@ -341,7 +345,12 @@ def test_unapproved_figures_and_transfers_hold_either_price_after_review(
         report = compare(recovered, today=TODAY)
         row = report.results[0]
         choices = row.lender_comparison
-        if field == "quote" and held:
+        if held and (field == "quote" or (conflict, control) in _SHARED_CAR):
+            if field == "dealer_option":
+                assert any(
+                    i.code == "unconfirmed" and i.topic == "linked_price"
+                    for i in row.issues
+                )
             assert not report.best_ids and report.savings is None
             assert row.rank is row.budget_remaining is row.finance_price is None
             assert not row.finance_review

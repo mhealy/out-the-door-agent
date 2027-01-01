@@ -34,6 +34,7 @@ from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_groups import check_summaries, overlapping_charges
+from app.services.quote_pair import linked_conflict
 from app.services.quote_prompts import deposit_request, payment_pitch
 from app.services.quote_terms import FinePrint
 from app.services.quote_text import Occurrence, OtherTotal, SourceFacts, scan_source
@@ -436,6 +437,7 @@ def _check(
     *,
     require_source: bool,
     registration_state: str | None,
+    linked: Issue | None = None,
 ) -> CheckedOffer:
     quote = offer.quote
     if not quote:
@@ -713,9 +715,14 @@ def _check(
 
     # No hybrid figures or list of hypothetical omissions when the source
     # cannot be interpreted as a single USD quote in the first place.
-    separate = any(alert.code in {"currency", "history"} for alert in findings.scope)
+    separate = linked is not None or any(
+        alert.code in {"currency", "history"} for alert in findings.scope
+    )
     if separate:
         issues = list(findings.scope)
+        if linked:
+            # Cite the financing message only on its own side of the pair.
+            issues.insert(0, linked.model_copy(update={"excerpts": []}))
         evidence = {}
     # Equity or debt can already be in either price. Establish the gross
     # basis before comparing a sum or asking about a difference.
@@ -911,12 +918,14 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
     ] = []
     for item in request.offers:
         source = scan_source(item.quote.source) if item.quote else None
+        linked = linked_conflict(item)
         rows.append(
             _check(
                 item,
                 request.budget,
                 today,
                 source,
+                linked=linked,
                 require_source=request.require_source,
                 registration_state=request.registration_state,
             )
@@ -939,6 +948,16 @@ def compare(request: CompareRequest, *, today: date) -> Comparison:
                 require_source=request.require_source,
                 registration_state=request.registration_state,
             )
+            if linked:
+                dealer.issues = [
+                    linked,
+                    *(
+                        issue
+                        for issue in dealer.issues
+                        if issue.code != linked.code
+                        or issue.excerpts != linked.excerpts
+                    ),
+                ]
             options.append((item, rows[-1], dealer, source, second))
             vins |= second.identity.vins
         # Unlike a stock number or a VIN suffix, a full VIN identifies a

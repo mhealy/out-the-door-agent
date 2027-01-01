@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
+import { loanExamples, restoredPair } from "../../e2e/pairedPrice";
 import { savedInline } from "../../e2e/inlineEvidence";
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
@@ -890,6 +891,12 @@ test("UTC midnight changes the winner in a restored garage with no connection", 
     await at(before.getTime() + 190_000);
     await page.clock.fastForward(190_000);
   });
+  await verify();
+});
+
+for (const kind of loanExamples) test("restored linked prices · " + kind, async ({ page }) => {
+  const verify = await openFile(page);
+  await restoredPair(page, true, kind);
   await verify();
 });
 

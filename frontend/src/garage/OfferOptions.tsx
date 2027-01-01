@@ -43,11 +43,16 @@ export function OfferOptions({ entry, plan, pending, close, retire, resume }: {
   const prices = entry.check.lender_comparison;
   const blocked = pending || entry.checkLatest;
   const current = option && prices;
+  const warning = prices?.dealer_issues.find(({ topic }) => topic === "linked_price");
+  const dealerIssues = prices?.dealer_issues.filter(({ topic }) => topic !== "linked_price");
   return <section className="stack paired-prices screen-only" aria-label="Lender prices">
     {current ? <>
-      <h3>Two prices, one car</h3>
-      <PaymentAmounts entry={entry}/>
-      {blocked ? <p className="example-note">Check recent replies before using the two prices.</p>
+      <h3>{warning ? "Both prices on hold" : "Two prices, one car"}</h3>
+      {warning ? <div className="stack">
+        <p className="hint">From the dealer financing message</p>
+        {warning.excerpts?.map((line) => <blockquote key={line} className="quote-text">{line}</blockquote>)}
+      </div> : <PaymentAmounts entry={entry}/>}
+      {warning ? null : blocked ? <p className="example-note">Check recent replies before using the two prices.</p>
         : prices.reason ? <p className="example-note">{blockingReason[prices.reason]}</p> : <>
           <p>{optionCaution(entry)} Use these totals for estimates only.</p>
           <div><Link className="btn tinted" to={pairLink(plan.id, option.id)} onClick={close}>
@@ -61,12 +66,12 @@ export function OfferOptions({ entry, plan, pending, close, retire, resume }: {
           <p className="hint">Dealer financing recorded {dateTimeText(option.at)}
             {prices.dealer_valid_through && " · Valid through " + dateText(prices.dealer_valid_through)}</p>
           <QuoteFigures quote={option.quote}/>
-          {!!prices.dealer_issues.length && <ul className="bullet-list">
-            {prices.dealer_issues.map((issue, i) => <li key={i}>{issue.detail}</li>)}
+          {!!dealerIssues?.length && <ul className="bullet-list">
+            {dealerIssues.map((issue, i) => <li key={i}>{issue.detail}</li>)}
           </ul>}
         </div>
       </details>
-      <p className="hint">Only the {money(entry.offer.quote?.claimed_otd)} quote can enter cash comparisons, after its own checks.</p>
+      {!warning && <p className="hint">Only the {money(entry.offer.quote?.claimed_otd)} quote can enter cash comparisons, after its own checks.</p>}
     </> : <>
       <h3>Loan comparison paused</h3>
       <p>The quote or vehicle changed. This earlier price stays out of calculations.</p>

@@ -62,6 +62,7 @@ export function sortedEntries(entries: Entry[]) {
 }
 
 export function primaryAction(issues: Check["issues"]) {
+  if (issues[0]?.topic === "linked_price") return "Check both messages";
   const actions: Record<string, string> = {
     quote: "Request a written quote",
     currency: "Request a US dollar quote",

@@ -140,6 +140,14 @@ def lender_comparison(
         reason: LenderBlock | None = "duplicate"
     elif references.multiple:
         reason = "identity"
+    elif (
+        second.fine_print.partial_total
+        and not second.fine_print.estimate_only
+        and any(i.topic == "linked_price" for i in outside.issues)
+    ):
+        # "That price still stands with your bank. Plus tax." pauses both.
+        # Keep the specific reason to ask for a complete price.
+        reason = "costs"
     else:
         reason = _reason(offer.quote, first, outside, dealer=False) or _reason(
             offer.dealer_option, second, dealer, dealer=True, rate=rate

@@ -29,6 +29,7 @@ function OfferRow({ entry }: { entry: Entry }) {
   const price = firstPrice(offer);
   const total = offer.quote?.claimed_otd;
   const alternative = activeOption(entry);
+  const sharedHold = check.issues.some(({ topic }) => topic === "linked_price");
   const needsTotal = !total && !!price.amount;
   const unconfirmed = total && (check.status !== "ready" || pending);
   const details = [[entry.vehicle.replace(plan.name + " ", ""), entry.color].filter(Boolean).join(" · "), entry.miles_away !== null ? `${entry.miles_away} mi` : ""]
@@ -55,7 +56,8 @@ function OfferRow({ entry }: { entry: Entry }) {
         {money(price.amount)}
       </span>
       <span className={`otd-price${best ? " leader" : ""}`}>
-        {needsTotal ? <span className="missing-total">Needs total</span> : <>
+        {sharedHold ? <span className="missing-total">Both prices on hold</span> :
+          needsTotal ? <span className="missing-total">Needs total</span> : <>
           {alternative ? <span className="price-label">My lender </span> :
             unconfirmed && !sample && <span className="price-label">Dealer stated </span>}
           <span className="sr-only">Out-the-door price </span>

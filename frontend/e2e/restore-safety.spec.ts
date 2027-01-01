@@ -1,4 +1,5 @@
 import { test } from "@playwright/test";
+import { loanExamples, restoredPair } from "./pairedPrice";
 import { mismatchedVehicle, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoreStopped } from "./restoredPrice";
 
 for (const version of [10, 11]) test("omitted v" + version + " revision requires fresh terms across two restores", async ({ page }) => {
@@ -40,6 +41,11 @@ for (const kind of ["same", "different", "omit", "unavailable"] as const)
 test("a restored review with a later date cannot revive expired figures", async ({ page }) => {
   await page.goto("/");
   await restoredExpiration(page, false);
+});
+
+for (const kind of loanExamples) test("restored linked prices · " + kind, async ({ page }) => {
+  await page.goto("/");
+  await restoredPair(page, false, kind);
 });
 
 for (const kind of priceExamples) test("restored price evidence · " + kind, async ({ page }) => {

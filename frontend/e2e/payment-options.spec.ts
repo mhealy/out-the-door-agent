@@ -190,9 +190,12 @@ test("a deposit or a duplicate blocks transfer and cannot take the independently
   await expect(link(page)).toHaveCount(0);
 });
 
-test("a revised offer in a second tab invalidates the link, the active results and the old saved loan", async ({ page, context }) => {
+for (const oldBankPrice of [true, false]) test(
+  "a revised offer in a second tab invalidates the link, the active results and the old saved loan · " +
+    (oldBankPrice ? "conflicting bank reference" : "independent price"),
+  async ({ page, context }) => {
   await first(page);
-  await pair(page);
+  await pair(page, oldBankPrice ? pineAlternative : pineAlternative.split(" Original")[0]);
   await estimate(page);
   await b(page, "Save both options").click();
   await expect(page.getByText("Both options saved")).toBeVisible();
@@ -223,6 +226,22 @@ test("a revised offer in a second tab invalidates the link, the active results a
   await expect(d(other)).toContainText("27,554");
   await confirm(other).check();
   await b(other, "Link these prices").click();
+  if (oldBankPrice) {
+    // The second message reaffirms $27,966, not the revised $28,066.
+    // A new checkbox cannot reconcile two different bank amounts.
+    await expect(pine(other)).toContainText("Both prices on hold");
+    await expect(link(other)).toHaveCount(0);
+    await pine(other).click();
+    const panel = d(other).getByRole("region", { name: "Lender prices" });
+    await expect(panel.getByText("Original $27,966 still stands with your bank.", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("link", { name: "Compare both prices" })).toHaveCount(0);
+    await b(other, "Close").click();
+    await page.goto(url);
+    await expect(page.locator("main")).toContainText("These two prices are no longer linked");
+    await expect(table(page)).toHaveCount(0);
+    await other.close();
+    return;
+  }
   await expect(link(other)).toBeVisible();
   await link(other).click();
   await expect(f(other, "My APR (%)")).toBeEmpty();

@@ -130,6 +130,14 @@ next action too, particularly opening the quote reader.
   the latest purchase and its report take effect together. A vehicle,
   dealer or written quote revision invalidates the original starting
   point even when the total is unchanged. A change in rank alone does not.
+- A lender comparison checks the two messages separately. A rate,
+  deadline or refusal confined to the loan does not withdraw a cash
+  price. `quote_pair.py` also checks for evidence that the shared car
+  is unavailable or that the other price changed. A bank reference
+  never fills an empty amount. A disagreement with the saved total
+  pauses both prices. The dealer option supplies the literal excerpt
+  and the main offer carries a matching hold without attributing text
+  to the wrong message. Both sides must agree before displaying results.
 - `contact.ts` keeps drafts and explicitly recorded messages outside the offer
   sent for checks. Only the latest request can be open. Follow-up dates use
   the buyer's local calendar. A reply comparison requires the same vehicle,

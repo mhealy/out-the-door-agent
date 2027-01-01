@@ -325,6 +325,27 @@ describe("a lender comparison belongs to one specific written price pair", () =>
       { dealer_issues: [{ code: "tax_registration", request: null, detail: "Check the registration address" }] },
     ]) expect(() => check({ ...response, ...bad })).toThrow(/verify/);
   });
+  it("requires the same hold and the exact source when the financing reply changes the cash offer", () => {
+    const line = "The car has already sold.";
+    const alert = { code: "unconfirmed", topic: "linked_price", detail: "Check availability.", request: null };
+    const supplied = { ...car, advertised_price: "23000", dealer_option: { ...credit, source: credit.source + " " + line } };
+    const pair = { ...response, reason: "scope", dealer_price: null, outside_price: null, rate: null,
+      dealer_issues: [{ ...alert, excerpts: [line] }] };
+    const held = { ...verified, status: "incomplete", rank: null, calculated_total: null, difference: null,
+      issues: [alert], lender_comparison: pair };
+    const read = (changes = {}) => readReport({ ...review, best_ids: [], results: [{ ...held, ...changes }, listing] },
+      [supplied, offers[1]]);
+    expect(read().results[0].lender_comparison?.dealer_issues[0].excerpts).toEqual([line]);
+    expect(() => read({ delta_from_listing: "-799.50" })).toThrow(/verify/);
+    expect(() => read({ budget_remaining: "200" })).toThrow(/verify/);
+    expect(() => read({ calculated_total: "22200.50", difference: "0" })).toThrow(/verify/);
+    expect(() => read({ issues: [{ ...alert, excerpts: [line] }] })).toThrow(/verify/);
+    for (const dealer_issues of [[], [alert], [{ ...alert, excerpts: ["A different car"] }]]) {
+      expect(() => read({ lender_comparison: { ...pair, dealer_issues } })).toThrow(/verify/);
+    }
+    expect(() => read({ lender_comparison: { ...response, dealer_issues: pair.dealer_issues } })).toThrow(/verify/);
+    expect(() => check(pair, { ...car, dealer_option: supplied.dealer_option })).toThrow(/verify/);
+  });
   it("rejects a linked payment comparison with no text on one side when required", () => {
     const pair = { ...response, rate: null, dealer_issues: [] };
     const data = { ...review, results: [{ ...verified, lender_comparison: pair }, listing] };

@@ -10,7 +10,7 @@ const issue = z.object({
   input: z.nullish(z.literal("expires_on")),
   code: z.string(), detail: z.string(), request: z.nullable(z.string()), excerpts: z.optional(z.array(z.string())),
   topic: z.nullish(z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
-    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender", "optional_products", "prior_price", "quote_source"])),
+    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender", "optional_products", "prior_price", "quote_source", "linked_price"])),
 });
 const excerpt = z.string().check(z.minLength(1), z.maxLength(220));
 const pitch = z.strictObject({
@@ -164,10 +164,18 @@ function supportedPitch(terms: z.infer<typeof pitch>, quote: Quote | null) {
 function matchesLenders(offer: ReviewOffer, row: Check, asOf: string) {
   const { dealer_option: option, quote } = offer;
   const pair = row.lender_comparison;
-  if (!option) return pair == null;
+  const linked = row.issues.find(({ topic }) => topic === "linked_price");
+  if (!option) return pair == null && !linked;
   if (!pair || !quote?.claimed_otd || !option.claimed_otd) return false;
   const { dealer_price, outside_price, rate, dealer_valid_through: expires, dealer_issues } = pair;
   if (dealer_issues.some((i) => i.excerpts?.some((line) => !line || !option.source.includes(line)))) return false;
+  const warning = dealer_issues.find(({ topic }) => topic === "linked_price");
+  // A notice about both prices has to be on both sides of this same
+  // comparison. Only the dealer option can supply its supporting words.
+  if (linked || warning) {
+    if (!pair.reason || linked?.code !== "unconfirmed" || linked.excerpts?.length ||
+        warning?.code !== "unconfirmed" || !warning.excerpts?.length) return false;
+  }
   if (pair.reason) return dealer_price === null && outside_price === null && !rate;
   if (!dealer_price || !outside_price || cents(dealer_price) !== cents(option.claimed_otd) ||
       cents(outside_price) !== cents(quote.claimed_otd)) return false;
@@ -200,7 +208,8 @@ function matches(row: Check, offer: ReviewOffer, asOf: string, budget: string | 
       eligible !== (row.rank !== null) || eligible !== (row.issues.length === 0)) return false;
   // An old offer or a different currency cannot establish a USD price,
   // even if each typed figure would balance and the car has a saved ad.
-  const separate = row.issues.some(({ code }) => code === "history" || code === "currency");
+  const separate = row.issues.some(({ code, topic }) =>
+    code === "history" || code === "currency" || topic === "linked_price");
   if (separate && (row.calculated_total != null || row.written_lines || Object.keys(row.evidence).length ||
       row.payment_pitch || row.budget_remaining != null)) return false;
   const delta = !separate && quote?.claimed_otd && offer.advertised_price

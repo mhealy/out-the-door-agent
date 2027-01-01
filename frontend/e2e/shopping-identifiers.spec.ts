@@ -116,6 +116,17 @@ test("review a printed VIN on its own row, then pause when a different VIN arriv
   await expect(focus).toContainText("Check the car");
   await expect(board).not.toContainText("$30,500");
   await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await page.reload();
+  const difference = () => page.getByRole("group", { name: "VIN comparison" });
+  await expect(difference()).toContainText("Positions 9, 17 differ");
+  await expect(difference().locator("dd")).toHaveText([vin, "JM3KFBCM0V0123457"]);
+  await expect(difference().locator("mark")).toHaveText(["9", "6", "0", "7"]);
+  await click(page, "Review before setting aside");
+  const aside = dialog(page);
+  await expect(aside.getByRole("group", { name: "VIN comparison" })).toContainText("Positions 9, 17 differ");
+  await expect(aside.getByRole("button", { name: "No change to the offer" })).toBeDisabled();
+  await click(page, "Back");
+  await expect(board).not.toContainText("$30,500");
 });
 
 test("ask for the missing stock alongside an unfamiliar VIN without copying a dealer price", async ({ page }) => {

@@ -6,17 +6,18 @@ import { SavedTerms } from "./PriceNotices";
 import { Original } from "./ReplyEvidence";
 import { priceChange } from "./attention";
 import type { Save } from "./connector";
-import type { Reading } from "./review";
+import { ReferenceMismatch } from "../garage/ReferenceMismatch";
+import type { Decision, Reading } from "./review";
 import type { IncomingMail, Thread } from "./schema";
 import { useMailTask } from "./tasks";
 import { markAside, otherPrices } from "./workflow";
 
 type Props = {
   plan: Plan; thread: Thread; car: Listing; mail: IncomingMail; reading?: Reading;
-  save: Save; close: () => void;
+  vinChange?: Decision["vinChange"]; save: Save; close: () => void;
 };
 
-export function SetAside({ plan, thread, car, mail, reading, save, close }: Props) {
+export function SetAside({ plan, thread, car, mail, reading, vinChange, save, close }: Props) {
   const [{ revision, id }] = useState({ revision: plan.revision, id: mail.id });
   const [verified, verify] = useState(false);
   const { run, busy, error } = useMailTask();
@@ -37,6 +38,7 @@ export function SetAside({ plan, thread, car, mail, reading, save, close }: Prop
     <div className="modal-body stack">
       <div className="mail-warning stack">
         <SavedTerms car={car}/>
+        {vinChange && <ReferenceMismatch inbox {...vinChange}/>}
         {reading && change ? <div>
           <p>New written total <strong>{money(reading.quote.claimed_otd)}</strong></p>
           <strong>{change.cents === 0 ? "Same total. Check the terms." :

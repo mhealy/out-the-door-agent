@@ -1,4 +1,4 @@
-import { ReferenceMismatch } from "./OrderCheck";
+import { ReferenceMismatch } from "./ReferenceMismatch";
 import { orderReference } from "./visit";
 
 export type OrderIdChoice = "" | "use" | "manual";

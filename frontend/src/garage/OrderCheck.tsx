@@ -6,32 +6,14 @@ import { type Audit } from "./order";
 import { OrderBreakdown } from "./OrderReview";
 import { DeliveryNotice } from "./DeliveryNotice";
 import type { DeliveryConcern } from "./deliveryTerms";
-import { differingPositions, referenceKey, vinWarning } from "./vehicleReference";
+import { ReferenceMismatch } from "./ReferenceMismatch";
+import { vinWarning } from "./vehicleReference";
 import "./visit.css";
 
 export function jumpTo(id: string) {
   const target = document.getElementById(id);
   target?.focus({ preventScroll: true });
   target?.scrollIntoView({ block: "start" });
-}
-
-export function ReferenceMismatch({ quoted, supplied }: { quoted: string; supplied: string }) {
-  const changed = differingPositions(quoted, supplied);
-  const position = changed.length === 1 ? "Position " + changed[0] + " differs."
-    : changed.length > 1 ? "Positions " + changed.join(", ") + " differ."
-    : "Check the length. Compare VIN to VIN or stock number to stock number.";
-  function marked(value: string) {
-    return Array.from(referenceKey(value), (character, i) =>
-      changed.includes(i + 1) ? <mark key={i}>{character}</mark> : character);
-  }
-  return <div className="id-check" role="group" aria-label="Vehicle ID comparison">
-    <strong>Vehicle ID differs. Confirm the exact car.</strong>
-    <dl>
-      <div><dt>Quote</dt><dd>{marked(quoted)}</dd></div>
-      <div><dt>Order</dt><dd>{marked(supplied)}</dd></div>
-    </dl>
-    <p>{position}</p>
-  </div>;
 }
 
 export function OrderCheck({ sheet, audit, amount, setAmount, started, id, setId, read, clear, temporary, reportFirst, delivery }: {

@@ -379,3 +379,35 @@ it("separates a VIN without a confirmed stock from a contradictory pair", () => 
     expect(decide(sample.plan, sample.thread, sample.reading).reason).not.toContain("couldn’t link");
   }
 });
+
+it("shows differing characters for two clear dealer pairs in the same stock conversation", () => {
+  const start = purchase();
+  start.listings[0].offer.quote = { ...blankQuote(), reviewed: true,
+    source: "Stock QT-17.\n*VIN*\n" + vin, claimed_otd: "30500" };
+  const fresh = answer("Stock QT-17.\n**VIN:** " + otherVin, start, otherVin);
+  held(fresh);
+  expect(decide(fresh.plan, fresh.thread, fresh.reading).vinChange)
+    .toEqual({ quoted: vin, supplied: otherVin });
+  for (const source of [
+    "Stock QT-18. VIN " + otherVin,
+    "VIN " + otherVin,
+    "Stock QT-17. VIN " + otherVin + ". Another VIN " + vin,
+    "Stock QT-17. VIN " + otherVin.replace("M0V", "M8V"),
+    "Stock QT-17. Your trade-in VIN " + otherVin,
+    "Stock QT-17.\nReplacement:\n*VIN*\n" + otherVin,
+    "Stock QT-17 is no longer available. Here’s an option. VIN " + otherVin,
+    "Stock QT-17 was sold. Consider this one. VIN " + otherVin,
+    "Stock QT-17.\nYour trade:\n*VIN*\n" + otherVin,
+  ]) {
+    const test = answer(source, start, otherVin);
+    held(test);
+    expect(decide(test.plan, test.thread, test.reading).vinChange).toBeUndefined();
+  }
+  const car = fresh.plan.listings[0];
+  const old = car.offer.quote!;
+  for (const quote of [{ ...old, reviewed: false }, { ...old, source: vin },
+    { ...old, source: "Stock QT-17. VIN " + vin + ". Trade-in VIN " + otherVin }]) {
+    car.offer.quote = quote;
+    expect(decide(fresh.plan, fresh.thread, fresh.reading).vinChange).toBeUndefined();
+  }
+});

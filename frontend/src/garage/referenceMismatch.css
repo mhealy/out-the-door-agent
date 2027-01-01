@@ -1,0 +1,8 @@
+.id-check { background: #fff3e2; color: #7c3c04; padding: 13px; border-radius: 11px; font-size: 14px; }
+.id-check dl { margin: 10px 0; display: grid; gap: 4px; }
+.id-check dl div { display: grid; grid-template-columns: 3.5em minmax(0, 1fr); align-items: center; }
+.id-check dd { margin: 0; font: 600 16px/1.5 ui-monospace, monospace; letter-spacing: .045em; overflow-wrap: anywhere; color: var(--deep); }
+.id-check mark { color: white; background: #983c12; border-radius: 3px; box-shadow: 0 0 0 1px #983c12; }
+@media (max-width: 385px) {
+  .id-check dl div { grid-template-columns: 1fr; }
+}

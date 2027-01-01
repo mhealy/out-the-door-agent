@@ -15,7 +15,7 @@ import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
-import { checkIdentifiers, confirmsVehicle, subjectCheck, type VehicleCheck } from "./quoteIdentity";
+import { changedVin, checkIdentifiers, confirmsVehicle, subjectCheck, type VehicleCheck } from "./quoteIdentity";
 import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
@@ -35,6 +35,7 @@ export type Reading = {
 export type Decision = {
   kind: "withdrawn" | "hold" | "sequence" | "correction" | "clarify" | "review" | "note";
   title: string; reason: string; question?: string; cashNeeded?: boolean; timing?: Timing; top?: string; inline?: InlineAnswer[];
+  vinChange?: ReturnType<typeof changedVin>;
   vehicleCheck?: VehicleCheck; confirmCash?: boolean; checkRows?: boolean; reply?: ReplyPurpose;
 };
 
@@ -218,7 +219,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const ids = mentionedReferences(quote.source);
   const other = otherConversation(plan, thread);
   const vehicleCheck = checkIdentifiers(plan, car, document, quote.source, body, reading.reference);
-  if (namesAnotherCar(plan, thread, mail) || vehicleCheck === "conflict") {
+  const otherId = namesAnotherCar(plan, thread, mail);
+  if (otherId || vehicleCheck === "conflict") {
+    const vinChange = !otherId && !document.attachments && !codes.includes("history")
+      ? changedVin(car, body) : undefined;
+    if (vinChange) return { ...hold("Check the car",
+      "The VIN changed for stock " + key + ". Confirm the exact vehicle before using either price.", "stock"), vinChange };
     return hold("Check the car", "Check the stock number and full VIN against " + key +
       ". Ask for both on the same worksheet if they don’t clearly identify this car.", "stock");
   }

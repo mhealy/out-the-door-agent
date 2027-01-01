@@ -29,6 +29,29 @@ const substitute = /\b(?:sold|gone|no longer available|not available)\b[.!?,;:\s
 const otherHeading = /(?:^|\n)[ \t*]*(?:trade[ -]?in|your (?:current )?(?:trade|car|vehicle)|other (?:car|vehicle)|replacement|alternative)[ \t*:.-]*\r?\n\s*vin\b/i;
 const unavailable = /\b(?:sold(?! with\b)|gone|no longer available|not available|swapped|replaced)\b/i;
 
+function ambiguousVin(context: string) {
+  return [otherCar, unrelated, wrongVin, substitute, otherHeading].some((r) => r.test(context));
+}
+
+// For display only. Compare the current saved quote to this one reply,
+// never the ad, a different listing, or a VIN from an older revision.
+export function changedVin(car: Listing, body: string) {
+  const saved = car.offer.quote;
+  const stock = referenceKey(car.offer.reference);
+  if (!saved?.reviewed || !saved.source || !stock || fullVin.test(stock)) return;
+  function single(source: string) {
+    const { stocks, vins, loose, labeled } = writtenIdentifiers(source);
+    const context = vinContext(source);
+    if (!labeled || stocks.size !== 1 || !stocks.has(stock) || vins.size !== 1 || loose.size ||
+      ambiguousVin(context) || unavailable.test(context)) return;
+    const [vin] = vins;
+    if (fullVin.test(vin) && !vinWarning("VIN " + vin, car.vehicle)) return vin;
+  }
+  const quoted = single(saved.source);
+  const supplied = single(body);
+  if (quoted && supplied && quoted !== supplied) return { quoted, supplied };
+}
+
 function contradicts(car: Listing, pair: Pick<Pair, "stock" | "vin">) {
   const { inventory } = car;
   if (inventory && (inventory.vin && inventory.vin.toUpperCase() !== pair.vin ||
@@ -51,7 +74,7 @@ export function checkIdentifiers(plan: Plan, car: Listing, mail: IncomingMail, s
   if (!stocks.size && ids.size === 1 && vin === key) return;
   const [stock] = stocks;
   const context = vinContext(source);
-  if ([otherCar, unrelated, wrongVin, substitute, otherHeading].some((r) => r.test(context))) return "conflict";
+  if (ambiguousVin(context)) return "conflict";
   if (!stocks.size && ids.size === 1 && !fullVin.test(key) && !unavailable.test(context) &&
     !contradicts(car, { stock: key, vin })) return "unpaired";
   if (stocks.size !== 1 || fullVin.test(stock) || ids.size !== 2 || !ids.has(key) ||

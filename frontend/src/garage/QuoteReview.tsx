@@ -74,10 +74,10 @@ export function ReviewIssues({ check }: { check: Check }) {
   const shown = new Set<string>();
   return check.issues.length ? <section className="issues">
     <h3><CircleAlert size={18}/>Before comparing</h3>
-    <ul className="bullet-list">{check.issues.map(({ code, detail, excerpts }) => {
+    <ul className="bullet-list">{check.issues.map(({ code, detail, excerpts }, index) => {
       const cited = excerpts?.filter((text) => !shown.has(text));
       cited?.forEach((text) => shown.add(text));
-      return <li key={code}>{detail}<Excerpts excerpts={cited}/></li>;
+      return <li key={code + index}>{detail}<Excerpts excerpts={cited}/></li>;
     })}</ul>
   </section> : <div className="positive callout">
     <BadgeCheck /><div><strong>Ready to compare</strong>

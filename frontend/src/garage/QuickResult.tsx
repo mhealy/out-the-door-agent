@@ -48,7 +48,7 @@ function QuickIssues({ check }: { check: Check }) {
       </span>
       <ChevronDown size={18}/>
     </summary>
-    <ul className="bullet-list">{check.issues.map(({ code, detail }) => <li key={code}>{detail}</li>)}</ul>
+    <ul className="bullet-list">{check.issues.map(({ code, detail }, index) => <li key={code + index}>{detail}</li>)}</ul>
   </details>;
 }
 

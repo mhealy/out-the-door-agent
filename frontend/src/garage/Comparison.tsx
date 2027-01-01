@@ -87,7 +87,7 @@ function ComparisonTable({ entries, printing }: { entries: Entry[]; printing?: b
               "The worksheet may describe a different car." : "Check reply before using this price."}</strong> : e.check.rank
             ? <strong>{best(e) ? report.best_ids.length > 1 ? "Tied for lowest" : "Lowest price" :
                 !printing && Number(e.check.budget_remaining) < 0 ? "Over budget" : report.savings === null ? "Only eligible quote" : `Ranked #${e.check.rank}`}</strong>
-            : <ul>{e.check.issues.map((item) => <li key={item.code}>{item.detail}</li>)}</ul>}
+            : <ul>{e.check.issues.map((item, index) => <li key={item.code + index}>{item.detail}</li>)}</ul>}
         </td>)}
       </tr>
       <tr className="screen-only"><th scope="row">Offer details</th>

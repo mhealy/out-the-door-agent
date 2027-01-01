@@ -221,3 +221,13 @@ it.each([
     }
   }
 });
+
+it("asks for a single written stock and VIN pair using only the buyer's own reference", () => {
+  const original = thread(ask({ body: "Stock QT-18. VIN JM3KFBCM9V0123456, only $30,500." }));
+  for (const reference of ["QT-17", "JM3KFBCM0V0123457"]) {
+    const question = optionalReply("stock", { ...original, reference }, "85004")!.body;
+    expect(question).toContain(reference.length === 17 ? "VIN " + reference : "stock " + reference);
+    expect(question).toMatch(/stock number and full VIN together.*itemized cash.*85004/);
+    expect(question).not.toMatch(/QT-18|JM3KFBCM9V0123456|30,500/);
+  }
+});

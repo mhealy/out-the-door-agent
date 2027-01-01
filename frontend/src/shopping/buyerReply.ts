@@ -19,9 +19,11 @@ export function optionalReply(purpose: ReplyPurpose, thread: Thread, zip: string
     body: "Please use registration ZIP " + zip + " for stock " + stock +
       ". Could you confirm the sales tax, registration charges and updated cash out-the-door total for that ZIP?",
   };
+  const car = /^[A-HJ-NPR-Z0-9]{17}$/.test(stock) ? "the vehicle with VIN " + stock : "stock " + stock;
   if (purpose === "stock") return {
     label: "Insert a stock question",
-    body: "I’m only considering stock " + stock + ". Is that vehicle available? If so, please send its written cash price and VIN.",
+    body: "Is " + car + " still available? Please show the stock number and full VIN together on one " +
+      "itemized cash out-the-door quote for registration ZIP " + zip + ".",
   };
   const mail = thread.messages[0];
   const topics = declineTopics(mail.subject + "\n" + mail.body);

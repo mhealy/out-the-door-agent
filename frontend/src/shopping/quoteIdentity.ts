@@ -5,7 +5,7 @@ import { savedCars } from "./priceHolds";
 import { openSubmission } from "./contactLimits";
 import { priceSubject, sameAddress } from "./requests";
 import type { IncomingMail, Thread } from "./schema";
-import { pairedKeys, reviewedIdentifiers, writtenIdentifiers } from "./writtenIdentifiers";
+import { pairedKeys, reviewedIdentifiers, vinContext, writtenIdentifiers } from "./writtenIdentifiers";
 
 type Pair = { kind: "pair"; stock: string; vin: string };
 type SubjectCheck = { kind: "subject"; subject: string; id: string; reference: string; predatesLog?: true };
@@ -26,9 +26,10 @@ const wrongVin = /\bvin\b[^.!?\n]{0,70}\b(?:for your|belongs to|your trade|for (
 // The withdrawal decision below the identity check owns "sold". Only
 // stop here when the VIN is introduced as a substitute.
 const substitute = /\b(?:sold|gone|no longer available|not available)\b[.!?,;:\s-]{0,24}(?:(?:we (?:have|offer)|try|consider|here is) )?vin\b|\b(?:swapped|replaced)\b/i;
+const otherHeading = /(?:^|\n)[ \t*]*(?:trade[ -]?in|your (?:current )?(?:trade|car|vehicle)|other (?:car|vehicle)|replacement|alternative)[ \t*:.-]*\r?\n\s*vin\b/i;
 const unavailable = /\b(?:sold(?! with\b)|gone|no longer available|not available|swapped|replaced)\b/i;
 
-function contradicts(car: Listing, pair: Pair) {
+function contradicts(car: Listing, pair: Pick<Pair, "stock" | "vin">) {
   const { inventory } = car;
   if (inventory && (inventory.vin && inventory.vin.toUpperCase() !== pair.vin ||
     inventory.stock && inventory.stock.toUpperCase() !== pair.stock)) return true;
@@ -39,7 +40,7 @@ function contradicts(car: Listing, pair: Pair) {
 // Stop on conflicts. One of each kind can go to the buyer for a check,
 // never to auto-filing. The parser's guess cannot supply a missing number.
 export function checkIdentifiers(plan: Plan, car: Listing, mail: IncomingMail, source: string,
-  body: string, parsed: string): Pair | "conflict" | undefined {
+  body: string, parsed: string): Pair | "conflict" | "unpaired" | undefined {
   const key = referenceKey(car.offer.reference);
   const { stocks, vins, loose, labeled } = writtenIdentifiers(source);
   const ids = new Set([...stocks, ...vins, ...loose]);
@@ -49,8 +50,12 @@ export function checkIdentifiers(plan: Plan, car: Listing, mail: IncomingMail, s
   if (vins.size !== 1 || !fullVin.test(vin) || vinWarning("VIN " + vin, car.vehicle)) return "conflict";
   if (!stocks.size && ids.size === 1 && vin === key) return;
   const [stock] = stocks;
+  const context = vinContext(source);
+  if ([otherCar, unrelated, wrongVin, substitute, otherHeading].some((r) => r.test(context))) return "conflict";
+  if (!stocks.size && ids.size === 1 && !fullVin.test(key) && !unavailable.test(context) &&
+    !contradicts(car, { stock: key, vin })) return "unpaired";
   if (stocks.size !== 1 || fullVin.test(stock) || ids.size !== 2 || !ids.has(key) ||
-    (!labeled && stock !== key) || [otherCar, unrelated, wrongVin, substitute].some((r) => r.test(source))) return "conflict";
+    (!labeled && stock !== key)) return "conflict";
 
   // A copied subject or a separate file cannot complete a pair.
   const file = mail.fileReview?.text;

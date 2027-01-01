@@ -222,6 +222,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     return hold("Check the car", "Check the stock number and full VIN against " + key +
       ". Ask for both on the same worksheet if they don’t clearly identify this car.", "stock");
   }
+  if (vehicleCheck === "unpaired") {
+    return hold("Check the car", "We couldn’t link this VIN to stock " + key +
+      ". Ask the dealer to put both on the same quote before comparing.", "stock");
+  }
   // An explicit sale of this car can retire this conversation only.
   // The other listing keeps its own independent decision.
   const checkBoth = () => hold("Check the stock number",

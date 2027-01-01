@@ -61,6 +61,13 @@ function held({ plan, thread, reading }: ReturnType<typeof answer>) {
 it.each([
   "Stock QT-17. VIN " + vin + ".",
   "Stock QT-17, confirm the VIN - " + vin,
+  "Stock QT-17.\nVIN:\n" + vin,
+  "Stock QT-17.\nVIN\n" + vin,
+  "Stock QT-17.\n*VIN*\n" + vin,
+  "Stock QT-17.\n**VIN:** " + vin,
+  "Stock QT-17.\n**VIN**: " + vin,
+  "Stock QT-17.\n*VIN:*\r\n" + vin + ".",
+  "**VIN**\n" + vin + "\nStock #QT-17",
   "Stock QT-17.\nCan you confirm the VIN?\n" + vin,
   "2027 Mazda CX-5 Select AWD, stock QT-17 • VIN: " + vin,
   "VIN: " + vin + "\nStock #QT-17",
@@ -108,6 +115,15 @@ it.each([
   "Stock QT-17. VIN " + vin + ". QT-18 is also available.",
   "Stock QT-17 is gone. We have VIN " + vin + ".",
   "Stock QT-17. VIN " + vin + " is incorrect.",
+  "Stock QT-17.\n*VIN*\n" + vin + "-OLD",
+  "Stock QT-17.\n*VIN*\n" + vin + " is for your trade.",
+  "Stock QT-17.\nTrade-in:\n*VIN*\n" + vin,
+  "Stock QT-17.\nYour vehicle:\nVIN:\n" + vin,
+  "Stock QT-17.\n**VIN:** " + vin + "\n**VIN:** " + otherVin,
+  "Stock QT-17 sold.\n**VIN:** " + vin + " is here.",
+  "Stock QT-17.\nReplacement:\n**VIN:** " + vin,
+  "Stock QT-17.\n**VIN:** " + vin + " is incorrect.",
+  "Stock QT-17.\n*VIN:*\n" + vin.replace("M9V", "M8V"),
   "Stock QT-17 sold. VIN " + vin + " is here.",
   "Stock QT-17. VIN " + vin + ". This price is for another vehicle.",
   "Stock QT-17. VIN " + vin + ". Replacement stock #QT-177.",
@@ -116,6 +132,14 @@ it.each([
 ])("does not infer a new vehicle link from %s", (header) => {
   held(answer(header));
   held(answer(header, purchase(), stock));
+});
+
+it("keeps an unverified quoted heading out of a vehicle pair", () => {
+  const { plan, thread, reading } = answer("Stock QT-17.\n> *VIN*\n" + vin);
+  expect(decide(plan, thread, reading)).toMatchObject({ kind: "hold", title: "Check the quoted text" });
+  expect(correctable(plan, thread, reading)).toBe(false);
+  expect(() => keepPrice(plan, "west", reading)).toThrow();
+  expect(holdPrice(plan, "west")).toBe(true);
 });
 
 it("holds a VIN already tied to a second car or an incompatible previous quote", () => {
@@ -336,4 +360,22 @@ it("a subject cannot replace a saved price with a reply of unknown age or an old
   });
   mail.date = new Date(Date.now() + 86_400_000).toISOString();
   unconfirmed(sample);
+});
+
+it("separates a VIN without a confirmed stock from a contradictory pair", () => {
+  for (const header of ["VIN: " + vin, "*VIN*\n" + vin, "**VIN:** " + vin]) {
+    const one = answer(header);
+    held(one);
+    const result = decide(one.plan, one.thread, one.reading);
+    expect(result.reason).toContain("couldn’t link this VIN to stock QT-17");
+    expect(result.reply).toBe("stock");
+    expect(result.reason).not.toContain(vin);
+    expect(result.vehicleCheck).toBeUndefined();
+  }
+  for (const header of ["Stock QT-18. VIN " + vin, "VIN " + vin + ". VIN " + otherVin,
+    "Trade-in:\n*VIN*\n" + vin, "VIN " + vin.replace("M9V", "M8V")]) {
+    const sample = answer(header);
+    held(sample);
+    expect(decide(sample.plan, sample.thread, sample.reading).reason).not.toContain("couldn’t link");
+  }
 });

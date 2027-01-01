@@ -132,6 +132,8 @@ export function shortReply(
     " Is the deposit refundable, under what conditions, and where will you credit it on the order?";
   if (context === "payments" && !topic) return "Could you send the itemized cash out-the-door price for " + car + "?" + id +
     " Separately, please confirm the amount financed, APR, term, cash due at signing and the full payment schedule, including the last payment.";
+  if (codes.size === 1 && codes.has("subtotal")) return "For " + car +
+    ", which charges are included in the subtotal and which are added separately? Please confirm the final cash total." + id;
   if (codes.size === 1 && codes.has("deadline")) return "Could you confirm when the price for " +
     car + " starts and ends, including the exact dates, cutoff time and time zone?" + id;
   if (codes.has("expired")) return "Could you send a current, itemized cash price for " + car +

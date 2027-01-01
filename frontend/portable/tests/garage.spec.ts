@@ -9,7 +9,7 @@ import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
 import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoredZip, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
-import { ad, answeredQuestions, cash, paymentOnly, pineAlternative, pineReply, priceHeadings } from "../../e2e/firstMessages";
+import { ad, answeredQuestions, cash, paymentOnly, pineAlternative, pineReply, priceHeadings, splitFees } from "../../e2e/firstMessages";
 import { pricingCase } from "../../e2e/pricingCases";
 
 const quote = [
@@ -428,6 +428,27 @@ test("offline price headings stay separate from a ZIP, a proposal and a changed 
     await expect(button("Check buyer’s order")).toHaveCount(0);
     await expect(button("Check financing-only order")).toHaveCount(0);
   }
+  await verify();
+});
+
+test("offline itemized fees still have to match each printed subtotal", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(splitFees);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog).toContainText("$30,500");
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await button("Back to text").click();
+  await field("Dealer text").fill(splitFees.replace("$120.00", "$121.00"));
+  await button("Check quote").click();
+  await expect(dialog.locator(".issues")).toContainText("subtotal");
+  await expect(dialog.locator(".issues")).toContainText("$121.00");
+  await expect(field("Reply to the dealer")).toHaveValue(/included.*subtotal.*separate/);
+  await expect(field("Reply to the dealer")).not.toHaveValue(/difference|reconcile|\$30,501/i);
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await expect(button("Check financing-only order")).toHaveCount(0);
   await verify();
 });
 

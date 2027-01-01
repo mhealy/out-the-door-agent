@@ -9,7 +9,7 @@ from app.services.quote_components import Component, component_issue
 from app.services.quote_context import STATE_CODE
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_tax import TAX_ONLY
-from app.services.quote_text import Occurrence
+from app.services.quote_text import Occurrence, SourceFacts
 
 _COMPONENT = re.compile(
     r"((?:sales )?tax|title|registration|(?:license )?plates?|tags?|license)(?: fees?)?"
@@ -160,15 +160,17 @@ def overlapping_charges(
 
 
 def check_summaries(
-    quote: Quote, rows: list[WorksheetRow], evidence: dict[str, Occurrence]
+    quote: Quote, source: SourceFacts, evidence: dict[str, Occurrence]
 ) -> Issue | None:
     """Check the printed grouping directly. Never fit a subset to a sum."""
+    rows = source.summaries
     if not rows:
         return None
     sale = evidence.get("selling_price")
     total = evidence.get("claimed_otd")
     price = quote.selling_price
     items: list[tuple[int, Decimal]] = []
+    parts: dict[tuple[str, int], Decimal] = {}
     fees = taxes = Decimal(0)
     for i, line in enumerate(quote.charges):
         hit = evidence.get(f"charges.{i}")
@@ -177,6 +179,18 @@ def check_summaries(
         amount = -line.amount if line.kind == "credit" else line.amount
         items.append((hit.start, amount))
         if line.kind in {"dealer", "government"}:
+            # An independently printed copy of this very item can be
+            # another charge. Never collapse it into the itemized group.
+            if (
+                hit.labeled
+                and line.kind == hit.kind
+                and not any(
+                    other.start != hit.start
+                    and other.name.casefold() == hit.name.casefold()
+                    for other in source.amounts.get((line.kind, amount), [])
+                )
+            ):
+                parts[line.kind, hit.start] = amount
             fees += amount
             # Sum only distinct, itemized tax charges. A combined tax
             # and title amount can't establish the pretax subtotal.
@@ -186,6 +200,16 @@ def check_summaries(
     def verified(row: WorksheetRow) -> bool:
         if not sale or not price or not row.amount:
             return False
+        if row.kind in {"dealer", "government"}:
+            # One item somewhere else on the page cannot fill in for a
+            # missing, relabeled or edited part of a printed fee.
+            subtotal = Decimal(0)
+            for start in row.parts:
+                value = parts.get((row.kind, start))
+                if not value:
+                    return False
+                subtotal += value
+            return subtotal == row.amount
         if row.kind == "fees":
             # A fee total may include or exclude a separate sales tax.
             return row.amount in (fees, fees - taxes)

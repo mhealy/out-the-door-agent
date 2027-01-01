@@ -30,3 +30,10 @@ export const priceHeadings = [
   "Title and registration $185.00", "*PRICE VALID THROUGH*", "January 8, 2097",
   "No required add-ons. No dealer financing or trade-in required.",
 ].join("\n");
+
+export const splitFees = [
+  "Stock QT-17. Registration ZIP 85004.", "Selling price $28,320",
+  "Dealer fees $225.00 (documentation $205.00, electronic filing $20.00)",
+  "Sales tax $1,770", "Title and registration: $185.00 (title $65.00, registration and plates $120.00)",
+  "Out the door $30,500", "No required add-ons. No dealer financing or trade-in required.",
+].join("\n");

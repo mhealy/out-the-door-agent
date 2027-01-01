@@ -261,3 +261,12 @@ it("keeps a delivery charge and separate cash conditions in the same request", (
     expect(priority).not.toMatch(/are both|pickup/i);
   }
 });
+
+it("asks which charges make up a disputed subtotal without blaming the dealer for a copied difference", () => {
+  const reply = shortReply("PS415", ["review", "subtotal"]);
+  expect(reply).toMatch(/PS415.*subtotal/);
+  expect(reply).toMatch(/included.*separate/);
+  expect(reply).not.toMatch(/difference|reconcile|itemized cash out-the-door price|\$/i);
+  expect(shortReply("PS415", ["expired", "subtotal"])).toMatch(/current, itemized/);
+  expect(shortReply("PS415", ["conditional", "subtotal"])).toMatch(/financing/);
+});

@@ -664,7 +664,7 @@ def _check(
         issues.append(credit)
 
     if quote.source:
-        if summary := check_summaries(quote, source.summaries, evidence):
+        if summary := check_summaries(quote, source, evidence):
             issues.append(summary)
         if labels := conflicting_labels(quote, evidence):
             issues.append(labels)

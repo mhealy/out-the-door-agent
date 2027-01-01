@@ -523,6 +523,8 @@ class WorksheetRow:
     amount: Decimal
     start: int
     label_start: int
+    # A local breakdown must be verified from these exact cells.
+    parts: tuple[int, ...] = ()
 
 
 _SUMMARY = {

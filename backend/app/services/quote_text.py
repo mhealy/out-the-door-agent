@@ -200,7 +200,7 @@ def scan_source(text: str) -> SourceFacts:
     facts = SourceFacts(
         places=places,
         fine_print=fine_print(text, pretax=pretax),
-        summaries=summaries,
+        summaries=summaries + fields.subtotals,
         discounts=discounts,
         identity=find_references(text),
         fee_items=fields.fees,
@@ -225,6 +225,7 @@ def scan_source(text: str) -> SourceFacts:
     # A reference total can never supply a price, a fee or a credit,
     # even if a buyer types its value into a worksheet field.
     excluded.update(row.start for row in references)
+    excluded.update(row.start for row in fields.subtotals if row.parts)
     excluded.update(row.start for row in discounts)
     bases, taxes, uncertain_tax = tax_calculations(text)
     excluded.update(bases)
@@ -337,7 +338,7 @@ def scan_source(text: str) -> SourceFacts:
             and token.start() not in fields.answers
             and (
                 label.group == "unlabeled"
-                and (item.kind == "dealer" or item.name == "Sales tax")
+                and (item.kind == "dealer" or item.name == "Sales tax" or item.part)
                 or item.kind == "dealer"
                 and label.group == "dealer"
                 and label.name.casefold() == "dealer fees"

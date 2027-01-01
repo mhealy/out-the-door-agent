@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { expectAccessible, printedText } from "./inspection";
+import { splitFees } from "./firstMessages";
 
 const b = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const f = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
@@ -260,4 +261,26 @@ test("a revised requirement cannot transfer a cash price to a financing-only ord
   await expect(dialog(page)).toContainText("conflicting instructions about required financing");
   await expect(dialog(page).getByRole("button", { name: /Check (financing-only|buyer’s) order/ })).toHaveCount(0);
   await expect(f(page, "Reply to the dealer")).toHaveValue(/lender|financing/i);
+});
+
+test("only the printed parts of a fee carry into an order at signing", async ({ page }) => {
+  await start(page, splitFees.replace("QT-17", "PS415"));
+  await expect(dialog(page)).toContainText("Figures add up");
+  await compare(page);
+  await f(page, "Buyer’s order total").fill("30500");
+  await f(page, "VIN or stock number on order").fill("PS415");
+  await expect(b(page, "Change Dealer fees on order")).toHaveCount(0);
+  await expect(b(page, "Change Title and registration on order")).toHaveCount(0);
+  await b(page, "Change electronic filing on order").click();
+  await f(page, "electronic filing on order").fill("35");
+  await b(page, "Change title on order").click();
+  await f(page, "title on order").fill("50");
+  for (const name of [/^Selling price /, /^documentation /i, /^sales tax /i, /^registration and plates /i]) {
+    await page.getByRole("checkbox", { name }).check();
+  }
+  const result = page.getByRole("region", { name: "Order breakdown" });
+  await expect(result).toContainText("Same total, different charges");
+  await expect(result).toContainText("−$15.00");
+  await expect(result).toContainText("+$15.00");
+  await expect(result).not.toContainText("$410");
 });

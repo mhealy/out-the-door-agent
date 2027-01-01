@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answeredQuestions, priceHeadings } from "./firstMessages";
+import { answeredQuestions, priceHeadings, splitFees } from "./firstMessages";
 import { add, cashConversation, click, dialog, message, paste, review, start } from "./shoppingInbox";
 
 const car = "2027 Mazda CX-5 Select AWD";
@@ -682,4 +682,48 @@ test("review a price and cutoff on separate lines, then check an uncertain locat
   await click(page, "Review follow-up");
   await expect(message(page)).toHaveValue(/stock QT-17.*confirm the total for registration ZIP 85004.*sales or use tax/i);
   await expect(message(page)).not.toHaveValue(/difference|reconcile|\$|06103/);
+});
+
+test("count two sets of itemized fees once and hold a later change of one cent", async ({ page }) => {
+  const focus = await prepare(page, splitFees);
+  await expect(focus).toContainText("Ready for your review");
+  await expect(focus).not.toContainText(/difference|\$30,910/);
+  await click(page, "Review price");
+  const form = dialog(page);
+  await expect(form).toContainText("30,500");
+  await click(page, "Edit figures");
+  for (const [index, value] of ["205", "20", "1770", "65", "120"].entries()) {
+    const field = form.getByLabel("Item " + (index + 1) + " amount");
+    expect(Number(await field.inputValue())).toBe(Number(value));
+  }
+  await expect(form.getByLabel("Item 6 amount")).toHaveCount(0);
+  await form.getByLabel("Item 2 amount").fill("19.99");
+  await click(page, "Check my figures");
+  await expect(form).toContainText(/subtotal/i);
+  await expect(form.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
+  await form.getByLabel("Item 2 amount").fill("20.00");
+  await click(page, "Check my figures");
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  await expect(form).toHaveCount(0);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await paste(page, splitFees.replace("$225.00", "$225.01"));
+  await expect(focus).toContainText("Check the subtotal");
+  await expect(focus).toContainText("Dealer fees $225.01");
+  await expect(focus).not.toContainText(/difference|Ready for your review/);
+  await expect(focus.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+});
+
+test("a real gap survives a fee breakdown without adding its two subtotals", async ({ page }) => {
+  const focus = await prepare(page, splitFees.replace("$30,500", "$31,000"));
+  await expect(focus).toContainText("The amounts differ");
+  await click(page, "Review follow-up");
+  const draft = await message(page).inputValue();
+  expect(draft).toContain("$30,500");
+  expect(draft).toContain("$31,000");
+  expect(draft).not.toMatch(/\$30,910|\$410|\$90\b/);
 });

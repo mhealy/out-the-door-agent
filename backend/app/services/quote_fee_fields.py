@@ -6,9 +6,11 @@ is satisfied only by using all of these occurrences with the right role.
 
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Literal
 
 from app.domain.buyer import ChargeKind
+from app.services.quote_arithmetic import WorksheetRow
 from app.services.quote_context import DOLLAR_DIGITS, DOLLAR_NUMBER, TOTAL_HEADING
 from app.services.quote_tax import TAX_RATE
 
@@ -63,6 +65,67 @@ class FeeItem:
     name: str
     start: int
     end: int
+    part: bool = False
+
+
+# Parentheses may instead contain a condition, a discount or another
+# price. Use only two named parts for the exact category on this row.
+_BREAKDOWN = re.compile(
+    r"[ \t]*(?:[-•] +)?(?P<label>(?P<dealer>dealer (?:fees|charges))|title (?:and|&|/) registration)"
+    rf"[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?(?P<total>(?:\$[ \t]*)?{DOLLAR_NUMBER})[ \t]*"
+    r"(?P<open>[(\[=–—-])(?P<body>.+)",
+    re.IGNORECASE,
+)
+# Also keep an incomplete breakdown from generating a dollar challenge.
+# Dates, inventory codes and percentages are not itemized amounts.
+_POSSIBLE_ITEM = re.compile(
+    rf"(?<![\w./])(?:\$[ \t]*)?{DOLLAR_NUMBER}(?![\w%/]|[.,]\d)"
+)
+_PART = re.compile(
+    rf"(?:(?P<before>{_CASH}) +(?:for +)?)?"
+    r"(?P<name>(?P<doc>(?:doc(?:umentation)?|processing)(?: fee)?)|"
+    r"(?P<filing>(?:electronic filing|e-filing)(?: fee)?)|"
+    r"(?P<title>title(?: fee)?)|(?P<registration>registration(?: (?:and|&) plates)?|plates (?:and|&) reg))"
+    rf"(?(before)|(?: +(?:is |are )?|: *)(?P<after>{_CASH}))",
+    re.IGNORECASE,
+)
+_DIVIDER = re.compile(r" *(?:, *| and +)", re.IGNORECASE)
+
+
+def _parts(group: re.Match[str], start: int, number: int) -> dict[int, FeeItem]:
+    body = group["body"].rstrip().removesuffix(".")
+    if (
+        group["open"] != "("
+        or not body.endswith(")")
+        or not re.fullmatch(_CASH, group["total"])
+        or group["label"].casefold()
+        not in {"dealer fees", "title and registration", "title & registration"}
+    ):
+        return {}
+    body = body[:-1]
+    kind: Literal["dealer", "government"] = (
+        "dealer" if group["dealer"] else "government"
+    )
+    required = {"doc", "filing"} if group["dealer"] else {"title", "registration"}
+    base = start + group.start("body")
+    items = {}
+    pos = 0
+    for index in range(2):
+        if index:
+            divider = _DIVIDER.match(body, pos)
+            if not divider:
+                return {}
+            pos = divider.end()
+        part = _PART.match(body, pos)
+        if not part:
+            return {}
+        required = {key for key in required if not part[key]}
+        amount = "before" if part["before"] else "after"
+        items[base + part.start(amount)] = FeeItem(
+            number, kind, part["name"], base + pos, base + part.end(), part=True
+        )
+        pos = part.end()
+    return items if not required and pos == len(body) else {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +142,26 @@ class FormFields:
     fees: dict[int, FeeItem] = field(default_factory=dict)
     areas: list[HeadingArea] = field(default_factory=list)
     missing_total: str | None = None
+    subtotals: list[WorksheetRow] = field(default_factory=list)
+
+    def index_breakdown(self, row: str, start: int, number: int) -> None:
+        if len(row) > 180 or not any(c.isdigit() for c in row):
+            return
+        group = _BREAKDOWN.fullmatch(row)
+        if not group or len(_POSSIBLE_ITEM.findall(group["body"])) < 2:
+            return
+        parts = _parts(group, start, number)
+        self.fees.update(parts)
+        self.subtotals.append(
+            WorksheetRow(
+                row.strip(),
+                "dealer" if group["dealer"] else "government",
+                Decimal(group["total"].lstrip("$").strip().replace(",", "")),
+                start + group.start("total"),
+                start + group.start("label"),
+                tuple(parts),
+            )
+        )
 
     def index_total(self, raw: str, start: int, answer: str) -> None:
         """Keep the printed label and a single dollar answer on the next line."""
@@ -186,7 +269,12 @@ def form_fields(text: str, named_tax: set[int]) -> FormFields:
     lines = text.split("\n")
     fields = FormFields(_answers(text, lines))
     for number, raw in enumerate(lines, 1):
-        fields.index_total(raw, offset, lines[number] if number < len(lines) else "")
+        following = lines[number] if number < len(lines) else ""
+        fields.index_total(raw, offset, following)
+        combined = raw.strip().casefold() in _FEES and "(" in following
+        fields.index_breakdown(
+            raw + "\n" + following if combined else raw, offset, number
+        )
         if number == len(lines):
             break
         offset += len(raw) + 1

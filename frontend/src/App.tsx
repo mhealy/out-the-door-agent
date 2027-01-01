@@ -352,6 +352,11 @@ function Workspace() {
               sample={exampleCar && checked ? { car: exampleCar, asOf: checked.report.as_of } : undefined}/>}
           {isMail && ShoppingInbox ? <ShoppingInbox plans={plans} selected={personal} focus={selected}
             addText={(original, listing) => show({ kind: "offer", original, listing, sourceFirst: true })}
+            reviewPrice={(id) => {
+              const entry = checked?.entries.find((car) => car.offer.id === id);
+              if (entry && personal) show({ kind: "details", entry, original: personal });
+              else notify("Reopen Compare to check the current offers.");
+            }}
             openGarage={() => show({ kind: "library" })}
             storageReady={!library.isPending && !library.error} loading={library.isPending}
             report={personal && !report.error ? report.data : undefined} affected={replies.affected}

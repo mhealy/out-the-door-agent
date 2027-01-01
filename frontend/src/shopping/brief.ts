@@ -1,6 +1,9 @@
 import { requiredProducts, taxReversal } from "../garage/decision";
 import { waitingInGarage } from "../garage/outreach";
 import type { Plan } from "../garage/model";
+import { dateOfPrice, priceAge } from "../garage/priceDate";
+import { referenceKey } from "../garage/vehicleReference";
+import type { Entry } from "../garage/workspace";
 import { dateText, dateTimeText, money } from "../garage/ui";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { leadFor, priceChange, type CashSummary } from "./attention";
@@ -10,7 +13,7 @@ import { missingApprovedFile, missingFile } from "./fileHint";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { pendingRestriction, quotedHold } from "./replyHistory";
-import { otherConversation, uncheckedMail, type Thread } from "./schema";
+import { otherConversation, referenceSchema, uncheckedMail, type Thread } from "./schema";
 import {
   actionableHolds, alreadyAsked, awaiting, concerns, declined, draftFor, garageQuote, latest, mailbox, matchingCar, needsDealerText, pending, sendBlock, unresolved,
 } from "./workflow";
@@ -18,9 +21,10 @@ import {
 type Focus = "check" | "write" | "current" | "waiting" | "closed";
 type DecisionLine = {
   focus: Focus; action: string; detail: string; amount?: string; through?: string | null;
+  date?: string; rank?: number;
 };
-type Row = DecisionLine & { id: string; dealer: string; vehicle: string; reference: string };
-const priority: Record<Focus, number> = { check: 1, write: 2, current: 3, waiting: 4, closed: 5 };
+type Row = DecisionLine & { id: string; dealer: string; vehicle: string; reference: string; garage?: boolean };
+const priority: Record<Focus, number> = { check: 1, current: 2, write: 3, waiting: 4, closed: 5 };
 
 function replyLine(plan: Plan, thread: Thread, reading: Reading | undefined, cash: CashSummary): DecisionLine {
   const check = (action: string, detail: string): DecisionLine => ({ focus: "check", action, detail });
@@ -69,6 +73,24 @@ function replyLine(plan: Plan, thread: Thread, reading: Reading | undefined, cas
 function timingLine(end: string | null): DecisionLine {
   return { focus: "check", action: "Confirm deadline", detail: (end ? "End date " + end + ". " : "") +
     "On hold by UTC day. Verify the dealer’s cutoff time and time zone." };
+}
+
+function quoteFacts(plan: Plan, entry: Entry) {
+  return {
+    rank: entry.check.rank ?? undefined,
+    amount: entry.check.calculated_total ?? undefined,
+    through: entry.check.valid_through,
+    date: entry.check.valid_through ? undefined : priceAge(dateOfPrice(plan, entry)),
+  };
+}
+
+function reviewedLine(plan: Plan, cash: CashSummary, entry: Entry, waiting = false): DecisionLine {
+  const products = requiredProducts(entry.offer.quote, entry.check);
+  const tax = cash.gap && [cash.gap.lower, cash.gap.higher].includes(entry) && taxReversal(cash.gap);
+  const detail = tax ? "Sales tax reverses the order. Confirm the registration basis." :
+    products ? money(products.amount / 100) + " in required products included." :
+    waiting ? "A follow-up is on record. Check for new terms." : "Reconfirm availability and the written total.";
+  return { focus: "current", action: "Reviewed cash quote", detail, ...quoteFacts(plan, entry) };
 }
 
 function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, cash: CashSummary): DecisionLine {
@@ -123,15 +145,7 @@ function decisionLine(plan: Plan, thread: Thread, reading: Reading | undefined, 
   const timing = cash.timing.get(thread.listingId);
   if (timing) return timingLine(timing.end);
   const saved = cash.ranked.find((entry) => entry.offer.id === thread.listingId);
-  if (saved) {
-    const products = requiredProducts(saved.offer.quote, saved.check);
-    const tax = cash.gap && [cash.gap.lower, cash.gap.higher].includes(saved) && taxReversal(cash.gap);
-    const detail = tax ? "Sales tax reverses the order. Confirm the registration basis." :
-      products ? money(products.amount / 100) + " in required products included." :
-      awaiting(thread) ? "A follow-up is on record. Check for new terms." : "Reconfirm availability and the written total.";
-    return { focus: "current", action: "Reviewed cash quote", detail, amount: saved.check.calculated_total ?? undefined,
-      through: saved.check.valid_through };
-  }
+  if (saved) return reviewedLine(plan, cash, saved, awaiting(thread));
   if (needsDealerText(current)) return {
     focus: "check", action: "Get written terms", detail: "Add the original dealer text to check the saved price and conditions.",
   };
@@ -155,16 +169,28 @@ export function buildBrief(plan: Plan, summary: CashSummary, readings: (Reading 
   const box = mailbox(plan);
   const cash: CashSummary = asOf ? summary : { best: undefined, ranked: [], gap: null, timing: new Map() };
   const { best, ranked, gap } = cash;
+  // The headline covers the whole garage. Match each eligible price
+  // once, preserving any separate advice about contacting its dealer.
+  const remaining = new Map(ranked.map((entry) => [entry.offer.id, entry]));
   const rows: Row[] = box.threads.map((thread) => {
     const id = thread.listingId;
     const reading = readings.find((reading) => reading?.check.id === id);
-    return { ...decisionLine(plan, thread, reading, cash), id, dealer: label(thread.dealer),
-      vehicle: label(thread.vehicle), reference: thread.reference };
+    const line = decisionLine(plan, thread, reading, cash);
+    const price = remaining.get(id);
+    const matched = price && matchingCar(plan, thread);
+    if (matched) remaining.delete(id);
+    return { ...line, ...(matched && line.focus !== "current" && quoteFacts(plan, price)),
+      id, dealer: label(thread.dealer), vehicle: label(thread.vehicle), reference: thread.reference };
   });
-  rows.sort((a, b) => {
-    const order = (row: Row) => row.action === "Verify submission" ? 0 : priority[row.focus];
-    return order(a) - order(b);
-  });
+  for (const [id, entry] of remaining) {
+    // Offer references in the garage may contain arbitrary prose. Only
+    // take an identifier that would be allowed in a shopping thread.
+    const reference = referenceSchema.safeParse(referenceKey(entry.offer.reference));
+    rows.push({ ...reviewedLine(plan, cash, entry), garage: true, id, dealer: label(entry.dealer),
+      vehicle: label(entry.vehicle), reference: reference.success ? reference.data : "Check vehicle ID" });
+  }
+  const order = (row: Row) => row.action === "Verify submission" ? 0 : priority[row.focus];
+  rows.sort((a, b) => order(a) - order(b) || (a.rank ?? rows.length + 1) - (b.rank ?? rows.length + 1));
   const title = ranked.length === 1 ? "One reviewed cash quote" : gap?.difference === 0 ? "Tied for lowest cash price" :
     "Lowest of " + ranked.length + " reviewed cash quotes";
   return {
@@ -181,6 +207,14 @@ export type Brief = ReturnType<typeof buildBrief>;
 function escape(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+// A submission warning or contact stop is separate from the garage
+// price. Never print the price as the amount sent or refused.
+export function rowTitles(row: Row) {
+  if (!row.amount) return [row.action];
+  const suffix = " · " + money(row.amount);
+  return row.rank && row.focus !== "current" ? [row.action, "Reviewed cash quote" + suffix] : [row.action + suffix];
 }
 
 export function savedBrief(brief: Brief, at: string) {
@@ -200,10 +234,11 @@ export function savedBrief(brief: Brief, at: string) {
     '<aside><b>This copy cannot update.</b> Check for later replies, expiry and changed terms before you sign.' +
     (brief.checkedAt ? '<time>Mailbox checked ' + e(dateTimeText(brief.checkedAt)) + '</time>' : '') +
     (brief.more ? '<p>More mail to check.</p>' : '') + (brief.held ? '<p>Held messages · ' + brief.held + '</p>' : '') +
-    '</aside><h2>Dealers · ' + brief.rows.length + '</h2>' +
+    '</aside><h2>Vehicles · ' + brief.rows.length + '</h2>' +
     brief.rows.map((row) => '<article class="' + e(row.focus) + '"><h2>' + e(row.dealer) + '</h2><small>' +
-      e(row.vehicle) + ' · ' + e(row.reference) + '</small><b>' + e(row.action) +
-      (row.amount ? ' · ' + e(money(row.amount)) : '') + '</b><p>' + e(row.detail) + '</p>' +
-      (row.through ? '<small>Valid through ' + e(dateText(row.through)) + '</small>' : '') + '</article>').join("") +
+      e(row.vehicle) + ' · ' + e(row.reference) + '</small>' +
+      rowTitles(row).map((title) => '<b>' + e(title) + '</b>').join("") + '<p>' + e(row.detail) + '</p>' +
+      (row.through ? '<small>Valid through ' + e(dateText(row.through)) + '</small>' :
+        row.date ? '<small>' + e(row.date) + ' · Check expiry</small>' : '') + '</article>').join("") +
     '<small>Private reference only. Keep a separate purchase backup for restoring the garage.</small></main></body></html>';
 }

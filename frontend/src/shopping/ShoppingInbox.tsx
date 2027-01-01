@@ -13,6 +13,7 @@ import "./shopping.css";
 
 type Props = {
   addText: (plan: Plan, listing: Listing) => void;
+  reviewPrice: (id: string) => void;
   plans: Plan[]; selected?: Plan; focus: string | null; openGarage: () => void;
   storageReady: boolean; loading: boolean; save: Save; report?: Report; affected: string[]; retryCompare?: () => void;
 };
@@ -58,7 +59,7 @@ export default function ShoppingInbox(props: Props) {
   if (selected?.shopping) {
     return <Board key={selected.id} plan={selected} picker={picker} save={props.save} focus={props.focus}
       addText={(item) => props.addText(selected, item)} affected={props.affected} retryCompare={props.retryCompare}
-      report={props.report} visit={(id) => void navigate(inboxPath(selected, id), { replace: true, preventScrollReset: true })}/>;
+      reviewPrice={props.reviewPrice} report={props.report} visit={(id) => void navigate(inboxPath(selected, id), { replace: true, preventScrollReset: true })}/>;
   }
   return <section className="mail-page">
     <div className="mail-heading">

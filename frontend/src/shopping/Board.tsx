@@ -35,6 +35,7 @@ import { useMailTask } from "./tasks";
 
 type Props = {
   addText: (item: Listing) => void;
+  reviewPrice: (id: string) => void;
   plan: Plan; report?: Report; save: Save; picker: ReactNode;
   focus: string | null; visit: (id: string) => void; affected: string[]; retryCompare?: () => void;
 };
@@ -129,7 +130,7 @@ function MissingText({ plan, affected, addText, disabled }: Pick<Props, "plan" |
   </div>;
 }
 
-export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit: select, addText }: Props) {
+export function Board({ plan, report, affected, retryCompare, save, picker, focus, visit: select, addText, reviewPrice }: Props) {
   const box = mailbox(plan);
   const { threads } = box;
   const readings = useReadings(plan);
@@ -390,7 +391,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
     {panel === "several" && <Shortlist {...common} visit={visit}/>}
     {panel === "brief" && <DealerBrief brief={buildBrief(plan, summary, readings.map((item) => item.reading), report?.as_of)}
       checking={(!report && !retryCompare) || readings.some((item) => item.loading)}
-      close={close} visit={visit} held={() => present("held")}/>}
+      close={close} visit={visit} reviewPrice={reviewPrice} held={() => present("held")}/>}
     {panel === "drafts" && <DraftReview {...common} visit={visit} items={drafts} notice={reportNotice}
       api={api} canSend={!!connection?.canSend}/>}
     {panel === "reply" && open && <AddReply {...common} save={saveIncoming} thread={open} notice={reportNotice}/>}

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./inspection";
 
@@ -156,4 +158,70 @@ test("a manually confirmed price needs its written terms before it can lead a sh
   await summary.getByRole("link", { name: "Compare offers" }).click();
   await expect(page.locator("main")).not.toContainText("1 of 1 comparable");
   await expect(page.locator("main")).toContainText(/inbox/i);
+});
+
+test("a garage winner without a conversation opens from the brief and is in the actual offline file", async ({ page, context }, testInfo) => {
+  await garagePrice(page, true);
+  await page.goto("/inbox");
+  await field(page, "Shopping email").fill("buyer@shopping.example");
+  await field(page, "Registration ZIP").fill("85004");
+  await button(page, "Start shopping inbox").click();
+  await button(page, "Add dealer").click();
+  await page.getByLabel("Choose a car").selectOption("");
+  await field(page, "Dealer name").fill("Pine Motors");
+  await field(page, "Vehicle").fill("2027 Civic");
+  await field(page, "Stock number or VIN").fill("CS4237");
+  await field(page, "Dealer email").fill("pine@dealer.example");
+  await button(page, "Save contact").click();
+  await button(page, "Add reply").click();
+  const more = written.replace("24,500", "25,500").replace("27,125", "28,125");
+  await field(page, "Dealer reply").fill("Stock CS4237. ZIP 85004.\n" + more);
+  await button(page, "Save reply").click();
+  await button(page, "Review price").click();
+  await dialog(page).getByRole("checkbox").check();
+  await button(page, "Add to Compare").click();
+  const summary = page.locator(".mail-comparison");
+  await expect(summary).toContainText("Lowest of 2 · Sunrise Motors");
+  await page.reload();
+  await button(page, "View brief").click();
+  const doc = dialog(page);
+  await expect(doc.getByRole("heading", { name: /27,125 · Sunrise Motors/ })).toBeVisible();
+  const selected = doc.getByRole("button", { name: /Sunrise Motors.*CS423\b/ });
+  await expect(selected).toContainText("$27,125");
+  await expect(selected).toContainText("Dealer date unknown");
+  await expect(doc.getByRole("button", { name: /Pine Motors.*CS4237/ })).toContainText("$28,125");
+  await expectAccessible(page);
+  const pending = page.waitForEvent("download");
+  await button(page, "Save offline brief").click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toMatch(/^outthedoor-brief-[0-9-]+\.html$/);
+  const file = testInfo.outputPath(download.suggestedFilename());
+  await download.saveAs(file);
+  const html = await readFile(file, "utf8");
+  expect(html).not.toMatch(/buyer@|pine@|85004|Sales price|No financing|<script|days ago/i);
+  await selected.click();
+  await expect(doc.getByRole("heading", { name: "Sunrise Motors" })).toBeVisible();
+  await expect(doc).toContainText("CS423");
+  await expect(doc).toContainText("$27,125");
+  await expect(doc).not.toContainText("Pine Motors");
+  await expect(doc.getByRole("link", { name: "Dealer visit sheet" })).toBeVisible();
+  const copy = await context.newPage();
+  const requests: string[] = [];
+  copy.on("request", (request) => { if (!request.url().startsWith("file:")) requests.push(request.url()); });
+  await context.setOffline(true);
+  try {
+    await copy.goto(pathToFileURL(file).href);
+    await expect(copy.locator("article")).toHaveCount(2);
+    const first = copy.locator("article").first();
+    await expect(first).toContainText("Sunrise Motors");
+    await expect(first).toContainText("CS423");
+    await expect(first).toContainText("$27,125");
+    await expect(first).toContainText("Dealer date unknown");
+    await expect(copy.locator("article").last()).toContainText("$28,125");
+    expect(await copy.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(requests).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+    await copy.close();
+  }
 });

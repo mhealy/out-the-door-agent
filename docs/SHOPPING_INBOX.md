@@ -108,9 +108,11 @@ If the message has moved, changed or disappeared, use a saved copy or import the
 
 ## Take a brief to the dealership
 
-Choose **View brief** on the dealer list to see decisions, prices and outstanding questions together. Select a dealer to open its conversation. **Save offline brief** downloads a small, dated HTML file. It works in a browser without a connection. Open a copy before your visit to check that your phone can display it.
+Choose **View brief** on the dealer list to see decisions, prices and outstanding questions together. It includes every ranked cash quote, even if you entered it separately. Select the vehicle to open its conversation. **View garage quote** opens the written offer for a car without an inbox conversation. Check the stock number and date, especially when two offers come from the same dealer.
 
-The file includes dealer and vehicle names, stock numbers or VINs and price decisions. Keep it private. It leaves out email addresses, messages and your budget. It cannot update, check for new mail or restore your purchase. Check later replies, expiry and final terms in the app before signing. For a full backup use **My garage**.
+**Save offline brief** downloads a small, dated HTML file. It works in a browser without a connection. Open a copy before your visit to check that your phone can display it.
+
+The file includes dealer and vehicle names, stock numbers or VINs, dates and price decisions. An unclear vehicle reference is omitted. Keep it private. It leaves out email addresses, messages and your budget. It cannot update, check for new mail or restore your purchase. Check later replies, expiry and final terms in the app before signing. For a full backup use **My garage**.
 
 ### Give one dealer a copy
 

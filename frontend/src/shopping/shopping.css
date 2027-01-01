@@ -125,6 +125,7 @@
 .digest-entry.check:hover { background: #fff4e2; }
 .digest-entry.current { background: #effaf1; border-color: #b4d8c2; }
 .digest-entry.current:hover { background: #e2f5e7; }
+.digest-entry .digest-source { color: #075847; font-weight: 640; }
 @media (max-width: 620px) {
   .digest-entry { grid-template-columns: minmax(0,1fr) 18px; gap: 8px 12px; padding: 13px; }
   .digest-entry svg { grid-area: 1 / 2 / 3 / 3; }

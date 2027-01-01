@@ -15,9 +15,8 @@ from app.services.quote_tax import TAX_RATE
 # No signs, estimates, other products, or extra costs inside the note.
 # The fee has to be money even when the main reader accepts bare integers.
 _CASH = rf"(?:\$[ \t]*{DOLLAR_NUMBER}|{DOLLAR_DIGITS}\.[0-9]{{2}})"
-# A "?" is not a price separator on its own. Only a dealer repeating
-# the immediately preceding prompt and then giving a dollar answer can
-# use it. Leave all following sentences in the source for the usual checks.
+# Same-line answers require a repeat of the previous field. Leave all
+# following sentences in the source for the usual checks.
 _REPEATED = re.compile(
     rf"(?P<field>[\w -]+)\?[ \t]+(?P<amount>\$[ \t]*{DOLLAR_NUMBER})"
     r"(?:\.(?:[ \t]+[A-Za-z].*)?)?",
@@ -78,18 +77,79 @@ def _note(value: str) -> str:
     return " ".join(value.split())
 
 
+# A single question (or a proposed dollar amount with a question mark)
+# cannot supply a worksheet field. This format is a dealer returning an
+# itemized list of answers, one firm dollar amount per question.
+_REPLY = re.compile(
+    r"\b(?:(?:here are (?:our |my |the )?|our |my )answers|"
+    r"(?:answer(?:ing)?|take|address) your questions|answers? below)\b",
+    re.IGNORECASE,
+)
+_FIELD = re.compile(
+    r"(?:(?:what|how much) is the (?P<sale>selling price)|"
+    r"(?:what|how much) is the (?P<total>(?:cash )?(?:out[ -]the[ -]door|otd) (?:price|total))|"
+    r"(?:what|how much) are the (?P<dealer>dealer fees)|"
+    r"(?:what|how much) is the (?P<tax>sales tax)|"
+    r"(?P<title>(?:(?:what|how much) are (?:the )?)?title and registration))"
+    r"(?(total)(?: for registration in [0-9]{5})?)\?",
+    re.IGNORECASE,
+)
+_DOLLARS = re.compile(rf"\$[ \t]*{DOLLAR_NUMBER}(?:,[ \t]+(?P<note>[^\n]+?))?\.?")
+_EXPLAINS = re.compile(
+    r"(?:this is )?(?:(?:the|our) )?(?:doc(?:umentation)?|processing) fee"
+    r"(?: \((?:you may know it as|also (?:called|known as)) (?:the|a) conveyance fee\))?",
+    re.IGNORECASE,
+)
+
+
+def _answers(text: str, lines: list[str]) -> dict[int, int]:
+    """Map original dollar sign to end of label for a filled Q&A."""
+    if "?" not in text or not (reply := _REPLY.search(text)):
+        return {}
+    answers: dict[str, tuple[int, int]] = {}
+    offset = 0
+    for index, line in enumerate(lines[:-1], 1):
+        start = offset + len(line) - len(line.lstrip())
+        offset += len(line) + 1
+        if start < reply.end() or len(line) > 120 or "?" not in line:
+            continue
+        question = _FIELD.fullmatch(line.strip())
+        row = lines[index]
+        if not question or not question.lastgroup or len(row) > 140:
+            continue
+        answer = _DOLLARS.fullmatch(row.strip())
+        if (
+            not answer
+            or answer["note"]
+            and not (question["dealer"] and _EXPLAINS.fullmatch(answer["note"]))
+        ):
+            continue
+        field = question.lastgroup
+        if field in answers:
+            return {}
+        pos = offset + len(row) - len(row.lstrip())
+        answers[field] = pos, start + question.end(field)
+    if len(answers) < 3 or "sale" not in answers or "total" not in answers:
+        return {}
+    return dict(answers.values())
+
+
 def field_question(prefix: str) -> bool:
     """A bare field question is not an unassigned charge the buyer can adopt."""
     row = prefix.rstrip().rsplit("\n", 1)[-1].strip()
-    return row.endswith("?") and row[:-1].rstrip().casefold() + ":" in _FIELDS
+    return row.endswith("?") and (
+        row[:-1].rstrip().casefold() + ":" in _FIELDS or bool(_FIELD.fullmatch(row))
+    )
 
 
-def form_fields(text: str, named_tax: set[int]) -> tuple[dict[int, FeeItem], set[int]]:
-    """Index fees and repeated questions by original amount position."""
+def form_fields(
+    text: str, named_tax: set[int]
+) -> tuple[dict[int, FeeItem], dict[int, int]]:
+    """Index fees and answered questions by original amount position."""
     items = {}
-    repeated = set()
     offset = 0
     lines = text.split("\n")
+    answered = _answers(text, lines)
     for number, raw in enumerate(lines[:-1], 1):
         offset += len(raw) + 1
         heading = raw.strip().casefold()
@@ -104,7 +164,7 @@ def form_fields(text: str, named_tax: set[int]) -> tuple[dict[int, FeeItem], set
         echo = _REPEATED.fullmatch(body)
         if echo and echo["field"].casefold() + ":" == heading:
             pos = start + echo.start("amount")
-            repeated.add(pos)
+            answered[pos] = start + echo.end("field")
             if heading in _FEES:
                 items[pos] = FeeItem(
                     number,
@@ -148,7 +208,7 @@ def form_fields(text: str, named_tax: set[int]) -> tuple[dict[int, FeeItem], set
                         at,
                         at + len(extra.strip()),
                     )
-    return items, repeated
+    return items, answered
 
 
 def filled_headings(

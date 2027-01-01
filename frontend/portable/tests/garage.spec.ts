@@ -9,7 +9,7 @@ import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
 import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, priceExamples, restoredConfirmation, restoredEvidence, restoredExpiration, restoredPayment, restoredRecord, restoredSale, restoredTax, restoredZip, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
-import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
+import { ad, answeredQuestions, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
 import { pricingCase } from "../../e2e/pricingCases";
 
 const quote = [
@@ -386,6 +386,24 @@ test("original eligibility and cost clauses survive offline without ranking a ne
   await verify();
 });
 
+
+test("the offline copy reads the amounts under each question and rejects a buyer bid", async ({ page }) => {
+  const verify = await openFile(page);
+  const { button, field, dialog } = controls(page);
+  await button("Check a quote").click();
+  await field("Dealer text").fill(answeredQuestions);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog).toContainText("$30,500");
+  await expect(button("Check buyer’s order")).toBeVisible();
+  await button("Back to text").click();
+  await field("Dealer text").fill("Would you accept these numbers?\n" + answeredQuestions);
+  await button("Check quote").click();
+  await expect(dialog.locator(".issues")).toContainText("Would you accept these numbers?");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await expect(button("Check financing-only order")).toHaveCount(0);
+  await verify();
+});
 
 test("a balanced price still needs a current car, a complete total and unconditional terms offline", async ({ page }) => {
   const verify = await openFile(page);

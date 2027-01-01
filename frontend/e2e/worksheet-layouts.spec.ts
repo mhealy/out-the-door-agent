@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { answeredQuestions } from "./firstMessages";
 import { add, cashConversation, click, dialog, message, paste, review, start } from "./shoppingInbox";
 
 const car = "2027 Mazda CX-5 Select AWD";
@@ -587,4 +588,25 @@ for (const sheet of [true, false]) test("a later installed product outside the t
   await click(page, "Review follow-up");
   await expect(message(page)).toHaveValue(/Is the extra charge required\?/);
   await expect(message(page)).not.toHaveValue(/1895|protection package|difference|reconcile/);
+});
+
+test("review the amounts under each question until the dealer changes registration ZIP", async ({ page }) => {
+  const focus = await prepare(page, answeredQuestions);
+  await expect(focus).toContainText("Ready for your review");
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+  await paste(page, answeredQuestions.replace("85004", "06103"));
+  await expect(focus).toContainText("Different ZIP code");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await page.reload();
+  await expect(focus).toContainText("Different ZIP code");
+  await expect(board).not.toContainText("$30,500");
+  await click(page, "Write to dealer");
+  await expect(message(page)).toBeEmpty();
+  await click(page, "Insert a ZIP question");
+  await expect(message(page)).toHaveValue(/85004/);
+  await expect(message(page)).not.toHaveValue(/difference|reconcile|\$|06103/);
 });

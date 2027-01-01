@@ -524,7 +524,7 @@ def label_amount(
     consumed: int,
     *,
     column_dash: bool = False,
-    repeated: bool = False,
+    answer_end: int | None = None,
     addend: str | None = None,
 ) -> Label:
     start, end = token.span()
@@ -532,10 +532,11 @@ def label_amount(
     prefix = text[left:start]
     if column_dash:
         prefix = prefix.rstrip()[:-1]
-    if repeated:
-        # Only for the matched question in this prefix. Preserve all
-        # offsets, the source of every citation and the exclusion checks.
-        prefix = re.sub(r"\?(?=[ \t]*$)", ":", prefix)
+    if answer_end is not None and left < answer_end < start:
+        # Only in this token’s prefix. End the label before the question
+        # mark or registration ZIP. Preserve every earlier character and
+        # keep the original text for citations and all term checks.
+        prefix = text[left:answer_end] + ":"
     elif field_question(prefix):
         return Label("unresolved", "", start, end)
     before = DealerText(prefix)

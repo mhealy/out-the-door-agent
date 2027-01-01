@@ -195,7 +195,7 @@ def scan_source(text: str) -> SourceFacts:
     summaries = [row for row in references if row.kind != "list"]
     pretax = frozenset(row.label_start for row in summaries if row.kind == "pretax")
     places = named_taxes(text)
-    fees, repeated = form_fields(
+    fees, answered = form_fields(
         text, {pos for pos, place in places.items() if place.complete}
     )
     facts = SourceFacts(
@@ -298,7 +298,7 @@ def scan_source(text: str) -> SourceFacts:
             token,
             consumed,
             column_dash=token.start() in separators,
-            repeated=token.start() in repeated,
+            answer_end=answered.get(token.start()),
             addend=term.name if term else None,
         )
         place = places.get(token.start())
@@ -321,7 +321,7 @@ def scan_source(text: str) -> SourceFacts:
         item = facts.fee_items.get(token.start())
         if (
             item
-            and token.start() not in repeated
+            and token.start() not in answered
             and (
                 label.group == "unlabeled"
                 and (item.kind == "dealer" or item.name == "Sales tax")

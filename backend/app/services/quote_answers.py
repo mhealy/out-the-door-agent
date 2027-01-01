@@ -153,7 +153,8 @@ def explicit_answers(source: DealerText, prices: str) -> Answers:
 
 
 _EMPTY_PRODUCTS = re.compile(
-    r"\b(?:required add-ons: required add-ons\? |"
+    r"\b(?:are there (?:any )?(?:required|mandatory) add[ -]?ons\? (?:no, (?=none))?|"
+    r"required add-ons: required add-ons\? |"
     r"(?:required|mandatory) (?:dealer(?:[ -]installed)? )?"
     r"(?:add[ -]?ons?|accessories|products?|packages?) *[:=-] *)(?:none(?: required)?|no)\b",
     re.IGNORECASE,

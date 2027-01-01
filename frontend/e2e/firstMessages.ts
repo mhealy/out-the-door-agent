@@ -11,3 +11,15 @@ export const pineReply = "P812 blue Civic Sport $25,920 + film $399 + doc $699 +
   "No other fees. Outside financing OK. Through Friday at 5.";
 export const pineAlternative = "New manager offer on P812: $27,554 OTD, only if you finance with us at 7.9% for 60 months. " +
   "Original $27,966 still stands with your bank.";
+
+export const answeredQuestions = [
+  "Here are our answers for stock QT-17.",
+  "What is the selling price?", "$28,320.00",
+  "What are the dealer fees?", "$225.00, this is our documentation fee.",
+  "Are there required add-ons?", "No, none.",
+  "How much is the sales tax?", "$1,770.00",
+  "Title and registration?", "$185.00",
+  "What is the cash out-the-door price for registration in 85004?", "$30,500.00",
+  "Does it require dealer financing, a trade-in or special eligibility?", "No to all three.",
+  "Price valid through January 8, 2097.",
+].join("\n");

@@ -1103,3 +1103,30 @@ test("offline check shows the buyer’s own subtotal without alleging a dealer e
   await expect(button("Check buyer’s order")).toHaveCount(0);
   await verify();
 });
+
+test("offline prices stay separate from equipment and option codes", async ({ page }) => {
+  const verify = await openFile(page);
+  const { dialog, button, field } = controls(page);
+  const text = [
+    "Stock QT-17. Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+    "Sales tax $1,770", "Title and registration $185", "Out the door $30,500",
+    "No required add-ons. No dealer financing or trade-in required.",
+  ].join("\n");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(text + "\nDealer port option 500");
+  await button("Check quote").click();
+  await expect(dialog).toContainText("worksheet leaves out $500.00");
+  await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|difference|\$/i);
+  await button("Back to text").click();
+  await field("Dealer text").fill(text.replace("Selling price $28,320", "Dealer ID 28320"));
+  await button("Check quote").click();
+  await expect(dialog).not.toContainText("Figures add up");
+  await expect(dialog).toContainText(/selling price/i);
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await button("Back to text").click();
+  await field("Dealer text").fill("🚘 Option code 28320\n" + text);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog.locator(".check-headline")).toContainText("$30,500");
+  await verify();
+});

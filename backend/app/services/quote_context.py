@@ -1,4 +1,4 @@
-"""Identify location and calendar numbers without deleting nearby prices."""
+"""Identify codes, locations and calendar numbers without deleting nearby prices."""
 
 import re
 
@@ -56,6 +56,31 @@ _DAY_OF_MONTH = re.compile(
 )
 
 
+# A bare number can support a buyer correction. Give explicit record
+# identifiers priority over that fallback, including a wrapped value.
+_REFERENCE_OWNER = (
+    r"quote|proposal|deal|order|worksheet|invoice|stock|unit|vehicle|buyer|customer|"
+    r"option|part|serial|dealer|dealership|salesperson|sales rep|rep|seller|"
+    r"membership|confirmation|account|lot|reference|equipment"
+)
+REFERENCE_LABEL = (
+    rf"(?:\b(?:{_REFERENCE_OWNER})[ \t]*(?:#|ref(?:erence)?|no\.?|id|number|code)|"
+    r"\b(?:id|code|sku|vin|mobile|year(?: of manufacture)?))"
+)
+_RECORD_ID = re.compile(
+    rf"{REFERENCE_LABEL}[ \t]*(?:[:=#-][ \t]*)?(?:\r?\n[ \t]*)?(?P<id>\d{{1,12}})\b",
+    re.IGNORECASE,
+)
+_ID_FIRST = re.compile(
+    rf"^[ \t]*(?P<id>\d{{1,12}})[ \t]+(?:[-–—:][ \t]*)?{REFERENCE_LABEL}[. \t]*\r?$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def record_line(line: str) -> bool:
+    return bool(_RECORD_ID.fullmatch(line.rstrip(".!;")) or _ID_FIRST.fullmatch(line))
+
+
 def address_line(line: str) -> bool:
     """Only a whole address row can leave the arithmetic column."""
     return bool(_ADDRESS_LINE.fullmatch(line))
@@ -68,6 +93,8 @@ def without_address(label: str) -> str:
 
 def context_positions(text: str) -> set[int]:
     positions = {match.start("day") for match in _DAY_OF_MONTH.finditer(text)}
+    for pattern in (_RECORD_ID, _ID_FIRST):
+        positions.update(match.start("id") for match in pattern.finditer(text))
     for pattern in (_ADDRESS, _BEFORE_PRICE):
         for match in pattern.finditer(text):
             positions.add(match.start("zip"))

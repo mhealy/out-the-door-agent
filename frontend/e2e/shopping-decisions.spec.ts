@@ -770,10 +770,14 @@ test("a dealer loan requirement keeps a verified tax calculation out of the cash
   await expect(message(page)).toHaveValue(/without dealer financing/i);
 });
 
-test("matching mileage cannot stand in for a missing selling price during correction", async ({ page }) => {
+for (const [description, source] of [
+  ["matching mileage", "Odometer 30,000 miles"],
+  ["a dealer identifier", "Dealer ID: 30000"],
+  ["a wrapped option code", "Port option code\n30000"],
+]) test(description + " cannot stand in for a missing selling price during correction", async ({ page }) => {
   await start(page);
   await add(page, "Valley", "2024 Alder Cove", "AJ543");
-  const reply = printedCash.replace("Selling price $30,000", "Odometer 30,000 miles").replace("Grand total", "Out the door");
+  const reply = printedCash.replace("Selling price $30,000", source).replace("Grand total", "Out the door");
   await paste(page, reply);
   await click(page, "Correct figures");
   const sheet = dialog(page);
@@ -783,7 +787,7 @@ test("matching mileage cannot stand in for a missing selling price during correc
   await click(page, "Check my figures");
   await expect(sheet).toContainText("selling price of $30,000.00");
   await expect(sheet.getByRole("button", { name: "Add to Compare" })).toHaveCount(0);
-  await expect(sheet).toContainText("Odometer 30,000 miles");
+  await expect(sheet).toContainText(source);
 });
 
 

@@ -15,6 +15,7 @@ from app.services.quote_context import (
     PRINTED_TOTAL,
     address_line,
     context_positions,
+    record_line,
     without_address,
 )
 from app.services.quote_discounts import WrittenDiscount
@@ -627,12 +628,6 @@ _DATED_RECORD = re.compile(
 )
 
 
-_REFERENCE = re.compile(
-    r"\b(?:quote|proposal|deal|order|worksheet|invoice|stock|vehicle|buyer|customer)"
-    r"[ \t]*(?:#|(?:ref(?:erence)?|no\.?|id|number)[ \t]*[:#]?)"
-    r"[ \t]*(?P<id>\d{1,12})\b",
-    re.IGNORECASE,
-)
 _MILES = r"(?:\d{1,3},\d{3}|\d{1,6})(?:\.\d{1,2})?"
 _DISTANCE = re.compile(
     rf"\b(?:odometer(?: reading)?|mileage|miles?|mi)\b[ \t]*:?[ \t]*{_MILES}\b|"
@@ -696,7 +691,6 @@ def non_price_positions(text: str) -> set[int]:
     """
     positions = context_positions(text)
     positions.update(_supporting_values(text))
-    positions.update(m.start("id") for m in _REFERENCE.finditer(text))
 
     def note(match: re.Match[str]) -> None:
         positions.update(
@@ -731,6 +725,7 @@ def _metadata(text: str) -> bool:
             return True
         if (
             address_line(header)
+            or record_line(header)
             or _DATED_RECORD.fullmatch(header)
             or _ODOMETER.fullmatch(header)
         ):

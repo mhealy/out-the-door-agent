@@ -15,7 +15,9 @@ from app.services.quote_context import (
     NON_PRICE_ESTIMATE,
     OTD_LABEL,
     PRICE_JOIN,
+    REFERENCE_LABEL,
     TOTAL_AREA,
+    record_line,
 )
 from app.services.quote_coverage import GOVERNMENT_RATE, TAX_CHARGE
 from app.services.quote_excerpts import DealerText
@@ -53,7 +55,8 @@ _OTHER_PRICE = re.compile(
     re.IGNORECASE,
 )
 _IDENTIFIER = re.compile(
-    r"\b(?:model year|reference(?: number)?|mileage|(?:zip|postal)(?: code)?|stock(?: number)?|phone)"
+    rf"(?:{REFERENCE_LABEL}|\b(?:model year|reference(?: number)?|mileage|"
+    r"(?:zip|postal)(?: code)?|stock(?: number)?|phone))"
     r"\s*(?:will be|is|of)?\s*[#:=-]?\s*$",
     re.IGNORECASE,
 )
@@ -576,8 +579,11 @@ def label_amount(
     # explicitly linked to a ZIP may also start a separate sentence.
     bare = not token[0].startswith("$")
     lead_in = text[text.rfind("\n", 0, start) + 1 : start].strip() if bare else ""
-    if lead_in and lead_in[-1] not in ".!?;":
-        return unlabeled
+    if lead_in:
+        if lead_in[-1] not in ".!?;":
+            return unlabeled
+        if record_line(lead_in):
+            lead_in = ""
     for kind, pattern in _SUFFIX:
         match = pattern.match(line.normal)
         if not match:

@@ -396,19 +396,27 @@ export async function restoredPayment(page: Page, offline: boolean, kind: Paymen
     included: "Your trade-in credit is included in this total.",
     gross: "The price is before any trade-in credit.",
   }[kind];
+  await restoredCondition(page, offline, text, kind === "gross", kind === "unspecified");
+}
+
+export async function restoredSale(page: Page, offline: boolean, sold: boolean) {
+  const text = sold ? "It sold this morning." : "The other one sold. It hasn’t sold.";
+  await restoredCondition(page, offline, text, !sold);
+}
+
+async function restoredCondition(page: Page, offline: boolean, text: string, clear: boolean, bullet = false) {
   const backup = JSON.parse(revisedPrice(10));
   const west = backup.plan.listings[0].offer.quote;
   const thread = backup.plan.shopping.threads[0];
-  west.source = kind === "unspecified"
+  west.source = bullet
     ? west.source.replace(/\.$/, "") + "\n• " + text
     : west.source + "\n" + text;
   thread.messages = [{ ...thread.messages[1], body: west.source }];
   west.source = approvedText(thread.messages[0]);
   const modal = page.getByRole("dialog").last();
-  const clear = kind === "gross";
   await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
   await modal.locator("input[type=file]").setInputFiles({
-    name: "cash-and-credit.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+    name: "condition.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
   });
   await modal.getByRole("button", { name: "Restore a copy" }).click();
   const heading = page.getByRole("heading", { name: clear ? /Price gap.*500/ : "$31,000 total" });

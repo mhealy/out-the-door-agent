@@ -110,9 +110,11 @@ async function checkFigures(zip: string, thread: Thread, quote: Quote, signal?: 
 
 // The service owns eligibility. Offer the retirement action only on a
 // specific statement of withdrawal, not every use of the word "sold".
-// Keep the local fallback as narrow as the matching exception in quote_scope.
-const description = String.raw`(?<=\bis sold) (?:with (?:a (?:full |factory )?warranty|(?:two|2) keys|a spare(?: tire| wheel| key)?)|new|subject to prior sale)(?=[.!?;]|$)`;
-const sold = String.raw`sold\b(?! as[ -]is| separately|${description})`;
+// Keep the local fallback as narrow as the matching exception in quote_availability.
+const included = "(?:a (?:full |factory )?warranty|(?:two|2) keys|a spare(?: tire| wheel| key)?)";
+const withItems = `with ${included}(?: and ${included})?`;
+const description = String.raw`(?<=(?:\bis|[’']s) sold) (?:${withItems}|subject to prior sale|(?:new|as[ -]is)(?:,? ${withItems})?)(?=[.!?;]|$)`;
+const sold = String.raw`sold\b(?! separately|${description}|(?<!\b(?:was|been|has|already|just) sold) as[ -]is(?=[.!?;]|$))`;
 const withdrawal = new RegExp(String.raw`\b(?:${sold}|gone|out of stock|(?:no longer|isn['’]t|not) (?:in stock|available|valid)|withdraw(?:n)?|withdrew|rescinded|retracted|off the table|disregard|(?:do not|don['’]t) (?:use|rely on))\b`, "i");
 const soldCar = new RegExp(String.raw`\b(?:vehicle|car|truck|this one|that one|stock\s*#?\s*[a-z0-9./_-]+\d[a-z0-9./_-]*) (?:(?:has|is|was|just|already|been) ){0,3}${sold}`, "i");
 const hold = (title: string, reason: string, reply?: ReplyPurpose): Decision => ({ kind: "hold", title, reason, reply });

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { searchableSheet } from "../../e2e/documentProof";
 import { budgetIsPrivate, quotedEstimate } from "../../e2e/financeRestores";
-import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredConfirmation, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
+import { changedAnswer, legacyAttachment, mismatchedVehicle, missingWorksheet, omittedPrice, restoredConfirmation, restoredExpiration, restoredPayment, restoredSale, restoredTax, restoreStopped } from "../../e2e/restoredPrice";
 import { loadArtifact } from "./offline";
 import { printedCashVisit, printedText } from "../../e2e/inspection";
 import { ad, cash, paymentOnly, pineAlternative, pineReply } from "../../e2e/firstMessages";
@@ -889,6 +889,12 @@ test("UTC midnight changes the winner in a restored garage with no connection", 
     await at(before.getTime() + 190_000);
     await page.clock.fastForward(190_000);
   });
+  await verify();
+});
+
+for (const sold of [true, false]) test("a restored sale notice for " + (sold ? "this car" : "another car"), async ({ page }) => {
+  const verify = await openFile(page);
+  await restoredSale(page, true, sold);
   await verify();
 });
 

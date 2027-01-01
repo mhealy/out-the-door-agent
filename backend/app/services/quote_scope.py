@@ -7,6 +7,7 @@ under a short rejection. A new, standalone offer resolves that ambiguity.
 import re
 
 from app.domain.buyer import Issue
+from app.services.quote_availability import IDENTIFIER, UNIT, availability_notice
 from app.services.quote_excerpts import DealerText, excerpt_at
 
 _PRICE = r"(?:price|amount|bid|offer|request|quote|deal|total|otd|out[ -]the[ -]door|worksheet|figures?|numbers?)"
@@ -17,13 +18,6 @@ _TERMS = r"(?:prices?|offers?|quotes?|deals?|totals?|otd|worksheet|figures?|numb
 _NOT_YET = r"(?:has|have|had)(?:n't| not) (?:yet )?"
 _PRICE_TERMS = (
     rf"(?:(?:this|that|the|these|those|our|your|final|quoted|cash) ){{0,3}}{_TERMS}"
-)
-# A complete present-tense description of what's included doesn't say
-# someone bought it. Keep looking for a real sale elsewhere in the reply.
-_DESCRIPTION = (
-    r"(?<=\bis sold) (?:with (?:a (?:full |factory )?warranty|(?:two|2) keys|"
-    r"a spare(?: tire| wheel| key)?)|"
-    r"new|subject to prior sale)(?=[.!?;]|$)"
 )
 _CANNOT = (
     r"(?:can(?:not|'t| not| no longer)|(?:won't|will not|wouldn't|would not|couldn't|could not)(?: be able to)?|"
@@ -46,53 +40,16 @@ _REFUSAL = re.compile(
     rf"{_PRICE}(?: above| below)?(?: (?:of |is )?\$?[\d,.]+)? (?:is |are |was |were |has been |have been |now )?"
     r"(?:rejected|declined|withdrawn|revoked|rescinded|retracted|off the table|no longer (?:available|valid|good)|"
     r"not (?:valid|available|approved)|(?:falls |is )?below (?:our |my )?cost)|"
-    rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE}|"
-    rf"(?:it(?:'s| is| has| was)|that one(?:'s| is| has| was)) (?:already )?(?:been )?sold\b(?! as[ -]is|{_DESCRIPTION})|"
-    r"(?:^|(?<=\. )|(?<=! )|(?<=; )|(?<=sorry, )|(?<=sorry ))"
-    r"(?:already |just )?sold(?=[.!;,]|$))",
+    rf"not (?:a |an )?(?:firm |valid |binding |actual |final )?{_PRICE})",
     re.IGNORECASE,
 )
-# A seller often names just the stock number or VIN in a withdrawal.
-# Require an identifier with a digit, or an explicit stock label, so
-# "the other one sold" and "sold as-is" don't retire a different offer.
-_IDENTIFIER = (
-    r"(?:(?:stock|vin|unit) *(?:number|no\.?)? *#? *[a-z0-9][a-z0-9./_-]{0,39}|"
-    r"(?=[a-z0-9_-]{0,39}\d)(?=[a-z0-9_-]{0,39}[a-z])[a-z0-9][a-z0-9_-]{1,39})"
-)
-_VEHICLE = r"(?:vehicle|car|truck|unit|suv|van|this one|that one)"
-_OTHER_BUYER = r"(?:(?:another|a different) (?:buyer|customer|client|family|couple)|some(?:one|body) else)"
-_UNIT = rf"(?:{_IDENTIFIER}|(?:this|that|the) {_VEHICLE}|this one|that one|it)"
 # Short answers can refer to the price in a different sentence. Only
 # infer a refusal for a complete clause. A dealer may still say "no
 # extra fees" or "can't get there until noon" on an approved offer.
 _SHORT_REFUSAL = re.compile(
-    rf"\b(?:{_CANNOT} (?:get there(?: (?:on|for) {_IDENTIFIER})?|make (?:it|that|{_PRICE_TERMS}) work|"
-    rf"match it|go that low|(?:do|sell) {_UNIT} (?:that low|(?:at|for) {_OBJECT}))|"
+    rf"\b(?:{_CANNOT} (?:get there(?: (?:on|for) {IDENTIFIER})?|make (?:it|that|{_PRICE_TERMS}) work|"
+    rf"match it|go that low|(?:do|sell) {UNIT} (?:that low|(?:at|for) {_OBJECT}))|"
     rf"{_DESK} (?:(?:said|says) no|turned (?:it|that) down|passed on {_PRICE_TERMS}))\b",
-    re.IGNORECASE,
-)
-# Tie the action to the offered unit. A question about a deposit, pickup
-# by the shop or a reservation for the buyer is not a competing claim.
-_TRANSFER = re.compile(
-    rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}|it) (?:"
-    rf"(?:went|has gone) to {_OTHER_BUYER}|"
-    r"(?:(?:is|was|has been|got|just|now|currently|already) ){0,3}(?:"
-    rf"(?:reserved|(?:put )?on hold) for {_OTHER_BUYER}|"
-    rf"under contract (?:with|to) {_OTHER_BUYER}|"
-    rf"picked up by {_OTHER_BUYER}|spoken for))|"
-    rf"(?:{_OTHER_BUYER}|(?:a|an) (?:[a-z-]+ )?(?:buyer|customer|couple|family)) "
-    rf"(?:(?:has|have|just|already) ){{0,2}}(?:bought|purchased|"
-    rf"(?:left|placed|put) (?:a |their )?deposit (?:down )?(?:on|for)) {_UNIT})\b",
-    re.IGNORECASE,
-)
-_SOLD_UNIT = re.compile(rf"\b(?:(?:just|already) )?sold {_IDENTIFIER}\b", re.IGNORECASE)
-_UNAVAILABLE = re.compile(
-    rf"\b(?:(?:{_IDENTIFIER}|{_VEHICLE}) "
-    r"(?:(?:is|was|has|just|already|been|now) ){0,4}"
-    rf"(?:sold(?! as[ -]is|{_DESCRIPTION})|gone|no longer available|out of stock|no longer in stock|"
-    r"(?:isn't|not) available(?! (?:if|with|without|unless)))|"
-    r"(?:we|i|they)(?:'ve| have)? (?:just |already )?sold "
-    rf"(?:it|this one|that one|(?:the|this|that|your) {_VEHICLE}|{_IDENTIFIER}))\b",
     re.IGNORECASE,
 )
 # Keep the pending decision attached to the offered price. A salesperson
@@ -188,20 +145,9 @@ def scope_issues(source: DealerText) -> list[Issue]:
         )
     # A conditional discount is reviewed as a discount. It says nothing
     # about whether a separately stated total came from the buyer.
-    transfer = _TRANSFER.search(source.normal)
+    unavailable = availability_notice(source)
     disputed = (
-        transfer
-        or _UNAVAILABLE.search(source.normal)
-        # A clipped "Sold P812" needs a clause boundary. Matching mid-
-        # sentence would turn "we haven't sold P812" into a withdrawal.
-        or next(
-            (
-                match
-                for match in _SOLD_UNIT.finditer(source.normal)
-                if source.at_clause_start(match.start())
-            ),
-            None,
-        )
+        unavailable
         or _REFUSAL.search(source.normal)
         or _MANAGER_REVIEW.search(source.normal)
         or next(
@@ -225,7 +171,7 @@ def scope_issues(source: DealerText) -> list[Issue]:
     )
     if disputed:
         request = "Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?"
-        if transfer:
+        if unavailable:
             detail = "This vehicle may have gone to another buyer or be on hold. Confirm availability before using this price."
         elif disputed.re is _MANAGER_REVIEW:
             detail = "The price may still need approval. Get the approved offer in writing before comparing."

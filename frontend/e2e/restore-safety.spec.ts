@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { mismatchedVehicle, omittedPrice, restoredConfirmation, restoredExpiration, restoredPayment, restoredTax, restoreStopped } from "./restoredPrice";
+import { mismatchedVehicle, omittedPrice, restoredConfirmation, restoredExpiration, restoredPayment, restoredSale, restoredTax, restoreStopped } from "./restoredPrice";
 
 for (const version of [10, 11]) test("omitted v" + version + " revision requires fresh terms across two restores", async ({ page }) => {
   await page.goto("/");
@@ -40,6 +40,11 @@ for (const kind of ["same", "different", "omit", "unavailable"] as const)
 test("a restored review with a later date cannot revive expired figures", async ({ page }) => {
   await page.goto("/");
   await restoredExpiration(page, false);
+});
+
+for (const sold of [true, false]) test("a restored sale notice for " + (sold ? "this car" : "another car"), async ({ page }) => {
+  await page.goto("/");
+  await restoredSale(page, false, sold);
 });
 
 for (const kind of ["higher", "unspecified", "net", "included", "gross"] as const)

@@ -10,6 +10,7 @@ from decimal import Decimal
 from heapq import merge
 
 from app.domain.buyer import Charge, ChargeKind, Issue, Quote, SuggestedQuote
+from app.services.quote_answers import answers_no_products
 from app.services.quote_arithmetic import (
     Addend,
     WorksheetRow,
@@ -477,7 +478,7 @@ _NO_REQUIRED_EXTRAS = re.compile(
 def denies_products(text: str) -> bool:
     # Check the complete sentence, never a line broken before "if" or "except".
     continuous = " ".join(text.split())
-    if _NO_REQUIRED_EXTRAS.search(continuous):
+    if _NO_REQUIRED_EXTRAS.search(continuous) or answers_no_products(text):
         return True
     # PDF and email line endings often carry the only punctuation. Preserve
     # them when a complete declaration is followed by another itemized row.

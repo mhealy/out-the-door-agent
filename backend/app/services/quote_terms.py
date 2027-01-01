@@ -5,6 +5,11 @@ from dataclasses import dataclass, field
 
 from app.domain.buyer import CostTopic, Issue, Terms
 from app.services import quote_adjustments as adjustments
+from app.services.quote_answers import (
+    answer_excerpt,
+    explicit_answers,
+    without_empty_products,
+)
 from app.services.quote_coverage import PRICED_TOTAL, coverage_questions
 from app.services.quote_eligibility import (
     REQUIRED_LOAN,
@@ -26,6 +31,8 @@ class FinePrint:
     no_trade: bool = False
     no_financing: bool = False
     finance_conflict: bool = False
+    unclear_terms: list[str] = field(default_factory=list)
+    qualified_answer: bool = False
     restrictions: list[Terms] = field(default_factory=list)
     window: PriceWindow = field(default_factory=PriceWindow)
     partial_total: str | None = None
@@ -196,7 +203,7 @@ _FINANCE_REQUIRED = re.compile(
     re.IGNORECASE,
 )
 _SPECIAL = re.compile(
-    r"\b(?:rebates?|incentives?|loyalty|military|college grad(?:uate)?s?|eligibility|"
+    r"\b(?:rebates?|incentives?|loyalty|military|college grad(?:uate)?s?|eligibility|special (?:qualifications?|programs?)|"
     r"(?:only (?:valid |available )?(?:for|to)|limited to) (?:local buyers|residents)|"
     r"(?:residents|local buyers|fleet customers|active duty (?:personnel|members)|"
     r"(?:well[ -])?qualified (?:buyers|customers)) only|"
@@ -207,7 +214,10 @@ _SPECIAL = re.compile(
 
 def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     # An explicit surcharge for buying without a trade is not a denial.
-    normalized = _mask(_NO_INCENTIVE, _mask(_PAYMENT_CHOICES, _mask(_OPTIONAL, prices)))
+    answers = explicit_answers(source, prices)
+    normalized = _mask(
+        _NO_INCENTIVE, _mask(_PAYMENT_CHOICES, _mask(_OPTIONAL, answers.remaining))
+    )
     surcharge = _NO_TRADE_SURCHARGE.search(normalized)
     cash_charge = _HIGHER_CASH_PRICE.search(
         normalized
@@ -218,8 +228,8 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     joint = _NEITHER.search(normalized) or _NO_LIST.search(source.normal)
     neither = bool(joint)
     normalized = _mask(_NEITHER, _mask(_NO_LIST, normalized))
-    no_trade = bool(_NO_TRADE.search(normalized))
-    denial = _NO_FINANCING.search(normalized)
+    no_trade = bool(answers.trade or _NO_TRADE.search(normalized))
+    denial = answers.finance or _NO_FINANCING.search(normalized)
     no_finance = bool(denial)
     report.no_trade = neither or no_trade
     report.no_financing = neither or no_finance
@@ -267,8 +277,27 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
             rest,
             re.IGNORECASE,
         )
-        or adjustments.SPECIAL_PROGRAM.search(rest),
+        or adjustments.SPECIAL_PROGRAM.search(rest)
+        or answers.unfinished,
     }
+    if answers.unfinished:
+        report.qualified_answer = True
+        report.record("conditional", answer_excerpt(source, answers.unfinished))
+
+    # A terse "financing: yes" might mean available or required. It
+    # cannot establish a dealer loan, even with a cash checkbox elsewhere.
+    for name, pattern in (
+        ("dealer financing", rf"\b{_FINANCE} *: *yes\b"),
+        ("a trade-in", rf"\b{_TRADE} *: *yes\b"),
+    ):
+        if answer := re.search(pattern, rest, re.IGNORECASE):
+            if not matches["other"] or report.unclear_terms:
+                report.unclear_terms.append(name)
+                report.eligibility_topic = report.eligibility_topic or (
+                    "lender" if name == "dealer financing" else "trade_basis"
+                )
+            matches["other"] = matches["other"] or answer
+            report.record("conditional", source.excerpt(answer))
     for kind, match in matches.items():
         if match:
             report.restrictions.append(kind)
@@ -306,7 +335,8 @@ def _deadlines(source: DealerText, report: FinePrint) -> None:
 
 _PRODUCT_NAME = re.compile(rf"\b{PRODUCT}\b", re.IGNORECASE)
 _REQUIRED_PRODUCT = re.compile(
-    rf"\b(?:(?:mandatory|required|must buy|must purchase) (?:[\w-]+ ){{0,3}}"
+    r"\b(?:(?:required|mandatory) (?:dealer(?:[ -]installed)? )?(?:products?|packages?)(?= *[:=-])|"
+    rf"(?:mandatory|required|must buy|must purchase) (?:[\w-]+ ){{0,3}}"
     rf"(?:{PRODUCT}|protection|shield)|"
     rf"(?:{PRODUCT}|dealer[ -]installed options) "
     r"(?:is |are )?(?:required|mandatory|non[ -]negotiable|cannot be removed)|"
@@ -370,7 +400,7 @@ def _totals(
         report.record("partial_total", excerpt)
 
     for pattern, subject in (
-        (_REQUIRED_PRODUCT, _mask(_NO_PRODUCTS, text)),
+        (_REQUIRED_PRODUCT, _mask(_NO_PRODUCTS, without_empty_products(source))),
         (_PRODUCT_EXCEPTION, text),
         (_PURCHASE_REQUIRED, text),
     ):
@@ -381,7 +411,7 @@ def _totals(
                 continue
             edge = source.original_at(required.end() - 1) + 1
             if not waived(source.original[edge : edge + 90]):
-                report.product(required[0], source.excerpt(required))
+                report.product(required[0], answer_excerpt(source, required))
 
 
 def fine_print(text: str, *, pretax: frozenset[int] = frozenset()) -> FinePrint:

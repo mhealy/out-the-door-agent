@@ -20,6 +20,7 @@ from app.domain.buyer import (
     Offer,
     Quote,
     Subtotals,
+    Terms,
 )
 from app.services.lender_prices import lender_comparison
 from app.services.quote_arithmetic import (
@@ -34,6 +35,7 @@ from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_groups import check_summaries, overlapping_charges
 from app.services.quote_prompts import deposit_request, payment_pitch
+from app.services.quote_terms import FinePrint
 from app.services.quote_text import Occurrence, OtherTotal, SourceFacts, scan_source
 from app.services.quote_validity import check_validity
 from app.services.registration_tax import registration_tax
@@ -367,6 +369,54 @@ def _difference(
     return Issue(code="math", detail=detail, request=request, excerpts=support)
 
 
+def _conditional_issue(findings: FinePrint, restrictions: list[Terms]) -> Issue:
+    labels = {
+        "trade": "a trade-in",
+        "finance": "dealer financing",
+        "other": "financing with an unspecified lender"
+        if findings.eligibility_topic == "lender"
+        else "special eligibility",
+    }
+    conditions = [labels[kind] for kind in restrictions]
+    topic = findings.eligibility_topic
+    if findings.finance_conflict or findings.surcharge:
+        topic = "lender"
+    request = (
+        _COST_QUESTIONS[topic]
+        if topic
+        else f"Please send the itemized cash price without {', '.join(conditions)} or any conditional discounts."
+    )
+    if findings.surcharge:
+        request = "What is the full itemized price if I pay cash or use my own lender, including any surcharge?"
+
+    if findings.finance_conflict:
+        detail = "The dealer gives conflicting instructions about required financing."
+    elif findings.surcharge and (restrictions == ["finance"] or findings.unclear_terms):
+        detail = "Paying cash or using your own lender may increase this price."
+    elif findings.qualified_answer:
+        detail = "The answer about cash terms is incomplete or has an exception. Check the full statement."
+        request = "Does the full cash price apply without financing, a trade-in or special eligibility? Please explain any exceptions."
+    elif findings.unclear_terms:
+        # 'Financing: yes' and 'finance through us' can refer to the same
+        # requirement. Neither establishes a second, unspecified lender.
+        names = [labels[kind] for kind in restrictions if kind != "other"]
+        asks = list(dict.fromkeys(names + findings.unclear_terms))
+        uncertain = " or ".join(asks)
+        detail = f"Check whether this price requires {uncertain}."
+        request = f"Does this price require {uncertain}? Please confirm the cash price without {'it' if len(asks) == 1 else 'either'}."
+    elif restrictions == ["other"] and not topic and "credit" in findings.excerpts:
+        detail = "A discount may not apply. Check which reductions you can use at this price."
+    else:
+        detail = f"This price depends on {' and '.join(conditions)}."
+    return Issue(
+        code="conditional",
+        detail=detail,
+        request=request,
+        excerpts=findings.excerpts.get("conditional", []),
+        topic=topic,
+    )
+
+
 def _check(
     offer: Offer,
     budget: Decimal | None,
@@ -450,37 +500,7 @@ def _check(
             "Does this price require dealer financing, a trade or a special incentive?",
         )
     elif terms != "cash":
-        labels = {
-            "trade": "a trade-in",
-            "finance": "dealer financing",
-            "other": "financing with an unspecified lender"
-            if findings.eligibility_topic == "lender"
-            else "special eligibility",
-        }
-        conditions = [labels[kind] for kind in restrictions]
-        condition = " and ".join(conditions)
-        exclusions = ", ".join(conditions)
-        # A definite loan price may warrant a separate question about
-        # cash. Unclear or conflicting prices have no usable difference.
-        topic = findings.eligibility_topic
-        if findings.finance_conflict or findings.surcharge:
-            topic = "lender"
-        issue(
-            "conditional",
-            "The dealer gives conflicting instructions about required financing."
-            if findings.finance_conflict
-            else "Paying cash or using your own lender may increase this price."
-            if findings.surcharge and restrictions == ["finance"]
-            else "A discount may not apply. Check which reductions you can use at this price."
-            if restrictions == ["other"] and not topic and "credit" in findings.excerpts
-            else f"This price depends on {condition}.",
-            "What is the full itemized price if I pay cash or use my own lender, including any surcharge?"
-            if findings.surcharge
-            else _COST_QUESTIONS[topic]
-            if topic
-            else f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
-            topic=topic,
-        )
+        issues.append(_conditional_issue(findings, restrictions))
 
     if "finance" in restrictions and findings.loan_condition:
         issue(

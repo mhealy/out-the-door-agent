@@ -275,3 +275,28 @@ test("a zero rebate does not waive membership", async ({ page }) => {
   await expect(message(page)).toHaveValue(/without a membership/i);
   await expect(message(page)).not.toHaveValue(/reconcile|difference|\$/i);
 });
+
+test("accept explicit denials and show the exception when the dealer qualifies an answer", async ({ page }) => {
+  const text = itemized.replace("No required add-ons.", "Required add-ons: none\n")
+    .replace("No dealer financing or trade-in required.", "It does not require dealer financing, a trade-in or special eligibility.");
+  const focus = await prepare(page, text);
+  await review(page);
+  await page.reload();
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await paste(page, text.replace("special eligibility.", "special eligibility\n**unless you pay cash."));
+  await expect(focus).toContainText("This price has conditions");
+  await expect(focus).toContainText("unless you pay cash");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+});
+
+test("a payment field by itself cannot approve a cash or loan price", async ({ page }) => {
+  const focus = await prepare(page, itemized + "\nDealer financing: Yes.");
+  await expect(focus).toContainText("Check whether this price requires dealer financing");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/lender|financing/);
+  await expect(message(page)).not.toHaveValue(/\$|difference/);
+});

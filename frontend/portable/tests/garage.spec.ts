@@ -1153,3 +1153,26 @@ test("offline review distinguishes zero fields, a payoff and a membership requir
   await expect(button("Check buyer’s order")).toHaveCount(0);
   await verify();
 });
+
+test("offline review keeps a negative answer separate from a real exception", async ({ page }) => {
+  const verify = await openFile(page);
+  const { dialog, button, field } = controls(page);
+  const cash = quote.replace("No required add-ons.", "Required add-ons: none")
+    .replace("No financing or trade-in required.", "It does not require dealer financing, a trade-in or special eligibility.");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(cash);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await button("Back to text").click();
+  await field("Dealer text").fill(cash.replace("none\n", "none\n**except for window tint.\n"));
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Required extras need clarification");
+  await expect(dialog).toContainText("except for window tint");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await button("Back to text").click();
+  await field("Dealer text").fill(cash + "\nMembership required for this price.");
+  await button("Check quote").click();
+  await expect(field("Reply to the dealer")).toHaveValue(/without a membership/i);
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await verify();
+});

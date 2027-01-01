@@ -172,11 +172,13 @@ _TRADE_PAPERWORK = re.compile(
     re.IGNORECASE,
 )
 _NEGATED_REQUIREMENT = re.compile(r"\b(?:not|do(?:es)?n't|never) $", re.IGNORECASE)
+_REQUIRED = rf"(?:is )?(?:required|mandatory|{payment.CHANGED_REQUIREMENT})"
+_CHANGED = re.compile(r"\b(?:now|no longer)\b", re.IGNORECASE)
 _TRADE_REQUIRED = re.compile(
     r"\b(?:(?:assumes?|with|after|requires?) (?:a |the )?(?:qualifying )?"
     r"(?:(?:19|20)\d\d or newer )?trade|"
     r"trade(?:[ -]?in)? (?:assist(?:ance)?|credit|discount|bonus)|"
-    r"(?:minimum )?trade(?:[ -]?in)? (?:allowance )?(?:is )?(?:required|mandatory)|"
+    rf"(?:minimum )?trade(?:[ -]?in)? (?:allowance )?{_REQUIRED}|"
     rf"minimum trade(?:[ -]?in)? allowance|{_TRADE_ACTION}|"
     r"(?:must (?:also )?|requires? (?:you|(?:the )?(?:buyer|customer)) to )"
     r"(?:have (?:a )?(?:qualifying )?)?trade)\b",
@@ -215,7 +217,7 @@ _FINANCE_REQUIRED = re.compile(
     r"(?:bank|lender|credit union)|"
     r"with approved (?:credit|financing)|financ(?:e|ing) (?:discount|bonus|credit)|"
     r"(?:not available (?:on|for)|excludes) cash (?:buyers|purchases|transactions)|"
-    rf"{payment.FINANCE} (?:is )?(?:required|mandatory|only)|"
+    rf"{payment.FINANCE} (?:{_REQUIRED}|(?:is )?only)|"
     r"(?:dealer(?:ship|[ -]arranged)?|in-house) financing (?:is )?(?:needed|necessary)|"
     r"finance through|financ(?:e|ing) with us|for financing (?:with|through)|"
     r"finance with (?:[\w&.-]+ ){1,5}(?:for (?:this|the) price|to qualify)|"
@@ -326,13 +328,15 @@ def _conditions(
     finance = matches["finance"]
     # A financing-only footnote may qualify a generic cash template.
     # An explicit answer to a financing question that contradicts the
-    # terms is a conflict even in the same paragraph.
+    # terms or an explicit change is a conflict even in one paragraph.
     if finance and (denied := answers.finance or joint or denial):
         first, last = sorted(source.original_at(m.start()) for m in (finance, denied))
         if (
             cash_reply
             or answers.affirmative
             or answers.finance
+            or _CHANGED.search(source.excerpt(finance))
+            or _CHANGED.search(source.excerpt(denied))
             or re.search(r"\r?\n[ \t]*\r?\n", source.original[first:last])
         ):
             report.finance_conflict = True

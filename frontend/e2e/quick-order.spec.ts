@@ -254,3 +254,10 @@ test("a financing-only order shortcut stays closed while cost or eligibility con
     await page.keyboard.press("Escape");
   }
 });
+
+test("a revised requirement cannot transfer a cash price to a financing-only order", async ({ page }) => {
+  await start(page, quote + "\nDealer financing is now required.");
+  await expect(dialog(page)).toContainText("conflicting instructions about required financing");
+  await expect(dialog(page).getByRole("button", { name: /Check (financing-only|buyer’s) order/ })).toHaveCount(0);
+  await expect(f(page, "Reply to the dealer")).toHaveValue(/lender|financing/i);
+});

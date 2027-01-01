@@ -63,6 +63,10 @@ UNSPECIFIED = [
     "This is only for financed buyers.",
     "Price assumes you finance.",
     "Financing is needed for this price.",
+    "Financing is now needed for this price.",
+    "Financing is now required.",
+    "Financing is no longer optional.",
+    "Financing now mandatory.",
     "Offer requires financing, any bank is fine.",
 ]
 

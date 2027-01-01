@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 from app.services.quote_excerpts import DealerText, excerpt_at
+from app.services.quote_payment import CHANGED_REQUIREMENT
 
 _LOAN = r"(?:(?:dealer|dealership|in-house) )?financing(?: (?:with|through) us)?"
 _TRADE = r"(?:a )?trade(?:[ -]?in)?"
@@ -47,10 +48,22 @@ _ALL = (
     rf"{_ACTIONS}|"
     rf"(?:it )?doesn't matter if you finance or have {_TRADE}, same price"
 )
+
+
+def _relaxed(term: str) -> str:
+    return (
+        rf"(?:(?:(?:we|i) )?no longer require {term}|"
+        rf"no {term} (?:is )?now (?:{_NEED}|mandatory)|"
+        rf"{term} (?:is )?(?:no longer (?:{_NEED}|mandatory)|now optional))"
+    )
+
+
 _ANSWERS = re.compile(
     rf"\b(?:(?P<both>{_ALL})|"
     rf"(?P<finance>(?:is )?{_LOAN} {_NEED}{_NO})|"
     rf"(?P<trade>(?:is )?{_TRADE} {_NEED}{_NO})|"
+    rf"(?P<loan_relaxed>{_relaxed(_LOAN)})|"
+    rf"(?P<trade_relaxed>{_relaxed(_TRADE)})|"
     rf"{_NO_PROGRAM}|"
     r"no special program discounts? (?:are )?(?:required|included)|"
     rf"{_PRICE} (?:is not|isn't) (?:a )?special program"
@@ -63,7 +76,8 @@ _ANSWERS = re.compile(
 # Read the entire prompt, including the answer. The generic requirement
 # scanner also matches the words immediately before a question mark.
 _FINANCE_QUESTION = re.compile(
-    rf"\b(?:is )?{_LOAN} (?:is )?{_NEED}(?: *\(yes (?:or )?no\))? *[:?]"
+    rf"\b(?:is )?{_LOAN} (?:is )?(?:{_NEED}|mandatory|{CHANGED_REQUIREMENT})"
+    r"(?: *\(yes (?:or )?no\))? *[:?]"
     r"(?: *(?P<yes>yes)\b)?",
     re.IGNORECASE,
 )
@@ -133,12 +147,17 @@ def explicit_answers(source: DealerText, prices: str) -> Answers:
         if not complete_answer(source, *match.span()):
             # A smaller rule might otherwise consume "don't need to
             # finance with us" and miss the attached requirement.
-            if source.at_clause_start(match.start()):
+            # Keep tentative changes ("we may no longer require ...")
+            # visible even when a qualifier precedes the matched words.
+            if match.lastgroup in (
+                "loan_relaxed",
+                "trade_relaxed",
+            ) or source.at_clause_start(match.start()):
                 result.unfinished = result.unfinished or match
             return match[0]
-        if match.lastgroup in ("both", "finance"):
+        if match.lastgroup in ("both", "finance", "loan_relaxed"):
             result.finance = match
-        if match.lastgroup in ("both", "trade"):
+        if match.lastgroup in ("both", "trade", "trade_relaxed"):
             result.trade = match
         # Original offsets are still needed to cite a conflicting term.
         return " " * len(match[0])

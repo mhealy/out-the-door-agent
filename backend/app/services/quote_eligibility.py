@@ -10,6 +10,7 @@ from app.domain.buyer import CostTopic
 from app.services.quote_adjustments import TERM_VALUE
 from app.services.quote_context import DOLLAR_NUMBER, OTD_ROW, ROW_PREFIX
 from app.services.quote_excerpts import DealerText
+from app.services.quote_payment import CHANGED_REQUIREMENT
 
 _COUNT = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 _SCORE = r"(?:fico(?: score)?(?: of)? \d{3}|tier (?:\d\+?|one)(?: credit)?)"
@@ -204,7 +205,8 @@ _FINANCED_ONLY = re.compile(
     rf"(?:this|that|it) (?:price |offer )?is (?:a |the )?(?:{_PRICE_ONLY}|{_FINANCED} only)|"
     rf"(?:(?:this|that|the) (?:price|quote|offer) is |this is )?only for (?:{_FINANCED}|buyers who finance))|"
     rf"(?:(?:the|this|a) )?(?:price|total|offer|quote) assumes? (?:that )?(?:you|the buyer) finances?|"
-    r"(?<!dealer )(?<!dealership )(?<!house )(?<!arranged )financing (?:is )?(?:needed|necessary) for (?:this|the) (?:price|offer|total)|"
+    r"(?<!dealer )(?<!dealership )(?<!house )(?<!arranged )financing (?:is )?"
+    rf"(?:{CHANGED_REQUIREMENT}|(?:needed|necessary) for (?:this|the) (?:price|offer|total))|"
     r"requires financing,? (?:any|your own) (?:bank|lender|credit union) (?:is fine|works|is ok))\b",
     re.IGNORECASE,
 )

@@ -163,3 +163,25 @@ test("a complete three-part answer can be reviewed until the dealer adds a bank 
   await expect(message(page)).toHaveValue(/lender|financ/i);
   await expect(message(page)).not.toHaveValue(/difference|\$30,500|we have to use/i);
 });
+
+test("a new financing requirement pauses the earlier cash approval after reload", async ({ page }) => {
+  const first = cashSheet.replace("This is our cash price.", "No dealer financing or trade-in required.");
+  await quote(page, first);
+  await click(page, "Review price");
+  await dialog(page).getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await paste(page, first + "\nDealer financing is now required.");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("conflicting instructions about required financing");
+  await page.reload();
+  await expect(focus).toContainText("Dealer financing is now required.");
+  await expect(focus).toContainText("No dealer financing or trade-in required.");
+  await expect(focus).not.toContainText("I confirmed cash terms");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/lender|financing/i);
+  await expect(message(page)).not.toHaveValue(/difference|reconcile|\$/i);
+});

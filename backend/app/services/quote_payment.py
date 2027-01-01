@@ -9,6 +9,9 @@ import re
 from app.services.quote_adjustments import TERM_VALUE
 from app.services.quote_excerpts import DealerText
 
+CHANGED_REQUIREMENT = (
+    r"(?:now (?:required|mandatory|needed|necessary)|no longer optional)"
+)
 FINANCE = r"(?:dealer(?:ship)? |in-house )?financing"
 # Check both word orders before "without ..." can be interpreted as a
 # denial. An unchanged price and a higher price have opposite effects.

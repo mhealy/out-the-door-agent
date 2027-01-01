@@ -238,3 +238,41 @@ def test_line_amounts_one_cent_away_are_not_explanations():
     assert row.difference == 500
     issue = next(i for i in row.issues if i.code == "math")
     assert "discount" not in issue.detail.lower() and not issue.excerpts
+
+
+@pytest.mark.parametrize("duplicate", [True, False])
+def test_restored_net_discount_cannot_win_twice_against_the_cash_alternative(duplicate):
+    source = written(
+        "",
+        "26,625" if duplicate else "27,125",
+        items="MSRP $25,000\nLess: dealer discount $500\n" + ITEMS,
+    )
+    west = manual(source) if duplicate else read_local(source).quote
+    east = read_local(
+        written("", "27,625", items=ITEMS.replace("24,500", "25,000"))
+    ).quote
+    west.reviewed = east.reviewed = True
+    request = CompareRequest(
+        offers=[Offer(id="west", quote=west), Offer(id="east", quote=east)],
+        budget="27500",
+        require_source=True,
+    )
+    report = compare(
+        CompareRequest.model_validate_json(request.model_dump_json()),
+        today=date(2027, 1, 1),
+    )
+    lower = report.results[0]
+    if duplicate:
+        assert report.best_ids == ["east"] and report.savings is None
+        assert (
+            lower.calculated_total
+            is lower.rank
+            is lower.finance_price
+            is lower.budget_remaining
+            is None
+        )
+        issue = next(i for i in lower.issues if i.code == "credit")
+        assert issue.excerpts and "already" in issue.detail and issue.request
+    else:
+        assert report.best_ids == ["west"] and report.savings == 500
+        assert lower.rank == 1 and lower.budget_remaining == 375 and not lower.issues

@@ -393,3 +393,67 @@ def test_lapsed_conflicting_or_timed_deadlines_refuse_both_price_transfers(field
     )
     control = check(car).results[0]
     assert control.rank == 1 and control.lender_comparison.reason is None
+
+
+@pytest.mark.parametrize("field", ["quote", "dealer_option"])
+@pytest.mark.parametrize(
+    ("restriction", "control"),
+    [
+        ("This is a finance-only offer.", "No financing-only discount included."),
+        (
+            "This price is for a financed purchase only.",
+            "This price applies to a cash or a financed purchase.",
+        ),
+        (
+            "The total goes up if you bring your own financing.",
+            "The total stays the same if you bring your own financing.",
+        ),
+        ("The cash price would be higher.", "The cash price would be the same."),
+        (
+            "Your trade-in credit is included in this total.",
+            "The price is before any trade-in credit.",
+        ),
+    ],
+)
+def test_conditional_payment_language_blocks_paired_loan_transfers(
+    field, restriction, control
+):
+    for note, held in [(restriction, True), (control, False)]:
+        car = pair(BANK, DEALER, True)
+        getattr(car, field).source += "\n" + note
+        restored = Offer.model_validate_json(car.model_dump_json())
+        report = check(restored)
+        row = report.results[0]
+        options = row.lender_comparison
+        if field == "quote" and held:
+            assert row.rank is row.budget_remaining is row.finance_price is None
+            assert not report.best_ids
+        else:
+            assert row.rank == 1 and row.budget_remaining == 34
+        if held:
+            assert options.reason in ("costs", "terms")
+            assert options.dealer_price is options.outside_price is None
+            issues = row.issues if field == "quote" else options.dealer_issues
+            assert any(note in i.excerpts and i.request for i in issues)
+        else:
+            assert options.reason is None
+            assert (options.outside_price, options.dealer_price) == (27966, 27554)
+
+
+def test_repeated_dealer_requirement_is_different_from_a_cover_conflict():
+    loan = DEALER.replace("Dealer financing required.", "Dealer financing is needed.")
+    for cover, allowed in (
+        ("Dealer financing required for the attached price.", True),
+        ("No financing required for the attached price.", False),
+    ):
+        car = pair(BANK, cover + "\n\n" + loan, True)
+        row = check(car).results[0]
+        assert row.rank == 1 and row.budget_remaining == 34
+        options = row.lender_comparison
+        if allowed:
+            assert options.reason is None and options.dealer_price == 27554
+        else:
+            assert options.reason == "terms"
+            assert options.outside_price is options.dealer_price is None
+            issue = next(i for i in options.dealer_issues if i.code == "conditional")
+            assert "conflicting" in issue.detail and cover in issue.excerpts

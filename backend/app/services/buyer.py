@@ -386,6 +386,11 @@ def _check(
         conditions = [labels[kind] for kind in restrictions]
         condition = " and ".join(conditions)
         exclusions = ", ".join(conditions)
+        # A definite loan price may warrant a separate question about
+        # cash. Unclear or conflicting prices have no usable difference.
+        topic = findings.eligibility_topic
+        if findings.finance_conflict or findings.surcharge:
+            topic = "lender"
         issue(
             "conditional",
             "The dealer gives conflicting instructions about required financing."
@@ -393,12 +398,12 @@ def _check(
             else "Paying cash or using your own lender may increase this price."
             if findings.surcharge and restrictions == ["finance"]
             else f"This price depends on {condition}.",
-            _COST_QUESTIONS[findings.eligibility_topic]
-            if findings.eligibility_topic
-            else "What is the full itemized price if I pay cash, including any surcharge?"
-            if findings.surcharge and restrictions == ["finance"]
+            "What is the full itemized price if I pay cash or use my own lender, including any surcharge?"
+            if findings.surcharge
+            else _COST_QUESTIONS[topic]
+            if topic
             else f"Please send the itemized cash price without {exclusions} or any conditional discounts.",
-            topic=findings.eligibility_topic,
+            topic=topic,
         )
 
     if "finance" in restrictions and findings.loan_condition:

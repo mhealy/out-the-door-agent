@@ -6,6 +6,8 @@ a buyer qualifies. Each match refers to a span of normalized dealer text.
 
 import re
 
+from app.services.quote_excerpts import DealerText
+
 # A disclaimed benefit should not erase the next condition. Only mask a
 # complete statement with recognized program names, never to end-of-line.
 _PROGRAM = (
@@ -49,7 +51,7 @@ _SEPARATE = re.compile(
 
 _DOWN = r"(?:(?:customer )?(?:cash )?down(?:[ -]?payment)?|(?:(?:hold|holding|cash|refundable|non[ -]?refundable) )?deposit|cash or trade)"
 CASH_AFTER = re.compile(rf"^{_DOWN}\b", re.IGNORECASE)
-_TRADE = r"trade(?:[ -]?in)?(?: (?:allowance|equity|value))?"
+_TRADE = r"trade(?:[ -]?in)?(?: (?:allowance|equity|value|credit))?"
 _EQUITY = rf"(?:{_TRADE}|(?:(?:negative|positive|net) )?equity|trade(?:[ -]?in)? payoff|payoff (?:shortage|shortfall))"
 _OBJECT = r"(?:(?:a|an|your|the) )?"
 
@@ -96,9 +98,20 @@ _SEPARATE_BALANCE = re.compile(
     re.IGNORECASE,
 )
 
+_GROSS_CREDIT = re.compile(
+    r"\b(?:before (?:any |your |a )?trade(?:[ -]?in)? credit|"
+    r"trade(?:[ -]?in)? credit is optional|"
+    r"(?:you|we) (?:may|can|could) apply (?:any |your |a )?trade(?:[ -]?in)? credit (?:afterwards|separately))\b",
+    re.IGNORECASE,
+)
 
-def without_separate_terms(text: str) -> str:
+
+def without_separate_terms(source: DealerText) -> str:
     """Preserve offsets for citations, even across wrapped program names."""
+    text = _GROSS_CREDIT.sub(
+        lambda m: " " * len(m[0]) if source.at_clause_end(m.end()) else m[0],
+        source.normal,
+    )
     for pattern in (_DENIED, _SEPARATE, _ZERO, _NOT_APPLIED, _SEPARATE_BALANCE):
         text = pattern.sub(lambda m: " " * len(m[0]), text)
     return text
@@ -122,7 +135,7 @@ def _offset(item: str) -> re.Pattern[str]:
         rf"\b(?:(?:reduced|lowered|adjusted|discounted) (?:the |your )?(?:selling )?{_PRICE} by|"
         r"(?:after|by) (?:crediting|applying|deducting|subtracting)|"
         rf"{_PRICE} (?:(?:has been|is|was) )?(?:reduced by|includes)|"
-        r"(?:took|taken|taking) off|netted(?: out)?|(?:did )?(?:subtract|deduct|net out)|"
+        r"(?:took|taken|taking) off|netted(?: out)?|(?:did )?(?:subtract|deduct|net out)|subtracted|deducted|"
         r"included|credited|credits|applied|rolled|factors? in|accounts? for|reflects?) "
         rf"{value}\b|"
         rf"\b(?:took|taking|taken) {value} (?:off|out)\b|"
@@ -198,7 +211,7 @@ LENDER_SURCHARGE = re.compile(
     rf"(?<!no ){TERM_VALUE} (?:processing )?(?:fee|charge|surcharge) (?:applies )?(?:to|on|for) {_CASH})\b|"
     rf"\b(?:(?<!no )(?:extra|additional) {TERM_VALUE} (?:applies |is (?:charged|added) )?(?:to|for|on) {_CASH}|"
     rf"{_CASH},? (?:{_PAY_FEE}|(?:carry|carries|incur|incurs|include|require) (?:a |an )?{TERM_VALUE} (?:processing |additional |extra )?(?:fee|charge|surcharge)|"
-    r"add|adds|pay (?:an )?extra|pay more|costs? (?:more|an additional)|"
+    r"add|adds|(?:(?:will|must|would) )?pay (?:(?:an )?extra|more)|costs? (?:more|an additional)|"
     rf"(?:is )?{TERM_VALUE} (?:higher|more)|(?:is |are )?subject to (?:a |an )?(?:{TERM_VALUE} )?surcharge)|"
     rf"(?:price (?:goes up|increases) {TERM_VALUE} for|(?<!no )surcharge (?:applies )?(?:for|on)) {_CASH}|"
     rf"(?:add|lose|pay an extra) {TERM_VALUE} (?:if |for |on )(?:a |you (?:pay |use )?)?{_CASH}|"
@@ -211,11 +224,13 @@ LENDER_SURCHARGE = re.compile(
 )
 
 _THROUGH_SELLER = (
-    r"(?:through|from|with) (?:us|(?:the|this) dealer(?:ship)?|"
+    r"(?:through|from|with) (?:us|(?:the|this|our) dealer(?:ship)?|"
     r"our (?:preferred |participating )?(?:bank|lender|credit union|finance department)|"
     r"one of our (?:banks|lenders))"
 )
-_SELLER_LOAN = rf"(?:(?:a |the )?(?:dealer(?:[ -]arranged)? loan|loan {_THROUGH_SELLER}))"
+_SELLER_LOAN = (
+    rf"(?:(?:a |the )?(?:dealer(?:[ -]arranged)? loan|loan {_THROUGH_SELLER}))"
+)
 _LOAN_CONDITION = re.compile(
     rf"\b(?:{_SELLER_LOAN} (?:is |will be )?(?:required|needed|necessary|mandatory)|"
     rf"(?:requires?|depends? on|contingent (?:on|upon)|subject to) {_SELLER_LOAN}|"

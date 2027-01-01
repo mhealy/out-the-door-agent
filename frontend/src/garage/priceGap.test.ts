@@ -79,6 +79,16 @@ describe("facts that could change the buyer’s next decision", () => {
       const invalid = { ...lead, check: { ...lead.check, issues: [{ code, detail: "Hold", request: null }] } };
       expect(cheaperUnresolved(current, invalid)).toBeNull();
     }
+    const conditional = { code: "conditional", detail: "Ask about the lender.", request: null };
+    lead.check = { ...lead.check, status: "conditional", issues: [conditional] };
+    expect(cheaperUnresolved(current, lead)?.difference).toBe(47660);
+    for (const topic of ["lender", "trade_basis"] as const) {
+      // A lower, clearly identified loan amount is a lead. A dispute
+      // about which price was quoted or what it includes isn't.
+      lead.check.issues = [{ ...conditional, topic }];
+      expect(cheaperUnresolved(current, lead)).toBeNull();
+    }
+    lead.check.issues = [conditional];
     expect(cheaperUnresolved(current, { ...lead, vehicle: "Other car" })).toBeNull();
     expect(cheaperUnresolved(current, { ...lead, dealer: current.dealer })).toBeNull();
   });

@@ -72,7 +72,7 @@ def _denial(requirement: str) -> re.Pattern[str]:
     return re.compile(
         rf"\b(?:(?:no|without|does not require|do not require|don't require) {requirement}"
         r"(?: (?:is |are )?(?:required|needed|necessary)|(?=\s*(?:[.,;!?]|$)))|"
-        rf"{requirement} (?:is |are )?not (?:required|needed))\b",
+        rf"{requirement} (?:(?:is |are )?not |isn't |aren't )(?:required|needed|necessary))\b",
         re.IGNORECASE,
     )
 
@@ -109,6 +109,8 @@ _PAYMENT_CHOICES = re.compile(
     r"(?:(?:pay )?cash or|no need to) finance (?:through|with) (?:us|a credit union|a bank|the dealer)|"
     r"finance (?:through|with) us or (?:pay cash|bring your own check)|"
     r"can arrange financing with us|with (?:dealer )?financing available|"
+    r"we (?:can|could) (?:also )?(?:show|send) you a (?:separate )?financ(?:e|ing)[ -]only "
+    r"(?:price|offer|quote) (?:on request|if you (?:like|want))|"
     r"prefer (?:that )?you finance with us,? but (?:the )?cash price is (?:the same|identical|unchanged)|"
     r"no (?:minimum amount (?:financed|to finance|to be financed)|minimum financing(?: or trade[ -]?in required)?|discount for financing with us)|"
     r"not contingent (?:on|upon) (?:dealer )?financing|"
@@ -145,7 +147,8 @@ _TRADE_REQUIRED = re.compile(
 # Check both word orders before "without ..." can be interpreted as a
 # denial. An unchanged price and a higher price have opposite effects.
 _RISE = (
-    r"(?:price|total) (?:goes up|increases|is higher|will (?:go up|increase))"
+    rf"(?:price|total|otd) (?:goes up|increases|(?:is|would be|will be) (?:{adjustments.TERM_VALUE} )?(?:higher|more)|"
+    r"(?:will|would) (?:go up|increase|cost more))"
     rf"(?: (?:by )?{adjustments.TERM_VALUE})?"
 )
 _NO_TRADE_SURCHARGE = re.compile(
@@ -153,8 +156,20 @@ _NO_TRADE_SURCHARGE = re.compile(
     rf"{_RISE} without {_TRADE}|{_UNAVAILABLE} {_TRADE})\b",
     re.IGNORECASE,
 )
+# Tie an increase to the way the buyer pays. A higher interest rate
+# or a loan costing more over time says nothing about the vehicle total.
+_OUTSIDE = r"(?:(?:outside|your(?: own)?|an?(?: outside)?) (?:financing|bank|lender|credit union))"
+_PAYING = (
+    rf"(?:(?:if|when) (?:you )?(?:pay cash|(?:bring|use|finance through) {_OUTSIDE})|"
+    rf"(?:with|using) {_OUTSIDE}|for cash(?: buyers| purchases)?)"
+)
 _HIGHER_CASH_PRICE = re.compile(
-    rf"\b(?:{_RISE} without {_FINANCE}|without {_FINANCE},? (?:the )?{_RISE})\b",
+    rf"\b(?:{_RISE} without {_FINANCE}|without {_FINANCE},? (?:the )?{_RISE}|"
+    rf"cash {_RISE}|{_RISE} {_PAYING}|{_PAYING},? (?:the |your )?{_RISE}|"
+    rf"(?:it costs more|you pay more) {_PAYING}|"
+    rf"(?:using {_OUTSIDE}|paying cash|outside financing) "
+    r"(?:(?:would|will) (?:increase|raise) (?:the |your )?(?:price|total)|"
+    r"(?:raises|increases) (?:the |your )?(?:price|total)|costs more))\b",
     re.IGNORECASE,
 )
 _NO_FINANCE_SURCHARGE = re.compile(
@@ -170,7 +185,8 @@ _FINANCE_REQUIRED = re.compile(
     r"(?:bank|lender|credit union)|"
     r"with approved (?:credit|financing)|financ(?:e|ing) (?:discount|bonus|credit)|"
     r"(?:not available (?:on|for)|excludes) cash (?:buyers|purchases|transactions)|"
-    r"(?:dealer |dealership )?financing (?:is )?(?:required|mandatory|only)|"
+    rf"{_FINANCE} (?:is )?(?:required|mandatory|only)|"
+    r"(?:dealer(?:ship|[ -]arranged)?|in-house) financing (?:is )?(?:needed|necessary)|"
     r"finance through|financ(?:e|ing) with us|for financing (?:with|through)|"
     r"finance with (?:[\w&.-]+ ){1,5}(?:for (?:this|the) price|to qualify)|"
     r"(?:minimum amount (?:financed|to finance|to be financed)|minimum financing|subject to credit approval))\b",
@@ -208,25 +224,37 @@ def _conditions(source: DealerText, report: FinePrint, prices: str) -> None:
     benefit = disputed_benefit(rest)
     if benefit:
         report.record("credit", source.excerpt(benefit))
-    personal = personal_price(rest)
+    personal = personal_price(rest, source)
+    financing = rest
     if personal:
-        report.eligibility_topic = personal[0]
-        report.record("conditional", source.excerpt(personal[1]))
+        topic, requirement = personal
+        report.eligibility_topic = topic
+        report.record("conditional", source.excerpt(requirement))
+        if topic == "lender":
+            # "Requires financing, any bank is fine" is one restriction.
+            # Only independent wording can specify a dealer loan.
+            financing = (
+                rest[: requirement.start()]
+                + " " * len(requirement[0])
+                + rest[requirement.end() :]
+            )
     elif loyalty := re.search(r"\bloyalty\b", rest, re.IGNORECASE):
         # Use the same masked text as _SPECIAL. A rebate explicitly left
         # out of the price should never be added back as a qualification.
         report.eligibility_topic = "loyalty"
         report.record("conditional", source.excerpt(loyalty))
+    elif surcharge:
+        report.eligibility_topic = "trade_basis"
     matches: dict[Terms, re.Match[str] | None] = {
         "trade": surcharge
         or _TRADE_REQUIRED.search(rest)
         or adjustments.TRADE_ADJUSTMENT.search(rest),
         "finance": cash_charge
         or unavailable
-        or _FINANCE_REQUIRED.search(rest)
-        or adjustments.LENDER_REQUIREMENT.search(rest)
-        or adjustments.dealer_loan(rest)
-        or REQUIRED_LOAN.search(rest),
+        or _FINANCE_REQUIRED.search(financing)
+        or adjustments.LENDER_REQUIREMENT.search(financing)
+        or adjustments.dealer_loan(financing)
+        or REQUIRED_LOAN.search(financing),
         "other": (personal[1] if personal else None)
         or benefit
         or _SPECIAL.search(rest)
@@ -354,7 +382,7 @@ def fine_print(text: str) -> FinePrint:
     for alert in report.scope:
         for excerpt in alert.excerpts:
             report.record(alert.code, excerpt)
-    prices = adjustments.without_separate_terms(source.normal)
+    prices = adjustments.without_separate_terms(source)
     _conditions(source, report, prices)
     _deadlines(source, report)
     _totals(source, report, prices)

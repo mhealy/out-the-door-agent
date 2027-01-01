@@ -83,6 +83,7 @@ def _reason(
     if (
         (row.restrictions and (not dealer or row.restrictions != ["finance"]))
         or fine.surcharge
+        or fine.finance_conflict
         or "credit" in codes
     ):
         return "terms"

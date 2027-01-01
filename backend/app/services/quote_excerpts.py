@@ -42,6 +42,12 @@ class DealerText:
         prefix = self.original[max(0, edge - 40) : edge].rstrip(" *•-\t")
         return not prefix or prefix[-1] in ".!?;\n\r"
 
+    def at_clause_end(self, end: int) -> bool:
+        """A normalized space may have been the end of a worksheet line."""
+        edge = self.original_at(end - 1) + 1
+        suffix = self.original[edge : edge + 40].lstrip(" \t")
+        return not suffix or suffix[0] in ".,!?;\n\r"
+
     def excerpt(self, match: re.Match[str], through: int | None = None) -> str:
         """Include the local sentence for context, stopping at a hard length bound."""
         start = self.original_at(match.start())

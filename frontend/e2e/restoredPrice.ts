@@ -308,3 +308,50 @@ export async function restoredExpiration(page: Page, offline: boolean, crossMidn
   expect(sheet).toContain("31,000");
   expect(sheet).not.toMatch(/West|QT-17|30,500/);
 }
+
+export type PaymentCase = "higher" | "unspecified" | "net" | "included" | "gross";
+
+export async function restoredPayment(page: Page, offline: boolean, kind: PaymentCase) {
+  const text = {
+    higher: "The total goes up if you bring your own financing.",
+    unspecified: "This is a finance-only offer.",
+    net: "Fees shown are after applying your trade-in credit.",
+    included: "Your trade-in credit is included in this total.",
+    gross: "The price is before any trade-in credit.",
+  }[kind];
+  const backup = JSON.parse(revisedPrice(10));
+  const west = backup.plan.listings[0].offer.quote;
+  const thread = backup.plan.shopping.threads[0];
+  west.source = kind === "unspecified"
+    ? west.source.replace(/\.$/, "") + "\n• " + text
+    : west.source + "\n" + text;
+  thread.messages = [{ ...thread.messages[1], body: west.source }];
+  const modal = page.getByRole("dialog").last();
+  const clear = kind === "gross";
+  await page.getByRole("button", { name: offline ? "My garage" : "Restore a backup", exact: true }).first().click();
+  await modal.locator("input[type=file]").setInputFiles({
+    name: "cash-and-credit.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await modal.getByRole("button", { name: "Restore a copy" }).click();
+  const heading = page.getByRole("heading", { name: clear ? /Price gap.*500/ : "$31,000 total" });
+  await expect(heading).toBeVisible();
+  if (!offline) await page.reload();
+  await expect(heading).toBeVisible();
+  if (!clear) {
+    await expect(page.locator(".brief")).not.toContainText("$500");
+    await expect(page.locator(".brief")).not.toContainText("$30,500");
+    await expect(page.getByText(/East has the only comparable cash quote/)).toBeVisible();
+  }
+  await page.getByRole("button", { name: /^Review West/ }).click();
+  if (!clear) {
+    await expect(modal).toContainText(text);
+    await expect(modal.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
+    await expect(modal.getByRole("button", { name: "Review and confirm" })).toHaveCount(0);
+    await modal.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: /^Review East/ }).click();
+  }
+  await modal.getByRole("link", { name: "Dealer visit sheet" }).click();
+  const sheet = await printedCashVisit(page, clear ? "QT-17" : "QT-22");
+  expect(sheet).toContain(clear ? "30,500" : "31,000");
+  if (!clear) expect(sheet).not.toMatch(/West|QT-17|30,500/);
+}

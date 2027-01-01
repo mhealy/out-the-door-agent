@@ -49,7 +49,7 @@ export function cheaperUnresolved(current: Entry | undefined, lead: Entry) {
     check.id !== lead.offer.id || !["incomplete", "conditional"].includes(check.status) ||
     pairCaution(current, lead) || sameDealer(current, lead)) return null;
   const issues = check.issues.filter((issue) => issue.code !== "review");
-  if (!issues.length || issues.some((issue) =>
+  if (!issues.length || issues.some((issue) => issue.topic === "lender" || issue.topic === "trade_basis" ||
     !["conditional", "terms", "price", "selling_price", "dealer", "government", "addons", "finance_terms"].includes(issue.code))) return null;
   const reason = issues.find((issue) => issue.code === "conditional")?.detail ?? issues[0].detail;
   const difference = cents(current.check.calculated_total!) - cents(total);

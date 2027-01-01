@@ -51,6 +51,14 @@ If this car already has a written quote from the garage, the inbox leaves it out
 - Before you accept an offer or set a change aside, read **Check the dealer’s terms**. A warning quotes the dealer’s words. Otherwise the dialog separates additional text from common price rows, including language the reader might have missed. Read the full original too. If the dealer has not approved the price, the car may be gone, or the deadline is unclear, leave the reply open until you have current written terms. Setting it aside can bring the saved offer back into Compare.
 - Use **Next decision** to move between dealers who need you. A possible withdrawal or request for money, credit or personal details needs human judgment. Do not rely on the reader to catch every request or condition.
 
+### When the price depends on how you pay
+
+A loan requirement can make the lowest number unavailable for cash. If the dealer says “financed purchases only,” ask which lenders qualify. If the cash price or the price with your bank is higher, get the itemized total for each method, including any surcharge. A conflicting email and attachment need clarification even if the worksheet adds up.
+
+Check whether a trade credit, deposit or down payment has already reduced the amount shown. Ask for the price **before** these credits. Applying the same contribution twice can make a deal look cheaper than it is. A price that already includes a credit and a price quoted before any credit need different treatment.
+
+The app can show a separately identified loan amount as a lead for a question. It skips the difference when it recognizes a dispute about how much you would pay. Check the original. Some wording and amounts split across lines can be missed or flagged for review.
+
 ### When the dealer confirms the printed total
 
 A worksheet can balance even if its last line just says “Grand total.” Review the suggested question about the exact price, terms and registration ZIP. If the next message says, for example, “Yes, $32,400 is the cash out-the-door price for stock AJ543. All fees included.”, you may see **Check the dealer’s confirmation**.

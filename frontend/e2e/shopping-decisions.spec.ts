@@ -1905,3 +1905,39 @@ test("a balanced sheet separates extra dealer language before the price checkbox
   await review(page);
   await expect(page.locator(".mail-comparison")).toContainText("$30,500");
 });
+
+for (const [kind, sentence, question] of [
+  ["cash increase", "The cash price would be higher.", /own lender.*surcharge/i],
+  ["unknown lender", "This price is for a financed purchase only.", /which lender/i],
+  ["applied credit", "Your trade-in credit is included in this total.", /before my trade/i],
+] as const) test("payment evidence replaces a misleading difference with a question — " + kind, async ({ page }) => {
+  await start(page);
+  await add(page, "East Motors", "2027 Alder Cove", "QT-22");
+  await paste(page, reviewable.replace("QT-17", "QT-22").replace("28,320", "28,820").replace("30,500", "31,000"));
+  await review(page);
+  await add(page, "West Motors", "2027 Alder Cove", "QT-17");
+  await paste(page, reviewable);
+  await review(page);
+  await paste(page, reviewable + "\n" + sentence);
+  const focus = page.locator(".mail-focus");
+  await expect(focus.locator("blockquote:visible").filter({ hasText: sentence })).toHaveCount(1);
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(focus).not.toContainText("$500");
+  await expect(page.locator(".mail-comparison")).toContainText("$31,000");
+  await click(page, "View brief");
+  await expect(dialog(page)).not.toContainText(/lower on paper|\$30,500|\$500/);
+  await dialog(page).getByRole("button", { name: "Close", exact: true }).click();
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(question);
+  await expect(message(page)).not.toHaveValue(/East|QT-22|\$|31,000|30,500/);
+  await expectAccessible(page);
+  const edited = await message(page).inputValue() + "\nPlease reply in writing.";
+  await message(page).fill(edited);
+  await click(page, "Save draft");
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".mail-comparison")).toContainText("$31,000");
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(edited);
+});

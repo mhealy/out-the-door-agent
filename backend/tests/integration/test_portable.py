@@ -598,3 +598,58 @@ def test_short_price_endings_hold_rank_and_financial_transfers(footer, code, fin
     issue = next(issue for issue in row["issues"] if issue["code"] == code)
     assert issue["excerpts"] == [footer]
     assert issue.get("input") == ("expires_on" if code == "deadline" else None)
+
+
+@pytest.mark.parametrize("financed", [True, False])
+@pytest.mark.parametrize(
+    ("risk", "control"),
+    [
+        ("This is a finance-only offer.", "It's not a finance-only offer."),
+        (
+            "This price is for a financed purchase only.",
+            "The finance department is open until 6.",
+        ),
+        (
+            "The total goes up if you bring your own financing.",
+            "Outside financing does not increase this price.",
+        ),
+        ("The cash price would be higher.", "The cash price is not higher."),
+        (
+            "We deducted your trade-in credit.",
+            "The price is before any trade-in credit.",
+        ),
+        (
+            "Your deposit is included in this total.",
+            "This price is before any deposit.",
+        ),
+    ],
+)
+def test_reconfirming_an_unavailable_payment_method_in_either_edition(
+    financed, risk, control
+):
+    body = text
+    if financed:
+        body = body.replace(
+            "No financing or trade-in required.", "Dealer financing required."
+        ).replace("cash ", "")
+    saved = check("/buyer/read", {"text": body, "mode": "local"})["quote"]
+    for footer, held in ((risk, True), (control, False)):
+        quote = saved | {"reviewed": True, "source": body.rstrip(".") + "\n* " + footer}
+        report = check(
+            "/buyer/compare",
+            {"offers": [{"id": "car", "quote": quote}], "budget": "28000"},
+        )
+        (row,) = report["results"]
+        if held:
+            assert not report["best_ids"] and not row["finance_review"]
+            assert (
+                row["finance_price"] is row["budget_remaining"] is row["rank"] is None
+            )
+            assert any(
+                i.get("request") and any(footer in piece for piece in i["excerpts"])
+                for i in row["issues"]
+            )
+        elif financed:
+            assert row["rank"] is None and row["finance_price"] == "27125"
+        else:
+            assert row["rank"] == 1 and row["budget_remaining"] == "875"

@@ -8,6 +8,7 @@ import re
 
 from app.domain.buyer import CostTopic
 from app.services.quote_adjustments import TERM_VALUE
+from app.services.quote_excerpts import DealerText
 
 _COUNT = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 _SCORE = r"(?:fico(?: score)?(?: of)? \d{3}|tier (?:\d\+?|one)(?: credit)?)"
@@ -130,11 +131,22 @@ _PRIVATE_OFFER = re.compile(
 )
 # "Financed deals only" rules out cash but doesn't say which lender.
 # The dealer-loan path requires separate evidence of dealer financing.
-_FINANCED = r"financed (?:deals|purchases|transactions)"
+_FINANCED = (
+    r"(?:a )?financed (?:deals?|purchases?|transactions?|offers?|buyers?|customers?)"
+)
+# A finance-only price describes the whole purchase. This does not
+# include an optional discount, a negation or a second price on request.
+_PRICE_ONLY = r"financ(?:e|ing)[ -]only (?:price|offer|quote|deal|total)"
 _FINANCED_ONLY = re.compile(
     rf"\b(?:(?:(?:price|quote|total|offer) (?:is )?|(?:available|valid|good) )"
     rf"(?:only (?:for|on) {_FINANCED}|(?:for|on) {_FINANCED} only)|"
-    rf"(?:^|(?<=[.!?;] )){_FINANCED} only)\b",
+    rf"(?P<standalone>{_FINANCED} only|{_PRICE_ONLY}|"
+    r"(?:(?:this|that|the) )?(?:offer|price|quote|deal|total) is financ(?:e|ing)[ -]only|"
+    rf"(?:this|that|it) (?:price |offer )?is (?:a |the )?(?:{_PRICE_ONLY}|{_FINANCED} only)|"
+    rf"(?:(?:this|that|the) (?:price|quote|offer) is |this is )?only for (?:{_FINANCED}|buyers who finance))|"
+    rf"(?:(?:the|this|a) )?(?:price|total|offer|quote) assumes? (?:that )?(?:you|the buyer) finances?|"
+    r"(?<!dealer )(?<!dealership )(?<!house )(?<!arranged )financing (?:is )?(?:needed|necessary) for (?:this|the) (?:price|offer|total)|"
+    r"requires financing,? (?:any|your own) (?:bank|lender|credit union) (?:is fine|works|is ok))\b",
     re.IGNORECASE,
 )
 _DECLINED = re.compile(
@@ -143,13 +155,20 @@ _DECLINED = re.compile(
 )
 
 
-def personal_price(text: str) -> tuple[CostTopic, re.Match[str]] | None:
+def personal_price(
+    text: str, source: DealerText
+) -> tuple[CostTopic, re.Match[str]] | None:
     for pattern, topic in (
         (_MEMBERSHIP, "membership"),
         (_PRIVATE_OFFER, "private_offer"),
         (_FINANCED_ONLY, "lender"),
     ):
         for match in pattern.finditer(text):
-            if not _DECLINED.search(text[max(0, match.start() - 36) : match.start()]):
+            before = text[max(0, match.start() - 36) : match.start()]
+            if match.lastgroup == "standalone" and not (
+                before.endswith(": ") or source.at_clause_start(match.start())
+            ):
+                continue
+            if not _DECLINED.search(before):
                 return topic, match
     return None

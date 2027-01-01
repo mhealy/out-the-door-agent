@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ZodError } from "zod";
+import { $ZodError as ZodError } from "zod/v4/core";
 import type { Plan } from "./model";
 import { ConflictError } from "./library";
 

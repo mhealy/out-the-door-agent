@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { parseExample, type Plan, type ReviewOffer } from "./model";
 import { request } from "./transport";
 import { reviewBasis } from "./continuity";

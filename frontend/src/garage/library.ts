@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { holdPrice } from "../shopping/schema";
 import { missingFile } from "../shopping/fileHint";
 import { needsCurrentReader } from "../shopping/replyHistory";
@@ -57,9 +57,9 @@ export async function loadLibrary(): Promise<Library> {
 }
 
 function recoverOffers(record: unknown): Plan | null {
-  const candidates = z.array(z.unknown()).max(offerLimit).catch([]);
-  const source = z.object({ listings: candidates, archive: candidates, shopping: z.unknown().optional(),
-    contactLimits: z.unknown().optional(), outreach: z.unknown().optional() }).safeParse(record);
+  const candidates = z.catch(z.array(z.unknown()).check(z.maxLength(offerLimit)), []);
+  const source = z.object({ listings: candidates, archive: candidates, shopping: z.optional(z.unknown()),
+    contactLimits: z.optional(z.unknown()), outreach: z.optional(z.unknown()) }).safeParse(record);
   if (!source.success) return null;
   const active: Listing[] = [];
   const archived: Archived[] = [];
@@ -116,7 +116,7 @@ async function persist(plan: Plan, remove: boolean): Promise<Plan> {
   const valid = planSchema.parse(plan);
   const db = await openGarage();
   const tx = db.transaction("purchases", "readwrite");
-  const current = planSchema.optional().safeParse(await tx.store.get(valid.id));
+  const current = z.optional(planSchema).safeParse(await tx.store.get(valid.id));
   if (!current.success) throw new ConflictError("This purchase needs recovery. Open My garage to review your options.");
   const next = nextRevision(valid, current.data, remove);
   if (remove) await tx.store.delete(valid.id);

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { mentionsFile } from "../shopping/fileHint";
 
 // Inbox messages carry evidence only. A file can never set a purchase ID,
@@ -21,7 +21,7 @@ export type Incoming = {
 const packet = z.strictObject({
   format: z.literal("out-the-door-inbox"),
   version: z.literal(1),
-  messages: z.array(z.string()).min(1).max(inboxLimit),
+  messages: z.array(z.string()).check(z.minLength(1), z.maxLength(inboxLimit)),
 });
 const formatProblem = "Use an OutTheDoor inbox file or paste the complete JSON update. Purchase backups belong in My garage.";
 

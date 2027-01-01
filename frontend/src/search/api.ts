@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { amountSchema, cents } from "../garage/model";
 import { request } from "../garage/transport";
@@ -10,29 +10,31 @@ const group = z.enum(["match", "check", "outside"]);
 export const pageSize = 60;
 const fileLimit = 5000;
 const status = z.enum(["ok", "partial", "disabled", "unavailable", "rate_limited", "quota", "invalid", "access", "unsupported_area"]);
-const count = z.number().int().nonnegative();
-const bounded = z.string().trim().min(1).max(60);
-const zip = z.string().regex(/^[0-9]{5}$/);
-const amount = amountSchema.refine((value) => cents(value) > 0);
-const year = z.number().int().min(1900).max(2100);
-const reference = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$/);
+const count = z.int().check(z.nonnegative());
+const bounded = z.string().check(z.trim(), z.minLength(1), z.maxLength(60));
+const zip = z.string().check(z.regex(/^[0-9]{5}$/));
+const amount = amountSchema.check(z.refine((value) => cents(value) > 0));
+const year = z.int().check(z.gte(1900), z.lte(2100));
+const reference = z.string().check(z.regex(/^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$/));
 export const vinPattern = /^[A-HJ-NPR-Z0-9]{17}$/i;
 const time = z.iso.datetime({ offset: true });
 const choice = z.object({
-  min_year: year.nullable(), max_year: year.nullable(),
-  make: bounded.nullable(), model: bounded.nullable(), trim: bounded.nullable(),
-}).refine((v) => Object.values(v).some(Boolean) && (!v.min_year || !v.max_year || v.min_year <= v.max_year));
+  min_year: z.nullable(year), max_year: z.nullable(year),
+  make: z.nullable(bounded), model: z.nullable(bounded), trim: z.nullable(bounded),
+}).check(z.refine((v) => Object.values(v).some(Boolean) && (!v.min_year || !v.max_year || v.min_year <= v.max_year)));
 const filters = z.object({
-  zip_code: zip, radius: z.number().int().min(1).max(500), under_radius: z.boolean(),
-  condition: z.enum(["any", "new", "used", "cpo"]), max_mileage: count.max(9999999).nullable(),
-  choices: z.array(choice).max(3), body: bounded.nullable(), reference: reference.nullable(),
-  reference_kind: z.enum(["auto", "stock", "vin"]).default("auto"),
-  price_basis: z.enum(["ad", "otd"]), price_limit: amount.nullable(), under_price: z.boolean(),
-  required: z.array(bounded).max(10), preferred: z.array(bounded).max(10), avoided: z.array(bounded).max(10),
-  exterior: bounded.nullable(), avoid_interior: bounded.nullable(),
-}).refine((f) => f.reference_kind === "auto" ||
-  !!f.reference && (f.reference_kind === "stock" || vinPattern.test(f.reference)));
-export const searchSchema = z.object({ source, filters, pages: z.number().int().min(1).max(3) });
+  zip_code: zip, radius: z.int().check(z.gte(1), z.lte(500)), under_radius: z.boolean(),
+  condition: z.enum(["any", "new", "used", "cpo"]), max_mileage: z.nullable(count.check(z.lte(9999999))),
+  choices: z.array(choice).check(z.maxLength(3)), body: z.nullable(bounded), reference: z.nullable(reference),
+  reference_kind: z._default(z.enum(["auto", "stock", "vin"]), "auto"),
+  price_basis: z.enum(["ad", "otd"]), price_limit: z.nullable(amount), under_price: z.boolean(),
+  required: z.array(bounded).check(z.maxLength(10)),
+  preferred: z.array(bounded).check(z.maxLength(10)),
+  avoided: z.array(bounded).check(z.maxLength(10)),
+  exterior: z.nullable(bounded), avoid_interior: z.nullable(bounded),
+}).check(z.refine((f) => f.reference_kind === "auto" ||
+  !!f.reference && (f.reference_kind === "stock" || vinPattern.test(f.reference))));
+export const searchSchema = z.object({ source, filters, pages: z.int().check(z.gte(1), z.lte(3)) });
 export type Source = z.infer<typeof source>;
 export type Group = z.infer<typeof group>;
 export type Search = z.infer<typeof searchSchema>;
@@ -41,28 +43,30 @@ export type Choice = Filters["choices"][number];
 
 const sourceInfo = z.object({
   dealer: z.boolean(), dealer_save: z.boolean(), autodev: z.boolean(), practice_zip: zip,
-  autodev_budget: z.object({ limit: count.min(1).max(1000), remaining: count })
-    .refine((v) => v.remaining <= v.limit).optional(),
+  autodev_budget: z.optional(z.object({
+    limit: count.check(z.gte(1), z.lte(1000)), remaining: count,
+  }).check(z.refine((v) => v.remaining <= v.limit))),
 });
 export type Sources = z.infer<typeof sourceInfo>;
 
 const ad = z.object({
-  dealer_id: z.string().min(1).max(160).nullable(), listing_id: z.string().min(1).max(160),
-  dealer: z.string().min(1).max(120).nullable(), city: bounded.nullable(), state: bounded.nullable(),
-  dealer_zip: zip.nullable(), vin: z.string().regex(/^[A-HJ-NPR-Z0-9]{17}$/).nullable(), stock: reference.nullable(),
-  year: year.nullable(), make: bounded.nullable(), model: bounded.nullable(), trim: bounded.nullable(),
-  body: bounded.nullable(), condition: z.enum(["used", "new"]).nullable(), certified: z.boolean().nullable(),
-  mileage: count.nullable(), exterior: bounded.nullable(), interior: bounded.nullable(),
-  features: z.array(bounded).max(64), absent_features: z.array(bounded).max(64),
-  price: amount.nullable(), price_terms: z.enum(["conditional", "unconditional", "unknown"]),
-  price_note: z.string().max(300).nullable(), msrp: amount.nullable(),
-  distance_miles: z.number().nonnegative().max(15000).nullable(),
-  distance_basis: z.enum(["zip", "location", "sample"]).nullable(),
-  availability: z.enum(["listed", "sold", "removed", "in_transit", "unknown"]), updated_at: time.nullable(),
-  url: z.url({ protocol: /^https$/ }).max(2048).pipe(z.string().refine((text) => {
+  dealer_id: z.nullable(z.string().check(z.minLength(1), z.maxLength(160))),
+  listing_id: z.string().check(z.minLength(1), z.maxLength(160)),
+  dealer: z.nullable(z.string().check(z.minLength(1), z.maxLength(120))), city: z.nullable(bounded), state: z.nullable(bounded),
+  dealer_zip: z.nullable(zip), vin: z.nullable(z.string().check(z.regex(/^[A-HJ-NPR-Z0-9]{17}$/))), stock: z.nullable(reference),
+  year: z.nullable(year), make: z.nullable(bounded), model: z.nullable(bounded), trim: z.nullable(bounded),
+  body: z.nullable(bounded), condition: z.nullable(z.enum(["used", "new"])), certified: z.nullable(z.boolean()),
+  mileage: z.nullable(count), exterior: z.nullable(bounded), interior: z.nullable(bounded),
+  features: z.array(bounded).check(z.maxLength(64)), absent_features: z.array(bounded).check(z.maxLength(64)),
+  price: z.nullable(amount), price_terms: z.enum(["conditional", "unconditional", "unknown"]),
+  price_note: z.nullable(z.string().check(z.maxLength(300))), msrp: z.nullable(amount),
+  distance_miles: z.nullable(z.number().check(z.nonnegative(), z.lte(15000))),
+  distance_basis: z.nullable(z.enum(["zip", "location", "sample"])),
+  availability: z.enum(["listed", "sold", "removed", "in_transit", "unknown"]), updated_at: z.nullable(time),
+  url: z.nullable(z.pipe(z.url({ protocol: /^https$/ }).check(z.maxLength(2048)), z.string().check(z.refine((text) => {
     const link = new URL(text);
     return !link.username && !link.password && !link.port;
-  })).nullable(),
+  })))),
 });
 export type Ad = z.infer<typeof ad>;
 
@@ -75,19 +79,19 @@ function consistent(row: { group: Group; conflicts: string[]; missing: string[];
 }
 export const candidateSchema = z.object({
   ad, ...assessment,
-  reference_fit: z.enum(["exact", "unreported", "different"]).nullable().default(null),
+  reference_fit: z._default(z.nullable(z.enum(["exact", "unreported", "different"])), null),
   preferences: z.array(z.string()), shared_vin: z.boolean(),
-  equipment: z.record(bounded, z.enum(["listed", "absent", "unknown"])).default({}),
-  conflicting_ads: z.boolean(), example_total: amount.nullable(),
-}).refine(consistent);
+  equipment: z._default(z.record(bounded, z.enum(["listed", "absent", "unknown"])), {}),
+  conflicting_ads: z.boolean(), example_total: z.nullable(amount),
+}).check(z.refine(consistent));
 export type Candidate = z.infer<typeof candidateSchema>;
 // A seller can publish conflicting prices under the same listing ID. Match
 // the entire validated ad across different page reads of one revision.
 export const adKey = (row: Candidate) => JSON.stringify(row.ad);
 
-const impact = { matches: count, checks: count, example: count.nullable(), example_group: z.enum(["match", "check"]).nullable() };
+const impact = { matches: count, checks: count, example: z.nullable(count), example_group: z.nullable(z.enum(["match", "check"])) };
 const adjustment = z.discriminatedUnion("kind", [
-  z.object({ ...impact, kind: z.literal("radius"), value: count.min(1).max(500) }),
+  z.object({ ...impact, kind: z.literal("radius"), value: count.check(z.gte(1), z.lte(500)) }),
   z.object({ ...impact, kind: z.literal("year"), value: year }),
   z.object({ ...impact, kind: z.literal("prefer"), value: bounded }),
 ]);
@@ -96,47 +100,49 @@ export type Adjustment = z.infer<typeof adjustment>;
 const tally = { matches: count, checks: count };
 const variant = z.object({ ...tally, year, trim: bounded });
 const family = z.object({
-  ...tally, make: bounded, model: bounded, variants: count, options: z.array(variant).max(12),
-}).refine((m) => m.options.length === Math.min(m.variants, 12) &&
+  ...tally, make: bounded, model: bounded, variants: count, options: z.array(variant).check(z.maxLength(12)),
+}).check(z.refine((m) => m.options.length === Math.min(m.variants, 12) &&
   m.options.reduce((n, v) => n + v.matches, 0) <= m.matches &&
-  m.options.reduce((n, v) => n + v.checks, 0) <= m.checks);
-const catalog = z.object({ models: count, unnamed: count, items: z.array(family).max(100) })
-  .refine((table) => table.items.length === Math.min(table.models, 100));
+  m.options.reduce((n, v) => n + v.checks, 0) <= m.checks));
+const catalog = z.object({
+  models: count, unnamed: count, items: z.array(family).check(z.maxLength(100)),
+}).check(z.refine((table) => table.items.length === Math.min(table.models, 100)));
 export type Catalog = z.infer<typeof catalog>;
 
 const countsSchema = z.object({ match: count, check: count, outside: count });
 const coverage = z.array(z.object({
   name: z.enum(features), listed: count, absent: count, unknown: count,
-})).max(features.length).refine((items) => new Set(items.map((x) => x.name)).size === items.length);
+})).check(z.maxLength(features.length), z.refine((items) => new Set(items.map((x) => x.name)).size === items.length));
 export type Coverage = z.infer<typeof coverage>;
 const summary = {
   counts: countsSchema,
-  coverage: coverage.default([]),
-  reference: z.object({
+  coverage: z._default(coverage, []),
+  reference: z._default(z.nullable(z.object({
     kind: z.enum(["vin", "stock"]), counts: countsSchema, sellers: count, inactive: count, unreported: count,
-  }).nullable().default(null),
-  repeated: count, distinct_vins: count, extend_to: count.nullable(), extend_count: count,
-  alternatives: z.array(adjustment).max(12).default([]),
-  catalog: catalog.nullable().default(null),
+  })), null),
+  repeated: count, distinct_vins: count, extend_to: z.nullable(count), extend_count: count,
+  alternatives: z._default(z.array(adjustment).check(z.maxLength(12)), []),
+  catalog: z._default(z.nullable(catalog), null),
 };
 const alternateBudget = z.object({
   ...summary, basis: z.enum(["ad", "otd"]),
-  rows: z.array(z.strictObject({ slot: count, ...assessment }).refine(consistent)).min(1).max(pageSize),
+  rows: z.array(z.strictObject({ slot: count, ...assessment }).check(z.refine(consistent))).check(z.minLength(1), z.maxLength(pageSize)),
 });
-const revision = z.string().regex(/^[0-9a-f]{64}$/);
+const revision = z.string().check(z.regex(/^[0-9a-f]{64}$/));
 const results = z.object({
-  source, status, observed_at: time, total: count.nullable(), pages: count,
-  skipped: count, interrupted: status.nullable(), can_save: z.boolean(),
-  results: z.object({ ...summary, rows: z.array(candidateSchema).max(group.options.length * pageSize) }),
-  alternate: alternateBudget.nullish(),
-  revision: revision.nullish(),
+  source, status, observed_at: time, total: z.nullable(count), pages: count,
+  skipped: count, interrupted: z.nullable(status), can_save: z.boolean(),
+  results: z.object({ ...summary, rows: z.array(candidateSchema).check(z.maxLength(group.options.length * pageSize)) }),
+  alternate: z.nullish(alternateBudget),
+  revision: z.nullish(revision),
 });
 type Response = z.infer<typeof results>;
 export type Report = Omit<Response, "alternate"> & { alternate: Response["results"] | null };
 
 const reviewSchema = z.object({
   state: z.union([status, z.enum(["ready", "changed", "blocked", "display_only", "not_found", "removed", "replaced"])]),
-  can_save: z.boolean(), candidate: candidateSchema.nullable(), draft: z.string().max(6000).nullable(), observed_at: time,
+  can_save: z.boolean(), candidate: z.nullable(candidateSchema),
+  draft: z.nullable(z.string().check(z.maxLength(6000))), observed_at: time,
 });
 export type Review = z.infer<typeof reviewSchema>;
 
@@ -247,11 +253,11 @@ export type DealerView = {
   revision: string; section: Group | "exact" | "all" | "leads"; page: number; order: Sort;
 };
 const dealerPage = z.object({
-  state: z.literal("ok"), revision, page: count.min(1).max(Math.ceil(fileLimit / pageSize)),
-  section: z.string(), order: z.string(), total: count.max(fileLimit),
-  rows: z.array(candidateSchema).min(1).max(pageSize),
+  state: z.literal("ok"), revision, page: count.check(z.gte(1), z.lte(Math.ceil(fileLimit / pageSize))),
+  section: z.string(), order: z.string(), total: count.check(z.lte(fileLimit)),
+  rows: z.array(candidateSchema).check(z.minLength(1), z.maxLength(pageSize)),
 });
-const changed = z.object({ state: z.literal("changed"), rows: z.array(z.never()).length(0) });
+const changed = z.object({ state: z.literal("changed"), rows: z.array(z.never()).check(z.length(0)) });
 
 export function readDealerPage(value: unknown, view: DealerView, f: Filters, total: number): Candidate[] | null {
   if (changed.safeParse(value).success) return null;

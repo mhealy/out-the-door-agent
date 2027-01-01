@@ -2,10 +2,11 @@ import "fake-indexeddb/auto";
 import { openDB } from "idb";
 import { expect, it } from "vitest";
 import { z } from "zod";
+import { $ZodError } from "zod/v4/core";
 import { pasteMail } from "../shopping/email";
 import { addContact, beginShopping, capture, closeSeller, holdPrice } from "../shopping/workflow";
 import { backup, backupSchema, loadLibrary, readBackup, save } from "./library";
-import { blankListing, blankPlan, planSchema } from "./model";
+import { blankListing, blankPlan, blankQuote, planSchema } from "./model";
 
 it("closes a live v9 writer before it can drop an inbox during a budget edit", async () => {
   // Both the pre-inbox app and the first inbox build wrote version 9.
@@ -33,7 +34,7 @@ it("closes a live v9 writer before it can drop an inbox during a budget edit", a
   await expect(openDB("out-the-door", 11)).rejects.toHaveProperty("name", "VersionError");
   const db = await openDB("out-the-door");
   db.close();
-  expect(db.version).toBe(Math.max(...backupSchema.shape.version.values));
+  expect(db.version).toBe(Math.max(...backupSchema.shape.version.def.values));
 
   const edited = await save({ ...inbox, budget: "32000" });
   const reloaded = (await loadLibrary()).plans.find((item) => item.id === edited.id)!;
@@ -54,7 +55,7 @@ it("pins the stored field sets to their writer version", () => {
       if (jsonSchema.properties) fields.add(Object.keys(jsonSchema.properties).sort().join(" "));
     },
   });
-  expect(Math.max(...backupSchema.shape.version.values)).toBe(12);
+  expect(Math.max(...backupSchema.shape.version.def.values)).toBe(12);
   expect([...fields].sort()).toEqual([
     "addons charges claimed_otd expires_on reviewed selling_price source terms",
     "address checkIssue checkedAt cleared cursor held mode more phase threads zip",
@@ -89,4 +90,30 @@ it("pins the stored field sets to their writer version", () => {
     "records salt",
     "uid validity",
   ]);
+});
+
+it("keeps normalization, limits and rejected field paths stable across validation builds", () => {
+  const car = { ...blankListing(), dealer: "  West  ", vehicle: "Cove", miles_away: 0 };
+  car.offer.quote = { ...blankQuote(), claimed_otd: "29999.50", source: "  Terms in writing  " };
+  const saved = { ...blankPlan(), name: "  My purchase ", listings: [car], scenarios: undefined, unexpected: true };
+  const read = planSchema.parse(saved);
+  expect(read.name).toBe("My purchase");
+  expect(read.listings[0].dealer).toBe("West");
+  expect(read.listings[0].offer.quote).toEqual(car.offer.quote);
+  expect(read.scenarios).toEqual([]);
+  expect(read).not.toHaveProperty("unexpected");
+  expect(saved.listings[0].dealer).toBe("  West  ");
+  for (const [record, path] of [
+    [{ ...saved, revision: 2.5 }, ["revision"]],
+    [{ ...saved, budget: "0" }, ["budget"]],
+    [{ ...saved, name: " ".repeat(10) }, ["name"]],
+    [{ ...saved, listings: [{ ...car, url: "https://buyer@dealer.example" }] }, ["listings", 0, "url"]],
+    [{ ...saved, listings: [{ ...car, miles_away: -1 }] }, ["listings", 0, "miles_away"]],
+    [{ ...saved, listings: [{ ...car, offer: { ...car.offer, quote: {
+      ...car.offer.quote, source: "x".repeat(20_001) } } }] }, ["listings", 0, "offer", "quote", "source"]],
+  ] as const) {
+    const result = planSchema.safeParse(record);
+    expect(result.error).toBeInstanceOf($ZodError);
+    expect(result.error?.issues[0].path).toEqual(path);
+  }
 });

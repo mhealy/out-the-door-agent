@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { fileSections, separatePrices } from "./fileSections";
 import { missingFile } from "./fileHint";
 import { coverText } from "./versions";
@@ -6,62 +6,63 @@ import { coverText } from "./versions";
 // One simple ASCII mailbox. Keep these boundaries aligned with Letter in FastAPI.
 const domain = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
 const addressPattern = new RegExp("^[a-zA-Z0-9_+'%-]+(?:\\.[a-zA-Z0-9_+'%-]+)*@(?:" + domain + "\\.)+" + domain + "$");
-export const addressSchema = z.string().max(254).regex(addressPattern)
-  .refine((address) => address.split("@")[0].length <= 64);
-export const referenceSchema = z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9./_-]{0,39}$/);
-export const messageIdSchema = z.string().max(255).regex(/^<[A-Za-z0-9_+%./=-]+@[A-Za-z0-9.-]+>$/);
+export const addressSchema = z.string().check(
+  z.maxLength(254), z.regex(addressPattern), z.refine((address) => address.split("@")[0].length <= 64),
+);
+export const referenceSchema = z.string().check(z.trim(), z.regex(/^[a-zA-Z0-9][a-zA-Z0-9./_-]{0,39}$/));
+export const messageIdSchema = z.string().check(z.maxLength(255), z.regex(/^<[A-Za-z0-9_+%./=-]+@[A-Za-z0-9.-]+>$/));
 export const controlText = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
-const plain = z.string().min(1).refine((value) => value.trim().length > 0 && !controlText.test(value));
+const plain = z.string().check(z.minLength(1), z.refine((value) => value.trim().length > 0 && !controlText.test(value)));
 export const draftSchema = z.object({
-  source: z.uuid().nullable(),
-  subject: plain.max(200).refine((s) => !s.includes("\n") && !s.includes("\t")),
-  body: plain.max(6000),
+  source: z.nullable(z.uuid()),
+  subject: plain.check(z.maxLength(200), z.refine((s) => !s.includes("\n") && !s.includes("\t"))),
+  body: plain.check(z.maxLength(6000)),
 });
 export const mailStatus = z.enum([
   "recorded", "simulated", "submitting", "unknown", "submitted", "refused",
   "verified_sent", "verified_not_sent", "discarded",
 ]);
-const outgoing = draftSchema.extend({
+const outgoing = z.extend(draftSchema, {
   id: z.uuid(), at: z.iso.datetime(), status: mailStatus,
-  messageId: messageIdSchema.optional(),
+  messageId: z.optional(messageIdSchema),
 });
 
 export const cursorSchema = z.object({
-  validity: z.number().int().positive(), uid: z.number().int().nonnegative(),
+  validity: z.int().check(z.positive()), uid: z.int().check(z.nonnegative()),
 });
 
 export const incomingSchema = z.object({
-  id: z.uuid(), receivedAt: z.iso.datetime(), date: z.iso.datetime().optional(),
-  subject: z.string().max(500), body: z.string().max(20_000),
-  sender: z.string().max(320), replyTo: z.string().max(320).optional(),
-  matchedAt: z.iso.datetime().optional(), earlierCheckedAt: z.iso.datetime().optional(),
-  byHand: z.literal(true).optional(), ambiguous: z.literal(true).optional(),
-  messageId: messageIdSchema.optional(), inReplyTo: messageIdSchema.optional(),
+  id: z.uuid(), receivedAt: z.iso.datetime(), date: z.optional(z.iso.datetime()),
+  subject: z.string().check(z.maxLength(500)), body: z.string().check(z.maxLength(20_000)),
+  sender: z.string().check(z.maxLength(320)), replyTo: z.optional(z.string().check(z.maxLength(320))),
+  matchedAt: z.optional(z.iso.datetime()), earlierCheckedAt: z.optional(z.iso.datetime()),
+  byHand: z.optional(z.literal(true)), ambiguous: z.optional(z.literal(true)),
+  messageId: z.optional(messageIdSchema), inReplyTo: z.optional(messageIdSchema),
   // Only the earlier worksheet supplies amounts. Keep the confirming
   // reply linked to that exact message across reload and restore.
-  confirmationOf: z.uuid().optional(),
-  contactPause: z.literal(true).optional(),
-  versionsCheckedAt: z.iso.datetime().optional(),
-  alternative: z.string().max(20_000).optional(),
-  htmlWarning: z.enum(["struck", "image", "both"]).optional(),
-  autoReply: z.literal(true).optional(),
-  attachments: z.number().int().min(0).max(200),
-  fileKey: z.string().length(44).optional(),
-  position: cursorSchema.extend({ uid: z.number().int().positive() }).optional(),
-  large: z.object({ size: z.number().int().gt(2_000_000), headerKey: z.string().length(44).optional() }).optional(),
-  incomplete: z.object({
-    problem: z.enum(["unavailable", "incomplete", "format"]), headerKey: z.string().length(44).optional(),
-  }).optional(),
-  fileReview: z.object({
+  confirmationOf: z.optional(z.uuid()),
+  contactPause: z.optional(z.literal(true)),
+  versionsCheckedAt: z.optional(z.iso.datetime()),
+  alternative: z.optional(z.string().check(z.maxLength(20_000))),
+  htmlWarning: z.optional(z.enum(["struck", "image", "both"])),
+  autoReply: z.optional(z.literal(true)),
+  attachments: z.int().check(z.gte(0), z.lte(200)),
+  fileKey: z.optional(z.string().check(z.length(44))),
+  position: z.optional(z.extend(cursorSchema, { uid: z.int().check(z.positive()) })),
+  large: z.optional(z.object({ size: z.int().check(z.gt(2_000_000)), headerKey: z.optional(z.string().check(z.length(44))) })),
+  incomplete: z.optional(z.object({
+    problem: z.enum(["unavailable", "incomplete", "format"]), headerKey: z.optional(z.string().check(z.length(44))),
+  })),
+  fileReview: z.optional(z.object({
     // Earlier readers could miss annotations or add the search layer twice.
-    checkedPages: z.literal(true).optional(), recheckingPrice: z.literal(true).optional(),
-    text: z.string().max(20_000), at: z.iso.datetime(),
-    lengths: z.array(z.number().int().min(0).max(20_000)).min(2).max(200).optional(),
-  }).optional(),
+    checkedPages: z.optional(z.literal(true)), recheckingPrice: z.optional(z.literal(true)),
+    text: z.string().check(z.maxLength(20_000)), at: z.iso.datetime(),
+    lengths: z.optional(z.array(z.int().check(z.gte(0), z.lte(20_000))).check(z.minLength(2), z.maxLength(200))),
+  })),
   // Reviews of *other* cars are independent of the source conversation.
-  priceChecks: z.array(z.object({
-    listingId: z.string().regex(/^[\w-]{1,64}$/), reviewed: z.boolean(),
-  })).max(50).refine((items) => new Set(items.map((item) => item.listingId)).size === items.length).optional(),
+  priceChecks: z.optional(z.array(z.object({
+    listingId: z.string().check(z.regex(/^[\w-]{1,64}$/)), reviewed: z.boolean(),
+  })).check(z.maxLength(50), z.refine((items) => new Set(items.map((item) => item.listingId)).size === items.length))),
   decision: z.enum(["pending", "applied", "ignored", "superseded", "withdrawn"]),
 });
 export const heldLimit = 100;
@@ -71,21 +72,21 @@ export const textLimit = 2_000_000;
 const heldSchema = z.object({
   message: incomingSchema,
   reason: z.enum(["stranger", "redirect", "older", "conflict", "headers", "bounce", "unreadable", "identity"]),
-  dismissed: z.boolean().optional(),
+  dismissed: z.optional(z.boolean()),
 });
 const threadSchema = z.object({
-  listingId: z.string().regex(/^[\w-]{1,64}$/), recipient: addressSchema,
-  dealer: z.string().min(1).max(120), vehicle: z.string().min(1).max(120),
-  reference: referenceSchema, closed: z.boolean(), withdrawn: z.boolean().optional(),
-  optedOut: z.boolean().optional(),
-  readOnly: z.literal(true).optional(),
-  garageCount: z.int().min(1).max(3).optional(),
+  listingId: z.string().check(z.regex(/^[\w-]{1,64}$/)), recipient: addressSchema,
+  dealer: z.string().check(z.minLength(1), z.maxLength(120)), vehicle: z.string().check(z.minLength(1), z.maxLength(120)),
+  reference: referenceSchema, closed: z.boolean(), withdrawn: z.optional(z.boolean()),
+  optedOut: z.optional(z.boolean()),
+  readOnly: z.optional(z.literal(true)),
+  garageCount: z.optional(z.int().check(z.gte(1), z.lte(3))),
   // The previous text has no reply ID and is never an active proposal.
-  previousDraft: draftSchema.omit({ source: true }).optional(),
-  draft: draftSchema.optional(), skipped: z.string().max(64).optional(),
-  messages: z.array(incomingSchema).max(replyLimit), outgoing: z.array(outgoing).max(40),
+  previousDraft: z.optional(z.omit(draftSchema, { source: true })),
+  draft: z.optional(draftSchema), skipped: z.optional(z.string().check(z.maxLength(64))),
+  messages: z.array(incomingSchema).check(z.maxLength(replyLimit)), outgoing: z.array(outgoing).check(z.maxLength(40)),
 });
-const marker = z.string().regex(/^[a-f0-9]{64}$/);
+const marker = z.string().check(z.regex(/^[a-f0-9]{64}$/));
 // Only diagnoses from the local allow-list may enter storage. An incomplete
 // check also sets "more", which older readers already use to hold prices.
 export const checkIssue = z.enum([
@@ -94,17 +95,17 @@ export const checkIssue = z.enum([
 ]);
 export const shoppingSchema = z.object({
   mode: z.enum(["manual", "connected", "practice", "copy"]),
-  address: addressSchema, zip: z.string().regex(/^\d{5}$/),
+  address: addressSchema, zip: z.string().check(z.regex(/^\d{5}$/)),
   phase: z.enum(["active", "paused", "stopped"]),
-  checkIssue: checkIssue.optional(),
-  cursor: cursorSchema.optional(), more: z.boolean().optional(), checkedAt: z.iso.datetime().optional(),
-  threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(heldLimit),
-  cleared: z.object({
+  checkIssue: z.optional(checkIssue),
+  cursor: z.optional(cursorSchema), more: z.optional(z.boolean()), checkedAt: z.optional(z.iso.datetime()),
+  threads: z.array(threadSchema).check(z.maxLength(25)), held: z.array(heldSchema).check(z.maxLength(heldLimit)),
+  cleared: z.optional(z.object({
     salt: z.uuid(), records: z.array(z.object({
-      content: marker, sender: marker, messageId: marker.optional(),
-    })).min(1).max(clearedLimit),
-  }).optional(),
-}).refine((box) => {
+      content: marker, sender: marker, messageId: z.optional(marker),
+    })).check(z.minLength(1), z.maxLength(clearedLimit)),
+  })),
+}).check(z.refine((box) => {
   if (box.checkIssue && (!box.more || (box.mode !== "connected" && box.mode !== "copy"))) return false;
   const contacts = new Set([box.address.toLowerCase()]);
   const ids = new Set<string>();
@@ -154,7 +155,7 @@ export const shoppingSchema = z.object({
   }
   return characters <= textLimit && (box.mode !== "copy" || box.phase === "stopped") &&
     (box.mode !== "practice" || box.address.endsWith(".example"));
-}, "Check the mailbox, unique contacts and size of this purchase.").overwrite((box) => {
+}, "Check the mailbox, unique contacts and size of this purchase.")).check(z.overwrite((box) => {
   // Only the current reply can back a live price. Preserve every transcript
   // and historical decision. A stale approval must never become a fallback
   // winner, even if a more recent message is later set aside.
@@ -174,7 +175,7 @@ export const shoppingSchema = z.object({
     delete thread.skipped;
   }
   return box;
-});
+}));
 
 export type Shopping = z.infer<typeof shoppingSchema>;
 export type Thread = z.infer<typeof threadSchema>;

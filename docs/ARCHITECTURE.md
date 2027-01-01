@@ -83,6 +83,11 @@ If an old tab requests files retired by a new deployment, retry may fail
 again. Keep any needed temporary text before reloading. This is separate
 from the [standalone file](PORTABLE.md), which embeds the whole app.
 
+Browser storage and API checks use `zod/mini` from the installed Zod package
+to keep validation available on first load and during offline recovery.
+Code that catches validation errors uses `$ZodError` from `zod/v4/core`.
+Storage tests pin the accepted backup versions and cover normalization.
+
 `e2e/startup.spec.ts` measures the production scripts requested on first
 opening the sample. It checks every script against the 500 kB build limit
 and their sum against 555 kB decoded and 175 kB compressed with gzip level 5.

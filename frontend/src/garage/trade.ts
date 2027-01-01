@@ -1,16 +1,16 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { amountSchema, cents } from "./model";
 
-const price = amountSchema.refine((amount) => cents(amount) > 0);
+const price = amountSchema.check(z.refine((amount) => cents(amount) > 0));
 const inputs = z.object({
   no_trade_price: price, trade_price: price, trade_value: amountSchema,
   sale_offer: amountSchema, sale_costs: amountSchema, payoff: amountSchema,
 });
 export type TradeInput = z.infer<typeof inputs>;
 
-const amount = z.string().regex(/^-?\d{1,9}(\.\d{1,2})?$/);
-const path = z.object({ equity: amount, balance: amount, break_even_offer: amount.nullable() });
+const amount = z.string().check(z.regex(/^-?\d{1,9}(\.\d{1,2})?$/));
+const path = z.object({ equity: amount, balance: amount, break_even_offer: z.nullable(amount) });
 const report = z.object({
   trade: path, sale: path, trade_price_savings: amount, sale_premium: amount, sale_minus_trade: amount,
 });

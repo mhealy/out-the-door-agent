@@ -1,54 +1,54 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { amountSchema, cents, quoteSchema, type Listing, type Quote, type ReviewOffer } from "./model";
 import { anchors } from "./source";
 import { matchesWrittenLines, writtenLines } from "./writtenLines";
 
-const amount = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
-const money = amount.nullable();
-const signed = z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/).nullable();
+const amount = z.string().check(z.regex(/^\d{1,12}(?:\.\d{1,2})?$/));
+const money = z.nullable(amount);
+const signed = z.nullable(z.string().check(z.regex(/^-?\d{1,12}(?:\.\d{1,2})?$/)));
 const issue = z.object({
-  input: z.literal("expires_on").nullish(),
-  code: z.string(), detail: z.string(), request: z.string().nullable(), excerpts: z.array(z.string()).optional(),
-  topic: z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
-    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender"]).nullish(),
+  input: z.nullish(z.literal("expires_on")),
+  code: z.string(), detail: z.string(), request: z.nullable(z.string()), excerpts: z.optional(z.array(z.string())),
+  topic: z.nullish(z.enum(["tax", "delivery", "trade_basis", "recurring", "percentage",
+    "deposit_basis", "inspection", "private_offer", "membership", "loyalty", "film", "lender"])),
 });
-const excerpt = z.string().min(1).max(220);
+const excerpt = z.string().check(z.minLength(1), z.maxLength(220));
 const pitch = z.strictObject({
-  monthly: amount, months: z.number().int().min(1).max(120), down: money,
+  monthly: amount, months: z.int().check(z.gte(1), z.lte(120)), down: money,
   scheduled: amount, with_down: money, evidence: excerpt,
 });
 const lenderComparison = z.strictObject({
-  reason: z.enum(["duplicate", "identity", "expiry", "scope", "costs", "terms", "source", "math"]).nullable(),
-  dealer_price: amountSchema.nullable(), outside_price: amountSchema.nullable(),
-  dealer_valid_through: z.iso.date().nullable(), dealer_issues: z.array(issue),
-  rate: z.strictObject({
-    evidence: z.string().min(1).max(80), percent: z.string().regex(/^\d{1,2}(?:\.\d{1,3})?$/),
-    months: z.number().int().min(1).max(120),
-  }).nullable(),
+  reason: z.nullable(z.enum(["duplicate", "identity", "expiry", "scope", "costs", "terms", "source", "math"])),
+  dealer_price: z.nullable(amountSchema), outside_price: z.nullable(amountSchema),
+  dealer_valid_through: z.nullable(z.iso.date()), dealer_issues: z.array(issue),
+  rate: z.nullable(z.strictObject({
+    evidence: z.string().check(z.minLength(1), z.maxLength(80)), percent: z.string().check(z.regex(/^\d{1,2}(?:\.\d{1,3})?$/)),
+    months: z.int().check(z.gte(1), z.lte(120)),
+  })),
 });
 export type LenderComparison = z.infer<typeof lenderComparison>;
 const check = z.object({
-  written_lines: writtenLines.nullish(),
-  lender_comparison: lenderComparison.nullish(),
-  payment_pitch: pitch.nullish(),
-  deposit_request: excerpt.nullish(),
+  written_lines: z.nullish(writtenLines),
+  lender_comparison: z.nullish(lenderComparison),
+  payment_pitch: z.nullish(pitch),
+  deposit_request: z.nullish(excerpt),
   id: z.string(),
   status: z.enum(["listing", "incomplete", "expired", "conditional", "mismatch", "ready"]),
   effective_terms: quoteSchema.shape.terms,
-  restrictions: z.array(quoteSchema.shape.terms).optional(),
-  valid_through: z.iso.date().nullable(),
-  rank: z.number().int().min(1).max(25).nullable(),
+  restrictions: z.optional(z.array(quoteSchema.shape.terms)),
+  valid_through: z.nullable(z.iso.date()),
+  rank: z.nullable(z.int().check(z.gte(1), z.lte(25))),
   calculated_total: signed, difference: signed, delta_from_listing: signed, budget_remaining: signed,
-  finance_price: money.optional(),
-  finance_review: z.boolean().optional(),
+  finance_price: z.optional(money),
+  finance_review: z.optional(z.boolean()),
   subtotals: z.object({ dealer: money, government: money, addon: money, optional: money, credit: money }),
   issues: z.array(issue), evidence: z.record(z.string(), z.string()),
-  evidence_locations: z.record(z.string(), z.object({
-    start: z.number().int().min(0).max(19999), labeled: z.boolean(),
-  })).optional(),
+  evidence_locations: z.optional(z.record(z.string(), z.object({
+    start: z.int().check(z.gte(0), z.lte(19999)), labeled: z.boolean(),
+  }))),
 });
 const report = z.object({
-  results: z.array(check).max(25), best_ids: z.array(z.string()).max(25),
+  results: z.array(check).check(z.maxLength(25)), best_ids: z.array(z.string()).check(z.maxLength(25)),
   savings: money, as_of: z.iso.date(),
 });
 export type Check = z.infer<typeof check>;

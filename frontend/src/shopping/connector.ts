@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import type { Plan } from "../garage/model";
 import { apiBase } from "../garage/transport";
 import type { FileBatch } from "./documents";
@@ -7,27 +7,27 @@ import {
   alreadyAsked, capture, changeBox, getThread, latest, logOutgoing, mailbox, now, pending, recordDraft, unresolved, updateReceipt,
 } from "./workflow";
 
-const ticket = z.object({ id: z.uuid(), message_id: messageIdSchema, expires_at: z.number().int() });
-const receipt = ticket.extend({
-  listing_id: z.string(), updated_at: z.number().int(),
+const ticket = z.object({ id: z.uuid(), message_id: messageIdSchema, expires_at: z.int() });
+const receipt = z.extend(ticket, {
+  listing_id: z.string(), updated_at: z.int(),
   status: z.enum(["prepared", "discarded", "submitting", "unknown", "submitted", "refused", "verified_sent", "verified_not_sent"]),
 });
 const status = z.object({
   address: addressSchema, send_enabled: z.boolean(), phase: z.enum(["active", "paused", "stopped"]),
   closed: z.array(z.string()), receipts: z.array(receipt),
-  pinned: z.array(z.string()).optional(), // Older servers can still read mail. Require this for edits.
+  pinned: z.optional(z.array(z.string())), // Older servers can still read mail. Require this for edits.
 });
 const hint = z.object({
-  sender: z.string().max(254), subject: z.string().max(500),
-  date: z.iso.datetime().nullable(), header_key: z.string().regex(/^[a-zA-Z0-9+/]{43}=$/).nullable(),
+  sender: z.string().check(z.maxLength(254)), subject: z.string().check(z.maxLength(500)),
+  date: z.nullable(z.iso.datetime()), header_key: z.nullable(z.string().check(z.regex(/^[a-zA-Z0-9+/]{43}=$/))),
 });
-const largeHint = hint.extend({ size: z.number().int().gt(2_000_000) });
-const incompleteHint = hint.extend({ problem: z.enum(["unavailable", "incomplete"]) });
+const largeHint = z.extend(hint, { size: z.int().check(z.gt(2_000_000)) });
+const incompleteHint = z.extend(hint, { problem: z.enum(["unavailable", "incomplete"]) });
 const wireMail = z.object({
-  uid: z.number().int().positive(), raw: z.string().max(2_666_668).nullable(),
-  large: largeHint.nullish(), incomplete: incompleteHint.nullish(),
+  uid: z.int().check(z.positive()), raw: z.nullable(z.string().check(z.maxLength(2_666_668))),
+  large: z.nullish(largeHint), incomplete: z.nullish(incompleteHint),
 });
-const selectedMail = wireMail.extend({ raw: z.string().max(10_666_668).nullable() });
+const selectedMail = z.extend(wireMail, { raw: z.nullable(z.string().check(z.maxLength(10_666_668))) });
 
 // Write into a single buffer rather than allocating an intermediate array
 // of millions of individual characters on a phone.
@@ -40,7 +40,7 @@ function decoded(raw: string): ArrayBuffer {
 
 const page = z.object({
   cursor: cursorSchema, more: z.boolean(),
-  messages: z.array(wireMail).max(12),
+  messages: z.array(wireMail).check(z.maxLength(12)),
 });
 export type MailStatus = z.infer<typeof status>;
 export type Save = (plan: Plan) => Promise<Plan>;
@@ -138,7 +138,7 @@ export function privateMailbox(original: Plan, key: string) {
       plan.shopping.address !== account.address) throw new MailError("purchase_mismatch");
   }
 
-  async function post<T>(path: string, payload: unknown, schema: z.ZodType<T>): Promise<T> {
+  async function post<T>(path: string, payload: unknown, schema: z.ZodMiniType<T>): Promise<T> {
     const response = await fetch(apiBase + "/shopping/" + path, {
       method: "POST", redirect: "error", cache: "no-store", credentials: "omit",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },

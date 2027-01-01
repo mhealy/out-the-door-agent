@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { installment, ledger, rateFor, requireMatch } from "./loanProof";
 import { amountSchema, cents, maxScenarios, type Loan } from "./model";
 
@@ -9,38 +9,38 @@ export type DiscountInput = {
 export type MonthlyLimit = Omit<Loan, "price" | "extra"> & { monthly: string };
 
 const terms = [36, 48, 60, 72, 84];
-const term = z.number().int().min(1).max(120);
-const amount = z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/);
-const signed = z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/);
+const term = z.int().check(z.gte(1), z.lte(120));
+const amount = z.string().check(z.regex(/^\d{1,12}(?:\.\d{1,2})?$/));
+const signed = z.string().check(z.regex(/^-?\d{1,12}(?:\.\d{1,2})?$/));
 const payment = z.object({
   number: term, payment: amount, principal: amount, interest: amount, balance: amount,
 });
 const plan = z.object({
   financed: amount, trade_equity: signed, minimum: amount, interest: amount, total_cost: amount,
-  interest_saved: amount, months_saved: z.number().int().min(0).max(120),
-  schedule: z.array(payment).max(120),
-  alternatives: z.array(z.object({ months: term, minimum: amount, interest: amount })).length(terms.length),
+  interest_saved: amount, months_saved: z.int().check(z.gte(0), z.lte(120)),
+  schedule: z.array(payment).check(z.maxLength(120)),
+  alternatives: z.array(z.object({ months: term, minimum: amount, interest: amount })).check(z.length(terms.length)),
 });
 const summary = z.object({
-  trade_equity: signed, interest: amount, first_payment: amount, payoff_months: z.number().int().min(0).max(120),
+  trade_equity: signed, interest: amount, first_payment: amount, payoff_months: z.int().check(z.gte(0), z.lte(120)),
   total_cash: amount, total_cost: amount, premium: amount, cash_premium: amount, trade_basis_differs: z.boolean(),
 });
-const comparison = z.array(summary).min(1).max(maxScenarios);
+const comparison = z.array(summary).check(z.minLength(1), z.maxLength(maxScenarios));
 const termLimit = z.object({
-  months: term, price: amountSchema.nullable(), financed: amount, debt_shortfall: amount, extra: amount,
-  interest: amount.nullable(), first_payment: amount.nullable(), last_payment: amount.nullable(), at_price_limit: z.boolean(),
+  months: term, price: z.nullable(amountSchema), financed: amount, debt_shortfall: amount, extra: amount,
+  interest: z.nullable(amount), first_payment: z.nullable(amount), last_payment: z.nullable(amount), at_price_limit: z.boolean(),
 });
 const limits = z.object({
-  selected: termLimit, alternatives: z.array(termLimit).length(terms.length), trade_equity: signed,
+  selected: termLimit, alternatives: z.array(termLimit).check(z.length(terms.length)), trade_equity: signed,
 });
 const discount = z.object({
   financed: amount, discount: signed, first_payment: amount, last_payment: amount,
   interest: amount, total_cost: amount, difference: signed,
-  offset_month: term.nullable(), last_lower_month: term.nullable(),
+  offset_month: z.nullable(term), last_lower_month: z.nullable(term),
   schedule: z.array(z.object({
     month: term, interest_paid: amount, payments: amount, balance: amount,
-    payoff: z.object({ total_cost: amount, difference: signed, fee: amount }).nullable(),
-  })).min(1).max(120),
+    payoff: z.nullable(z.object({ total_cost: amount, difference: signed, fee: amount })),
+  })).check(z.minLength(1), z.maxLength(120)),
 });
 
 export type PaymentPlan = z.infer<typeof plan>;
@@ -49,7 +49,7 @@ export type TermLimit = z.infer<typeof termLimit>;
 export type PriceLimits = z.infer<typeof limits>;
 export type DiscountResult = z.infer<typeof discount>;
 
-function read<S extends z.ZodType>(schema: S, value: unknown) {
+function read<S extends z.ZodMiniType>(schema: S, value: unknown) {
   const result = schema.safeParse(value);
   requireMatch(result.success);
   return result.data;

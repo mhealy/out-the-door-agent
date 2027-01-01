@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { portable } from "./edition";
 import type { Incoming } from "./incoming";
 import type { Plan } from "./model";
@@ -8,7 +8,7 @@ import { pendingReply } from "./replyIdentity";
 import { holdPrice } from "../shopping/schema";
 
 const key = "otd:interrupted-inbox";
-const identifiers = z.array(z.tuple([z.uuid(), z.string().regex(/^[\w-]{1,64}$/)]));
+const identifiers = z.array(z.tuple([z.uuid(), z.string().check(z.regex(/^[\w-]{1,64}$/))]));
 type RecordIds = z.infer<typeof identifiers>;
 
 // For replies received after a save, a reload can interrupt the review.

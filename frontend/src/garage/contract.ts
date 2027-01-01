@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { installment, ledger, rateFor } from "./loanProof";
 import { amountSchema, cents } from "./model";
 import { money } from "./ui";
@@ -91,21 +91,21 @@ export function contractInput(fields: ContractFields) {
 }
 export type ContractInput = ReturnType<typeof contractInput>;
 
-const dollars = z.string().regex(/^-?\d{1,12}(\.\d{1,2})?$/);
+const dollars = z.string().check(z.regex(/^-?\d{1,12}(\.\d{1,2})?$/));
 const comparison = z.object({ expected: dollars, actual: dollars, difference: dollars });
 const response = z.object({
-  rate_issue: z.enum(["zero_apr", "zero_charge"]).nullish(),
-  rate_estimate: comparison.extend({ regular_payment: dollars, flagged: z.boolean() }).nullish(),
-  contributions: z.object({ cash: comparison, before_interest: comparison }).nullish(),
-  baseline: z.object({
+  rate_issue: z.nullish(z.enum(["zero_apr", "zero_charge"])),
+  rate_estimate: z.nullish(z.extend(comparison, { regular_payment: dollars, flagged: z.boolean() })),
+  contributions: z.nullish(z.object({ cash: comparison, before_interest: comparison })),
+  baseline: z.nullish(z.object({
     source: z.enum(["written", "estimate"]), first_payment: comparison, payments: comparison, outlay: comparison,
-  }).nullish(),
+  })),
   trade_equity: dollars, borrowing: comparison, disclosure: comparison, schedule: comparison,
   periods: z.array(z.object({
-    start: z.number().int(), end: z.number().int(), amount: dollars, subtotal: dollars, change: dollars.nullable(),
-  })).min(1).max(12),
-  months: z.number().int(), highest_payment: dollars, cash_outlay: dollars,
-  terms: z.object({ apr_change: z.string().regex(/^-?\d{1,2}(\.\d{1,3})?$/), month_change: z.number().int() }).nullable(),
+    start: z.int(), end: z.int(), amount: dollars, subtotal: dollars, change: z.nullable(dollars),
+  })).check(z.minLength(1), z.maxLength(12)),
+  months: z.int(), highest_payment: dollars, cash_outlay: dollars,
+  terms: z.nullable(z.object({ apr_change: z.string().check(z.regex(/^-?\d{1,2}(\.\d{1,3})?$/)), month_change: z.int() })),
 });
 export type ContractCheck = z.infer<typeof response>;
 

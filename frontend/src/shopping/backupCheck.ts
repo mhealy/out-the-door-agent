@@ -1,11 +1,11 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { backup, backupCheckKey, backupSchema, loadLibrary } from "../garage/library";
 import type { Plan } from "../garage/model";
 
 // This is a reminder about a past file check. It is never approval, a
 // guarantee that the file still exists or authority over the paired account.
 const stamp = z.object({
-  revision: z.number().int().nonnegative(), updated: z.iso.datetime(), at: z.iso.datetime(),
+  revision: z.int().check(z.nonnegative()), updated: z.iso.datetime(), at: z.iso.datetime(),
 });
 
 export function lastCheck(plan: Plan) {

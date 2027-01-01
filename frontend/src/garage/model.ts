@@ -1,17 +1,17 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { retainPriceChecks } from "../shopping/priceHolds";
 import { shoppingSchema } from "../shopping/schema";
 
-export const amountSchema = z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/);
-const price = amountSchema.refine((v) => Number(v) > 0, "Enter a positive price.");
-const id = z.string().regex(/^[\w-]{1,64}$/);
-const shortName = z.string().trim().min(1).max(120);
+export const amountSchema = z.string().check(z.regex(/^\d{1,8}(?:\.\d{1,2})?$/));
+const price = amountSchema.check(z.refine((v) => Number(v) > 0, "Enter a positive price."));
+const id = z.string().check(z.regex(/^[\w-]{1,64}$/));
+const shortName = z.string().check(z.trim(), z.minLength(1), z.maxLength(120));
 const link = z.union([
   z.literal(""),
-  z.url({ protocol: /^https?$/ }).max(2048).pipe(z.string().refine((text) => {
+  z.pipe(z.url({ protocol: /^https?$/ }).check(z.maxLength(2048)), z.string().check(z.refine((text) => {
     const url = new URL(text);
     return !url.username && !url.password;
-  })),
+  }))),
 ]);
 
 export const chargeLabels = {
@@ -35,40 +35,40 @@ export function termsText(terms: Quote["terms"], restrictions?: Quote["terms"][]
 }
 
 export const quoteSchema = z.object({
-  selling_price: price.nullable(),
-  claimed_otd: price.nullable(),
+  selling_price: z.nullable(price),
+  claimed_otd: z.nullable(price),
   charges: z.array(z.object({
     kind: z.enum(Object.keys(chargeLabels) as (keyof typeof chargeLabels)[]),
     name: shortName,
-    amount: amountSchema.nullable(),
-  })).max(32),
+    amount: z.nullable(amountSchema),
+  })).check(z.maxLength(32)),
   addons: z.enum(["none", "listed", "unknown"]),
   terms: z.enum(Object.keys(termsLabels) as (keyof typeof termsLabels)[]),
-  expires_on: z.iso.date().nullable(),
-  source: z.string().max(20_000),
+  expires_on: z.nullable(z.iso.date()),
+  source: z.string().check(z.maxLength(20_000)),
   reviewed: z.boolean(),
 });
 const offerSchema = z.object({
   id,
-  reference: z.string().trim().max(60),
-  advertised_price: price.nullable(),
-  quote: quoteSchema.nullable(),
+  reference: z.string().check(z.trim(), z.maxLength(60)),
+  advertised_price: z.nullable(price),
+  quote: z.nullable(quoteSchema),
 });
 
 const listingFields = z.object({
   dealer: shortName,
   vehicle: shortName,
-  color: z.string().max(60),
-  miles_away: z.number().min(0).max(100_000).nullable(),
+  color: z.string().check(z.maxLength(60)),
+  miles_away: z.nullable(z.number().check(z.gte(0), z.lte(100_000))),
   offer: offerSchema,
 });
 
 const messageFields = z.object({
   at: z.iso.datetime(), basis: z.iso.datetime(), dealer: shortName, vehicle: shortName,
   reference: offerSchema.shape.reference,
-  basePrice: price.nullable(), target: price.nullable(),
+  basePrice: z.nullable(price), target: z.nullable(price),
   goal: z.enum(["clarify", "confirm", "negotiate", "counter", "followup"]),
-  body: z.string().max(6000).refine((text) => text.trim().length > 0),
+  body: z.string().check(z.maxLength(6000), z.refine((text) => text.trim().length > 0)),
 });
 function validTarget(value: z.infer<typeof messageFields>) {
   return value.goal === "counter"
@@ -77,16 +77,16 @@ function validTarget(value: z.infer<typeof messageFields>) {
 }
 // Only a private, unsent draft needs to know what quote it was matching.
 // No dealer name, message or copy of the other car's terms travels with it.
-export const draftSchema = messageFields.extend({
-  match: z.object({ id, basis: z.iso.datetime() }).optional(),
-}).refine(validTarget).refine((draft) => !draft.match || draft.goal === "counter");
-export const sentSchema = messageFields.extend({
+export const draftSchema = z.extend(messageFields, {
+  match: z.optional(z.object({ id, basis: z.iso.datetime() })),
+}).check(z.refine(validTarget)).check(z.refine((draft) => !draft.match || draft.goal === "counter"));
+export const sentSchema = z.extend(messageFields, {
   id: z.uuid(), sentAt: z.iso.datetime(), due: z.iso.date(),
-  outcome: z.object({
+  outcome: z.nullable(z.object({
     kind: z.enum(["reply", "closed", "replaced", "confirmed", "withdrawn", "sold"]),
-    at: z.iso.datetime(), note: z.string().max(500),
-  }).nullable(),
-}).refine(validTarget);
+    at: z.iso.datetime(), note: z.string().check(z.maxLength(500)),
+  })),
+}).check(z.refine(validTarget));
 export const messageLimit = 20;
 export type Draft = z.infer<typeof draftSchema>;
 export type Sent = z.infer<typeof sentSchema>;
@@ -97,8 +97,8 @@ export const dealerReplySchema = z.object({
   id: z.uuid(), at: z.iso.datetime(),
   dealer: shortName, vehicle: shortName, reference: offerSchema.shape.reference,
   kind: z.enum(["note", "confirmed", "withdrawn", "sold"]),
-  note: z.string().trim().max(noteLimit),
-}).refine((reply) => reply.kind !== "note" || !!reply.note);
+  note: z.string().check(z.trim(), z.maxLength(noteLimit)),
+}).check(z.refine((reply) => reply.kind !== "note" || !!reply.note));
 export type RecordedReply = z.infer<typeof dealerReplySchema>;
 
 // Stored beside the primary quote. An edit can disconnect these two
@@ -106,9 +106,9 @@ export type RecordedReply = z.infer<typeof dealerReplySchema>;
 const dealerOption = z.object({
   id: z.uuid(), at: z.iso.datetime(), basis: z.iso.datetime(),
   dealer: shortName, vehicle: shortName, reference: offerSchema.shape.reference, color: listingFields.shape.color,
-  quote: quoteSchema.extend({ claimed_otd: price }),
-  detached: z.literal(true).optional(),
-  needsNewQuote: z.literal(true).optional(),
+  quote: z.extend(quoteSchema, { claimed_otd: price }),
+  detached: z.optional(z.literal(true)),
+  needsNewQuote: z.optional(z.literal(true)),
 });
 export type DealerOption = z.infer<typeof dealerOption>;
 export type ReviewOffer = z.infer<typeof offerSchema> & { dealer_option?: Quote };
@@ -116,35 +116,37 @@ export type ReviewOffer = z.infer<typeof offerSchema> & { dealer_option?: Quote 
 // Only retained fields from a permissioned dealer file. The original ad
 // belongs to the listing, separate from personal notes and written quotes.
 const savedAd = z.object({
-  source: z.literal("dealer"), listingId: z.string().min(1).max(160), dealerId: z.string().min(1).max(160),
+  source: z.literal("dealer"),
+  listingId: z.string().check(z.minLength(1), z.maxLength(160)),
+  dealerId: z.string().check(z.minLength(1), z.maxLength(160)),
   observed: z.iso.datetime(), updated: z.iso.datetime(),
-  vin: z.string().regex(/^[A-HJ-NPR-Z0-9]{17}$/).nullable(),
-  stock: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$/).nullable(),
-  price: price.nullable(), terms: z.enum(["conditional", "unconditional", "unknown"]),
-  note: z.string().max(300).nullable(),
-}).refine((record) => !!(record.vin || record.stock) && !(record.note && record.terms === "unconditional"));
+  vin: z.nullable(z.string().check(z.regex(/^[A-HJ-NPR-Z0-9]{17}$/))),
+  stock: z.nullable(z.string().check(z.regex(/^[A-Za-z0-9][A-Za-z0-9./_-]{0,39}$/))),
+  price: z.nullable(price), terms: z.enum(["conditional", "unconditional", "unknown"]),
+  note: z.nullable(z.string().check(z.maxLength(300))),
+}).check(z.refine((record) => !!(record.vin || record.stock) && !(record.note && record.terms === "unconditional")));
 
-export const listingSchema = listingFields.extend({
-  inventory: savedAd.optional(),
+export const listingSchema = z.extend(listingFields, {
+  inventory: z.optional(savedAd),
   url: link,
-  notes: z.string().max(3000),
-  quoteAt: z.iso.datetime().optional(),
-  dealerOption: dealerOption.optional(),
-  checkLatest: z.literal(true).optional(),
-  noOutreach: z.literal(true).optional(),
-  needsNewQuote: z.literal(true).optional(),
-  draft: draftSchema.optional(),
-  replies: z.array(dealerReplySchema).max(replyLimit).refine((items) =>
-    new Set(items.map(({ id }) => id)).size === items.length).optional(),
-  messages: z.array(sentSchema).max(messageLimit).refine((items) =>
+  notes: z.string().check(z.maxLength(3000)),
+  quoteAt: z.optional(z.iso.datetime()),
+  dealerOption: z.optional(dealerOption),
+  checkLatest: z.optional(z.literal(true)),
+  noOutreach: z.optional(z.literal(true)),
+  needsNewQuote: z.optional(z.literal(true)),
+  draft: z.optional(draftSchema),
+  replies: z.optional(z.array(dealerReplySchema).check(z.maxLength(replyLimit), z.refine((items) =>
+    new Set(items.map(({ id }) => id)).size === items.length))),
+  messages: z.optional(z.array(sentSchema).check(z.maxLength(messageLimit), z.refine((items) =>
     items.slice(1).every((item) => !!item.outcome) &&
-    new Set(items.map((item) => item.id)).size === items.length).optional(),
+    new Set(items.map((item) => item.id)).size === items.length))),
   updated: z.iso.datetime(),
   history: z.array(z.object({
     at: z.iso.datetime(), quote: quoteSchema,
-    filedEarlier: z.literal(true).optional(), dealerFinance: z.literal(true).optional(),
-    dealer: shortName.optional(), vehicle: shortName.optional(), reference: z.string().max(60).optional(),
-  })).max(20),
+    filedEarlier: z.optional(z.literal(true)), dealerFinance: z.optional(z.literal(true)),
+    dealer: z.optional(shortName), vehicle: z.optional(shortName), reference: z.optional(z.string().check(z.maxLength(60))),
+  })).check(z.maxLength(20)),
 });
 
 // Validated amounts have at most 8 whole and 2 fractional digits, well within
@@ -156,17 +158,17 @@ export function cents(amount: string) {
 
 const loanSchema = z.object({
   price, down: amountSchema, extra: amountSchema, trade_value: amountSchema, trade_payoff: amountSchema,
-  apr: z.string().regex(/^\d{1,2}(\.\d{1,3})?$/),
-  months: z.number().int().min(1).max(120),
-}).refine((value) => cents(value.down) + cents(value.trade_value) <= cents(value.price) + cents(value.trade_payoff));
+  apr: z.string().check(z.regex(/^\d{1,2}(\.\d{1,3})?$/)),
+  months: z.int().check(z.gte(1), z.lte(120)),
+}).check(z.refine((value) => cents(value.down) + cents(value.trade_value) <= cents(value.price) + cents(value.trade_payoff)));
 
 const scenario = z.object({
-  pairId: z.uuid().optional(),
+  pairId: z.optional(z.uuid()),
   // Old files have no record of how the price field was populated.
-  priceFrom: z.union([z.enum(["entered", "limit"]), z.object({
+  priceFrom: z.optional(z.union([z.enum(["entered", "limit"]), z.object({
     listingId: id, quoteAt: z.iso.datetime(), method: z.enum(["cash", "finance"]),
-  })]).optional(),
-  id: z.uuid(), name: z.string().trim().min(1).max(48), saved: z.iso.datetime(), loan: loanSchema,
+  })])),
+  id: z.uuid(), name: z.string().check(z.trim(), z.minLength(1), z.maxLength(48)), saved: z.iso.datetime(), loan: loanSchema,
 });
 
 export const maxScenarios = 4;
@@ -192,31 +194,30 @@ export const archivedSchema = z.object({
 export type Archived = z.infer<typeof archivedSchema>;
 
 // Private, purchase-local restrictions survive when mail is left behind.
-const markers = z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(500);
+const markers = z.array(z.string().check(z.regex(/^[a-f0-9]{64}$/))).check(z.maxLength(500));
 const storedPlan = z.object({
-  contactLimits: z.object({ salt: z.uuid(), stopped: markers, limited: markers }).optional(),
-  outreach: z.enum(["paused", "stopped"]).optional(),
-  shopping: shoppingSchema.optional(),
+  contactLimits: z.optional(z.object({ salt: z.uuid(), stopped: markers, limited: markers })),
+  outreach: z.optional(z.enum(["paused", "stopped"])),
+  shopping: z.optional(shoppingSchema),
   id: z.uuid(),
-  revision: z.number().int().nonnegative(),
+  revision: z.int().check(z.nonnegative()),
   updated: z.iso.datetime(),
   name: shortName,
-  location: z.string().trim().max(100),
-  budget: price.nullable(),
-  listings: z.array(listingSchema).max(offerLimit),
-  archive: z.array(archivedSchema).max(offerLimit).optional(),
-  scenarios: z.array(scenario).max(maxScenarios).refine((items) =>
+  location: z.string().check(z.trim(), z.maxLength(100)),
+  budget: z.nullable(price),
+  listings: z.array(listingSchema).check(z.maxLength(offerLimit)),
+  archive: z.optional(z.array(archivedSchema).check(z.maxLength(offerLimit))),
+  scenarios: z._default(z.array(scenario).check(z.maxLength(maxScenarios), z.refine((items) =>
     new Set(items.map((v) => v.id)).size === items.length &&
-    new Set(items.map((v) => v.name.toLowerCase())).size === items.length).default([]),
-}).refine((plan) => !plan.shopping || !plan.outreach)
-  .refine(({ listings, archive = [] }) => {
+    new Set(items.map((v) => v.name.toLowerCase())).size === items.length)), []),
+}).check(z.refine((plan) => !plan.shopping || !plan.outreach)).check(z.refine(({ listings, archive = [] }) => {
   const all = [...listings, ...archive.map((row) => row.listing)];
   const options = all.flatMap((item) => item.dealerOption ? [item.dealerOption.id] : []);
   return new Set(all.map((v) => v.offer.id)).size === all.length && new Set(options).size === options.length;
-}, "Duplicate offer IDs");
+}, "Duplicate offer IDs"));
 
 export type Plan = z.infer<typeof storedPlan>;
-export const planSchema = storedPlan.overwrite(retainPriceChecks).overwrite((plan) => {
+export const planSchema = storedPlan.check(z.overwrite(retainPriceChecks)).check(z.overwrite((plan) => {
   // Recover counts for older files and contacts added to a saved car.
   if (plan.shopping) {
     const cars = [...plan.listings, ...plan.archive?.map((a) => a.listing) ?? []];
@@ -226,7 +227,7 @@ export const planSchema = storedPlan.overwrite(retainPriceChecks).overwrite((pla
     }
   }
   return plan;
-});
+}));
 export type Listing = z.infer<typeof listingSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
 export type Charge = Quote["charges"][number];
@@ -280,7 +281,7 @@ export function blankQuote(): Quote {
 
 // Reviewing an existing quote or editing private notes is not a dealer revision.
 // Keep the date of the written terms separate from the last UI edit.
-const writtenTerms = quoteSchema.omit({ reviewed: true }).nullable();
+const writtenTerms = z.nullable(z.omit(quoteSchema, { reviewed: true }));
 export function updateListing(previous: Listing, next: Listing): Listing {
   const prior = previous.offer.quote;
   const identityChanged = previous.vehicle !== next.vehicle || previous.dealer !== next.dealer ||

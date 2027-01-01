@@ -1,16 +1,16 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { amountSchema, cents, type Quote } from "./model";
 
 export const writtenLines = z.object({
   printed: amountSchema, sum: amountSchema,
-  difference: z.string().regex(/^-?\d{1,8}(?:\.\d{1,2})?$/),
+  difference: z.string().check(z.regex(/^-?\d{1,8}(?:\.\d{1,2})?$/)),
   lines: z.array(z.object({
-    number: z.number().int().min(1).max(20_000),
+    number: z.int().check(z.gte(1), z.lte(20_000)),
     kind: z.enum(["price", "total", "charge", "credit", "list", "discount", "subtotal"]),
-    token: z.string().max(30).regex(/^(?:\$[ \t]*)?(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,8})(?:\.\d{1,2})?$/),
-    text: z.string().min(1).max(200),
+    token: z.string().check(z.maxLength(30), z.regex(/^(?:\$[ \t]*)?(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,8})(?:\.\d{1,2})?$/)),
+    text: z.string().check(z.minLength(1), z.maxLength(200)),
     amount: amountSchema,
-  })).min(3).max(34),
+  })).check(z.minLength(3), z.maxLength(34)),
 });
 export type WrittenLines = z.infer<typeof writtenLines>;
 

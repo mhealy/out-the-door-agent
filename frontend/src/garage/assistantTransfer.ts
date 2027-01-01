@@ -1,10 +1,10 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { inboxPacket } from "./incoming";
 
 const endpoint = "http://127.0.0.1:8189/handoff";
 const opening = z.strictObject({
-  sender: z.string().regex(/^[A-Za-z0-9_-]{24}$/),
-  receiver: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  sender: z.string().check(z.regex(/^[A-Za-z0-9_-]{24}$/)),
+  receiver: z.string().check(z.regex(/^[A-Za-z0-9_-]{43}$/)),
   seconds: z.literal(300),
 });
 const collection = z.discriminatedUnion("status", [

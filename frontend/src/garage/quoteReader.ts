@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { amountSchema, cents, quoteSchema } from "./model";
 import { request } from "./transport";
 
@@ -6,13 +6,13 @@ const moneyField = z.enum(["selling_price", "claimed_otd", "dealer_fees", "gover
 export type OmittedField = z.infer<typeof moneyField>;
 
 const suggestion = z.object({
-  omitted_fields: z.array(moneyField).max(5).default([]),
-  quote: quoteSchema, reference: z.string().max(60), notes: z.array(z.string()),
-  advertised_price: amountSchema.refine((amount) => cents(amount) > 0).nullish(),
-  references: z.array(z.string().max(60)).max(2).default([]),
+  omitted_fields: z._default(z.array(moneyField).check(z.maxLength(5)), []),
+  quote: quoteSchema, reference: z.string().check(z.maxLength(60)), notes: z.array(z.string()),
+  advertised_price: z.nullish(amountSchema.check(z.refine((amount) => cents(amount) > 0))),
+  references: z._default(z.array(z.string().check(z.maxLength(60))).check(z.maxLength(2)), []),
   evidence: z.record(z.string(), z.string()),
-  fine_print: z.array(z.string()).default([]),
-  restrictions: z.array(quoteSchema.shape.terms).default([]),
+  fine_print: z._default(z.array(z.string()), []),
+  restrictions: z._default(z.array(quoteSchema.shape.terms), []),
 });
 
 function adMatches(draft: z.infer<typeof suggestion>) {

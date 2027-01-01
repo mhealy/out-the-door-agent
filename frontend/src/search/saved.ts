@@ -1,9 +1,9 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { searchSchema, type Search } from "./api";
 
 export const searchKey = "otd:vehicle-searches";
-const saved = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80), search: searchSchema });
-const document = z.object({ version: z.literal(1), items: z.array(saved).max(10) });
+const saved = z.object({ id: z.uuid(), name: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), search: searchSchema });
+const document = z.object({ version: z.literal(1), items: z.array(saved).check(z.maxLength(10)) });
 export type SavedSearch = z.infer<typeof saved>;
 
 export function readSaved() {

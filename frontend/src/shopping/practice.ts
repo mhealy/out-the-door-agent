@@ -30,6 +30,8 @@ function response(stock: string, first: boolean, zip: string) {
   if (stock === "EA119") {
     return "Stock EA119 sold this morning. I have a similar one, EA120. Could you send your cell number and leave a $500 deposit today?";
   }
+  // Fictional U.S. VINs. A revision must identify the same car.
+  const vin = stock === "HW402" ? "JM3KFBCM9V0123456" : "JM3KFBCM0V0123457";
   const loan = stock === "LV761" && first;
   const [selling, tax, total] = stock === "HW402"
     ? first ? ["28,320", "1,770", "30,500"] : ["27,760", "1,735", "29,905"]
@@ -39,10 +41,14 @@ function response(stock: string, first: boolean, zip: string) {
   });
   return [
     "New " + model + ", stock " + stock + ". Registration ZIP " + zip + ".",
+    "VIN " + vin + ".",
     "Selling price $" + selling, "Doc fee $225", "Sales tax $" + tax,
     "Title and registration $185", "Out the door $" + total,
-    "No required add-ons. " + (loan ? "No trade-in required. This price isn’t available without dealer financing."
-      : "No dealer financing or trade-in required.") + " Valid through " + expires + ".",
+    "Required add-ons: none",
+    loan ? "No trade-in required. This price isn’t available without dealer financing. No special eligibility required."
+      : first ? "No dealer financing or trade-in required. No special eligibility required."
+        : "It does not require dealer financing, a trade-in or special eligibility.",
+    "Valid through " + expires + ".",
   ].join("\n");
 }
 

@@ -7,7 +7,7 @@ Use **Inbox** in the navigation bar of the server edition. The shopping inbox ke
 ## Try it without a mailbox
 
 1. [Start the server edition](../README.md#start-with-docker). Open [the local inbox](http://localhost:5173/inbox) and choose **Try a shopping week**.
-2. Review Hawthorn’s request. **Simulate send** reveals a fictional reply. Check the figures, car, ZIP and dates in **Review price** before adding it to Compare.
+2. Review Hawthorn’s request. **Simulate send** reveals a fictional reply. Check that stock HW402 and the VIN describe the same car in **Review price**. Verify the figures, ZIP, dates and the dealer’s answer about eligibility before adding the price to Compare.
 3. Repeat with Lakeview. Its cheaper figure requires dealer financing. Review the follow-up for a cash price, simulate it, then check the new quote.
 4. Eastline’s stock has sold. Read its reply and retire the offer. This archives the listing and stops contact.
 5. Revisit Hawthorn and review a final ask. Compare the revised prices. The gap between the two reviewed cash totals is $85.

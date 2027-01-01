@@ -20,9 +20,13 @@ async function simulate(page: Page, action = "Review request") {
   await expect(dialog(page)).toHaveCount(0);
 }
 
-async function acceptPrice(page: Page) {
+async function acceptPrice(page: Page, checkFirstReply = false) {
   await button(page, "Review price").click();
   await expect(button(page, "Add to Compare")).toBeDisabled();
+  if (checkFirstReply) {
+    await expect(dialog(page)).toContainText(/No special eligibility required/i);
+    await expect(dialog(page).getByRole("checkbox")).toHaveAccessibleName(/HW402.*JM3KFBCM9V0123456/);
+  }
   await dialog(page).getByRole("checkbox").check();
   await button(page, "Add to Compare").click();
   await expect(dialog(page)).toHaveCount(0);
@@ -37,7 +41,8 @@ test("requests, dealer conditions, human approval and a changed winner use the r
   });
   await tryInbox(page);
   await simulate(page);
-  await acceptPrice(page);
+  await expect(page.locator(".mail-focus")).toContainText("stock HW402 and VIN JM3KFBCM9V0123456");
+  await acceptPrice(page, true);
   await dealer(page, "Lakeview Motors").click();
   await simulate(page);
   await expect(page.getByText("This price has conditions", { exact: true })).toBeVisible();

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { draftSnapshot, logSent } from "../garage/contact";
-import { blankQuote } from "../garage/model";
+import { blankQuote, type Plan } from "../garage/model";
 import { backup, readBackup } from "../garage/library";
 import { restoreSelection } from "../garage/privacy";
 import { keepRevision } from "../garage/quick";
@@ -21,6 +21,13 @@ function exercise(index = 0) {
   const plan = simulate(open, thread.listingId, draftFor(open, thread.listingId));
   const current = getThread(plan, thread.listingId);
   return { plan, thread: current, mail: latest(current)! };
+}
+
+// Exercise the same explicit identifier check as the price dialog. Tests
+// for rejected changes must still fail after a buyer confirms the pair.
+function approvePrice(plan: Plan, id: string, reading: Reading) {
+  const vehicle = decide(plan, getThread(plan, id), reading).vehicleCheck;
+  return keepPrice(plan, id, reading, vehicle);
 }
 
 const base: Check = {
@@ -68,10 +75,10 @@ it("separates a complete recorded request in quoted, folded and desktop mail wit
     expect(summary.reason).toContain("your sent message");
     expect(summary.question).toBeUndefined();
     expect(draftQueue(plan, [all]).some((item) => item.listingId === thread.listingId)).toBe(false);
-    expect(() => keepPrice(plan, thread.listingId, all)).toThrow();
+    expect(() => approvePrice(plan, thread.listingId, all)).toThrow();
     const selected = { ...price, section: true };
     expect(decide(plan, thread, selected).kind, original).toBe("review");
-    const saved = keepPrice(plan, thread.listingId, selected);
+    const saved = approvePrice(plan, thread.listingId, selected);
     expect(saved.listings[0].offer.quote?.source).toBe(price.quote.source);
     expect(latest(getThread(saved, thread.listingId))?.body).toContain(original);
   }
@@ -103,7 +110,7 @@ it("a dated attribution cannot suppress edits, extra quotes or terms in the othe
     expect(evidence(altered)).toContain(body);
     expect(correctable(changed, seller, full)).toBe(false);
     expect(sendBlock(changed, seller)).toMatch(/quoted/i);
-    expect(() => keepPrice(changed, seller.listingId, { ...price, section: true })).toThrow();
+    expect(() => approvePrice(changed, seller.listingId, { ...price, section: true })).toThrow();
     // A v10 copy can already have the shortened price in Compare.
     const applied: IncomingMail = { ...altered, decision: "applied" };
     const prior = { ...seller, messages: [applied] };
@@ -118,7 +125,7 @@ it("a dated attribution cannot suppress edits, extra quotes or terms in the othe
     const seller = { ...thread, messages: [stale] };
     const changed = { ...plan, shopping: { ...plan.shopping!, threads: [seller] } };
     expect(decide(changed, seller, price).kind).toBe("hold");
-    expect(() => keepPrice(changed, seller.listingId, price)).toThrow();
+    expect(() => approvePrice(changed, seller.listingId, price)).toThrow();
   }
   // No copy of the request means no permission to set a quotation aside.
   expect(topReply({ ...mail, body: original }, { ...thread, outgoing: [] })).toBeUndefined();
@@ -132,7 +139,7 @@ it("retains a shortened v10 offer as history without letting it win again after 
   const block = thread.outgoing[0].body.replace(/^/gm, "> ");
   const history = "\nOn Thu, Driver wrote:\n" + block;
   mail.body = original + history;
-  const good = keepPrice(plan, id, { ...price, section: true });
+  const good = approvePrice(plan, id, { ...price, section: true });
   expect(holdPrice(good, id)).toBe(false);
   const legacy = JSON.parse(backup(good));
   expect(legacy.version).toBe(11);
@@ -265,7 +272,7 @@ it("shows a payment conflict to the buyer but asks the dealer to resolve it with
   expect(choice).toMatchObject({ kind: "clarify", title: "Confirm which total applies", reason: detail });
   expect(choice.question).toContain("amount due");
   expect(choice.question).not.toContain("$");
-  expect(() => keepPrice(plan, thread.listingId, pending)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, pending)).toThrow();
 });
 
 it("never removes inline additions, another question, a refused draft or incomplete desktop headers", () => {
@@ -288,14 +295,14 @@ it("never removes inline additions, another question, a refused draft or incompl
   ]) {
     mail.body = current + "\n\n" + tail;
     expect(decide(plan, thread, selected).kind, tail).toBe("hold");
-    expect(() => keepPrice(plan, thread.listingId, selected)).toThrow();
+    expect(() => approvePrice(plan, thread.listingId, selected)).toThrow();
   }
   mail.body = current + "\n\n" + block;
   mail.inReplyTo = "<other@example.org>";
-  expect(() => keepPrice(plan, thread.listingId, selected)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, selected)).toThrow();
   mail.inReplyTo = sent.messageId;
   sent.status = "refused";
-  expect(() => keepPrice(plan, thread.listingId, selected)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, selected)).toThrow();
 });
 
 
@@ -307,7 +314,7 @@ it("a partial AI reply cannot suggest a follow-up or enter Compare even if the o
   expect(decision.question).toBeUndefined();
   expect(decision.reason).toMatch(/dealer fees.*out-the-door total/);
   expect(correctable(plan, thread, partial)).toBe(true);
-  expect(() => keepPrice(plan, thread.listingId, partial)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, partial)).toThrow();
   const different = { ...partial, reference: "UNEXPECTED" };
   expect(decide(plan, thread, different).kind).toBe("hold");
   expect(correctable(plan, thread, different)).toBe(false);
@@ -371,7 +378,7 @@ it("a saved price needs attention again when it expires but cannot renew itself 
   const response = decide(plan, thread, old);
   expect(response.question).toMatch(/HW402.*time zone/s);
   expect(response.question).not.toMatch(/forward|30,500|2027|another address/i);
-  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const saved = approvePrice(plan, thread.listingId, reading(thread, mail));
   const answer = getThread(saved, thread.listingId);
   const cash = cashSummary(saved, [old.check], []);
   expect(cash.best).toBeUndefined();
@@ -393,10 +400,16 @@ it("starts a clean fictional exercise whose prices require a real review", () =>
   expect(open.listings.every((l) => !l.offer.quote)).toBe(true);
   const { thread, mail, plan } = exercise();
   expect(thread.outgoing[0].status).toBe("simulated");
+  expect(thread.outgoing[0].body).toMatch(/Confirm the VIN.*special eligibility/);
   expect(thread.messages).toHaveLength(1);
+  expect(mail.body).toMatch(/VIN JM3KFBCM9V0123456/);
+  expect(mail.body).toMatch(/no special eligibility/i);
   const first = reading(thread, mail);
-  expect(decide(plan, thread, first).kind).toBe("review");
-  const current = keepPrice(plan, thread.listingId, first);
+  const decision = decide(plan, thread, first);
+  expect(decision.kind).toBe("review");
+  expect(decision.vehicleCheck).toEqual({ kind: "pair", stock: "HW402", vin: "JM3KFBCM9V0123456" });
+  expect(() => keepPrice(plan, thread.listingId, first)).toThrow(/vehicle/i);
+  const current = keepPrice(plan, thread.listingId, first, decision.vehicleCheck);
   expect(current.listings[0].offer.quote?.reviewed).toBe(true);
   expect(current.listings[0].offer.quote?.source).toBe(first.quote.source);
   expect(latest(getThread(current, thread.listingId))?.decision).toBe("applied");
@@ -410,7 +423,7 @@ it("rejects an old check even when its message, dealer and all numbers still mat
   const stale = { ...reading(thread, mail), day: "2000-01-01" };
   expect(decide(plan, thread, stale).kind).toBe("hold");
   expect(correctable(plan, thread, stale)).toBe(false);
-  expect(() => keepPrice(plan, thread.listingId, stale)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, stale)).toThrow();
 });
 
 it("will not apply a price from an earlier page of a mailbox with newer items waiting", () => {
@@ -419,7 +432,7 @@ it("will not apply a price from an earlier page of a mailbox with newer items wa
   const check = reading(thread, mail);
   expect(decide(firstPage, thread, check).kind).toBe("hold");
   expect(correctable(firstPage, thread, check)).toBe(false);
-  expect(() => keepPrice(firstPage, thread.listingId, check)).toThrow();
+  expect(() => approvePrice(firstPage, thread.listingId, check)).toThrow();
 });
 
 
@@ -431,7 +444,7 @@ it("holds a separated amount for correction in the original transcript, without 
   });
   expect(decide(plan, thread, result)).toMatchObject({ kind: "hold", title: "Check the original amount" });
   expect(decide(plan, thread, result).question).toBeUndefined();
-  expect(() => keepPrice(plan, thread.listingId, result)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, result)).toThrow();
 });
 
 
@@ -556,7 +569,7 @@ it("won't discard earlier terms or reach out until unaddressed replies have been
   expect(correctable(next, current, offer)).toBe(false);
   expect(sendBlock(next, current)).toMatch(/earlier/i);
   expect(() => recordDraft(next, id, draftFor(next, id))).toThrow(/earlier/i);
-  expect(() => keepPrice(next, id, offer)).toThrow();
+  expect(() => approvePrice(next, id, offer)).toThrow();
   expect(() => checkEarlier(next, id, [second.id])).toThrow();
   expect(() => checkEarlier(next, id, [mail.id, second.id])).toThrow();
   const checked = checkEarlier(next, id, [second.id, mail.id]);
@@ -566,7 +579,7 @@ it("won't discard earlier terms or reach out until unaddressed replies have been
   const aside = markAside(checked, id, second.id);
   expect(latest(getThread(aside, id))?.id).toBe(mail.id);
   expect(holdPrice(aside, id)).toBe(true);
-  const accepted = keepPrice(checked, id, offer);
+  const accepted = approvePrice(checked, id, offer);
   expect(getThread(accepted, id).messages.map((m) => m.decision)).toEqual(["applied", "superseded"]);
   expect(holdPrice(accepted, id)).toBe(false);
 
@@ -596,7 +609,7 @@ it("does not treat a newer email as consent to replace a quote", () => {
   const second = { ...mail, id: crypto.randomUUID(), messageId: "<new@dealer.example>", receivedAt: now(),
     body: "This vehicle sold this morning." };
   const next = capture(plan, [second]).plan;
-  expect(() => keepPrice(next, thread.listingId, before)).toThrow();
+  expect(() => approvePrice(next, thread.listingId, before)).toThrow();
   const current = getThread(next, thread.listingId);
   expect(decide(next, current, reading(current, second)).kind).toBe("withdrawn");
   expect(markAside(next, thread.listingId, second.id).listings[0].offer.quote).toBeNull();
@@ -615,12 +628,12 @@ it("holds identity, location, attachments, changed text and commitments even if 
     const changed = { ...plan, shopping: { ...plan.shopping!, threads: [contact] } };
     const result = reading(contact, message);
     expect(decide(changed, contact, result).kind).toBe("hold");
-    expect(() => keepPrice(changed, thread.listingId, result)).toThrow();
+    expect(() => approvePrice(changed, thread.listingId, result)).toThrow();
   }
-  expect(() => keepPrice(plan, thread.listingId, { ...reading(thread, mail), reference: "OTHER" })).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, { ...reading(thread, mail), reference: "OTHER" })).toThrow();
   const changed = reading(thread, mail);
   changed.quote.source += " changed";
-  expect(() => keepPrice(plan, thread.listingId, changed)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, changed)).toThrow();
 });
 
 it("keeps both prices out of the brief when a known dealer reports the other stock sold", () => {
@@ -642,7 +655,7 @@ it("keeps both prices out of the brief when a known dealer reports the other sto
   const east = getThread(sent, other.listingId);
   const fresh = reading(east, latest(east)!);
   expect(decide(sent, east, fresh).kind).toBe("hold");
-  expect(() => keepPrice(sent, east.listingId, fresh)).toThrow();
+  expect(() => approvePrice(sent, east.listingId, fresh)).toThrow();
   expect(holdPrice(markAside(sent, thread.listingId, mail.id), other.listingId)).toBe(true);
   const cleared = markAside(sent, thread.listingId, mail.id, [other.listingId]);
   expect(decide(cleared, getThread(cleared, east.listingId), fresh).kind).toBe("review");
@@ -706,7 +719,7 @@ it("asks about conditions and the exact itemized gap without pasting dealer inst
   expect(call.kind).toBe("clarify");
   expect(call.question).toMatch(/without dealer financing/i);
   expect(call.question).not.toMatch(/bank|personal/i);
-  expect(() => keepPrice(plan, thread.listingId, conditional)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, conditional)).toThrow();
   const gap = reading(thread, mail, { status: "mismatch", difference: "-300", calculated_total: "30240",
     issues: [{ code: "math", detail: "Gap", request: null }] });
   gap.quote.claimed_otd = "30540";
@@ -715,7 +728,7 @@ it("asks about conditions and the exact itemized gap without pasting dealer inst
 
 function counteroffer(answer: string, request = "Can you beat $29,900 out the door on stock LV761?") {
   const { plan, thread, mail } = exercise();
-  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const saved = approvePrice(plan, thread.listingId, reading(thread, mail));
   const id = saved.shopping!.threads[1].listingId;
   const updated = simulate(saved, id, { ...draftFor(saved, id), body: request });
   const seller = getThread(updated, id);
@@ -822,7 +835,7 @@ it("still reviews a full dealer breakdown at the buyer's target through all the 
 
 it("flags a lower conditional lead against a comparable reviewed price without upgrading the lead", () => {
   const { plan, mail, thread } = exercise();
-  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const saved = approvePrice(plan, thread.listingId, reading(thread, mail));
   const seller = saved.shopping!.threads[1];
   const updated = simulate(saved, seller.listingId, draftFor(saved, seller.listingId));
   const second = getThread(updated, seller.listingId);
@@ -883,7 +896,7 @@ it("keeps an already asked cash question out of the queue and brief after anothe
 
 it("describes a price revision in cents only for a reviewed prior price on this exact listing", () => {
   const { plan, mail, thread } = exercise();
-  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const saved = approvePrice(plan, thread.listingId, reading(thread, mail));
   const revised = simulate(saved, thread.listingId, draftFor(saved, thread.listingId));
   const next = getThread(revised, thread.listingId);
   const result = reading(next, latest(next)!, { calculated_total: "29905", subtotals: { ...base.subtotals, government: "1920" } });
@@ -916,7 +929,7 @@ it("counts a signed receipt as an update while preserving prices, changes and st
     if (decision.kind === "note") {
       expect(draftQueue(current, [result])).toHaveLength(0);
       expect(decision.question).toBeUndefined();
-      expect(() => keepPrice(current, seller.listingId, result)).toThrow();
+      expect(() => approvePrice(current, seller.listingId, result)).toThrow();
     }
     return decision;
   }
@@ -991,7 +1004,7 @@ it("accepting the latest terms for one car cannot answer a sale notice for anoth
   const next = capture(plan, [first, second]).plan;
   expect(holdPrice(next, other.listingId)).toBe(true);
   const checked = checkEarlier(next, id, [second.id, first.id, mail.id]);
-  const accepted = keepPrice(checked, id, reading(getThread(checked, id), second));
+  const accepted = approvePrice(checked, id, reading(getThread(checked, id), second));
   expect(holdPrice(accepted, id)).toBe(false);
   expect(holdPrice(accepted, other.listingId)).toBe(true);
   expect(holdPrice(readBackup(backup(accepted)), other.listingId)).toBe(true);
@@ -1012,7 +1025,9 @@ it("a bare cross-reference must never suggest retiring the wrong car", () => {
 
 function attachmentFor(description: string) {
   const { plan, thread, mail } = exercise();
-  const text = mail.body.replace(/^New .*?, stock HW402\./, description);
+  // Here the file supplies the model and the cover supplies the stock.
+  // A new VIN in the file would itself need both numbers on the same page set.
+  const text = mail.body.replace(/^New .*?, stock HW402\./, description).replace(/\nVIN [A-Z0-9]{17}\./, "");
   mail.body = "See attached for HW402.";
   mail.attachments = 1;
   // This exercise checks vehicle evidence after the buyer verified every page.
@@ -1042,7 +1057,7 @@ it.each([
   expect(result.reason).toContain(thread.vehicle);
   expect(result.reason).toContain(description.split("\n").at(-1)!.replace(/^.*?: /, "").replace(/ ·.*/, "").replace(/^#/, ""));
   expect(correctable(plan, thread, reviewed)).toBe(false);
-  expect(() => keepPrice(plan, thread.listingId, reviewed)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, reviewed)).toThrow();
   expect(draftQueue(plan, [reviewed]).some((row) => row.listingId === thread.listingId)).toBe(false);
   expect(sendBlock(plan, thread)).toMatch(/car|vehicle/i);
 });
@@ -1078,13 +1093,13 @@ it("requires a separate check of the answer below an exact request or above a co
     expect(topReply(mail, thread)?.text).toBe(current);
     expect(decide(plan, thread, before)).toMatchObject({ kind: "hold", title: "Check the latest reply",
       top: price.quote.source, reason: expect.stringContaining(layout) });
-    expect(() => keepPrice(plan, thread.listingId, before)).toThrow();
+    expect(() => approvePrice(plan, thread.listingId, before)).toThrow();
     const stale = { ...price, section: true };
     expect(decide(plan, thread, stale).kind).toBe("hold");
-    expect(() => keepPrice(plan, thread.listingId, { ...stale, copiedRequest: crypto.randomUUID() })).toThrow();
+    expect(() => approvePrice(plan, thread.listingId, { ...stale, copiedRequest: crypto.randomUUID() })).toThrow();
     const selected = { ...stale, copiedRequest: thread.outgoing[0].id };
     expect(decide(plan, thread, selected).kind).toBe("review");
-    const saved = keepPrice(plan, thread.listingId, selected);
+    const saved = approvePrice(plan, thread.listingId, selected);
     const exported = backup(saved);
     expect(JSON.parse(exported).version).toBe(13);
     const restored = readBackup(exported);
@@ -1205,7 +1220,7 @@ it.each(["body", "subject", "marked", "unmarked", "bottom", "file", "two version
       mail.versionsCheckedAt = now();
     }
     price.quote.source = evidence(mail, price.section, thread);
-    const good = keepPrice(plan, id, price);
+    const good = approvePrice(plan, id, price);
     expect(holdPrice(readBackup(backup(good)), id)).toBe(false);
     const changed = structuredClone(good);
     const edited = latest(getThread(changed, id))!;
@@ -1235,7 +1250,7 @@ it.each(["body", "subject", "marked", "unmarked", "bottom", "file", "two version
       receivedAt: now(), messageId: "<fresh@dealer.example>", attachments: 0, fileReview: undefined,
       alternative: undefined, versionsCheckedAt: undefined };
     const received = capture(bad, [fresh]).plan;
-    const replacement = keepPrice(received, id, reading(getThread(received, id), fresh));
+    const replacement = approvePrice(received, id, reading(getThread(received, id), fresh));
     expect(holdPrice(readBackup(backup(replacement)), id)).toBe(false);
   },
 );
@@ -1243,7 +1258,7 @@ it.each(["body", "subject", "marked", "unmarked", "bottom", "file", "two version
 it("permits an independently checked newer Garage revision without treating a filed older sheet as proof", () => {
   const { plan, thread, mail } = exercise();
   const id = thread.listingId;
-  const good = keepPrice(plan, id, reading(thread, mail));
+  const good = approvePrice(plan, id, reading(thread, mail));
   const change = structuredClone(good.listings[0]);
   change.offer.quote!.source += "\nNew offer for this week.";
   const newer = keepRevision(good, id, change, true);
@@ -1274,7 +1289,7 @@ it("permits an independently checked newer Garage revision without treating a fi
 it.each(["reference", "dealer", "vehicle"])("keeps a saved reply with its own %s", (key) => {
   const { plan, thread, mail } = exercise();
   const id = thread.listingId;
-  const good = keepPrice(plan, id, reading(thread, mail));
+  const good = approvePrice(plan, id, reading(thread, mail));
   const other = structuredClone(good);
   const car = other.listings[0];
   if (key === "reference") car.offer.reference = "QT-99";
@@ -1298,7 +1313,7 @@ it.each(["optional_total", "math"])("asks for a price without optional extras fo
   expect(answer.question).toContain(thread.reference);
   expect(answer.question).toMatch(/without optional/i);
   expect(answer.question).not.toMatch(/reconcile|difference|sensitive|\$300/);
-  expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, value)).toThrow();
 });
 
 it("withholds a balanced reply that refers back to a prior selling price", () => {
@@ -1313,7 +1328,7 @@ it("withholds a balanced reply that refers back to a prior selling price", () =>
   expect(answer.question).toContain(thread.reference);
   expect(answer.question).toMatch(/current selling price/i);
   expect(answer.question).not.toMatch(/reconcile|difference|send us a deposit|\$/i);
-  expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, value)).toThrow();
 });
 
 it("asks how a deposit changes the balance without calling the gross price a math error", () => {
@@ -1328,5 +1343,5 @@ it("asks how a deposit changes the balance without calling the gross price a mat
   expect(answer.question).toContain(thread.reference);
   expect(answer.question).toMatch(/before.*deposit.*credit.*balance/i);
   expect(answer.question).not.toMatch(/reconcile|difference|wire|\$/i);
-  expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
+  expect(() => approvePrice(plan, thread.listingId, value)).toThrow();
 });

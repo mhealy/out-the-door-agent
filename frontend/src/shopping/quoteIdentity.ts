@@ -22,7 +22,10 @@ export function confirmsVehicle(expected: VehicleCheck, checked?: VehicleCheck) 
 const fullVin = /^[A-HJ-NPR-Z0-9]{17}$/;
 const otherCar = /\b(?:another|other|different|second|alternate|alternative|replacement|previous|original|old)\s+(?:\w+\s+)?(?:vin|vehicle|car|stock|unit|option|model)\b/i;
 const unrelated = /\b(?:instead of|belongs to|replace[ds]? by|trade[ -]?in|your trade|not for|doesn.t match)\b[^.!?\n]{0,60}\b(?:vin|stock)\b/i;
-const wrongVin = /\bvin\b[^.!?\n]{0,70}\b(?:for your|belongs to|your trade|trade[ -]?in|instead|not this|wrong|incorrect)\b/i;
+const wrongVin = /\bvin\b[^.!?\n]{0,70}\b(?:for your|belongs to|your trade|for (?:the |a )?trade[ -]?in|instead|not this|wrong|incorrect)\b/i;
+// The withdrawal decision below the identity check owns "sold". Only
+// stop here when the VIN is introduced as a substitute.
+const substitute = /\b(?:sold|gone|no longer available|not available)\b[.!?,;:\s-]{0,24}(?:(?:we (?:have|offer)|try|consider|here is) )?vin\b|\b(?:swapped|replaced)\b/i;
 const unavailable = /\b(?:sold(?! with\b)|gone|no longer available|not available|swapped|replaced)\b/i;
 
 function contradicts(car: Listing, pair: Pair) {
@@ -47,7 +50,7 @@ export function checkIdentifiers(plan: Plan, car: Listing, mail: IncomingMail, s
   if (!stocks.size && ids.size === 1 && vin === key) return;
   const [stock] = stocks;
   if (stocks.size !== 1 || fullVin.test(stock) || ids.size !== 2 || !ids.has(key) ||
-    (!labeled && stock !== key) || [otherCar, unrelated, wrongVin, unavailable].some((r) => r.test(source))) return "conflict";
+    (!labeled && stock !== key) || [otherCar, unrelated, wrongVin, substitute].some((r) => r.test(source))) return "conflict";
 
   // A copied subject or a separate file cannot complete a pair.
   const file = mail.fileReview?.text;

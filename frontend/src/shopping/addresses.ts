@@ -1,4 +1,5 @@
 import type { Plan } from "../garage/model";
+import { clearedSender } from "./mailSpace";
 import { contactLimit } from "./contactLimits";
 import type { MailStatus } from "./connector";
 import { affectsThread } from "./priceHolds";
@@ -14,11 +15,11 @@ export function canCorrectEmail(plan: Plan, id?: string) {
   const box = mailbox(plan);
   if (box.phase !== "active" || box.more || (box.mode !== "manual" && box.mode !== "connected")) return false;
   if (id === undefined) {
-    return box.mode === "manual" && !box.cursor && !box.held.length && box.threads.every(unused);
+    return box.mode === "manual" && !box.cursor && !box.held.length && !box.cleared && box.threads.every(unused);
   }
   const thread = getThread(plan, id);
   return unused(thread) && !!matchingCar(plan, thread) &&
-    !box.held.some(({ message }) => affectsThread(message, thread));
+    !clearedSender(box.cleared, thread.recipient) && !box.held.some(({ message }) => affectsThread(message, thread));
 }
 
 export async function correctEmail(plan: Plan, input: string, id?: string, status?: () => Promise<MailStatus>) {
@@ -34,7 +35,7 @@ export async function correctEmail(plan: Plan, input: string, id?: string, statu
   }
   if (contactLimit(plan, next)) throw new Error("This address has an earlier contact restriction in this purchase.");
   if (id === undefined) return changeBox(plan, { address: next });
-  if (box.held.some(({ message }) =>
+  if (clearedSender(box.cleared, next) || box.held.some(({ message }) =>
     sameAddress(next, message.sender) || !!message.replyTo && sameAddress(next, message.replyTo))) {
     throw new Error("This address appears in held mail. Check the original sender and keep the saved contact.");
   }

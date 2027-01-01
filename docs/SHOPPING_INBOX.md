@@ -222,6 +222,17 @@ A server contact is pinned to a listing and a dealer address when a preview is p
 - **Backups.** A restore creates a new purchase. A connected backup opens as stopped history and cannot reconnect or submit. You may omit shopping mail while restoring. Quote evidence and older price history can still contain personal details. Keep the original purchase and browser profile for access to the paired mailbox. Deleting local data cannot erase mail at the provider, old backups or the server ledger.
 - **Limits.** A shopping inbox holds 25 contacts, 60 incoming and 40 outgoing entries per conversation, 100 held messages and two million message body characters. Each checked page covers at most 12 messages, 4 MB of raw mail plus limited headers and a range of 20,000 IMAP UIDs. The complete email including MIME encoding can be up to 2 MB for automatic reading or 8 MB when selected individually. The subject, body and confirmed attachment text together can be up to 20,000 characters. Manual import accepts up to 12 files and 8 MB combined.
 
+### Make room for a stalled check
+
+A check saves one whole page at a time. A single extra newsletter can stop a page containing a quote. **Check next batch** resumes at the first unsaved page. Prices and new messages wait while a connected check is unfinished. Closing the page, clearing site data or ending outreach won’t complete that check.
+
+1. Near the limit, look for **Make room**. If you have undecided messages, check the original terms in **Review held mail** first. Use **Keep aside** only for mail that has no effect on your purchase. Keep a private backup if you might need a copy later.
+2. Check the sender, subject and text of each copy you select. The list only offers messages you already set aside from unrecognized senders. The app excludes known dealer links, attachments and common signs of a price or contact request. It can miss an unfamiliar instruction. Keep anything you’re unsure about.
+3. Confirm your selection, then choose **Clear selected copies**. This permanently clears only those copies from this purchase. The original mailbox and previous backups are unchanged. Up to 500 private records in the purchase and its backups can recognize duplicates, reused message IDs and sender addresses. Someone with a backup and a likely address or message could test a guess. Omitting shopping mail on restore also omits these records.
+4. Check the next batch, or repeat the file import. A new quote still needs its own review. A message with a changed subject or body still needs attention, even with the same message ID.
+
+A full conversation, a purchase with no unrelated mail or 500 cleared messages can still run out of space. Check the remaining messages in your mail app. You can move **verified unrelated** waiting mail out of the provider’s Inbox before checking again. Never move an unread message or a possible revision to get a check to finish. The app cannot trim dealer history or check other folders.
+
 ### Check your private backup
 
 Before switching builds, save your work, download a private backup and close

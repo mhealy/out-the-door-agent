@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { blankListing, blankPlan, type Plan } from "../garage/model";
+import { blankListing, blankPlan, planSchema, type Plan } from "../garage/model";
+import { clearAside } from "./mailSpace";
 import { checkBatches, privateMailbox } from "./connector";
-import { addContact, beginShopping, capture, draftFor, getThread, holdPrice, matchHeld, pause, recordDraft } from "./workflow";
+import { addContact, beginShopping, capture, dismissHeld, draftFor, getThread, holdPrice, matchHeld, pause, recordDraft } from "./workflow";
 import { buildBrief } from "./brief";
 import { cashSummary } from "./attention";
 
@@ -63,6 +64,54 @@ it("a failed second save cannot skip a page and a restart only affects the first
   expect(check.updates.map((p) => p.shopping!.cursor!.uid)).toEqual([10]);
   expect(check.updates[0].shopping!.more).toBe(true);
   expect(mock.mock.calls.map(([, config]) => JSON.parse(config.body).cursor)).toEqual([undefined, { validity: 9, uid: 10 }]);
+});
+
+it("recovers a mixed page only after the buyer makes room and preserves the cursor across two failures", async () => {
+  const news = "bulletin@news.example";
+  const previous = Array.from({ length: 100 }, (_, i) => ({
+    id: crypto.randomUUID(), receivedAt: new Date().toISOString(), decision: "pending" as const,
+    sender: news, subject: "Bulletin", body: "Weather " + i, messageId: "<letter" + i + "@news.example>",
+    attachments: 0, position: { ...cursor, uid: i + 1 },
+  }));
+  const start = setup();
+  start.shopping!.cursor = { ...cursor, uid: 100 };
+  let full = capture(start, previous).plan;
+  for (const mail of previous) full = dismissHeld(full, mail.id);
+  const newMail = (from: string, uid: number, subject: string, body: string, mid: string) => ({ uid,
+    raw: btoa("From: " + from + "\r\nTo: " + owner + "\r\nSubject: " + subject + "\r\nMessage-ID: <" + mid + ">\r\n\r\n" + body) });
+  const quote = newMail(seller, 102, "Revised terms", "$30,000 replaces the earlier price.", "rev@dealer.example");
+  const batch = { cursor: { ...cursor, uid: 102 }, more: false,
+    messages: [newMail(news, 101, "Bulletin", "Weather 100", "letter100@news.example"), quote] };
+  const mock = vi.fn().mockResolvedValueOnce(ok({ ...batch, messages: [quote] })).mockResolvedValue(ok(batch));
+  vi.stubGlobal("fetch", mock);
+  const alone = runCheck(full);
+  expect(await alone.run()).toMatchObject({ added: 1, held: 0 });
+  expect(alone.updates.at(-1)!.shopping!.held).toHaveLength(100);
+  const once = runCheck(full);
+  await expect(once.run()).rejects.toThrow(/100 held/);
+  const saved = planSchema.parse(JSON.parse(JSON.stringify(once.updates.at(-1))));
+  expect(saved.shopping).toEqual({ ...full.shopping!, more: true });
+  expect(holdPrice(saved, id)).toBe(true);
+  const twice = runCheck(saved);
+  await expect(twice.run()).rejects.toThrow(/Make room/);
+  expect(twice.updates).toEqual([]);
+  const available = clearAside(saved, previous.map((m) => m.id));
+  expect(available.shopping?.held).toHaveLength(0);
+  expect(available.shopping?.cursor?.uid).toBe(100);
+  expect(holdPrice(available, id)).toBe(true);
+  const retry = runCheck(planSchema.parse(JSON.parse(JSON.stringify(available))));
+  expect(await retry.run()).toMatchObject({ added: 1, held: 1, duplicates: 0, more: false });
+  const result = retry.updates.at(-1)!;
+  expect(result.shopping!.cursor).toEqual(batch.cursor);
+  expect(getThread(result, id).messages).toMatchObject([{ decision: "pending", body: "$30,000 replaces the earlier price." }]);
+  expect(holdPrice(result, id)).toBe(true);
+  expect(mock.mock.calls.map(([, options]) => JSON.parse(options.body).cursor.uid)).toEqual([100, 100, 100, 100]);
+  mock.mockResolvedValueOnce(ok({ ...batch, messages: [
+    newMail(news, 1, "Bulletin", "Weather 0", "letter0@news.example"), ...batch.messages,
+  ] }));
+  const rescan = runCheck(planSchema.parse(JSON.parse(JSON.stringify(result))), true);
+  expect(await rescan.run()).toMatchObject({ added: 0, held: 0, duplicates: 3, more: false });
+  expect(rescan.updates.at(-1)!.shopping?.held).toEqual(result.shopping!.held);
 });
 
 it("a stalled or unavailable provider leaves the old cursor and the incomplete flag in place", async () => {

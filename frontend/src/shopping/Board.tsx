@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { MakeRoom, MailSpace } from "./MakeRoom";
 import { MailText } from "./MailText";
 import { Link } from "react-router";
 import {
@@ -37,7 +38,7 @@ type Props = {
   focus: string | null; visit: (id: string) => void; affected: string[]; retryCompare?: () => void;
 };
 
-type Panel = "dealer" | "several" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts" | "brief";
+type Panel = "space" | "dealer" | "several" | "reply" | "held" | "unlock" | "stop" | "close" | "retire" | "drafts" | "brief";
 
 function DealerButton({ thread, plan, active, open, decision, error, summary }: {
   summary: CashSummary;
@@ -294,6 +295,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
         : (locked ? "Unlock and check " : "Check ") + (box.more ? "the rest of your mail" : "your mailbox") +
           " before relying on prices or sending a message."}
     </p>}
+    <MailSpace box={box} busy={busy} open={() => present("space")}/>
     {held.length > 0 && <div className="mail-warning mail-hold">
       <span><CircleAlert size={17}/> {held.length === 1 ? "One message needs a closer look." : held.length + " messages need a closer look."}</span>
       <button className="btn ghost" disabled={busy} onClick={() => present("held")}>Review held mail</button>
@@ -364,6 +366,7 @@ export function Board({ plan, report, affected, retryCompare, save, picker, focu
       </details>)}
     </details>}
     <BackupPanel key={plan.revision} plan={plan} disabled={busy}/>
+    {panel === "space" && <MakeRoom {...common} notice={reportNotice}/>}
     {panel === "dealer" && <AddDealer {...common} focus={focus} visit={visit} several={() => present("several")}/>}
     {panel === "several" && <Shortlist {...common} visit={visit}/>}
     {panel === "brief" && <DealerBrief brief={buildBrief(plan, summary, readings.map((item) => item.reading), report?.as_of)}

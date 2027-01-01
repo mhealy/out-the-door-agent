@@ -1,3 +1,4 @@
+import { capacityError, clearedMatch } from "./mailSpace";
 import { vehicleConflict } from "../garage/vehicleConflict";
 import { contactRequest, pendingRestriction } from "./restrictions";
 import { contactLimit, openSubmission } from "./contactLimits";
@@ -12,7 +13,7 @@ import { referenceKey } from "../garage/vehicleReference";
 import { hasQuotePrice, planSchema, type Listing, type Plan } from "../garage/model";
 import {
   addressSchema, controlText, draftSchema, incomingSchema, mailReferences, otherConversation,
-  referenceSchema, relatedMail, shoppingSchema, uncheckedMail,
+  referenceSchema, relatedMail, replyLimit, shoppingSchema, uncheckedMail,
   type Draft, type Held, type IncomingMail, type Outgoing, type Shopping, type Thread,
 } from "./schema";
 
@@ -193,11 +194,12 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     // A paste has no transport identity. Consecutive identical pastes
     // are copies, but a dealer can return to earlier terms after a change.
     const paste = mail.byHand && !mail.position && !mail.messageId && !mail.date;
-    if (known.some((m) => m.id === mail.id || (!paste || m === thread?.messages[0]) && sameMail(m, mail))) {
+    const prior = clearedMatch(box.cleared, mail);
+    if (prior === "duplicate" || known.some((m) => m.id === mail.id || (!paste || m === thread?.messages[0]) && sameMail(m, mail))) {
       duplicates++;
       continue;
     }
-    const conflict = mail.messageId && known.some((m) => m.messageId === mail.messageId);
+    const conflict = prior === "conflict" || mail.messageId && known.some((m) => m.messageId === mail.messageId);
     if (!thread || reason || conflict) {
       box.held.push({ reason: reason ?? (conflict ? "conflict" : "stranger"), message: mail });
       held++;
@@ -208,7 +210,7 @@ export function capture(plan: Plan, incoming: IncomingMail[]) {
     known.push(mail);
   }
   if (!shoppingSchema.safeParse(box).success) {
-    throw new Error("This batch won’t fit in this inbox. Your existing mail is unchanged. Review the remaining messages in your mailbox.");
+    throw new Error(capacityError(box, mailbox(plan)));
   }
   return { plan: retainPriceChecks({ ...plan, shopping: box }), added, duplicates, held };
 }
@@ -222,7 +224,8 @@ export function matchSuggestion(plan: Plan, held: Held) {
     box.mode === "copy" || box.mode === "practice" || mail.matchedAt || mail.byHand || mail.ambiguous ||
     !addressSchema.safeParse(mail.sender).success || sameAddress(mail.sender, box.address) ||
     mail.replyTo && (!addressSchema.safeParse(mail.replyTo).success || sameAddress(mail.replyTo, box.address))) return;
-  if (mail.messageId && (box.threads.some((t) => [...t.messages, ...t.outgoing].some((m) => m.messageId === mail.messageId)) ||
+  if (mail.messageId && (clearedMatch(box.cleared, mail) ||
+    box.threads.some((t) => [...t.messages, ...t.outgoing].some((m) => m.messageId === mail.messageId)) ||
     box.held.some((h) => h.message.id !== mail.id && h.message.messageId === mail.messageId))) return;
   const refs = mailReferences(mail);
   const options = box.threads.filter((t) => relatedMail(mail, t));
@@ -230,7 +233,7 @@ export function matchSuggestion(plan: Plan, held: Held) {
   const thread = options[0];
   if (mail.priceChecks?.some((item) => item.listingId !== thread.listingId) ||
     !matchingCar(plan, thread) || thread.withdrawn || refs.some((code) => code !== thread.reference) ||
-    thread.messages.length >= 60 || thread.messages.some((m) => m.decision !== "ignored" &&
+    thread.messages.length >= replyLimit || thread.messages.some((m) => m.decision !== "ignored" &&
       (m.receivedAt > mail.receivedAt || isEarlier(mail, m)))) return;
   return thread;
 }

@@ -241,6 +241,13 @@
 .mail-meta b { font-weight: 650; }
 .mail-or { display: flex; align-items: center; color: var(--subtle); gap: 12px; font-size: 13px; }
 .mail-or::before, .mail-or::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+.mail-space, .mail-choices { display: grid; gap: 8px; font-size: 14px; }
+.mail-space p, .mail-choices p { margin: 0; }
+.mail-choices { max-height: min(32dvh, 280px); overflow: auto; overscroll-behavior: contain; }
+.mail-choices > div { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+.mail-choices .check-field { background: transparent; padding: 2px 0; }
+.mail-choices summary { padding: 7px 0 2px 30px; color: var(--deep); font-weight: 670; }
+.mail-choices p { margin-top: 8px; white-space: pre-wrap; }
 .mail-held-list { padding: 18px; }
 .mail-held-list summary { font-weight: 670; }
 .mail-held-list details { padding-top: 13px; }

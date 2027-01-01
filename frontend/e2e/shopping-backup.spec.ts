@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { revisedPrice } from "./restoredPrice";
 import { expectAccessible } from "./inspection";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -85,4 +86,53 @@ test("a fresh buyer can cancel a restore then open a separate copy in the shoppi
   } finally {
     await profile.close();
   }
+});
+
+test("making room for a mixed page preserves the revision, held evidence and duplicate protection", async ({ page }) => {
+  const original = JSON.parse(revisedPrice(10));
+  const box = original.plan.shopping;
+  box.held = Array.from({ length: 100 }, (_, i) => ({
+    reason: "stranger", dismissed: true, message: { id: crypto.randomUUID(), receivedAt: original.plan.updated,
+      subject: "Forecast " + i, sender: "weather@bulletin.example", messageId: "<letter" + i + "@bulletin.example>",
+      body: i ? "Sunny." : "Your QT-17 offer has changed.", attachments: 0, decision: "pending" },
+  }));
+  await page.goto("/inbox");
+  await button(page, "Restore a backup").click();
+  await file(page).setInputFiles(jsonFile(JSON.stringify(original)));
+  await button(page, "Restore a copy").click();
+  await expect(page).toHaveURL(/inbox\?plan=/);
+  const makeRoom = button(page, "Make room");
+  await expect(page.getByRole("region", { name: "Inbox space" })).toContainText("100 of 100");
+  await makeRoom.click();
+  await expect(modal(page)).not.toContainText("Forecast 0");
+  await expect(modal(page)).toContainText("99");
+  const confirm = modal(page).getByRole("checkbox", { name: /I checked/ });
+  const clear = button(page, "Clear selected copies");
+  await expect(clear).toBeDisabled();
+  await button(page, "Select all 99").click();
+  await expect(clear).toBeDisabled();
+  await confirm.check();
+  await expect(clear).toBeEnabled();
+  await expectAccessible(page);
+  await button(page, "Cancel").click();
+  await expect(page.getByRole("region", { name: "Inbox space" })).toContainText("100 of 100");
+  await makeRoom.click();
+  await expect(confirm).not.toBeChecked();
+  await button(page, "Select all 99").click();
+  await confirm.check();
+  await clear.click();
+  await expect(modal(page)).toHaveCount(0);
+  await page.reload();
+  await button(page, "Add reply").click();
+  await file(page).setInputFiles([1, 101].map((i) => ({ name: "message" + i + ".eml", mimeType: "message/rfc822",
+    buffer: Buffer.from("From: weather@bulletin.example\r\nTo: buyer@shop.example\r\nSubject: Forecast " + i +
+      "\r\nMessage-ID: <letter" + i + "@bulletin.example>\r\n\r\nSunny.") })));
+  await expect(page.getByText(/1 held for review.*1 duplicate skipped/)).toBeVisible();
+  const restored = JSON.parse(await download(page));
+  expect(restored.version).toBe(12);
+  const saved = restored.plan.shopping;
+  expect(saved.cleared.records).toHaveLength(99);
+  expect(saved.held.map((item: { message: { subject: string } }) => item.message.subject)).toEqual(["Forecast 0", "Forecast 101"]);
+  expect(saved.threads[0].messages).toEqual(box.threads[0].messages);
+  expect(saved.threads[0].messages[0].decision).toBe("pending");
 });

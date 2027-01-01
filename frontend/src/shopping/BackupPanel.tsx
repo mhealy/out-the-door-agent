@@ -63,6 +63,7 @@ export function BackupPanel({ plan, disabled }: { plan: Plan; disabled: boolean 
       <div className="modal-body stack">
         <p>Save a JSON copy before clearing site data or switching devices. It includes messages, addresses, drafts,
           prices and private notes. It leaves out attachment files and mailbox keys.</p>
+        {plan.shopping?.cleared && <p className="hint">Private codes for cleared mail can match guessed addresses. Keep this file private.</p>}
         {(plan.shopping?.mode === "connected" || plan.shopping?.mode === "copy") && <p className="mail-warning">
           A copy restores mail history only. Keep the original browser to use the connected mailbox.
         </p>}

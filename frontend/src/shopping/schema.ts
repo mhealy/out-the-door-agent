@@ -60,6 +60,10 @@ export const incomingSchema = z.object({
   })).max(50).refine((items) => new Set(items.map((item) => item.listingId)).size === items.length).optional(),
   decision: z.enum(["pending", "applied", "ignored", "superseded", "withdrawn"]),
 });
+export const heldLimit = 100;
+export const clearedLimit = 500;
+export const replyLimit = 60;
+export const textLimit = 2_000_000;
 const heldSchema = z.object({
   message: incomingSchema,
   reason: z.enum(["stranger", "redirect", "older", "conflict", "headers", "bounce", "unreadable", "identity"]),
@@ -75,14 +79,20 @@ const threadSchema = z.object({
   // The previous text has no reply ID and is never an active proposal.
   previousDraft: draftSchema.omit({ source: true }).optional(),
   draft: draftSchema.optional(), skipped: z.string().max(64).optional(),
-  messages: z.array(incomingSchema).max(60), outgoing: z.array(outgoing).max(40),
+  messages: z.array(incomingSchema).max(replyLimit), outgoing: z.array(outgoing).max(40),
 });
+const marker = z.string().regex(/^[a-f0-9]{64}$/);
 export const shoppingSchema = z.object({
   mode: z.enum(["manual", "connected", "practice", "copy"]),
   address: addressSchema, zip: z.string().regex(/^\d{5}$/),
   phase: z.enum(["active", "paused", "stopped"]),
   cursor: cursorSchema.optional(), more: z.boolean().optional(), checkedAt: z.iso.datetime().optional(),
-  threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(100),
+  threads: z.array(threadSchema).max(25), held: z.array(heldSchema).max(heldLimit),
+  cleared: z.object({
+    salt: z.uuid(), records: z.array(z.object({
+      content: marker, sender: marker, messageId: marker.optional(),
+    })).min(1).max(clearedLimit),
+  }).optional(),
 }).refine((box) => {
   const contacts = new Set([box.address.toLowerCase()]);
   const ids = new Set<string>();
@@ -127,7 +137,7 @@ export const shoppingSchema = z.object({
       if ([record.subject, cover, text].filter(Boolean).join("\n\n").length > 20_000) return false;
     }
   }
-  return characters <= 2_000_000 && (box.mode !== "copy" || box.phase === "stopped") &&
+  return characters <= textLimit && (box.mode !== "copy" || box.phase === "stopped") &&
     (box.mode !== "practice" || box.address.endsWith(".example"));
 }, "Check the mailbox, unique contacts and size of this purchase.").overwrite((box) => {
   // Only the current reply can back a live price. Preserve every transcript

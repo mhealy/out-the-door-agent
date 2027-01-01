@@ -33,18 +33,31 @@ _BUYER_BID = (
 )
 _OFFER = rf"(?:{_EARLIER}|{_DECLINED}) (?:cash |written |dealer )?{_SHEET}"
 _PROPOSAL = r"(?:(?:buyer|customer)(?:'s)?|your) (?:request|offer|bid|proposal|counter[ -]?offer)"
+# A fully itemized table can be an opening bid. Keep this pattern
+# separate from named prices in prose ("we can match this price").
+_BID_HEADING = (
+    r"(?:(?:here are |these are )?(?:my|your) "
+    r"(?:targets|(?:target|proposed|requested) (?:numbers|amounts|prices|figures))|"
+    r"(?:you|the (?:buyer|customer)) proposed|"
+    r"i(?: would|'d) like to pay(?: the following)?|"
+    r"(?:can|could|would|will) you (?:match|accept) "
+    r"(?:(?:this|the following)(?: (?:offer|quote|price))?|"
+    r"these (?:numbers|figures|prices|amounts))\?)"
+)
 # Match only complete headings. The raw line break matters when a buyer
 # label has no other text on its line. A chat question is not a heading.
 _HEADING = re.compile(
     rf"(?:here(?:'s| is| was) )?(?:(?P<past>(?:our |the |my |your )?"
     rf"(?:{_OFFER}|{_SHEET} (?:from )?{_DATE})(?: (?:for|on) (?:stock )?[\w-]{{1,25}})?)|"
-    rf"(?P<buyer>{_PROPOSAL}(?: was)?|requested(?=:)|as you wrote|these are the numbers you sent (?:me|us))|"
+    rf"(?P<buyer>{_PROPOSAL}(?: was)?|{_BID_HEADING}|requested(?=:)|"
+    r"as you wrote|these are the numbers you sent (?:me|us))|"
     rf"(?P<other>(?:the )?{_SELLER}(?:'s)? {_SHEET}|(?:for|on) {_OTHER}))"
     r"(?: \(for reference only\)| (?:below|for reference))?(?: *[:.-])?",
     re.IGNORECASE,
 )
 _SPEAKER = re.compile(
-    rf"^[ \t]*{_BUYER}(?: (?:said|wrote))?:[ \t]*\r?$", re.IGNORECASE | re.MULTILINE
+    rf"^[ \t]*(?:{_BUYER}(?: (?:said|wrote))?:|from:[ \t]*{_BUYER})[ \t]*\r?$",
+    re.IGNORECASE | re.MULTILINE,
 )
 _REFERENCE = re.compile(
     rf"\b(?:this|these|that|those|above|below) (?:was|were|is|are) (?:the |our |my )?{_OFFER}\b|"
@@ -297,7 +310,7 @@ def attributed_elsewhere(
         return _hold("buyer", speaker[0].strip())
     for title in _HEADING.finditer(source.normal):
         if source.at_clause_start(title.start()) and (
-            source.at_clause_end(title.end()) or title[0].endswith((".", ":", "-"))
+            source.at_clause_end(title.end()) or title[0].endswith((".", ":", "-", "?"))
         ):
             return _hold(title.lastgroup or "past", source.excerpt(title))
     return None

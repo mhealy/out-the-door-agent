@@ -302,11 +302,28 @@ def test_an_introduction_does_not_change_the_owner_of_a_price(phrase):
         "Your offer was:",
         "Quote from yesterday:",
         "These are the numbers you sent us.",
+        "Here are my targets:",
+        "My target numbers:",
+        "Your proposed amounts:",
+        "These are your requested prices.",
+        "You proposed:",
+        "The buyer proposed:",
+        "I would like to pay the following:",
+        "I’d like to pay:",
+        "Would you accept these numbers?",
+        "Can you match this?",
+        "Could you match the following offer?",
+        "From: Buyer",
         "As you wrote:",
     ],
 )
 def test_a_heading_can_be_separated_from_the_first_price(heading):
     held(heading + "\n" + BASE, heading)
+
+
+def test_an_itemized_bid_can_start_directly_after_the_question():
+    question = "Could you accept these numbers?"
+    held(question + " " + BASE, question)
 
 
 @pytest.mark.parametrize(
@@ -323,6 +340,14 @@ def test_a_heading_can_be_separated_from_the_first_price(heading):
         "We declined your request for a service appointment.",
         "You asked for a price last week. Here is today's offer.",
         "We delivered 40 last year.",
+        "Here are my answers:",
+        "We can match this.",
+        "I can accept these numbers.",
+        "Would you accept this delivery date?",
+        "Can you match this color?",
+        "You proposed meeting on Friday.",
+        "Here are my answers to your requested prices.",
+        "We agreed on your proposed amounts.",
         "She requested a test drive last week.",
     ],
 )

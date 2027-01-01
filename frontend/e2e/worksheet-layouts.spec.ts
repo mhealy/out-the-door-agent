@@ -209,3 +209,32 @@ test("enter an unplaced charge before relying on the total", async ({ page }) =>
   await page.reload();
   await expect(page.locator(".mail-comparison")).toContainText("$31,000");
 });
+
+test("a port option without a dollar sign blocks the low offer until the seller clarifies", async ({ page }) => {
+  await start(page);
+  await add(page, "East Mazda", car, "QT-22");
+  await paste(page, itemized.replace("QT-17", "QT-22").replace("28,320", "28,820").replace("30,500", "31,000"));
+  await review(page);
+  await add(page, "West Mazda", car, "QT-17");
+  await paste(page, itemized + "\nPort-installed option\n500");
+  const board = page.locator(".mail-comparison");
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("worksheet leaves out $500.00");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(board).toContainText("East Mazda");
+  await expect(board).not.toContainText("West Mazda");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/required|optional/i);
+  await expect(message(page)).not.toHaveValue(/\$|reconcile|difference/i);
+  await click(page, "Close");
+  await page.reload();
+  await expect(board).not.toContainText("$30,500");
+  await paste(page, itemized + "\nPort-installed option 500 waived.");
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await focus.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await click(page, "Use latest reply");
+  await expect(board).not.toContainText("$30,500");
+  await review(page);
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+});

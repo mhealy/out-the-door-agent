@@ -242,19 +242,27 @@ _COST_SUFFIX = re.compile(
     re.IGNORECASE,
 )
 _REQUIRED_LABEL = re.compile(r"^(?:mandatory|required) [a-z][a-z /&-]{1,62}$")
+# These labels suggest a cost. They don't prove it is required or that
+# the dealer added it to the price, so never use them in _kind.
 _BARE_COST = re.compile(
-    r"(?:cargo (?:tray|net|liner|mat)|theft recovery(?: system)?|emissions(?: test)?|e[ -]?file)"
+    r"\b(?:cargo (?:tray|net|liner|mat)|theft recovery(?: system)?|emissions(?: test)?|e[ -]?file|"
+    r"(?:window|paint) film|ppf|"
+    r"(?:(?:dealer[ -])?port|dealer|factory)(?:[ -]installed)?[ -](?:options?|equipment|packages?)|"
+    r"(?:added|additional|installed)[ -]equipment|(?:dealer|port)[ -]installed)\b"
 )
+
+
+def _cost_hint(text: str) -> bool:
+    label = text.casefold()
+    return bool(_CHARGE.search(label) or _BARE_COST.search(label))
+
+
 _DASH_RIGHT = re.compile(rf"(?P<label>.+?)[ \t]*[-−–—][ \t]*(?P<token>{_VALUE})")
 
 
 def _speaker(line: str) -> re.Match[str] | None:
     speaker = _SPEAKER.match(line)
-    if (
-        speaker
-        and not _HAS_AMOUNT.search(speaker[0])
-        and not _CHARGE.search(speaker[0].casefold())
-    ):
+    if speaker and not _HAS_AMOUNT.search(speaker[0]) and not _cost_hint(speaker[0]):
         return speaker
     return None
 
@@ -299,7 +307,7 @@ def _cell_label(text: str, start: int) -> tuple[str, bool]:
     # the actual offset and the full message for citations and conditions.
     body = _CHAT_START.sub("", line.lstrip())
     speaker = _speaker(body)
-    if speaker and _CHARGE.search(body[speaker.end() :].casefold()):
+    if speaker and _cost_hint(body[speaker.end() :]):
         body = body[speaker.end() :]
     body = _NUMBERED.sub("", body).rstrip()
     body = body.rstrip(".!?;")
@@ -314,7 +322,7 @@ def _cell_label(text: str, start: int) -> tuple[str, bool]:
         and _possible_fee(part["label"].casefold())
     ):
         match = part
-    if not match and (suffix or _CHARGE.search(cell.casefold())):
+    if not match and (suffix or _cost_hint(cell)):
         # A qualification or dash can signal a cost which still needs
         # review. Never use this fallback to classify a price or add it.
         match = _DASH_RIGHT.fullmatch(cell)
@@ -580,6 +588,7 @@ def unpriced_rows(source: str) -> list[str]:
         words = " ".join(label.split())
         if (
             _CHARGE_LABEL.fullmatch(words)
+            or _BARE_COST.fullmatch(re.sub(r"^(?:required|mandatory) ", "", words))
             or _ITEM.fullmatch(words)
             or _TIMED_TAG.fullmatch(label)
         ):
@@ -768,9 +777,7 @@ def written_lines(quote: Quote) -> WrittenLines | None:
                 else:
                     match = _LEFT.fullmatch(text) or right
         if not match:
-            if _MONEY.search(text) or (
-                _CHARGE.search(text.casefold()) and re.search(r"\d", text)
-            ):
+            if _MONEY.search(text) or (_cost_hint(text) and re.search(r"\d", text)):
                 return None
             continue
 

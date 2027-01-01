@@ -279,7 +279,11 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     kind: "clarify", title: "Confirm the deadline", reason: timing.detail, question: timing.question, timing,
   };
   const conflict = issues.find((item) => item.code === "price_conflict");
-  if (conflict) return { kind: "clarify", title: "Confirm which total applies", reason: conflict.detail, question };
+  if (conflict) return {
+    kind: "clarify",
+    title: conflict.topic === "deposit_basis" ? "Check the balance due" : "Confirm which total applies",
+    reason: conflict.detail, question,
+  };
   const registrationIssue = issues.find((item) => item.code === "tax_registration");
   if (registrationIssue) return { kind: "clarify", title: "Check tax for your address", reason: registrationIssue.detail,
     question: "For stock " + key + ", could you send the itemized cash out-the-door price for registration ZIP " +

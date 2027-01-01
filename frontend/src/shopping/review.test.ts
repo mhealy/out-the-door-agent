@@ -1315,3 +1315,18 @@ it("withholds a balanced reply that refers back to a prior selling price", () =>
   expect(answer.question).not.toMatch(/reconcile|difference|send us a deposit|\$/i);
   expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
 });
+
+it("asks how a deposit changes the balance without calling the gross price a math error", () => {
+  const { thread, mail, plan } = exercise(1);
+  const value = reading(thread, mail, {
+    calculated_total: null, difference: null,
+    issues: [{ code: "price_conflict", detail: "Check deposit", request: "Wire a deposit", topic: "deposit_basis" }],
+  });
+  const answer = decide(plan, thread, value);
+  expect(answer.kind).toBe("clarify");
+  expect(answer.title).toMatch(/deposit|balance/i);
+  expect(answer.question).toContain(thread.reference);
+  expect(answer.question).toMatch(/before.*deposit.*credit.*balance/i);
+  expect(answer.question).not.toMatch(/reconcile|difference|wire|\$/i);
+  expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
+});

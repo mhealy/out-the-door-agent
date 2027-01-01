@@ -138,7 +138,7 @@ export function shortReply(
   const request = codes.has("tax_calculation") ?
     " Please show the taxable amount, the rate and the dollar amount of tax included in the total." +
       (codes.has("conditional") ? " What would I pay without dealer financing, a trade or special incentives?" : "")
-    : topic === "prior_price" ? " " + costQuestion.prior_price
+    : topic === "prior_price" || topic === "deposit_basis" ? " " + costQuestion[topic]
     : codes.has("price_conflict") ? " Which total applies? Please reconcile the amount due with the itemized price."
     : topic === "optional_products" ? " " + costQuestion.optional_products
     : codes.has("math") ? " Please reconcile the listed items with the written total."

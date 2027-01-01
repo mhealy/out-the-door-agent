@@ -159,3 +159,29 @@ test("distinguish a past price from a direction to use it again", async ({ page 
   await expect(board).toContainText("$31,080");
   await expect(board).not.toContainText("$30,500");
 });
+
+test("compare the full price after a deposit and withhold a revised balance", async ({ page }) => {
+  const gross = itemized.replace("\nNo required",
+    "\nDeposit received $500\nBalance due at delivery $30,000\nNo required");
+  const focus = await prepare(page, gross);
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await expect(board).not.toContainText("$30,000");
+  await paste(page, gross.replace("$30,000", "$30,400"));
+  await expect(board).not.toContainText("$30,500");
+  await expect(focus).toContainText("Check the balance due");
+  await expect(focus).toContainText(/If \$500.00.*30,500.00.*30,000.00.*30,400.00/);
+  await page.reload();
+  await expect(focus).toContainText("Check the balance due");
+  await expect(board).not.toContainText(/\$30,500|\$30,400/);
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/QT-17.*before.*deposit.*credit.*balance/i);
+  await expect(message(page)).not.toHaveValue(/reconcile|difference|\$/i);
+  await click(page, "Close");
+  await paste(page, gross + "\nPlease wire a deposit to hold it.");
+  await expect(focus).toContainText("Your decision is needed");
+  await expect(focus.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  await expect(board).not.toContainText("$30,500");
+});

@@ -20,6 +20,7 @@ from app.services.quote_arithmetic import (
     reference_rows,
     unassigned_cell,
 )
+from app.services.quote_balance import DOWN_ROW, Payment, payment_row
 from app.services.quote_components import Component, included_cost
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
@@ -103,6 +104,7 @@ class SourceFacts:
     discounts: list[WrittenDiscount] = field(default_factory=list)
     summaries: list[WorksheetRow] = field(default_factory=list)
     components: list[Component] = field(default_factory=list)
+    payments: list[Payment] = field(default_factory=list)
     too_long: bool = False
 
     def record(
@@ -208,9 +210,16 @@ def scan_source(text: str) -> SourceFacts:
                 (Charge(kind="dealer", name="Dealer fees", amount=Decimal(0)), token[0])
             )
             continue
-        if _INSTALLMENT.match(text[token.end() : token.end() + 40]):
-            continue
         amount = as_decimal(token)
+        if not token["thousands"] and (payment := payment_row(text, token, amount)):
+            facts.payments.append(payment)
+            if payment.kind == "balance":
+                facts.other_totals.append(OtherTotal(amount, payment.text, "due"))
+            consumed = token.end()
+            continue
+        after = text[token.end() : token.end() + 100]
+        if _INSTALLMENT.match(after) and not DOWN_ROW.match(after):
+            continue
         if tax := taxes.get(token.start()):
             name, line = tax
             consumed = token.end()
@@ -279,6 +288,11 @@ def scan_source(text: str) -> SourceFacts:
             elif group not in {"due", "correction", "sale_update"}:
                 continue
             amount *= 1000
+        if group == "due":
+            # A prose demand can conflict with a standalone deposit too.
+            facts.payments.append(
+                Payment(amount, excerpt_at(text, label.start, label.end), "balance")
+            )
         if group in {"due", "correction", "sale_update", "plain_price"}:
             # Never reuse these figures as worksheet evidence or a new price.
             facts.other_totals.append(

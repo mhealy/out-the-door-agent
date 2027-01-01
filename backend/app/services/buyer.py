@@ -27,6 +27,7 @@ from app.services.quote_arithmetic import (
     unpriced_rows,
     written_lines,
 )
+from app.services.quote_balance import balance_issue
 from app.services.quote_components import component_issue
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
@@ -567,6 +568,11 @@ def _check(
             issues.append(summary)
         if overlap := overlapping_charges(quote, evidence, source.components):
             issues.append(overlap)
+        # A typed replacement or a choice among several figures cannot
+        # establish what a seller credited against the printed full price.
+        gross = total if source.prices["claimed_otd"].keys() == {total} else None
+        if payment := balance_issue(source.payments, gross):
+            issues.append(payment)
         if conflict := _price_conflict(source, quote, evidence):
             issues.append(conflict)
         if unassigned := _unassigned(quote, source, evidence):
@@ -656,7 +662,11 @@ def _check(
     if (
         not separate
         and not missing_amounts
-        and not any(i.topic == "prior_price" for i in issues)
+        and not any(
+            i.topic == "prior_price"
+            or (i.code == "price_conflict" and i.topic == "deposit_basis")
+            for i in issues
+        )
         and not any(
             i.code
             in {

@@ -1060,3 +1060,27 @@ test("nine worksheet layouts stay usable offline with explicit confirmation of g
   await expect(dialog.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
   await verify();
 });
+
+test("offline compare uses the gross price and checks the credited balance", async ({ page }) => {
+  const verify = await openFile(page);
+  const { dialog, button, field } = controls(page);
+  const text = [
+    "Stock QT-17. Registration ZIP 85004.", "Selling price $28,320", "Doc fee $225",
+    "Sales tax $1,770", "Title and registration $185", "Out the door $30,500",
+    "Deposit received $500.00", "Balance due at delivery $30,000.00",
+    "No required add-ons. No dealer financing or trade-in required.",
+  ].join("\n");
+  await button("Check a quote").click();
+  await field("Dealer text").fill(text);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog.locator(".check-headline")).toContainText("$30,500");
+  await button("Back to text").click();
+  await field("Dealer text").fill(text.replace("30,000.00", "30,400.00"));
+  await button("Check quote").click();
+  await expect(dialog).not.toContainText(/Figures add up|400 difference/);
+  await expect(field("Reply to the dealer")).toHaveValue(/before.*deposit.*credit.*balance/i);
+  await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|difference|before I pay|\$/i);
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await verify();
+});

@@ -242,3 +242,11 @@ it("asks which selling price is current when the seller reopens an old offer", (
   expect(reply).toMatch(/current selling price/);
   expect(reply).not.toMatch(/reconcile|difference|amount due|\$/i);
 });
+
+it("requests the gross price and balance before assuming how a deposit is credited", () => {
+  for (const context of [undefined, "deposit"] as const) {
+    const reply = shortReply("P812", ["price_conflict"], context, "deposit_basis");
+    expect(reply).toMatch(/P812.*before.*deposit.*credit.*balance/i);
+    expect(reply).not.toMatch(/reconcile|difference|before I pay|\$/i);
+  }
+});

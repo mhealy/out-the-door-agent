@@ -10,6 +10,7 @@ from app.services.quote_adjustments import (
     CASH_AFTER,
     FULL_PRICE,
 )
+from app.services.quote_balance import ZERO_CONTRIBUTION
 from app.services.quote_context import (
     NON_PRICE_ESTIMATE,
     OTD_LABEL,
@@ -342,7 +343,7 @@ _ROW_SEPARATOR = re.compile(r"[ \t]*(?:(?:[:–—-]|[.·]{2,}|…+)[ \t]*)?")
 
 
 def _excluded_total(after: str) -> bool:
-    if _SEPARATE_LINE.match(after):
+    if _SEPARATE_LINE.match(after) or ZERO_CONTRIBUTION.match(after):
         return False
     return bool(_EXCLUSIONS.match(after) and not FULL_PRICE.match(after))
 

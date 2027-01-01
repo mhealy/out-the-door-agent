@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator
 
 from app.domain.buyer import CostTopic
+from app.services.quote_balance import BALANCE_DUE, PAYMENT_TIME
 from app.services.quote_context import NON_PRICE_ESTIMATE, OTD_LABEL, PRINTED_TOTAL
 from app.services.quote_excerpts import DealerText
 from app.services.quote_tax import TAX_LABEL, explicit_tax_base, taxable_amount
@@ -65,9 +66,12 @@ _CHARGE = (
 _CHARGES = rf"{_CHARGE}(?:(?:,? (?:and |& )?){_CHARGE}){{0,5}}"
 # The selling price normally excludes tax. Without explicit all-in context,
 # only treat a standalone disclaimer as a qualification on the total.
-_TOTAL_LABEL = rf"(?:{OTD_LABEL}|{PRINTED_TOTAL})(?: (?:price|total|amount))?"
+_TOTAL_LABEL = (
+    rf"(?:(?:{OTD_LABEL}|{PRINTED_TOTAL})(?: (?:price|total|amount))?|"
+    rf"(?<!loan )(?<!trade ){BALANCE_DUE})"
+)
 PRICED_TOTAL = (
-    rf"(?:{_TOTAL_LABEL} *(?:(?:is|of|[:=-]) *)?{_AMOUNT}|"
+    rf"(?:{_TOTAL_LABEL} *(?:(?:is|of|will be|[:=-]) *)?{_AMOUNT}(?: {PAYMENT_TIME})?|"
     rf"{_AMOUNT} *(?:[:=-] *)?(?P<after_amount>{_TOTAL_LABEL}))"
     r" *[,(;-]? *(?:(?:and|but|with|though) )?"
 )

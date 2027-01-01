@@ -3,6 +3,8 @@ import { savedPriceMail } from "../shopping/evidence";
 import { affectsCar, noticesFor, ownPriceHold, savedCars } from "../shopping/priceHolds";
 import { holdPrice } from "../shopping/schema";
 import { offerLimit, type Listing, type Plan } from "./model";
+import { activeOption } from "./paymentOptions";
+import { itemizedStateTax } from "./registrationZip";
 
 export { archiveOffer } from "./moveOffer";
 
@@ -28,7 +30,10 @@ export function protectRemovedEvidence(original: Plan, copy: Plan): Plan {
     // leaves a plausible worksheet that cannot stand on its own.
     const source = previous?.offer.quote?.source;
     const lostAnswer = !!source && removed.some((t) => t.listingId === id && savedPriceMail(t, source)?.confirmationOf);
-    const lost = lostAnswer || holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
+    const lostRegistration = omitted && previous && (itemizedStateTax(source) ||
+      itemizedStateTax(activeOption(previous)?.quote.source) ||
+      (source !== quote?.source && itemizedStateTax(quote?.source)));
+    const lost = lostRegistration || lostAnswer || holdPrice(original, id) && (omitted || !holdPrice(copy, id) ||
       removed.some((t) => t.listingId === id && ownPriceHold(original.shopping!, t, previous)) ||
       dropped.some(({ message, reason }) => reason === "unreadable" || affectsCar(original, message, item)) ||
       noticesFor(original, id).some(({ source, reviewed }) => !reviewed && removed.includes(source)));

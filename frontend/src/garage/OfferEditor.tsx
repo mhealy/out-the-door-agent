@@ -20,6 +20,7 @@ import type { Panel } from "./workspace";
 import { changed } from "./worksheet";
 import { useCalendarDay } from "./useCalendarDay";
 import { vinWarning } from "./vehicleReference";
+import { missingTerms } from "./registrationZip";
 import { clearHistoryText } from "./privacy";
 
 type Props = {
@@ -202,7 +203,7 @@ export default function OfferEditor({ panel, show, commit }: Props) {
         {answering && <p className="inset">Saving this reply completes the follow-up for {listing?.dealer}. Check the new figures against the written quote before comparing.</p>}
         {listing?.needsNewQuote ? <p className="example-note">{revision ?
           "Enter a new written quote for this dealer and car. Include the stock number or VIN and the labeled out-the-door total. Check the terms before saving. The older price stays in history." :
-          "A dealer update is missing. Edits keep the price on hold. Choose Add current quote on the offer to supply new written terms."}</p> :
+          missingTerms(listing) + " Edits keep the price on hold. Choose Add current quote on the offer to supply new written terms."}</p> :
           revision && <p className="example-note">Start with the new reply. Saving a revision moves the previous quote to history. If both prices still apply with different lenders, you can keep them together.</p>}
         <fieldset className="stack" disabled={disabled}>
           <ListingFields listing={input} update={(patch) => replace(changed(input, patch))}/>

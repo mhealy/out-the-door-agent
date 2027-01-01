@@ -3,10 +3,11 @@
 import re
 from dataclasses import dataclass
 
-from app.domain.buyer import Charge, Issue
+from app.domain.buyer import Issue
 from app.domain.registration import STATES
 from app.services.quote_excerpts import DealerText
 from app.services.quote_tax import TAX_LABEL
+from app.services.quote_text import SourceFacts
 
 _NAMES = {name.lower(): code for code, name in STATES.items()}
 # Match codes in uppercase only. "or", "me" and "in" are also common words.
@@ -45,8 +46,32 @@ _STATEMENT = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 _CHARGE = re.compile(
-    r"[ \t]*(?:[:=][ \t]*)?\$?\d[\d,]{0,10}(?:\.\d{1,2})?\.?[ \t]*\r?$", re.MULTILINE
+    r"[ \t]*(?:[:=][ \t]*)?(?P<amount>\$?[0-9][0-9,]{0,10}(?:\.[0-9]{1,2})?)\.?[ \t]*\r?$",
+    re.MULTILINE,
 )
+# Wrapping can split the state and its tax label. Make an exception only
+# for a separate, explicitly identified seller city/state contact line.
+_SELLER_CITY = re.compile(
+    r"^[ \t]*(?:dealer|seller|our) (?:address|location):[ \t]+"
+    r"(?P<city>[a-z][a-z .'-]{0,47}),[ \t]*\Z",
+    re.IGNORECASE | re.MULTILINE | re.ASCII,
+)
+_LINE_BREAK = re.compile(r"[ \t]*[\r\n]")
+_TERMS = re.compile(
+    r"\b(?:tax|rate|registration|buyer|title|fees?|price|customer|for|in|use)\b",
+    re.IGNORECASE,
+)
+
+
+def _seller_line(text: DealerText, hit: re.Match[str]) -> bool:
+    start = text.original_at(hit.start("label"))
+    end = text.original_at(hit.end("label") - 1) + 1
+    if not _LINE_BREAK.match(text.original, end):
+        return False
+    city = _SELLER_CITY.search(text.original, max(0, start - 90), start)
+    return bool(city and not _TERMS.search(city["city"]))
+
+
 _PICKUP = re.compile(r" (?:at|upon) pick[ -]?up\b", re.IGNORECASE)
 _END = re.compile(r"(?:[.!;](?=\s|$)|$)")
 
@@ -60,7 +85,9 @@ class RegistrationTax:
 def registration_tax(
     source: str,
     state: str | None,
-    charges: list[tuple[Charge, str]],
+    facts: SourceFacts,
+    *,
+    require_source: bool,
 ) -> RegistrationTax:
     """Only a complete, matching statement can supply missing tax evidence."""
     if "tax" not in source.lower():
@@ -79,6 +106,15 @@ def registration_tax(
                     excerpts=[text.excerpt(item) for item in areas.values()],
                 )
             )
+    # Two different tax charges can share a sentence. A positive local
+    # amount is not evidence for a zero or missing state tax beside it.
+    positive_tax = {
+        entry.start
+        for (group, amount), entries in facts.amounts.items()
+        if group == "government" and amount > 0
+        for entry in entries
+        if TAX_LABEL.search(entry.name)
+    }
     supported = False
     for hit in _STATEMENT.finditer(text.normal):
         place = next(
@@ -91,19 +127,15 @@ def registration_tax(
         )
         code = _NAMES.get(place.lower(), place)
         if code and code != state:
-            # A standalone, positive, itemized amount can be counted even
-            # when no buyer area is available. The source reader must have
-            # attributed the charge, and the row must end at the amount.
-            if hit["label"] and not state:
-                row = text.excerpt(hit)
+            # An inbox supplies a state only for a match. Absence can mean
+            # a different state, even when the printed tax is positive.
+            # Count a standalone itemized amount only outside that workflow.
+            if hit["label"] and (
+                (not state and not require_source) or _seller_line(text, hit)
+            ):
                 end = text.original_at(hit.end() - 1) + 1
-                if _CHARGE.match(source, end) and any(
-                    charge.kind == "government"
-                    and charge.amount
-                    and TAX_LABEL.search(charge.name)
-                    and fragment in row
-                    for charge, fragment in charges
-                ):
+                charge = _CHARGE.match(source, end)
+                if charge and charge.start("amount") in positive_tax:
                     continue
             detail = (
                 f"The tax statement names {STATES[code]}. "
@@ -122,10 +154,7 @@ def registration_tax(
                 and text.at_clause_start(hit.start())
                 and (when := _PICKUP.match(text.normal, hit.end()))
                 and _END.match(text.normal, when.end())
-                and any(
-                    c.kind == "government" and c.amount and TAX_LABEL.search(c.name)
-                    for c, _ in charges
-                )
+                and positive_tax
             ):
                 continue
             detail = "Check the conditions on this tax statement for your registration address."

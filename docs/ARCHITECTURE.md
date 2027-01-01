@@ -286,8 +286,9 @@ also applies to the alternate price for dealer financing. The application
 cannot prove that a dealer wrote or will honor an offer. OCR, source
 highlights, condition detection and name matching all need human review.
 
-A dealer's state-specific tax exemption needs support from the registration
-area the buyer entered in the shopping inbox. `garage/registration.ts`
+For a shopping purchase, a state-specific tax claim needs support from the
+registration area the buyer entered in the shopping inbox. This applies
+both to exemptions and to positive itemized state charges. `garage/registration.ts`
 uses a [local Census table](../backend/app/data/README.md#registration-areas-for-tax-statements).
 The comparison request can include the matching two-letter
 `registration_state` when the area is named in a quote containing tax
@@ -297,7 +298,10 @@ A missing table, an area crossing state lines or an omitted inbox supplies
 no match. Readings, corrections and both lender worksheets use the same
 rule in FastAPI and the standalone Python runtime. A positive itemized tax
 charge on a standalone worksheet can still be counted without a ZIP.
-No rates or tax laws are encoded.
+Dropping an inbox cannot turn its price into that kind of standalone
+worksheet. If either current payment option has such a row, the restored
+copy needs a new written quote. It keeps the hold without adding a
+registration address to the saved car. No rates or tax laws are encoded.
 
 `quote_labels.py` checks the text on either side of a number. A prefix
 label can wrap onto the next line. A label after a dollar amount must be on

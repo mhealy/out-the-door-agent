@@ -1,4 +1,5 @@
 import type { Listing } from "./model";
+import states from "./registrationNames.json";
 
 const registration = /\b(?:ZIP(?:\s+code)?|postal\s+code|regist(?:ration|ered|ering)\s+(?:in|for))(?:\s*(?:of|is|[:#-]))?\s*(\d{5})\b/gi;
 const rate = /\b(?:your|(?:sales\s+)?tax|local|city|county|state)\s+rate\s+(?:in|for)\s+(\d{5})\b(?![.,]\d)/gi;
@@ -42,3 +43,43 @@ export function differentArea(car: Listing, zip?: string) {
 }
 
 export const areaWarning = "The written terms mention a different ZIP. Get a new itemized total for your registration ZIP before comparing.";
+
+// The one exception for a positive state charge on a standalone sheet
+// (registration_tax.py) must not start applying when the buyer omits
+// their inbox. A copy can retain the hold without retaining the ZIP.
+const taxedIn = new RegExp(
+  "\\b(" + Object.values(states).join("|").replaceAll(" ", "\\s+") + "|[a-z]{2})" +
+  "(?:['’‘]s|:)?\\s+(?:no\\s+)?(?:(?:state|local)\\s+)?" +
+  "(?:(?:sales\\s+and\\s+use|sales|use)\\s+)?tax(?:es)?\\b" +
+  "[ \\t]*(?:[:=][ \\t]*)?\\$?(\\d[\\d,]{0,10}(?:\\.\\d{1,2})?)\\.?[ \\t]*\\r?$",
+  "gim",
+);
+
+function sellerLine(source: string, start: number, area: string) {
+  if (!/^[ \t]*[\r\n]/.test(source.slice(start + area.length))) return false;
+  const from = source.lastIndexOf("\n", start) + 1;
+  if (start - from > 90) return false;
+  const line = source.slice(from, start);
+  const city = line.match(/^[ \t]*(?:dealer|seller|our) (?:address|location):[ \t]+([a-z][a-z .'-]{0,47}),[ \t]*$/i);
+  return !!city && !/\b(?:tax|rate|registration|buyer|title|fees?|price|customer|for|in|use)\b/i.test(city[1]);
+}
+
+export function itemizedStateTax(source?: string) {
+  if (!source || !/tax/i.test(source)) return false;
+  for (const hit of source.matchAll(taxedIn)) {
+    const [, area, amount] = hit;
+    if ((area.length > 2 || Object.hasOwn(states, area)) && /[1-9]/.test(amount) &&
+      !sellerLine(source, hit.index, area)) return true;
+  }
+  return false;
+}
+
+export function includesStateTax(car: Listing) {
+  return itemizedStateTax(car.offer.quote?.source) || itemizedStateTax(car.dealerOption?.quote.source);
+}
+
+export function missingTerms(car: Listing) {
+  return includesStateTax(car)
+    ? "We can’t verify the state tax for your registration address."
+    : "A dealer update is missing.";
+}

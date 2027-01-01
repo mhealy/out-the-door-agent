@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { MailText } from "./MailText";
 import { Check, Plus } from "lucide-react";
+import { missingTerms } from "../garage/registrationZip";
 import type { Plan, Quote } from "../garage/model";
 import { ConfirmPrinted } from "../garage/ConfirmPrinted";
 import { printedChoice } from "../garage/printedChoice";
@@ -155,7 +156,7 @@ export function PriceReview({ plan, thread, original, correct, confirmedCash, cl
     onClose={leave} busy={busy} dirty={dirty}>
     <div className="modal-body stack offer-detail">
       {heading}
-      {current?.needsNewQuote && <p className="mail-warning">A dealer update is missing. Only use a new written quote received after that update.</p>}
+      {current?.needsNewQuote && <p className="mail-warning">{missingTerms(current)} Only use new written terms that account for any missing updates.</p>}
       {previous && <p className="mail-warning">Replaces the saved {money(previous)} quote. The previous figures move to this car’s history.</p>}
       {confirmedCash && !dirty && <p className="mail-warning">You confirmed the cash terms. Check the dealer’s words below.
         If you’re unsure about financing, a trade-in or eligibility, close this review and ask the dealer.</p>}

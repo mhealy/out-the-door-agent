@@ -46,6 +46,52 @@ describe("different payment methods on one selected vehicle", () => {
     expect(sheet.reviewed).toBe(true);
   });
 
+  it.each(["dealer", "outside"])("preserves a registration check for a named positive tax on the %s sheet", (side) => {
+    const saved = structuredClone(keep());
+    saved.shopping = { mode: "manual", address: "buyer@car.example", zip: "85004", threads: [], held: [], phase: "active" };
+    const row = saved.listings[0];
+    activeOption(row)!.quote.reviewed = true;
+    const sheet = side === "dealer" ? activeOption(row)!.quote : row.offer.quote!;
+    const original = sheet.source;
+    for (const label of ["Arizona sales tax", "TX tax", "New\nMexico use tax", "Virginia’s state sales tax", "DC: Tax",
+      "Buyer address: Austin, TX\nSales tax", "Dealer address: Austin, TX Sales tax", "For registration in Texas\nSales tax"]) {
+      sheet.source = original + "\n" + label + ": $1,770.\nTitle $50";
+      for (const archive of [true, false]) {
+        const input = archive ? archiveOffer(saved, "car", "paused") : saved;
+        const copy = restoreSelection(input, { excluded: [], omitBudget: false, omitMail: true, text: new Map() });
+        const reloaded = readBackup(backup(copy));
+        expect(JSON.stringify(reloaded)).not.toMatch(/\b85004\b|buyer@car/);
+        const restored = archive ? restoreOffer(reloaded, "car") : reloaded;
+        expect(restored.listings[0].needsNewQuote, label).toBe(true);
+        expect(reviewOffers(restored)[0].dealer_option).toBeUndefined();
+        expect(reviewOffers(restored)[0].quote?.reviewed).toBe(false);
+        expect(sheet.reviewed).toBe(true);
+      }
+    }
+    for (const line of ["West Texas Motors.\nSales tax $1,770", "Sales tax in writing $1,770",
+      "Dealer address: Austin, TX\nSales tax $1,770.", "Our location: New Braunfels, Texas\r\nSales tax: $1,770.",
+      "No trade or sales tax $1,770", "Texas has no sales tax.", "Texas sales tax $0.", "Tax $1770", "No sales tax is due in Oregon."]) {
+      sheet.source = original + "\n" + line;
+      const copy = restoreSelection(saved, { excluded: [], omitBudget: false, omitMail: true, text: new Map() });
+      expect(copy.listings[0].needsNewQuote, line).toBeUndefined();
+      expect(activeOption(copy.listings[0])?.quote.reviewed).toBe(true);
+    }
+  });
+
+  it("protects both the old and the retained state tax text when redacting a copy", () => {
+    const sheet = "\nTexas sales tax $1,770.";
+    for (const [before, after] of [[sheet, "\nSales tax $1,770."], [sheet + " See dealer.", sheet]]) {
+      const saved = structuredClone(planSchema.parse(plan));
+      saved.shopping = { mode: "manual", address: "buyer@car.example", zip: "85004", threads: [], held: [], phase: "active" };
+      const text = saved.listings[0].offer.quote!.source;
+      saved.listings[0].offer.quote!.source += before;
+      const copy = restoreSelection(saved, { excluded: [], omitBudget: false, omitMail: true,
+        text: new Map([["car", text + after]]) });
+      expect(copy.listings[0].needsNewQuote).toBe(true);
+      expect(JSON.stringify(copy)).not.toMatch(/\b85004\b|buyer@car/);
+    }
+  });
+
   it("detaches an unsupported dealer option when restoring a shopping purchase without mail", () => {
     const saved = keep();
     saved.shopping = { mode: "manual", address: "buyer@car.example", zip: "85004", threads: [], held: [], phase: "active" };

@@ -119,7 +119,7 @@ function OmittedMail({ source, copy }: { source: Plan; copy: Plan }) {
       <p>Excluded conversations leave out inbox addresses, replies and drafts. Earlier contact restrictions still apply.</p>}
     {copy.outreach && <p>Outreach stays {copy.outreach} in this copy.</p>}
     {copy.contactLimits && <p>{markerPrivacy}</p>}
-    {held && <p><strong>Check the original mail for {held}.</strong> A dealer update is missing.
+    {held && <p><strong>Check the original mail for {held}.</strong> This copy is missing a dealer update or registration details.
       Each affected price stays on hold until you add a new written quote.</p>}
     {stopped && <p><strong>Keep contact stopped for {stopped}.</strong></p>}
   </div>;

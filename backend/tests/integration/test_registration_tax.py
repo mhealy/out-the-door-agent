@@ -393,3 +393,156 @@ def test_a_matching_area_and_the_dealers_footer_do_not_create_an_extra_charge(ar
     offer = Offer(id="east", quote=checked(text))
     result = compare(CompareRequest(offers=[offer]), today=DAY).results[0]
     assert result.rank == 1 and result.calculated_total == 31000
+
+
+def taxed(label: str, finance=False):
+    text = WEST.replace("Title and", label + ": $1,770.\nTitle and")
+    if finance:
+        return checked(
+            text.replace("28,320", "27,820").replace("28,730", "30,000") + LOAN
+        )
+    return checked(text.replace("28,730", "30,500") + CASH)
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Texas sales tax",
+        "TX sales tax",
+        "TEXAS TAX",
+        "Sales tax",
+        "New\nMexico use tax",
+    ],
+)
+@pytest.mark.parametrize("reviewed", [False, True])
+def test_a_sourced_price_needs_a_match_even_for_a_positive_tax_row(label, reviewed):
+    west = taxed(label)
+    west.reviewed = reviewed
+    for state in [None, "AZ", "TX", "NM"]:
+        request = CompareRequest(
+            offers=[
+                Offer(id="west", quote=west),
+                Offer(id="east", quote=checked(EAST + CASH)),
+            ],
+            require_source=True,
+            registration_state=state,
+            budget="32000",
+        )
+        result = compare(request, today=DAY)
+        row = result.results[0]
+        matches = label == "Sales tax" or state == ("NM" if "Mexico" in label else "TX")
+        if matches:
+            assert {i.code for i in row.issues} == (
+                set() if reviewed else {"review"}
+            ), row.issues
+            assert result.best_ids == (["west"] if reviewed else ["east"])
+        else:
+            assert result.best_ids == ["east"] and result.savings is None
+            assert row.rank is row.finance_price is row.budget_remaining is None
+            issue = next(i for i in row.issues if i.code == "tax_registration")
+            assert issue.topic == "tax" and "registration address" in issue.detail
+            assert any(label in line and line in west.source for line in issue.excerpts)
+
+
+@pytest.mark.parametrize("side", ["outside", "dealer", "single"])
+def test_an_itemized_state_tax_on_either_side_needs_registration_for_loan_math(side):
+    for state in [None, "TX", "AZ"]:
+        outside = taxed("Texas sales tax" if side == "outside" else "Sales tax")
+        inside = taxed(
+            "Texas sales tax" if side != "outside" else "Sales tax", finance=True
+        )
+        offer = Offer(
+            id="west",
+            quote=inside if side == "single" else outside,
+            dealer_option=inside if side != "single" else None,
+        )
+        request = CompareRequest(
+            offers=[offer], require_source=True, registration_state=state
+        )
+        row = compare(request, today=DAY).results[0]
+        if side == "single":
+            assert row.finance_price == (30000 if state == "TX" else None)
+            assert row.rank is None
+        else:
+            pair = row.lender_comparison
+            if state == "TX":
+                assert (pair.outside_price, pair.dealer_price) == (30500, 30000)
+            else:
+                assert pair.reason == "costs"
+                assert pair.outside_price is pair.dealer_price is pair.rate is None
+            assert bool(row.rank) == (side == "dealer" or state == "TX")
+
+
+def test_sourced_price_with_no_area_is_not_a_standalone_worksheet():
+    client = TestClient(app)
+    payload = CompareRequest(
+        offers=[
+            Offer(id="west", quote=taxed("Texas sales tax")),
+            Offer(id="east", quote=checked(EAST + CASH)),
+        ]
+    ).model_dump(mode="json", exclude_none=True)
+    for require_source, winner in [(True, "east"), (False, "west")]:
+        payload["require_source"] = require_source
+        response = client.post("/buyer/compare", json=payload)
+        assert response.status_code == 200
+        local = json.loads(dispatch("/buyer/compare", json.dumps(payload)))
+        assert local["data"] == response.json()
+        assert local["data"]["best_ids"] == [winner]
+
+
+@pytest.mark.parametrize(
+    "prefix,location",
+    [
+        ("Dealer address: Austin, TX\n", "TX"),
+        ("Our location: New Braunfels, Texas\r\n", "Texas"),
+        ("Seller address: St. Paul, MN  \n", "MN"),
+        ("Dealer location: Oklahoma City, OK\n", "OK"),
+        ("Dealer address: New York, NY\n\n", "NY"),
+        ("Buyer address: Austin, TX\n", None),
+        ("Dealer address: Austin, TX ", None),
+        ("Title in TX\n", None),
+        ("Dealer address: tax rate for Austin, TX\n", None),
+        ("Dealer location: Austin, TX\nTexas ", None),
+        ("For registration in Texas\n", None),
+        ("TX\n", None),
+        ("Texas\n", None),
+    ],
+)
+def test_preserve_a_separate_dealer_address_before_an_itemized_row(prefix, location):
+    quote = taxed(prefix + "Sales tax")
+    for state in (None, "AZ"):
+        result = compare(
+            CompareRequest(
+                offers=[Offer(id="west", quote=quote)],
+                require_source=True,
+                registration_state=state,
+            ),
+            today=DAY,
+        ).results[0]
+        if location:
+            assert result.rank == 1, result.issues
+        else:
+            assert result.rank is None
+            assert any(i.code == "tax_registration" for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    "first", ["Local sales tax", "Tax", "Sales tax", "City sales tax"]
+)
+@pytest.mark.parametrize("separator", [", ", " and "])
+def test_a_neighboring_positive_charge_cannot_verify_the_zero(first, separator):
+    original = taxed("Sales tax")
+    both = first + " $1,770" + separator + "Texas sales tax $0."
+    quote = checked(original.source.replace("Sales tax: $1,770.", both))
+    for state in [None, "TX", "AZ"]:
+        result = compare(
+            CompareRequest(
+                offers=[Offer(id="west", quote=quote)], registration_state=state
+            ),
+            today=DAY,
+        ).results[0]
+        if state == "TX":
+            assert result.rank == 1, result.issues
+        else:
+            assert result.rank is None
+            assert any(i.code == "tax_registration" for i in result.issues)

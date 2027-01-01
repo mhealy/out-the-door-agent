@@ -19,6 +19,11 @@ public-domain [2020 ZCTA to county relationship file](https://www.census.gov/geo
 as [tabulated by zctaCrosswalk](https://github.com/MarketBridge/zctaCrosswalk/tree/254df4a84b756f647155bf4461cd97bdeb42a3aa).
 Only the public area codes are used. No package code ships with the app.
 
+The small state and territory legend lives in `registrationNames.json`.
+It is also used when restoring a backup without the inbox. A copy can
+recognize an itemized state charge and preserve the need to check it
+without loading the ZIP table or keeping the buyer’s registration area.
+
 The 33,791 area identifiers agree with the Gazetteer above. We retain a
 state only when every associated county lies in that state. This leaves
 33,654 single-state areas. The other 137 cross state boundaries. Unmatched
@@ -45,5 +50,5 @@ rows = table[columns].drop_duplicates().sort_values(columns)
 rows.to_csv(directory / "areas.csv", index=False, lineterminator="\n")
 PY
 PYTHONPATH=backend python tools/registration_areas.py "$artifacts/areas.csv"
-git diff --exit-code -- frontend/src/garage/registrationAreas.json
+git diff --exit-code -- frontend/src/garage/registrationAreas.json frontend/src/garage/registrationNames.json
 ```

@@ -577,7 +577,9 @@ def _check(
             "Dealer fees are missing or incomplete.",
             "Please itemize all dealer and documentation fees, even if the amount is zero.",
         )
-    registration = registration_tax(quote.source, registration_state, source.charges)
+    registration = registration_tax(
+        quote.source, registration_state, source, require_source=require_source
+    )
     if registration.question:
         issues.append(registration.question)
     elif subtotals.government is None:

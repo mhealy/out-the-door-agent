@@ -1,3 +1,4 @@
+import { missingTerms } from "./registrationZip";
 import { FileText } from "lucide-react";
 import type { Listing, Plan } from "./model";
 import type { Panel } from "./workspace";
@@ -9,7 +10,7 @@ export function MissingReply({ plan, entry, show }: {
 }) {
   return <div className="stack">
     <h3>New written quote needed</h3>
-    <p>We can’t verify a dealer update for <strong>{entry.dealer} · {entry.offer.reference || entry.vehicle}</strong>.
+    <p><strong>{entry.dealer} · {entry.offer.reference || entry.vehicle}</strong> · {missingTerms(entry)}
       The saved price is for reference only. Get the latest itemized terms before comparing.</p>
     <div><button type="button" className="btn primary screen-only" onClick={() => show({
       kind: "offer", original: plan, listing: entry, quote: true, revision: true, sourceFirst: true,

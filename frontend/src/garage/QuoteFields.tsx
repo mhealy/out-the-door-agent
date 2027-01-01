@@ -10,7 +10,7 @@ export function ReviewField({ reviewed, onChange, fresh, picture }: {
     <input type="checkbox" checked={reviewed} onChange={(event) => onChange(event.target.checked)} />
     <span><strong>I reviewed the written quote</strong>
       {picture && "I checked the picture in the original email. All its terms are included here. "}
-      {fresh && "I received these current terms from the dealer after the missing update. "}
+      {fresh && "I received new terms for my registration address. If a reply is missing, these terms came after the missing update. "}
       I checked the vehicle, amounts, required fees, discounts and conditions against the dealer’s offer.
     </span>
   </label>;

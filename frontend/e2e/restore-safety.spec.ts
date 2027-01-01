@@ -44,6 +44,12 @@ test("a different vehicle on a restored worksheet cannot supply a price or visit
 });
 
 for (const kind of ["same", "different", "omit", "unavailable"] as const)
+  test("a positive state tax needs registration evidence — " + kind, async ({ page }) => {
+    await page.goto("/");
+    await restoredTax(page, false, kind, true);
+  });
+
+for (const kind of ["same", "different", "omit", "unavailable"] as const)
   test("a restored state exemption needs registration evidence — " + kind, async ({ page }) => {
     await page.goto("/");
     await restoredTax(page, false, kind);

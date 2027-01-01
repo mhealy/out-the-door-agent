@@ -328,26 +328,32 @@ export async function restoredZip(page: Page, offline: boolean, omit: boolean) {
   expect(sheet).not.toMatch(/West|QT-17|30,500|90047/);
 }
 
-export async function restoredTax(page: Page, offline: boolean, kind: "same" | "different" | "omit" | "unavailable") {
+export async function restoredTax(
+  page: Page, offline: boolean, kind: "same" | "different" | "omit" | "unavailable", charge = false,
+) {
   const modal = page.getByRole("dialog").last();
   const backup = JSON.parse(revisedPrice(10));
   const plan = backup.plan;
   const quote = plan.listings[0].offer.quote;
   const matching = kind === "same";
-  const claim = "No sales tax is due in Oregon.";
-  quote.charges.splice(1, 1);
-  quote.claimed_otd = "28730";
-  quote.source = quote.source.replace(" Registration ZIP 85004.", "")
-    .replace("Sales tax $1,770\n", "").replace("30,500", "28,730") + "\n" + claim;
+  const westPrice = charge ? "30,500" : "28,730";
+  quote.source = quote.source.replace(" Registration ZIP 85004.", "");
+  if (charge) {
+    quote.source = quote.source.replace("Sales tax $1,770", "Texas sales tax: $1,770.");
+  } else {
+    quote.charges.splice(1, 1);
+    quote.claimed_otd = "28730";
+    quote.source = quote.source.replace("Sales tax $1,770\n", "").replace("30,500", "28,730") + "\nNo sales tax is due in Oregon.";
+  }
   const thread = plan.shopping.threads[0];
   thread.messages = [{ ...thread.messages[1], body: quote.source }];
   quote.source = approvedText(thread.messages[0]);
-  plan.shopping.zip = kind === "different" ? "85004" : "97205";
+  plan.shopping.zip = kind === "different" ? "85004" : charge ? "75201" : "97205";
   // Keep the independent comparison car registered in the buyer’s area.
   const east = plan.listings[1].offer.quote;
   east.source = east.source.replace("85004", plan.shopping.zip);
   // A free-form location and a previous approval do not establish a match.
-  plan.location = "Portland, OR 97205";
+  plan.location = charge ? "Dallas, TX 75201" : "Portland, OR 97205";
   let blocked = false;
   if (kind === "unavailable") await page.route(/\/assets\/registration-[\w-]+\.js$/, (route) => {
     blocked = true;
@@ -360,9 +366,17 @@ export async function restoredTax(page: Page, offline: boolean, kind: "same" | "
   if (kind === "omit") await modal.getByRole("checkbox", { name: /Include shopping inbox/ }).uncheck();
   await modal.getByRole("button", { name: "Restore a copy" }).click();
   const west = page.getByRole("button", { name: /^Review West/ });
+  const lost = charge && kind === "omit";
+  if (lost) {
+    await expect(west).toContainText("New quote needed");
+    await expect(page.getByRole("region", { name: "Missing registration evidence" })).toContainText("registration address");
+    if (!offline) await page.reload();
+    await expect(west).toContainText("New quote needed");
+  }
   await west.click();
+  if (lost) await expect(modal).toContainText("registration address");
   if (!matching) {
-    await expect(modal).toContainText("registration address");
+    if (!lost) await expect(modal).toContainText("registration address");
     await expect(modal.getByRole("link", { name: "Dealer visit sheet" })).toHaveCount(0);
     await expect(modal.getByRole("button", { name: "Review and confirm" })).toHaveCount(0);
     await modal.getByRole("button", { name: "Close", exact: true }).click();
@@ -371,13 +385,13 @@ export async function restoredTax(page: Page, offline: boolean, kind: "same" | "
   expect(blocked).toBe(kind === "unavailable");
   await modal.getByRole("link", { name: "Dealer visit sheet" }).click();
   const sheet = await printedCashVisit(page, matching ? "QT-17" : "QT-22");
-  expect(sheet).toContain(matching ? "28,730" : "31,000");
-  if (!matching) expect(sheet).not.toMatch(/QT-17|West|28,730/);
+  expect(sheet).toContain(matching ? westPrice : "31,000");
+  if (!matching) expect(sheet).not.toMatch(/QT-17|West|28,730|30,500/);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Compare", exact: true }).click();
   const gap = page.getByRole("region", { name: "Price difference" });
   if (matching) {
-    await expect(gap).toContainText("$2,270 less at West");
-    await expect(gap).toContainText("$28,730");
+    await expect(gap).toContainText(charge ? "$500 less at West" : "$2,270 less at West");
+    await expect(gap).toContainText("$" + westPrice);
   } else {
     await expect(page.getByRole("heading", { name: /East · \$31,000/ })).toBeVisible();
     await expect(gap).toHaveCount(0);

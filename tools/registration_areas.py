@@ -37,10 +37,12 @@ def build(source: Path) -> None:
             groups[area[:3]][int(area[3:])] = next(iter(codes))
     if {s for row in groups.values() for s in row} != {*STATES, "--"}:
         raise ValueError("Check state and territory coverage.")
-    data = {
-        "names": STATES,
-        "prefixes": {prefix: "".join(row) for prefix, row in groups.items()},
-    }
+    # A copy that omits the inbox must recognize the affected charge
+    # without loading the large ZIP table or retaining the buyer's area.
+    OUTPUT.with_name("registrationNames.json").write_text(
+        json.dumps(STATES, sort_keys=True, indent=2) + "\n", encoding="ascii"
+    )
+    data = {"prefixes": {prefix: "".join(row) for prefix, row in groups.items()}}
     OUTPUT.write_text(
         json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="ascii"
     )

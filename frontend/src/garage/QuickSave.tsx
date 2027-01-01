@@ -12,6 +12,7 @@ import { adOnly, blankPlan, hasQuotePrice, offerLimit, writtenPrice, type Listin
 import { fileEarlierQuote, keepQuote, keepRevision, otherDealer } from "./quick";
 import { useVisits } from "./VisitMemory";
 import { carryVisit, orderStarted, sessionFor, updateVisits, type OrderInputs } from "./visitSession";
+import { missingTerms } from "./registrationZip";
 import { activeOption, canPairQuotes, replacementCue } from "./paymentOptions";
 import { keepBothPrices } from "./paymentEdits";
 import { PaymentChoice, type PairChoice } from "./PaymentChoice";
@@ -255,7 +256,7 @@ export function QuickSave({ item, check, original, plans, back, commit, setBusy,
       <p className="hint">{needsPicture ? "Check the picture first. If any conditions are missing, ask for the complete written quote." :
         historical ? "An earlier quote won’t enter comparisons." :
         !price.amount ? "This message has no price to compare." : adOnly(item) ? "Keep this ad and ask for an itemized quote. Ads stay out of price comparisons." :
-        prior?.needsNewQuote ? "A dealer update is missing. You’ll need a new written quote for this car, with the stock number or VIN and out-the-door total." :
+        prior?.needsNewQuote ? missingTerms(prior) + " You’ll need a new written quote for this car, with the stock number or VIN and out-the-door total." :
         picture ? "Only checked and reviewed cash prices can rank." : "You can save before reviewing. Only checked and reviewed cash prices can rank."}
         {" "}{portable ? "Use Save copy before closing this tab." : "The figures and dealer text will be saved in this browser."}</p>
       {error && <Alert>{error}</Alert>}

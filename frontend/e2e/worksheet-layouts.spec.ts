@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { add, click, dialog, message, paste, start } from "./shoppingInbox";
+import { add, click, dialog, message, paste, review, start } from "./shoppingInbox";
 
 const car = "2027 Mazda CX-5 Select AWD";
 const itemized = [
@@ -130,5 +130,32 @@ test("count included costs once, then catch a later line that makes delivery ext
   await expect(message(page)).not.toHaveValue(/difference|reconcile/);
   await click(page, "Close");
   await page.reload();
+  await expect(board).not.toContainText("$30,500");
+});
+
+test("distinguish a past price from a direction to use it again", async ({ page }) => {
+  const price = itemized.replace("Selling price", "Last week this one was $28,900.\nSelling price");
+  const focus = await prepare(page, price);
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await paste(page, price + "\nPlease use last week’s price instead.");
+  await expect(board).not.toContainText("$30,500");
+  await expect(focus).toContainText("earlier price");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await page.reload();
+  await expect(board).not.toContainText(/\$30,500|\$28,900/);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/QT-17.*current selling price/);
+  await expect(message(page)).not.toHaveValue(/difference|reconcile|amount due|\$/i);
+  await click(page, "Close");
+
+  await paste(page, itemized.replace("$28,320", "$28,900 (was $28,320)").replace("$30,500", "$31,080"));
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await focus.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await click(page, "Use latest reply");
+  await review(page);
+  await page.reload();
+  await expect(board).toContainText("$31,080");
   await expect(board).not.toContainText("$30,500");
 });

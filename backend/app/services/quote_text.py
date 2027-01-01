@@ -443,7 +443,7 @@ def apply_fine_print(draft: SuggestedQuote, facts: SourceFacts) -> None:
 
 
 _NO_PRODUCTS = re.compile(
-    r"\bno extras to buy(?=[.!;]|$)|"
+    r"\bno (?:extras|add[ -]?ons?) to buy(?=[,.!;]|$)|"
     r"\bno (?:mandatory |required )?(?:dealer(?:[ -]installed)? )?(?:products|add[ -]?ons?|accessories)"
     r"(?=(?: (?:are )?(?:required|needed|included|installed)| (?:or|and|except)\b|[.,;!?]|$))",
     re.IGNORECASE,

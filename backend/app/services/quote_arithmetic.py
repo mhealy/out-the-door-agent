@@ -633,6 +633,51 @@ _DISTANCE = re.compile(
 _CALENDAR_DATE = re.compile(rf"\b{_DAY}\b", re.IGNORECASE)
 
 
+# Only exclude a historical figure beside a separate, explicit selling
+# price. A direction to use the old price is checked by scope_issues.
+_QUOTED = rf"(?=\$){_VALUE}"
+_SELLING_ROW = (
+    rf"[ \t]*+(?:sale|selling|vehicle) price[ \t]*+[:=]?[ \t]*+(?P<sale>{_QUOTED})"
+)
+_END_ROW = r"\.?[ \t]*\r?$"
+_FORMER = re.compile(
+    rf"^{_SELLING_ROW}[ \t]+\((?:was|previously) (?P<old>{_QUOTED})\){_END_ROW}",
+    re.IGNORECASE | re.MULTILINE,
+)
+_PRIOR = re.compile(
+    rf"^[ \t]*+(?:yesterday|last (?:week|month)) this (?:one|vehicle|car) was (?P<old>{_QUOTED})"
+    rf"\.?[ \t]*\r?\n{_SELLING_ROW}{_END_ROW}",
+    re.IGNORECASE | re.MULTILINE,
+)
+_REDUCTION = re.compile(
+    r"(?:^|[.!?][ \t]+)(?:my manager|we|i) (?:took|reduced|lowered) (?:it|the price) "
+    rf"from (?P<old>{_QUOTED}) (?:down )?to (?P<new>{_QUOTED})\.?[ \t]*\r?\n"
+    rf"(?:[ \t]*\r?\n)?{_SELLING_ROW}{_END_ROW}",
+    re.IGNORECASE | re.MULTILINE,
+)
+_GIFT = re.compile(
+    rf"\((?P<value>{_QUOTED}) value\) (?:is|are) (?:free|on us|included at no (?:cost|charge))"
+    r"(?=[.!](?:\s|$)|[ \t]*(?:\r?\n|$))(?![.!\s]*(?:if|only|when|provided|with|subject to)\b)",
+    re.IGNORECASE,
+)
+
+
+def _supporting_values(text: str) -> set[int]:
+    if "$" not in text:
+        return set()
+    positions = {m.start("value") for m in _GIFT.finditer(text)}
+    for pattern in (_FORMER, _PRIOR):
+        positions.update(m.start("old") for m in pattern.finditer(text))
+    for match in _REDUCTION.finditer(text):
+        old, new, sale = (
+            Decimal(match[name][1:].strip().replace(",", ""))
+            for name in ("old", "new", "sale")
+        )
+        if old > new == sale > 0:
+            positions.update((match.start("old"), match.start("new")))
+    return positions
+
+
 def non_price_positions(text: str) -> set[int]:
     """Exclude specific numeric spans from citations, even in mid-sentence.
 
@@ -641,6 +686,7 @@ def non_price_positions(text: str) -> set[int]:
     Preserve nearby charges, including ones on the very same line.
     """
     positions = context_positions(text)
+    positions.update(_supporting_values(text))
     positions.update(m.start("id") for m in _REFERENCE.finditer(text))
 
     def note(match: re.Match[str]) -> None:

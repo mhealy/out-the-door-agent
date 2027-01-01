@@ -1300,3 +1300,18 @@ it.each(["optional_total", "math"])("asks for a price without optional extras fo
   expect(answer.question).not.toMatch(/reconcile|difference|sensitive|\$300/);
   expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
 });
+
+it("withholds a balanced reply that refers back to a prior selling price", () => {
+  const { thread, mail, plan } = exercise(1);
+  const value = reading(thread, mail, {
+    calculated_total: null, difference: null,
+    issues: [{ code: "price_conflict", detail: "Earlier price", request: "Send us a deposit", topic: "prior_price" }],
+  });
+  const answer = decide(plan, thread, value);
+  expect(answer.kind).toBe("clarify");
+  expect(answer.reason).toMatch(/earlier price/i);
+  expect(answer.question).toContain(thread.reference);
+  expect(answer.question).toMatch(/current selling price/i);
+  expect(answer.question).not.toMatch(/reconcile|difference|send us a deposit|\$/i);
+  expect(() => keepPrice(plan, thread.listingId, value)).toThrow();
+});

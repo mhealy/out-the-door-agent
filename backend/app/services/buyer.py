@@ -656,6 +656,7 @@ def _check(
     if (
         not separate
         and not missing_amounts
+        and not any(i.topic == "prior_price" for i in issues)
         and not any(
             i.code
             in {

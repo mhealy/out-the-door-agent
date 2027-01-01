@@ -129,6 +129,28 @@ _HISTORY = re.compile(
 _BENEFIT = re.compile(r"\b(?:discount|incentive|rebate)\b[^.;]{0,45}$", re.IGNORECASE)
 
 
+# A reference to an old price, without a second number, can still
+# override the only total on the worksheet. Never retrieve that number.
+_PRIOR_DATE = r"(?:yesterday|last (?:week|month))"
+_PRIOR_OBJECT = rf"(?:{_PRICE}|pricing)"
+_PRIOR_PRICE = (
+    rf"(?:(?:(?:the|our|your|my) )?(?:old|earlier|previous|original|prior|last|first|{_PRIOR_DATE}'s) "
+    rf"(?:(?:quoted|cash|selling|sale) )?{_PRIOR_OBJECT}|"
+    rf"(?:the )?{_PRIOR_OBJECT} (?:from|(?:i|we) (?:sent|gave|quoted) you) {_PRIOR_DATE})"
+)
+_REVERSION = re.compile(
+    rf"\b(?:(?:use|honou?r|(?:stick|go) with|(?:go|went|gone|are|'re) back to|"
+    rf"revert(?:ed|ing)? to|refer (?:back )?to|charge you) {_PRIOR_PRICE}|"
+    rf"{_PRIOR_PRICE} (?:still )?(?:applies|stands?|(?:is|are) (?:back(?: in effect)?|"
+    r"the one to use|the correct one|still (?:good|valid)|valid again)))\b",
+    re.IGNORECASE,
+)
+_NEGATED_RETURN = re.compile(
+    r"\b(?:not|never|no longer|no need to|cannot|[a-z]+n't)(?: (?:going to|want to|need to|be able to))? $",
+    re.IGNORECASE,
+)
+
+
 def scope_issues(source: DealerText) -> list[Issue]:
     issues: list[Issue] = []
     currency = _CURRENCY.search(source.normal)
@@ -188,6 +210,21 @@ def scope_issues(source: DealerText) -> list[Issue]:
                 excerpts=[source.excerpt(disputed)],
             )
         )
+    for prior in _REVERSION.finditer(source.normal):
+        if _NEGATED_RETURN.search(
+            source.normal[max(0, prior.start() - 36) : prior.start()]
+        ):
+            continue
+        issues.append(
+            Issue(
+                code="price_conflict",
+                topic="prior_price",
+                detail="The dealer refers back to an earlier price. Confirm which terms apply before comparing.",
+                request="Could you confirm the current selling price and itemized out-the-door total in one new quote?",
+                excerpts=[source.excerpt(prior)],
+            )
+        )
+        break
     history = _HISTORY.search(source.original)
     if history:
         issues.append(

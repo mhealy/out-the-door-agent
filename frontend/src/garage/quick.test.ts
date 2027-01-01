@@ -235,3 +235,10 @@ it("asks about an optional product before alleging the same-sized price discrepa
   expect(reply).toMatch(/without optional/);
   expect(reply).not.toMatch(/difference|reconcile/);
 });
+
+it("asks which selling price is current when the seller reopens an old offer", () => {
+  const reply = shortReply("P812", ["price_conflict"], undefined, "prior_price");
+  expect(reply).toMatch(/P812/);
+  expect(reply).toMatch(/current selling price/);
+  expect(reply).not.toMatch(/reconcile|difference|amount due|\$/i);
+});

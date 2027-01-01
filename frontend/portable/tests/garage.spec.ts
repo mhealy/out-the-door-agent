@@ -948,6 +948,18 @@ test("offline cost checks reconcile subtotals and keep an excluded cost on hold 
   await button("Check quote").click();
   await expect(dialog).toContainText("Figures add up");
   await expect(dialog).not.toContainText("59,230");
+  const history = text.replace("Selling price", "Last week this one was $28,900.\nSelling price");
+  await button("Back to text").click();
+  await field("Dealer text").fill(history);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog.locator(".check-headline")).toContainText("$30,500");
+  await button("Back to text").click();
+  await field("Dealer text").fill(history + "\nPlease use last week’s price instead.");
+  await button("Check quote").click();
+  await expect(dialog).not.toContainText(/Figures add up|difference/i);
+  await expect(field("Reply to the dealer")).toHaveValue(/current selling price/i);
+  await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|amount due|\$/i);
   const included = text.replace("$28,320", "$28,320\nIncludes $1,495 destination")
     .replace("$185", "$185 (includes $5 tire fee)") + "\nWindow tint is optional, $299, not included.";
   await button("Back to text").click();

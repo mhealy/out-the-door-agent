@@ -238,3 +238,40 @@ test("a port option without a dollar sign blocks the low offer until the seller 
   await page.reload();
   await expect(board).toContainText("$30,500");
 });
+
+const zeroFields = "\nRebate 0.00\nTrade allowance 0.00\nTrade payoff 0.00";
+
+test("a payoff after a zero allowance stops the old quote and changes the question", async ({ page }) => {
+  const focus = await prepare(page, itemized + zeroFields);
+  await review(page);
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  const revised = (itemized + zeroFields).replace("$30,500", "$31,000").replace("payoff 0.00", "payoff 500.00");
+  await paste(page, revised);
+  await page.reload();
+  await expect(board).not.toContainText(/\$30,500|\$31,000/);
+  await expect(focus).toContainText("trade equity or a payoff");
+  await expect(focus).not.toContainText(/amounts differ|500.00 difference|special eligibility/i);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/before my trade.*payoff/i);
+  await expect(message(page)).not.toHaveValue(/reconcile|difference|\$/i);
+  await click(page, "Close");
+  await paste(page, itemized + zeroFields.replace("payoff 0.00", "payoff 500.00") + "\nThe OTD is before trade.");
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await focus.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await click(page, "Use latest reply");
+  await expect(board).not.toContainText("$30,500");
+  await review(page);
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+});
+
+test("a zero rebate does not waive membership", async ({ page }) => {
+  const focus = await prepare(page, itemized + zeroFields + "\nMembership required for this price.");
+  await expect(focus).toContainText("Membership required for this price.");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(page.locator(".mail-comparison")).not.toContainText("$30,500");
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/without a membership/i);
+  await expect(message(page)).not.toHaveValue(/reconcile|difference|\$/i);
+});

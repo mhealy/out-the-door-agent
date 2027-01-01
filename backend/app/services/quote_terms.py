@@ -22,6 +22,7 @@ from app.services.quote_validity import PriceWindow, price_window
 class FinePrint:
     scope: list[Issue] = field(default_factory=list)
     terms: Terms = "unknown"
+    discount_mentioned: bool = False
     no_trade: bool = False
     no_financing: bool = False
     finance_conflict: bool = False
@@ -339,7 +340,7 @@ def _totals(
     source: DealerText, report: FinePrint, prices: str, pretax: frozenset[int]
 ) -> None:
     text = source.normal
-    if equity := adjustments.trade_basis(prices, text):
+    if equity := adjustments.trade_basis(prices, source):
         report.cost_topic = "trade_basis"
         report.partial_total = (
             "Check whether trade equity or a payoff is already in this price. "
@@ -390,6 +391,13 @@ def fine_print(text: str, *, pretax: frozenset[int] = frozenset()) -> FinePrint:
         for excerpt in alert.excerpts:
             report.record(alert.code, excerpt)
     prices = adjustments.without_separate_terms(source)
+    report.discount_mentioned = bool(
+        re.search(
+            r"\b(?:rebates?|trade assistance|incentives?|discounts?)\b",
+            prices,
+            re.IGNORECASE,
+        )
+    )
     _conditions(source, report, prices)
     _deadlines(source, report)
     _totals(source, report, prices, pretax)

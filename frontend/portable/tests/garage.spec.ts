@@ -1130,3 +1130,26 @@ test("offline prices stay separate from equipment and option codes", async ({ pa
   await expect(dialog.locator(".check-headline")).toContainText("$30,500");
   await verify();
 });
+
+test("offline review distinguishes zero fields, a payoff and a membership requirement", async ({ page }) => {
+  const verify = await openFile(page);
+  const { dialog, button, field } = controls(page);
+  const base = quote + "\nRebate 0.00\nTrade allowance 0.00\nTrade payoff 0.00";
+  await button("Check a quote").click();
+  await field("Dealer text").fill(base);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await button("Back to text").click();
+  await field("Dealer text").fill(base.replace("payoff 0.00", "payoff 500.00").replace("27,125", "27,625"));
+  await button("Check quote").click();
+  await expect(dialog).toContainText("trade equity or a payoff");
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await expect(field("Reply to the dealer")).toHaveValue(/before my trade.*payoff/i);
+  await expect(field("Reply to the dealer")).not.toHaveValue(/reconcile|difference|\$/i);
+  await button("Back to text").click();
+  await field("Dealer text").fill(base + "\nMembership required for this price.");
+  await button("Check quote").click();
+  await expect(field("Reply to the dealer")).toHaveValue(/without a membership/i);
+  await expect(button("Check buyer’s order")).toHaveCount(0);
+  await verify();
+});

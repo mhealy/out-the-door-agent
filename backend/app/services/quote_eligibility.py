@@ -162,7 +162,10 @@ def disputed_benefit(text: str) -> re.Match[str] | None:
 _MEMBERSHIP = re.compile(
     r"\b(?:(?<!no )(?<!without )(?<!not )members?'?(?:[ -]only)? (?:price|pricing)|"
     r"(?:bring|show|present|provide) (?:[\w-]+ ){0,5}membership (?:card|id) (?:to|for)|"
-    r"(?:membership|member) (?:id|card) (?:is )?(?:required|needed) to qualify|"
+    r"(?:(?:costco|active|current|paid|club) )?(?:membership(?: (?:card|id))?|member (?:id|card)) "
+    r"(?:(?:is|will be) )?(?:required|needed|mandatory)|"
+    r"(?<!n't )(?<!never )(?<!not )(?:must|need to|have to) be (?:an? )?(?:active )?member|"
+    r"members only|"
     r"only (?:honou?r|offer|give) (?:this|that|the) (?:deal|price|number|figure|quote) "
     r"(?:for|to) (?:[\w'-]+ ){0,4}members|"
     r"(?:only|exclusively) for members)\b",

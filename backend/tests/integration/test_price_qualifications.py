@@ -627,3 +627,50 @@ def test_a_benefit_already_in_the_calculation_needs_fresh_confirmation():
         "Our coupon expired. This price still applies without the coupon.",
         "conditional",
     )
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "Membership required for this price.",
+        "Club membership is required.",
+        "Active membership required to qualify.",
+        "A Costco membership is mandatory.",
+        "Membership needed.",
+        "Membership ID needed for the price above.",
+        "Member card is required.",
+        "You have to be a member to get this price.",
+        "You must be a member to qualify.",
+        "You need to be a member for this price.",
+        "Members only.",
+        "No loyalty discounts. Membership required.",
+    ],
+)
+def test_membership_requirement_cannot_hide_behind_an_empty_rebate(clause):
+    for extra in [clause, "Rebate 0.00\n" + clause]:
+        for base in [BASE, FINANCE]:
+            r = withheld(base, extra, "conditional")
+            question = next(i for i in r.issues if i.code == "conditional")
+            assert question.topic == "membership"
+            assert "membership" in question.request
+            assert any(clause.split(". ")[-1] in e for e in question.excerpts)
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "No membership required for this price.",
+        "No Costco membership required.",
+        "No active membership is needed.",
+        "No club membership required.",
+        "No membership ID required.",
+        "A membership is not required.",
+        "A membership card is not needed.",
+        "You don't have to be a member to get this price.",
+        "You do not need to be a member.",
+        "Not for members only.",
+        "Join our club if you like.",
+    ],
+)
+def test_a_clear_denial_or_invitation_is_not_a_membership_requirement(clause):
+    assert decision(BASE, clause).results[0].rank == 1

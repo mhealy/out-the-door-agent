@@ -28,6 +28,7 @@ _LIST = (
 )
 TERM_VALUE = r"(?:\$ *)?\d[\d,]{0,10}(?:\.\d{1,2})?%?"
 _DENIED = re.compile(
+    r"\bnot (?:for )?members only\b|"
     rf"\b(?:no|without|(?:do|does)(?: not|n't) (?:include|require|assume|use|apply)) "
     rf"(?:(?:a|any|the) )?(?:{_LIST}|residency restrictions?) "
     r"(?:(?:is|are|has been|have been) )?(?:included|assumed|applied|required|needed|taken)\b|"
@@ -61,6 +62,7 @@ def _amount_of(item: str) -> str:
 
 
 _ZERO_AMOUNT = r"(?:\$ *)?0+(?:\.00?)?(?!\d|[.,]\d)%?"
+_ZERO_AMOUNT_ROW = re.compile(_ZERO_AMOUNT)
 _CONTRIBUTION = rf"(?:(?:a|your|any) )?(?:{_DOWN}|{_TRADE})"
 BEFORE_CONTRIBUTIONS = rf"before {_CONTRIBUTION}(?:(?:, (?:(?:or|and) )?| (?:or|and) ){_CONTRIBUTION}){{0,2}}"
 # A qualification attached to OTD is only safe when the entire clause is
@@ -106,11 +108,32 @@ _GROSS_CREDIT = re.compile(
 )
 
 
+_EMPTY_INCENTIVE = re.compile(
+    r"\b(?:(?:dealer|manufacturer|factory) )?(?:rebates?|incentives?) *[:=]? *(?:\$ *)?0+(?:\.00?)?",
+    re.IGNORECASE,
+)
+
+
+_EMPTY_START = re.compile(r"(?:^|\n)[ \t]*\Z")
+_EMPTY_END = re.compile(r"[ \t]*\.?[ \t]*(?:\r?\n|$)")
+
+
+def _empty_row(source: DealerText, match: re.Match[str]) -> str:
+    """Mask only an entire zero field. Preserve eligibility language and offsets."""
+    left = source.original_at(match.start())
+    right = source.original_at(match.end() - 1) + 1
+    if _EMPTY_START.search(
+        source.original, max(0, left - 80), left
+    ) and _EMPTY_END.match(source.original, right):
+        return " " * len(match[0])
+    return match[0]
+
+
 def without_separate_terms(source: DealerText) -> str:
     """Preserve offsets for citations, even across wrapped program names."""
     text = _GROSS_CREDIT.sub(
         lambda m: " " * len(m[0]) if source.at_clause_end(m.end()) else m[0],
-        source.normal,
+        _EMPTY_INCENTIVE.sub(lambda m: _empty_row(source, m), source.normal),
     )
     for pattern in (_DENIED, _SEPARATE, _ZERO, _NOT_APPLIED, _SEPARATE_BALANCE):
         text = pattern.sub(lambda m: " " * len(m[0]), text)
@@ -148,12 +171,27 @@ def _offset(item: str) -> re.Pattern[str]:
 
 DOWN_OFFSET = _offset(_DOWN)
 _TRADE_OFFSET = _offset(_EQUITY)
-_TRADE_AMOUNT = re.compile(
-    rf"\btrade(?:[ -]?in)? (?:allowance|value|equity) *[:=]? *{TERM_VALUE}",
+_TRADE_INCLUDED = re.compile(
+    r"\b(?:the|your) (?:allowance|payoff) (?:(?:is|was|has) )?(?:already )?(?:been )?"
+    r"(?:deducted from|rolled into|included in|added to) "
+    r"(?:(?:the |this |your )?(?:price|total|otd)|it)\b",
     re.IGNORECASE,
 )
-_PAYOFF = re.compile(
-    rf"\b(?:trade(?:[ -]?in)? )?payoff *[:=]? *{TERM_VALUE}", re.IGNORECASE
+_TRADE_LABEL = (
+    r"(?:trade(?:[ -]?in)? (?:allowance|value|equity|credit|balance)|"
+    r"(?:(?:trade(?:[ -]?in)?|loan) )?payoff(?: due)?|(?:negative|positive|net) equity)"
+)
+_TRADE_ROW = re.compile(
+    rf"\b{_TRADE_LABEL}\b(?: (?:of|is))?(?: *[:=])?"
+    rf"(?: *[-(]? *(?P<value>{TERM_VALUE}|pending|tbd)\)?)?",
+    re.IGNORECASE,
+)
+_TRADE_REVERSED = re.compile(
+    rf"(?<![\w,.])(?P<value>{TERM_VALUE}) +{_TRADE_LABEL}\b", re.IGNORECASE
+)
+_INFORMATION_ONLY = re.compile(
+    r"^,? (?:for information only|separate from (?:your |this |the )?(?:cash )?(?:price|otd|total))(?=[.;!]|$)",
+    re.IGNORECASE,
 )
 _GROSS = re.compile(
     rf"\b(?:{BEFORE_CONTRIBUTIONS}|(?:does not|doesn't) include (?:your |a )?{_EQUITY}|"
@@ -162,16 +200,41 @@ _GROSS = re.compile(
 )
 
 
-def trade_basis(text: str, original: str) -> re.Match[str] | None:
-    """An amount and payoff on the same quote need a clear pre-trade basis."""
-    if applied := _TRADE_OFFSET.search(text):
+def trade_basis(text: str, source: DealerText) -> re.Match[str] | None:
+    """Check each trade row independently. A zero allowance cannot clear a payoff."""
+    if applied := _TRADE_OFFSET.search(text) or _TRADE_INCLUDED.search(text):
         return applied
-    # The explicit pre-trade statement may be a denial we masked when
-    # checking adjustments. Only use it after ruling out a second deduction.
-    if _PAYOFF.search(text) and not any(
-        "trade" in match[0].casefold() for match in _GROSS.finditer(original)
-    ):
-        return _TRADE_AMOUNT.search(text)
+    # A stated pre-trade price still needs checking for contrary adjustments above.
+    original = source.normal
+    if any("trade" in m[0].casefold() for m in _GROSS.finditer(original)):
+        return None
+    has_payoff = re.search(r"\bpayoff\b", original, re.IGNORECASE)
+    for pattern in (_TRADE_ROW, _TRADE_REVERSED):
+        for match in pattern.finditer(original):
+            amount = match["value"]
+            if amount and _ZERO_AMOUNT_ROW.fullmatch(amount.rstrip(",")):
+                continue
+            tail = original[match.end() : match.end() + 80]
+            if _INFORMATION_ONLY.match(tail):
+                continue
+            # For number-first rows never associate a price on the previous
+            # line with the trade label in the next line.
+            if pattern is _TRADE_REVERSED:
+                start, end = (
+                    source.original_at(match.start()),
+                    source.original_at(match.end() - 1),
+                )
+                if "\n" in source.original[start:end]:
+                    continue
+            # A trade estimate in prose can be separate. A named payoff,
+            # a pair of amounts or a worksheet row needs a clear gross price.
+            if amount and has_payoff:
+                return match
+            if source.at_clause_start(match.start()) and (
+                amount
+                or (source.at_clause_end(match.end()) and not tail.startswith(","))
+            ):
+                return match
     return None
 
 

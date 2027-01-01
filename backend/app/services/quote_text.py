@@ -115,6 +115,10 @@ class SourceFacts:
         name: str,
         kind: ChargeKind | None,
     ) -> None:
+        # A zero frequently fills an unrelated empty field. Verifying the
+        # absence of a charge needs its own label or an explicit denial.
+        if not amount and group in {"unlabeled", "unresolved"}:
+            return
         labeled = group != "unlabeled"
         role = None if labeled else printed_role(token.string, token.start())
         hit = Occurrence(token[0], token.start(), labeled, name, kind, role)
@@ -539,9 +543,7 @@ def read_local(text: str) -> SuggestedQuote:
         draft.notes.append(
             "The selling price appears to include a discount. It hasn't been subtracted again."
         )
-    elif facts.discounts or re.search(
-        r"\b(?:rebates?|trade assistance|incentives?|discounts?)\b", text, re.IGNORECASE
-    ):
+    elif facts.discounts or facts.fine_print.discount_mentioned:
         draft.notes.append(
             "Check which discounts are included. They haven't been subtracted again."
         )

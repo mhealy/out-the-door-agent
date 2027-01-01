@@ -685,6 +685,9 @@ def _check(
     separate = any(alert.code in {"currency", "history"} for alert in findings.scope)
     if separate:
         issues = list(findings.scope)
+    # Equity or debt can already be in either price. Establish the gross
+    # basis before comparing a sum or asking about a difference.
+    trade_unclear = findings.cost_topic == "trade_basis"
     calculated = difference = None
     entered: str | None = None
     # "All mandatory items included" doesn't tell us if there are extras.
@@ -701,6 +704,7 @@ def _check(
     )
     if (
         not separate
+        and not trade_unclear
         and not missing_amounts
         and not any(
             i.topic == "prior_price"
@@ -796,6 +800,7 @@ def _check(
     }
     if (
         not disputed_discount
+        and not trade_unclear
         and codes.isdisjoint(unreliable_rows)
         and (calculated is None or total is None or "unassigned" in codes)
     ):

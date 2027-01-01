@@ -12,11 +12,12 @@ import { money } from "../garage/ui";
 import { mentionedReferences, referenceKey, vinWarning } from "../garage/vehicleReference";
 import { otherConversation, uncheckedMail, type Thread, type IncomingMail } from "./schema";
 import { vehicleConflict, vehicleWarning } from "../garage/vehicleConflict";
-import { checkIdentifiers, type VehicleCheck } from "./quoteIdentity";
+import { checkIdentifiers, confirmsVehicle, subjectCheck, type VehicleCheck } from "./quoteIdentity";
 import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { replyPosition, topReply, unverifiedHistory } from "./replyHistory";
+import { priceSubject } from "./requests";
 import { repeatsBuyerBid } from "./counteroffer";
 import { confirmationFor, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
@@ -130,8 +131,10 @@ function receipt(source: string, automatic?: boolean) {
 }
 
 export function namesStock(body: string, key: string) {
-  return body.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
-    mentionedReferences(body).includes(key);
+  // A pasted subject must not count as the dealer naming the car.
+  const words = body.replace(/^[ \t]*(?:subject:|(?:re:\s*)*written cash price · ).*$/gim, "");
+  return words.toUpperCase().split(/[^A-Z0-9._/-]+/).some((token) => token.replace(/\.$/, "") === key) ||
+    mentionedReferences(words).includes(key);
 }
 
 export type Timing = {
@@ -245,7 +248,7 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     return hold("Check what was offered", money(quote.claimed_otd) +
       " also appears in your message. Check whether the dealer agreed to it. Get their own itemized offer in writing.");
   }
-  const ownSubject = mail.subject.replace(/^(?:re:\s*)+/i, "") === "Written cash price · " + thread.reference;
+  const ownSubject = mail.subject.replace(/^(?:re:\s*)+/i, "") === priceSubject(thread.reference);
   if (!quote.selling_price && !quote.claimed_otd && !check.payment_pitch && !check.restrictions?.length &&
     (thread.optedOut ? !/[$€£]|\b\d[\d,]{3,}\b/.test(body) : receipt(ownSubject ? body : quote.source, mail.autoReply))) {
     return { kind: "note", title: thread.optedOut ? "Contact stopped" : "This looks like an update",
@@ -265,7 +268,12 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
   const omitted = omissionNotice(reading);
   if (omitted) return { kind: "correction", title: "Check the partial AI reading", reason: omitted };
   const exact = namesStock(body, key);
-  if (exact && needsOnlyReview({ ...car.offer, quote }, check)) {
+  const subject = !exact && !proof && subjectCheck(car, thread, mail, body);
+  if ((exact || subject) && needsOnlyReview({ ...car.offer, quote }, check)) {
+    if (subject) return { kind: "review", vehicleCheck: subject, title: "Confirm the car",
+      reason: key + " appears only in the subject. " +
+        (subject.predatesLog ? "The email is dated before you logged the request. " : "") +
+        "Check the original email before assigning this quote to " + car.vehicle + "." };
     if (proof) return { kind: "review", vehicleCheck, title: "Check the dealer’s confirmation",
       reason: "The answer matches the printed total. Verify that it confirms this worksheet and all its terms." };
     return { kind: "review", vehicleCheck, title: "Ready for your review",
@@ -335,7 +343,8 @@ export function correctable(plan: Plan, thread: Thread, reading: Reading) {
   if (!mail || reading.check.issues.some((issue) =>
     ["expired", "not_started", "history", "identity", "unconfirmed", "currency", "split_amount"].includes(issue.code))) return false;
   const body = replyBody(mail, reading.section, thread);
-  if (!body || !namesStock(body, referenceKey(thread.reference))) return false;
+  const car = matchingCar(plan, thread);
+  if (!car || !body || (!namesStock(body, thread.reference) && !subjectCheck(car, thread, mail, body))) return false;
   const { kind } = decide(plan, thread, reading);
   return (kind === "review" || kind === "clarify" || kind === "correction") && !!(reading.check.written_lines ||
     reading.quote.claimed_otd || reading.quote.selling_price || reading.quote.charges.length);
@@ -391,8 +400,8 @@ export function keepPrice(plan: Plan, id: string, reading: Reading, checked?: Ve
   const result = decide(plan, thread, reading);
   if (!listing || result.kind !== "review") throw new Error("Review the latest written terms first.");
   const expected = result.vehicleCheck;
-  if (expected && (checked?.kind !== expected.kind || checked.stock !== expected.stock || checked.vin !== expected.vin)) {
-    throw new Error("Check that both identifiers belong to this vehicle.");
+  if (expected && !confirmsVehicle(expected, checked)) {
+    throw new Error("Check that this price applies to the saved vehicle.");
   }
   const item = { ...listing, offer: { ...listing.offer, quote: reading.quote } };
   // Manual outreach in the older offer log may be a different conversation.

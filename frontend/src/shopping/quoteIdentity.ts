@@ -2,10 +2,22 @@ import type { Listing, Plan } from "../garage/model";
 import { referenceKey, vinWarning } from "../garage/vehicleReference";
 import { fileSections } from "./fileSections";
 import { savedCars } from "./priceHolds";
-import type { IncomingMail } from "./schema";
+import { openSubmission } from "./contactLimits";
+import { priceSubject, sameAddress } from "./requests";
+import type { IncomingMail, Thread } from "./schema";
 import { pairedKeys, reviewedIdentifiers, writtenIdentifiers } from "./writtenIdentifiers";
 
-export type VehicleCheck = { kind: "pair"; stock: string; vin: string };
+type Pair = { kind: "pair"; stock: string; vin: string };
+type SubjectCheck = { kind: "subject"; subject: string; id: string; reference: string; predatesLog?: true };
+export type VehicleCheck = Pair | SubjectCheck;
+
+export function confirmsVehicle(expected: VehicleCheck, checked?: VehicleCheck) {
+  if (expected.kind === "pair") {
+    return checked?.kind === "pair" && checked.stock === expected.stock && checked.vin === expected.vin;
+  }
+  return checked?.kind === "subject" && checked.id === expected.id && checked.reference === expected.reference &&
+    checked.subject === expected.subject && checked.predatesLog === expected.predatesLog;
+}
 
 const fullVin = /^[A-HJ-NPR-Z0-9]{17}$/;
 const otherCar = /\b(?:another|other|different|second|alternate|alternative|replacement|previous|original|old)\s+(?:\w+\s+)?(?:vin|vehicle|car|stock|unit|option|model)\b/i;
@@ -13,7 +25,7 @@ const unrelated = /\b(?:instead of|belongs to|replace[ds]? by|trade[ -]?in|your 
 const wrongVin = /\bvin\b[^.!?\n]{0,70}\b(?:for your|belongs to|your trade|trade[ -]?in|instead|not this|wrong|incorrect)\b/i;
 const unavailable = /\b(?:sold(?! with\b)|gone|no longer available|not available|swapped|replaced)\b/i;
 
-function contradicts(car: Listing, pair: VehicleCheck) {
+function contradicts(car: Listing, pair: Pair) {
   const { inventory } = car;
   if (inventory && (inventory.vin && inventory.vin.toUpperCase() !== pair.vin ||
     inventory.stock && inventory.stock.toUpperCase() !== pair.stock)) return true;
@@ -24,7 +36,7 @@ function contradicts(car: Listing, pair: VehicleCheck) {
 // Stop on conflicts. One of each kind can go to the buyer for a check,
 // never to auto-filing. The parser's guess cannot supply a missing number.
 export function checkIdentifiers(plan: Plan, car: Listing, mail: IncomingMail, source: string,
-  body: string, parsed: string): VehicleCheck | "conflict" | undefined {
+  body: string, parsed: string): Pair | "conflict" | undefined {
   const key = referenceKey(car.offer.reference);
   const { stocks, vins, loose, labeled } = writtenIdentifiers(source);
   const ids = new Set([...stocks, ...vins, ...loose]);
@@ -51,4 +63,46 @@ export function checkIdentifiers(plan: Plan, car: Listing, mail: IncomingMail, s
     (referenceKey(other.offer.reference) === vin || other.inventory?.vin?.toUpperCase() === vin ||
       pairedKeys(other).has(vin)))) return "conflict";
   return pair;
+}
+
+// The dealer may have copied the buyer's subject without reading it. Offer
+// a per-reply check only with the original headers AND independent support.
+// This never fills a missing reference in the quoted text.
+export function subjectCheck(car: Listing, thread: Thread, mail: IncomingMail, body: string): SubjectCheck | undefined {
+  const { reference, recipient } = thread;
+  const title = priceSubject(reference);
+  if (!/^re:/i.test(mail.subject) || mail.subject.replace(/^(?:re:\s*)+/i, "") !== title ||
+    mail.byHand || mail.matchedAt || mail.ambiguous || mail.autoReply || !mail.messageId || !body ||
+    mail.fileReview || mail.attachments || mail.alternative || mail.htmlWarning || openSubmission(thread) ||
+    !sameAddress(recipient, mail.sender) || mail.replyTo && !sameAddress(recipient, mail.replyTo)) return;
+
+  // A copied subject cannot establish which price came last.
+  if (car.needsNewQuote || car.checkLatest || car.offer.quote &&
+    (!mail.date || Date.parse(mail.date) <= Date.parse(car.quoteAt ?? car.updated))) return;
+  const sent = thread.outgoing[0];
+  if ((sent && mail.receivedAt < sent.at) || (mail.date && mail.date.slice(0, 10) > mail.receivedAt.slice(0, 10))) return;
+  // "I sent it myself" records the time the buyer logged a letter, not
+  // the time it left their mailbox. Never infer a link from an earlier
+  // message or let this exception replace a price or bypass a lost update.
+  const predatesLog = sent && mail.date && mail.date.slice(0, 19) < sent.at.slice(0, 19);
+  if (predatesLog && (mail.inReplyTo || sent.status !== "recorded" || sent.source || thread.messages.length > 1 ||
+    thread.outgoing.length > 1 || car.offer.quote || car.history.length)) return;
+  const linked = mail.inReplyTo && sent?.messageId === mail.inReplyTo &&
+    sent.subject.replace(/^(?:re:\s*)+/i, "") === title && ["submitted", "verified_sent", "recorded"].includes(sent.status);
+  if (mail.inReplyTo && !linked) return;
+
+  const vehicle = thread.vehicle.trim().toUpperCase();
+  const describes = /^(?:19|20)\d\d\s+\S+\s+\S+/.test(vehicle) && body.toUpperCase().split("\n").some((row) => {
+    const line = row.trim();
+    return line.startsWith(vehicle) && /^(?:[.,;]|$)/.test(line.slice(vehicle.length));
+  });
+  if (!linked && !describes) return;
+
+  // A different unlabeled unit or a replacement can still be described
+  // beside the right model. Do not borrow a stock number in that case.
+  const rest = body.toUpperCase().replaceAll(vehicle, "");
+  if (otherCar.test(rest) || unavailable.test(rest) || /\b(?:VIN|STOCK|STK|UNIT|INSTEAD|OTHER|ANOTHER|DIFFERENT)\b/.test(rest) ||
+    /\b(?:19|20)\d\d[ \t]+[A-Z-]+[ \t]+[A-Z0-9-]+\b/.test(rest) ||
+    (rest.match(/[A-Z0-9][A-Z0-9._/-]{3,}/g) ?? []).some((s) => /[A-Z]/.test(s) && /\d/.test(s))) return;
+  return { kind: "subject", subject: mail.subject, id: mail.id, reference, predatesLog: predatesLog ? true : undefined };
 }

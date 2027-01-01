@@ -10,7 +10,7 @@ import { Alert, Modal, money } from "../garage/ui";
 import { dateOfReply, priceAge } from "../garage/priceDate";
 import { useCalendarDay } from "../garage/useCalendarDay";
 import type { Save } from "./connector";
-import { checkEdits, correctable, decide, keepPrice, omissionNotice, unfiledCharges, type Reading } from "./review";
+import { checkEdits, correctable, decide, keepPrice, omissionNotice, unfiledCharges, type Decision, type Reading } from "./review";
 import { replyPosition } from "./replyHistory";
 import { EarlierTerms } from "./ReplyEvidence";
 import type { Thread } from "./schema";
@@ -44,6 +44,20 @@ function MissingCharges({ original, draft, add }: {
       add({ charges: [...draft.charges, item] });
     }}><Plus/>Add {item.name} · {money(item.amount)}</button>)}
   </section>;
+}
+
+function approvalText(thread: Thread, reading: Reading, { vehicleCheck }: Decision) {
+  if (vehicleCheck?.kind === "subject") return <>
+    I checked the original email. This price is for <b>{thread.vehicle} ({vehicleCheck.reference})</b>.{" "}
+    I verified the ZIP, figures, conditions and dates. This is the current cash quote.
+  </>;
+  const pair = vehicleCheck && <>I checked that stock <b>{vehicleCheck.stock}</b> and VIN{" "}
+    <b>{vehicleCheck.vin}</b> both identify my {thread.vehicle}. </>;
+  if (reading.confirmation) return <>{pair}I checked that the dealer confirmed this same worksheet for this car and ZIP.
+    The figures, conditions and dates still apply. This is the current cash quote.</>;
+  return <>{pair}I checked the {pair ? "" : "car, "}ZIP, figures, conditions and dates against the latest reply.
+    {thread.messages.filter((m) => m.decision === "pending").length > 1 && " It replaces the earlier terms."}
+    {" "}This is the current cash quote.</>;
 }
 
 export function PriceReview({ plan, thread, original, correct, close, save, notice }: Props) {
@@ -143,15 +157,15 @@ export function PriceReview({ plan, thread, original, correct, close, save, noti
       {dirty && <p className="hint">Edited by you · These figures were checked against the original reply.</p>}
       <QuoteBreakdown quote={reading.quote} check={reading.check} revision={reading.ai ? "AI reading" : null}/>
       <ReviewTerms source={reading.quote.source} check={reading.check}/>
+      {result.vehicleCheck?.kind === "subject" && <p className="mail-warning">
+        <strong>{result.vehicleCheck.subject}</strong><br/>
+        The number appears only in the subject. A reply can repeat it for a different car.
+        {result.vehicleCheck.predatesLog && mail && <><br/>{priceAge(dateOfReply(thread, mail), day)}.{" "}
+          This predates your log entry. Check that the price still applies.</>}
+      </p>}
       <label className="check-field">
         <input type="checkbox" checked={checked} disabled={busy || stale} onChange={(e) => confirm(e.target.checked)}/>
-        <span>{result.vehicleCheck && <>I checked that stock <strong>{result.vehicleCheck.stock}</strong> and VIN{" "}
-          <strong>{result.vehicleCheck.vin}</strong> both identify my {thread.vehicle}. </>}
-        {reading.confirmation ? <>I checked that the dealer confirmed this same worksheet for this car and ZIP.
-          The figures, conditions and dates still apply. This is the current cash quote.</> :
-        <>I checked the car, ZIP, figures, conditions and dates against the latest reply.
-          {thread.messages.filter((m) => m.decision === "pending").length > 1 && " It replaces the earlier terms."}
-          {" "}This is the current cash quote.</>}</span>
+        <span>{approvalText(thread, reading, result)}</span>
       </label>
       {warning}
       {error && <Alert>{error}</Alert>}

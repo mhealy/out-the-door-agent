@@ -1,4 +1,5 @@
 import { blankListing, blankPlan, type Plan } from "../garage/model";
+import { priceSubject } from "./requests";
 import type { Draft, IncomingMail } from "./schema";
 import { addContact, beginShopping, capture, getThread, logOutgoing, mailbox, now, submitted } from "./workflow";
 
@@ -56,7 +57,7 @@ export function simulate(plan: Plan, id: string, draft: Draft) {
   });
   const mail: IncomingMail = {
     id: crypto.randomUUID(), receivedAt: now(), date: now(), sender: thread.recipient,
-    subject: "Re: Written cash price · " + thread.reference, inReplyTo: messageId,
+    subject: "Re: " + priceSubject(thread.reference), inReplyTo: messageId,
     body: response(thread.reference, !submitted(thread).length, box.zip),
     attachments: 0, messageId: "<" + crypto.randomUUID() + "@dealer.example>", decision: "pending",
   };

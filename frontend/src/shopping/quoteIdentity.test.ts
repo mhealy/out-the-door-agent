@@ -3,9 +3,9 @@ import { expect, it } from "vitest";
 import { backup, readBackup } from "../garage/library";
 import { blankListing, blankPlan, blankQuote, type Plan } from "../garage/model";
 import { reviewOffers } from "../garage/paymentOptions";
-import { pasteMail } from "./email";
+import { importMail, pasteMail } from "./email";
 import { correctable, decide, evidence, keepPrice, type Reading } from "./review";
-import { addContact, beginShopping, capture, getThread, holdPrice, now } from "./workflow";
+import { addContact, beginShopping, capture, draftFor, getThread, holdPrice, logOutgoing, now } from "./workflow";
 
 const stock = "QT-17";
 const vin = "JM3KFBCM9V0123456";
@@ -205,4 +205,135 @@ it("does not fill a missing stock from a subject when the body supplies an unfam
   mail.subject = "Re: Stock QT-17";
   sample.reading.quote.source = evidence(mail);
   held(sample);
+});
+
+const subject = "Re: Written cash price · QT-17";
+const messageId = "<request@inbox.example>";
+
+async function subjectReply(description = car + ".", title = subject, parent = "", start = purchase()) {
+  const raw = [
+    "From: West <" + dealer + ">", "To: buyer@inbox.example",
+    "Subject: =?utf-8?B?" + Buffer.from(title).toString("base64") + "?=",
+    "Message-ID: <current@dealer.example>", ...(parent ? ["In-Reply-To: " + parent] : []),
+    "Content-Type: text/plain; charset=utf-8", "", description, body, "",
+  ].join("\r\n");
+  const reply = await importMail(new TextEncoder().encode(raw).buffer, "buyer@inbox.example");
+  const plan = capture(start, [reply]).plan;
+  const thread = getThread(plan, "west");
+  const reading = answer("Stock QT-17", purchase(), stock).reading;
+  reading.id = reply.id;
+  reading.quote.source = evidence(thread.messages[0]);
+  return { plan, thread, reading };
+}
+
+function sent() {
+  const plan = purchase();
+  return logOutgoing(plan, "west", { ...draftFor(plan, "west"), status: "recorded",
+    messageId, id: crypto.randomUUID(), at: new Date(Date.now() - 30_000).toISOString() });
+}
+
+for (const key of ["same description", "same request"]) {
+  it("asks once about an original subject that has independent support in the " + key, async () => {
+    const { plan, thread, reading } = key === "same description" ?
+      await subjectReply() : await subjectReply("Here is the quote.", subject, messageId, sent());
+    const result = decide(plan, thread, reading);
+    expect(result.kind, result.reason).toBe("review");
+    expect(result.vehicleCheck).toEqual({ kind: "subject", subject, id: reading.id, reference: stock });
+    expect(result.question).toBeUndefined();
+    expect(correctable(plan, thread, reading)).toBe(true);
+    expect(() => keepPrice(plan, "west", reading)).toThrow(/vehicle/i);
+    expect(() => keepPrice(plan, "west", reading, { kind: "subject", subject, id: "another", reference: stock }))
+      .toThrow(/vehicle/i);
+    const saved = readBackup(backup(keepPrice(plan, "west", reading, result.vehicleCheck)));
+    expect(getThread(saved, "west").outgoing).toHaveLength(thread.outgoing.length);
+    expect(holdPrice(saved, "west")).toBe(false);
+    expect(reviewOffers(saved)[0].quote).toMatchObject({ reviewed: true, source: reading.quote.source });
+    const next = await subjectReply();
+    expect(() => keepPrice(next.plan, "west", next.reading, result.vehicleCheck)).toThrow(/vehicle/i);
+    thread.messages[0].subject = "Re: Written cash price · QT-18";
+    expect(() => keepPrice(plan, "west", reading, result.vehicleCheck)).toThrow();
+  });
+}
+
+function unconfirmed({ plan, thread, reading }: ReturnType<typeof answer>) {
+  expect(decide(plan, thread, reading).kind).not.toBe("review");
+  expect(correctable(plan, thread, reading)).toBe(false);
+  expect(() => keepPrice(plan, "west", reading)).toThrow();
+  expect(holdPrice(plan, "west")).toBe(true);
+}
+
+it("never promotes a copied subject or a bare model alone to an exact match", async () => {
+  for (const title of ["", "Re: Written cash price · QT-170", "Fw: Written cash price · QT-17",
+    subject + " + QT-18", "QT-17", "Re: Price for stock QT-17"]) unconfirmed(await subjectReply(car + ".", title));
+  unconfirmed(await subjectReply("Here it is."));
+  unconfirmed(await subjectReply("Here it is.", subject, "", sent()));
+  unconfirmed(await subjectReply(car + ".", subject, "<other@dealer.example>", sent()));
+  unconfirmed(answer("Subject: " + subject + "\n" + car + ".", purchase(), stock));
+  unconfirmed(answer(subject + "\n" + car + ".", purchase(), stock));
+});
+
+it.each(["Stock QT-18.", "QT-18 is available.", "For stock #QT-170 instead.", "This is a different car.",
+  "VIN " + vin, "Vehicle: 2027 Mazda CX-30.", "Price for ZX0231.", "This is for our replacement unit."])(
+  "does not accept a subject over contradictory text · %s", async (detail) => {
+    unconfirmed(await subjectReply(car + ".\n" + detail));
+  });
+
+it("does not use a subject to waive a routing, delivery or message check", async () => {
+  for (const change of [{ byHand: true as const }, { autoReply: true as const }, { matchedAt: now() },
+    { messageId: undefined }, { ambiguous: true as const }, { sender: "other@dealer.example" },
+    { replyTo: "desk@dealer.example" }]) {
+    const sample = await subjectReply();
+    Object.assign(sample.thread.messages[0], change);
+    unconfirmed(sample);
+  }
+  const pending = await subjectReply(car + ".", subject, messageId, sent());
+  pending.thread.outgoing[0].status = "unknown";
+  unconfirmed(pending);
+});
+
+it("recognizes an independent, exact description on a first letter logged after receipt and flags the date", async () => {
+  const first = await subjectReply(car + ".", subject, "", sent());
+  const mail = first.thread.messages[0];
+  mail.date = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  const review = decide(first.plan, first.thread, first.reading);
+  expect(review.kind).toBe("review");
+  expect(review.vehicleCheck).toMatchObject({ kind: "subject", predatesLog: true });
+  expect(review.reason).toMatch(/dated before/i);
+  expect(() => keepPrice(first.plan, "west", first.reading)).toThrow(/vehicle/i);
+  const saved = keepPrice(first.plan, "west", first.reading, review.vehicleCheck);
+  expect(holdPrice(saved, "west")).toBe(false);
+  // An ID purporting to reply to a future request cannot be the corroborating fact.
+  mail.inReplyTo = messageId;
+  unconfirmed(first);
+  delete mail.inReplyTo;
+  first.plan.listings[0].needsNewQuote = true;
+  unconfirmed(first);
+  delete first.plan.listings[0].needsNewQuote;
+  first.plan.listings[0].offer.quote = { ...blankQuote(), reviewed: true, source: "Newer terms." };
+  unconfirmed(first);
+});
+
+it("rejects a recycled subject on a replacement or a later conflicting description", async () => {
+  for (const sentence of ["This is for a 2027 Honda Civic.", "The other one is available instead.", "Here’s the other quote."]) {
+    unconfirmed(await subjectReply(sentence, subject, messageId, sent()));
+  }
+});
+
+it("a subject cannot replace a saved price with a reply of unknown age or an older one", async () => {
+  const sample = await subjectReply();
+  const listing = sample.plan.listings[0];
+  listing.offer.quote = { ...blankQuote(), reviewed: true, source: "Existing written price." };
+  listing.quoteAt = new Date(Date.now() - 7_200_000).toISOString();
+  const mail = sample.thread.messages[0];
+  unconfirmed(sample);
+  mail.date = new Date(Date.now() - 8_200_000).toISOString();
+  unconfirmed(sample);
+  mail.date = listing.quoteAt;
+  unconfirmed(sample);
+  mail.date = new Date(Date.now() - 60_000).toISOString();
+  expect(decide(sample.plan, sample.thread, sample.reading)).toMatchObject({
+    kind: "review", vehicleCheck: { kind: "subject", id: mail.id },
+  });
+  mail.date = new Date(Date.now() + 86_400_000).toISOString();
+  unconfirmed(sample);
 });

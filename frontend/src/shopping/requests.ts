@@ -2,6 +2,7 @@ import type { Draft, Thread } from "./schema";
 
 export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const latest = (thread: Thread) => thread.messages.find((item) => item.decision !== "ignored");
+export const priceSubject = (reference: string) => "Written cash price · " + reference;
 export const sourceId = (thread: Thread) => latest(thread)?.id ?? null;
 
 export function suggestedDraft(thread: Thread, zip: string, question?: string, fromGarage = false): Draft {
@@ -16,7 +17,7 @@ export function suggestedDraft(thread: Thread, zip: string, question?: string, f
   const text = source ? (question || "Could you confirm your best itemized cash out-the-door price for stock " +
     reference + " and ZIP " + zip + ", with no dealer financing or trade-in? Please include the expiration date.")
     : fromGarage ? update : initial;
-  return { source, subject: (source ? "Re: " : "") + "Written cash price · " + reference,
+  return { source, subject: (source ? "Re: " : "") + priceSubject(reference),
     body: "Hello,\n\n" + text + "\n\nEmail is best for me. Thank you!" };
 }
 

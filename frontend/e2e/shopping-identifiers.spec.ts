@@ -49,3 +49,46 @@ for (const saved of ["QT-17", vin]) {
     await expect(focus.getByRole("button", { name: "Correct figures" })).toHaveCount(0);
   });
 }
+
+test("the subject names the car once and the buyer confirms the email before comparing", async ({ page }) => {
+  await start(page);
+  await add(page, "West Mazda", car, "QT-17", "west@dealer.example");
+  const body = quote.replace("Stock QT-17. VIN " + vin + ".", car + ".");
+  const receive = async (id: number, text: string) => {
+    const email = [
+      "From: Sam West <west@dealer.example>", "To: buyer@inbox.example",
+      "Subject: =?utf-8?B?" + Buffer.from("Re: Written cash price · QT-17").toString("base64") + "?=",
+      "Message-ID: <offer-" + id + "@dealer.example>", "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "", text, "",
+    ].join("\r\n");
+    await click(page, "Add reply");
+    await dialog(page).locator("input[type=file]").setInputFiles({
+      name: "quote.eml", mimeType: "message/rfc822", buffer: Buffer.from(email),
+    });
+    await expect(dialog(page)).toHaveCount(0);
+  };
+  await receive(1, body);
+  const focus = page.locator(".mail-focus");
+  await expect(focus).toContainText("QT-17 appears only in the subject");
+  await expect(focus.getByRole("button", { name: "Review follow-up" })).toHaveCount(0);
+  await click(page, "Review price");
+  const form = dialog(page);
+  const save = form.getByRole("button", { name: "Add to Compare" });
+  const check = form.getByRole("checkbox", { name: /I checked the original email.*2027 Mazda CX-5 Select AWD.*QT-17/i });
+  await expect(save).toBeDisabled();
+  await check.check();
+  await click(page, "Close");
+  await click(page, "Review price");
+  await expect(check).not.toBeChecked();
+  await expect(save).toBeDisabled();
+  await check.check();
+  await save.click();
+  await expect(form).toHaveCount(0);
+  await page.reload();
+  const comparison = page.locator(".mail-comparison");
+  await expect(comparison).toContainText("$30,500");
+  await receive(2, body.replace(car, car + ", stock QT-18"));
+  await expect(focus).toContainText("Check the car");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(comparison).not.toContainText("$30,500");
+});

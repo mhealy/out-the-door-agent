@@ -2283,3 +2283,49 @@ test("a price without an end date keeps the original email date through approval
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await expectAccessible(page);
 });
+
+test("a refused or repeated bid cannot become a dealer lead or a clarification about the wrong price", async ({ page }) => {
+  await start(page);
+  const vehicle = "2027 Mazda CX-5 Select AWD";
+  await add(page, "West Mazda", vehicle, "QT-17");
+  await paste(page, zipSheet.replace("Total", "Out the door"));
+  await review(page);
+  const focus = page.locator(".mail-focus");
+  const summary = page.locator(".mail-comparison");
+  for (const [dealer, stock, line] of [
+    ["East Mazda", "BB210", "I talked to my manager about $29,900 out the door on BB210 and we can’t get there."],
+    ["South Mazda", "BB211", "I am asking the desk about $29,900 out the door on BB211."],
+    ["North Mazda", "BB212", "Yes, we can do $29,900 out the door on BB212."],
+  ]) {
+    await add(page, dealer, vehicle, stock);
+    await click(page, "Review request");
+    await message(page).fill("Hello, another dealer quoted me $29,900 out the door on the same car. Can you beat it on stock " + stock + "? Thank you!");
+    await click(page, "I sent it myself");
+    await dialog(page).getByRole("checkbox").first().check();
+    await click(page, "Record sent");
+    await expect(dialog(page)).toHaveCount(0);
+    await paste(page, line);
+    await page.reload();
+    await open(page, dealer).click();
+    await expect(summary).toContainText("$30,500");
+    await expect(summary).not.toContainText("$29,900");
+    if (dealer === "North Mazda") {
+      await expect(focus).toContainText("$600 below West Mazda");
+      await expect(focus).toContainText("out of the ranking");
+      await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+      await click(page, "Review follow-up");
+      expect(await message(page).inputValue()).not.toMatch(/West Mazda|30,500|600/);
+      break;
+    }
+    await expect(focus).toContainText("Check what was offered");
+    if (dealer === "East Mazda") await expect(focus).toContainText("we can’t get there");
+    else await expect(focus).toContainText("also appears in your message");
+    await expect(focus.locator(".mail-amount, .mail-difference")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Review follow-up|Review price/ })).toHaveCount(0);
+    await click(page, "View brief");
+    const entry = dialog(page).getByRole("button", { name: new RegExp(dealer) });
+    await expect(entry).toContainText("Check what was offered");
+    await expect(entry).not.toContainText(/29,900|600|lower/i);
+    await click(page, "Back to inbox");
+  }
+});

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { draftSnapshot, logSent } from "../garage/contact";
 import { blankQuote } from "../garage/model";
 import { backup, readBackup } from "../garage/library";
 import { restoreSelection } from "../garage/privacy";
@@ -710,6 +711,113 @@ it("asks about conditions and the exact itemized gap without pasting dealer inst
     issues: [{ code: "math", detail: "Gap", request: null }] });
   gap.quote.claimed_otd = "30540";
   expect(decide(plan, thread, gap).question).toContain("$300");
+});
+
+function counteroffer(answer: string, request = "Can you beat $29,900 out the door on stock LV761?") {
+  const { plan, thread, mail } = exercise();
+  const saved = keepPrice(plan, thread.listingId, reading(thread, mail));
+  const id = saved.shopping!.threads[1].listingId;
+  const updated = simulate(saved, id, { ...draftFor(saved, id), body: request });
+  const seller = getThread(updated, id);
+  const reply = latest(seller)!;
+  reply.body = answer;
+  const next = reading(seller, reply, { effective_terms: "unknown", calculated_total: null,
+    issues: [{ code: "price", detail: "Itemization missing.", request: "Please itemize." }] });
+  next.quote = { ...blankQuote(), source: next.quote.source, claimed_otd: "29900.00" };
+  const cash = cashSummary(updated, [{ ...base, id: thread.listingId, status: "ready", rank: 1, issues: [] }], []);
+  return { updated, seller, next, cash, reply };
+}
+
+it.each([
+  "I talked to my manager about $29,900 out the door on LV761 and we can’t get there.",
+  "The desk passed on $29,900 OTD for LV761.",
+  "Yes, I asked if we can do $29,900 out the door on LV761. The answer is no.",
+  "No deal. $29,900 out the door on LV761?",
+  "If we can do $29,900 OTD for LV761, will you come in?",
+  "We can do $29,900 OTD for LV761? Let me check.",
+  "When you say $29,900 OTD on LV761 are you including registration?",
+  "I can check with the desk on your $29,900 OTD for LV761.",
+  "Yes, $29,900 OTD on LV761 is what you asked for.",
+  "LV761 $29,900 OTD. That's not possible.",
+  "Stock LV761. You mentioned 29900.00 out the door.",
+  "Deal? $29,900 out the door on LV761 is a stretch.",
+])("a reply can repeat the buyer's number without offering it · %s", (answer) => {
+  const { updated, seller, next, cash } = counteroffer(answer);
+  expect(decide(updated, seller, next)).toMatchObject({ kind: "hold", title: "Check what was offered" });
+  expect(decide(updated, seller, next).reason).toContain("$29,900 also appears in your message");
+  expect(leadFor(updated, seller, next, cash.best)).toBeNull();
+  expect(draftQueue(updated, [next]).some((row) => row.listingId === seller.listingId)).toBe(false);
+  const row = buildBrief(updated, cash, [next], next.day).rows.find((row) => row.id === seller.listingId);
+  expect(row?.amount).toBeUndefined();
+  expect(row?.detail).not.toMatch(/lower|600/);
+  expect(keepPrice.bind(null, updated, seller.listingId, next)).toThrow();
+});
+
+it.each([
+  "Yes, we can do $29,900 out the door on LV761.",
+  "We can match $29900.00 OTD for stock LV761.",
+  "Deal. $29,900 out the door on LV761.",
+  "Yes, $29,900 cash out the door for stock LV761.",
+  "We accept your offer of $29,900 OTD for LV761.",
+  "I’ll honor $29,900 OTD on stock LV761.",
+  "For LV761 our cash OTD price is $29,900.",
+  "LV761: We can offer $29,900 out the door.",
+])("a clear matching bid can prompt a question but still needs itemization · %s", (answer) => {
+  const { updated, seller, next, cash } = counteroffer(answer);
+  expect(decide(updated, seller, next).kind).toBe("clarify");
+  expect(leadFor(updated, seller, next, cash.best)).toMatchObject({ difference: 60000 });
+  expect(keepPrice.bind(null, updated, seller.listingId, next)).toThrow();
+});
+
+it.each(["Can you match $ 29900.00?", "I have 29900 OTD.", "Can you beat 29,900 out-the-door?",
+  "Can you do a cash OTD of 29,900.00?"])("matches the same buyer amount to the cent · %s", (request) => {
+  const { updated, seller, next } = counteroffer("Stock LV761. I discussed $29,900 out the door.", request);
+  expect(decide(updated, seller, next).kind).toBe("hold");
+});
+
+it.each(["Can you match $29,900.01?", "Can you match $299,000?", "My ZIP is 29900.",
+  "Please quote stock 29900.", "Call me at 555-29900."])("avoids partial matches and other references · %s", (request) => {
+  const { updated, seller, next } = counteroffer("LV761. $29,900 out the door.", request);
+  expect(decide(updated, seller, next).kind).toBe("clarify");
+});
+
+it("uses the request on record before this answer, excluding an unsent draft or a later message", () => {
+  const { updated, seller, next, reply } = counteroffer("LV761. $29,900 out the door.");
+  const original = seller.outgoing[0];
+  original.status = "verified_not_sent";
+  expect(decide(updated, seller, next).kind).toBe("clarify");
+  original.status = "verified_sent";
+  original.at = new Date(Date.parse(reply.receivedAt) + 1000).toISOString();
+  expect(decide(updated, seller, next).kind).toBe("clarify");
+  original.at = reply.receivedAt;
+  seller.outgoing.unshift({ ...original, id: crypto.randomUUID(), body: "Any news?", source: reply.id });
+  expect(decide(updated, seller, next).kind).toBe("hold");
+});
+
+it("also checks the actual counteroffer recorded for this car before it joined the inbox", () => {
+  const { updated, seller, next, reply } = counteroffer("LV761. I discussed $29,900 out the door.");
+  seller.outgoing = [];
+  const index = updated.listings.findIndex((c) => c.offer.id === seller.listingId);
+  const car = updated.listings[index];
+  const draft = draftSnapshot(car, "30900", "counter",
+    "Thanks for $30,900. Can you match $29,900 out the door?", "29900", reply.receivedAt);
+  car.draft = draft;
+  expect(decide(updated, seller, next).kind).toBe("clarify");
+  const sent = logSent(car, draft, next.day, reply.receivedAt);
+  updated.listings[index] = sent;
+  seller.garageCount = 1;
+  expect(decide(updated, seller, next).kind).toBe("hold");
+  sent.messages![0].reference = "STOCK2";
+  expect(decide(updated, seller, next).kind).toBe("clarify");
+  sent.messages![0].reference = seller.reference;
+  sent.messages![0].body = "Can you match $29,800?";
+  expect(decide(updated, seller, next).kind).toBe("clarify");
+});
+
+it("still reviews a full dealer breakdown at the buyer's target through all the usual checks", () => {
+  const { plan, thread, mail } = exercise();
+  thread.outgoing[0].body = "Can you match $30,500 out the door on this car?";
+  expect(decide(plan, thread, reading(thread, mail)).kind).toBe("review");
 });
 
 it("flags a lower conditional lead against a comparable reviewed price without upgrading the lead", () => {

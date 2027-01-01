@@ -16,6 +16,7 @@ import { namesAnotherCar } from "./priceHolds";
 import { filesPending, separatePrices } from "./fileSections";
 import { versionsPending } from "./versions";
 import { replyPosition, topReply, unverifiedHistory } from "./replyHistory";
+import { repeatsBuyerBid } from "./counteroffer";
 import { confirmationFor, type Confirmation } from "./confirmation";
 import { unassignedRows } from "./unassigned";
 import { changeThread, concerns, getThread, mailbox, matchingCar, needsEarlierCheck, pending, retireDraft } from "./workflow";
@@ -237,6 +238,10 @@ export function decide(plan: Plan, thread: Thread, reading: Reading): Decision {
     : "Some digits are separated. Check the original and add the complete corrected reply before comparing.");
   if (codes.includes("unconfirmed") || codes.includes("currency")) {
     return hold("Check what was offered", issues.find((issue) => ["unconfirmed", "currency"].includes(issue.code))!.detail);
+  }
+  if (repeatsBuyerBid(car, thread, mail, quote, body)) {
+    return hold("Check what was offered", money(quote.claimed_otd) +
+      " also appears in your message. Check whether the dealer agreed to it. Get their own itemized offer in writing.");
   }
   const ownSubject = mail.subject.replace(/^(?:re:\s*)+/i, "") === "Written cash price · " + thread.reference;
   if (!quote.selling_price && !quote.claimed_otd && !check.payment_pitch && !check.restrictions?.length &&

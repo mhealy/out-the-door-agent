@@ -15,15 +15,20 @@ function centerOnNumber(content: HTMLElement | null, box?: ScanNumber["box"]) {
   frame.scrollLeft = box ? (box.left + box.width / 2) * content.clientWidth - frame.clientWidth / 2 : 0;
 }
 
-export function PhotoProof({ file, page, numbers, layers, dismiss, disabled, correct, order }: Props) {
+export function PhotoProof({ file, page, numbers: all, amounts, layers, dismiss, disabled, correct, order }: Props) {
+  const [filtered, filter] = useState(false);
+  const prices = all.filter((item) => item.amount);
+  const numbers = filtered ? prices : all;
   const [source, setSource] = useState("");
   const [zoom, setZoom] = useState(false);
   const [selected, select] = useState<number | null>(null);
   const picture = useRef<HTMLDivElement>(null);
   const choices = useRef<HTMLDivElement>(null);
   const priority = numbers.findIndex((item) => item.uncertain);
-  const firstPrice = numbers.findIndex((item) => item.value.includes("$"));
-  const index = selected ?? (priority >= 0 ? priority : Math.max(0, firstPrice));
+  const damaged = numbers.findIndex((item) => item.amount === "fragment");
+  const firstPrice = numbers.findIndex((item) => item.amount);
+  const uncertainPrice = numbers.findIndex((item) => item.amount && item.uncertain);
+  const index = selected ?? [damaged, uncertainPrice, firstPrice, priority].find((i) => i >= 0) ?? 0;
   const current = numbers[index];
   const box = current?.box;
 
@@ -31,6 +36,7 @@ export function PhotoProof({ file, page, numbers, layers, dismiss, disabled, cor
     const url = URL.createObjectURL(file);
     setSource(url);
     select(null);
+    filter(false);
     setZoom(false);
     return () => URL.revokeObjectURL(url);
   }, [file]);
@@ -49,7 +55,7 @@ export function PhotoProof({ file, page, numbers, layers, dismiss, disabled, cor
     const list = choices.current;
     const item = list?.children[index] as HTMLButtonElement | undefined;
     if (item && list) list.scrollLeft = item.offsetLeft + (item.offsetWidth - list.clientWidth) / 2;
-  }, [index, source]);
+  }, [index, source, filtered]);
 
   function inspect(next: number) {
     if (next === index && zoom) centerOnNumber(picture.current, box);
@@ -63,8 +69,16 @@ export function PhotoProof({ file, page, numbers, layers, dismiss, disabled, cor
       <h4>{title}</h4>
       <button type="button" className="text-btn" onClick={dismiss}><X/> Remove photo preview</button>
     </div>
-    <p className="hint">{page ? "This preview shows the image layer." :
-      "Photo stays on this device."} Check every digit and condition against the original.</p>
+    {amounts && <div className="scan-summary">
+      <p><strong>{amounts.count} dollar {amounts.count === 1 ? "amount" : "amounts"} found</strong> in the original scan.</p>
+      {(amounts.fragments > 0 || amounts.check.length > 0) && <p className="scan-gaps">
+        {amounts.fragments > 0 && <strong>{amounts.fragments} possible {amounts.fragments === 1 ? "fragment" : "fragments"} left out of this count. </strong>}
+        {amounts.check.length > 0 && <>Check for missing amounts near {new Intl.ListFormat("en").format(amounts.check)}.</>}
+      </p>}
+      <p className="hint">Count the amounts on the original, including credits and totals. Check every digit and condition.
+        {(!amounts.count || amounts.fragments > 0 || amounts.check.length > 0) && " Enter missing lines in the text below."}</p>
+    </div>}
+    {page && <p className="hint">This preview shows the image layer.</p>}
     {layers && <>
       {layers.decision === "same" && <p role="status"><strong>Included once.</strong> The selectable text and image scan match.</p>}
       {layers.decision === "uncertain" && <p><strong>Check for overlap.</strong> Neither reading was added.</p>}
@@ -91,6 +105,12 @@ export function PhotoProof({ file, page, numbers, layers, dismiss, disabled, cor
     </div>
     <div className="split">
       {current && <span className="hint" aria-live="polite">Number {index + 1} of {numbers.length}</span>}
+      {prices.length > 0 && prices.length < all.length && <button className="text-btn scan-filter" type="button"
+        aria-pressed={filtered} onClick={() => {
+          const next = (filtered ? all : prices).indexOf(current);
+          select(next >= 0 ? next : null);
+          filter(!filtered);
+        }}>Amounts only</button>}
       <button type="button" className="text-btn" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
         {zoom ? <><ZoomOut/> Fit to width</> : <><ZoomIn/> Enlarge photo</>}
       </button>
@@ -118,9 +138,13 @@ export function PhotoProof({ file, page, numbers, layers, dismiss, disabled, cor
         <button className="icon-btn" type="button" disabled={index === numbers.length - 1} aria-label="Next number"
           onClick={() => inspect(index + 1)}><ChevronRight/></button>
       </div>
-      <p className="hint">{current.uncertain && <strong>Double-check this reading. </strong>}
-        Choose a number to zoom in. Edits here update the text below.
-        {priority >= 0 && " A question mark flags an uncertain reading."} Editing the full text clears these links.</p>
     </>}
+    {(!page || current) && <p className="hint">{!page && "Photo stays on this device. "}
+      {current && <>
+        {current.uncertain && <strong>Double-check this reading. </strong>}
+        Choose a number to zoom in and edit it below the photo.
+        {priority >= 0 && " A question mark flags an uncertain reading."} Editing the full text clears these links.
+      </>}
+    </p>}
   </div>;
 }

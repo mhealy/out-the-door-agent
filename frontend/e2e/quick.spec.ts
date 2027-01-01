@@ -433,6 +433,10 @@ test("returning to a quick scan preserves the photo and rechecks a corrected num
   await button(page, "Scan photo").click();
   await (await choosing).setFiles({ name: "test-dealer.jpg", mimeType: "image/jpeg", buffer: jpeg });
   await expect(field(page, "Dealer text")).toHaveValue(/27,125/, { timeout: 25_000 });
+  const preview = dialog(page).getByRole("group", { name: "Check the scan" });
+  await expect(preview).toContainText("4 dollar amounts found");
+  await expect(preview).toContainText("Count the amounts on the original");
+  await expect(preview).not.toContainText("fragment");
   expect(posts).toEqual([]);
   await button(page, "Check quote").click();
   await expect(dialog(page)).toContainText("Figures add up");

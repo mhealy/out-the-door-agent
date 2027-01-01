@@ -29,3 +29,7 @@
   .photo-frame { max-height: 210px; }
   .scan-correction { gap: 7px; }
 }
+.scan-summary { display: grid; gap: 5px; font-size: 14px; }
+.scan-gaps { background: #fff4de; color: #734110; border-radius: 8px; padding: 8px 10px; }
+.scan-filter { border: 1px solid #cddbd5; padding: 4px 7px; border-radius: 8px; }
+.scan-filter[aria-pressed="true"] { background: var(--green); color: white; border-color: var(--green); }

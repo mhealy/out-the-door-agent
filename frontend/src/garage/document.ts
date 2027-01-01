@@ -118,11 +118,11 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
           if (photos.length >= 3) throw new RangeError("This document needs more than three page scans. Enter the full quote manually.");
           scan(`Scanning PDF page ${i} of ${doc.numPages}…`);
           const file = await renderPage(page, pdf.OPS, pdf.AnnotationMode.DISABLE);
-          const { text: recognized, numbers, rows: matched } = await scanPhoto(file, signal);
+          const { text: recognized, numbers, amounts, rows: matched } = await scanPhoto(file, signal);
           const apart = !plan.hidden && !page.rotate && differentRows(runs, recognized, numbers, page.view);
           const decision = pageLayers(text, recognized, plan.hidden, apart);
           const layers: ScanPreview["layers"] = text ? { native: text, scan: recognized, decision } : undefined;
-          if (decision === "uncertain") throw new CheckLayers({ file, page: i, numbers: [], layers });
+          if (decision === "uncertain") throw new CheckLayers({ file, page: i, amounts, numbers: [], layers });
           // When both versions match, use the scan's line spacing to keep
           // number corrections attached to the right occurrence and page.
           if (decision === "same") {
@@ -132,7 +132,7 @@ export async function loadDocument(file: File, signal: AbortSignal, scan?: (mess
           rows += matched + (text ? layout.rows : 0);
           const start = offset + (text ? text.length + 1 : 0);
           text = [text, recognized].filter(Boolean).join("\n");
-          photos.push({ file, page: i, numbers: moveNumbers(numbers, start), layers });
+          photos.push({ file, page: i, amounts, numbers: moveNumbers(numbers, start), layers });
           size += recognized.length;
         } else rows += layout.rows;
         if (notes.text) text = [text, notes.text].filter(Boolean).join("\n");

@@ -5,11 +5,13 @@ export type ScanNumber = {
   start: number;
   value: string;
   uncertain: boolean;
+  amount?: "whole" | "fragment";
   box: { left: number; top: number; width: number; height: number };
 };
 
 export type ScanPreview = {
   file: Blob; page?: number; numbers: ScanNumber[];
+  amounts?: { count: number; fragments: number; check: string[] };
   layers?: { native: string; scan: string; decision: "same" | "separate" | "uncertain" };
 };
 

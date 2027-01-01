@@ -5,12 +5,18 @@ import standard from "@ocr-core/tesseract-core.wasm?url";
 import fallback from "@ocr-core/tesseract-core-fallback.wasm?url";
 import english from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
 import { prepareGrid, joinGrid, projectWords } from "./scanGrid";
-import { scanNumbers } from "./scanNumbers";
+import { scanNumbers, type ScanNumber } from "./scanNumbers";
+import { scanAmounts } from "./scanAmounts";
 import { rowReading, separatedColumns } from "./scanRows";
 import type { ScanMessage } from "./scan";
 
 function report(message: ScanMessage) {
   self.postMessage(message);
+}
+
+function done(text: string, hits: ScanNumber[], rows: number) {
+  const preview = text.length <= 20_000 ? scanAmounts(text, hits) : { numbers: [] };
+  report({ status: "done", text, rows, ...preview });
 }
 
 async function asset(path: string) {
@@ -70,7 +76,7 @@ self.onmessage = async ({ data }: MessageEvent<Blob>) => {
         if (table) {
           const source = projectWords(table.words, prepared.alignment);
           const numbers = scanNumbers(table.text, source, image.width, image.height);
-          report({ status: "done", text: table.text, numbers, rows: table.rows });
+          done(table.text, numbers, table.rows);
           return;
         }
       }
@@ -90,12 +96,12 @@ self.onmessage = async ({ data }: MessageEvent<Blob>) => {
           const rows = rowReading(text, lines, words);
           if (rows) {
             const anchors = scanNumbers(lines, words, image.width, image.height);
-            report({ status: "done", text: lines, numbers: anchors, rows });
+            done(lines, anchors, rows);
             return;
           }
         }
       }
-      report({ status: "done", text, numbers, rows: 0 });
+      done(text, numbers, 0);
     } finally {
       engine.destroy();
     }

@@ -133,6 +133,7 @@ test("a buyer can scan, check, back up and restore a private quote offline", asy
     : { name: "dealer.pdf", mimeType: "application/pdf", buffer });
   await expect(field("Dealer text (optional)")).toHaveValue(/27,125/, { timeout: 35_000 });
   if (isMobile) {
+    await expect(page.getByRole("dialog")).toContainText("4 dollar amounts found");
     await button("Inspect $225").click();
     await field("Selected scan text").fill("$250");
     await expect(field("Dealer text (optional)")).toHaveValue(/Doc fee \$250\./);

@@ -582,6 +582,8 @@ for (const same of [true, false]) {
     const field = panel.getByRole("textbox", { name: "Attachment text" });
     const proof = panel.getByRole("group", { name: "Check PDF page 1" });
     await expect(proof).toBeVisible({ timeout: 25_000 });
+    await expect(proof).toContainText("5 dollar amounts found");
+    await expect(proof).toContainText("image layer");
     await proof.getByText("Compare both readings", { exact: true }).click();
     await expect(proof.getByText("Selectable text", { exact: true })).toBeVisible();
     await expect(proof.getByText("Image scan", { exact: true })).toBeVisible();

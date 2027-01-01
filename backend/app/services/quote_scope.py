@@ -95,12 +95,35 @@ _UNAVAILABLE = re.compile(
     rf"(?:it|this one|that one|(?:the|this|that|your) {_VEHICLE}|{_IDENTIFIER}))\b",
     re.IGNORECASE,
 )
+# Keep the pending decision attached to the offered price. A salesperson
+# may also mention a separate loan or service request awaiting signature.
+_APPROVER = r"(?:(?:a|the|my|our) )?(?:(?:general |sales )?manager|management|dealer|boss|gm|owner)"
+_PERMISSION = (
+    rf"(?:(?:{_APPROVER}(?:'s|s')? )?(?:final |written )?(?:approval|sign[ -]?off)|"
+    rf"{_APPROVER} (?:approving|signing off))"
+)
+_REQUIREMENT = (
+    r"(?:(?:is |are )?(?:still )?(?:contingent (?:on|upon)|dependent (?:on|upon)|"
+    r"subject to|pending|awaiting|depends? (?:on|upon)|needs?|requires?|awaits?))"
+)
+_REQUEST = r"(?:approve|sign off on)"
+_MANAGER_REVIEW = re.compile(
+    rf"\b(?:{_TERMS} {_REQUIREMENT} {_PERMISSION}|"
+    rf"{_APPROVER} (?:still )?(?:needs? to|must|has to|will have to|has yet to) (?:still )?"
+    rf"{_REQUEST} {_PRICE_TERMS}|"
+    rf"(?:we|i) (?:still )?need (?:{_APPROVER} to {_REQUEST} {_PRICE_TERMS}|"
+    rf"{_PERMISSION} before (?:we|i) can (?:confirm|offer) {_PRICE_TERMS})|"
+    rf"{_TERMS} (?:will stand |stands? |is valid )?if {_APPROVER} (?:approves?|signs? off)|"
+    rf"if approved by {_APPROVER},? (?:this is |that's |we can do ){_PRICE_TERMS})\b",
+    re.IGNORECASE,
+)
 _PENDING = re.compile(
-    r"\b(?:(?<!no longer )(?<!not )(?:pending|needs?|requires?|subject to|contingent (?:on|upon)|awaiting|waiting (?:on|for)) "
+    r"\b(?:(?<!no longer )(?<!not )(?<!n't )(?:pending|needs?|requires?|subject to|contingent (?:on|upon)|awaiting|waiting (?:on|for)) "
     r"(?:(?:a |the |my |our )?(?:final |written )?(?:(?:general |sales )?manager'?s?|management|dealer|owner|gm) )?"
     r"(?:final |written )?approval|"
     r"(?<!credit )(?<!loan )(?<!no )(?<!no manager )(?<!no dealer )approval (?:is )?(?:still )?(?:pending|outstanding)|"
-    r"(?:manager|gm|owner) (?:still )?(?:needs to|must|has to) approve|"
+    r"(?:manager|gm|owner) (?:still )?(?:needs to|must|has to) approve"
+    r"(?! (?:(?:a|the|your|this) )?(?:service appointment|optional loan application|optional warranty)(?=[.!?;]|$))|"
     rf"(?:manager|desk|management|gm|owner) (?:is |are )?(?:still )?reviewing {_PRICE_TERMS}|"
     rf"{_TERMS} (?:still )?awaits? (?:manager |management |desk )?approval|"
     rf"(?:can|will|would|could) you (?:do|match|take|accept|offer|sell|agree to) {_OBJECT}|"
@@ -180,6 +203,7 @@ def scope_issues(source: DealerText) -> list[Issue]:
             None,
         )
         or _REFUSAL.search(source.normal)
+        or _MANAGER_REVIEW.search(source.normal)
         or next(
             (
                 match
@@ -200,13 +224,19 @@ def scope_issues(source: DealerText) -> list[Issue]:
         )
     )
     if disputed:
+        request = "Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?"
+        if transfer:
+            detail = "This vehicle may have gone to another buyer or be on hold. Confirm availability before using this price."
+        elif disputed.re is _MANAGER_REVIEW:
+            detail = "The price may still need approval. Get the approved offer in writing before comparing."
+            request = "Once the price is approved, could you confirm availability and send the itemized out-the-door quote?"
+        else:
+            detail = "This may be a request, a declined price or an offer awaiting approval. Get a current written offer on its own."
         issues.append(
             Issue(
                 code="unconfirmed",
-                detail="This vehicle may have gone to another buyer or be on hold. Confirm availability before using this price."
-                if transfer
-                else "This may be a request, a declined price or an offer awaiting approval. Get a current written offer on its own.",
-                request="Can you confirm availability and send the approved, itemized out-the-door price for this vehicle?",
+                detail=detail,
+                request=request,
                 excerpts=[source.excerpt(disputed)],
             )
         )

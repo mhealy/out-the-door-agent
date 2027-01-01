@@ -1821,6 +1821,7 @@ const reviewable = [
 
 for (const [label, sentence] of [
   ["approval", "Heads up, the sales desk hasn’t approved these numbers yet."],
+  ["sign-off", "My manager needs to sign off on the price."],
   ["reservation", "The car was put on hold for another customer this morning."],
   ["deadline", "This offer is void if not signed by 12/19/2026."],
   ["sale", "A young couple bought QT-17 this morning."],
@@ -2292,4 +2293,33 @@ test("a refused or repeated bid cannot become a dealer lead or a clarification a
     await expect(entry).not.toContainText(/29,900|600|lower/i);
     await click(page, "Back to inbox");
   }
+});
+
+test("a lower price that depends on approval cannot take first place", async ({ page }) => {
+  await start(page);
+  await add(page, "East Mazda", "2027 Mazda CX-5", "QT-22");
+  await paste(page, reviewable.replace("QT-17", "QT-22").replace("28,320","28,820").replace("30,500","31,000"));
+  await review(page);
+  await add(page, "West Mazda", "2027 Mazda CX-5", "QT-17");
+  const condition = "Our price depends on manager approval.";
+  await paste(page, reviewable + "\n" + condition);
+  const board = page.locator(".mail-comparison");
+  const card = page.locator(".mail-focus");
+  await expect(card.locator("blockquote:visible").filter({ hasText: condition })).toHaveCount(1);
+  await expect(card).not.toContainText("declined price");
+  await expect(card.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await expect(board).toContainText("East Mazda");
+  await expect(board).not.toContainText("West Mazda");
+  await page.reload();
+  await expect(board).toContainText("$31,000");
+  await expect(board).not.toContainText("$30,500");
+  await paste(page, reviewable + "\nMy manager already signed off on this price.");
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await card.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await click(page, "Use latest reply");
+  await expect(board).not.toContainText("$30,500");
+  await review(page);
+  await page.reload();
+  await expect(board).toContainText("West Mazda");
+  await expect(board).toContainText("$30,500");
 });

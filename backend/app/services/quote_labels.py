@@ -23,6 +23,8 @@ from app.services.quote_products import (
     CANCELLED,
     CANCELLED_BEFORE,
     LABEL,
+    OPTION_SCOPE,
+    UNCLEAR_SCOPE,
     lead_term,
     product_status,
 )
@@ -226,6 +228,7 @@ _PREFIX = [
             + _QUALIFIERS.get(kind, "")
             + r"(?: fee| fees| cost| total)?"
             + (BEFORE_COST if kind in _FEES else "")
+            + (r"(?P<pause>,)?" if kind == "addon" else "")
             + r"(?: is| of| at| for| comes to)?"
             + (
                 r" *(?:[:=•|]| -|[.·]{2,}|…+)? *\(?$"
@@ -291,6 +294,7 @@ class Label:
     end: int
     charge: ChargeKind | None = None
     conflicting: bool = False
+    included: bool = False
 
 
 def _fee(
@@ -308,6 +312,19 @@ def _fee(
         charge: ChargeKind = (
             "optional" if optional else "addon" if required else "unknown"
         )
+        if optional:
+            after = text[end : end + 120]
+            if scope := OPTION_SCOPE.match(after):
+                return Label(
+                    "addon",
+                    name,
+                    start,
+                    end + scope.end(),
+                    charge,
+                    included=bool(scope["included"]),
+                )
+            if UNCLEAR_SCOPE.match(after):
+                return Label("addon", name, start, end, charge, included=True)
         return Label("addon", name, start, end, charge)
     return Label(kind, name, start, end, "dealer" if kind == "dealer" else "government")
 
@@ -420,6 +437,8 @@ def label_amount(
             # A total before tax is not itself a tax payment. Standalone
             # summary rows are reconciled separately from prose here.
             return Label("unlabeled", "", start, end)
+        if kind == "addon" and match["pause"] and not OPTION_SCOPE.match(after):
+            continue
         if kind == "addon" and (removal := _removal(prefix, after, start, end)):
             return removal
         if (

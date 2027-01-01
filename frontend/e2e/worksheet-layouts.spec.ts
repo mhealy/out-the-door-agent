@@ -94,3 +94,41 @@ for (const [description, offer] of [
     await expect(message(page)).not.toHaveValue(/difference|\$185|reconcile/);
   });
 }
+
+test("count included costs once, then catch a later line that makes delivery extra", async ({ page }) => {
+  const rows = itemized
+    .replace("$28,320", "$28,320\nIncludes $1,495 destination")
+    .replace("$185", "$185 (includes $5 tire fee)")
+    .replace("\nNo required", "\nWindow tint is optional, $299, not included.\nNo required");
+  const focus = await prepare(page, rows.replace("$30,500", "$31,000"));
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/30,500.*31,000.*500 difference/);
+  await expect(message(page)).not.toHaveValue(/1,495|\$299/);
+  await click(page, "Close");
+  await paste(page, rows);
+  await page.getByText("Check 2 replies", { exact: true }).click();
+  await focus.getByRole("checkbox", { name: /I checked both replies/ }).check();
+  await click(page, "Use latest reply");
+  await click(page, "Review price");
+  const form = dialog(page);
+  for (const line of ["Includes $1,495 destination", "(includes $5 tire fee)", "$299, not included"]) {
+    await expect(form).toContainText(line);
+  }
+  await form.getByRole("checkbox").check();
+  await click(page, "Add to Compare");
+  const board = page.locator(".mail-comparison");
+  await expect(board).toContainText("$30,500");
+  await page.reload();
+  await expect(board).toContainText("$30,500");
+
+  await paste(page, rows.replace("destination", "destination\nFreight isn’t included."));
+  await expect(board).not.toContainText("$30,500");
+  await expect(focus).toContainText("Freight isn’t included.");
+  await expect(focus.getByRole("button", { name: "Review price" })).toHaveCount(0);
+  await click(page, "Review follow-up");
+  await expect(message(page)).toHaveValue(/freight|delivery/i);
+  await expect(message(page)).not.toHaveValue(/difference|reconcile/);
+  await click(page, "Close");
+  await page.reload();
+  await expect(board).not.toContainText("$30,500");
+});

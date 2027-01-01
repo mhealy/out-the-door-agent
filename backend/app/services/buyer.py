@@ -27,6 +27,7 @@ from app.services.quote_arithmetic import (
     unpriced_rows,
     written_lines,
 )
+from app.services.quote_components import component_issue
 from app.services.quote_coverage import missing_tax
 from app.services.quote_discounts import credit_issue
 from app.services.quote_excerpts import excerpt_at
@@ -564,7 +565,7 @@ def _check(
     if quote.source:
         if summary := check_summaries(quote, source.summaries, evidence):
             issues.append(summary)
-        if overlap := overlapping_charges(quote, evidence):
+        if overlap := overlapping_charges(quote, evidence, source.components):
             issues.append(overlap)
         if conflict := _price_conflict(source, quote, evidence):
             issues.append(conflict)
@@ -696,7 +697,21 @@ def _check(
             if (partial_lines and not difference) or (difference and unverified):
                 calculated = difference = None
             elif difference:
-                issues.append(_difference(quote, source, calculated, difference))
+                # Ask where the seller counted a component before treating
+                # that exact amount as a separate arithmetic discrepancy.
+                component = next(
+                    (
+                        part
+                        for part in source.components
+                        if part.amount == abs(difference)
+                    ),
+                    None,
+                )
+                if component:
+                    issues.append(component_issue(component))
+                    calculated = difference = None
+                else:
+                    issues.append(_difference(quote, source, calculated, difference))
         elif any(i.code == "unassigned" for i in issues):
             # With neither a confirmed total nor all the rows, a subtotal
             # would look like the price for the whole car.

@@ -324,8 +324,11 @@ _PRODUCT_EXCEPTION = re.compile(
     r"(?!(?:(?:a|an|the) )?(?:optional|removable)\b)",
     re.IGNORECASE,
 )
+_SALE_OBJECT = r"(?:it |(?:the |this |that )?(?:car|vehicle) )?"
 _PURCHASE_REQUIRED = re.compile(
     r"\b(?:only (?:available|valid|applies) with (?:the purchase of )?|"
+    rf"(?:we|i)(?: can| will|'ll)? only sell {_SALE_OBJECT}with |"
+    rf"(?:we|i) (?:cannot|can't|won't|will not) sell {_SALE_OBJECT}without |"
     r"requires? (?:the )?purchase of )(?:a |an |the )?"
     rf"(?:{PRODUCT}|dealer[ -]installed package)\b",
     re.IGNORECASE,

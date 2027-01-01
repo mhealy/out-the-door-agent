@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from app.domain.buyer import Issue, Quote
 from app.services.quote_arithmetic import WorksheetRow
+from app.services.quote_components import Component, component_issue
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_tax import TAX_ONLY
 from app.services.quote_text import Occurrence
@@ -32,12 +33,25 @@ def _parts(label: str) -> set[str]:
     }
 
 
-def overlapping_charges(quote: Quote, evidence: dict[str, Occurrence]) -> Issue | None:
+def overlapping_charges(
+    quote: Quote, evidence: dict[str, Occurrence], components: list[Component]
+) -> Issue | None:
     """Use the original labels even after the buyer edits a line name.
 
     Preserve every amount and source position for correction. Do not
     search for a subset of charges that makes the printed price work.
     """
+    for part in components:
+        if not part.valid or not any(
+            hit.start == part.parent for hit in evidence.values()
+        ):
+            return component_issue(part)
+        for hit in evidence.values():
+            if hit.start != part.parent and hit.kind and part.repeated(hit.name):
+                return component_issue(
+                    part, excerpt_at(quote.source, hit.start, hit.start + len(hit.text))
+                )
+
     used: dict[tuple[str, str, Decimal], Occurrence] = {}
     government: list[tuple[Occurrence, set[str]]] = []
     repeated: list[Occurrence] = []

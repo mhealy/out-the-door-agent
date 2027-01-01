@@ -30,6 +30,26 @@ _AFTER_COST = re.compile(
     r"(?=[ \t]*(?:$|[.,;!|\r\n]|at delivery\b|to purchase\b)))",
     re.IGNORECASE,
 )
+# A comma alone does not link a price to the preceding product. Require
+# a complete statement about whether the option is in the quote.
+_TOTAL = (
+    r"(?:(?:the|this|your|our) )?(?:cash )?(?:price|total|quote|otd|"
+    r"out[ -]the[ -]door(?: price| total)?)"
+)
+_SCOPE_START = r"^[ \t]*(?:[,;:–—-][ \t]*)?\(?(?:(?:is|are) )?"
+OPTION_SCOPE = re.compile(
+    rf"{_SCOPE_START}(?:(?:not included|excluded)(?: (?:in|from) {_TOTAL})?|"
+    rf"(?P<included>(?:already )?(?:included(?: in (?:{_TOTAL}|the selling price))?|"
+    rf"(?:in|added to|built into|part of|rolled into) {_TOTAL})))\)?(?=[ \t]*(?:[.!?\r\n]|$))",
+    re.IGNORECASE,
+)
+# A qualification after "included" may change what the buyer owes.
+# Never infer an extra charge or accept "not included ... but required".
+UNCLEAR_SCOPE = re.compile(
+    rf"{_SCOPE_START}(?:(?:already )?included\b(?! (?:at no (?:cost|charge)|free)\b)|"
+    rf"(?:not included|excluded)\b|(?:in|added to|built into|part of|rolled into) {_TOTAL}\b)",
+    re.IGNORECASE,
+)
 _LEADING = re.compile(
     r"\b(?:must (?:buy|purchase|take)|requires? (?:buying|purchasing)|"
     r"required|mandatory|optional|removable)\s*$",

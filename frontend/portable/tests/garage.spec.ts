@@ -948,6 +948,18 @@ test("offline cost checks reconcile subtotals and keep an excluded cost on hold 
   await button("Check quote").click();
   await expect(dialog).toContainText("Figures add up");
   await expect(dialog).not.toContainText("59,230");
+  const included = text.replace("$28,320", "$28,320\nIncludes $1,495 destination")
+    .replace("$185", "$185 (includes $5 tire fee)") + "\nWindow tint is optional, $299, not included.";
+  await button("Back to text").click();
+  await field("Dealer text").fill(included);
+  await button("Check quote").click();
+  await expect(dialog).toContainText("Figures add up");
+  await expect(dialog.locator(".check-headline")).toContainText("$30,500");
+  await button("Back to text").click();
+  await field("Dealer text").fill(included.replace("destination", "destination\nFreight isn’t included."));
+  await button("Check quote").click();
+  await expect(dialog).not.toContainText(/Figures add up|1,495 difference/);
+  await expect(field("Reply to the dealer")).toHaveValue(/freight|delivery/i);
   const reductions = text.replace("Selling price", [
     "MSRP $30,120", "Less dealer discount $1,300", "Less internet discount $500", "Selling price",
   ].join("\n"));

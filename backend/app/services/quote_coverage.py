@@ -73,7 +73,8 @@ PRICED_TOTAL = (
 )
 _EXCLUSION = (
     rf"(?:(?:excl(?:ude[sd]?|uding)|do(?:es)?(?: not|n't) include|before|plus) (?:{_AMOUNT} )?{_CHARGE}|"
-    rf"{_CHARGES}(?: *: *| )(?:(?:is|are|will be) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined))"
+    rf"{_CHARGES}(?: *: *| )(?:(?:isn't|aren't) (?:included|covered)|"
+    r"(?:(?:is|are|will be) )?(?:extra|excluded|additional|not (?:included|covered)|separate|pending|tbd|to be determined)))"
 )
 # Keep the subject and its linking verb with the exclusion. Without
 # them "this total is before tax" looked like a fragment of a line
@@ -236,6 +237,30 @@ def missing_tax(source: str, government: list[tuple[str, str]]) -> str | None:
     ) or taxable_amount(source)
 
 
+def _exclusion_at_clause(
+    source: DealerText, match: re.Match[str]
+) -> re.Match[str] | None:
+    """Preserve a wrapped list without swallowing a new disclaimer.
+
+    In "Includes $1495 destination\nFreight is extra", the first match
+    starts at "destination". The next line is a new complete exclusion.
+    """
+    if (
+        source.at_clause_start(match.start())
+        or source.at_clause_start(match.start("cost"))
+        or _NOTICE.search(source.normal[max(0, match.start() - 32) : match.start()])
+        or _EXPLICIT_TOTAL.search(match["subject"] or "")
+    ):
+        return match
+    for space in re.finditer(" ", match[0]):
+        start = match.start() + space.end()
+        if source.at_clause_start(start) and (
+            new := _EXCLUDED.match(source.normal, start)
+        ):
+            return new
+    return None
+
+
 def coverage_questions(
     source: DealerText,
     *,
@@ -255,6 +280,11 @@ def coverage_questions(
         _PERCENT_CHARGE,
     ):
         for match in pattern.finditer(source.normal):
+            if pattern is _EXCLUDED:
+                clause = _exclusion_at_clause(source, match)
+                if not clause:
+                    continue
+                match = clause
             # The buyer check separately requires a proven subtotal,
             # explicit tax and another full price for this exact row.
             # Continue scanning for any actual exclusions elsewhere.
@@ -273,16 +303,6 @@ def coverage_questions(
             ):
                 continue
             prefix = source.normal[max(0, match.start() - 32) : match.start()]
-            if (
-                pattern is _EXCLUDED
-                and not source.at_clause_start(match.start())
-                # A heading like "Subject: Your price" can consume the
-                # optional price prefix on a separate line.
-                and not source.at_clause_start(match.start("cost"))
-                and not _NOTICE.search(prefix)
-                and not _EXPLICIT_TOTAL.search(match["subject"] or "")
-            ):
-                continue
             if pattern is _DEFERRED and _NO_BUYER_CHARGE.search(
                 source.normal[max(0, match.start() - 52) : match.start()]
             ):

@@ -20,6 +20,7 @@ from app.services.quote_arithmetic import (
     reference_rows,
     unassigned_cell,
 )
+from app.services.quote_components import Component, included_cost
 from app.services.quote_discounts import WrittenDiscount, read_discount
 from app.services.quote_excerpts import excerpt_at
 from app.services.quote_fragments import split_amounts
@@ -101,6 +102,7 @@ class SourceFacts:
     other_totals: list[OtherTotal] = field(default_factory=list)
     discounts: list[WrittenDiscount] = field(default_factory=list)
     summaries: list[WorksheetRow] = field(default_factory=list)
+    components: list[Component] = field(default_factory=list)
     too_long: bool = False
 
     def record(
@@ -122,15 +124,14 @@ def _check_additions(
 ) -> Issue | None:
     """Every operand matters, even when a typed worksheet omits a repeated one."""
     hits = {
-        hit.start: (group, amount, hit.kind)
+        hit.start: (group, amount)
         for (group, amount), matches in facts.amounts.items()
         for hit in matches
         if hit.start in terms
     }
     seen: set[tuple[str, Decimal | None]] = set()
-    optional = []
     for start, term in terms.items():
-        group, amount, kind = hits.get(start, ("", None, None))
+        group, amount = hits.get(start, ("", None))
         if term.first:
             seen.clear()
         key = term.name.casefold(), amount
@@ -147,16 +148,6 @@ def _check_additions(
                 excerpts=[excerpt_at(text, start, start + 1)],
             )
         seen.add(key)
-        if kind == "optional" and len(optional) < 3:
-            optional.append(excerpt_at(text, start, start + 1))
-    if optional:
-        return Issue(
-            code="optional_total",
-            detail="The written calculation adds an optional product. Confirm the cash price without it.",
-            request="What is the total without optional products?",
-            topic="optional_products",
-            excerpts=optional,
-        )
     return None
 
 
@@ -198,6 +189,7 @@ def scan_source(text: str) -> SourceFacts:
     )
     separators = column_dashes(text)
     additions = added_cells(text)
+    optional: list[str] = []
     consumed = 0
     for index, token in enumerate(tokens):
         if (
@@ -250,7 +242,20 @@ def scan_source(text: str) -> SourceFacts:
         # charge even when a printed row would otherwise imply a cost.
         if group == "cancelled":
             continue
-        excerpt = text[label.start : label.end]
+        if not token["thousands"] and (
+            part := included_cost(text, label, token, amount)
+        ):
+            consumed = part.end
+            facts.components.append(part)
+            excerpt = part.text
+        else:
+            excerpt = text[label.start : label.end]
+        if (
+            label.charge == "optional"
+            and (label.included or term)
+            and len(optional) < 3
+        ):
+            optional.append(excerpt_at(text, label.start, label.end))
         if group == "possible_zip":
             if not any(
                 alert.code == "price_conflict" for alert in facts.fine_print.scope
@@ -352,6 +357,16 @@ def scan_source(text: str) -> SourceFacts:
             )
     if additions and (alert := _check_additions(text, additions, facts)):
         facts.fine_print.scope.append(alert)
+    if optional:
+        facts.fine_print.scope.append(
+            Issue(
+                code="optional_total",
+                detail="The written price may include an optional product. Confirm the cash price without it.",
+                request="What is the total without optional products?",
+                topic="optional_products",
+                excerpts=optional,
+            )
+        )
     if not uncertain_tax:
         uncertain_tax = rate_without_charge(
             text, (c.name for c, _ in facts.charges if c.kind == "government")
